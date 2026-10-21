@@ -11,6 +11,7 @@ import 'package:billing_baba/features/settings/presentation/desktop/widgets/sett
 import 'package:billing_baba/features/sales/models/transaction_form_extras.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/transaction_settings_editors.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/transaction_settings_form_widgets.dart';
+import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -552,7 +553,10 @@ class DesktopTransactionSettingsScreen extends ConsumerWidget {
         return ColoredBox(
           color: AppColors.background,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: SettingsScrollInsets.scrollPadding(
+              context,
+              const EdgeInsets.all(AppSpacing.lg),
+            ),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 1100;

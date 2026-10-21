@@ -7,6 +7,7 @@ import 'package:billing_baba/features/settings/models/gst_tax_settings.dart';
 import 'package:billing_baba/features/settings/models/gst_tax_settings_info_catalog.dart';
 import 'package:billing_baba/features/settings/models/tax_rate_models.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/settings_info_dialog.dart';
+import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -223,11 +224,14 @@ class _DesktopGstTaxSettingsScreenState
                 );
               }
               return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.xl,
+                padding: SettingsScrollInsets.scrollPadding(
+                  context,
+                  const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
+                  ),
                 ),
                 child: body,
               );

@@ -14,6 +14,7 @@ import 'package:billing_baba/features/settings/models/general_settings_info_cata
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_passcode_dialog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/settings_info_dialog.dart';
+import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:billing_baba/shared/business/business_currency_options.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -226,7 +227,10 @@ class _DesktopGeneralSettingsScreenState
 
               return SingleChildScrollView(
                 primary: false,
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: SettingsScrollInsets.scrollPadding(
+                  context,
+                  const EdgeInsets.all(AppSpacing.lg),
+                ),
                 child: columns,
               );
             },
