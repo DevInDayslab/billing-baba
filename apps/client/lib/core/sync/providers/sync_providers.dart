@@ -74,7 +74,7 @@ final syncPendingJobsProvider = StreamProvider<List<SyncJob>>((ref) {
 });
 
 final syncSchedulerProvider = Provider<SyncScheduler>((ref) {
-  final scheduler = SyncScheduler();
+  final scheduler = SyncScheduler(periodicInterval: kForegroundSyncInterval);
   ref.onDispose(scheduler.dispose);
   return scheduler;
 });

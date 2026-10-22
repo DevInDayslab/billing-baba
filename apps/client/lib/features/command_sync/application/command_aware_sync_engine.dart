@@ -43,6 +43,8 @@ class CommandAwareSyncEngine {
       message:
           '${rowResult.message ?? 'Row sync'}; ${commandResult.message ?? 'Command sync'}',
       acceptedCount: rowResult.acceptedCount + commandResult.acceptedCount,
+      downloadedCount:
+          rowResult.downloadedCount + commandResult.downloadedCount,
       conflictCount: rowResult.conflictCount + commandResult.conflictCount,
       errorCount: rowResult.errorCount + commandResult.errorCount,
     );

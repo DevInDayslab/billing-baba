@@ -9,6 +9,7 @@ import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/purchases/application/expenses_provider.dart';
 import 'package:billing_baba/features/purchases/application/payment_out_provider.dart';
 import 'package:billing_baba/features/purchases/application/purchase_bills_provider.dart';
+import 'package:billing_baba/features/purchases/application/purchase_documents_list_provider.dart';
 import 'package:billing_baba/features/purchases/application/purchase_fa_provider.dart';
 import 'package:billing_baba/features/reports/application/report_refresh_provider.dart';
 import 'package:billing_baba/features/sales/application/delivery_challan_provider.dart';
@@ -154,7 +155,11 @@ void invalidateSaleFaLists(Ref ref) {
 }
 
 void invalidatePurchaseLists(Ref ref) {
-  ref.invalidate(purchaseBillsProvider);
+  ref
+    ..invalidate(purchaseBillsProvider)
+    ..invalidate(purchaseDocumentsListProvider(purchaseBillListScope()))
+    ..invalidate(purchaseDocumentsListProvider(purchaseOrderListScope()))
+    ..invalidate(purchaseDocumentsListProvider(purchaseReturnListScope()));
 }
 
 void invalidatePaymentInLists(Ref ref) {
@@ -220,6 +225,24 @@ Future<void> _refreshStockContext(
   if (itemIds != null && itemIds.isNotEmpty) {
     invalidateItemStock(ref, itemIds);
   }
+}
+
+/// After a remote pull writes SQLite on this device.
+///
+/// KeepAlive document lists do not watch Drift, so they must be invalidated
+/// when another device's changes arrive. Unlike [refreshAfterSaleMutation],
+/// this does not refresh a specific party timeline or stock item.
+void refreshAfterRemotePull(Ref ref) {
+  if (!ref.mounted) return;
+  invalidateSaleLists(ref);
+  invalidatePurchaseLists(ref);
+  invalidatePaymentInLists(ref);
+  invalidatePaymentOutLists(ref);
+  invalidateExpenseLists(ref);
+  invalidateReports(ref);
+  invalidateDashboard(ref);
+  invalidatePartyOutstandingIndex(ref);
+  invalidateInventoryLists(ref);
 }
 
 /// After sale invoice create/edit/delete/finalize or sale return.
