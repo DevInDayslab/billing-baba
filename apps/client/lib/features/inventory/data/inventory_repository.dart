@@ -12,6 +12,7 @@ import 'package:billing_baba/features/inventory/data/item_supplier_master_reposi
 import 'package:billing_baba/features/inventory/data/item_tier_price_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/inventory_document_stock_applier.dart';
 import 'package:billing_baba/features/inventory/data/inventory_local_data_source.dart';
+import 'package:billing_baba/features/inventory/data/inventory_movement_list_resolver.dart';
 import 'package:billing_baba/features/inventory/data/inventory_movement_projector.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
@@ -764,9 +765,12 @@ class InventoryRepository {
       businessId: businessId,
       itemId: itemId,
     );
-    final projected = await _movementProjector.projectForItem(
-      businessId: businessId,
-      itemId: itemId,
+    final projected = InventoryMovementListResolver.dropRedundantProjections(
+      stored: stored,
+      projected: await _movementProjector.projectForItem(
+        businessId: businessId,
+        itemId: itemId,
+      ),
     );
 
     final byId = <String, MovementDto>{};
