@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
 import 'package:flutter/material.dart';
 
@@ -127,15 +128,22 @@ class MobileSettingsDetailPage extends StatelessWidget {
       );
     }
 
+    final EdgeInsets basePadding;
+    if (padding != null) {
+      basePadding = padding is EdgeInsets
+          ? padding! as EdgeInsets
+          : padding!.resolve(Directionality.of(context));
+    } else {
+      basePadding = EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        subtitle != null ? AppSpacing.md : AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      );
+    }
+
     return SingleChildScrollView(
-      padding:
-          padding ??
-          EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            subtitle != null ? AppSpacing.md : AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.xl,
-          ),
+      padding: SettingsScrollInsets.scrollPadding(context, basePadding),
       child: body,
     );
   }
