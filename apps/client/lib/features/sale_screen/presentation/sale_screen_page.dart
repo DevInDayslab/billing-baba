@@ -1,0 +1,422 @@
+import 'dart:async';
+
+import 'package:billing_baba/core/network/offline_ui_messages.dart';
+import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/out_of_stock_dialog.dart';
+import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
+import 'package:billing_baba/features/pos/application/pos_items_provider.dart';
+import 'package:billing_baba/features/pos/application/pos_receipt_printer.dart';
+import 'package:billing_baba/features/pos/application/pos_sales_list_provider.dart';
+import 'package:billing_baba/features/pos/models/pos_item.dart';
+import 'package:billing_baba/features/pos/pos_exceptions.dart';
+import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_invoice_focus_provider.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_screen_minimized_provider.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_screen_tabs_provider.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_screen_ui_state_provider.dart';
+import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_invoice_panel.dart';
+import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_product_pane.dart';
+import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_tabs_bar.dart';
+import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
+import 'package:billing_baba/shared/utils/output_error_mapper.dart';
+import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+const _cardBorder = Color(0xFFE0E0E0);
+
+/// Keyboard-first counter: type a product, press Enter, keep typing.
+class SaleScreenPage extends ConsumerStatefulWidget {
+  const SaleScreenPage({super.key});
+
+  @override
+  ConsumerState<SaleScreenPage> createState() => _SaleScreenPageState();
+}
+
+class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+  String _query = '';
+  String? _categoryId;
+  int _highlightIndex = 0;
+  bool _isCompleting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(saleScreenMinimizedProvider.notifier).clear();
+      _restoreUiStateForSession(_cartSessionKey);
+      _searchFocus.requestFocus();
+    });
+  }
+
+  void _persistUiStateForSession(String sessionKey) {
+    ref.read(saleScreenUiStateProvider.notifier).save(
+      sessionKey,
+      SaleScreenTabUiState(
+        searchText: _searchController.text,
+        categoryId: _categoryId,
+        highlightIndex: _highlightIndex,
+      ),
+    );
+  }
+
+  void _restoreUiStateForSession(String sessionKey) {
+    final ui = ref.read(saleScreenUiStateProvider.notifier).uiFor(sessionKey);
+    _searchController.text = ui.searchText;
+    setState(() {
+      _query = ui.searchText;
+      _categoryId = ui.categoryId;
+      _highlightIndex = ui.highlightIndex;
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  String get _cartSessionKey =>
+      ref.read(saleScreenTabsProvider).activeTab.sessionKey;
+
+  List<PosItem> get _results => ref.read(
+    posFilteredCatalogProvider(
+      searchQuery: _query,
+      categoryId: _categoryId,
+    ),
+  );
+
+  void _onQueryChanged(String value) {
+    setState(() {
+      _query = value;
+      _highlightIndex = 0;
+    });
+    _persistUiStateForSession(_cartSessionKey);
+  }
+
+  void _clearQuery({bool refocusSearch = true}) {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _highlightIndex = 0;
+    });
+    _persistUiStateForSession(_cartSessionKey);
+    if (refocusSearch) {
+      _searchFocus.requestFocus();
+    }
+  }
+
+  void _moveHighlight(int delta) {
+    final count = _results.length;
+    if (count == 0) return;
+    setState(() {
+      _highlightIndex = (_highlightIndex + delta) % count;
+      if (_highlightIndex < 0) _highlightIndex += count;
+    });
+  }
+
+  void _addHighlighted() {
+    final items = _results;
+    if (_query.trim().isEmpty || items.isEmpty) return;
+    final index = _highlightIndex.clamp(0, items.length - 1);
+    _addItem(items[index]);
+  }
+
+  void _addItemToCart(
+    PosItem item, {
+    bool allowInsufficientStock = false,
+    String? sessionKey,
+  }) {
+    final cartKey = sessionKey ?? _cartSessionKey;
+    ref
+        .read(posCartProvider(sessionKey: cartKey).notifier)
+        .addItem(item, allowInsufficientStock: allowInsufficientStock);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      requestSaleInvoiceQuantityFocus(ref, item.id);
+    });
+  }
+
+  void _addItem(PosItem item) {
+    if (item.isOutOfStock) {
+      showDialog<void>(
+        context: context,
+        builder: (dialogContext) => OutOfStockDialog(
+          itemId: item.id,
+          itemName: item.name,
+          onSelectAlternative: (alternative) async {
+            _addItemToCart(
+              PosItem(
+                id: alternative.id,
+                name: alternative.name,
+                sku: alternative.barcode ?? '',
+                categoryName: alternative.categoryName ?? item.categoryName,
+                price: alternative.salePrice,
+                stock: alternative.stockQuantity.toInt(),
+                unit: item.unit,
+                brandName: item.brandName,
+              ),
+            );
+            _clearQuery(refocusSearch: false);
+          },
+          onContinueAnyway: () async {
+            _addItemToCart(item, allowInsufficientStock: true);
+            _clearQuery(refocusSearch: false);
+          },
+        ),
+      );
+      return;
+    }
+
+    _addItemToCart(item);
+    _clearQuery(refocusSearch: false);
+  }
+
+  Future<void> _holdBill(String sessionKey) async {
+    final cart = ref.read(posCartProvider(sessionKey: sessionKey));
+    if (cart.items.isEmpty) {
+      _showMessage('Add an item before holding the bill');
+      return;
+    }
+    await ref.read(posCartProvider(sessionKey: sessionKey).notifier).holdBill();
+    if (!mounted) return;
+    _showMessage('Bill held');
+    _searchFocus.requestFocus();
+  }
+
+  void _clearBill(String sessionKey) {
+    final notifier = ref.read(posCartProvider(sessionKey: sessionKey).notifier);
+    notifier.clearCart();
+    notifier.setCustomerName(null);
+    _searchFocus.requestFocus();
+  }
+
+  Future<void> _printBill(String sessionKey) async {
+    final cart = ref.read(posCartProvider(sessionKey: sessionKey));
+    if (cart.items.isEmpty) {
+      _showMessage('Add items before printing');
+      return;
+    }
+
+    final preview = posPreviewSaleFromCart(cart);
+
+    try {
+      await ref
+          .read(posReceiptPrinterProvider)
+          .preview(
+            context: context,
+            sale: preview,
+            ref: ref,
+          );
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(OutputErrorMapper.printMessage(error));
+    } finally {
+      _searchFocus.requestFocus();
+    }
+  }
+
+  Future<void> _payAndComplete(String sessionKey) async {
+    if (_isCompleting) return;
+    final cart = ref.read(posCartProvider(sessionKey: sessionKey));
+    if (cart.items.isEmpty) {
+      _showMessage('Add at least one item');
+      _searchFocus.requestFocus();
+      return;
+    }
+
+    setState(() => _isCompleting = true);
+    try {
+      final sale = await ref
+          .read(posCartProvider(sessionKey: sessionKey).notifier)
+          .completeSale();
+      if (!mounted) return;
+      ref.read(posSalesListProvider.notifier).addSale(sale);
+      _showMessage('Sale ${sale.docNumber} completed');
+    } on PosRepositoryException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
+    } catch (error) {
+      if (!mounted) return;
+      _showMessage(OfflineUiMessages.messageFor(error));
+    } finally {
+      if (mounted) {
+        setState(() => _isCompleting = false);
+        _searchFocus.requestFocus();
+      }
+    }
+  }
+
+  void _resetAllTabCarts() {
+    final tabs = ref.read(saleScreenTabsProvider).tabs;
+    for (final tab in tabs) {
+      ref.invalidate(posCartProvider(sessionKey: tab.sessionKey));
+    }
+    ref.invalidate(saleScreenTabsProvider);
+    ref.read(saleScreenUiStateProvider.notifier).clearAll();
+    ref.read(saleScreenMinimizedProvider.notifier).clear();
+  }
+
+  void _handleMinimize() {
+    _persistUiStateForSession(_cartSessionKey);
+    ref.read(saleScreenMinimizedProvider.notifier).markMinimized();
+    returnToTransactionList(context, AppRoutes.home);
+  }
+
+  Future<void> _handleClose() async {
+    final confirmed = await showCloseFormDialog(
+      context,
+      title: 'Close sale screen',
+    );
+    if (!confirmed || !mounted) return;
+    _resetAllTabCarts();
+    returnToTransactionList(context, AppRoutes.home);
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tabsState = ref.watch(saleScreenTabsProvider);
+    final sessionKey = tabsState.activeTab.sessionKey;
+
+    ref.listen(saleScreenTabsProvider, (previous, next) {
+      if (previous == null) return;
+      if (previous.activeIndex == next.activeIndex) return;
+      _persistUiStateForSession(previous.activeTab.sessionKey);
+      _restoreUiStateForSession(next.activeTab.sessionKey);
+    });
+
+    ref.listen(posCartProvider(sessionKey: sessionKey), (previous, next) {
+      if (previous?.customerName == next.customerName) return;
+      ref
+          .read(saleScreenTabsProvider.notifier)
+          .updateTabLabel(
+            tabsState.activeIndex,
+            saleScreenTabLabelForCart(
+              posNumber: tabsState.activeTab.posNumber,
+              customerName: next.customerName,
+            ),
+          );
+    });
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        await _handleClose();
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.f9): () {
+            unawaited(_payAndComplete(sessionKey));
+          },
+        },
+        child: Focus(
+          autofocus: true,
+          child: ColoredBox(
+            color: AppColors.background,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SaleScreenTabsBar(
+                  onMinimize: _handleMinimize,
+                  onFormClose: () => unawaited(_handleClose()),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: AppRadius.lgBorder,
+                        border: Border.all(color: _cardBorder),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0A000000),
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final contentWidth = constraints.maxWidth;
+                          final contentHeight = constraints.maxHeight;
+                          final stackInvoice =
+                              contentWidth < PosBreakpoints.tablet;
+                          final catalog = SaleProductPane(
+                            query: _query,
+                            categoryId: _categoryId,
+                            highlightIndex: _highlightIndex,
+                            searchController: _searchController,
+                            searchFocus: _searchFocus,
+                            onQueryChanged: _onQueryChanged,
+                            onMoveHighlight: _moveHighlight,
+                            onSubmitSearch: _addHighlighted,
+                            onClearQuery: _clearQuery,
+                                  onCategoryChanged: (categoryId) {
+                                    setState(() {
+                                      _categoryId = categoryId;
+                                      _highlightIndex = 0;
+                                    });
+                                    _persistUiStateForSession(sessionKey);
+                                  },
+                            onItemSelected: _addItem,
+                          );
+                          final invoice = SaleInvoicePanel(
+                            cartSessionKey: sessionKey,
+                            isCompleting: _isCompleting,
+                            onHold: () => unawaited(_holdBill(sessionKey)),
+                            onClear: () => _clearBill(sessionKey),
+                            onPrint: () => unawaited(_printBill(sessionKey)),
+                            onPay: () => unawaited(_payAndComplete(sessionKey)),
+                          );
+
+                          if (stackInvoice) {
+                            return SizedBox(
+                              width: contentWidth,
+                              height: contentHeight,
+                              child: Column(
+                                children: [
+                                  Expanded(flex: 3, child: catalog),
+                                  Expanded(flex: 2, child: invoice),
+                                ],
+                              ),
+                            );
+                          }
+
+                          return SizedBox(
+                            width: contentWidth,
+                            height: contentHeight,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(flex: 3, child: catalog),
+                                Expanded(flex: 2, child: invoice),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

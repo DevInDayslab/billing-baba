@@ -12,6 +12,10 @@ import type {
   ReportExpenseItemRow,
   ReportExpenseRow,
 } from '../reports.types';
+import {
+  resolveMoneyEntryBalanceDue,
+  resolveMoneyEntryStatus,
+} from './money-entry-report.helpers';
 import { paginateSlice, resolveRange, toPeriodMeta } from './reports.helpers';
 
 export class ExpenseReportsRepository {
@@ -53,12 +57,15 @@ export class ExpenseReportsRepository {
 
     const rows = await this.db
       .select({
+        id: expenses.id,
         date: expenses.expenseDate,
         expenseNo: expenses.referenceNumber,
         partyName: parties.name,
         category: expenseCategories.name,
         amount: expenses.amount,
         paymentMode: expenses.paymentMode,
+        balanceDue: expenses.balanceDue,
+        dueDate: expenses.dueDate,
       })
       .from(expenses)
       .innerJoin(
@@ -69,22 +76,50 @@ export class ExpenseReportsRepository {
       .where(and(...filters))
       .orderBy(desc(expenses.expenseDate));
 
-    const mapped = rows.map((row) => ({
-      date: new Date(row.date).toISOString(),
-      expense_no: row.expenseNo ?? '',
-      party_name: row.partyName,
-      category: row.category ?? '',
-      amount: row.amount ?? '0',
-      due_date: new Date(row.date).toISOString(),
-      status: row.paymentMode ? 'paid' : 'unpaid',
-    }));
+    const mapped = rows.map((row) => {
+      const balanceDue = resolveMoneyEntryBalanceDue(
+        row.amount,
+        row.balanceDue,
+        row.paymentMode,
+      );
+      return {
+        id: row.id,
+        date: new Date(row.date).toISOString(),
+        expense_no: row.expenseNo ?? '',
+        party_name: row.partyName,
+        category: row.category ?? '',
+        payment_mode: row.paymentMode,
+        amount: row.amount ?? '0',
+        balance_due: String(balanceDue),
+        due_date: row.dueDate
+          ? new Date(row.dueDate).toISOString()
+          : null,
+        status: resolveMoneyEntryStatus(
+          row.amount,
+          row.balanceDue,
+          row.paymentMode,
+        ),
+      };
+    });
+
+    const totalAmount = mapped.reduce(
+      (sum, row) => sum + Number(row.amount ?? 0),
+      0,
+    );
 
     const { rows: pageRows, total } = paginateSlice(
       mapped,
       query.page,
       query.limit,
     );
-    return { total, payload: { period: toPeriodMeta(range), rows: pageRows } };
+    return {
+      total,
+      payload: {
+        period: toPeriodMeta(range),
+        total_amount: String(totalAmount),
+        rows: pageRows,
+      },
+    };
   }
 
   async getExpenseByCategory(
@@ -98,7 +133,9 @@ export class ExpenseReportsRepository {
 
     const grouped = await this.db
       .select({
+        categoryId: expenseCategories.id,
         category: expenseCategories.name,
+        categoryType: expenseCategories.categoryType,
         amount: sql<string>`COALESCE(SUM(${expenses.amount}::numeric), 0)`,
         count: sql<number>`COUNT(*)::int`,
       })
@@ -118,11 +155,17 @@ export class ExpenseReportsRepository {
             : undefined,
         ),
       )
-      .groupBy(expenseCategories.id, expenseCategories.name)
+      .groupBy(
+        expenseCategories.id,
+        expenseCategories.name,
+        expenseCategories.categoryType,
+      )
       .orderBy(desc(sql`COALESCE(SUM(${expenses.amount}::numeric), 0)`));
 
     const mapped = grouped.map((row) => ({
+      category_id: row.categoryId,
       category: row.category ?? '',
+      category_type: row.categoryType ?? 'direct',
       amount: row.amount ?? '0',
       count: Number(row.count ?? 0),
     }));

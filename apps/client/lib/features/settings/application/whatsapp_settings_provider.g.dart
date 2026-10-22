@@ -77,7 +77,7 @@ final class WhatsAppSettingsNotifierProvider
 }
 
 String _$whatsAppSettingsNotifierHash() =>
-    r'314094d645b5eef74727d9336c4d777e2402d8f6';
+    r'21090757d5c2002c97831cc867da565bb50e3734';
 
 abstract class _$WhatsAppSettingsNotifier
     extends $AsyncNotifier<WhatsAppSettings> {

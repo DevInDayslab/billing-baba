@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/hidden_ledger_list_page.dart';
 import 'package:billing_baba/features/parties/application/parties_tab_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/parties_desktop_layout.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/party_details_page.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/party_groups_page.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_page_title_bar.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_settings_side_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -50,7 +55,10 @@ class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
     super.dispose();
   }
 
-  List<_PartiesTabSpec> _buildVisibleTabs(bool showHiddenLedger) {
+  List<_PartiesTabSpec> _buildVisibleTabs(
+    bool showHiddenLedger,
+    bool partyGroupingEnabled,
+  ) {
     return [
       const _PartiesTabSpec(
         icon: LucideIcons.users,
@@ -58,12 +66,13 @@ class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
         route: AppRoutes.partyDetails,
         tabIndex: partiesTabPartiesIndex,
       ),
-      const _PartiesTabSpec(
-        icon: LucideIcons.folder,
-        label: 'Groups',
-        route: AppRoutes.partyGroups,
-        tabIndex: partiesTabGroupsIndex,
-      ),
+      if (partyGroupingEnabled)
+        const _PartiesTabSpec(
+          icon: LucideIcons.folder,
+          label: 'Groups',
+          route: AppRoutes.partyGroups,
+          tabIndex: partiesTabGroupsIndex,
+        ),
       if (showHiddenLedger)
         const _PartiesTabSpec(
           icon: LucideIcons.eyeOff,
@@ -103,7 +112,8 @@ class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
   Widget build(BuildContext context) {
     final permissions = ref.watch(permissionServiceProvider);
     final showHiddenLedger = permissions.canViewHiddenLedger;
-    final tabs = _buildVisibleTabs(showHiddenLedger);
+    final partyGroupingEnabled = ref.watch(partyGroupingEnabledProvider);
+    final tabs = _buildVisibleTabs(showHiddenLedger, partyGroupingEnabled);
     _visibleTabs = tabs;
 
     final location = GoRouterState.of(context).uri.path;
@@ -175,22 +185,23 @@ class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
             ),
           ),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  PartyPageTitleBar(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: PartiesDesktopLayout.titleBarPadding,
+                  child: PartyPageTitleBar(
                     currentRoute: currentRoute,
                     onAddParty: () => openDesktopAddPartyDialog(context),
                     onAddGroup: () => openDesktopAddGroupDialog(context, ref),
+                    onSettingsTap: () => unawaited(
+                      showPartySettingsSidePanel(context: context),
+                    ),
                   ),
-                  Expanded(
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: PartiesDesktopLayout.workspacePadding,
                     child: TabBarView(
                       controller: controller,
                       children: [
@@ -207,8 +218,8 @@ class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],

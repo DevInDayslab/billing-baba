@@ -85,7 +85,7 @@ final class TransactionMessageSettingsNotifierProvider
 }
 
 String _$transactionMessageSettingsNotifierHash() =>
-    r'a3d834f2d9383f711efeeb00f506bfbf11a0e8f0';
+    r'ee22c425db6bee83cd17479d3fc695d841efd511';
 
 abstract class _$TransactionMessageSettingsNotifier
     extends $AsyncNotifier<TransactionMessageSettings> {

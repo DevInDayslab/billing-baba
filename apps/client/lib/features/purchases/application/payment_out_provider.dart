@@ -1,5 +1,9 @@
 import 'package:billing_baba/core/providers/data_refresh.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/export/utils/paginated_fetch.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/purchases/application/purchase_bills_provider.dart';
 import 'package:billing_baba/features/purchases/application/purchase_error_mapper.dart';
 import 'package:billing_baba/features/purchases/application/purchase_list_filter_utils.dart';
@@ -45,10 +49,6 @@ abstract final class PaymentOutDropdownOptions {
     'Wallet',
     'Others',
   ];
-}
-
-String generatePaymentOutReceiptNo() {
-  return 'PO-${DateTime.now().millisecondsSinceEpoch}';
 }
 
 class PaymentOutFiltersState {
@@ -581,6 +581,7 @@ class PaymentOutFormState {
     this.partyId,
     this.party = '',
     this.paymentType = 'Cash',
+    this.bankAccountId,
     this.receiptNo = '',
     this.date,
     this.time,
@@ -600,6 +601,7 @@ class PaymentOutFormState {
   final String? partyId;
   final String party;
   final String paymentType;
+  final String? bankAccountId;
   final String receiptNo;
   final DateTime? date;
   final TimeOfDay? time;
@@ -640,6 +642,8 @@ class PaymentOutFormState {
     bool clearPartyId = false,
     String? party,
     String? paymentType,
+    String? bankAccountId,
+    bool clearBankAccountId = false,
     String? receiptNo,
     DateTime? date,
     TimeOfDay? time,
@@ -660,6 +664,9 @@ class PaymentOutFormState {
       partyId: clearPartyId ? null : (partyId ?? this.partyId),
       party: party ?? this.party,
       paymentType: paymentType ?? this.paymentType,
+      bankAccountId: clearBankAccountId
+          ? null
+          : (bankAccountId ?? this.bankAccountId),
       receiptNo: receiptNo ?? this.receiptNo,
       date: date ?? this.date,
       time: time ?? this.time,
@@ -681,7 +688,6 @@ class PaymentOutFormState {
 PaymentOutFormState _initialPaymentOutFormState() {
   final now = DateTime.now();
   return PaymentOutFormState(
-    receiptNo: generatePaymentOutReceiptNo(),
     date: DateTime(now.year, now.month, now.day),
     time: TimeOfDay.fromDateTime(now),
   );
@@ -735,7 +741,20 @@ class PaymentOutForm extends _$PaymentOutForm {
   }
 
   void updatePaymentType(String value) {
-    state = state.copyWith(paymentType: value, clearSaveError: true);
+    final isCash = value.toLowerCase() == 'cash';
+    state = state.copyWith(
+      paymentType: value,
+      clearBankAccountId: isCash,
+      clearSaveError: true,
+    );
+  }
+
+  void updateBankAccountId(String? id) {
+    state = state.copyWith(
+      bankAccountId: id,
+      clearBankAccountId: id == null || id.isEmpty,
+      clearSaveError: true,
+    );
   }
 
   void updateDate(DateTime date) {
@@ -841,7 +860,29 @@ class PaymentOutForm extends _$PaymentOutForm {
         amount: paymentAmount,
       );
 
-      final receiptNo = state.receiptNo;
+      var receiptNo = state.receiptNo.trim();
+      if (receiptNumberNeedsAutoAllocate(receiptNo)) {
+        final businessId = ref.read(currentBusinessProvider)?.id.trim() ?? '';
+        if (businessId.isNotEmpty) {
+          final settings = await ref.read(saleInvoiceSettingsProvider.future);
+          receiptNo = await allocateFormattedDocumentNumber(
+            numbering: ref.read(localDocumentNumberServiceProvider),
+            businessId: businessId,
+            documentSeries: paymentOutDocumentSeries,
+            settings: settings,
+          );
+          ref.invalidate(
+            nextDocumentNumberPreviewProvider(paymentOutDocumentSeries),
+          );
+        } else {
+          final settings = ref.read(saleInvoiceSettingsProvider).asData?.value;
+          final prefix = prefixForDocumentSeries(
+            settings,
+            paymentOutDocumentSeries,
+          );
+          receiptNo = formatDocumentNumberPreview(prefix: prefix, nextNumber: 1);
+        }
+      }
 
       final created = await service.createPayment(
         CreatePaymentRequest(
@@ -853,6 +894,7 @@ class PaymentOutForm extends _$PaymentOutForm {
           referenceNumber: receiptNo,
           notes: state.description.trim().isEmpty ? null : state.description,
           allocations: allocations,
+          bankAccountId: state.bankAccountId,
         ),
       );
 

@@ -72,7 +72,7 @@ class PosSaleService {
       itemNameToId: itemNameToId,
     );
 
-    final payment = mapPosPaymentsToFinalizeCommand(
+    final paymentLines = mapPosPaymentsToFinalizeCommands(
       payments: cart.payments,
       totalPayable: cart.totalPayable,
     );
@@ -83,7 +83,12 @@ class PosSaleService {
       documentId: draft.id,
       localDocumentNumber: draft.documentNumber,
       godownId: defaultGodownId,
-      payment: payment,
+      payments: paymentLines != null && paymentLines.length > 1
+          ? paymentLines
+          : null,
+      payment: paymentLines != null && paymentLines.length == 1
+          ? paymentLines.first
+          : null,
     );
 
     final finalizedDto =
@@ -148,7 +153,7 @@ class PosSaleService {
               : cartItem.lineTotal,
           itemId: cartItem.item.id,
           unit: cartItem.item.unit,
-          unitPrice: cartItem.item.price,
+          unitPrice: cartItem.unitPrice,
           cgstAmount: double.tryParse(lineDto?.cgstAmount ?? '0'),
           sgstAmount: double.tryParse(lineDto?.sgstAmount ?? '0'),
           igstAmount: double.tryParse(lineDto?.igstAmount ?? '0'),

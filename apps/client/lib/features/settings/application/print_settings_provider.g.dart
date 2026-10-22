@@ -76,7 +76,7 @@ final class PrintSettingsNotifierProvider
 }
 
 String _$printSettingsNotifierHash() =>
-    r'c64126328d3fb257832a00e4b5e08ba867ea8d6f';
+    r'55524e451110f04066e14d55b0f151b662897b49';
 
 abstract class _$PrintSettingsNotifier extends $AsyncNotifier<PrintSettings> {
   FutureOr<PrintSettings> build();

@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/features/other_products/models/other_product_sub_route.dart';
 import 'package:billing_baba/features/purchases/models/purchase_sub_route.dart';
 import 'package:billing_baba/features/sales/models/sale_sub_route.dart';
+import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/shared/widgets/mobile/transaction/mobile_transaction_models.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -103,6 +105,14 @@ abstract final class MobileTransactionCatalog {
     return _byRoute[route];
   }
 
+  static List<MobileTransactionScopeDefinition> visibleScopes(
+    GeneralSettings settings,
+  ) {
+    return all
+        .where((def) => settings.isTransactionPathEnabled(def.route))
+        .toList();
+  }
+
   static bool statusFilterMatcher(
     MobileTransactionListItem item,
     String filterKey,
@@ -155,7 +165,25 @@ abstract final class MobileTransactionCatalog {
 
   /// Non sale/purchase list routes (excludes payment-in/out lists).
   static final List<MobileTransactionScopeDefinition> _otherDefinitions = [
-    // Reserved for future "other" transaction modules (stock transfer, etc.).
+    for (final sub in _otherProductsAccountScopes)
+      MobileTransactionScopeDefinition(
+        scopeId: _scopeId(sub.route),
+        route: sub.route,
+        title: sub.label,
+        category: MobileTransactionCategory.other,
+        addRoute: _otherAddRoute(sub.route),
+        addFabLabel: _otherAddLabel(sub.route),
+        leadingIcon: _otherIcon(sub.route),
+      ),
+  ];
+
+  static const _otherProductsAccountScopes = [
+    OtherProductSubRoute(route: AppRoutes.otherIncome, label: 'Other Income'),
+    OtherProductSubRoute(
+      route: AppRoutes.saleCashAndBank,
+      label: 'Cash & Bank',
+    ),
+    OtherProductSubRoute(route: AppRoutes.loanAccounts, label: 'Loan Accounts'),
   ];
 
   static String _scopeId(String route) =>
@@ -224,5 +252,24 @@ abstract final class MobileTransactionCatalog {
     AppRoutes.purchaseReturnDebitNote => LucideIcons.undo2,
     AppRoutes.purchaseFa => LucideIcons.landmark,
     _ => LucideIcons.shoppingCart,
+  };
+
+  static String? _otherAddRoute(String route) => switch (route) {
+    AppRoutes.otherIncome => AppRoutes.addOtherIncome,
+    AppRoutes.loanAccounts => AppRoutes.addLoanAccount,
+    _ => null,
+  };
+
+  static String? _otherAddLabel(String route) => switch (route) {
+    AppRoutes.otherIncome => 'Add Other Income',
+    AppRoutes.loanAccounts => 'Add loan',
+    _ => 'Add',
+  };
+
+  static IconData _otherIcon(String route) => switch (route) {
+    AppRoutes.otherIncome => LucideIcons.circlePlus,
+    AppRoutes.saleCashAndBank => LucideIcons.landmark,
+    AppRoutes.loanAccounts => LucideIcons.handCoins,
+    _ => LucideIcons.box,
   };
 }

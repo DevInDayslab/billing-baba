@@ -46,4 +46,4 @@ final class ReportsServiceProvider
   }
 }
 
-String _$reportsServiceHash() => r'11675845bf97b71d8c6e8a3f62183713856746c9';
+String _$reportsServiceHash() => r'2d4424bbe4bf9a1e009afa45b2b012355b9c0610';

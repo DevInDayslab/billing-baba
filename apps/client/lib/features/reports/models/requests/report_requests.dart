@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/reports/utils/report_date_bounds.dart';
 import 'package:flutter/material.dart';
 
 enum ReportPeriod {
@@ -70,6 +71,7 @@ class ReportQuery {
     this.documentType,
     this.partyGroup,
     this.bankName,
+    this.bankAccountId,
     this.taxRate,
     this.loanAccount,
     this.status,
@@ -78,6 +80,10 @@ class ReportQuery {
     this.format,
     this.sort,
     this.order,
+    this.financialYear,
+    this.month,
+    this.quarter,
+    this.nonTaxAsExempt = false,
   });
 
   final ReportPeriod period;
@@ -95,6 +101,7 @@ class ReportQuery {
   final String? documentType;
   final String? partyGroup;
   final String? bankName;
+  final String? bankAccountId;
   final String? taxRate;
   final String? loanAccount;
   final String? status;
@@ -103,6 +110,10 @@ class ReportQuery {
   final String? format;
   final String? sort;
   final String? order;
+  final String? financialYear;
+  final String? month;
+  final String? quarter;
+  final bool nonTaxAsExempt;
 
   Map<String, String> toQueryParameters() {
     final params = <String, String>{
@@ -111,9 +122,12 @@ class ReportQuery {
       'limit': '$limit',
     };
 
-    if (period == ReportPeriod.custom) {
-      if (from != null) params['from'] = from!.toUtc().toIso8601String();
-      if (to != null) params['to'] = to!.toUtc().toIso8601String();
+    if (period == ReportPeriod.custom && from != null && to != null) {
+      final bounds = apiDateBoundsFromInclusiveRange(
+        DateTimeRange(start: from!, end: to!),
+      );
+      params['from'] = bounds.$1.toUtc().toIso8601String();
+      params['to'] = bounds.$2.toUtc().toIso8601String();
     }
     if (date != null) {
       params['date'] = date!.toUtc().toIso8601String();
@@ -132,8 +146,8 @@ class ReportQuery {
     if (partyGroup != null && partyGroup!.isNotEmpty) {
       params['party_group'] = partyGroup!;
     }
-    if (bankName != null && bankName!.isNotEmpty) {
-      params['bank_name'] = bankName!;
+    if (bankAccountId != null && bankAccountId!.isNotEmpty) {
+      params['bank_account_id'] = bankAccountId!;
     }
     if (taxRate != null && taxRate!.isNotEmpty) {
       params['tax_rate'] = taxRate!;
@@ -149,6 +163,18 @@ class ReportQuery {
     if (format != null && format!.isNotEmpty) params['format'] = format!;
     if (sort != null) params['sort'] = sort!;
     if (order != null) params['order'] = order!;
+    if (financialYear != null && financialYear!.isNotEmpty) {
+      params['financial_year'] = financialYear!;
+    }
+    if (month != null && month!.isNotEmpty) {
+      params['month'] = month!;
+    }
+    if (quarter != null && quarter!.isNotEmpty) {
+      params['quarter'] = quarter!;
+    }
+    if (nonTaxAsExempt) {
+      params['non_tax_as_exempt'] = 'true';
+    }
     return params;
   }
 
@@ -168,6 +194,7 @@ class ReportQuery {
     String? documentType,
     String? partyGroup,
     String? bankName,
+    String? bankAccountId,
     String? taxRate,
     String? loanAccount,
     String? status,
@@ -176,6 +203,13 @@ class ReportQuery {
     String? format,
     String? sort,
     String? order,
+    String? financialYear,
+    String? month,
+    String? quarter,
+    bool? nonTaxAsExempt,
+    bool clearFinancialYear = false,
+    bool clearMonth = false,
+    bool clearQuarter = false,
     bool clearPartyId = false,
     bool clearGodownId = false,
     bool clearItemId = false,
@@ -184,6 +218,7 @@ class ReportQuery {
     bool clearDocumentType = false,
     bool clearPartyGroup = false,
     bool clearBankName = false,
+    bool clearBankAccountId = false,
     bool clearTaxRate = false,
     bool clearLoanAccount = false,
     bool clearStatus = false,
@@ -209,6 +244,9 @@ class ReportQuery {
           : (documentType ?? this.documentType),
       partyGroup: clearPartyGroup ? null : (partyGroup ?? this.partyGroup),
       bankName: clearBankName ? null : (bankName ?? this.bankName),
+      bankAccountId: clearBankAccountId
+          ? null
+          : (bankAccountId ?? this.bankAccountId),
       taxRate: clearTaxRate ? null : (taxRate ?? this.taxRate),
       loanAccount: clearLoanAccount ? null : (loanAccount ?? this.loanAccount),
       status: clearStatus ? null : (status ?? this.status),
@@ -217,6 +255,12 @@ class ReportQuery {
       format: clearFormat ? null : (format ?? this.format),
       sort: sort ?? this.sort,
       order: order ?? this.order,
+      financialYear: clearFinancialYear
+          ? null
+          : (financialYear ?? this.financialYear),
+      month: clearMonth ? null : (month ?? this.month),
+      quarter: clearQuarter ? null : (quarter ?? this.quarter),
+      nonTaxAsExempt: nonTaxAsExempt ?? this.nonTaxAsExempt,
     );
   }
 }
@@ -234,6 +278,7 @@ class ReportFiltersState {
     this.documentType,
     this.partyGroup,
     this.bankName,
+    this.bankAccountId,
     this.taxRate,
     this.loanAccount,
     this.status,
@@ -244,6 +289,10 @@ class ReportFiltersState {
     this.currentPage = 1,
     this.pageSize = 20,
     this.isTableLoading = false,
+    this.financialYear,
+    this.month,
+    this.quarter,
+    this.nonTaxAsExempt = false,
   });
 
   final ReportPeriod period;
@@ -257,6 +306,7 @@ class ReportFiltersState {
   final String? documentType;
   final String? partyGroup;
   final String? bankName;
+  final String? bankAccountId;
   final String? taxRate;
   final String? loanAccount;
   final String? status;
@@ -267,19 +317,20 @@ class ReportFiltersState {
   final int currentPage;
   final int pageSize;
   final bool isTableLoading;
+  final String? financialYear;
+  final String? month;
+  final String? quarter;
+  final bool nonTaxAsExempt;
 
   String get periodLabel => period.label;
 
   /// Resolves the visible date range for UI controls from period + custom range.
   DateTimeRange get effectiveDateRange {
-    if (period == ReportPeriod.custom && customDateRange != null) {
-      return customDateRange!;
-    }
-
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    return switch (period) {
+    final raw = switch (period) {
+      ReportPeriod.custom when customDateRange != null => customDateRange!,
       ReportPeriod.today => DateTimeRange(start: today, end: today),
       ReportPeriod.yesterday => () {
         final yesterday = today.subtract(const Duration(days: 1));
@@ -329,6 +380,8 @@ class ReportFiltersState {
       ),
       ReportPeriod.custom => customDateRange ?? currentMonthDateRange(),
     };
+
+    return clampReportDateRange(raw);
   }
 
   static DateTimeRange currentMonthDateRange() {
@@ -340,10 +393,11 @@ class ReportFiltersState {
   }
 
   ReportQuery toQuery({int? page, int? limit, String? format}) {
+    final customRange = period == ReportPeriod.custom ? effectiveDateRange : null;
     return ReportQuery(
       period: period,
-      from: customDateRange?.start,
-      to: customDateRange?.end,
+      from: customRange?.start,
+      to: customRange?.end,
       date: selectedDate,
       page: page ?? currentPage,
       limit: limit ?? pageSize,
@@ -356,12 +410,17 @@ class ReportFiltersState {
       documentType: documentType,
       partyGroup: partyGroup,
       bankName: bankName,
+      bankAccountId: bankAccountId,
       taxRate: taxRate,
       loanAccount: loanAccount,
       status: status,
       partyType: partyType,
       inStockOnly: inStockOnly,
       format: format ?? this.format,
+      financialYear: financialYear,
+      month: month,
+      quarter: quarter,
+      nonTaxAsExempt: nonTaxAsExempt,
     );
   }
 
@@ -379,6 +438,7 @@ class ReportFiltersState {
     String? documentType,
     String? partyGroup,
     String? bankName,
+    String? bankAccountId,
     String? taxRate,
     String? loanAccount,
     String? status,
@@ -389,6 +449,13 @@ class ReportFiltersState {
     int? currentPage,
     int? pageSize,
     bool? isTableLoading,
+    String? financialYear,
+    String? month,
+    String? quarter,
+    bool? nonTaxAsExempt,
+    bool clearFinancialYear = false,
+    bool clearMonth = false,
+    bool clearQuarter = false,
     bool clearPartyId = false,
     bool clearGodownId = false,
     bool clearItemId = false,
@@ -397,6 +464,7 @@ class ReportFiltersState {
     bool clearDocumentType = false,
     bool clearPartyGroup = false,
     bool clearBankName = false,
+    bool clearBankAccountId = false,
     bool clearTaxRate = false,
     bool clearLoanAccount = false,
     bool clearStatus = false,
@@ -421,6 +489,9 @@ class ReportFiltersState {
           : (documentType ?? this.documentType),
       partyGroup: clearPartyGroup ? null : (partyGroup ?? this.partyGroup),
       bankName: clearBankName ? null : (bankName ?? this.bankName),
+      bankAccountId: clearBankAccountId
+          ? null
+          : (bankAccountId ?? this.bankAccountId),
       taxRate: clearTaxRate ? null : (taxRate ?? this.taxRate),
       loanAccount: clearLoanAccount ? null : (loanAccount ?? this.loanAccount),
       status: clearStatus ? null : (status ?? this.status),
@@ -431,6 +502,12 @@ class ReportFiltersState {
       currentPage: currentPage ?? this.currentPage,
       pageSize: pageSize ?? this.pageSize,
       isTableLoading: isTableLoading ?? this.isTableLoading,
+      financialYear: clearFinancialYear
+          ? null
+          : (financialYear ?? this.financialYear),
+      month: clearMonth ? null : (month ?? this.month),
+      quarter: clearQuarter ? null : (quarter ?? this.quarter),
+      nonTaxAsExempt: nonTaxAsExempt ?? this.nonTaxAsExempt,
     );
   }
 }

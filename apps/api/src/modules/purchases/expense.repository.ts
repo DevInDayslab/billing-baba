@@ -30,6 +30,7 @@ export class ExpenseRepository {
       id: expenses.id,
       categoryId: expenses.categoryId,
       categoryName: expenseCategories.name,
+      expenseItemId: expenses.expenseItemId,
       partyId: expenses.partyId,
       partyName: parties.name,
       amount: expenses.amount,
@@ -41,6 +42,7 @@ export class ExpenseRepository {
       attachments: expenses.attachments,
       expenseDate: expenses.expenseDate,
       paymentMode: expenses.paymentMode,
+      bankAccountId: expenses.bankAccountId,
       sourceReferenceId: expenses.sourceReferenceId,
       sourceReferenceType: expenses.sourceReferenceType,
       loyaltyPoints: expenses.loyaltyPoints,
@@ -166,6 +168,7 @@ export class ExpenseRepository {
       .values({
         businessId: values.businessId,
         categoryId: values.categoryId,
+        expenseItemId: values.expenseItemId ?? null,
         partyId: values.partyId ?? null,
         amount: values.amount,
         taxAmount: values.taxAmount ?? '0',
@@ -178,6 +181,7 @@ export class ExpenseRepository {
         paymentMode: (values.paymentMode ?? null) as
           | (typeof expenses.paymentMode.enumValues)[number]
           | null,
+        bankAccountId: values.bankAccountId ?? null,
         sourceReferenceId: values.sourceReferenceId ?? null,
         sourceReferenceType: values.sourceReferenceType ?? null,
         loyaltyPoints: values.loyaltyPoints ?? null,
@@ -210,6 +214,9 @@ export class ExpenseRepository {
         ...(values.categoryId !== undefined
           ? { categoryId: values.categoryId }
           : {}),
+        ...(values.expenseItemId !== undefined
+          ? { expenseItemId: values.expenseItemId }
+          : {}),
         ...(values.partyId !== undefined ? { partyId: values.partyId } : {}),
         ...(values.amount !== undefined ? { amount: values.amount } : {}),
         ...(values.taxAmount !== undefined
@@ -235,6 +242,9 @@ export class ExpenseRepository {
                 | (typeof expenses.paymentMode.enumValues)[number]
                 | null,
             }
+          : {}),
+        ...(values.bankAccountId !== undefined
+          ? { bankAccountId: values.bankAccountId }
           : {}),
         ...(values.sourceReferenceId !== undefined
           ? { sourceReferenceId: values.sourceReferenceId }
@@ -266,6 +276,51 @@ export class ExpenseRepository {
 
     if (!row) return null;
     return this.findById(businessId, expenseId);
+  }
+
+  async restoreFromRecycle(
+    businessId: string,
+    expenseId: string,
+    userId: string | null,
+  ): Promise<ExpenseRecord | null> {
+    const [row] = await this.db
+      .update(expenses)
+      .set({
+        isDeleted: false,
+        deletedAt: null,
+        updatedBy: userId,
+        updatedAt: new Date(),
+        syncVersion: sql`${expenses.syncVersion} + 1`,
+      })
+      .where(
+        and(
+          eq(expenses.id, expenseId),
+          eq(expenses.businessId, businessId),
+          eq(expenses.isDeleted, true),
+        ),
+      )
+      .returning({ id: expenses.id });
+
+    if (!row) return null;
+    return this.findById(businessId, expenseId);
+  }
+
+  async purgeFromRecycle(
+    businessId: string,
+    expenseId: string,
+  ): Promise<boolean> {
+    const result = await this.db
+      .delete(expenses)
+      .where(
+        and(
+          eq(expenses.id, expenseId),
+          eq(expenses.businessId, businessId),
+          eq(expenses.isDeleted, true),
+        ),
+      )
+      .returning({ id: expenses.id });
+
+    return result.length > 0;
   }
 
   async softDelete(

@@ -81,7 +81,7 @@ final class SaleInvoiceSettingsNotifierProvider
 }
 
 String _$saleInvoiceSettingsNotifierHash() =>
-    r'72e8859eef8415e64bb813abe97852a6906d9ce9';
+    r'9cc0bff05f33d441c97a9bfa9d1270784cd7448d';
 
 abstract class _$SaleInvoiceSettingsNotifier
     extends $AsyncNotifier<SaleInvoiceSettings> {

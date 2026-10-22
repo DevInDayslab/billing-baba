@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/constants/storage_keys.dart';
+import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_async_list.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_header.dart';
@@ -13,6 +15,7 @@ import 'package:billing_baba/features/parties/models/party_list_filter.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_contact_import_flow.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/party_name_stack.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:billing_baba/shared/widgets/table_filters/column_filter_trigger.dart';
@@ -21,6 +24,7 @@ import 'package:billing_baba/shared/widgets/table_filters/filter_result.dart';
 import 'package:billing_baba/shared/widgets/table_filters/filter_types.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
 
 enum PartyListSortColumn { name, amount }
@@ -60,7 +64,7 @@ class _PartyListSortState {
 }
 
 /// Fixed width for the Amount column in the Parties left list header.
-const partyListAmountHeaderWidth = 72.0;
+const partyListAmountHeaderWidth = 112.0;
 
 const _partyListFilterConfig = ColumnFilter(
   id: 'party_status',
@@ -85,6 +89,40 @@ class PartyListPanel extends ConsumerStatefulWidget {
 class _PartyListPanelState extends ConsumerState<PartyListPanel> {
   Timer? _debounce;
   _PartyListSortState _sort = const _PartyListSortState();
+  var _contactImportBannerVisible = false;
+  var _contactImportBannerLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (AppPlatform.current.isDesktop) {
+      unawaited(_loadContactImportBannerVisibility());
+    }
+  }
+
+  Future<void> _loadContactImportBannerVisibility() async {
+    final prefs = await SharedPreferences.getInstance();
+    final dismissed =
+        prefs.getBool(StorageKeys.partyContactImportBannerDismissed) ?? false;
+    if (!mounted) return;
+    setState(() {
+      _contactImportBannerVisible = !dismissed;
+      _contactImportBannerLoaded = true;
+    });
+  }
+
+  Future<void> _dismissContactImportBanner() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(StorageKeys.partyContactImportBannerDismissed, true);
+    if (!mounted) return;
+    setState(() => _contactImportBannerVisible = false);
+  }
+
+  Future<void> _openPartyContactImport() async {
+    await _dismissContactImportBanner();
+    if (!mounted) return;
+    await startDesktopPartyContactImport(context, ref);
+  }
 
   @override
   void dispose() {
@@ -119,7 +157,11 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
     Map<String, double>? outstandingIndex,
   ) {
     if (_sort.direction == PartyListSortDirection.none) {
-      return parties;
+      final sorted = List<PartyModel>.from(parties)
+        ..sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      return sorted;
     }
 
     final ascending = _sort.direction == PartyListSortDirection.ascending;
@@ -154,12 +196,18 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
   Widget build(BuildContext context) {
     final partiesAsync = ref.watch(partyListProvider);
     final outstandingIndex = ref.watch(partyOutstandingIndexProvider).value;
+    final activeFilter = ref.watch(partyListFilterProvider);
+    final fallbackParties = ref.watch(partiesListProvider);
+    final rawParties = partiesAsync.asData?.value;
     final parties = _sortedParties(
-      partiesAsync.asData?.value ?? ref.watch(partiesListProvider),
+      rawParties ??
+          (activeFilter == PartyListFilter.toReceive ||
+                  activeFilter == PartyListFilter.toPay
+              ? const <PartyModel>[]
+              : fallbackParties),
       outstandingIndex,
     );
     final selectedId = ref.watch(selectedPartyIdProvider);
-    final activeFilter = ref.watch(partyListFilterProvider);
     final searchQuery = ref.watch(partySearchQueryProvider);
     final usingCache = ref.watch(partiesUsingCacheProvider);
     final isFiltered =
@@ -193,6 +241,15 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
             onDebouncedChanged: _onSearchChanged,
           ),
         ),
+        if (AppPlatform.current.isDesktop &&
+            _contactImportBannerLoaded &&
+            _contactImportBannerVisible) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _PartyContactImportBanner(
+            onTap: () => unawaited(_openPartyContactImport()),
+            onDismiss: () => unawaited(_dismissContactImportBanner()),
+          ),
+        ],
         const SizedBox(height: 14),
         InventoryListHeader(
           height: inventoryListHeaderCompactHeight,
@@ -201,7 +258,16 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
           columns: [
             InventoryListColumn(
               label: 'PARTY NAME',
-              trailing: TableColumnFilterTrigger(
+              sortable: true,
+              isSorted: _sort.isSorted(PartyListSortColumn.name),
+              sortAscending: _sort.isAscending(PartyListSortColumn.name),
+              onSort: () => _toggleSort(PartyListSortColumn.name),
+            ),
+            InventoryListColumn(
+              label: 'AMOUNT',
+              fixedWidth: partyListAmountHeaderWidth,
+              alignEnd: true,
+              leading: TableColumnFilterTrigger(
                 config: _partyListFilterConfig,
                 iconOnly: true,
                 iconColor: AppColors.error,
@@ -210,14 +276,9 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
                     _onFilterSelected(_fromSelectFilter(result)),
               ),
               sortable: true,
-              isSorted: _sort.isSorted(PartyListSortColumn.name),
-              sortAscending: _sort.isAscending(PartyListSortColumn.name),
-              onSort: () => _toggleSort(PartyListSortColumn.name),
-            ),
-            const InventoryListColumn(
-              label: 'AMOUNT',
-              fixedWidth: partyListAmountHeaderWidth,
-              alignEnd: true,
+              isSorted: _sort.isSorted(PartyListSortColumn.amount),
+              sortAscending: _sort.isAscending(PartyListSortColumn.amount),
+              onSort: () => _toggleSort(PartyListSortColumn.amount),
             ),
           ],
         ),
@@ -408,6 +469,55 @@ class _PartyListSkeleton extends StatelessWidget {
           ),
           margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         ),
+      ),
+    );
+  }
+}
+
+class _PartyContactImportBanner extends StatelessWidget {
+  const _PartyContactImportBanner({
+    required this.onTap,
+    required this.onDismiss,
+  });
+
+  final VoidCallback onTap;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFF2E7D32),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: onTap,
+              child: const Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.xs,
+                  AppSpacing.sm,
+                ),
+                child: Text(
+                  'Easily convert your phone contacts into parties',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onDismiss,
+            tooltip: 'Dismiss',
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            icon: const Icon(Icons.close, color: Colors.white, size: 20),
+          ),
+        ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/voucher_print_actions.dart';
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/purchases/application/payment_out_provider.dart';
 import 'package:billing_baba/features/purchases/presentation/desktop/widgets/shared/transaction_form_busy_overlay.dart';
 import 'package:billing_baba/features/purchases/presentation/utils/transaction_form_save_flow.dart';
@@ -15,6 +16,8 @@ import 'package:billing_baba/shared/attachments/document_attachment_entity_type.
 import 'package:billing_baba/shared/attachments/document_attachment_providers.dart';
 import 'package:billing_baba/shared/attachments/transaction_attachment_actions.dart';
 import 'package:billing_baba/shared/forms/transaction_form_validation.dart';
+import 'package:billing_baba/features/purchases/purchase_constants.dart';
+import 'package:billing_baba/shared/widgets/payment_account_field.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -193,6 +196,16 @@ class _PaymentOutDialogState extends ConsumerState<PaymentOutDialog> {
     final form = ref.watch(paymentOutFormProvider);
     final notifier = ref.read(paymentOutFormProvider.notifier);
     final isSaving = form.isSaving;
+    final receiptPreview = watchDocumentNumberPreview(
+      ref,
+      paymentOutDocumentSeries,
+    );
+    final displayReceiptNo = resolveDocumentNumberDisplay(
+      documentId: null,
+      currentNumber: form.receiptNo,
+      preview: receiptPreview,
+      forceAuto: isUnsetDocumentNumber(form.receiptNo),
+    );
 
     return Stack(
       children: [
@@ -262,6 +275,13 @@ class _PaymentOutDialogState extends ConsumerState<PaymentOutDialog> {
                                     onSelected: notifier.updatePaymentType,
                                   ),
                                 ),
+                              ),
+                              PaymentAccountField(
+                                paymentMode: PurchasePaymentModes.toApi(
+                                  form.paymentType,
+                                ),
+                                selectedAccountId: form.bankAccountId,
+                                onChanged: notifier.updateBankAccountId,
                               ),
                               const SizedBox(height: AppSpacing.sm),
                               TextButton.icon(
@@ -441,7 +461,7 @@ class _PaymentOutDialogState extends ConsumerState<PaymentOutDialog> {
                               _LabeledField(
                                 label: 'Receipt No',
                                 child: Text(
-                                  form.receiptNo,
+                                  displayReceiptNo,
                                   style: saleFieldTextStyle.copyWith(
                                     fontWeight: FontWeight.w500,
                                   ),

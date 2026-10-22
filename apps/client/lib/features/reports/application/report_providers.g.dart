@@ -21,7 +21,7 @@ final class BillWiseProfitReportProvider
         argument: null,
         retry: null,
         name: r'billWiseProfitReportProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -35,7 +35,7 @@ final class BillWiseProfitReportProvider
 }
 
 String _$billWiseProfitReportHash() =>
-    r'8292e157fbf2cc7f607431054066f3306daf771b';
+    r'4da5bbdaa8647d88e7458598eaa46d3b2f930fbf';
 
 abstract class _$BillWiseProfitReport
     extends $AsyncNotifier<BillWiseProfitReportData> {
@@ -75,7 +75,7 @@ final class CashFlowReportProvider
         argument: null,
         retry: null,
         name: r'cashFlowReportProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -88,7 +88,7 @@ final class CashFlowReportProvider
   CashFlowReport create() => CashFlowReport();
 }
 
-String _$cashFlowReportHash() => r'73dc534ae93ebf30c5550da581be25139245f9ff';
+String _$cashFlowReportHash() => r'b8a94b48076d1ac676a66823b49ff076fd6e9020';
 
 abstract class _$CashFlowReport extends $AsyncNotifier<CashFlowReportData> {
   FutureOr<CashFlowReportData> build();
@@ -196,7 +196,7 @@ final class PartyReportByItemReportProvider
 }
 
 String _$partyReportByItemReportHash() =>
-    r'817db6a277e3cb663180dabee6ce31e86e6ed059';
+    r'53f3ec4c51fe377575615c6892e5a8b8cfa0acf5';
 
 abstract class _$PartyReportByItemReport
     extends $AsyncNotifier<PartyReportByItemReportData?> {
@@ -335,152 +335,6 @@ abstract class _$SalePurchaseByPartyGroupReport
                 SalePurchaseByPartyGroupReportData
               >,
               AsyncValue<SalePurchaseByPartyGroupReportData>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(Gstr9Report)
-final gstr9ReportProvider = Gstr9ReportProvider._();
-
-final class Gstr9ReportProvider
-    extends $AsyncNotifierProvider<Gstr9Report, Gstr9ReportData> {
-  Gstr9ReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'gstr9ReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$gstr9ReportHash();
-
-  @$internal
-  @override
-  Gstr9Report create() => Gstr9Report();
-}
-
-String _$gstr9ReportHash() => r'af36b498cdff9ce230a739b38cdaa1cc1c6e0b76';
-
-abstract class _$Gstr9Report extends $AsyncNotifier<Gstr9ReportData> {
-  FutureOr<Gstr9ReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<AsyncValue<Gstr9ReportData>, Gstr9ReportData>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<AsyncValue<Gstr9ReportData>, Gstr9ReportData>,
-              AsyncValue<Gstr9ReportData>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(SaleSummaryByHsnReport)
-final saleSummaryByHsnReportProvider = SaleSummaryByHsnReportProvider._();
-
-final class SaleSummaryByHsnReportProvider
-    extends
-        $AsyncNotifierProvider<
-          SaleSummaryByHsnReport,
-          SaleSummaryByHsnReportData
-        > {
-  SaleSummaryByHsnReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'saleSummaryByHsnReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$saleSummaryByHsnReportHash();
-
-  @$internal
-  @override
-  SaleSummaryByHsnReport create() => SaleSummaryByHsnReport();
-}
-
-String _$saleSummaryByHsnReportHash() =>
-    r'fb58a05422a6696c84c44c2a6cfa95b3d4337047';
-
-abstract class _$SaleSummaryByHsnReport
-    extends $AsyncNotifier<SaleSummaryByHsnReportData> {
-  FutureOr<SaleSummaryByHsnReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref =
-        this.ref
-            as $Ref<
-              AsyncValue<SaleSummaryByHsnReportData>,
-              SaleSummaryByHsnReportData
-            >;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<
-                AsyncValue<SaleSummaryByHsnReportData>,
-                SaleSummaryByHsnReportData
-              >,
-              AsyncValue<SaleSummaryByHsnReportData>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(SacReportReport)
-final sacReportReportProvider = SacReportReportProvider._();
-
-final class SacReportReportProvider
-    extends $AsyncNotifierProvider<SacReportReport, SacReportData> {
-  SacReportReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'sacReportReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$sacReportReportHash();
-
-  @$internal
-  @override
-  SacReportReport create() => SacReportReport();
-}
-
-String _$sacReportReportHash() => r'e321959ca300260b7443687826bdccb8115c2995';
-
-abstract class _$SacReportReport extends $AsyncNotifier<SacReportData> {
-  FutureOr<SacReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<AsyncValue<SacReportData>, SacReportData>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<AsyncValue<SacReportData>, SacReportData>,
-              AsyncValue<SacReportData>,
               Object?,
               Object?
             >;
@@ -678,7 +532,7 @@ final class ItemDetailReportProvider
   ItemDetailReport create() => ItemDetailReport();
 }
 
-String _$itemDetailReportHash() => r'790d64d97a07dcbb420fd6a6166974dd630f9262';
+String _$itemDetailReportHash() => r'f7d732167ab1efb3cfa4ac105d21408d5e6a73f6';
 
 abstract class _$ItemDetailReport
     extends $AsyncNotifier<ItemDetailReportData?> {
@@ -1128,7 +982,7 @@ final class BankStatementReportProvider
 }
 
 String _$bankStatementReportHash() =>
-    r'c751772a292af9c9411076a60730f03501ef862f';
+    r'0244e4af9d40f3d70ce4270fde65fffc571627e5';
 
 abstract class _$BankStatementReport
     extends $AsyncNotifier<BankStatementReportData?> {
@@ -1150,300 +1004,6 @@ abstract class _$BankStatementReport
                 BankStatementReportData?
               >,
               AsyncValue<BankStatementReportData?>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(GstTaxReport)
-final gstTaxReportProvider = GstTaxReportProvider._();
-
-final class GstTaxReportProvider
-    extends $AsyncNotifierProvider<GstTaxReport, GstTaxReportData> {
-  GstTaxReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'gstTaxReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$gstTaxReportHash();
-
-  @$internal
-  @override
-  GstTaxReport create() => GstTaxReport();
-}
-
-String _$gstTaxReportHash() => r'a6decc61b1af0d406e70fa98f737c8bf01f9008e';
-
-abstract class _$GstTaxReport extends $AsyncNotifier<GstTaxReportData> {
-  FutureOr<GstTaxReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref =
-        this.ref as $Ref<AsyncValue<GstTaxReportData>, GstTaxReportData>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<AsyncValue<GstTaxReportData>, GstTaxReportData>,
-              AsyncValue<GstTaxReportData>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(GstTaxRateReport)
-final gstTaxRateReportProvider = GstTaxRateReportProvider._();
-
-final class GstTaxRateReportProvider
-    extends $AsyncNotifierProvider<GstTaxRateReport, GstTaxRateReportData> {
-  GstTaxRateReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'gstTaxRateReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$gstTaxRateReportHash();
-
-  @$internal
-  @override
-  GstTaxRateReport create() => GstTaxRateReport();
-}
-
-String _$gstTaxRateReportHash() => r'62ef5bf777908adf40979dd64d549103862b4174';
-
-abstract class _$GstTaxRateReport extends $AsyncNotifier<GstTaxRateReportData> {
-  FutureOr<GstTaxRateReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref =
-        this.ref
-            as $Ref<AsyncValue<GstTaxRateReportData>, GstTaxRateReportData>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<
-                AsyncValue<GstTaxRateReportData>,
-                GstTaxRateReportData
-              >,
-              AsyncValue<GstTaxRateReportData>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(Form27eqReport)
-final form27eqReportProvider = Form27eqReportProvider._();
-
-final class Form27eqReportProvider
-    extends $AsyncNotifierProvider<Form27eqReport, TaxInvoiceReportData> {
-  Form27eqReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'form27eqReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$form27eqReportHash();
-
-  @$internal
-  @override
-  Form27eqReport create() => Form27eqReport();
-}
-
-String _$form27eqReportHash() => r'80a5338f71ebc342ae7514478d37f0423c8d5785';
-
-abstract class _$Form27eqReport extends $AsyncNotifier<TaxInvoiceReportData> {
-  FutureOr<TaxInvoiceReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref =
-        this.ref
-            as $Ref<AsyncValue<TaxInvoiceReportData>, TaxInvoiceReportData>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<
-                AsyncValue<TaxInvoiceReportData>,
-                TaxInvoiceReportData
-              >,
-              AsyncValue<TaxInvoiceReportData>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(TcsReceivableReport)
-final tcsReceivableReportProvider = TcsReceivableReportProvider._();
-
-final class TcsReceivableReportProvider
-    extends $AsyncNotifierProvider<TcsReceivableReport, TaxInvoiceReportData> {
-  TcsReceivableReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'tcsReceivableReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$tcsReceivableReportHash();
-
-  @$internal
-  @override
-  TcsReceivableReport create() => TcsReceivableReport();
-}
-
-String _$tcsReceivableReportHash() =>
-    r'4cc0d505bc092d30944a0b3c237133bc394bfa5c';
-
-abstract class _$TcsReceivableReport
-    extends $AsyncNotifier<TaxInvoiceReportData> {
-  FutureOr<TaxInvoiceReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref =
-        this.ref
-            as $Ref<AsyncValue<TaxInvoiceReportData>, TaxInvoiceReportData>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<
-                AsyncValue<TaxInvoiceReportData>,
-                TaxInvoiceReportData
-              >,
-              AsyncValue<TaxInvoiceReportData>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(TdsPayableReport)
-final tdsPayableReportProvider = TdsPayableReportProvider._();
-
-final class TdsPayableReportProvider
-    extends $AsyncNotifierProvider<TdsPayableReport, TaxInvoiceReportData> {
-  TdsPayableReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'tdsPayableReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$tdsPayableReportHash();
-
-  @$internal
-  @override
-  TdsPayableReport create() => TdsPayableReport();
-}
-
-String _$tdsPayableReportHash() => r'b9fa8ab59469891280f4ed8cbd18b5cc94e7028b';
-
-abstract class _$TdsPayableReport extends $AsyncNotifier<TaxInvoiceReportData> {
-  FutureOr<TaxInvoiceReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref =
-        this.ref
-            as $Ref<AsyncValue<TaxInvoiceReportData>, TaxInvoiceReportData>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<
-                AsyncValue<TaxInvoiceReportData>,
-                TaxInvoiceReportData
-              >,
-              AsyncValue<TaxInvoiceReportData>,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-@ProviderFor(TdsReceivableReport)
-final tdsReceivableReportProvider = TdsReceivableReportProvider._();
-
-final class TdsReceivableReportProvider
-    extends $AsyncNotifierProvider<TdsReceivableReport, TaxInvoiceReportData> {
-  TdsReceivableReportProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'tdsReceivableReportProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$tdsReceivableReportHash();
-
-  @$internal
-  @override
-  TdsReceivableReport create() => TdsReceivableReport();
-}
-
-String _$tdsReceivableReportHash() =>
-    r'7744c96ea9c0155f9dcbed93af3c7e8fb8fbedd3';
-
-abstract class _$TdsReceivableReport
-    extends $AsyncNotifier<TaxInvoiceReportData> {
-  FutureOr<TaxInvoiceReportData> build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref =
-        this.ref
-            as $Ref<AsyncValue<TaxInvoiceReportData>, TaxInvoiceReportData>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<
-                AsyncValue<TaxInvoiceReportData>,
-                TaxInvoiceReportData
-              >,
-              AsyncValue<TaxInvoiceReportData>,
               Object?,
               Object?
             >;
@@ -1919,7 +1479,7 @@ final class LoanStatementReportProvider
 }
 
 String _$loanStatementReportHash() =>
-    r'ac23b1567253aa261e69f95fb495714fc7b93872';
+    r'ca8f901a8f7e0ea88e2bfd8904a501f553e5f41f';
 
 abstract class _$LoanStatementReport
     extends $AsyncNotifier<LoanStatementReportData?> {

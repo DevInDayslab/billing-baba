@@ -4,6 +4,7 @@ class PosItem {
     required this.name,
     required this.sku,
     required this.price,
+    this.purchasePrice,
     required this.stock,
     this.categoryId,
     this.categoryName = 'Uncategorized',
@@ -12,6 +13,7 @@ class PosItem {
     this.imageUrl,
     this.imageMediaAssetId,
     this.hsnCode,
+    this.brandName,
   });
 
   final String id;
@@ -20,12 +22,14 @@ class PosItem {
   final String? categoryId;
   final String categoryName;
   final double price;
+  final double? purchasePrice;
   final double? mrp;
   final int stock;
   final String unit;
   final String? imageUrl;
   final String? imageMediaAssetId;
   final String? hsnCode;
+  final String? brandName;
 
   bool get isOutOfStock => stock <= 0;
 

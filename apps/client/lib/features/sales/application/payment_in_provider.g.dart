@@ -281,7 +281,7 @@ final class PaymentInFormProvider
   }
 }
 
-String _$paymentInFormHash() => r'9fe2d5760bed4746f7d3d135b79e4ec12b13c784';
+String _$paymentInFormHash() => r'd44ac9d867a98606e130189f980c4498fbd52b44';
 
 abstract class _$PaymentInForm extends $Notifier<PaymentInFormState> {
   PaymentInFormState build();

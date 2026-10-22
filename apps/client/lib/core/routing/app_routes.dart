@@ -4,12 +4,16 @@ abstract final class AppRoutes {
   static const login = '/login';
   static const verifyOtp = '/verify-otp';
   static const home = '/home';
+  static const accountant = '/accountant';
+  static const journalEntries = '/accountant/journal-entries';
   static const notifications = '/notifications';
   static const businessList = '/business-list';
   static const parties = '/parties';
   static const partyDetails = '/parties/party-details';
   static const partyGroups = '/parties/groups';
   static const partyHiddenLedger = '/parties/hidden-ledger';
+  static String partyContactImport(String token) =>
+      '/parties/import-contacts/$token';
   static const crm = '/crm';
   static const crmLeads = '/crm/leads';
   static const crmContacts = '/crm/contacts';
@@ -28,6 +32,8 @@ abstract final class AppRoutes {
   static const saleEstimateQuotation = '/sale/estimate-quotation';
   static const saleProformaInvoice = '/sale/proforma-invoice';
   static const salePaymentIn = '/sale/payment-in';
+  static const otherProductsAccounts = '/other-products/accounts';
+  static const saleCashAndBank = '$otherProductsAccounts/cash-and-bank';
   static const addPaymentIn = '/sale/add-payment-in';
   static const saleOrder = '/sale/order';
   static const addSaleOrder = '/sale/add-order';
@@ -39,6 +45,9 @@ abstract final class AppRoutes {
   static const addJobWork = '/sale/add-job-work';
   static const editJobWork = '/sale/edit-job-work';
   static const saleReturnCreditNote = '/sale/return-credit-note';
+  static const otherIncome = '$otherProductsAccounts/other-income';
+  static const addOtherIncome = '$otherProductsAccounts/add-other-income';
+  static const editOtherIncome = '$otherProductsAccounts/edit-other-income';
   static const saleFa = '/sale/fa';
   static const addSaleFa = '/sale/add-fa';
   static const editSaleFa = '/sale/edit-fa';
@@ -72,6 +81,22 @@ abstract final class AppRoutes {
   static const addExpense = '/purchase/add-expense';
   static const editExpense = '/purchase/edit-expense';
   static const editDebitNote = '/purchase/edit-debit-note';
+  static const loanAccounts = '$otherProductsAccounts/loan-accounts';
+  static const loanAccountDetail = '$otherProductsAccounts/loan-accounts/detail';
+  static const addLoanAccount = '$otherProductsAccounts/add-loan-account';
+  static const editLoanAccount = '$otherProductsAccounts/edit-loan-account';
+  static const addLoanTransaction = '$otherProductsAccounts/add-loan-transaction';
+
+  /// Legacy sale/purchase paths (redirected in [app_route_table]).
+  static const legacyOtherIncome = '/sale/other-income';
+  static const legacySaleCashAndBank = '/sale/cash-and-bank';
+  static const legacyLoanAccounts = '/purchase/loan-accounts';
+  static const legacyAddOtherIncome = '/sale/add-other-income';
+  static const legacyEditOtherIncome = '/sale/edit-other-income';
+  static const legacyAddLoanAccount = '/purchase/add-loan-account';
+  static const legacyEditLoanAccount = '/purchase/edit-loan-account';
+  static const legacyAddLoanTransaction = '/purchase/add-loan-transaction';
+  static const legacyLoanAccountDetail = '/purchase/loan-accounts/detail';
   static const reports = '/reports';
   static const reportsDashboard = '/reports/dashboard';
   static const reportsSales = '/reports/sales';
@@ -85,8 +110,13 @@ abstract final class AppRoutes {
   static const collaborationSyncShare = '/collaboration/sync-share';
   static const utilities = '/utilities';
   static const utilitiesImportItems = '/utilities/import-items';
+  static const utilitiesExportItems = '/utilities/export-items';
+  static const utilitiesImportParties = '/utilities/import-parties';
   static const utilitiesAddItemsBarcode = '/utilities/import-items/barcode';
+  static const utilitiesBulkUpdateItems = '/utilities/bulk-update-items';
   static const utilitiesBarcodeGenerator = '/utilities/barcode-generator';
+  static const utilitiesRecycleBin = '/utilities/recycle-bin';
+  static const otherProducts = '/other-products';
   static const developer = '/developer';
   static const developerDiagnostics = '/developer/diagnostics';
   static const developerComponents = '/developer/components';
@@ -108,10 +138,16 @@ abstract final class AppRoutes {
   static const developerComponentsEmptyStates =
       '/developer/components/empty-states';
   static const settings = '/settings';
+  static const settingsGeneral = '/settings/general';
+  static const settingsTransaction = '/settings/transaction';
   static const settingsTaxes = '/settings/taxes';
   static const settingsPreferences = '/settings/preferences';
   static const settingsPrint = '/settings/print';
   static const settingsTransactionMessages = '/settings/transaction-messages';
+  static const settingsParty = '/settings/party';
+  static const settingsServiceReminders = '/settings/service-reminders';
+  static const settingsAccounting = '/settings/accounting';
+  static const settingsMultiCurrency = '/settings/multi-currency';
   static const settingsBackup = '/settings/backup';
   static const settingsNotifications = '/settings/notifications';
   static const settingsReports = '/settings/reports';
@@ -126,6 +162,10 @@ abstract final class AppRoutes {
   static String settingsTab(String tabId) => '$settingsPreferences?tab=$tabId';
 
   static const plansPricing = '/plans-pricing';
+
+  /// Fast counter billing. Kept off the `/sale` prefix so it does not expand
+  /// the Sale document group in the sidebar.
+  static const saleScreen = '/sale-screen';
   static const subscriptionReview = '/plans-pricing/review';
   static const subscriptionPaymentProcessing =
       '/plans-pricing/payment-processing';
@@ -139,6 +179,7 @@ abstract final class AppRoutes {
   static bool isSaleInvoiceFormRoute(String path) {
     const exactFormRoutes = <String>{
       addSale,
+      saleScreen,
       addEstimate,
       addProforma,
       addSaleOrder,

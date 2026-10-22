@@ -31,14 +31,16 @@ import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_image_link_button.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternative_items_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternatives_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/general_information_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/manufacturing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/online_store_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/product_description_section.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_opening_stock_batches_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/item_batch_tracking_selector.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/stock_section.dart';
+import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/suppliers_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/tier_pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/rack_shelf_section.dart';
@@ -58,6 +60,7 @@ import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_
 import 'package:billing_baba/features/inventory/presentation/shared/item_image_pick_crop.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate_preference.dart';
+import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/utils/item_unit_qty_conversion.dart';
 import 'package:billing_baba/features/inventory/utils/min_wholesale_qty_units.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
@@ -233,20 +236,18 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   int _tabCountFor(ItemType type) {
     if (_isMobileFullPage) {
       if (type == ItemType.product) {
-        return widget.editItem != null ? 6 : 5;
+        return 6;
       }
       return 2;
     }
     if (type == ItemType.product) {
-      return widget.editItem != null ? 7 : 6;
+      return 7;
     }
     return 2;
   }
 
-  bool get _showDesktopAlternativesTab => widget.editItem != null;
-
   List<String> _mobileTabsFor(ItemType type) {
-    if (type == ItemType.product && widget.editItem != null) {
+    if (type == ItemType.product) {
       return const [
         'Pricing',
         'Stock',
@@ -256,15 +257,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         'Suppliers',
       ];
     }
-    return type == ItemType.product
-        ? const [
-            'Pricing',
-            'Stock',
-            'Product Description',
-            'Online Store',
-            'Suppliers',
-          ]
-        : const ['Pricing', 'Online Store'];
+    return const ['Pricing', 'Online Store'];
   }
 
   InventoryUnit? _selectedBaseUnit() {
@@ -457,7 +450,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         final reorderLevel = double.tryParse(detailDto.reorderLevel!);
         if (reorderLevel != null) {
           notifier.updateMinStock(reorderLevel);
-          _syncMinStockController(reorderLevel, ref.read(unitsProvider));
+          _syncMinStockController(
+            reorderLevel,
+            ref.read(unitsProvider),
+            quantityDecimalPlaces:
+                ref.read(itemQuantityDecimalPlacesProvider),
+          );
         }
       }
 
@@ -490,7 +488,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       _initialOpeningQty = openingQty;
       if (openingQty > 0) {
         notifier.updateOpeningQty(openingQty);
-        _syncOpeningQtyController(openingQty, ref.read(unitsProvider));
+        _syncOpeningQtyController(
+          openingQty,
+          ref.read(unitsProvider),
+          quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
+        );
       }
 
       final openingGodown = detailDto.openingStock?.godowns.firstOrNull;
@@ -1213,8 +1215,17 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         );
     final updated = ref.read(addItemFormProvider);
     final units = ref.read(unitsProvider);
-    _syncOpeningQtyController(updated.openingQty, units);
-    _syncMinStockController(updated.minStock, units);
+    final qtyDecimals = ref.read(itemQuantityDecimalPlacesProvider);
+    _syncOpeningQtyController(
+      updated.openingQty,
+      units,
+      quantityDecimalPlaces: qtyDecimals,
+    );
+    _syncMinStockController(
+      updated.minStock,
+      units,
+      quantityDecimalPlaces: qtyDecimals,
+    );
   }
 
   String _displayUnitLabel() {
@@ -1262,6 +1273,36 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         .firstOrNull;
     final itemSettings =
         ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
+
+    ref.listen(itemSettingsProvider, (previous, next) {
+      final settings = next.value;
+      if (settings == null) return;
+      if (!settings.vyapar.hasBatchTrackingFieldsConfigured &&
+          form.batchTrackingEnabled) {
+        notifier.clearBatchTracking();
+        _syncOpeningQtyController(
+          ref.read(addItemFormProvider).openingQty,
+          ref.read(unitsProvider),
+          quantityDecimalPlaces: settings.quantityDecimalPlaces,
+        );
+      }
+    });
+
+    ref.listen<int>(itemQuantityDecimalPlacesProvider, (previous, next) {
+      if (previous == next) return;
+      final units = ref.read(unitsProvider);
+      final currentForm = ref.read(addItemFormProvider);
+      _syncOpeningQtyController(
+        currentForm.openingQty,
+        units,
+        quantityDecimalPlaces: next,
+      );
+      _syncMinStockController(
+        currentForm.minStock,
+        units,
+        quantityDecimalPlaces: next,
+      );
+    });
 
     final formBody = buildFormBody(
       form,
@@ -1313,28 +1354,39 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         : availableWidth.clamp(0, _addItemDialogMaxWidth);
 
     final dialogWidth = preferredWidth.toDouble();
-    final dialogHeight = media.height * _addItemDialogMaxHeightFactor;
+    final fallbackHeight = media.height * _addItemDialogMaxHeightFactor;
     const dividerHeight = 1.0;
 
     return _wrapWithCloseGuard(
-      SizedBox(
-        width: dialogWidth,
-        height: dialogHeight,
-        child: Material(
-          color: AppColors.surface,
-          borderRadius: AppRadius.lgBorder,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(form),
-              const Divider(height: dividerHeight, color: _cardBorder),
-              Expanded(child: formBody),
-              const Divider(height: dividerHeight, color: _cardBorder),
-              _buildFooter(),
-            ],
-          ),
-        ),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          // Respect [FormDialogShell] max height (insets + short windows). A
+          // fixed 93% screen height overflows and clips fields instead of scrolling.
+          final height = constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : fallbackHeight;
+
+          return SizedBox(
+            width: dialogWidth,
+            height: height,
+            child: Material(
+              color: AppColors.surface,
+              borderRadius: AppRadius.lgBorder,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.max,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(form),
+                  const Divider(height: dividerHeight, color: _cardBorder),
+                  Expanded(child: formBody),
+                  const Divider(height: dividerHeight, color: _cardBorder),
+                  _buildFooter(),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -1364,14 +1416,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        FormSpacing.page,
-        FormSpacing.section,
-        FormSpacing.page,
-        FormSpacing.section,
-      ),
+    return Scrollbar(
+      thumbVisibility: true,
       child: SingleChildScrollView(
+        primary: true,
+        padding: const EdgeInsets.fromLTRB(
+          FormSpacing.page,
+          FormSpacing.section,
+          FormSpacing.page,
+          FormSpacing.section,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -1408,39 +1462,36 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
               onBrandSelected: notifier.setBrand,
               unitLabel: _displayUnitLabel(),
               onSelectUnit: _openUnitPicker,
-              alternativesInlineAddButton: widget.editItem == null
-                  ? Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        AlternativeItemsAddButton(
-                          selectedItemIds: form.alternativeItemIds,
-                          excludeItemId: widget.editItem?.id,
-                          onChanged: notifier.setAlternativeItemIds,
-                        ),
-                        AddItemImageLinkButton(
-                          itemType: form.itemType,
-                          onPressed: () => unawaited(_addItemPhoto()),
-                        ),
-                      ],
-                    )
-                  : AddItemImageLinkButton(
-                      itemType: form.itemType,
-                      onPressed: () => unawaited(_addItemPhoto()),
-                    ),
-              alternativesListSection: widget.editItem == null
-                  ? AlternativeItemsListSection(
-                      selectedItemIds: form.alternativeItemIds,
-                      excludeItemId: widget.editItem?.id,
-                      onChanged: notifier.setAlternativeItemIds,
-                    )
-                  : null,
+              alternativesInlineAddButton: AddItemImageLinkButton(
+                itemType: form.itemType,
+                onPressed: () => unawaited(_addItemPhoto()),
+              ),
+              alternativesListSection: null,
               itemId: widget.editItem?.id,
               seedPrimaryImageUrl: widget.editItem?.primaryImageUrl,
               pendingItemPhotos: _pendingItemPhotos,
               onPendingPhotoTap: (index) => unawaited(_openPendingPhoto(index)),
+              showCategory: itemSettings.itemCategory,
+              showDescription: itemSettings.descriptionEnabled,
+              showHsnSacCode: itemSettings.hsnSacCode,
+              descriptionFieldLabel: itemSettings.resolvedDescriptionFieldLabel,
             ),
+            if (form.itemType == ItemType.product &&
+                itemSettings.vyapar.hasBatchTrackingFieldsConfigured) ...[
+              const SizedBox(height: FormSpacing.section),
+              ItemBatchTrackingSelector(
+                enabled: form.batchTrackingEnabled,
+                onEnabledChanged: notifier.setBatchTrackingEnabled,
+                onClearTracking: () {
+                  notifier.clearBatchTracking();
+                  _syncOpeningQtyController(
+                    0,
+                    ref.read(unitsProvider),
+                    quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+                  );
+                },
+              ),
+            ],
             const SizedBox(height: FormSpacing.section),
             _buildTabBar(form),
             const Divider(height: 1, color: _cardBorder),
@@ -1449,7 +1500,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
               key: ValueKey(
                 'add-item-tab-${form.itemType.name}-${form.activeTab}',
               ),
-              child: _buildActiveTabContent(form, notifier, itemSettings),
+              child: _buildActiveTabContent(
+                form,
+                notifier,
+                itemSettings,
+                selectedCategory,
+              ),
             ),
           ],
         ),
@@ -1514,6 +1570,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           onScanBarcode: showBarcodeScan ? _scanBarcode : null,
           showCategory: itemSettings.itemCategory,
           showDescription: itemSettings.descriptionEnabled,
+          showHsnSacCode: itemSettings.hsnSacCode,
+          descriptionFieldLabel: itemSettings.resolvedDescriptionFieldLabel,
           showManufacturing:
               form.itemType == ItemType.product && itemSettings.manufacturing,
           selectedAlternativeItemIds: form.alternativeItemIds,
@@ -1677,15 +1735,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         minStockUnitId: form.minStockUnitId,
         onOpeningQtyUnitChanged: notifier.setOpeningQtyUnitId,
         onMinStockUnitChanged: notifier.setMinStockUnitId,
+        quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
       ),
       2 => MobileAddItemProductDescriptionSection(
         descriptionController: _onlineStoreDescriptionController,
         onDescriptionChanged: notifier.updateOnlineStoreDescription,
       ),
       3 => _buildMobileOnlineStoreSection(form, notifier),
-      4 when widget.editItem != null => Padding(
+      4 => Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
-        child: AlternativesSection(itemId: widget.editItem?.id),
+        child: _buildAlternativesTab(form, notifier),
       ),
       _ => Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -1796,6 +1855,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     AddItemFormState form,
     AddItemForm notifier,
     ItemSettings itemSettings,
+    String? selectedCategory,
   ) {
     if (_isMobileFullPage) {
       return _buildMobileTabContent(form, notifier, itemSettings);
@@ -1814,22 +1874,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       };
     }
 
-    if (!_showDesktopAlternativesTab) {
-      return switch (tabIndex) {
-        0 => _buildPricingTab(
-          form,
-          notifier,
-          isService: false,
-          itemSettings: itemSettings,
-        ),
-        1 => _buildStockTab(form, notifier),
-        2 => _buildProductDescriptionTab(form, notifier),
-        3 => _buildOnlineStoreTab(form, notifier),
-        4 => _buildManufacturingTab(form, notifier),
-        _ => _buildSuppliersTab(form, notifier),
-      };
-    }
-
     return switch (tabIndex) {
       0 => _buildPricingTab(
         form,
@@ -1837,11 +1881,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         isService: false,
         itemSettings: itemSettings,
       ),
-      1 => _buildStockTab(form, notifier),
+      1 => _buildStockTab(
+        form,
+        notifier,
+        itemSettings: itemSettings,
+        categoryName: selectedCategory,
+      ),
       2 => _buildProductDescriptionTab(form, notifier),
       3 => _buildOnlineStoreTab(form, notifier),
       4 => _buildManufacturingTab(form, notifier),
-      5 => _buildAlternativesTab(),
+      5 => _buildAlternativesTab(form, notifier),
       _ => _buildSuppliersTab(form, notifier),
     };
   }
@@ -1919,6 +1968,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           onPurchasePriceTaxModeChanged: notifier.setPurchasePriceTaxMode,
           taxRate: form.taxRate,
           onTaxRateChanged: notifier.setTaxRate,
+          decimalInputFormatter: ItemQuantityInput.formatter(
+            itemSettings.quantityDecimalPlaces,
+          ),
         ),
         const SizedBox(height: FormSpacing.section),
         TierPricingSection(
@@ -1940,23 +1992,33 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
-  void _syncOpeningQtyController(double baseQty, List<InventoryUnit> units) {
+  void _syncOpeningQtyController(
+    double baseQty,
+    List<InventoryUnit> units, {
+    required int quantityDecimalPlaces,
+  }) {
     final form = ref.read(addItemFormProvider);
     _openingQtyController.text = _displayStockQtyText(
       baseQty: baseQty,
       displayUnitId: form.openingQtyUnitId,
       form: form,
       units: units,
+      quantityDecimalPlaces: quantityDecimalPlaces,
     );
   }
 
-  void _syncMinStockController(double baseQty, List<InventoryUnit> units) {
+  void _syncMinStockController(
+    double baseQty,
+    List<InventoryUnit> units, {
+    required int quantityDecimalPlaces,
+  }) {
     final form = ref.read(addItemFormProvider);
     _minStockController.text = _displayStockQtyText(
       baseQty: baseQty,
       displayUnitId: form.minStockUnitId,
       form: form,
       units: units,
+      quantityDecimalPlaces: quantityDecimalPlaces,
     );
   }
 
@@ -1965,10 +2027,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required String? displayUnitId,
     required AddItemFormState form,
     required List<InventoryUnit> units,
+    required int quantityDecimalPlaces,
   }) {
     if (baseQty == 0) return '';
     final baseUnitId = form.baseUnitId;
-    if (baseUnitId == null) return formatItemQtyFieldValue(baseQty);
+    if (baseUnitId == null) {
+      return formatItemQtyFieldValue(
+        baseQty,
+        decimalPlaces: quantityDecimalPlaces,
+      );
+    }
     final rate = resolveBaseToSecondaryRate(
       units: units,
       baseUnitId: baseUnitId,
@@ -1981,10 +2049,41 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       secondaryUnitId: form.secondaryUnitId,
       baseToSecondaryRate: rate,
     );
-    return formatItemQtyFieldValue(display);
+    return formatItemQtyFieldValue(
+      display,
+      decimalPlaces: quantityDecimalPlaces,
+    );
   }
 
-  Widget _buildStockTab(AddItemFormState form, AddItemForm notifier) {
+  Future<void> _openOpeningStockBatchesDialog({
+    required AddItemFormState form,
+    required AddItemForm notifier,
+    required ItemSettings itemSettings,
+    required String? categoryName,
+  }) async {
+    final result = await showAddOpeningStockBatchesDialog(
+      context,
+      itemName: form.itemName.trim().isEmpty ? 'Item' : form.itemName.trim(),
+      categoryLabel: categoryName ?? '',
+      vyapar: itemSettings.vyapar,
+      initialRows: form.openingStockBatches,
+      quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+    );
+    if (result == null || !mounted) return;
+    notifier.setOpeningStockBatches(result);
+    _syncOpeningQtyController(
+      ref.read(addItemFormProvider).openingQty,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+    );
+  }
+
+  Widget _buildStockTab(
+    AddItemFormState form,
+    AddItemForm notifier, {
+    required ItemSettings itemSettings,
+    String? categoryName,
+  }) {
     final units = ref.watch(unitsProvider);
     final stockQtyUnitOptions = minWholesaleQtyUnitOptions(
       allUnits: units,
@@ -2058,6 +2157,18 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onRackLocationSynced: (rack) {
         setState(() => _initialRackLocation = rack);
       },
+      quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+      showOpeningBatchButton:
+          form.batchTrackingEnabled &&
+          itemSettings.vyapar.hasBatchTrackingFieldsConfigured,
+      onOpeningBatchTap: () => unawaited(
+        _openOpeningStockBatchesDialog(
+          form: form,
+          notifier: notifier,
+          itemSettings: itemSettings,
+          categoryName: categoryName,
+        ),
+      ),
     );
   }
 
@@ -2120,9 +2231,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
-  Widget _buildAlternativesTab() {
+  Widget _buildAlternativesTab(
+    AddItemFormState form,
+    AddItemForm notifier,
+  ) {
+    if (widget.editItem != null) {
+      return AlternativesSection(itemId: widget.editItem!.id);
+    }
     return AlternativesSection(
-      itemId: widget.editItem?.id,
+      draftAlternativeItemIds: form.alternativeItemIds,
+      onDraftAlternativeItemIdsChanged: notifier.setAlternativeItemIds,
     );
   }
 
@@ -2165,24 +2283,15 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   Widget _buildTabBar(AddItemFormState form) {
     final tabs = form.itemType == ItemType.product
-        ? (_showDesktopAlternativesTab
-              ? const [
-                  'Pricing',
-                  'Stock',
-                  'Product Description',
-                  'Online Store',
-                  'Manufacturing',
-                  'Alternatives',
-                  'Suppliers',
-                ]
-              : const [
-                  'Pricing',
-                  'Stock',
-                  'Product Description',
-                  'Online Store',
-                  'Manufacturing',
-                  'Suppliers',
-                ])
+        ? const [
+            'Pricing',
+            'Stock',
+            'Product Description',
+            'Online Store',
+            'Manufacturing',
+            'Alternatives',
+            'Suppliers',
+          ]
         : const ['Pricing', 'Online Store'];
 
     return TabBar(

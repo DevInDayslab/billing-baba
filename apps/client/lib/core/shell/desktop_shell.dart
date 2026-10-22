@@ -12,14 +12,14 @@ import 'package:billing_baba/features/collaboration/application/navigation_permi
 import 'package:billing_baba/features/collaboration/application/permission_service.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/collaboration/models/collaboration_sub_route.dart';
-import 'package:billing_baba/features/crm/models/crm_sub_route.dart';
 import 'package:billing_baba/features/dashboard/application/quick_create_executor.dart';
 import 'package:billing_baba/features/dashboard/application/quick_create_menu_provider.dart';
 import 'package:billing_baba/features/dashboard/application/shell_sidebar_provider.dart';
 import 'package:billing_baba/features/dashboard/models/quick_create_action.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/app_top_bar.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/quick_create_menu.dart';
-import 'package:billing_baba/features/pos/application/pos_session_provider.dart';
+import 'package:billing_baba/features/other_products/models/other_product_sub_route.dart';
+import 'package:billing_baba/features/parties/parties_navigation.dart';
 import 'package:billing_baba/features/purchases/models/purchase_sub_route.dart';
 import 'package:billing_baba/features/sales/models/sale_sub_route.dart';
 import 'package:billing_baba/features/search/application/search_dialog_provider.dart';
@@ -29,6 +29,7 @@ import 'package:billing_baba/features/tasks/application/task_completion_undo_red
 import 'package:billing_baba/features/tasks/presentation/task_undo_redo_snackbar.dart';
 import 'package:billing_baba/features/tasks/presentation/task_undo_redo_shortcuts.dart';
 import 'package:billing_baba/features/search/presentation/desktop/search_dialog.dart';
+import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/utilities/models/utilities_sub_route.dart';
 import 'package:billing_baba/shared/image/image_startup_warmup.dart';
 import 'package:flutter/material.dart';
@@ -58,9 +59,10 @@ abstract final class _SidebarTokens {
   static const reports = Color(0xFF3B82F6);
   static const sync = Color(0xFFA78BFA);
   static const utilities = Color(0xFFFBBF24);
-  static const developer = Color(0xFFC4B5FD);
+  static const otherProducts = Color(0xFF38BDF8);
   static const settings = Color(0xFF94A3B8);
   static const plans = Color(0xFFF472B6);
+  static const saleScreen = Color(0xFF60A5FA);
 
   static const activeGradient = LinearGradient(
     colors: [Color(0xFF6338E0), Color(0xFF5B4FCF)],
@@ -79,6 +81,12 @@ String _searchShortcutBadge() {
   return AppPlatform.current.isMacOS ? '⌘F' : 'Ctrl+F';
 }
 
+/// Expanded desktop sidebar width — fits longest nav label + chevron with minimal gutters.
+const _desktopSidebarExpandedWidth = 224.0;
+
+const _sidebarTileMarginH = AppSpacing.sm;
+const _sidebarNavPaddingH = AppSpacing.sm;
+
 /// Desktop app shell with collapsible sidebar and top action bar.
 class DesktopShell extends ConsumerStatefulWidget {
   const DesktopShell({required this.child, super.key});
@@ -90,7 +98,7 @@ class DesktopShell extends ConsumerStatefulWidget {
 }
 
 class _DesktopShellState extends ConsumerState<DesktopShell> {
-  static const _sidebarExpandedWidth = 220.0;
+  static const _sidebarExpandedWidth = _desktopSidebarExpandedWidth;
   static const _sidebarCollapsedWidth = 60.0;
   static const _sidebarCompactLayoutMaxWidth = 140.0;
   static const _overlayBreakpoint = 800.0;
@@ -107,14 +115,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   bool _isSaleExpanded = false;
   bool _isPurchaseExpanded = false;
   bool _expandInitialized = false;
-  bool _isCrmExpanded = false;
-  bool _crmExpandInitialized = false;
   bool _isUtilitiesExpanded = false;
   bool _utilitiesExpandInitialized = false;
   bool _isCollaborationExpanded = false;
   bool _collaborationExpandInitialized = false;
-  bool _isDeveloperExpanded = false;
-  bool _developerExpandInitialized = false;
   bool? _wasOverlaySidebar;
   bool _useOverlaySidebar = false;
   String? _lastRecordedSearchRoute;
@@ -171,18 +175,11 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     if (!_expandInitialized) {
       _expandInitialized = true;
       final location = GoRouterState.of(context).uri.path;
-      if (location.startsWith(AppRoutes.sale)) {
+      if (_isSaleGroupLocation(location)) {
         _isSaleExpanded = true;
       }
       if (location.startsWith(AppRoutes.purchase)) {
         _isPurchaseExpanded = true;
-      }
-    }
-    if (!_crmExpandInitialized) {
-      _crmExpandInitialized = true;
-      final location = GoRouterState.of(context).uri.path;
-      if (location.startsWith(AppRoutes.crm)) {
-        _isCrmExpanded = true;
       }
     }
     if (!_utilitiesExpandInitialized) {
@@ -199,18 +196,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         _isCollaborationExpanded = true;
       }
     }
-    if (!_developerExpandInitialized) {
-      _developerExpandInitialized = true;
-      final location = GoRouterState.of(context).uri.path;
-      if (location.startsWith(AppRoutes.developer)) {
-        _isDeveloperExpanded = true;
-      }
-    }
   }
 
-  static final List<_NavSubItem> _crmSubItems = CrmSubRoutes.items
-      .map((item) => _NavSubItem(route: item.route, label: item.label))
-      .toList();
+  static bool _isSettingsLocation(String location) {
+    return location.startsWith(AppRoutes.settings) ||
+        location == AppRoutes.itemsSettings;
+  }
 
   static final List<_NavSubItem> _saleSubItems = SaleSubRoutes.items
       .where(
@@ -233,21 +224,6 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       .map((item) => _NavSubItem(route: item.route, label: item.label))
       .toList();
 
-  static final List<_NavSubItem> _developerSubItems = [
-    const _NavSubItem(
-      route: AppRoutes.developerComponents,
-      label: 'Components',
-    ),
-    const _NavSubItem(
-      route: AppRoutes.developerComponentsTableFilters,
-      label: 'Table Filters',
-    ),
-    const _NavSubItem(
-      route: AppRoutes.developerDiagnostics,
-      label: 'Diagnostics',
-    ),
-  ];
-
   List<_NavItem> get _allNavItems => [
     const _NavItem(
       route: AppRoutes.home,
@@ -260,14 +236,6 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       icon: LucideIcons.users,
       iconColor: _SidebarTokens.parties,
       label: 'Parties',
-    ),
-    _NavItem(
-      icon: LucideIcons.heartHandshake,
-      iconColor: _SidebarTokens.crm,
-      label: 'CRM',
-      isExpandable: true,
-      routePrefix: AppRoutes.crm,
-      subItems: _crmSubItems,
     ),
     const _NavItem(
       route: AppRoutes.items,
@@ -285,7 +253,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     ),
     if (!ShellSidebarVisibility.hidePos)
       const _NavItem(
-        route: AppRoutes.pos,
+        route: AppRoutes.saleScreen,
         icon: Icons.point_of_sale_outlined,
         iconColor: _SidebarTokens.pos,
         label: 'POS',
@@ -322,18 +290,15 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         routePrefix: AppRoutes.utilities,
         subItems: _utilitiesSubItems,
       ),
-    if (!ShellSidebarVisibility.hideDeveloper)
-      _NavItem(
-        icon: LucideIcons.code,
-        iconColor: _SidebarTokens.developer,
-        label: 'Developer',
-        isExpandable: true,
-        routePrefix: AppRoutes.developer,
-        subItems: _developerSubItems,
-      ),
+    const _NavItem(
+      route: AppRoutes.otherProducts,
+      icon: LucideIcons.boxes,
+      iconColor: _SidebarTokens.otherProducts,
+      label: 'Other Products',
+    ),
     if (!ShellSidebarVisibility.hideSettings)
       const _NavItem(
-        route: AppRoutes.settings,
+        route: AppRoutes.settingsGeneral,
         icon: LucideIcons.settings,
         iconColor: _SidebarTokens.settings,
         label: 'Settings',
@@ -368,12 +333,20 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
     if (!item.isExpandable) return item;
 
-    final subItems = item.subItems
+    var subItems = item.subItems
         .where(
           (sub) =>
               NavigationPermissionRegistry.isVisible(sub.route, permissions),
         )
         .toList();
+    final general = ref.watch(generalSettingsProvider).value;
+    if (general != null &&
+        (item.routePrefix == AppRoutes.sale ||
+            item.routePrefix == AppRoutes.purchase)) {
+      subItems = subItems
+          .where((sub) => general.isNavRouteVisible(sub.route))
+          .toList();
+    }
     if (subItems.isEmpty) return null;
 
     return _NavItem(
@@ -387,17 +360,25 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     );
   }
 
+  /// `/sale/...` documents only. `/sale-screen` must not open the Sale group.
+  bool _isSaleGroupLocation(String location) {
+    return location == AppRoutes.sale ||
+        location.startsWith('${AppRoutes.sale}/');
+  }
+
   void _navigateTo(String route) {
     final overlayLayout = _useOverlaySidebar;
     final sidebarNotifier = ref.read(shellSidebarProvider.notifier);
 
+    if (route == AppRoutes.partyDetails) {
+      PartiesNavigation.prepareSidebarEntry(ref);
+    }
+
     setState(() {
-      _isSaleExpanded = route.startsWith(AppRoutes.sale);
+      _isSaleExpanded = _isSaleGroupLocation(route);
       _isPurchaseExpanded = route.startsWith(AppRoutes.purchase);
-      _isCrmExpanded = route.startsWith(AppRoutes.crm);
       _isUtilitiesExpanded = route.startsWith(AppRoutes.utilities);
       _isCollaborationExpanded = route.startsWith(AppRoutes.collaboration);
-      _isDeveloperExpanded = route.startsWith(AppRoutes.developer);
     });
     context.go(route);
     _scheduleSidebarCloseAfterNavigation(
@@ -470,9 +451,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             }
             _wasOverlaySidebar = useOverlaySidebar;
 
-            final showTopBar =
-                currentLocation != AppRoutes.pos ||
-                !ref.watch(posSessionProvider).isTerminalOpen;
+            const showTopBar = true;
             final mainContent = _ShellShortcutScope(
               quickCreateEnabled: showTopBar,
               shortcutFocusNode: _shellShortcutFocusNode,
@@ -482,7 +461,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   children: [
                     if (showTopBar)
                       AppTopBar(showMenuButton: useOverlaySidebar),
-                    Expanded(child: widget.child),
+                    Expanded(child: _ScaledShellContent(child: widget.child)),
                   ],
                 ),
               ),
@@ -568,23 +547,25 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           constraints.maxWidth,
         );
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildSidebarHeader(
-              collapsed: compactLayout,
-              showCloseButton: showCloseButton,
-              sidebarNotifier: sidebarNotifier,
-            ),
-            Expanded(
-              child: _buildNavList(
-                currentLocation,
+        return _SidebarHoverRegion(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildSidebarHeader(
                 collapsed: compactLayout,
-                permissions: permissions,
+                showCloseButton: showCloseButton,
+                sidebarNotifier: sidebarNotifier,
               ),
-            ),
-            _buildSidebarFooter(collapsed: compactLayout),
-          ],
+              Expanded(
+                child: _buildNavList(
+                  currentLocation,
+                  collapsed: compactLayout,
+                  permissions: permissions,
+                ),
+              ),
+              _buildSidebarFooter(collapsed: compactLayout),
+            ],
+          ),
         );
       },
     );
@@ -703,8 +684,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     required PermissionService permissions,
   }) {
     final navItems = _visibleNavItems(permissions);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    return _SidebarNavScroll(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -724,35 +704,29 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     if (item.isExpandable) {
       final isSale = item.routePrefix == AppRoutes.sale;
       final isPurchase = item.routePrefix == AppRoutes.purchase;
-      final isCrm = item.routePrefix == AppRoutes.crm;
       final isUtilities = item.routePrefix == AppRoutes.utilities;
       final isCollaboration = item.routePrefix == AppRoutes.collaboration;
-      final isDeveloper = item.routePrefix == AppRoutes.developer;
       final routePrefix = item.routePrefix ?? item.route!;
 
       final isParentActive = isSale
-          ? currentLocation.startsWith(AppRoutes.sale)
+          ? _isSaleGroupLocation(currentLocation)
           : isPurchase
           ? currentLocation.startsWith(AppRoutes.purchase)
-          : isCrm
-          ? currentLocation.startsWith(AppRoutes.crm)
           : isUtilities
           ? currentLocation.startsWith(AppRoutes.utilities)
           : isCollaboration
           ? currentLocation.startsWith(AppRoutes.collaboration)
-          : isDeveloper && currentLocation.startsWith(AppRoutes.developer);
+          : false;
 
       final isExpanded = isSale
           ? _isSaleExpanded
           : isPurchase
           ? _isPurchaseExpanded
-          : isCrm
-          ? _isCrmExpanded
           : isUtilities
           ? _isUtilitiesExpanded
           : isCollaboration
           ? _isCollaborationExpanded
-          : isDeveloper && _isDeveloperExpanded;
+          : false;
 
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -768,14 +742,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                 _isSaleExpanded = !_isSaleExpanded;
               } else if (isPurchase) {
                 _isPurchaseExpanded = !_isPurchaseExpanded;
-              } else if (isCrm) {
-                _isCrmExpanded = !_isCrmExpanded;
               } else if (isUtilities) {
                 _isUtilitiesExpanded = !_isUtilitiesExpanded;
               } else if (isCollaboration) {
                 _isCollaborationExpanded = !_isCollaborationExpanded;
-              } else if (isDeveloper) {
-                _isDeveloperExpanded = !_isDeveloperExpanded;
               }
             }),
             onCollapsedTap: () {
@@ -785,14 +755,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   _isSaleExpanded = true;
                 } else if (isPurchase) {
                   _isPurchaseExpanded = true;
-                } else if (isCrm) {
-                  _isCrmExpanded = true;
                 } else if (isUtilities) {
                   _isUtilitiesExpanded = true;
                 } else if (isCollaboration) {
                   _isCollaborationExpanded = true;
-                } else if (isDeveloper) {
-                  _isDeveloperExpanded = true;
                 }
               });
             },
@@ -820,7 +786,11 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             (item.route == AppRoutes.partyDetails &&
                 currentLocation.startsWith(AppRoutes.parties)) ||
             (item.route == AppRoutes.reports &&
-                currentLocation.startsWith(AppRoutes.reports)));
+                currentLocation.startsWith(AppRoutes.reports)) ||
+            (item.route == AppRoutes.settingsGeneral &&
+                _isSettingsLocation(currentLocation)) ||
+            (item.route == AppRoutes.otherProducts &&
+                OtherProductSubRoutes.matchesLocation(currentLocation)));
 
     return _SidebarNavTile(
       item: item,
@@ -939,6 +909,156 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   }
 }
 
+/// Tracks pointer hover anywhere on the sidebar panel (nav scrollbar visibility).
+class _SidebarHoverScope extends InheritedWidget {
+  const _SidebarHoverScope({
+    required this.isHovered,
+    required super.child,
+  });
+
+  final bool isHovered;
+
+  static bool isHoveredOf(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<_SidebarHoverScope>()
+            ?.isHovered ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(_SidebarHoverScope oldWidget) {
+    return isHovered != oldWidget.isHovered;
+  }
+}
+
+class _SidebarHoverRegion extends StatefulWidget {
+  const _SidebarHoverRegion({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SidebarHoverRegion> createState() => _SidebarHoverRegionState();
+}
+
+class _SidebarHoverRegionState extends State<_SidebarHoverRegion> {
+  var _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: _SidebarHoverScope(
+        isHovered: _isHovered,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _SidebarNavScroll extends StatefulWidget {
+  const _SidebarNavScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_SidebarNavScroll> createState() => _SidebarNavScrollState();
+}
+
+/// Suppresses the platform scrollbar on the sidebar nav; we paint our own on hover.
+class _SidebarNavScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
+  }
+}
+
+class _SidebarNavScrollState extends State<_SidebarNavScroll> {
+  static const _thicknessHovered = 10.0;
+
+  /// Ignore sub-pixel layout noise that would show a scrollbar with nothing to scroll.
+  static const _scrollExtentEpsilon = 1.0;
+
+  late final ScrollController _scrollController = ScrollController();
+  var _hasOverflow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_syncOverflowState);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncOverflowState());
+  }
+
+  @override
+  void didUpdateWidget(covariant _SidebarNavScroll oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncOverflowState());
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_syncOverflowState);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _syncOverflowState() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final hasOverflow =
+        _scrollController.position.maxScrollExtent > _scrollExtentEpsilon;
+    if (hasOverflow == _hasOverflow) return;
+    setState(() => _hasOverflow = hasOverflow);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hovered = _SidebarHoverScope.isHoveredOf(context);
+    final showScrollbar = hovered && _hasOverflow;
+
+    final scrollView = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _syncOverflowState();
+        return false;
+      },
+      child: SingleChildScrollView(
+        controller: _scrollController,
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        physics: _hasOverflow
+            ? const ClampingScrollPhysics()
+            : const NeverScrollableScrollPhysics(),
+        child: widget.child,
+      ),
+    );
+
+    return ScrollConfiguration(
+      behavior: _SidebarNavScrollBehavior(),
+      child: showScrollbar
+          ? ScrollbarTheme(
+              data: ScrollbarThemeData(
+                thickness: WidgetStateProperty.all(_thicknessHovered),
+                radius: const Radius.circular(6),
+                thumbColor: WidgetStateProperty.all(const Color(0x8FFFFFFF)),
+                trackColor: WidgetStateProperty.all(const Color(0x14FFFFFF)),
+                thumbVisibility: WidgetStateProperty.all(true),
+                trackVisibility: WidgetStateProperty.all(true),
+                interactive: true,
+              ),
+              child: Scrollbar(
+                controller: _scrollController,
+                thumbVisibility: true,
+                trackVisibility: true,
+                child: scrollView,
+              ),
+            )
+          : scrollView,
+    );
+  }
+}
+
 class _NavItem {
   const _NavItem({
     required this.icon,
@@ -948,6 +1068,7 @@ class _NavItem {
     this.routePrefix,
     this.isExpandable = false,
     this.subItems = const [],
+    this.trailingLabel,
   });
 
   final IconData icon;
@@ -957,10 +1078,14 @@ class _NavItem {
   final String? routePrefix;
   final bool isExpandable;
   final List<_NavSubItem> subItems;
+  final String? trailingLabel;
 }
 
 class _NavSubItem {
-  const _NavSubItem({required this.route, required this.label});
+  const _NavSubItem({
+    required this.route,
+    required this.label,
+  });
 
   final String route;
   final String label;
@@ -985,7 +1110,7 @@ class _SidebarTileSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
+        horizontal: _sidebarTileMarginH,
         vertical: 2,
       ),
       child: DecoratedBox(
@@ -1011,7 +1136,7 @@ class _SidebarTileSurface extends StatelessWidget {
               ),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: horizontalPadding ?? AppSpacing.md,
+                  horizontal: horizontalPadding ?? _sidebarNavPaddingH,
                   vertical: verticalPadding ?? AppSpacing.sm + 2,
                 ),
                 child: child,
@@ -1051,7 +1176,7 @@ class _SidebarExpandableNavTile extends StatelessWidget {
     return _SidebarTileSurface(
       isActive: isActive,
       onTap: collapsed ? onCollapsedTap : onToggle,
-      horizontalPadding: collapsed ? 4 : AppSpacing.md,
+      horizontalPadding: collapsed ? 4 : _sidebarNavPaddingH,
       child: collapsed
           ? Center(
               child: FittedBox(
@@ -1080,6 +1205,7 @@ class _SidebarExpandableNavTile extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                       letterSpacing: 0.15,
                     ),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1122,10 +1248,12 @@ class _SidebarNavSubTile extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: isActive ? _SidebarTokens.textActive : _SidebarTokens.text,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.15,
+            color: isActive
+                ? _SidebarTokens.textActive
+                : _SidebarTokens.text,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.4,
           ),
           overflow: TextOverflow.ellipsis,
         ),
@@ -1157,7 +1285,7 @@ class _SidebarNavTile extends StatelessWidget {
     return _SidebarTileSurface(
       isActive: isActive,
       onTap: onTap,
-      horizontalPadding: collapsed ? 4 : AppSpacing.md,
+      horizontalPadding: collapsed ? 4 : _sidebarNavPaddingH,
       child: collapsed
           ? Center(
               child: FittedBox(
@@ -1177,7 +1305,8 @@ class _SidebarNavTile extends StatelessWidget {
                   size: AppIconSize.md,
                 ),
                 const SizedBox(width: AppSpacing.sm + 4),
-                Expanded(
+                Flexible(
+                  fit: FlexFit.loose,
                   child: Text(
                     item.label,
                     style: TextStyle(
@@ -1186,9 +1315,24 @@ class _SidebarNavTile extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                       letterSpacing: 0.15,
                     ),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (item.trailingLabel != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    item.trailingLabel!,
+                    style: TextStyle(
+                      color: isActive
+                          ? _SidebarTokens.textActive.withValues(alpha: 0.85)
+                          : _SidebarTokens.textMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: 1,
+                  ),
+                ],
               ],
             ),
     );
@@ -1300,7 +1444,9 @@ class _SidebarProfileFooterState extends State<_SidebarProfileFooter> {
           onTap: widget.collapsed ? widget.onExpand : _toggleMenu,
           child: Container(
             padding: EdgeInsets.symmetric(
-              horizontal: widget.collapsed ? AppSpacing.sm : AppSpacing.md,
+              horizontal: widget.collapsed
+                  ? AppSpacing.sm
+                  : _sidebarNavPaddingH + _sidebarTileMarginH,
               vertical: AppSpacing.md,
             ),
             decoration: const BoxDecoration(
@@ -1392,7 +1538,7 @@ class _ProfileMenuCard extends StatelessWidget {
       borderRadius: AppRadius.mdBorder,
       color: AppColors.surface,
       child: SizedBox(
-        width: 220,
+        width: _desktopSidebarExpandedWidth,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1735,6 +1881,56 @@ class _ShellShortcutScope extends ConsumerWidget {
           child: child,
         ),
       ),
+    );
+  }
+}
+
+class _ScaledShellContent extends ConsumerWidget {
+  const _ScaledShellContent({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scale = ref.watch(desktopUiScaleProvider);
+    if (scale == 1.0) return child;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final viewW = constraints.maxWidth;
+        final viewH = constraints.maxHeight;
+        if (viewW <= 0 ||
+            viewH <= 0 ||
+            !viewW.isFinite ||
+            !viewH.isFinite) {
+          return child;
+        }
+
+        final logicalW = viewW / scale;
+        final logicalH = viewH / scale;
+        final mediaQuery = MediaQuery.of(context);
+
+        // FittedBox scales at paint time so layout size stays within the viewport.
+        // Transform.scale was overflowing (blank screens on Settings at 130%).
+        return SizedBox(
+          width: viewW,
+          height: viewH,
+          child: ClipRect(
+            child: FittedBox(
+              fit: BoxFit.contain,
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: logicalW,
+                height: logicalH,
+                child: MediaQuery(
+                  data: mediaQuery.copyWith(size: Size(logicalW, logicalH)),
+                  child: child,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

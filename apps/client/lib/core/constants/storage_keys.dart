@@ -13,12 +13,16 @@ abstract final class StorageKeys {
   static const lastOpenedBusinessId = 'last_opened_business_id';
   static const pendingBusinessCreates = 'pending_business_creates';
   static const cachedBusinessProfile = 'cached_business_profile';
+  static const bulkItemsUpdateCalloutDismissed =
+      'bulk_items_update_callout_dismissed';
   static const sidebarCollapsed = 'sidebar_collapsed';
   static const sidebarExpandedSections = 'sidebar_expanded_sections';
   static const cachedParties = 'cached_parties';
   static const partyLocalExtensions = 'party_local_extensions';
   static const pendingPartyOperations = 'pending_party_operations';
   static const partyListFilter = 'party_list_filter';
+  static const partyContactImportBannerDismissed =
+      'party_contact_import_banner_dismissed';
   static const selectedPartyId = 'selected_party_id';
   static const partyGroupNames = 'party_group_names';
   static const partyDetailUpperPaneRatio = 'party_detail_upper_pane_ratio';
@@ -35,6 +39,12 @@ abstract final class StorageKeys {
   static const saleLineItemColumnVisibility =
       'sale_line_item_column_visibility';
   static const itemSettings = 'item_settings';
+  static const generalSettings = 'general_settings';
+  static const partySettings = 'party_settings';
+  static const accountingSettings = 'accounting_settings';
+  static const gstTaxSettings = 'gst_tax_settings';
+  static const gstTaxCatalogSeeded = 'gst_tax_catalog_seeded';
+  static const lastLocalBackupAt = 'last_local_backup_at';
   static const saleInvoiceSettings = 'sale_invoice_settings';
   static const dashboardTasks = 'dashboard_tasks';
 

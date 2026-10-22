@@ -41,7 +41,7 @@ final class ReportFiltersProvider
   }
 }
 
-String _$reportFiltersHash() => r'3b49a29891edd6ea904a810db172675bf4ef00ba';
+String _$reportFiltersHash() => r'5dc843c076a06e38475feab228c025b4e44c3205';
 
 abstract class _$ReportFilters extends $Notifier<ReportFiltersState> {
   ReportFiltersState build();

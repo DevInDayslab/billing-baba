@@ -1,8 +1,17 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/sales/application/add_sale_form_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_transaction_features.dart';
+import 'package:billing_baba/features/sales/application/sale_transaction_totals_settings.dart';
+import 'package:billing_baba/features/sales/utils/sale_invoice_totals.dart';
+import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
+import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:billing_baba/shared/widgets/payment_account_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/compact_number_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
+import 'package:billing_baba/features/sales/utils/sale_price_input.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_attachments_section.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
 import 'package:billing_baba/shared/attachments/document_attachment_entity_type.dart';
@@ -12,6 +21,7 @@ import 'package:billing_baba/shared/attachments/transaction_attachment_actions.d
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:billing_baba/shared/business/business_amount_format.dart';
 import 'package:intl/intl.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
@@ -54,14 +64,9 @@ class _AddSaleFooterState extends ConsumerState<AddSaleFooter> {
     });
   }
 
-  static final _currencyFormat = NumberFormat.currency(
-    locale: 'en_IN',
-    symbol: '₹',
-    decimalDigits: 2,
-  );
-
   @override
   Widget build(BuildContext context) {
+    final currencyFormat = ref.watch(businessAmountFormatterProvider);
     final form = ref.watch(
       addSaleFormProvider(sessionKey: widget.sessionKey),
     );
@@ -145,13 +150,33 @@ class _AddSaleFooterState extends ConsumerState<AddSaleFooter> {
         form.attachedDocuments.length,
       ),
     );
+    final loyaltyPointsEnabled = ref.watch(partyLoyaltyPointsEnabledProvider);
+    final showTransactionTaxes = ref.watch(gstAllowsTransactionTaxesProvider);
+    final transactionFeatures = ref.watch(saleTransactionFeaturesProvider);
+    final totalsSettings = ref.watch(saleTransactionTotalsSettingsProvider);
+    final computedTotals = computeSaleInvoiceTotals(
+      form: form,
+      settings: totalsSettings,
+    );
+    final showRepeatInvoices =
+        !totalsSettings.isLiteSale && transactionFeatures.repeatInvoices;
+    final showTerms =
+        !totalsSettings.isLiteSale &&
+        transactionFeatures.termsAndConditionsEnabled;
+    final repeatSection = showRepeatInvoices
+        ? _RepeatInvoiceSection(sessionKey: widget.sessionKey)
+        : null;
     final totalsSection = _TotalsSection(
       form: form,
       notifier: notifier,
+      totalsSettings: totalsSettings,
       totalTax: totalTax,
+      roundOffAmount: computedTotals.roundOffAmount,
       grandTotal: grandTotal,
       isCredit: isCredit,
-      currencyFormat: _currencyFormat,
+      currencyFormat: currencyFormat,
+      loyaltyPointsEnabled: loyaltyPointsEnabled,
+      showTransactionTaxes: showTransactionTaxes,
     );
 
     return LayoutBuilder(
@@ -162,8 +187,14 @@ class _AddSaleFooterState extends ConsumerState<AddSaleFooter> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              termsSection,
-              const SizedBox(height: 16),
+              if (repeatSection != null) ...[
+                repeatSection,
+                const SizedBox(height: 16),
+              ],
+              if (showTerms) ...[
+                termsSection,
+                const SizedBox(height: 16),
+              ],
               Align(
                 alignment: Alignment.centerLeft,
                 child: FractionallySizedBox(
@@ -181,21 +212,29 @@ class _AddSaleFooterState extends ConsumerState<AddSaleFooter> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (repeatSection != null) ...[
+              repeatSection,
+              const SizedBox(height: 16),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 2, child: termsSection),
-                const SizedBox(width: 16),
+                if (showTerms) ...[
+                  Expanded(flex: 2, child: termsSection),
+                  const SizedBox(width: 16),
+                ],
                 Expanded(
                   flex: 2,
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: FractionallySizedBox(
                       widthFactor: _attachmentActionsWidthFactor,
-                      child: SizedBox(
-                        height: _termsAndAttachmentPanelHeight,
-                        child: attachmentActionsBoxTall,
-                      ),
+                      child: showTerms
+                          ? SizedBox(
+                              height: _termsAndAttachmentPanelHeight,
+                              child: attachmentActionsBoxTall,
+                            )
+                          : attachmentActionsBox,
                     ),
                   ),
                 ),
@@ -256,84 +295,130 @@ class _TotalsSection extends StatelessWidget {
   const _TotalsSection({
     required this.form,
     required this.notifier,
+    required this.totalsSettings,
     required this.totalTax,
+    required this.roundOffAmount,
     required this.grandTotal,
     required this.isCredit,
     required this.currencyFormat,
+    required this.loyaltyPointsEnabled,
+    required this.showTransactionTaxes,
   });
 
   final AddSaleFormState form;
   final AddSaleForm notifier;
+  final SaleTransactionTotalsSettings totalsSettings;
   final double totalTax;
+  final double roundOffAmount;
   final double grandTotal;
   final bool isCredit;
   final NumberFormat currencyFormat;
+  final bool loyaltyPointsEnabled;
+  final bool showTransactionTaxes;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const Text(
-              'Tax',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textPrimary,
+        if (totalsSettings.transactionWiseDiscount) ...[
+          Row(
+            children: [
+              const Text(
+                'Discount %',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: 72,
-              child: SaleGenericSelectDropdown(
-                value: form.taxOption,
-                options: SaleDropdownOptions.taxSlabs,
-                highlight: SaleDropdownHighlight.red,
-                compact: true,
-                onSelected: notifier.updateTaxOption,
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 72,
+                child: _AmountField(
+                  value: form.transactionDiscountPercent,
+                  readOnly: false,
+                  onChanged: (value) =>
+                      notifier.updateTransactionDiscountPercent(value),
+                ),
               ),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: 72,
-              child: _AmountField(
-                value: totalTax,
-                readOnly: true,
-                onChanged: (_) {},
+              const Spacer(),
+              SizedBox(
+                width: 72,
+                child: _AmountField(
+                  value: form.subtotal * form.transactionDiscountPercent / 100,
+                  readOnly: true,
+                  onChanged: (_) {},
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Checkbox(
-              value: form.roundOff,
-              onChanged: (value) =>
-                  notifier.toggleRoundOff(value: value ?? false),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-            ),
-            const Text(
-              'Round Off',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textPrimary,
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (showTransactionTaxes)
+          Row(
+            children: [
+              const Text(
+                'Tax',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textPrimary,
+                ),
               ),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: 72,
-              child: _AmountField(
-                value: form.roundOffAmount,
-                readOnly: !form.roundOff,
-                onChanged: (_) {},
+              if (totalsSettings.transactionWiseTax) ...[
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 72,
+                  child: SaleGenericSelectDropdown(
+                    value: form.taxOption,
+                    options: SaleDropdownOptions.taxSlabs,
+                    highlight: SaleDropdownHighlight.red,
+                    compact: true,
+                    onSelected: notifier.updateTaxOption,
+                  ),
+                ),
+              ],
+              const Spacer(),
+              SizedBox(
+                width: 72,
+                child: _AmountField(
+                  value: totalTax,
+                  readOnly: true,
+                  onChanged: (_) {},
+                ),
               ),
-            ),
-          ],
-        ),
-        if (form.showLoyaltySection) ...[
+            ],
+          ),
+        if (totalsSettings.roundOffTransactionAmount) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Checkbox(
+                value: form.roundOff,
+                onChanged: (value) =>
+                    notifier.toggleRoundOff(value: value ?? false),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+              ),
+              const Text(
+                'Round Off',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              SizedBox(
+                width: 72,
+                child: _AmountField(
+                  value: roundOffAmount,
+                  readOnly: true,
+                  onChanged: (_) {},
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (loyaltyPointsEnabled && form.showLoyaltySection) ...[
           const SizedBox(height: 8),
           _LoyaltyPointsSection(
             form: form,
@@ -382,42 +467,156 @@ class _TotalsSection extends StatelessWidget {
           ),
         ] else ...[
           const SizedBox(height: 8),
+          _CashPaymentRows(
+            payments: form.payments,
+            onPaymentTypeSelected: notifier.updatePaymentTypeAt,
+            onPaymentNameChanged: notifier.updatePaymentTypeAt,
+            onPaymentAmountChanged: notifier.updatePaymentAmountAt,
+            onPaymentBankAccountChanged: notifier.updatePaymentBankAccountAt,
+            onRemovePayment: notifier.removePaymentAt,
+            onAddPayment: notifier.addPaymentType,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CashPaymentRows extends ConsumerWidget {
+  const _CashPaymentRows({
+    required this.payments,
+    required this.onPaymentTypeSelected,
+    required this.onPaymentNameChanged,
+    required this.onPaymentAmountChanged,
+    required this.onPaymentBankAccountChanged,
+    required this.onRemovePayment,
+    required this.onAddPayment,
+  });
+
+  final List<SalePaymentEntry> payments;
+  final void Function(int index, String type) onPaymentTypeSelected;
+  final void Function(int index, String type) onPaymentNameChanged;
+  final void Function(int index, double amount) onPaymentAmountChanged;
+  final void Function(int index, String? bankAccountId) onPaymentBankAccountChanged;
+  final void Function(int index) onRemovePayment;
+  final VoidCallback onAddPayment;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < payments.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
                 width: 120,
-                child: SaleGenericSelectDropdown(
-                  value: form.paymentType,
-                  options: SaleDropdownOptions.paymentTypes,
-                  highlight: SaleDropdownHighlight.blue,
-                  compact: true,
-                  onSelected: notifier.updatePaymentType,
-                ),
+                child: i == 0
+                    ? SaleGenericSelectDropdown(
+                        value: payments[i].type,
+                        options: SaleDropdownOptions.paymentTypes,
+                        highlight: SaleDropdownHighlight.blue,
+                        compact: true,
+                        onSelected: (value) => onPaymentTypeSelected(i, value),
+                      )
+                    : _PaymentNameField(
+                        value: payments[i].type,
+                        onChanged: (value) => onPaymentNameChanged(i, value),
+                      ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _AmountField(
-                  value: form.paymentAmount,
-                  onChanged: notifier.updatePaymentAmount,
+                  value: payments[i].amount,
+                  onChanged: (amount) => onPaymentAmountChanged(i, amount),
                 ),
               ),
+              if (i > 0) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: () => onRemovePayment(i),
+                  icon: const Icon(Icons.close, size: 18),
+                  color: AppColors.textSecondary,
+                  tooltip: 'Remove payment',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: 4),
-          InkWell(
-            onTap: notifier.addPaymentType,
-            borderRadius: BorderRadius.circular(4),
-            child: const Text(
-              '+ Add Payment type',
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.primary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+          PaymentAccountField(
+            paymentMode: SalesPaymentModes.toApi(payments[i].type),
+            selectedAccountId: payments[i].bankAccountId,
+            onChanged: (id) => onPaymentBankAccountChanged(i, id),
           ),
         ],
+        const SizedBox(height: 4),
+        InkWell(
+          onTap: onAddPayment,
+          borderRadius: BorderRadius.circular(4),
+          child: const Text(
+            '+ Add Payment type',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.primary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _PaymentNameField extends StatefulWidget {
+  const _PaymentNameField({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_PaymentNameField> createState() => _PaymentNameFieldState();
+}
+
+class _PaymentNameFieldState extends State<_PaymentNameField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value);
+  }
+
+  @override
+  void didUpdateWidget(_PaymentNameField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value && widget.value != _controller.text) {
+      _controller.text = widget.value;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SaleTextField(
+      controller: _controller,
+      hint: 'Payment name',
+      compact: true,
+      onChanged: widget.onChanged,
     );
   }
 }
@@ -1030,18 +1229,19 @@ class _AmountField extends StatefulWidget {
 class _AmountFieldState extends State<_AmountField> {
   late final TextEditingController _controller;
 
+  String _displayText(double value) =>
+      SalePriceInput.format(value, zeroValue: '0');
+
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(
-      text: widget.value == 0 ? '0' : widget.value.toString(),
-    );
+    _controller = TextEditingController(text: _displayText(widget.value));
   }
 
   @override
   void didUpdateWidget(_AmountField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final newText = widget.value == 0 ? '0' : widget.value.toString();
+    final newText = _displayText(widget.value);
     if (widget.value != oldWidget.value && newText != _controller.text) {
       _controller.text = newText;
     }
@@ -1055,16 +1255,83 @@ class _AmountFieldState extends State<_AmountField> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.readOnly) {
+      return CompactNumberField(
+        value: widget.value,
+        onChanged: widget.onChanged,
+        selectAllOnFocus: false,
+      );
+    }
+
     return TextField(
       controller: _controller,
-      readOnly: widget.readOnly,
+      readOnly: true,
       style: saleFieldTextStyle.copyWith(fontSize: 13),
       decoration: buildSaleFieldDecoration(),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-      ],
-      onChanged: (text) => widget.onChanged(double.tryParse(text) ?? 0),
+    );
+  }
+}
+
+class _RepeatInvoiceSection extends ConsumerWidget {
+  const _RepeatInvoiceSection({required this.sessionKey});
+
+  final String sessionKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final form = ref.watch(addSaleFormProvider(sessionKey: sessionKey));
+    final notifier = ref.read(addSaleFormProvider(sessionKey: sessionKey).notifier);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: _cardBorder),
+        borderRadius: AppRadius.lgBorder,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Repeat invoice',
+              style: AppTypography.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                'Create repeat invoices on a schedule',
+                style: AppTypography.inter(fontSize: 13),
+              ),
+              value: form.repeatInvoiceEnabled,
+              onChanged: (value) =>
+                  notifier.updateRepeatInvoiceEnabled(value ?? false),
+            ),
+            if (form.repeatInvoiceEnabled) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Frequency',
+                style: saleFieldLabelStyle,
+              ),
+              const SizedBox(height: 4),
+              SaleGenericSelectDropdown(
+                value: form.repeatInvoiceFrequency,
+                options: saleRepeatInvoiceFrequencies,
+                hintText: 'Select frequency',
+                compact: true,
+                onSelected: notifier.updateRepeatInvoiceFrequency,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/reports/models/requests/report_requests.dart';
+import 'package:billing_baba/features/reports/utils/report_date_bounds.dart';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -29,14 +30,21 @@ class ReportFilters extends _$ReportFilters {
   void setCustomDateRange(DateTimeRange range) {
     state = state.copyWith(
       period: ReportPeriod.custom,
-      customDateRange: range,
+      customDateRange: clampReportDateRange(range),
       currentPage: 1,
       isTableLoading: true,
     );
   }
 
   void setSelectedDate(DateTime date) {
-    state = state.copyWith(selectedDate: date, currentPage: 1);
+    final last = reportLastSelectableDay();
+    final normalized = DateTime(date.year, date.month, date.day);
+    final selected = normalized.isAfter(last) ? last : normalized;
+    state = state.copyWith(
+      selectedDate: selected,
+      currentPage: 1,
+      isTableLoading: true,
+    );
   }
 
   void clearSelectedDate() {
@@ -118,6 +126,7 @@ class ReportFilters extends _$ReportFilters {
       partyGroup: partyGroup,
       clearPartyGroup: partyGroup == null || partyGroup.isEmpty,
       currentPage: 1,
+      isTableLoading: true,
     );
   }
 
@@ -125,6 +134,14 @@ class ReportFilters extends _$ReportFilters {
     state = state.copyWith(
       bankName: bankName,
       clearBankName: bankName == null || bankName.isEmpty,
+      currentPage: 1,
+    );
+  }
+
+  void setBankAccountId(String? bankAccountId) {
+    state = state.copyWith(
+      bankAccountId: bankAccountId,
+      clearBankAccountId: bankAccountId == null || bankAccountId.isEmpty,
       currentPage: 1,
     );
   }
@@ -159,6 +176,7 @@ class ReportFilters extends _$ReportFilters {
       partyType: partyType,
       clearPartyType: partyType == null || partyType.isEmpty,
       currentPage: 1,
+      isTableLoading: true,
     );
   }
 
@@ -175,6 +193,10 @@ class ReportFilters extends _$ReportFilters {
       format: format,
       clearFormat: format == null || format.isEmpty,
     );
+  }
+
+  void setNonTaxAsExempt(bool value) {
+    state = state.copyWith(nonTaxAsExempt: value, isTableLoading: true);
   }
 
   /// Clears report-specific filters when navigating between reports.

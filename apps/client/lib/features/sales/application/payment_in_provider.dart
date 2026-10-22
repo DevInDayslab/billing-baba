@@ -1,5 +1,9 @@
 import 'package:billing_baba/core/providers/data_refresh.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/export/utils/paginated_fetch.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
@@ -506,6 +510,7 @@ class PaymentInFormState {
     this.partyId,
     this.party = '',
     this.paymentType = 'Cash',
+    this.bankAccountId,
     this.receiptNo = '',
     this.date,
     this.time,
@@ -524,6 +529,7 @@ class PaymentInFormState {
   final String? partyId;
   final String party;
   final String paymentType;
+  final String? bankAccountId;
   final String receiptNo;
   final DateTime? date;
   final TimeOfDay? time;
@@ -566,6 +572,8 @@ class PaymentInFormState {
     bool clearPartyId = false,
     String? party,
     String? paymentType,
+    String? bankAccountId,
+    bool clearBankAccountId = false,
     String? receiptNo,
     DateTime? date,
     TimeOfDay? time,
@@ -585,6 +593,9 @@ class PaymentInFormState {
       partyId: clearPartyId ? null : (partyId ?? this.partyId),
       party: party ?? this.party,
       paymentType: paymentType ?? this.paymentType,
+      bankAccountId: clearBankAccountId
+          ? null
+          : (bankAccountId ?? this.bankAccountId),
       receiptNo: receiptNo ?? this.receiptNo,
       date: date ?? this.date,
       time: time ?? this.time,
@@ -602,14 +613,9 @@ class PaymentInFormState {
   }
 }
 
-String generateReceiptNo() {
-  return 'REC-${DateTime.now().millisecondsSinceEpoch}';
-}
-
 PaymentInFormState _initialPaymentInFormState() {
   final now = DateTime.now();
   return PaymentInFormState(
-    receiptNo: generateReceiptNo(),
     date: DateTime(now.year, now.month, now.day),
     time: TimeOfDay.fromDateTime(now),
   );
@@ -694,7 +700,20 @@ class PaymentInForm extends _$PaymentInForm {
   }
 
   void updatePaymentType(String value) {
-    state = state.copyWith(paymentType: value, clearSaveError: true);
+    final isCash = value.toLowerCase() == 'cash';
+    state = state.copyWith(
+      paymentType: value,
+      clearBankAccountId: isCash,
+      clearSaveError: true,
+    );
+  }
+
+  void updateBankAccountId(String? id) {
+    state = state.copyWith(
+      bankAccountId: id,
+      clearBankAccountId: id == null || id.isEmpty,
+      clearSaveError: true,
+    );
   }
 
   void updateReceiptNo(String value) {
@@ -818,6 +837,28 @@ class PaymentInForm extends _$PaymentInForm {
     state = state.copyWith(isSaving: true, clearSaveError: true);
 
     try {
+      var receiptNo = payment.receiptNo.trim();
+      if (receiptNumberNeedsAutoAllocate(receiptNo)) {
+        final businessId = ref.read(currentBusinessProvider)?.id.trim() ?? '';
+        if (businessId.isNotEmpty) {
+          final settings = await ref.read(saleInvoiceSettingsProvider.future);
+          receiptNo = await allocateFormattedDocumentNumber(
+            numbering: ref.read(localDocumentNumberServiceProvider),
+            businessId: businessId,
+            documentSeries: paymentInDocumentSeries,
+            settings: settings,
+          );
+          ref.invalidate(nextDocumentNumberPreviewProvider(paymentInDocumentSeries));
+        } else {
+          final settings = ref.read(saleInvoiceSettingsProvider).asData?.value;
+          final prefix = prefixForDocumentSeries(
+            settings,
+            paymentInDocumentSeries,
+          );
+          receiptNo = formatDocumentNumberPreview(prefix: prefix, nextNumber: 1);
+        }
+      }
+
       final service = await ref.read(salesServiceProvider.future);
       final allocations = await service.buildFifoAllocations(
         partyId: state.partyId!,
@@ -837,7 +878,7 @@ class PaymentInForm extends _$PaymentInForm {
           amount: payment.receivedAmount.toStringAsFixed(4),
           paymentMode: SalesPaymentModes.toApi(payment.paymentType),
           paymentDate: payment.date.toUtc().toIso8601String(),
-          referenceNumber: payment.receiptNo,
+          referenceNumber: receiptNo,
           notes: payment.description.trim().isEmpty
               ? null
               : payment.description,
@@ -852,6 +893,7 @@ class PaymentInForm extends _$PaymentInForm {
               ? shortfallAmount.toStringAsFixed(4)
               : null,
           allocations: allocations,
+          bankAccountId: state.bankAccountId,
         ),
       );
 

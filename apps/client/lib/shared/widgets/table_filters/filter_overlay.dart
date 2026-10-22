@@ -229,28 +229,32 @@ class FilterColumnHeaderTrigger extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
+        horizontal: 4,
         vertical: AppSpacing.sm,
       ),
-      child: Align(
-        alignment: alignment,
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: headerStyle ?? TableFilterTheme.defaultHeaderStyle,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 2,
-                textAlign: alignment == Alignment.centerRight
-                    ? TextAlign.right
-                    : TextAlign.left,
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: alignment,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    fit: FlexFit.loose,
+                    child: Text(
+                      label,
+                      style: headerStyle ?? TableFilterTheme.defaultHeaderStyle,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ),
+                  _buildIconButton(),
+                ],
               ),
             ),
-            const SizedBox(width: 2),
-            _buildIconButton(),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

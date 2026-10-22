@@ -36,9 +36,13 @@ abstract final class MobileMenuCatalog {
 
   static List<MobileMenuItem> visibleItemsForSection(
     MobileMenuSection section,
-    PermissionService permissions,
-  ) {
+    PermissionService permissions, {
+    bool enableOtherIncome = true,
+  }) {
     var items = itemsForSection(section);
+    if (!enableOtherIncome) {
+      items = items.where((item) => item.id != 'other-income').toList();
+    }
     if (section == MobileMenuSection.utilities &&
         SearchRegistryVisibility.hideUtilities) {
       items = items
@@ -137,6 +141,14 @@ abstract final class MobileMenuCatalog {
       reportIntent: ReportsNavIntent.expense(ExpenseReportSubSection.expense),
       section: MobileMenuSection.business,
     ),
+    MobileMenuItem(
+      id: 'other-income',
+      title: 'Other Income',
+      subtitle: 'Record and manage other income',
+      icon: LucideIcons.circlePlus,
+      route: AppRoutes.otherIncome,
+      section: MobileMenuSection.business,
+    ),
     const MobileMenuItem(
       id: 'reports-hub',
       title: 'Reports',
@@ -218,6 +230,30 @@ abstract final class MobileMenuCatalog {
       subtitle: 'Import items from Excel',
       icon: LucideIcons.upload,
       route: AppRoutes.utilitiesImportItems,
+      section: MobileMenuSection.utilities,
+    ),
+    const MobileMenuItem(
+      id: 'export-items',
+      title: 'Export Items',
+      subtitle: 'Export all items to Excel',
+      icon: LucideIcons.download,
+      route: AppRoutes.utilitiesExportItems,
+      section: MobileMenuSection.utilities,
+    ),
+    const MobileMenuItem(
+      id: 'bulk-update-items',
+      title: 'Bulk Update Items',
+      subtitle: 'Update price, HSN, and category for many items',
+      icon: LucideIcons.pencil,
+      route: AppRoutes.utilitiesBulkUpdateItems,
+      section: MobileMenuSection.utilities,
+    ),
+    const MobileMenuItem(
+      id: 'recycle-bin',
+      title: 'Recycle Bin',
+      subtitle: 'Restore or permanently delete removed transactions',
+      icon: LucideIcons.trash2,
+      route: AppRoutes.utilitiesRecycleBin,
       section: MobileMenuSection.utilities,
     ),
     const MobileMenuItem(
@@ -329,6 +365,14 @@ abstract final class MobileMenuCatalog {
       subtitle: 'Subscription plans and upgrades',
       icon: LucideIcons.award,
       route: AppRoutes.plansPricing,
+      section: MobileMenuSection.account,
+    ),
+    MobileMenuItem(
+      id: 'sale-screen',
+      title: 'Sale Screen',
+      subtitle: 'Search products and bill customers quickly',
+      icon: LucideIcons.layoutGrid,
+      route: AppRoutes.saleScreen,
       section: MobileMenuSection.account,
     ),
     MobileMenuItem(

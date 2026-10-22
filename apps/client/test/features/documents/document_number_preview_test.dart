@@ -10,10 +10,10 @@ void main() {
       );
     });
 
-    test('falls back when prefix empty', () {
+    test('uses number only when prefix empty', () {
       expect(
         formatDocumentNumberPreview(prefix: '  ', nextNumber: 1),
-        'DOC1',
+        '1',
       );
     });
 
@@ -22,6 +22,20 @@ void main() {
         formatDocumentNumberPreview(prefix: 'SO', nextNumber: 0),
         'SO1',
       );
+    });
+  });
+
+  group('receiptNumberNeedsAutoAllocate', () {
+    test('empty and legacy placeholders allocate', () {
+      expect(receiptNumberNeedsAutoAllocate(''), isTrue);
+      expect(receiptNumberNeedsAutoAllocate('Auto'), isTrue);
+      expect(receiptNumberNeedsAutoAllocate('REC-123'), isTrue);
+      expect(receiptNumberNeedsAutoAllocate('PO-123'), isTrue);
+    });
+
+    test('custom receipt is kept', () {
+      expect(receiptNumberNeedsAutoAllocate('PIN9'), isFalse);
+      expect(receiptNumberNeedsAutoAllocate('MY-REF'), isFalse);
     });
   });
 

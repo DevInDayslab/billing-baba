@@ -2,6 +2,7 @@ export type ExpenseRecord = {
   id: string;
   category_id: string;
   category_name: string;
+  expense_item_id: string | null;
   party_id: string | null;
   party_name: string | null;
   amount: string;
@@ -13,6 +14,7 @@ export type ExpenseRecord = {
   attachments: string[];
   expense_date: string;
   payment_mode: string | null;
+  bank_account_id: string | null;
   source_reference_id: string | null;
   source_reference_type: string | null;
   loyalty_points: string | null;
@@ -25,6 +27,7 @@ export type ExpenseRecord = {
 export type ExpenseInsertValues = {
   businessId: string;
   categoryId: string;
+  expenseItemId?: string | null;
   partyId?: string | null;
   amount: string;
   taxAmount?: string;
@@ -35,6 +38,7 @@ export type ExpenseInsertValues = {
   attachments?: string[];
   expenseDate: string;
   paymentMode?: string | null;
+  bankAccountId?: string | null;
   sourceReferenceId?: string | null;
   sourceReferenceType?: string | null;
   loyaltyPoints?: string | null;
@@ -46,6 +50,7 @@ export type ExpenseInsertValues = {
 
 export type ExpenseUpdateValues = {
   categoryId?: string;
+  expenseItemId?: string | null;
   partyId?: string | null;
   amount?: string;
   taxAmount?: string;
@@ -56,6 +61,7 @@ export type ExpenseUpdateValues = {
   attachments?: string[];
   expenseDate?: string;
   paymentMode?: string | null;
+  bankAccountId?: string | null;
   sourceReferenceId?: string | null;
   sourceReferenceType?: string | null;
   loyaltyPoints?: string | null;
@@ -84,6 +90,7 @@ export type ExpenseRow = {
   id: string;
   categoryId: string;
   categoryName: string;
+  expenseItemId: string | null;
   partyId: string | null;
   partyName: string | null;
   amount: string;
@@ -95,6 +102,7 @@ export type ExpenseRow = {
   attachments: string[] | null;
   expenseDate: string;
   paymentMode: string | null;
+  bankAccountId: string | null;
   sourceReferenceId: string | null;
   sourceReferenceType: string | null;
   loyaltyPoints: string | null;
