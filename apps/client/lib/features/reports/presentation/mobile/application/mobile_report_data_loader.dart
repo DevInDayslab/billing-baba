@@ -376,6 +376,8 @@ abstract final class MobileReportDataLoader {
     List<String> filterChips = const [],
     List<String> exportHeaders = const ['Name', 'Reference', 'Value'],
     List<List<String>> exportRows = const [],
+    MobileReportStatementSummary? statementSummary,
+    List<ReportPartyStatementEntry>? statementEntries,
   }) {
     return MobileReportViewData(
       summaryMetrics: metrics,
@@ -384,6 +386,8 @@ abstract final class MobileReportDataLoader {
       filterChips: filterChips,
       exportHeaders: exportHeaders,
       exportRows: exportRows,
+      statementSummary: statementSummary,
+      statementEntries: statementEntries,
     );
   }
 
@@ -851,6 +855,30 @@ abstract final class MobileReportDataLoader {
             ],
           ),
       ],
+      statementSummary: MobileReportStatementSummary(
+        title: 'Party Statement Summary',
+        metrics: [
+          MobileReportSummaryMetric(
+            label: 'Total Sale',
+            value: formatReportCurrency(data.summary.totalSale),
+          ),
+          MobileReportSummaryMetric(
+            label: 'Total Purchase',
+            value: formatReportCurrency(data.summary.totalPurchase),
+          ),
+          MobileReportSummaryMetric(
+            label: 'Total Money-in',
+            value: formatReportCurrency(data.summary.totalMoneyIn),
+          ),
+          MobileReportSummaryMetric(
+            label: 'Total Money-out',
+            value: formatReportCurrency(data.summary.totalMoneyOut),
+          ),
+        ],
+        highlightLabel: 'Total Receivable',
+        highlightValue: formatReportCurrency(data.summary.totalReceivable),
+      ),
+      statementEntries: data.entries,
     );
   }
 
