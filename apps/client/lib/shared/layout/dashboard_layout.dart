@@ -20,6 +20,9 @@ abstract final class DashboardLayout {
   static const mainAreaRatio = 0.74;
   static const sidePanelRatio = 0.26;
 
+  /// Card border stroke for right-column widgets (30% thinner than default 1px).
+  static const sideWidgetBorderWidth = 0.7;
+
   // Main-area row height shares (sum = 1.0).
   static const kpiHeightRatio = 0.16;
   static const chartHeightRatio = 0.64;
@@ -66,13 +69,8 @@ abstract final class DashboardLayout {
   static const reportsRowMinHeight = 112.0;
   static const todoMinWidth = 320.0;
 
-  // Side-column widget content heights (padding added separately).
-  static const sideWidgetMetricHeight = 68.0;
-  static const sideWidgetLowStockTitleBlockHeight = 32.0;
-  static const sideWidgetLowStockRowHeight = 20.0;
-  static const double sideWidgetLowStockRowGap = AppSpacing.xs;
-  static const sideWidgetLowStockEmptyBodyHeight = 24.0;
-  static const sideWidgetLowStockMaxVisibleRows = 3;
+  /// Gap between stacked right-column widget cards.
+  static const sideWidgetTileGap = 3.0;
 
   // Flex integers for [Expanded] / [Flexible].
   static const chartColumnFlex = 55;
@@ -160,29 +158,6 @@ final class DashboardMetrics {
     horizontal: DashboardLayout.pagePadding,
     vertical: AppSpacing.md,
   );
-
-  double get sideWidgetMetricHeight =>
-      sideWidgetPadding.vertical * 2 + DashboardLayout.sideWidgetMetricHeight;
-
-  /// Low-stock panel grows with visible row count (capped at 3 items).
-  double sideWidgetLowStockHeight(int itemCount) {
-    const rowHeight = DashboardLayout.sideWidgetLowStockRowHeight;
-    final bodyHeight = itemCount == 0
-        ? DashboardLayout.sideWidgetLowStockEmptyBodyHeight
-        : () {
-            final rows = itemCount.clamp(
-              1,
-              DashboardLayout.sideWidgetLowStockMaxVisibleRows,
-            );
-            return rows * rowHeight +
-                (rows - 1) * DashboardLayout.sideWidgetLowStockRowGap;
-          }();
-
-    return sideWidgetPadding.vertical +
-        DashboardLayout.sideWidgetLowStockTitleBlockHeight +
-        bodyHeight +
-        sideWidgetPadding.vertical;
-  }
 }
 
 /// Provides [DashboardMetrics] to the dashboard widget tree.

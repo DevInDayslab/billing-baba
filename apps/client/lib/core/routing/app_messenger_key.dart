@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Root [ScaffoldMessenger] for app-wide feedback (settings save toasts, etc.).
+/// Root [BillingScaffoldMessenger] for app-wide feedback (desktop → top-right toasts).
 final rootScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>(
   debugLabel: 'rootScaffoldMessenger',
 );

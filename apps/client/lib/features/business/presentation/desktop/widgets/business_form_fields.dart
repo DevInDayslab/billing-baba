@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/business/utils/business_type_value.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -391,6 +392,7 @@ class BusinessOutlinedField extends StatelessWidget {
     this.suffixIcon,
     this.focusNode,
     this.autofocus = false,
+    this.readOnly = false,
     super.key,
   });
 
@@ -406,6 +408,7 @@ class BusinessOutlinedField extends StatelessWidget {
   final Widget? suffixIcon;
   final FocusNode? focusNode;
   final bool autofocus;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -413,6 +416,7 @@ class BusinessOutlinedField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       autofocus: autofocus,
+      readOnly: readOnly,
       validator: (value) => serverError ?? validator?.call(value),
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
@@ -489,24 +493,59 @@ class BusinessSearchableDropdown extends StatelessWidget {
   const BusinessSearchableDropdown({
     required this.hintText,
     required this.items,
-    required this.onChanged,
+    this.onChanged,
     this.value,
     this.validator,
     this.serverError,
     this.itemLabel,
+    this.multiSelect = false,
+    this.selectedValues = const [],
+    this.onSelectedValuesChanged,
     super.key,
   });
 
   final String? value;
   final String hintText;
   final List<String> items;
-  final ValueChanged<String?> onChanged;
+  final ValueChanged<String?>? onChanged;
   final String? Function(String?)? validator;
   final String? serverError;
   final String Function(String value)? itemLabel;
+  final bool multiSelect;
+  final List<String> selectedValues;
+  final ValueChanged<List<String>>? onSelectedValuesChanged;
 
   @override
   Widget build(BuildContext context) {
+    if (multiSelect) {
+      return FormField<List<String>>(
+        initialValue: selectedValues,
+        validator: (values) {
+          if (serverError != null) return serverError;
+          return validator?.call(
+            values == null || values.isEmpty
+                ? null
+                : values.join(kBusinessTypeStorageSeparator),
+          );
+        },
+        builder: (field) {
+          return _BusinessSearchableDropdownControl(
+            hintText: hintText,
+            items: items,
+            multiSelect: true,
+            selectedValues: field.value ?? const [],
+            hasError: field.hasError,
+            errorText: field.errorText,
+            itemLabel: itemLabel,
+            onSelectedValuesChanged: (selected) {
+              field.didChange(selected);
+              onSelectedValuesChanged?.call(selected);
+            },
+          );
+        },
+      );
+    }
+
     return FormField<String>(
       initialValue: value,
       validator: (v) => serverError ?? validator?.call(v),
@@ -520,7 +559,7 @@ class BusinessSearchableDropdown extends StatelessWidget {
           itemLabel: itemLabel,
           onChanged: (selected) {
             field.didChange(selected);
-            onChanged(selected);
+            onChanged?.call(selected);
           },
         );
       },
@@ -532,11 +571,14 @@ class _BusinessSearchableDropdownControl extends StatefulWidget {
   const _BusinessSearchableDropdownControl({
     required this.hintText,
     required this.items,
-    required this.onChanged,
+    this.onChanged,
     this.value,
     this.hasError = false,
     this.errorText,
     this.itemLabel,
+    this.multiSelect = false,
+    this.selectedValues = const [],
+    this.onSelectedValuesChanged,
   });
 
   final String hintText;
@@ -545,7 +587,10 @@ class _BusinessSearchableDropdownControl extends StatefulWidget {
   final bool hasError;
   final String? errorText;
   final String Function(String value)? itemLabel;
-  final ValueChanged<String?> onChanged;
+  final ValueChanged<String?>? onChanged;
+  final bool multiSelect;
+  final List<String> selectedValues;
+  final ValueChanged<List<String>>? onSelectedValuesChanged;
 
   @override
   State<_BusinessSearchableDropdownControl> createState() =>
@@ -559,8 +604,16 @@ class _BusinessSearchableDropdownControlState
   final FocusNode _searchFocusNode = FocusNode();
   OverlayEntry? _overlayEntry;
   String _searchQuery = '';
+  List<String> _menuSelectedValues = const [];
+
+  List<String> get _activeSelectedValues => widget.multiSelect
+      ? (_overlayEntry != null ? _menuSelectedValues : widget.selectedValues)
+      : widget.selectedValues;
 
   List<String> get _effectiveItems {
+    if (widget.multiSelect) {
+      return businessTypeDropdownItems(widget.items, widget.selectedValues);
+    }
     final value = widget.value;
     if (value == null || value.isEmpty || widget.items.contains(value)) {
       return widget.items;
@@ -580,6 +633,7 @@ class _BusinessSearchableDropdownControlState
   void _removeOverlay() {
     _overlayEntry?.remove();
     _overlayEntry = null;
+    _menuSelectedValues = const [];
   }
 
   List<String> _filteredOptions(String query) {
@@ -591,9 +645,21 @@ class _BusinessSearchableDropdownControlState
     }).toList();
   }
 
-  void _selectOption(String option) {
+  void _selectOption(String option, [VoidCallback? refreshOverlay]) {
+    if (widget.multiSelect) {
+      final updated = List<String>.from(_activeSelectedValues);
+      if (updated.contains(option)) {
+        updated.remove(option);
+      } else {
+        updated.add(option);
+      }
+      _menuSelectedValues = updated;
+      widget.onSelectedValuesChanged?.call(updated);
+      refreshOverlay?.call();
+      return;
+    }
     _removeOverlay();
-    widget.onChanged(option);
+    widget.onChanged?.call(option);
   }
 
   void _toggleOverlay() {
@@ -603,6 +669,9 @@ class _BusinessSearchableDropdownControlState
     }
     _searchQuery = '';
     FocusManager.instance.primaryFocus?.unfocus();
+    if (widget.multiSelect) {
+      _menuSelectedValues = List<String>.from(widget.selectedValues);
+    }
     _showOverlay();
   }
 
@@ -700,27 +769,70 @@ class _BusinessSearchableDropdownControlState
                                   itemCount: filtered.length,
                                   itemBuilder: (context, index) {
                                     final option = filtered[index];
-                                    final selected = option == widget.value;
-                                    return InkWell(
-                                      onTap: () => _selectOption(option),
-                                      child: Container(
-                                        color: selected
-                                            ? const Color(0xFFF5F5F5)
-                                            : null,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.md,
-                                          vertical: AppSpacing.sm + 2,
-                                        ),
-                                        child: Text(
-                                          _labelFor(option),
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: Colors.black87,
-                                            fontWeight: selected
-                                                ? FontWeight.w600
-                                                : FontWeight.w400,
+                                    final selected = widget.multiSelect
+                                        ? _menuSelectedValues.contains(option)
+                                        : option == widget.value;
+                                    void toggleOption() => _selectOption(
+                                      option,
+                                      () => setOverlayState(() {}),
+                                    );
+
+                                    return Material(
+                                      color: selected
+                                          ? const Color(0xFFF5F5F5)
+                                          : Colors.transparent,
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: InkWell(
+                                              onTap: toggleOption,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal:
+                                                          AppSpacing.md,
+                                                      vertical:
+                                                          AppSpacing.sm + 2,
+                                                    ),
+                                                child: Text(
+                                                  _labelFor(option),
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    color: Colors.black87,
+                                                    fontWeight: selected
+                                                        ? FontWeight.w600
+                                                        : FontWeight.w400,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                          if (widget.multiSelect)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: AppSpacing.md,
+                                              ),
+                                              child: SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child: Checkbox(
+                                                  value: selected,
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  materialTapTargetSize:
+                                                      MaterialTapTargetSize
+                                                          .shrinkWrap,
+                                                  activeColor:
+                                                      AppColors.primary,
+                                                  side: BorderSide(
+                                                    color: Colors.grey.shade400,
+                                                  ),
+                                                  onChanged: (_) =>
+                                                      toggleOption(),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     );
                                   },
@@ -748,7 +860,18 @@ class _BusinessSearchableDropdownControlState
 
   @override
   Widget build(BuildContext context) {
-    final hasValue = widget.value != null && widget.value!.isNotEmpty;
+    final hasValue = widget.multiSelect
+        ? widget.selectedValues.isNotEmpty
+        : widget.value != null && widget.value!.isNotEmpty;
+    final displayText = widget.multiSelect
+        ? (hasValue
+              ? widget.selectedValues.map(_labelFor).join(
+                  kBusinessTypeStorageSeparator,
+                )
+              : 'Select ${widget.hintText}')
+        : (hasValue
+              ? _labelFor(widget.value!)
+              : 'Select ${widget.hintText}');
     final border = widget.hasError
         ? _outlinedFieldErrorBorder
         : _outlinedFieldBorder;
@@ -776,10 +899,8 @@ class _BusinessSearchableDropdownControlState
                   ),
                 ),
                 child: Text(
-                  hasValue
-                      ? _labelFor(widget.value!)
-                      : 'Select ${widget.hintText}',
-                  maxLines: 1,
+                  displayText,
+                  maxLines: widget.multiSelect ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: hasValue ? Colors.black87 : Colors.grey,

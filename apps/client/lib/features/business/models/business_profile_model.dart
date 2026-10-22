@@ -117,6 +117,7 @@ class BusinessProfileModel {
     String? upiId,
     bool clearLogoUrl = false,
     bool clearSignatureUrl = false,
+    bool clearUpiQrUrl = false,
   }) {
     return BusinessProfileModel(
       id: id ?? this.id,
@@ -138,7 +139,7 @@ class BusinessProfileModel {
           ? null
           : (signatureUrl ?? this.signatureUrl),
       stampUrl: stampUrl ?? this.stampUrl,
-      upiQrUrl: upiQrUrl ?? this.upiQrUrl,
+      upiQrUrl: clearUpiQrUrl ? null : (upiQrUrl ?? this.upiQrUrl),
       upiId: upiId ?? this.upiId,
     );
   }

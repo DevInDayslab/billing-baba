@@ -38,6 +38,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_ge
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_profit_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_item_serial_no_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_line_items_table.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_party_phone_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_tabs_bar.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
@@ -59,9 +60,9 @@ const _sectionGap = 16.0;
 const _addressFieldLines = 3;
 const _invoiceMetaWidth = 200.0;
 const _narrowBreakpoint = 720.0;
-const _billingNameRowFlex = 6;
-const _phoneRowFlex = 5;
-const _phoneRowTrailingSpacerFlex = 9;
+/// Customer + phone share equal width (~30% narrower than the old 6/5 split).
+const _partyContactFieldFlex = 4;
+const _phoneRowTrailingSpacerFlex = 12;
 const _billingAddressRowFlex = 6;
 const _eWayBillRowFlex = 5;
 const _addressRowTrailingSpacerFlex = 8;
@@ -884,6 +885,12 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
     final isLiteSale = ref.watch(saleTransactionTotalsSettingsProvider).isLiteSale;
     final showEWayBill =
         !isLiteSale && transactionFeatures.showEWayBillNumber;
+    final selectedParty = form.partyId == null || form.partyId!.isEmpty
+        ? null
+        : ref
+            .watch(partiesListProvider)
+            .where((party) => party.id == form.partyId)
+            .firstOrNull;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -939,14 +946,9 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
             : null;
         final phoneField = _LabeledField(
           label: 'Phone No.',
-          child: _SaleTextField(
-            initialValue: form.phone,
-            hintText: 'Phone number',
-            keyboardType: TextInputType.phone,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
-            ],
+          child: SalePartyPhoneField(
+            value: form.phone,
+            party: selectedParty,
             hasError: form.phoneHasError,
             errorText: form.phoneErrorMessage,
             onChanged: notifier.updatePhone,
@@ -1010,18 +1012,21 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        flex: _billingNameRowFlex,
+                        flex: _partyContactFieldFlex,
                         child: partySearchField,
                       ),
                       if (billingNameOnInvoiceField != null) ...[
                         const SizedBox(width: _sectionGap),
                         Expanded(
-                          flex: _billingNameRowFlex,
+                          flex: _partyContactFieldFlex,
                           child: billingNameOnInvoiceField,
                         ),
                       ],
                       const SizedBox(width: _sectionGap),
-                      Expanded(flex: _phoneRowFlex, child: phoneField),
+                      Expanded(
+                        flex: _partyContactFieldFlex,
+                        child: phoneField,
+                      ),
                       Expanded(
                         flex: _phoneRowTrailingSpacerFlex,
                         child: const SizedBox.shrink(),

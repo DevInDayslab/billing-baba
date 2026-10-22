@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_service.dart';
 import 'package:billing_baba/features/inventory/models/item_location_history_model.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/rack_location_history_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart'
@@ -32,6 +31,9 @@ const int _rackPhotoMaxBytes = 2 * 1024 * 1024;
 /// Matches server retention ([InventoryService.rackLocationHistoryLimit]).
 const int _maxRackLocationHistory = 5;
 const double _rackListThumbSize = 100;
+const double _rackSuffixIconSize = 32;
+const double _rackInfoOverlayWidth = 280;
+const double _rackInfoOverlayImageHeight = 160;
 
 class _RackGalleryPhoto {
   const _RackGalleryPhoto({
@@ -691,23 +693,100 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     await _upload();
   }
 
-  void _openHistory() {
-    _activateSection();
-    if (widget.locationId == null) {
-      showOverlaySnackBar(
-        context,
-        message: 'Save the item to view rack history.',
-      );
-      return;
+  _RackUploadSnapshot _resolveLatestUploadSnapshot() {
+    final pending = _pendingUploadPreview();
+    if (pending != null) {
+      return _RackUploadSnapshot(photo: pending);
     }
-    unawaited(showRackLocationHistoryDialog(context, history: widget.history));
+
+    final fromHistory = _readonlyHistoryPhotos();
+    if (fromHistory.isNotEmpty) {
+      return _RackUploadSnapshot(photo: fromHistory.first);
+    }
+
+    final url = (_photoUrl ?? widget.photoUrl)?.trim();
+    if (url != null && url.isNotEmpty) {
+      final sortedHistory = [...widget.history]
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      ItemLocationHistoryModel? match;
+      for (final entry in sortedHistory) {
+        if (entry.photoUrl?.trim() == url) {
+          match = entry;
+          break;
+        }
+      }
+      final employee = match?.employeeLabel?.trim();
+      return _RackUploadSnapshot(
+        photo: _RackGalleryPhoto(
+          url: url,
+          mediaAssetId: coalesceStorageMediaAssetId(
+            storedMediaAssetId: match?.photoMediaAssetId,
+            imageUrl: url,
+          ),
+          createdAt:
+              widget.photoTakenAt ?? widget.lastUpdatedAt ?? match?.createdAt,
+          rackLabel: widget.locationController.text.trim().isEmpty
+              ? match?.rack
+              : widget.locationController.text.trim(),
+          employeeLabel: (employee == null || employee.isEmpty)
+              ? (widget.employeeController.text.trim().isEmpty
+                    ? null
+                    : widget.employeeController.text.trim())
+              : employee,
+        ),
+      );
+    }
+
+    if (widget.locationId == null) {
+      return const _RackUploadSnapshot(
+        emptyMessage: 'Save the item to upload rack photos.',
+      );
+    }
+    return const _RackUploadSnapshot(
+      emptyMessage: 'No rack photo uploaded yet.',
+    );
   }
 
-  Widget _rackSuffixIcons() {
+  Widget _compactSuffixIcon({
+    required String tooltip,
+    required IconData icon,
+    VoidCallback? onPressed,
+  }) {
     return IconButton(
-      tooltip: 'Location update history',
-      onPressed: _openHistory,
-      icon: const Icon(LucideIcons.clock, size: 18),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 18),
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints(
+        minWidth: _rackSuffixIconSize,
+        minHeight: _rackSuffixIconSize,
+        maxWidth: _rackSuffixIconSize,
+        maxHeight: _rackSuffixIconSize,
+      ),
+    );
+  }
+
+  /// Saved or historical rack photo — not first-time entry with no uploads yet.
+  bool _hasPreviousRackUploadData() {
+    if (_readonlyHistoryPhotos().isNotEmpty) return true;
+    if (widget.locationId == null) return false;
+    final url = (_photoUrl ?? widget.photoUrl)?.trim();
+    return url != null && url.isNotEmpty;
+  }
+
+  Widget _rackSuffixActions() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _compactSuffixIcon(
+          tooltip: _isUploading ? 'Uploading…' : 'Upload rack photo',
+          icon: LucideIcons.camera,
+          onPressed: _isUploading ? null : () => unawaited(_onCameraPressed()),
+        ),
+        if (_hasPreviousRackUploadData())
+          _RackUploadInfoHover(resolveSnapshot: _resolveLatestUploadSnapshot),
+      ],
     );
   }
 
@@ -775,7 +854,7 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
             style: saleFieldTextStyle,
             decoration: buildFormControlDecoration(
               labelText: 'Rack *',
-              suffix: _rackSuffixIcons(),
+              suffix: _rackSuffixActions(),
             ),
             onTap: _activateSection,
             onChanged: (value) {
@@ -800,6 +879,213 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
           _buildRackAuditGallery(),
         ],
       ],
+    );
+  }
+}
+
+class _RackUploadSnapshot {
+  const _RackUploadSnapshot({this.photo, this.emptyMessage});
+
+  final _RackGalleryPhoto? photo;
+  final String? emptyMessage;
+}
+
+/// Hover card for the latest rack upload (replaces history clock action).
+class _RackUploadInfoHover extends StatefulWidget {
+  const _RackUploadInfoHover({required this.resolveSnapshot});
+
+  final _RackUploadSnapshot Function() resolveSnapshot;
+
+  @override
+  State<_RackUploadInfoHover> createState() => _RackUploadInfoHoverState();
+}
+
+class _RackUploadInfoHoverState extends State<_RackUploadInfoHover> {
+  final LayerLink _layerLink = LayerLink();
+  OverlayEntry? _overlayEntry;
+  Timer? _hideTimer;
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _removeOverlay();
+    super.dispose();
+  }
+
+  void _removeOverlay() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+  }
+
+  void _scheduleHide() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted) return;
+      _removeOverlay();
+    });
+  }
+
+  void _cancelHide() {
+    _hideTimer?.cancel();
+  }
+
+  void _showOverlay() {
+    if (_overlayEntry != null) return;
+    final snapshot = widget.resolveSnapshot();
+    final overlay = Overlay.of(context);
+    _overlayEntry = OverlayEntry(
+      builder: (overlayContext) {
+        return CompositedTransformFollower(
+          link: _layerLink,
+          showWhenUnlinked: false,
+          targetAnchor: Alignment.bottomRight,
+          followerAnchor: Alignment.topRight,
+          offset: const Offset(0, 6),
+          child: MouseRegion(
+            onEnter: (_) => _cancelHide(),
+            onExit: (_) => _scheduleHide(),
+            child: Material(
+              elevation: 8,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              color: AppColors.surface,
+              child: _RackUploadInfoPanel(snapshot: snapshot),
+            ),
+          ),
+        );
+      },
+    );
+    overlay.insert(_overlayEntry!);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CompositedTransformTarget(
+      link: _layerLink,
+      child: MouseRegion(
+        onEnter: (_) {
+          _cancelHide();
+          _showOverlay();
+        },
+        onExit: (_) => _scheduleHide(),
+        child: IconButton(
+          tooltip: 'Latest rack photo details',
+          onPressed: () {},
+          icon: const Icon(LucideIcons.info, size: 18),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(
+            minWidth: _rackSuffixIconSize,
+            minHeight: _rackSuffixIconSize,
+            maxWidth: _rackSuffixIconSize,
+            maxHeight: _rackSuffixIconSize,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RackUploadInfoPanel extends StatelessWidget {
+  const _RackUploadInfoPanel({required this.snapshot});
+
+  final _RackUploadSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final dateFormat = DateFormat('dd MMM yyyy, hh:mm a');
+    final photo = snapshot.photo;
+    final emptyMessage = snapshot.emptyMessage;
+
+    if (photo == null) {
+      return SizedBox(
+        width: _rackInfoOverlayWidth,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Text(
+            emptyMessage ?? 'No rack photo uploaded yet.',
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final when = photo.createdAt;
+    final employee = photo.employeeLabel?.trim();
+    final rack = photo.rackLabel?.trim();
+
+    return SizedBox(
+      width: _rackInfoOverlayWidth,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: ColoredBox(
+                color: const Color(0xFFF5F5F5),
+                child: SizedBox(
+                  height: _rackInfoOverlayImageHeight,
+                  width: double.infinity,
+                  child: photo.bytes != null
+                      ? Image.memory(photo.bytes!, fit: BoxFit.cover)
+                      : AppNetworkImage(
+                          imageUrl: photo.url!,
+                          sourceMediaAssetId: photo.mediaAssetId,
+                          displayContext: ImageDisplayContext.galleryThumb,
+                          fit: BoxFit.cover,
+                          memCacheWidth: 560,
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (when != null)
+              Text(
+                'Uploaded: ${dateFormat.format(when)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            if (employee != null && employee.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Employee: $employee',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            if (rack != null && rack.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Rack: $rack',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+            if (photo.isPending) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'Preview — save item to upload',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

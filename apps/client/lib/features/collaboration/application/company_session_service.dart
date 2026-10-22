@@ -4,11 +4,17 @@ import 'package:billing_baba/core/network/business_selection_retry_guard.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/sync/application/sync_engine_lifecycle_provider.dart';
 import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
+import 'package:billing_baba/core/sync/models/sync_result.dart';
+import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
+import 'package:billing_baba/features/collaboration/application/collaboration_init_provider.dart';
+import 'package:billing_baba/features/collaboration/application/company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
+import 'package:billing_baba/features/collaboration/application/invitations_provider.dart';
+import 'package:billing_baba/features/collaboration/application/members_provider.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/collaboration/application/sync_share_refresh_provider.dart';
 import 'package:billing_baba/features/collaboration/data/collaboration_repository.dart';
@@ -17,7 +23,6 @@ import 'package:billing_baba/features/collaboration/domain/models/company_relati
 import 'package:billing_baba/features/collaboration/domain/models/company_session.dart';
 import 'package:billing_baba/features/collaboration/domain/models/role.dart';
 import 'package:billing_baba/features/collaboration/domain/role_permission_registry.dart';
-import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -128,6 +133,83 @@ class CompanySessionService {
   Future<void> rejectInvite(String invitationId) async {
     await _collaborationRepository.rejectCompanyInvitation(invitationId);
     await _ref.read(syncShareRefreshProvider.notifier).refreshAfterMutation();
+  }
+
+  /// Scopes JWT and collaboration providers for member management from the
+  /// company list without opening the app shell.
+  Future<void> prepareForMemberManagement(CompanyListEntry entry) async {
+    if (entry.relationship.isPending) {
+      throw const CompanySessionOpenBlocked(
+        'Accept the invitation before managing users.',
+      );
+    }
+    if (entry.relationship.isExpired) {
+      throw const CompanySessionOpenBlocked('This invitation has expired.');
+    }
+    if (entry.isPendingDeletion) {
+      throw const CompanySessionOpenBlocked(
+        'Restore this company before managing users.',
+      );
+    }
+
+    final auth = _ref.read(authProvider);
+    final user = auth.session?.user;
+    final userId = user?.id ?? 'local-user';
+    final userName = user?.name ?? 'User';
+    final userPhone = user?.phone ?? '';
+
+    await _businessService.prepareScopeForBusiness(entry.id);
+
+    final ownedApiCompany =
+        entry.relationship.isOwner &&
+        entry.source == CompanyListSource.apiOwned;
+
+    final session = ownedApiCompany
+        ? CompanySession.owner(
+            entry: entry,
+            userId: userId,
+            userName: userName,
+            userPhone: userPhone,
+          )
+        : _buildSharedSession(
+            entry: entry,
+            userId: userId,
+            userName: userName,
+            userPhone: userPhone,
+          );
+
+    _ref.read(companySessionProvider.notifier).setSession(session);
+    _ref.invalidate(permissionServiceProvider);
+    _ref.invalidate(collaborationInitProvider);
+    _ref.invalidate(membersProvider);
+    _ref.invalidate(invitationsProvider);
+    _ref.invalidate(companyAccessProvider);
+  }
+
+  /// Scopes JWT to [entry] and pushes local data for that company to the cloud.
+  Future<SyncResult> backupCompanyToCloud(CompanyListEntry entry) async {
+    if (entry.relationship.isPending) {
+      throw const CompanySessionOpenBlocked(
+        'Accept the invitation before backing up this company.',
+      );
+    }
+    if (entry.relationship.isExpired) {
+      throw const CompanySessionOpenBlocked('This invitation has expired.');
+    }
+    if (entry.isPendingDeletion) {
+      throw const CompanySessionOpenBlocked(
+        'Restore this company before backing up.',
+      );
+    }
+
+    await _businessService.prepareScopeForBusiness(entry.id);
+    await ensureSyncEngineStarted(_ref, runInitialSync: false);
+
+    final engine = await _ref.read(commandAwareSyncEngineProvider.future);
+    if (!engine.isRunning) {
+      await engine.start();
+    }
+    return engine.syncNow();
   }
 
   Future<void> leaveCompany(CompanyListEntry entry) async {

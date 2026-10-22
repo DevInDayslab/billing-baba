@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/business/models/create_business_input.dart';
+import 'package:billing_baba/shared/utils/validate_ifsc.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 
 /// Client-side validation for the create-business form.
@@ -30,6 +31,13 @@ abstract final class CreateBusinessValidator {
       'currency',
       Validators.requiredSelection(input.currency, fieldName: 'Currency'),
     );
+    add('pincode', Validators.pincode(input.pincode));
+    add('upi_id', Validators.upiId(input.upiId));
+
+    final bank = input.bankDetails;
+    if (bank.ifsc.trim().isNotEmpty && !validateIfsc(bank.ifsc)) {
+      errors['bank_ifsc'] = 'Invalid IFSC';
+    }
 
     return errors;
   }

@@ -6,7 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 final companySessionServiceProvider = FutureProvider<CompanySessionService>((
   ref,
 ) async {
-  final businessService = await ref.watch(businessServiceProvider.future);
+  return readCompanySessionService(ref);
+});
+
+/// Resolves [CompanySessionService] without waiting on [companySessionServiceProvider].
+Future<CompanySessionService> readCompanySessionService(Ref ref) async {
+  final businessService = await ref.read(businessServiceProvider.future);
   // Prefer read over watch: collaborationRepository rebuilds on every auth /
   // companySession change, which disposed this provider mid-openCompany and
   // aborted warm-up with a disposed Ref.
@@ -16,4 +21,4 @@ final companySessionServiceProvider = FutureProvider<CompanySessionService>((
     businessService: businessService,
     collaborationRepository: collaborationRepository,
   );
-});
+}

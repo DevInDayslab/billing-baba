@@ -4,7 +4,11 @@ import 'package:billing_baba/features/parties/application/parties_providers.dart
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/add_party_dialog.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
+import 'dart:async';
+
+import 'package:billing_baba/shared/widgets/gst_tax_rate_select_dropdown.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
+import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/sales/utils/sale_price_input.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_invoice_focus_provider.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_alternative_replace_dialog.dart';
@@ -13,11 +17,12 @@ import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/pos_constants.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_item_thumbnail.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/hold_bills_panel.dart';
-import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_invoice_party_ledger_chips.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_share_bill_dialog.dart';
+import 'package:billing_baba/shared/widgets/desktop_scrollbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -33,6 +38,12 @@ final _timeFormat = DateFormat('hh:mm a');
 
 const _lineSelectColumnWidth = 40.0;
 const _lineMenuColumnWidth = 36.0;
+const _invoiceItemColumnFlex = 5;
+const _invoiceQtyColumnFlex = 2;
+const _invoiceRateColumnFlex = 2;
+const _invoiceAmountColumnFlex = 3;
+const _invoiceItemNameLeadingInset = AppSpacing.xxxl + AppSpacing.sm;
+const _invoiceRateFieldWidth = 72.0;
 
 class SaleInvoicePanel extends ConsumerWidget {
   const SaleInvoicePanel({
@@ -154,33 +165,12 @@ class SaleInvoicePanel extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: AppSpacing.sm),
-        _TotalRow(label: 'Total Items', value: '${cart.totalQty}'),
-        _TotalRow(label: 'Sub Total', value: _money.format(cart.subtotal)),
-        _TotalRow(
-          label: 'Discount',
-          value: _money.format(cart.totalDiscount + cart.billDiscountAmount),
+        _InvoiceTotalsSummary(
+          cartSessionKey: cartSessionKey,
+          cart: cart,
+          textTheme: textTheme,
         ),
-        _TotalRow(label: 'Tax', value: _money.format(cart.totalTax)),
         const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Grand Total',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            Text(
-              _money.format(cart.totalPayable),
-              style: textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
         Row(
           children: [
             Expanded(
@@ -229,7 +219,7 @@ class SaleInvoicePanel extends ConsumerWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.payments_outlined),
-          label: Text(isCompleting ? 'Completing…' : 'Pay & Complete (F9)'),
+          label: Text(isCompleting ? 'Completing…' : 'Pay & Complete (F2)'),
         ),
       ],
     );
@@ -656,8 +646,16 @@ class _SaleInvoiceItemsTable extends ConsumerStatefulWidget {
       _SaleInvoiceItemsTableState();
 }
 
-class _SaleInvoiceItemsTableState extends ConsumerState<_SaleInvoiceItemsTable> {
+class _SaleInvoiceItemsTableState
+    extends ConsumerState<_SaleInvoiceItemsTable> {
   final Set<String> _selectedItemIds = {};
+  final ScrollController _itemsScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _itemsScrollController.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant _SaleInvoiceItemsTable oldWidget) {
@@ -703,9 +701,8 @@ class _SaleInvoiceItemsTableState extends ConsumerState<_SaleInvoiceItemsTable> 
     });
   }
 
-  List<CartItem> _selectedLines(List<CartItem> items) => items
-      .where((line) => _selectedItemIds.contains(line.item.id))
-      .toList();
+  List<CartItem> _selectedLines(List<CartItem> items) =>
+      items.where((line) => _selectedItemIds.contains(line.item.id)).toList();
 
   Future<void> _onColumnMenuSelected(
     BuildContext context,
@@ -736,8 +733,9 @@ class _SaleInvoiceItemsTableState extends ConsumerState<_SaleInvoiceItemsTable> 
 
   @override
   Widget build(BuildContext context) {
-    final items =
-        ref.watch(posCartProvider(sessionKey: widget.cartSessionKey)).items;
+    final items = ref
+        .watch(posCartProvider(sessionKey: widget.cartSessionKey))
+        .items;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -768,22 +766,26 @@ class _SaleInvoiceItemsTableState extends ConsumerState<_SaleInvoiceItemsTable> 
                     ),
                   ),
                 )
-              : ListView.separated(
-                  padding: EdgeInsets.zero,
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: posCardBorder),
-                  itemBuilder: (context, index) {
-                    final line = items[index];
-                    return _InvoiceLine(
-                      key: ValueKey(line.item.id),
-                      cartSessionKey: widget.cartSessionKey,
-                      line: line,
-                      isSelected: _selectedItemIds.contains(line.item.id),
-                      onSelectionChanged: (selected) =>
-                          _toggleLine(line.item.id, selected),
-                    );
-                  },
+              : DesktopScrollbar(
+                  controller: _itemsScrollController,
+                  child: ListView.separated(
+                    controller: _itemsScrollController,
+                    padding: EdgeInsets.zero,
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: 1, color: posCardBorder),
+                    itemBuilder: (context, index) {
+                      final line = items[index];
+                      return _InvoiceLine(
+                        key: ValueKey(line.item.id),
+                        cartSessionKey: widget.cartSessionKey,
+                        line: line,
+                        isSelected: _selectedItemIds.contains(line.item.id),
+                        onSelectionChanged: (selected) =>
+                            _toggleLine(line.item.id, selected),
+                      );
+                    },
+                  ),
                 ),
         ),
       ],
@@ -834,18 +836,26 @@ class _LineHeader extends StatelessWidget {
               ),
             ),
           ),
-          Expanded(flex: 5, child: Text('Item', style: style)),
-          Expanded(flex: 2, child: Text('Qty', style: style)),
           Expanded(
-            flex: 2,
-            child: Text('Rate', style: style, textAlign: TextAlign.end),
+            flex: _invoiceItemColumnFlex,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: _invoiceItemNameLeadingInset,
+              ),
+              child: Text('Item', style: style),
+            ),
           ),
           Expanded(
-            flex: 3,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: Text('Amount', style: style, textAlign: TextAlign.end),
-            ),
+            flex: _invoiceQtyColumnFlex,
+            child: Text('Qty', style: style, textAlign: TextAlign.center),
+          ),
+          Expanded(
+            flex: _invoiceRateColumnFlex,
+            child: Text('Rate', style: style, textAlign: TextAlign.center),
+          ),
+          Expanded(
+            flex: _invoiceAmountColumnFlex,
+            child: Text('Amount', style: style, textAlign: TextAlign.end),
           ),
           SizedBox(
             width: _lineMenuColumnWidth,
@@ -898,13 +908,12 @@ class _InvoiceLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notifier =
-        ref.read(posCartProvider(sessionKey: cartSessionKey).notifier);
+    final notifier = ref.read(
+      posCartProvider(sessionKey: cartSessionKey).notifier,
+    );
     final textTheme = Theme.of(context).textTheme;
-    final detail = [
-      if (line.item.brandName?.trim().isNotEmpty == true) line.item.brandName!,
-      line.item.sku,
-    ].join(' · ');
+    final brandName = line.item.brandName?.trim();
+    final detail = brandName != null && brandName.isNotEmpty ? brandName : null;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -920,7 +929,7 @@ class _InvoiceLine extends ConsumerWidget {
             ),
           ),
           Expanded(
-            flex: 5,
+            flex: _invoiceItemColumnFlex,
             child: Row(
               children: [
                 PosItemThumbnail(item: line.item, size: AppSpacing.xxxl),
@@ -937,14 +946,15 @@ class _InvoiceLine extends ConsumerWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Text(
-                        detail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
+                      if (detail != null)
+                        Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -952,7 +962,7 @@ class _InvoiceLine extends ConsumerWidget {
             ),
           ),
           Expanded(
-            flex: 2,
+            flex: _invoiceQtyColumnFlex,
             child: _InvoiceLineQuantityField(
               itemId: line.item.id,
               quantity: line.quantity,
@@ -968,20 +978,22 @@ class _InvoiceLine extends ConsumerWidget {
             ),
           ),
           Expanded(
-            flex: 2,
+            flex: _invoiceRateColumnFlex,
             child: _InvoiceLineRateField(
               rate: line.unitPrice,
-              onCommit: (rate) =>
-                  notifier.updateUnitPrice(line.item.id, rate),
+              onCommit: (rate) => notifier.updateUnitPrice(line.item.id, rate),
             ),
           ),
           Expanded(
-            flex: 3,
-            child: Text(
-              _money.format(line.lineTotal),
-              textAlign: TextAlign.end,
-              style: textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+            flex: _invoiceAmountColumnFlex,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                _money.format(line.lineTotal),
+                textAlign: TextAlign.end,
+                style: textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -1099,46 +1111,47 @@ class _InvoiceLineQuantityFieldState
       color: AppColors.textPrimary,
     );
 
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _SaleInvoiceQtyButton(icon: Icons.remove, onTap: widget.onDecrease),
-          SizedBox(
-            width: 40,
-            child: TextField(
-              controller: _controller,
-              focusNode: _focusNode,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              textAlign: TextAlign.center,
-              style: textStyle,
-              decoration: InputDecoration(
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 6,
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _SaleInvoiceQtyButton(icon: Icons.remove, onTap: widget.onDecrease),
+            SizedBox(
+              width: 40,
+              child: TextField(
+                controller: _controller,
+                focusNode: _focusNode,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textAlign: TextAlign.center,
+                style: textStyle,
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: AppRadius.smBorder,
+                    borderSide: const BorderSide(color: posCardBorder),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: AppRadius.smBorder,
+                    borderSide: const BorderSide(color: posCardBorder),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: AppRadius.smBorder,
+                    borderSide: const BorderSide(color: AppColors.primary),
+                  ),
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: AppRadius.smBorder,
-                  borderSide: const BorderSide(color: posCardBorder),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: AppRadius.smBorder,
-                  borderSide: const BorderSide(color: posCardBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: AppRadius.smBorder,
-                  borderSide: const BorderSide(color: AppColors.primary),
-                ),
+                onSubmitted: (_) => _commit(),
               ),
-              onSubmitted: (_) => _commit(),
             ),
-          ),
-          _SaleInvoiceQtyButton(icon: Icons.add, onTap: widget.onIncrease),
-        ],
+            _SaleInvoiceQtyButton(icon: Icons.add, onTap: widget.onIncrease),
+          ],
+        ),
       ),
     );
   }
@@ -1220,10 +1233,9 @@ class _InvoiceLineRateFieldState extends State<_InvoiceLineRateField> {
       color: AppColors.textPrimary,
     );
 
-    return Align(
-      alignment: Alignment.centerRight,
+    return Center(
       child: SizedBox(
-        width: 72,
+        width: _invoiceRateFieldWidth,
         child: TextField(
           controller: _controller,
           focusNode: _focusNode,
@@ -1283,30 +1295,900 @@ class _SaleInvoiceQtyButton extends StatelessWidget {
   }
 }
 
-class _TotalRow extends StatelessWidget {
-  const _TotalRow({required this.label, required this.value});
+class _InvoiceTotalsSummary extends ConsumerWidget {
+  const _InvoiceTotalsSummary({
+    required this.cartSessionKey,
+    required this.cart,
+    required this.textTheme,
+  });
+
+  final String cartSessionKey;
+  final PosCartState cart;
+  final TextTheme textTheme;
+
+  double get _totalDiscount => cart.totalDiscount + cart.billDiscountAmount;
+
+  bool get _canEditTotals => cart.items.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _SummaryMetricCell(
+                label: 'Total Items',
+                value: '${cart.totalQty}',
+                textTheme: textTheme,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _SummaryMetricCell(
+                label: 'Sub Total',
+                value: _money.format(cart.subtotal),
+                textTheme: textTheme,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: _SummaryMetricCell(
+                label: 'Discount',
+                value: _money.format(_totalDiscount),
+                textTheme: textTheme,
+                infoAnchor: _canEditTotals
+                    ? _MetricInfoHoverAnchor(
+                        cartSessionKey: cartSessionKey,
+                        kind: _MetricInfoKind.discount,
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _SummaryMetricCell(
+                label: 'Tax',
+                value: _money.format(cart.totalTax),
+                textTheme: textTheme,
+                infoAnchor: _canEditTotals
+                    ? _MetricInfoHoverAnchor(
+                        cartSessionKey: cartSessionKey,
+                        kind: _MetricInfoKind.tax,
+                      )
+                    : null,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Grand Total',
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              _money.format(cart.totalPayable),
+              style: textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryMetricCell extends StatelessWidget {
+  const _SummaryMetricCell({
+    required this.label,
+    required this.value,
+    required this.textTheme,
+    this.infoAnchor,
+  });
 
   final String label;
   final String value;
+  final TextTheme textTheme;
+  final Widget? infoAnchor;
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
+    final labelStyle = textTheme.labelSmall?.copyWith(
       color: AppColors.textSecondary,
+      fontWeight: FontWeight.w500,
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+    final valueStyle = textTheme.bodySmall?.copyWith(
+      color: AppColors.textPrimary,
+      fontWeight: FontWeight.w700,
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 6,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: AppRadius.smBorder,
+        border: Border.all(color: posCardBorder),
+      ),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: style)),
-          Text(
-            value,
-            style: style?.copyWith(
-              color: AppColors.textPrimary,
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: label, style: labelStyle),
+                  const TextSpan(text: ' '),
+                  TextSpan(text: value, style: valueStyle),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (infoAnchor != null) infoAnchor!,
+        ],
+      ),
+    );
+  }
+}
+
+enum _MetricInfoKind { discount, tax }
+
+class _MetricInfoHoverAnchor extends ConsumerStatefulWidget {
+  const _MetricInfoHoverAnchor({
+    required this.cartSessionKey,
+    required this.kind,
+  });
+
+  final String cartSessionKey;
+  final _MetricInfoKind kind;
+
+  @override
+  ConsumerState<_MetricInfoHoverAnchor> createState() =>
+      _MetricInfoHoverAnchorState();
+}
+
+class _MetricInfoHoverAnchorState
+    extends ConsumerState<_MetricInfoHoverAnchor> {
+  static const _popoverWidth = 320.0;
+
+  final OverlayPortalController _portalController = OverlayPortalController();
+  Timer? _hideTimer;
+  var _overAnchor = false;
+  var _overPanel = false;
+  var _stickyOpen = false;
+  var _nestedMenuOpen = false;
+
+  bool get _keepOpen =>
+      _stickyOpen || _overAnchor || _overPanel || _nestedMenuOpen;
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    if (_portalController.isShowing) {
+      _portalController.hide();
+    }
+    super.dispose();
+  }
+
+  void _cancelHide() {
+    _hideTimer?.cancel();
+    _hideTimer = null;
+  }
+
+  void _scheduleHide() {
+    _cancelHide();
+    _hideTimer = Timer(const Duration(milliseconds: 200), () {
+      if (!mounted || _keepOpen) return;
+      _hidePortal();
+    });
+  }
+
+  void _hidePortal() {
+    if (_portalController.isShowing) {
+      _portalController.hide();
+    }
+    _stickyOpen = false;
+    _nestedMenuOpen = false;
+    _overPanel = false;
+    if (mounted) setState(() {});
+  }
+
+  void _showPortal() {
+    if (!_portalController.isShowing) {
+      _portalController.show();
+    }
+  }
+
+  void _defer(VoidCallback action) {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      action();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) action();
+    });
+  }
+
+  void _setNestedMenuOpen(bool open) {
+    if (_nestedMenuOpen == open) return;
+    _defer(() {
+      if (!mounted || _nestedMenuOpen == open) return;
+      setState(() => _nestedMenuOpen = open);
+      if (open) {
+        _cancelHide();
+      } else {
+        _scheduleHide();
+      }
+    });
+  }
+
+  void _dismiss() {
+    _stickyOpen = false;
+    _hidePortal();
+  }
+
+  void _toggleSticky() {
+    if (_stickyOpen) {
+      _dismiss();
+      return;
+    }
+    _stickyOpen = true;
+    _cancelHide();
+    _showPortal();
+    setState(() {});
+  }
+
+  Widget _popoverChild() {
+    return widget.kind == _MetricInfoKind.discount
+        ? _DiscountInfoPopoverBody(
+            cartSessionKey: widget.cartSessionKey,
+            onClose: _dismiss,
+          )
+        : _TaxInfoPopoverBody(
+            cartSessionKey: widget.cartSessionKey,
+            onClose: _dismiss,
+            onTaxMenuVisibilityChanged: _setNestedMenuOpen,
+          );
+  }
+
+  Widget _buildOverlay(
+    BuildContext context,
+    OverlayChildLayoutInfo layoutInfo,
+  ) {
+    if (layoutInfo.childPaintTransform.determinant() == 0.0) {
+      return const SizedBox.shrink();
+    }
+
+    final anchorRect = MatrixUtils.transformRect(
+      layoutInfo.childPaintTransform,
+      Offset.zero & layoutInfo.childSize,
+    );
+
+    return Stack(
+      children: [
+        if (_stickyOpen)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: _dismiss,
+            ),
+          ),
+        Positioned(
+          left: anchorRect.right - _popoverWidth,
+          top: 0,
+          bottom: layoutInfo.overlaySize.height - anchorRect.top + 4,
+          width: _popoverWidth,
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: _MetricInfoPopoverPanel(
+              onPanelPointerDown: () {
+                _overPanel = true;
+                _cancelHide();
+              },
+              onPanelEnter: () {
+                _overPanel = true;
+                _cancelHide();
+              },
+              onPanelExit: () {
+                _defer(() {
+                  _overPanel = false;
+                  _scheduleHide();
+                });
+              },
+              child: _popoverChild(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: _portalController,
+      overlayChildBuilder: _buildOverlay,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggleSticky,
+        child: MouseRegion(
+          onEnter: (_) {
+            _overAnchor = true;
+            _cancelHide();
+            if (!_stickyOpen) {
+              _defer(() {
+                if (!mounted || !_overAnchor || _stickyOpen) return;
+                _showPortal();
+                setState(() {});
+              });
+            }
+          },
+          onExit: (_) {
+            _overAnchor = false;
+            _scheduleHide();
+          },
+          child: Padding(
+            padding: const EdgeInsets.only(left: 2),
+            child: Icon(
+              Icons.info_outline,
+              size: 16,
+              color: _stickyOpen ? AppColors.primary : AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricInfoPopoverPanel extends StatelessWidget {
+  const _MetricInfoPopoverPanel({
+    required this.child,
+    required this.onPanelEnter,
+    required this.onPanelExit,
+    this.onPanelPointerDown,
+  });
+
+  final Widget child;
+  final VoidCallback onPanelEnter;
+  final VoidCallback onPanelExit;
+  final VoidCallback? onPanelPointerDown;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => onPanelPointerDown?.call(),
+      child: MouseRegion(
+        onEnter: (_) => onPanelEnter(),
+        onExit: (_) => onPanelExit(),
+        child: Material(
+          elevation: 8,
+          shadowColor: Colors.black26,
+          borderRadius: AppRadius.mdBorder,
+          color: AppColors.surface,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+enum _BillDiscountEntryMode { percent, amount }
+
+class _BillDiscountModeSwitch extends StatelessWidget {
+  const _BillDiscountModeSwitch({
+    required this.mode,
+    required this.onModeChanged,
+  });
+
+  final _BillDiscountEntryMode mode;
+  final ValueChanged<_BillDiscountEntryMode> onModeChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.chipBorder),
+        borderRadius: AppRadius.mdBorder,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _BillDiscountModeOption(
+              label: '%',
+              tooltip: 'Discount percentage',
+              selected: mode == _BillDiscountEntryMode.percent,
+              onTap: () => onModeChanged(_BillDiscountEntryMode.percent),
+            ),
+          ),
+          Container(width: 1, height: 36, color: AppColors.chipBorder),
+          Expanded(
+            child: _BillDiscountModeOption(
+              label: '₹',
+              tooltip: 'Discount amount',
+              selected: mode == _BillDiscountEntryMode.amount,
+              onTap: () => onModeChanged(_BillDiscountEntryMode.amount),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BillDiscountModeOption extends StatelessWidget {
+  const _BillDiscountModeOption({
+    required this.label,
+    required this.tooltip,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String tooltip;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: selected
+            ? AppColors.primary.withValues(alpha: 0.12)
+            : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 36,
+            child: Center(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: selected ? AppColors.primary : AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DiscountInfoPopoverBody extends ConsumerStatefulWidget {
+  const _DiscountInfoPopoverBody({
+    required this.cartSessionKey,
+    required this.onClose,
+  });
+
+  final String cartSessionKey;
+  final VoidCallback onClose;
+
+  @override
+  ConsumerState<_DiscountInfoPopoverBody> createState() =>
+      _DiscountInfoPopoverBodyState();
+}
+
+class _DiscountInfoPopoverBodyState
+    extends ConsumerState<_DiscountInfoPopoverBody> {
+  late _BillDiscountEntryMode _mode;
+  late final TextEditingController _percentController;
+  late final TextEditingController _amountController;
+  var _seededControllers = false;
+  String? _billDiscountError;
+
+  void _seedControllersOnce(PosCartState cart) {
+    if (_seededControllers) return;
+    _seededControllers = true;
+    _mode = cart.usesBillDiscountFixed
+        ? _BillDiscountEntryMode.amount
+        : _BillDiscountEntryMode.percent;
+    _percentController.text = cart.billDiscountPercent > 0
+        ? cart.billDiscountPercent.toStringAsFixed(0)
+        : '';
+    _amountController.text = cart.usesBillDiscountFixed
+        ? cart.billDiscountFixedAmount.toStringAsFixed(2)
+        : '';
+    if (mounted) setState(() {});
+  }
+
+  void _setMode(_BillDiscountEntryMode mode) {
+    if (_mode == mode) return;
+    _deferState(() {
+      _mode = mode;
+      _billDiscountError = null;
+    });
+  }
+
+  void _onDiscountInputChanged() {
+    if (_billDiscountError == null) return;
+    setState(() => _billDiscountError = null);
+  }
+
+  void _deferState(VoidCallback update) {
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      setState(update);
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(update);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = _BillDiscountEntryMode.percent;
+    _percentController = TextEditingController();
+    _amountController = TextEditingController();
+    _percentController.addListener(_onDiscountInputChanged);
+    _amountController.addListener(_onDiscountInputChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final cart = ref.read(posCartProvider(sessionKey: widget.cartSessionKey));
+      _seedControllersOnce(cart);
+    });
+  }
+
+  @override
+  void dispose() {
+    _percentController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  void _applyBillDiscount() {
+    if (!mounted) return;
+    final cart = ref.read(posCartProvider(sessionKey: widget.cartSessionKey));
+    final notifier = ref.read(
+      posCartProvider(sessionKey: widget.cartSessionKey).notifier,
+    );
+
+    if (_mode == _BillDiscountEntryMode.percent) {
+      final raw = _percentController.text.trim();
+      if (raw.isEmpty) {
+        setState(() => _billDiscountError = 'Enter a discount percentage.');
+        return;
+      }
+      final value = double.tryParse(raw);
+      if (value == null || value < 0) {
+        setState(
+          () => _billDiscountError = 'Enter a valid discount percentage.',
+        );
+        return;
+      }
+      if (value > 100) {
+        setState(
+          () => _billDiscountError = 'Discount cannot be greater than 100%.',
+        );
+        return;
+      }
+      setState(() => _billDiscountError = null);
+      notifier.updateBillDiscount(value);
+      return;
+    }
+
+    final raw = _amountController.text.trim();
+    if (raw.isEmpty) {
+      setState(() => _billDiscountError = 'Enter a discount amount.');
+      return;
+    }
+    final value = double.tryParse(raw);
+    if (value == null || value < 0) {
+      setState(() => _billDiscountError = 'Enter a valid discount amount.');
+      return;
+    }
+    final maxAmount = cart.taxableAmount;
+    if (maxAmount <= 0) {
+      setState(
+        () => _billDiscountError =
+            'Add billable items before applying a discount.',
+      );
+      return;
+    }
+    if (value > maxAmount) {
+      setState(
+        () => _billDiscountError =
+            'Discount must be ${_money.format(maxAmount)} or less.',
+      );
+      return;
+    }
+
+    setState(() => _billDiscountError = null);
+    notifier.updateBillDiscountAmount(value);
+  }
+
+  void _clearBillDiscount() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(posCartProvider(sessionKey: widget.cartSessionKey).notifier)
+          .updateBillDiscount(0);
+      _percentController.clear();
+      _amountController.clear();
+      setState(() => _billDiscountError = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = ref.watch(posCartProvider(sessionKey: widget.cartSessionKey));
+
+    final lineDiscounts = cart.items
+        .where((line) => line.discountAmount > 0)
+        .toList(growable: false);
+    final totalDiscount = cart.totalDiscount + cart.billDiscountAmount;
+    final maxBillDiscount = cart.taxableAmount;
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Discount details',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          if (lineDiscounts.isEmpty && cart.billDiscountAmount <= 0)
+            const _BreakdownDetailLine('No discounts on this bill yet.'),
+          if (lineDiscounts.isNotEmpty) ...[
+            const _BreakdownSectionTitle('Line discounts'),
+            for (final line in lineDiscounts)
+              _BreakdownDetailLine(
+                '${line.item.name}: ${line.discountPercent.toStringAsFixed(0)}% '
+                '× ${_money.format(line.grossTotal)} = '
+                '${_money.format(line.discountAmount)}',
+              ),
+          ],
+          if (cart.billDiscountAmount > 0) ...[
+            if (lineDiscounts.isNotEmpty) const SizedBox(height: AppSpacing.xs),
+            const _BreakdownSectionTitle('Bill discount'),
+            _BreakdownDetailLine(
+              cart.usesBillDiscountFixed
+                  ? '${_money.format(cart.billDiscountAmount)} off bill'
+                  : '${cart.billDiscountPercent.toStringAsFixed(0)}% on '
+                        '${_money.format(cart.taxableAmount)} = '
+                        '${_money.format(cart.billDiscountAmount)}',
+            ),
+          ],
+          if (totalDiscount > 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _BreakdownDetailLine(
+              'Total: ${_money.format(totalDiscount)}',
+              emphasized: true,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          const _BreakdownSectionTitle('Bill discount'),
+          _BillDiscountModeSwitch(
+            mode: _mode,
+            onModeChanged: _setMode,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: 44,
+            child: IndexedStack(
+              index: _mode == _BillDiscountEntryMode.percent ? 0 : 1,
+              sizing: StackFit.expand,
+              children: [
+                TextField(
+                  controller: _percentController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: saleFieldTextStyle,
+                  decoration:
+                      buildSaleFieldDecoration(
+                        hint: '0–100',
+                        hasError:
+                            _billDiscountError != null &&
+                            _mode == _BillDiscountEntryMode.percent,
+                      ).copyWith(
+                        suffixText: '%',
+                      ),
+                  onSubmitted: (_) => _applyBillDiscount(),
+                ),
+                TextField(
+                  controller: _amountController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: saleFieldTextStyle,
+                  decoration: buildSaleFieldDecoration(
+                    hint: maxBillDiscount > 0
+                        ? 'Max ${_money.format(maxBillDiscount)}'
+                        : 'Amount',
+                    hasError:
+                        _billDiscountError != null &&
+                        _mode == _BillDiscountEntryMode.amount,
+                  ).copyWith(prefixText: '₹ '),
+                  onSubmitted: (_) => _applyBillDiscount(),
+                ),
+              ],
+            ),
+          ),
+          if (_billDiscountError != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              _billDiscountError!,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: AppColors.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _clearBillDiscount,
+                  style: PosButtonStyles.primaryOutlined,
+                  child: const Text('Clear'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: FilledButton(
+                  onPressed: _applyBillDiscount,
+                  child: const Text('Apply'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TaxInfoPopoverBody extends ConsumerWidget {
+  const _TaxInfoPopoverBody({
+    required this.cartSessionKey,
+    required this.onClose,
+    this.onTaxMenuVisibilityChanged,
+  });
+
+  final String cartSessionKey;
+  final VoidCallback onClose;
+  final ValueChanged<bool>? onTaxMenuVisibilityChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cart = ref.watch(posCartProvider(sessionKey: cartSessionKey));
+    final taxable = _money.format(cart.taxableAfterBillDiscount);
+    final rateLabel = cart.taxOption;
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Tax details',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          _BreakdownDetailLine('Taxable: $taxable'),
+          if (cart.totalDiscount > 0)
+            _BreakdownDetailLine(
+              'After line discounts: −${_money.format(cart.totalDiscount)}',
+            ),
+          if (cart.billDiscountAmount > 0)
+            _BreakdownDetailLine(
+              'Bill discount: −${_money.format(cart.billDiscountAmount)}',
+            ),
+          if (cart.billGstPercent > 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _BreakdownSectionTitle(rateLabel),
+            if (cart.usesIgst)
+              _BreakdownDetailLine(
+                'IGST: $taxable × ${cart.billGstPercent}% = '
+                '${_money.format(cart.igst)}',
+              )
+            else ...[
+              _BreakdownDetailLine(
+                'CGST: $taxable × ${cart.billGstPercent / 2}% = '
+                '${_money.format(cart.cgst)}',
+              ),
+              _BreakdownDetailLine(
+                'SGST: $taxable × ${cart.billGstPercent / 2}% = '
+                '${_money.format(cart.sgst)}',
+              ),
+            ],
+          ],
+          const SizedBox(height: AppSpacing.xs),
+          _BreakdownDetailLine(
+            'Total tax: ${_money.format(cart.totalTax)}',
+            emphasized: true,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'GST rate',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          GstTaxRateSelectDropdown(
+            value: cart.normalizedTaxOption,
+            maxMenuHeight: 280,
+            triggerHeight: 36,
+            onMenuVisibilityChanged: onTaxMenuVisibilityChanged,
+            onSelected: (value) {
+              ref
+                  .read(posCartProvider(sessionKey: cartSessionKey).notifier)
+                  .updateTaxOption(value);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BreakdownSectionTitle extends StatelessWidget {
+  const _BreakdownSectionTitle(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+      ),
+    );
+  }
+}
+
+class _BreakdownDetailLine extends StatelessWidget {
+  const _BreakdownDetailLine(this.text, {this.emphasized = false});
+
+  final String text;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: emphasized ? FontWeight.w600 : FontWeight.w400,
+          height: 1.35,
+        ),
       ),
     );
   }

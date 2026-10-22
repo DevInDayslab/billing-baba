@@ -17,6 +17,18 @@ const indianItemPriceInputFormatter = IndianDecimalInputFormatter(
   maxWholeDigitCount: 9,
 );
 
+/// Party credit limit — same cap and Indian grouping as item prices.
+const indianPartyCreditLimitInputFormatter = IndianDecimalInputFormatter(
+  maxAmount: ItemPriceLimits.maxAmount,
+  maxWholeDigitCount: 9,
+);
+
+/// Indian postal pincode — digits only, maximum 6 characters.
+final indianPincodeInputFormatters = <TextInputFormatter>[
+  FilteringTextInputFormatter.digitsOnly,
+  LengthLimitingTextInputFormatter(6),
+];
+
 /// Parses a display value with Indian commas into a [double] (0 when empty/invalid).
 double parseIndianDecimalInput(String value) =>
     double.tryParse(Validators.normalizeDecimalString(value) ?? '') ?? 0;
@@ -33,6 +45,13 @@ String formatIndianDecimalInput(double value) {
 
 String formatIndianItemPriceInput(double value) =>
     formatIndianDecimalInput(ItemPriceLimits.clamp(value));
+
+/// Price text fields show empty when the amount is zero (not `0`).
+String formatIndianItemPriceField(double value) {
+  final clamped = ItemPriceLimits.clamp(value);
+  if (clamped == 0) return '';
+  return formatIndianItemPriceInput(clamped);
+}
 
 final class IndianDecimalInputFormatter extends TextInputFormatter {
   const IndianDecimalInputFormatter({
@@ -159,9 +178,29 @@ final class UpperCaseTextFormatter extends TextInputFormatter {
   }
 }
 
-/// Uppercases the first character as the user types (matches save-time naming).
+/// Uppercases the first letter of each word as the user types (matches naming UX).
 final class CapitalizeFirstLetterFormatter extends TextInputFormatter {
   const CapitalizeFirstLetterFormatter();
+
+  static String capitalizeWordStarts(String text) {
+    if (text.isEmpty) return text;
+
+    final buffer = StringBuffer();
+    var capitalizeNext = true;
+    for (var i = 0; i < text.length; i++) {
+      final char = text[i];
+      if (capitalizeNext && char.trim().isNotEmpty) {
+        buffer.write(char.toUpperCase());
+        capitalizeNext = false;
+      } else {
+        buffer.write(char);
+        if (char == ' ' || char == '\n' || char == '\t') {
+          capitalizeNext = true;
+        }
+      }
+    }
+    return buffer.toString();
+  }
 
   @override
   TextEditingValue formatEditUpdate(
@@ -171,12 +210,11 @@ final class CapitalizeFirstLetterFormatter extends TextInputFormatter {
     final text = newValue.text;
     if (text.isEmpty) return newValue;
 
-    final first = text[0];
-    final upperFirst = first.toUpperCase();
-    if (first == upperFirst) return newValue;
+    final formatted = capitalizeWordStarts(text);
+    if (formatted == text) return newValue;
 
     return TextEditingValue(
-      text: '$upperFirst${text.substring(1)}',
+      text: formatted,
       selection: newValue.selection,
       composing: newValue.composing,
     );

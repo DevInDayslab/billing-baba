@@ -1,15 +1,49 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/platform/app_platform.dart';
+import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/bank_accounts/application/bank_account_providers.dart';
+import 'package:billing_baba/features/bank_accounts/models/bank_account_models.dart';
 import 'package:billing_baba/features/business/application/business_profile_controller.dart';
+import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/business/data/business_branding_repository.dart';
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
+import 'package:billing_baba/features/business/models/create_business_input.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_form_fields.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/business_payment_details_dialog.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/business_signature_upload_field.dart';
+import 'package:billing_baba/features/business/utils/business_category_value.dart';
+import 'package:billing_baba/features/business/utils/business_type_value.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
+import 'package:billing_baba/shared/image/image_service.dart';
+import 'package:billing_baba/shared/image/image_urls.dart';
+import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
+import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
+import 'package:billing_baba/shared/widgets/desktop_app_toast.dart';
+import 'package:billing_baba/shared/widgets/optimistic_media_uploader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+const double _compactBreakpoint = 860;
+const double _dialogWideWidth = 1080;
+const _cardBorder = Color(0xFFE0E0E0);
+const double _logoSize = 120;
+const double _mediaColumnWidth = 180;
+
+const Map<String, String> _currencyLabels = {
+  'INR': 'INR (₹)',
+  'USD': r'USD ($)',
+  'EUR': 'EUR (€)',
+  'GBP': 'GBP (£)',
+  'AED': 'AED',
+};
 
 Future<bool?> showEditBusinessModal(
   BuildContext context, {
@@ -75,13 +109,20 @@ Future<bool?> showEditBusinessModal(
 
   final width = MediaQuery.sizeOf(context).width;
   if (width >= 600) {
-    final maxWidth = width >= 720 ? 820.0 : 600.0;
+    final maxWidth = width >= 860
+        ? _dialogWideWidth
+        : width >= 720
+        ? 740.0
+        : 560.0;
     return showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
         child: _EditBusinessSheet(
           profile: profile,
           businessId: businessId,
@@ -110,7 +151,7 @@ class _EditBusinessSheet extends ConsumerStatefulWidget {
     required this.profile,
     required this.businessId,
     required this.isDialog,
-    this.maxWidth = 820,
+    this.maxWidth = _dialogWideWidth,
   });
 
   final BusinessProfileModel profile;
@@ -130,7 +171,16 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
   late final TextEditingController _emailController;
   late final TextEditingController _gstinController;
   late final TextEditingController _addressController;
-  late final TextEditingController _currencyController;
+  late final TextEditingController _pincodeController;
+  late final TextEditingController _currencyDisplayController;
+  late final TextEditingController _upiIdController;
+  late final TextEditingController _bankDisplayNameController;
+  late final TextEditingController _bankNameController;
+  late final TextEditingController _accountNumberController;
+  late final TextEditingController _ifscController;
+
+  static const _pngOnly = {'image/png'};
+  static const _logoMimes = {'image/png', 'image/jpeg', 'image/webp'};
 
   static const _businessTypes = [
     'Retail',
@@ -140,21 +190,33 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
     'Other',
   ];
 
-  static const _states = [
-    'Delhi',
-    'Maharashtra',
-    'Karnataka',
-    'Tamil Nadu',
-    'Uttar Pradesh',
-    'Gujarat',
-    'Rajasthan',
-    'West Bengal',
-  ];
-
-  late String? _businessType;
+  late List<String> _selectedBusinessTypes;
+  late String? _businessCategory;
   late String? _state;
-  late List<String> _businessTypeOptions;
-  late List<String> _stateOptions;
+  AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
+
+  String? _logoUrl;
+  String? _signatureUrl;
+  String? _upiQrUrl;
+  Uint8List? _logoOptimisticBytes;
+  Uint8List? _signatureOptimisticBytes;
+  Uint8List? _upiQrPreviewBytes;
+  Uint8List? _pendingUpiQrBytes;
+  String? _pendingUpiQrMimeType;
+  var _upiQrMarkedForRemoval = false;
+
+  bool _uploadingLogo = false;
+  var _logoUploadGeneration = 0;
+  var _signatureUploadGeneration = 0;
+
+  String? _bankAccountId;
+  BusinessBrandingRepository? _brandingRepository;
+
+  String _initialBankDisplayName = '';
+  String _initialBankName = '';
+  String _initialAccountNumber = '';
+  String _initialIfsc = '';
+  var _bankSnapshotCaptured = false;
 
   @override
   void initState() {
@@ -166,29 +228,215 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
     _emailController = TextEditingController(text: profile.email ?? '');
     _gstinController = TextEditingController(text: profile.gstin ?? '');
     _addressController = TextEditingController(text: profile.address ?? '');
-    _currencyController = TextEditingController(text: profile.currency);
-    _businessType = profile.businessType;
+    _pincodeController = TextEditingController(text: profile.pincode ?? '');
+    _selectedBusinessTypes = parseBusinessTypes(profile.businessType);
+    _businessCategory = profile.businessCategory;
     _state = profile.state;
-    _businessTypeOptions = _withSelectedOption(_businessTypes, _businessType);
-    _stateOptions = _withSelectedOption(_states, _state);
+    _currencyDisplayController = TextEditingController(
+      text: _currencyLabels[profile.currency] ?? profile.currency,
+    );
+    _upiIdController = TextEditingController(text: profile.upiId ?? '');
+    _bankDisplayNameController = TextEditingController();
+    _bankNameController = TextEditingController();
+    _accountNumberController = TextEditingController();
+    _ifscController = TextEditingController();
+    _logoUrl = profile.logoUrl;
+    _signatureUrl = profile.signatureUrl;
+    _upiQrUrl = profile.upiQrUrl;
+    for (final controller in [
+      _businessNameController,
+      _ownerNameController,
+      _phoneController,
+      _emailController,
+      _gstinController,
+      _addressController,
+      _pincodeController,
+      _upiIdController,
+      _bankDisplayNameController,
+      _bankNameController,
+      _accountNumberController,
+      _ifscController,
+    ]) {
+      controller.addListener(_onFormFieldChanged);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initBrandingAndBank());
+    });
   }
 
-  List<String> _withSelectedOption(List<String> options, String? selected) {
-    if (selected == null || selected.isEmpty || options.contains(selected)) {
-      return options;
+  void _onFormFieldChanged() => setState(() {});
+
+  Future<void> _initBrandingAndBank() async {
+    final api = await ref.read(apiClientProvider.future);
+    if (!mounted) return;
+    setState(() => _brandingRepository = BusinessBrandingRepository(api.dio));
+    await _loadBankAccount();
+  }
+
+  Future<void> _loadBankAccount() async {
+    try {
+      await ref.read(bankAccountsHydrationProvider.future);
+      final accounts = await ref.read(bankAccountsStreamProvider.future);
+      final bankAccounts = accounts
+          .where((account) => !account.isCash && account.isActive)
+          .toList();
+      if (bankAccounts.isEmpty) return;
+
+      BankAccountDto? selected;
+      for (final account in bankAccounts) {
+        if (account.isDefault) {
+          selected = account;
+          break;
+        }
+      }
+      selected ??= bankAccounts.first;
+
+      if (!mounted) return;
+      setState(() {
+        _bankAccountId = selected!.id;
+        _bankDisplayNameController.text = selected.displayName;
+        _bankNameController.text = selected.bankName ?? '';
+        _accountNumberController.text = selected.accountNumber ?? '';
+        _ifscController.text = selected.ifsc ?? '';
+        _captureBankSnapshot();
+      });
+    } on Object {
+      if (mounted) {
+        setState(_captureBankSnapshot);
+      }
     }
-    return [selected, ...options];
+  }
+
+  void _captureBankSnapshot() {
+    _initialBankDisplayName = _bankDisplayNameController.text.trim();
+    _initialBankName = _bankNameController.text.trim();
+    _initialAccountNumber = _accountNumberController.text.trim();
+    _initialIfsc = _ifscController.text.trim();
+    _bankSnapshotCaptured = true;
+  }
+
+  UpdateBusinessProfileInput _initialProfileInput() {
+    final profile = widget.profile;
+    return UpdateBusinessProfileInput(
+      name: profile.name,
+      phone: profile.phone,
+      email: profile.email,
+      gstin: profile.gstin,
+      businessType: profile.businessType,
+      businessCategory: profile.businessCategory,
+      state: profile.state,
+      pincode: profile.pincode,
+      address: profile.address,
+      upiId: profile.upiId,
+    );
+  }
+
+  bool _hasBankChanges() {
+    if (!_bankSnapshotCaptured) return false;
+    return _bankDisplayNameController.text.trim() != _initialBankDisplayName ||
+        _bankNameController.text.trim() != _initialBankName ||
+        _accountNumberController.text.trim() != _initialAccountNumber ||
+        _ifscController.text.trim() != _initialIfsc;
+  }
+
+  bool get _isDirty {
+    final current = _buildInput().toRequest().toJson();
+    final initial = _initialProfileInput().toRequest().toJson();
+    if (current.toString() != initial.toString()) return true;
+
+    final owner = _ownerNameController.text.trim();
+    final initialOwner = widget.profile.ownerName?.trim() ?? '';
+    if (owner != initialOwner) return true;
+
+    if (_logoUrl != widget.profile.logoUrl || _logoOptimisticBytes != null) {
+      return true;
+    }
+    if (_signatureUrl != widget.profile.signatureUrl ||
+        _signatureOptimisticBytes != null) {
+      return true;
+    }
+    if (_upiQrMarkedForRemoval ||
+        _pendingUpiQrBytes != null ||
+        _upiQrPreviewBytes != null) {
+      return true;
+    }
+    if (_upiQrUrl != widget.profile.upiQrUrl && !_upiQrMarkedForRemoval) {
+      return true;
+    }
+    if (_hasBankChanges()) return true;
+
+    return false;
+  }
+
+  Future<void> _requestClose() async {
+    final formState = ref.read(editBusinessProfileFormProvider);
+    if (formState.isSubmitting) return;
+
+    if (!_isDirty) {
+      if (mounted) Navigator.of(context).pop(false);
+      return;
+    }
+
+    final discard = await showCloseFormDialog(
+      context,
+      title: 'Discard company changes?',
+    );
+    if (discard && mounted) {
+      Navigator.of(context).pop(false);
+    }
+  }
+
+  void _showSavedConfirmation() {
+    if (!mounted) return;
+    const message = 'Company details saved successfully';
+    if (AppPlatform.current.isDesktop) {
+      DesktopAppToast.show(
+        context: context,
+        message: message,
+        variant: DesktopToastVariant.success,
+        duration: const Duration(seconds: 3),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
   void dispose() {
+    for (final controller in [
+      _businessNameController,
+      _ownerNameController,
+      _phoneController,
+      _emailController,
+      _gstinController,
+      _addressController,
+      _pincodeController,
+      _upiIdController,
+      _bankDisplayNameController,
+      _bankNameController,
+      _accountNumberController,
+      _ifscController,
+    ]) {
+      controller.removeListener(_onFormFieldChanged);
+    }
     _businessNameController.dispose();
     _ownerNameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
     _gstinController.dispose();
     _addressController.dispose();
-    _currencyController.dispose();
+    _pincodeController.dispose();
+    _currencyDisplayController.dispose();
+    _upiIdController.dispose();
+    _bankDisplayNameController.dispose();
+    _bankNameController.dispose();
+    _accountNumberController.dispose();
+    _ifscController.dispose();
     super.dispose();
   }
 
@@ -198,10 +446,353 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       phone: _phoneController.text,
       email: _emailController.text,
       gstin: _gstinController.text,
-      businessType: _businessType,
+      businessType: _selectedBusinessTypes.isEmpty
+          ? null
+          : formatBusinessTypes(_selectedBusinessTypes),
+      businessCategory: _businessCategory,
       state: _state,
+      pincode: _pincodeController.text,
       address: _addressController.text,
+      upiId: _upiIdController.text,
     );
+  }
+
+  bool get _hasPaymentDetails {
+    final bank = CreateBusinessBankDetails(
+      displayName: _bankDisplayNameController.text,
+      bankName: _bankNameController.text,
+      accountNumber: _accountNumberController.text,
+      ifsc: _ifscController.text,
+    );
+    return bank.hasAny ||
+        _upiIdController.text.trim().isNotEmpty ||
+        _upiQrPreviewBytes != null ||
+        (_upiQrUrl != null &&
+            _upiQrUrl!.trim().isNotEmpty &&
+            !_upiQrMarkedForRemoval);
+  }
+
+  BusinessProfileModel _currentProfileSnapshot() {
+    return widget.profile.copyWith(
+      name: _businessNameController.text.trim(),
+      logoUrl: _logoUrl,
+      signatureUrl: _signatureUrl,
+      clearUpiQrUrl: _upiQrMarkedForRemoval,
+      upiQrUrl: _upiQrUrl,
+      upiId: _upiIdController.text.trim(),
+    );
+  }
+
+  void _patchProfileMedia({
+    String? logoUrl,
+    bool clearLogo = false,
+    String? signatureUrl,
+    bool clearSignature = false,
+    String? upiQrUrl,
+    bool clearUpiQr = false,
+  }) {
+    var profile = _currentProfileSnapshot();
+    if (clearLogo) {
+      profile = profile.copyWith(clearLogoUrl: true);
+    } else if (logoUrl != null) {
+      profile = profile.copyWith(logoUrl: logoUrl);
+    }
+    if (clearSignature) {
+      profile = profile.copyWith(clearSignatureUrl: true);
+    } else if (signatureUrl != null) {
+      profile = profile.copyWith(signatureUrl: signatureUrl);
+    }
+    if (clearUpiQr) {
+      profile = profile.copyWith(clearUpiQrUrl: true);
+    } else if (upiQrUrl != null) {
+      profile = profile.copyWith(upiQrUrl: upiQrUrl);
+    }
+
+    ref.read(businessProfileProvider.notifier).replaceWith(profile);
+    unawaited(propagateBusinessProfileListUpdate(ref, profile));
+  }
+
+  Future<void> _uploadBranding({
+    required Set<String> allowedMimes,
+    required int maxBytes,
+    required Future<Map<String, dynamic>> Function(
+      BusinessBrandingRepository repo,
+      Uint8List bytes,
+      String mimeType,
+    )
+    upload,
+    required void Function(bool value) setUploading,
+    required void Function(String? url) setUrl,
+    required void Function(Uint8List? bytes) setOptimisticBytes,
+    required String? Function() currentUrl,
+    required int Function() nextGeneration,
+    required int Function() currentGeneration,
+    required void Function(String? url) patchProfileMedia,
+  }) async {
+    final repo = _brandingRepository;
+    if (repo == null) return;
+
+    final picked = await pickAndPrepareMediaImage(
+      context: context,
+      allowedMimes: allowedMimes,
+      maxBytes: maxBytes,
+    );
+    if (picked == null) return;
+
+    final generation = nextGeneration();
+    final previousUrl = currentUrl();
+
+    setState(() {
+      setOptimisticBytes(picked.previewBytes);
+      setUploading(true);
+    });
+
+    try {
+      if (!mounted || currentGeneration() != generation) return;
+
+      final result = await upload(repo, picked.bytes, picked.mimeType);
+      if (!mounted || currentGeneration() != generation) return;
+
+      final newUrl = result['url'] as String?;
+      setState(() {
+        setUrl(newUrl);
+        setUploading(false);
+      });
+      patchProfileMedia(newUrl);
+      unawaited(
+        ref.read(imageServiceProvider).replaceImage(
+          oldUrl: previousUrl,
+          newUrl: newUrl,
+          oldCacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
+          newCacheKey: buildImageCacheKey(fallbackUrl: newUrl),
+        ),
+      );
+    } on Exception catch (e) {
+      if (!mounted || currentGeneration() != generation) return;
+      setState(() {
+        setOptimisticBytes(null);
+        setUrl(previousUrl);
+        setUploading(false);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Upload failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _deleteBranding({
+    required Future<void> Function(BusinessBrandingRepository repo) delete,
+    required void Function(bool value) setUploading,
+    required void Function(String? url) setUrl,
+    required void Function(Uint8List? bytes) setOptimisticBytes,
+    required String? Function() currentUrl,
+    required int Function() nextGeneration,
+    required int Function() currentGeneration,
+    required void Function() patchProfileMediaCleared,
+    required void Function(String? url) patchProfileMedia,
+  }) async {
+    final repo = _brandingRepository;
+    if (repo == null) return;
+
+    final generation = nextGeneration();
+    final previousUrl = currentUrl();
+
+    setState(() {
+      setOptimisticBytes(null);
+      setUrl(null);
+      setUploading(true);
+    });
+    patchProfileMediaCleared();
+
+    try {
+      await delete(repo);
+      if (!mounted || currentGeneration() != generation) return;
+      setState(() => setUploading(false));
+      unawaited(
+        ref.read(imageServiceProvider).invalidateImage(
+          url: previousUrl,
+          cacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
+        ),
+      );
+    } on Exception catch (e) {
+      if (!mounted || currentGeneration() != generation) return;
+      setState(() {
+        setUrl(previousUrl);
+        setUploading(false);
+      });
+      patchProfileMedia(previousUrl);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Delete failed: $e')),
+      );
+    }
+  }
+
+  Future<void> _uploadLogo() {
+    return _uploadBranding(
+      allowedMimes: _logoMimes,
+      maxBytes: 2 * 1024 * 1024,
+      upload: (repo, bytes, mime) =>
+          repo.uploadLogo(bytes: bytes, mimeType: mime),
+      setUploading: (v) => _uploadingLogo = v,
+      setUrl: (url) => _logoUrl = url,
+      setOptimisticBytes: (bytes) => _logoOptimisticBytes = bytes,
+      currentUrl: () => _logoUrl,
+      nextGeneration: () => ++_logoUploadGeneration,
+      currentGeneration: () => _logoUploadGeneration,
+      patchProfileMedia: (url) => _patchProfileMedia(logoUrl: url),
+    );
+  }
+
+  Future<void> _deleteLogo() {
+    return _deleteBranding(
+      delete: (repo) => repo.deleteLogo(),
+      setUploading: (v) => _uploadingLogo = v,
+      setUrl: (url) => _logoUrl = url,
+      setOptimisticBytes: (bytes) => _logoOptimisticBytes = bytes,
+      currentUrl: () => _logoUrl,
+      nextGeneration: () => ++_logoUploadGeneration,
+      currentGeneration: () => _logoUploadGeneration,
+      patchProfileMediaCleared: () => _patchProfileMedia(clearLogo: true),
+      patchProfileMedia: (url) => _patchProfileMedia(logoUrl: url),
+    );
+  }
+
+  Future<void> _uploadSignature() {
+    return _uploadBranding(
+      allowedMimes: _pngOnly,
+      maxBytes: 1024 * 1024,
+      upload: (repo, bytes, mime) =>
+          repo.uploadSignature(bytes: bytes, mimeType: mime),
+      setUploading: (_) {},
+      setUrl: (url) => _signatureUrl = url,
+      setOptimisticBytes: (bytes) => _signatureOptimisticBytes = bytes,
+      currentUrl: () => _signatureUrl,
+      nextGeneration: () => ++_signatureUploadGeneration,
+      currentGeneration: () => _signatureUploadGeneration,
+      patchProfileMedia: (url) => _patchProfileMedia(signatureUrl: url),
+    );
+  }
+
+  Future<void> _deleteSignature() {
+    return _deleteBranding(
+      delete: (repo) => repo.deleteSignature(),
+      setUploading: (_) {},
+      setUrl: (url) => _signatureUrl = url,
+      setOptimisticBytes: (bytes) => _signatureOptimisticBytes = bytes,
+      currentUrl: () => _signatureUrl,
+      nextGeneration: () => ++_signatureUploadGeneration,
+      currentGeneration: () => _signatureUploadGeneration,
+      patchProfileMediaCleared: () => _patchProfileMedia(clearSignature: true),
+      patchProfileMedia: (url) => _patchProfileMedia(signatureUrl: url),
+    );
+  }
+
+  Future<void> _persistBankDetails() async {
+    final bank = CreateBusinessBankDetails(
+      displayName: _bankDisplayNameController.text,
+      bankName: _bankNameController.text,
+      accountNumber: _accountNumberController.text,
+      ifsc: _ifscController.text,
+    );
+    final body = bank.toCreateBankBody(
+      fallbackDisplayName: _businessNameController.text,
+    );
+    if (body == null) return;
+
+    try {
+      final remote = await ref.read(bankAccountRemoteProvider.future);
+      if (_bankAccountId != null) {
+        await remote.updateBank(_bankAccountId!, body);
+      } else {
+        final created = await remote.createBank(body);
+        _bankAccountId = created.id;
+      }
+    } on Exception catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save bank details: $e')),
+      );
+    }
+  }
+
+  Future<void> _syncPaymentMedia() async {
+    final repo = _brandingRepository;
+    if (repo == null) return;
+
+    if (_upiQrMarkedForRemoval) {
+      try {
+        await repo.deleteUpiQr();
+        setState(() {
+          _upiQrUrl = null;
+          _upiQrPreviewBytes = null;
+          _upiQrMarkedForRemoval = false;
+        });
+        _patchProfileMedia(clearUpiQr: true);
+      } on Exception catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not remove UPI QR: $e')),
+        );
+      }
+      return;
+    }
+
+    if (_pendingUpiQrBytes == null || _pendingUpiQrMimeType == null) return;
+
+    try {
+      final result = await repo.uploadUpiQr(
+        bytes: _pendingUpiQrBytes!,
+        mimeType: _pendingUpiQrMimeType!,
+      );
+      final newUrl = result['url'] as String?;
+      if (!mounted) return;
+      setState(() {
+        _upiQrUrl = newUrl;
+        _upiQrPreviewBytes = null;
+        _pendingUpiQrBytes = null;
+        _pendingUpiQrMimeType = null;
+      });
+      _patchProfileMedia(upiQrUrl: newUrl);
+    } on Exception catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not upload UPI QR: $e')),
+      );
+    }
+  }
+
+  Future<void> _openPaymentDetailsDialog() async {
+    final formState = ref.read(editBusinessProfileFormProvider);
+    final saved = await showBusinessPaymentDetailsDialog(
+      context,
+      displayNameController: _bankDisplayNameController,
+      bankNameController: _bankNameController,
+      accountNumberController: _accountNumberController,
+      ifscController: _ifscController,
+      upiIdController: _upiIdController,
+      upiIdServerError: formState.errorFor('upi_id'),
+      initialUpiQrPreviewBytes: _upiQrPreviewBytes,
+      initialUpiQrImageUrl: _upiQrMarkedForRemoval ? null : _upiQrUrl,
+      onPickUpiQr: () async {
+        final picked = await pickAndPrepareMediaImage(context: context);
+        if (picked == null) return null;
+        _pendingUpiQrBytes = picked.bytes;
+        _pendingUpiQrMimeType = picked.mimeType;
+        _upiQrMarkedForRemoval = false;
+        return picked.previewBytes;
+      },
+      onClearUpiQr: () {
+        _pendingUpiQrBytes = null;
+        _pendingUpiQrMimeType = null;
+        _upiQrPreviewBytes = null;
+        _upiQrMarkedForRemoval = true;
+      },
+    );
+    if (saved == true && mounted) {
+      await _persistBankDetails();
+      await _syncPaymentMedia();
+      setState(() {});
+    }
   }
 
   Future<void> _submit() async {
@@ -209,6 +800,8 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
     if (formState.isSubmitting) return;
 
     ref.read(editBusinessProfileFormProvider.notifier).clearErrors();
+
+    setState(() => _autovalidateMode = AutovalidateMode.always);
 
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) return;
@@ -231,13 +824,41 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       }
 
       ref.invalidate(editBusinessProfileFormProvider);
-      final container = ProviderScope.containerOf(context, listen: false);
-      await container.read(businessListProvider.notifier).refresh();
+      unawaited(propagateBusinessProfileListUpdate(ref, updated));
       if (!mounted) return;
+      _showSavedConfirmation();
       Navigator.of(context).pop(true);
     } else {
-      _formKey.currentState?.validate();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _formKey.currentState?.validate();
+      });
     }
+  }
+
+  Widget _buildLogoColumn() {
+    final displayName = _businessNameController.text.trim().isNotEmpty
+        ? _businessNameController.text
+        : widget.profile.name;
+
+    return OptimisticMediaUploader(
+      label: 'Logo',
+      size: _logoSize,
+      imageUrl: _logoUrl,
+      optimisticBytes: _logoOptimisticBytes,
+      isUploading: _uploadingLogo,
+      replaceLabel: 'Replace logo',
+      removeLabel: 'Remove logo',
+      placeholder: BusinessAvatar(
+        name: displayName,
+        seed: widget.profile.id,
+        diameter: _logoSize,
+      ),
+      onReplace: _uploadLogo,
+      onRemove: (_logoUrl != null && _logoUrl!.trim().isNotEmpty) ||
+              _logoOptimisticBytes != null
+          ? _deleteLogo
+          : null,
+    );
   }
 
   @override
@@ -246,42 +867,63 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
 
     final content = _EditBusinessFormContent(
       formKey: _formKey,
+      autovalidateMode: _autovalidateMode,
       formState: formState,
+      logoColumn: _buildLogoColumn(),
       businessNameController: _businessNameController,
       ownerNameController: _ownerNameController,
       phoneController: _phoneController,
       emailController: _emailController,
       gstinController: _gstinController,
       addressController: _addressController,
-      businessType: _businessType,
+      pincodeController: _pincodeController,
+      selectedBusinessTypes: _selectedBusinessTypes,
+      businessCategory: _businessCategory,
       state: _state,
-      currencyController: _currencyController,
-      businessTypes: _businessTypeOptions,
-      states: _stateOptions,
-      onBusinessTypeChanged: (value) => setState(() => _businessType = value),
+      currencyDisplayController: _currencyDisplayController,
+      businessTypes: _businessTypes,
+      businessCategories: kBusinessCategories,
+      states: SaleDropdownOptions.indianStates,
+      onSelectedBusinessTypesChanged: (value) =>
+          setState(() => _selectedBusinessTypes = value),
+      onBusinessCategoryChanged: (value) =>
+          setState(() => _businessCategory = value),
       onStateChanged: (value) => setState(() => _state = value),
-      onCancel: formState.isSubmitting
-          ? null
-          : () => Navigator.of(context).pop(false),
+      hasPaymentDetails: _hasPaymentDetails,
+      onOpenPaymentDetails: _openPaymentDetailsDialog,
+      signaturePreviewBytes: _signatureOptimisticBytes,
+      signatureImageUrl: _signatureUrl,
+      onPickSignature: _uploadSignature,
+      onClearSignature:
+          (_signatureUrl != null && _signatureUrl!.trim().isNotEmpty) ||
+              _signatureOptimisticBytes != null
+          ? _deleteSignature
+          : null,
+      onCancel: formState.isSubmitting ? null : _requestClose,
       onSubmit: _submit,
     );
 
-    if (widget.isDialog) {
-      return Material(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: widget.maxWidth),
+    final shell = widget.isDialog
+        ? Material(
+        color: Colors.transparent,
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: widget.maxWidth,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: AppShadows.elevated,
+          ),
+          clipBehavior: Clip.antiAlias,
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             child: SingleChildScrollView(child: content),
           ),
         ),
-      );
-    }
-
-    return Container(
+      )
+        : Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -294,45 +936,78 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       ),
       child: SingleChildScrollView(child: content),
     );
+
+    return PopScope(
+      canPop: !formState.isSubmitting && !_isDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        unawaited(_requestClose());
+      },
+      child: shell,
+    );
   }
 }
 
 class _EditBusinessFormContent extends StatelessWidget {
   const _EditBusinessFormContent({
     required this.formKey,
+    required this.autovalidateMode,
     required this.formState,
+    required this.logoColumn,
     required this.businessNameController,
     required this.ownerNameController,
     required this.phoneController,
     required this.emailController,
     required this.gstinController,
     required this.addressController,
-    required this.businessType,
+    required this.pincodeController,
+    required this.selectedBusinessTypes,
+    required this.businessCategory,
     required this.state,
-    required this.currencyController,
+    required this.currencyDisplayController,
     required this.businessTypes,
+    required this.businessCategories,
     required this.states,
-    required this.onBusinessTypeChanged,
+    required this.onSelectedBusinessTypesChanged,
+    required this.onBusinessCategoryChanged,
     required this.onStateChanged,
+    required this.hasPaymentDetails,
+    required this.onOpenPaymentDetails,
+    required this.signaturePreviewBytes,
+    required this.signatureImageUrl,
+    required this.onPickSignature,
+    this.onClearSignature,
     required this.onCancel,
     required this.onSubmit,
   });
 
   final GlobalKey<FormState> formKey;
+  final AutovalidateMode autovalidateMode;
   final EditBusinessProfileFormState formState;
+  final Widget logoColumn;
   final TextEditingController businessNameController;
   final TextEditingController ownerNameController;
   final TextEditingController phoneController;
   final TextEditingController emailController;
   final TextEditingController gstinController;
   final TextEditingController addressController;
-  final String? businessType;
+  final TextEditingController pincodeController;
+  final List<String> selectedBusinessTypes;
+  final String? businessCategory;
   final String? state;
-  final TextEditingController currencyController;
+  final TextEditingController currencyDisplayController;
   final List<String> businessTypes;
+  final List<String> businessCategories;
   final List<String> states;
-  final ValueChanged<String?> onBusinessTypeChanged;
+  final ValueChanged<List<String>> onSelectedBusinessTypesChanged;
+  final ValueChanged<String?> onBusinessCategoryChanged;
   final ValueChanged<String?> onStateChanged;
+  final bool hasPaymentDetails;
+  final VoidCallback onOpenPaymentDetails;
+  final Uint8List? signaturePreviewBytes;
+  final String? signatureImageUrl;
+  final VoidCallback onPickSignature;
+  final VoidCallback? onClearSignature;
   final VoidCallback? onCancel;
   final VoidCallback onSubmit;
 
@@ -340,162 +1015,64 @@ class _EditBusinessFormContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return Form(
       key: formKey,
-      autovalidateMode: AutovalidateMode.disabled,
+      autovalidateMode: autovalidateMode,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.edit_outlined,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          const Text(
+            'Edit Company',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Update your business details.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked = constraints.maxWidth < _compactBreakpoint;
+              final details = _buildBusinessDetailsColumn();
+              final more = _buildMoreDetailsColumn();
+              final address = _buildAddressColumn();
+
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Edit Company',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Update your business details.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
+                    Center(child: logoColumn),
+                    const SizedBox(height: AppSpacing.lg),
+                    details,
+                    const SizedBox(height: AppSpacing.lg),
+                    more,
+                    const SizedBox(height: AppSpacing.lg),
+                    address,
                   ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          const BusinessFormSectionHeader(
-            title: 'Business Details',
-            icon: Icons.business_outlined,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          BusinessFormRow(
-            left: BusinessFormField(
-              icon: Icons.store_outlined,
-              label: 'Business Name *',
-              controller: businessNameController,
-              textCapitalization: TextCapitalization.words,
-              serverError: formState.errorFor('name'),
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(
-                  Validators.businessNameMaxLength,
-                ),
-                FilteringTextInputFormatter.allow(
-                  Validators.businessNameInputPattern,
-                ),
-              ],
-              validator: Validators.businessName,
-            ),
-            right: BusinessFormField(
-              icon: Icons.receipt_long_outlined,
-              label: 'GSTIN',
-              controller: gstinController,
-              hint: '15-character GSTIN',
-              serverError: formState.errorFor('gstin'),
-              inputFormatters: [
-                const UpperCaseTextFormatter(),
-                LengthLimitingTextInputFormatter(15),
-                FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-              ],
-              validator: Validators.gstin,
-            ),
-          ),
-          BusinessFormFullWidthField(
-            child: BusinessFormRow(
-              left: BusinessFormField(
-                icon: Icons.badge_outlined,
-                label: 'Owner Name',
-                controller: ownerNameController,
-                textCapitalization: TextCapitalization.words,
-                readOnly: true,
-              ),
-              right: BusinessFormField(
-                icon: Icons.phone_outlined,
-                label: 'Phone *',
-                controller: phoneController,
-                keyboardType: TextInputType.phone,
-                serverError: formState.errorFor('phone'),
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(10),
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: _mediaColumnWidth,
+                    child: logoColumn,
+                  ),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(child: details),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(child: more),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(child: address),
                 ],
-                validator: Validators.requiredPhone,
-              ),
-            ),
-          ),
-          BusinessFormFullWidthField(
-            child: BusinessFormRow(
-              left: BusinessFormField(
-                icon: Icons.email_outlined,
-                label: 'Email',
-                controller: emailController,
-                keyboardType: TextInputType.emailAddress,
-                serverError: formState.errorFor('email'),
-                validator: Validators.email,
-              ),
-              right: BusinessFormDropdown(
-                icon: Icons.category_outlined,
-                label: 'Business Type *',
-                value: businessType,
-                serverError: formState.errorFor('business_type'),
-                items: businessTypes,
-                onChanged: onBusinessTypeChanged,
-                validator: (value) => Validators.requiredSelection(
-                  value,
-                  fieldName: 'Business type',
-                ),
-              ),
-            ),
-          ),
-          BusinessFormFullWidthField(
-            child: BusinessFormRow(
-              left: BusinessFormDropdown(
-                icon: Icons.map_outlined,
-                label: 'State *',
-                value: state,
-                serverError: formState.errorFor('state'),
-                items: states,
-                onChanged: onStateChanged,
-                validator: (value) =>
-                    Validators.requiredSelection(value, fieldName: 'State'),
-              ),
-              right: BusinessFormField(
-                icon: Icons.currency_rupee,
-                label: 'Currency',
-                controller: currencyController,
-                readOnly: true,
-              ),
-            ),
-          ),
-          BusinessFormFullWidthField(
-            child: BusinessFormField(
-              icon: Icons.home_outlined,
-              label: 'Address',
-              controller: addressController,
-              maxLines: 3,
-              serverError: formState.errorFor('address'),
-            ),
+              );
+            },
           ),
           if (formState.generalError != null) ...[
             const SizedBox(height: AppSpacing.lg),
@@ -503,7 +1080,7 @@ class _EditBusinessFormContent extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.md),
               decoration: BoxDecoration(
                 color: AppColors.error.withValues(alpha: 0.08),
-                borderRadius: AppRadius.mdBorder,
+                borderRadius: AppRadius.smBorder,
                 border: Border.all(
                   color: AppColors.error.withValues(alpha: 0.2),
                 ),
@@ -530,7 +1107,9 @@ class _EditBusinessFormContent extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.lg),
+          const Divider(color: _cardBorder),
+          const SizedBox(height: AppSpacing.lg),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -538,21 +1117,14 @@ class _EditBusinessFormContent extends StatelessWidget {
                 onPressed: onCancel,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.textPrimary,
-                  minimumSize: const Size(120, 48),
-                  side: BorderSide(color: Colors.grey.shade300),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.sm + 4,
                   ),
                 ),
-                child: const Text(
-                  'Cancel',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                child: const Text('Cancel'),
               ),
-              const SizedBox(width: AppSpacing.md),
+              const SizedBox(width: AppSpacing.sm + 4),
               FilledButton(
                 onPressed: formState.isSubmitting ? null : onSubmit,
                 style: FilledButton.styleFrom(
@@ -562,9 +1134,9 @@ class _EditBusinessFormContent extends StatelessWidget {
                     alpha: 0.5,
                   ),
                   disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
-                  minimumSize: const Size(160, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.sm + 4,
                   ),
                 ),
                 child: formState.isSubmitting
@@ -576,18 +1148,242 @@ class _EditBusinessFormContent extends StatelessWidget {
                           color: Colors.white,
                         ),
                       )
-                    : const Text(
-                        'Save Changes',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
+                    : const Text('Save Changes'),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildBusinessDetailsColumn() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const BusinessProfileSectionHeader(
+          title: 'Business Details',
+          icon: LucideIcons.store,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Business Name',
+          required: true,
+          child: BusinessOutlinedField(
+            controller: businessNameController,
+            hintText: 'Business Name',
+            textCapitalization: TextCapitalization.words,
+            suffixIcon: const Icon(
+              LucideIcons.idCard,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+            serverError: formState.errorFor('name'),
+            inputFormatters: [
+              const CapitalizeFirstLetterFormatter(),
+              LengthLimitingTextInputFormatter(
+                Validators.businessNameMaxLength,
+              ),
+              FilteringTextInputFormatter.allow(
+                Validators.businessNameInputPattern,
+              ),
+            ],
+            validator: Validators.businessName,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Phone',
+          required: true,
+          child: BusinessOutlinedField(
+            controller: phoneController,
+            hintText: 'Phone Number',
+            keyboardType: TextInputType.phone,
+            suffixIcon: const Icon(
+              LucideIcons.phone,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+            serverError: formState.errorFor('phone'),
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(10),
+            ],
+            validator: Validators.requiredPhone,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'GSTIN',
+          child: BusinessOutlinedField(
+            controller: gstinController,
+            hintText: '15-character GSTIN',
+            serverError: formState.errorFor('gstin'),
+            inputFormatters: gstinInputFormatters,
+            validator: Validators.gstin,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Email',
+          child: BusinessOutlinedField(
+            controller: emailController,
+            hintText: 'Email ID',
+            keyboardType: TextInputType.emailAddress,
+            suffixIcon: const Icon(
+              LucideIcons.mail,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+            serverError: formState.errorFor('email'),
+            validator: (value) {
+              final trimmed = value?.trim() ?? '';
+              if (trimmed.isEmpty) return null;
+              return Validators.email(trimmed);
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessPaymentDetailsButton(
+          hasPaymentDetails: hasPaymentDetails,
+          onPressed: onOpenPaymentDetails,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMoreDetailsColumn() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const BusinessProfileSectionHeader(
+          title: 'More Details',
+          icon: LucideIcons.user,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Owner Name',
+          child: BusinessOutlinedField(
+            controller: ownerNameController,
+            hintText: 'Owner Name',
+            readOnly: true,
+            suffixIcon: const Icon(
+              LucideIcons.user,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Business Type',
+          required: true,
+          child: BusinessSearchableDropdown(
+            hintText: 'Business Type',
+            items: businessTypes,
+            multiSelect: true,
+            selectedValues: selectedBusinessTypes,
+            serverError: formState.errorFor('business_type'),
+            onSelectedValuesChanged: onSelectedBusinessTypesChanged,
+            validator: (value) => Validators.requiredSelection(
+              value,
+              fieldName: 'Business type',
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Business Category',
+          child: BusinessSearchableDropdown(
+            value: businessCategory,
+            hintText: 'Business Category',
+            items: businessCategoryDropdownItems(
+              businessCategories,
+              businessCategory,
+            ),
+            serverError: formState.errorFor('business_category'),
+            onChanged: onBusinessCategoryChanged,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'State',
+          required: true,
+          child: BusinessSearchableDropdown(
+            value: state,
+            hintText: 'State',
+            items: states,
+            serverError: formState.errorFor('state'),
+            onChanged: onStateChanged,
+            validator: (value) =>
+                Validators.requiredSelection(value, fieldName: 'State'),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Currency',
+          child: BusinessOutlinedField(
+            controller: currencyDisplayController,
+            readOnly: true,
+            hintText: 'Currency',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAddressColumn() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const BusinessProfileSectionHeader(
+          title: 'Address',
+          icon: LucideIcons.mapPin,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Address',
+          child: BusinessOutlinedField(
+            controller: addressController,
+            hintText: 'Business Address',
+            minLines: 3,
+            maxLines: 6,
+            suffixIcon: const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.sm),
+              child: Icon(
+                LucideIcons.mapPin,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            serverError: formState.errorFor('address'),
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [CapitalizeFirstLetterFormatter()],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Pincode',
+          child: BusinessOutlinedField(
+            controller: pincodeController,
+            hintText: '6-digit pincode',
+            keyboardType: TextInputType.number,
+            serverError: formState.errorFor('pincode'),
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+            validator: Validators.pincode,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessSignatureUploadField(
+          previewBytes: signaturePreviewBytes,
+          imageUrl: signatureImageUrl,
+          onPick: onPickSignature,
+          onClear: onClearSignature,
+        ),
+      ],
     );
   }
 }

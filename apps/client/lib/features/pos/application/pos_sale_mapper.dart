@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
@@ -8,7 +9,14 @@ import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:uuid/uuid.dart';
 
 const _uuid = Uuid();
-const _posTaxOption = '18%';
+String _posTaxOptionForCart(PosCartState cart) {
+  final option = cart.taxOption;
+  if (option == 'None' || option == 'Exempt') return 'NONE';
+  if (cart.billGstPercent <= 0) return 'NONE';
+  if (cart.usesIgst) return option;
+  final saleLabel = taxLabelForPercent(cart.billGstPercent);
+  return saleLabel == 'NONE' ? option : saleLabel;
+}
 
 /// Maps POS cart state into command-sync sales draft input.
 SalesDocumentDraftInput mapPosCartToDraftInput({
@@ -23,21 +31,23 @@ SalesDocumentDraftInput mapPosCartToDraftInput({
     partyId: partyId,
     documentDate: DateTime.now(),
     notes: notes,
-    items: mapPosCartItemsToSaleLines(cart.items, cart.billDiscountPercent),
-    taxOption: _posTaxOption,
+    items: mapPosCartItemsToSaleLines(
+      cart.items,
+      billDiscountAmount: cart.billDiscountAmount,
+    ),
+    taxOption: _posTaxOptionForCart(cart),
     posSessionId: posSessionId,
   );
 }
 
 List<SaleLineItem> mapPosCartItemsToSaleLines(
-  List<CartItem> items,
-  double billDiscountPercent,
-) {
+  List<CartItem> items, {
+  required double billDiscountAmount,
+}) {
   final taxableBeforeBill = items.fold<double>(
     0,
     (sum, item) => sum + item.lineTotal,
   );
-  final billDiscountAmount = taxableBeforeBill * billDiscountPercent / 100;
 
   return [
     for (final cartItem in items)

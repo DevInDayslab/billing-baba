@@ -43,16 +43,27 @@ class _DeleteBusinessDialog extends StatelessWidget {
         ),
         textAlign: TextAlign.center,
       ),
-      content: Text(
-        'Deleting "$companyName" starts a 30-day countdown. The company stays '
-        'in your list with a pending-delete status until then.\n\n'
-        'Open the company before 30 days to cancel deletion. After 30 days '
-        'with no activity, all business data is permanently removed.',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: AppColors.textSecondary,
-          height: 1.5,
-        ),
-        textAlign: TextAlign.center,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _DeleteBullet(
+            text:
+                'Deleting "$companyName" starts a 30-day countdown. The company '
+                'stays in your list with a pending-delete status until then.',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          const _DeleteBullet(
+            text:
+                'Open the company before 30 days to cancel deletion.',
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          const _DeleteBullet(
+            text:
+                'After 30 days with no activity, all business data is '
+                'permanently removed.',
+          ),
+        ],
       ),
       actionsAlignment: MainAxisAlignment.center,
       actionsPadding: const EdgeInsets.fromLTRB(
@@ -100,6 +111,35 @@ class _DeleteBusinessDialog extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _DeleteBullet extends StatelessWidget {
+  const _DeleteBullet({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      color: AppColors.textSecondary,
+      height: 1.45,
+    );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            '•',
+            style: style?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(child: Text(text, style: style)),
       ],
     );
   }

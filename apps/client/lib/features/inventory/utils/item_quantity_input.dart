@@ -11,8 +11,14 @@ abstract final class ItemQuantityInput {
     return places.clamp(minDecimalPlaces, maxDecimalPlaces);
   }
 
-  static TextInputFormatter formatter(int decimalPlaces) {
-    return _ItemQuantityInputFormatter(clampDecimalPlaces(decimalPlaces));
+  static TextInputFormatter formatter(
+    int decimalPlaces, {
+    int? maxWholeDigits,
+  }) {
+    return _ItemQuantityInputFormatter(
+      clampDecimalPlaces(decimalPlaces),
+      maxWholeDigits: maxWholeDigits,
+    );
   }
 
   static List<TextInputFormatter> formatters(int decimalPlaces) => [
@@ -53,9 +59,13 @@ abstract final class ItemQuantityInput {
 }
 
 final class _ItemQuantityInputFormatter extends TextInputFormatter {
-  _ItemQuantityInputFormatter(this.maxDecimalPlaces);
+  _ItemQuantityInputFormatter(
+    this.maxDecimalPlaces, {
+    this.maxWholeDigits,
+  });
 
   final int maxDecimalPlaces;
+  final int? maxWholeDigits;
 
   @override
   TextEditingValue formatEditUpdate(
@@ -64,6 +74,15 @@ final class _ItemQuantityInputFormatter extends TextInputFormatter {
   ) {
     final text = newValue.text;
     if (text.isEmpty) return newValue;
+
+    final parts = text.split('.');
+    if (parts.length > 2) return oldValue;
+    final intPart = parts[0];
+    if (maxWholeDigits != null &&
+        intPart.isNotEmpty &&
+        intPart.length > maxWholeDigits!) {
+      return oldValue;
+    }
 
     if (maxDecimalPlaces == 0) {
       if (RegExp(r'^\d+$').hasMatch(text)) return newValue;

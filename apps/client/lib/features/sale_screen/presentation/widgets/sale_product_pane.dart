@@ -8,6 +8,7 @@ import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_item_thumbnail.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
+import 'package:billing_baba/shared/widgets/desktop_scrollbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -177,40 +178,78 @@ class SaleProductPane extends ConsumerWidget {
                   );
                 }
 
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = saleProductColumnCount(
-                      constraints.maxWidth,
-                    );
-                    final gap = AppSpacing.sm;
-                    final cardWidth =
-                        (constraints.maxWidth - gap * (columns - 1)) / columns;
-
-                    return GridView.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        mainAxisSpacing: gap,
-                        crossAxisSpacing: gap,
-                        mainAxisExtent: cardWidth * _saleProductCardHeightFactor,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return _SaleProductCard(
-                          item: item,
-                          rank: searching ? index + 1 : null,
-                          highlighted: searching && index == highlightIndex,
-                          onTap: () => onItemSelected(item),
-                        );
-                      },
-                    );
-                  },
+                return _SaleProductGrid(
+                  items: items,
+                  searching: searching,
+                  highlightIndex: highlightIndex,
+                  onItemSelected: onItemSelected,
                 );
               },
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SaleProductGrid extends StatefulWidget {
+  const _SaleProductGrid({
+    required this.items,
+    required this.searching,
+    required this.highlightIndex,
+    required this.onItemSelected,
+  });
+
+  final List<PosItem> items;
+  final bool searching;
+  final int highlightIndex;
+  final ValueChanged<PosItem> onItemSelected;
+
+  @override
+  State<_SaleProductGrid> createState() => _SaleProductGridState();
+}
+
+class _SaleProductGridState extends State<_SaleProductGrid> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = saleProductColumnCount(constraints.maxWidth);
+        final gap = AppSpacing.sm;
+        final cardWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
+
+        return DesktopScrollbar(
+          controller: _scrollController,
+          child: GridView.builder(
+            controller: _scrollController,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisSpacing: gap,
+              crossAxisSpacing: gap,
+              mainAxisExtent: cardWidth * _saleProductCardHeightFactor,
+            ),
+            itemCount: widget.items.length,
+            itemBuilder: (context, index) {
+              final item = widget.items[index];
+              return _SaleProductCard(
+                item: item,
+                rank: widget.searching ? index + 1 : null,
+                highlighted: widget.searching && index == widget.highlightIndex,
+                onTap: () => widget.onItemSelected(item),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

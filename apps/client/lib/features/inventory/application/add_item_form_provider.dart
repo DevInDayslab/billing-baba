@@ -1,6 +1,7 @@
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/shared/constants/item_price_limits.dart';
+import 'package:billing_baba/shared/constants/item_quantity_limits.dart';
 import 'package:billing_baba/features/inventory/models/item_bom_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
@@ -52,6 +53,24 @@ class AddItemForm extends Notifier<AddItemFormState> {
       itemName: value,
       itemNameError: false,
       clearFieldErrors: true,
+      isDirty: true,
+    );
+  }
+
+  /// Item name is held in a [TextEditingController] while typing so the full
+  /// form state is not rebuilt on every keystroke (that rebuild re-selects text
+  /// and makes Backspace clear the whole field). Call [setItemNameFromController]
+  /// before validate/save.
+  void noteItemNameEdited() {
+    if (state.isDirty && !state.itemNameError) return;
+    state = state.copyWith(isDirty: true, itemNameError: false);
+  }
+
+  void setItemNameFromController(String value) {
+    if (value == state.itemName && !state.itemNameError) return;
+    state = state.copyWith(
+      itemName: value,
+      itemNameError: false,
       isDirty: true,
     );
   }
@@ -483,7 +502,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void updateOpeningQty(double value) {
-    state = state.copyWith(openingQty: value, isDirty: true);
+    state = state.copyWith(
+      openingQty: ItemQuantityLimits.clamp(value),
+      isDirty: true,
+    );
   }
 
   void setBatchTrackingEnabled(bool enabled) {
@@ -536,6 +558,13 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void updateLocation(String value) {
     state = state.copyWith(location: value, isDirty: true);
+  }
+
+  void updateRackCapacity(int value) {
+    final clamped = value <= 0
+        ? 0
+        : ItemQuantityLimits.clamp(value.toDouble()).toInt();
+    state = state.copyWith(rackCapacity: clamped, isDirty: true);
   }
 
   void updateOnlineStorePrice(double value) {

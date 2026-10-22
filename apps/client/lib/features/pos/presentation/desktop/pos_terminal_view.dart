@@ -271,7 +271,7 @@ class _PosTerminalViewState extends ConsumerState<DesktopPosTerminalView> {
       unawaited(_printCurrentBill());
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.f9) {
+    if (event.logicalKey == LogicalKeyboardKey.f2) {
       _completeSale();
       return KeyEventResult.handled;
     }
@@ -786,7 +786,7 @@ class _ShortcutHintsBar extends StatelessWidget {
       'F3: Search',
       'F7: Hold Bill',
       'F8: Print',
-      'F9: Complete Sale',
+      'F2: Complete Sale',
       'Esc: Back to list',
       'Alt+S: Search',
     ];

@@ -12,6 +12,8 @@ class CreateBusinessRequest {
     this.state,
     this.currency,
     this.address,
+    this.pincode,
+    this.upiId,
     this.refreshToken,
   });
 
@@ -25,6 +27,8 @@ class CreateBusinessRequest {
   final String? state;
   final String? currency;
   final String? address;
+  final String? pincode;
+  final String? upiId;
   final String? refreshToken;
 
   Map<String, dynamic> toJson() => {
@@ -40,6 +44,8 @@ class CreateBusinessRequest {
     if (state != null && state!.isNotEmpty) 'state': state,
     if (currency != null && currency!.isNotEmpty) 'currency': currency,
     if (address != null && address!.isNotEmpty) 'address': address,
+    if (pincode != null && pincode!.isNotEmpty) 'pincode': pincode,
+    if (upiId != null && upiId!.isNotEmpty) 'upi_id': upiId,
     if (refreshToken != null && refreshToken!.isNotEmpty)
       'refresh_token': refreshToken,
   };

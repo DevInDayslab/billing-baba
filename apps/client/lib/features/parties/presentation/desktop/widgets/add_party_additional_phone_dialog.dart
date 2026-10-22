@@ -9,18 +9,22 @@ import 'package:flutter/services.dart';
 Future<PartyAdditionalPhoneDetail?> showAddPartyAdditionalPhoneDialog(
   BuildContext context, {
   PartyAdditionalPhoneDetail? initial,
+  VoidCallback? onDelete,
 }) {
   return showDialog<PartyAdditionalPhoneDetail>(
     context: context,
-    builder: (dialogContext) =>
-        _AddPartyAdditionalPhoneDialog(initial: initial),
+    builder: (dialogContext) => _AddPartyAdditionalPhoneDialog(
+      initial: initial,
+      onDelete: onDelete,
+    ),
   );
 }
 
 class _AddPartyAdditionalPhoneDialog extends StatefulWidget {
-  const _AddPartyAdditionalPhoneDialog({this.initial});
+  const _AddPartyAdditionalPhoneDialog({this.initial, this.onDelete});
 
   final PartyAdditionalPhoneDetail? initial;
+  final VoidCallback? onDelete;
 
   @override
   State<_AddPartyAdditionalPhoneDialog> createState() =>
@@ -133,6 +137,15 @@ class _AddPartyAdditionalPhoneDialogState
         AppSpacing.md,
       ),
       actions: [
+        if (_isEdit && widget.onDelete != null)
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              widget.onDelete!();
+            },
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Remove'),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
