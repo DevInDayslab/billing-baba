@@ -11,7 +11,6 @@ import 'package:billing_baba/features/pos/application/pos_sales_list_provider.da
 import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
-import 'package:billing_baba/features/sale_screen/application/sale_invoice_focus_provider.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_minimized_provider.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_tabs_provider.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_ui_state_provider.dart';
@@ -137,9 +136,13 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
     ref
         .read(posCartProvider(sessionKey: cartKey).notifier)
         .addItem(item, allowInsufficientStock: allowInsufficientStock);
+  }
+
+  void _refocusSearchAfterAdd() {
+    _clearQuery();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      requestSaleInvoiceQuantityFocus(ref, item.id);
+      _searchFocus.requestFocus();
     });
   }
 
@@ -163,11 +166,11 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
                 brandName: item.brandName,
               ),
             );
-            _clearQuery(refocusSearch: false);
+            _refocusSearchAfterAdd();
           },
           onContinueAnyway: () async {
             _addItemToCart(item, allowInsufficientStock: true);
-            _clearQuery(refocusSearch: false);
+            _refocusSearchAfterAdd();
           },
         ),
       );
@@ -175,7 +178,7 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
     }
 
     _addItemToCart(item);
-    _clearQuery(refocusSearch: false);
+    _refocusSearchAfterAdd();
   }
 
   Future<void> _holdBill(String sessionKey) async {
