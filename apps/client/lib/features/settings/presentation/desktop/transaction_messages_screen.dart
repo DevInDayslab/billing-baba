@@ -3,6 +3,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/settings/application/transaction_message_settings_provider.dart';
 import 'package:billing_baba/features/settings/models/transaction_message_settings.dart';
+import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -60,22 +61,8 @@ class _TransactionMessagesScreenState
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(transactionMessageSettingsProvider);
-
-    final content = settingsAsync.when(
-      // Local prefs — show defaults immediately instead of a full-screen spinner.
-      loading: () {
-        final draft = _draft ?? TransactionMessageSettings.defaults();
-        _syncEditors(draft);
-        return _buildBody(draft);
-      },
-      error: (e, _) => Center(child: Text(OfflineUiMessages.messageFor(e))),
-      data: (settings) {
-        _draft ??= settings;
-        final draft = _draft!;
-        _syncEditors(draft);
-        return _buildBody(draft);
-      },
-    );
+    final mobileScrollFooter =
+        widget.embedded && SettingsScrollInsets.maybeBottom(context) > 0;
 
     final saveBar = settingsAsync.maybeWhen(
       data: (_) => _buildSaveBar(),
@@ -83,8 +70,37 @@ class _TransactionMessagesScreenState
       orElse: () => const SizedBox.shrink(),
     );
 
+    final content = settingsAsync.when(
+      // Local prefs — show defaults immediately instead of a full-screen spinner.
+      loading: () {
+        final draft = _draft ?? TransactionMessageSettings.defaults();
+        _syncEditors(draft);
+        return _buildBody(
+          draft,
+          footerSave: mobileScrollFooter ? saveBar : null,
+        );
+      },
+      error: (e, _) => Center(child: Text(OfflineUiMessages.messageFor(e))),
+      data: (settings) {
+        _draft ??= settings;
+        final draft = _draft!;
+        _syncEditors(draft);
+        return _buildBody(
+          draft,
+          footerSave: mobileScrollFooter ? saveBar : null,
+        );
+      },
+    );
+
     // Embedded in Settings IndexedStack — avoid nested Scaffold (blank body).
     if (widget.embedded) {
+      final useScrollFooterLayout = SettingsScrollInsets.maybeBottom(context) > 0;
+      if (useScrollFooterLayout) {
+        return ColoredBox(
+          color: AppColors.surface,
+          child: content,
+        );
+      }
       return ColoredBox(
         color: AppColors.surface,
         child: Column(
@@ -111,7 +127,10 @@ class _TransactionMessagesScreenState
     );
   }
 
-  Widget _buildBody(TransactionMessageSettings draft) {
+  Widget _buildBody(
+    TransactionMessageSettings draft, {
+    Widget? footerSave,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow =
@@ -120,13 +139,30 @@ class _TransactionMessagesScreenState
         final left = _buildSettingsPanel(draft);
         final right = _buildEditorPreview(draft);
         if (narrow) {
+          final padding = SettingsScrollInsets.scrollPadding(
+            context,
+            const EdgeInsets.all(AppSpacing.md),
+          );
+          final panels = [
+            left,
+            const SizedBox(height: AppSpacing.lg),
+            right,
+          ];
+          if (footerSave != null) {
+            return SingleChildScrollView(
+              padding: padding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ...panels,
+                  footerSave,
+                ],
+              ),
+            );
+          }
           return ListView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [
-              left,
-              const SizedBox(height: AppSpacing.lg),
-              right,
-            ],
+            padding: padding,
+            children: panels,
           );
         }
         return Row(
@@ -165,10 +201,9 @@ class _TransactionMessagesScreenState
         horizontal: AppSpacing.lg,
         vertical: AppSpacing.sm,
       ),
-      child: SafeArea(
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton(
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: FilledButton(
             onPressed: _draft == null || _saving ? null : _save,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
@@ -199,7 +234,6 @@ class _TransactionMessagesScreenState
                     ),
                   )
                 : const Text('Save'),
-          ),
         ),
       ),
     );

@@ -6,6 +6,7 @@ import 'package:billing_baba/features/settings/presentation/desktop/widgets/gene
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/party_reminder_message_dialog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/party_settings_form_widgets.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/transaction_settings_form_widgets.dart';
+import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,7 +36,10 @@ class DesktopPartySettingsScreen extends ConsumerWidget {
         return ColoredBox(
           color: AppColors.background,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: SettingsScrollInsets.scrollPadding(
+              context,
+              const EdgeInsets.all(AppSpacing.lg),
+            ),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final useThreeColumns = constraints.maxWidth >= 1100;
@@ -340,6 +344,43 @@ class _AdditionalFieldRow extends StatelessWidget {
     final isDateField = index == 3;
     final defaultLabel = PartyAdditionalFieldCatalog.defaultLabelForIndex(index);
 
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 520;
+        if (compact) {
+          return _AdditionalFieldRowCompact(
+            config: config,
+            defaultLabel: defaultLabel,
+            isDateField: isDateField,
+            onChanged: onChanged,
+          );
+        }
+        return _AdditionalFieldRowWide(
+          config: config,
+          defaultLabel: defaultLabel,
+          isDateField: isDateField,
+          onChanged: onChanged,
+        );
+      },
+    );
+  }
+}
+
+class _AdditionalFieldRowWide extends StatelessWidget {
+  const _AdditionalFieldRowWide({
+    required this.config,
+    required this.defaultLabel,
+    required this.isDateField,
+    required this.onChanged,
+  });
+
+  final PartyAdditionalFieldConfig config;
+  final String defaultLabel;
+  final bool isDateField;
+  final ValueChanged<PartyAdditionalFieldConfig> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -359,65 +400,19 @@ class _AdditionalFieldRow extends StatelessWidget {
                 children: [
                   Expanded(
                     flex: isDateField ? 3 : 1,
-                    child: TextFormField(
-                      initialValue: config.label,
-                      enabled: config.enabled,
-                      decoration: InputDecoration(
-                        hintText: defaultLabel,
-                        isDense: true,
-                        border: OutlineInputBorder(
-                          borderRadius: AppRadius.smBorder,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: 10,
-                        ),
-                      ),
-                      onChanged: (v) => onChanged(config.copyWith(label: v)),
+                    child: _AdditionalFieldLabelField(
+                      config: config,
+                      defaultLabel: defaultLabel,
+                      onChanged: onChanged,
                     ),
                   ),
                   if (isDateField) ...[
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       flex: 2,
-                      child: DropdownButtonFormField<String>(
-                        value: config.dateFormatId,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          border: OutlineInputBorder(
-                            borderRadius: AppRadius.smBorder,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: 8,
-                          ),
-                        ),
-                        items: [
-                          for (final option
-                              in PartyAdditionalFieldCatalog.dateFormatOptions)
-                            DropdownMenuItem(
-                              value: option.id,
-                              child: Text(
-                                option.label,
-                                style: AppTypography.inter(
-                                  fontSize: AppTypography.bodySmallSize,
-                                ),
-                              ),
-                            ),
-                        ],
-                        onChanged: config.enabled
-                            ? (id) {
-                                if (id != null) {
-                                  onChanged(
-                                    config.copyWith(
-                                      dateFormatId: id,
-                                      valueKind:
-                                          PartyAdditionalFieldValueKind.date,
-                                    ),
-                                  );
-                                }
-                              }
-                            : null,
+                      child: _AdditionalFieldDateFormatDropdown(
+                        config: config,
+                        onChanged: onChanged,
                       ),
                     ),
                   ],
@@ -426,30 +421,196 @@ class _AdditionalFieldRow extends StatelessWidget {
             ),
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.only(left: 40),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(
-                'Show In Print',
-                style: AppTypography.inter(
-                  fontSize: AppTypography.bodySmallSize,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Switch(
-                value: config.showInPrint,
-                onChanged: config.enabled
-                    ? (v) => onChanged(config.copyWith(showInPrint: v))
-                    : null,
-                activeThumbColor: AppColors.primary,
-              ),
-            ],
-          ),
+        _AdditionalFieldShowInPrintRow(
+          config: config,
+          onChanged: onChanged,
+          leadingInset: 40,
         ),
       ],
+    );
+  }
+}
+
+class _AdditionalFieldRowCompact extends StatelessWidget {
+  const _AdditionalFieldRowCompact({
+    required this.config,
+    required this.defaultLabel,
+    required this.isDateField,
+    required this.onChanged,
+  });
+
+  final PartyAdditionalFieldConfig config;
+  final String defaultLabel;
+  final bool isDateField;
+  final ValueChanged<PartyAdditionalFieldConfig> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Checkbox(
+              value: config.enabled,
+              onChanged: (v) =>
+                  onChanged(config.copyWith(enabled: v ?? false)),
+              activeColor: AppColors.primary,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
+            Expanded(
+              child: _AdditionalFieldLabelField(
+                config: config,
+                defaultLabel: defaultLabel,
+                onChanged: onChanged,
+              ),
+            ),
+          ],
+        ),
+        if (isDateField) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Padding(
+            padding: const EdgeInsets.only(left: PartySettingsRowMetrics.checkboxLeadingWidth),
+            child: _AdditionalFieldDateFormatDropdown(
+              config: config,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+        _AdditionalFieldShowInPrintRow(
+          config: config,
+          onChanged: onChanged,
+          leadingInset: PartySettingsRowMetrics.checkboxLeadingWidth,
+        ),
+      ],
+    );
+  }
+}
+
+class _AdditionalFieldLabelField extends StatelessWidget {
+  const _AdditionalFieldLabelField({
+    required this.config,
+    required this.defaultLabel,
+    required this.onChanged,
+  });
+
+  final PartyAdditionalFieldConfig config;
+  final String defaultLabel;
+  final ValueChanged<PartyAdditionalFieldConfig> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      initialValue: config.label,
+      enabled: config.enabled,
+      decoration: InputDecoration(
+        hintText: defaultLabel,
+        isDense: true,
+        border: OutlineInputBorder(
+          borderRadius: AppRadius.smBorder,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 10,
+        ),
+      ),
+      onChanged: (v) => onChanged(config.copyWith(label: v)),
+    );
+  }
+}
+
+class _AdditionalFieldDateFormatDropdown extends StatelessWidget {
+  const _AdditionalFieldDateFormatDropdown({
+    required this.config,
+    required this.onChanged,
+  });
+
+  final PartyAdditionalFieldConfig config;
+  final ValueChanged<PartyAdditionalFieldConfig> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String>(
+      isExpanded: true,
+      initialValue: config.dateFormatId,
+      decoration: InputDecoration(
+        isDense: true,
+        border: OutlineInputBorder(
+          borderRadius: AppRadius.smBorder,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 8,
+        ),
+      ),
+      items: [
+        for (final option in PartyAdditionalFieldCatalog.dateFormatOptions)
+          DropdownMenuItem(
+            value: option.id,
+            child: Text(
+              option.label,
+              style: AppTypography.inter(
+                fontSize: AppTypography.bodySmallSize,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: config.enabled
+          ? (id) {
+              if (id != null) {
+                onChanged(
+                  config.copyWith(
+                    dateFormatId: id,
+                    valueKind: PartyAdditionalFieldValueKind.date,
+                  ),
+                );
+              }
+            }
+          : null,
+    );
+  }
+}
+
+class _AdditionalFieldShowInPrintRow extends StatelessWidget {
+  const _AdditionalFieldShowInPrintRow({
+    required this.config,
+    required this.onChanged,
+    required this.leadingInset,
+  });
+
+  final PartyAdditionalFieldConfig config;
+  final ValueChanged<PartyAdditionalFieldConfig> onChanged;
+  final double leadingInset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(left: leadingInset),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Show In Print',
+              textAlign: TextAlign.end,
+              style: AppTypography.inter(
+                fontSize: AppTypography.bodySmallSize,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          Switch(
+            value: config.showInPrint,
+            onChanged: config.enabled
+                ? (v) => onChanged(config.copyWith(showInPrint: v))
+                : null,
+            activeThumbColor: AppColors.primary,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ],
+      ),
     );
   }
 }
