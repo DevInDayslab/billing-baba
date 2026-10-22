@@ -29,6 +29,34 @@ void main() {
     expect(posItem.isOutOfStock, isFalse);
   });
 
+  test('sortPosCatalogAlphabetically orders by name', () {
+    const items = [
+      InventoryItem(
+        id: '1',
+        name: 'Zebra',
+        type: ItemType.product,
+        salePrice: 1,
+      ),
+      InventoryItem(
+        id: '2',
+        name: 'Apple',
+        type: ItemType.product,
+        salePrice: 2,
+      ),
+      InventoryItem(
+        id: '3',
+        name: 'mango',
+        type: ItemType.product,
+        salePrice: 3,
+      ),
+    ];
+
+    final catalog = mapInventoryItemsToPosItems(items, const {});
+    final sorted = sortPosCatalogAlphabetically(catalog);
+
+    expect(sorted.map((item) => item.name), ['Apple', 'mango', 'Zebra']);
+  });
+
   test('filters POS catalog by inventory search query', () {
     const items = [
       InventoryItem(

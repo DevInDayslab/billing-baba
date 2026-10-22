@@ -51,7 +51,7 @@ import 'package:billing_baba/features/parties/presentation/parties_page.dart';
 import 'package:billing_baba/features/plans_pricing/application/plans_pricing_license_constants.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/mobile_license_info_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
-import 'package:billing_baba/features/sale_screen/presentation/sale_screen_page.dart';
+import 'package:billing_baba/features/sale_screen/presentation/sale_screen_entry_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_debit_note_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_expense_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_payment_out_page.dart';
@@ -966,7 +966,7 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.saleScreen,
-            builder: (context, state) => const SaleScreenPage(),
+            builder: (context, state) => const SaleScreenEntryPage(),
           ),
           GoRoute(
             path: AppRoutes.plansPricingLicenseInfo,
