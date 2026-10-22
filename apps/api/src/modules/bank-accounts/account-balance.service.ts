@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { accountMovements, bankAccounts } from '../../db/schema/bank-accounts/tables';
 import { parseMoneyToPaise, formatPaise, addPaise } from '../gst-reports/core/gst-money';
@@ -37,8 +37,8 @@ export class AccountBalanceService {
             eq(accountMovements.businessId, businessId),
             eq(accountMovements.bankAccountId, account.id),
             eq(accountMovements.isDeleted, false),
-            sql`${accountMovements.occurredAt} >= ${cutoff}`,
-            sql`${accountMovements.occurredAt} < ${asOf}`,
+            gte(accountMovements.occurredAt, cutoff),
+            lt(accountMovements.occurredAt, asOf),
           ),
         );
 
