@@ -484,6 +484,7 @@ class SyncCoordinator {
         completedAt: DateTime.now().toUtc(),
         message: message,
         acceptedCount: rowsUploaded,
+        downloadedCount: rowsDownloaded,
         conflictCount: conflicts,
         errorCount: failures,
       );
@@ -494,6 +495,7 @@ class SyncCoordinator {
           lastSyncTime: result.completedAt,
           pendingJobs: remaining.length,
           lastResultMessage: message,
+          lastDownloadedCount: rowsDownloaded,
           clearError: true,
           clearRunningJob: true,
         ),
