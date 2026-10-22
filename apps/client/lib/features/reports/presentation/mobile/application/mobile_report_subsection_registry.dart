@@ -18,6 +18,7 @@ class MobileReportSubsectionConfig {
       'Due Date',
     ],
     this.accountFilterKind = MobileReportAccountFilterKind.none,
+    this.requiresPartySelector = false,
   });
 
   final String title;
@@ -25,6 +26,9 @@ class MobileReportSubsectionConfig {
   final List<String> summaryLabels;
   final List<String> columnLabels;
   final MobileReportAccountFilterKind accountFilterKind;
+
+  /// When true, mobile shows a party picker (desktop party statement).
+  final bool requiresPartySelector;
 }
 
 /// Resolves titles and labels for every desktop report subsection on mobile.
@@ -85,6 +89,8 @@ abstract final class MobileReportSubsectionRegistry {
       summaryLabels: summaryLabels,
       columnLabels: columnLabels,
       accountFilterKind: accountFilterKind,
+      requiresPartySelector:
+          group == ReportNavGroup.party && subsectionId == 'partyStatement',
     );
   }
 
