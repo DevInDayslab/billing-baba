@@ -9,6 +9,8 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/business/application/company_list_backup_provider.dart';
+import 'package:billing_baba/features/business/application/company_list_cloud_backup.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card_menu.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/create_business_dialog.dart';
@@ -21,6 +23,7 @@ import 'package:billing_baba/features/collaboration/application/company_director
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
+import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/manage_company_users_dialog.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_relationship.dart';
 import 'package:billing_baba/shared/image/app_image_prefetcher.dart';
@@ -127,9 +130,6 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
           businessId: entry.id,
         );
         if (!mounted || updated != true) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${entry.name} updated successfully')),
-        );
         ref.invalidate(companyDirectoryProvider);
       case CompanyCardMenuAction.delete:
         final confirmed = await showDeleteBusinessDialog(
@@ -163,10 +163,12 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
         }
       case CompanyCardMenuAction.manageUsers:
         if (!context.mounted) return;
-        context.go(AppRoutes.collaborationSyncShare);
+        await showManageCompanyUsersModal(context, ref, entry: entry);
       case CompanyCardMenuAction.backup:
         if (!context.mounted) return;
-        context.go(AppRoutes.settingsBackup);
+        unawaited(
+          runCompanyCloudBackup(context: context, ref: ref, entry: entry),
+        );
       case CompanyCardMenuAction.leave:
         final sessionService = await ref.read(
           companySessionServiceProvider.future,
@@ -652,6 +654,8 @@ class _SharedCompaniesTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final backupByCompany = ref.watch(companyListBackupProvider);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _prefetchBusinessLogos(ref, entries);
     });
@@ -687,6 +691,7 @@ class _SharedCompaniesTab extends ConsumerWidget {
         final isExpired = entry.relationship.isExpired;
         return BusinessCard(
           entry: entry,
+          backupUi: backupByCompany[entry.id],
           onOpen: () => onOpen(entry),
           onAccept: isPending && !isExpired
               ? () => onAction(entry, CompanyCardMenuAction.accept)
@@ -716,6 +721,8 @@ class _MyCompaniesTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final backupByCompany = ref.watch(companyListBackupProvider);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _prefetchBusinessLogos(ref, entries);
     });
@@ -745,6 +752,7 @@ class _MyCompaniesTab extends ConsumerWidget {
               isPendingDeletion: entry.isPendingDeletion,
               child: BusinessCard(
                 entry: entry,
+                backupUi: backupByCompany[entry.id],
                 onOpen: () => onOpen(entry),
                 onMenuAction: (action) => onAction(entry, action),
               ),

@@ -8,6 +8,9 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/business/data/business_branding_repository.dart';
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/business_form_fields.dart';
+import 'package:billing_baba/features/business/utils/business_category_value.dart';
+import 'package:billing_baba/features/business/utils/business_type_value.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
@@ -51,18 +54,6 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     'Other',
   ];
 
-  static const _businessCategories = [
-    'Apparels',
-    'Medical',
-    'Fruits',
-    'Restaurant',
-    'Hardware',
-    'Electronics',
-    'Salon',
-    'Gym',
-    'Other',
-  ];
-
   static const _indianStates = [
     'Delhi',
     'Maharashtra',
@@ -96,7 +87,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
   final _pincodeController = TextEditingController();
   final _upiIdController = TextEditingController();
 
-  String? _businessType;
+  List<String> _selectedBusinessTypes = [];
   String? _businessCategory;
   String? _state;
   String? _profileSeed;
@@ -160,7 +151,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     _pincodeController.text =
         Validators.normalizePincode(profile.pincode) ?? '';
     _upiIdController.text = profile.upiId ?? '';
-    _businessType = profile.businessType;
+    _selectedBusinessTypes = parseBusinessTypes(profile.businessType);
     _businessCategory = profile.businessCategory;
     _state = profile.state;
     _profileSeed = profile.id;
@@ -406,7 +397,9 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
       email: _emailController.text,
       gstin: _gstinController.text,
       address: _addressController.text,
-      businessType: _businessType,
+      businessType: _selectedBusinessTypes.isEmpty
+          ? null
+          : formatBusinessTypes(_selectedBusinessTypes),
       businessCategory: _businessCategory,
       state: _state,
       pincode: Validators.normalizePincode(_pincodeController.text),
@@ -444,7 +437,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
 
   void _syncDropdownsFromProfile(BusinessProfileModel profile) {
     setState(() {
-      _businessType = profile.businessType;
+      _selectedBusinessTypes = parseBusinessTypes(profile.businessType);
       _businessCategory = profile.businessCategory;
       _state = profile.state;
       _profileSeed = profile.id;
@@ -471,6 +464,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
             controller: _businessNameController,
             hintText: 'Business Name',
             inputFormatters: [
+              const CapitalizeFirstLetterFormatter(),
               LengthLimitingTextInputFormatter(
                 Validators.businessNameMaxLength,
               ),
@@ -501,11 +495,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
           child: _OutlinedField(
             controller: _gstinController,
             hintText: 'GSTIN',
-            inputFormatters: [
-              const UpperCaseTextFormatter(),
-              LengthLimitingTextInputFormatter(15),
-              FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-            ],
+            inputFormatters: gstinInputFormatters,
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -536,6 +526,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
             hintText: 'Business Address',
             minLines: 4,
             maxLines: 4,
+            inputFormatters: const [CapitalizeFirstLetterFormatter()],
           ),
         ),
       ],
@@ -551,11 +542,16 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
         _LabeledField(
           label: 'Business Type',
           errorText: formState.errorFor('business_type'),
-          child: _OutlinedDropdown<String>(
-            value: _businessType,
+          child: BusinessSearchableDropdown(
             hintText: 'Business Type',
-            items: _dropdownOptions(_businessTypes, _businessType),
-            onChanged: (value) => setState(() => _businessType = value),
+            items: businessTypeDropdownItems(
+              _businessTypes,
+              _selectedBusinessTypes,
+            ),
+            multiSelect: true,
+            selectedValues: _selectedBusinessTypes,
+            onSelectedValuesChanged: (value) =>
+                setState(() => _selectedBusinessTypes = value),
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -565,7 +561,10 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
           child: _OutlinedDropdown<String>(
             value: _businessCategory,
             hintText: 'Business Category',
-            items: _dropdownOptions(_businessCategories, _businessCategory),
+            items: businessCategoryDropdownItems(
+              kBusinessCategories,
+              _businessCategory,
+            ),
             onChanged: (value) => setState(() => _businessCategory = value),
           ),
         ),

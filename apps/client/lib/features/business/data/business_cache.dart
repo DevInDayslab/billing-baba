@@ -116,6 +116,26 @@ class BusinessCache {
     }
   }
 
+  Future<void> upsertBusinessEntry(Map<String, dynamic> entry) async {
+    final businesses = await readBusinesses();
+    final id = entry['id'];
+    final updated = [
+      ...businesses.where((business) => business['id'] != id),
+      entry,
+    ];
+
+    final accountId = readCachedBusinessesAccountId();
+    if (accountId == null || accountId.isEmpty) {
+      await _storage.write(
+        StorageKeys.cachedBusinesses,
+        jsonEncode(updated),
+      );
+      return;
+    }
+
+    await saveBusinesses(updated, accountId: accountId);
+  }
+
   Future<void> updateBusinessListEntry(BusinessProfileModel profile) async {
     final businesses = await readBusinesses();
     if (businesses.isEmpty) return;

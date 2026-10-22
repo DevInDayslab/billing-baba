@@ -13,13 +13,19 @@ const saleCompactFieldHeight = 30.0;
 /// and select/dropdown triggers stay aligned in party / sale / purchase dialogs.
 const double saleFieldHeight = FormSpacing.inputHeight;
 
+/// Value row inside outlined controls with a floating label (matches
+/// [SaleTextField] line box and plain [TextField] + [buildSaleFieldDecoration]).
+const double saleFloatingLabelInputLineHeight = 18.0;
+
 const _compactBorderRadius = 4.0;
 const _standardBorderRadius = 6.0;
 const saleFieldFocusColor = Color(0xFF42A5F5);
 const saleFieldErrorColor = Color(0xFFD32F2F);
+/// Single-line field text — [height] 1.0 keeps values and hints vertically
+/// centered inside fixed-height controls (1.2 visually sits too high).
 const saleFieldTextStyle = TextStyle(
   fontSize: 14,
-  height: 1.2,
+  height: 1,
   color: AppColors.textPrimary,
 );
 const saleFieldLabelStyle = TextStyle(
@@ -155,90 +161,103 @@ class SaleTextField extends StatelessWidget {
         controlHeight ?? saleFieldControlHeight(compact: compact);
     final fontSize =
         style?.fontSize ?? (compact ? 12.0 : 14.0);
-    // Keep the editable line short, then center it in the chrome — stretching
-    // the TextField makes desktop text sit at the top of the box.
-    final lineBoxHeight = fontSize + 4;
-
-    final textField = TextField(
-      controller: controller,
-      focusNode: focusNode,
-      autofocus: autofocus,
-      readOnly: readOnly,
-      enabled: enabled,
-      textAlign: textAlign,
-      textAlignVertical: TextAlignVertical.center,
-      textCapitalization: textCapitalization,
-      style: (style ?? saleFieldTextStyle).copyWith(
-        fontSize: fontSize,
-        height: 1,
-      ),
-      strutStyle: StrutStyle(
-        fontSize: fontSize,
-        height: 1,
-        forceStrutHeight: true,
-        leading: 0,
-      ),
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
-      maxLength: maxLength,
-      buildCounter: maxLength == null
-          ? null
-          : (
-              context, {
-              required currentLength,
-              required isFocused,
-              maxLength,
-            }) => null,
-      cursorHeight: fontSize,
-      scrollPadding: EdgeInsets.zero,
-      decoration: InputDecoration(
-        isDense: true,
-        isCollapsed: true,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        errorBorder: InputBorder.none,
-        focusedErrorBorder: InputBorder.none,
-        disabledBorder: InputBorder.none,
-        contentPadding: EdgeInsets.zero,
-        hintText: hint,
-        hintStyle: TextStyle(
-          color: Colors.grey.shade400,
-          fontSize: fontSize,
-          height: 1,
-        ),
-      ),
-      onChanged: onChanged,
-      onTap: onTap,
-      onSubmitted: onSubmitted,
+    final fieldTextStyle = (style ?? saleFieldTextStyle).copyWith(
+      fontSize: fontSize,
+      height: 1,
+    );
+    final hintStyle = TextStyle(
+      color: Colors.grey.shade400,
+      fontSize: fontSize,
+      height: 1,
+    );
+    final cursorHeight = fontSize + 2;
+    final strutStyle = StrutStyle(
+      fontSize: fontSize,
+      height: 1,
+      leading: 0,
+      forceStrutHeight: true,
     );
 
-    final content = Row(
-      children: [
-        if (prefix != null) ...[
-          prefix!,
-          const SizedBox(width: 4),
-        ],
-        Expanded(
-          child: SizedBox(
-            height: lineBoxHeight,
-            child: textField,
+    final inputTheme = Theme.of(context).inputDecorationTheme.copyWith(
+      filled: false,
+      fillColor: Colors.transparent,
+    );
+
+    final textField = Theme(
+      data: Theme.of(context).copyWith(inputDecorationTheme: inputTheme),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        readOnly: readOnly,
+        enabled: enabled,
+        textAlign: textAlign,
+        textAlignVertical:
+            textAlignVertical ?? TextAlignVertical.center,
+        textCapitalization: textCapitalization,
+        style: fieldTextStyle,
+        strutStyle: strutStyle,
+        keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
+        maxLength: maxLength,
+        buildCounter: maxLength == null
+            ? null
+            : (
+                context, {
+                required currentLength,
+                required isFocused,
+                maxLength,
+              }) => null,
+        cursorHeight: cursorHeight,
+        scrollPadding: EdgeInsets.zero,
+        decoration: InputDecoration(
+          filled: false,
+          fillColor: Colors.transparent,
+          isDense: true,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          contentPadding: EdgeInsets.zero,
+          hintText: hint,
+          hintStyle: hintStyle,
+        ),
+        onChanged: onChanged,
+        onTap: onTap,
+        onSubmitted: onSubmitted,
+      ),
+    );
+
+    final content = SizedBox(
+      height: fieldHeight,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (prefix != null) ...[
+            prefix!,
+            const SizedBox(width: 4),
+          ],
+          Expanded(
+            child: SizedBox(
+              height: fieldHeight,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: textField,
+              ),
+            ),
           ),
-        ),
-        ?suffixIcon,
-      ],
-    );
-
-    final centered = Align(
-      alignment: _alignmentFor(textAlign),
-      child: content,
+          ?suffixIcon,
+        ],
+      ),
     );
 
     if (borderless) {
       return SizedBox(
         height: fieldHeight,
         width: double.infinity,
-        child: centered,
+        child: content,
       );
     }
 
@@ -247,16 +266,8 @@ class SaleTextField extends StatelessWidget {
       compact: compact,
       filled: filled,
       height: controlHeight,
-      child: centered,
+      child: content,
     );
-  }
-
-  static Alignment _alignmentFor(TextAlign align) {
-    return switch (align) {
-      TextAlign.center => Alignment.center,
-      TextAlign.right || TextAlign.end => Alignment.centerRight,
-      _ => Alignment.centerLeft,
-    };
   }
 }
 
@@ -264,8 +275,7 @@ double _verticalPaddingForHeight(
   double fieldHeight, {
   required double fontSize,
 }) {
-  final textLine = fontSize * 1.2;
-  return ((fieldHeight - textLine - 2) / 2).clamp(0.0, fieldHeight / 2);
+  return ((fieldHeight - fontSize) / 2).clamp(0.0, fieldHeight / 2);
 }
 
 /// Vyapar-style field decoration shared across sale/purchase/party forms.
@@ -294,11 +304,13 @@ InputDecoration buildSaleFieldDecoration({
 
   if (borderless) {
     return InputDecoration(
+      filled: false,
+      fillColor: Colors.transparent,
       hintText: hint,
       hintStyle: TextStyle(
         color: Colors.grey.shade400,
         fontSize: fontSize,
-        height: 1.2,
+        height: 1,
       ),
       contentPadding: EdgeInsets.symmetric(
         horizontal: compact ? 4 : 12,
@@ -338,7 +350,7 @@ InputDecoration buildSaleFieldDecoration({
     labelStyle: TextStyle(
       color: Colors.grey.shade500,
       fontSize: fontSize,
-      height: 1.2,
+      height: 1,
     ),
     // Keep fontSize equal to [labelStyle] — Material already scales the
     // floated label to 0.75. A smaller fontSize here double-shrinks it.
@@ -352,7 +364,7 @@ InputDecoration buildSaleFieldDecoration({
     hintStyle: TextStyle(
       color: Colors.grey.shade400,
       fontSize: fontSize,
-      height: 1.2,
+      height: 1,
     ),
     contentPadding:
         contentPadding ??

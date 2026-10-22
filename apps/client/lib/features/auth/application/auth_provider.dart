@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/core/startup/startup_timing.dart';
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/platform/desktop_app_instance.dart';
@@ -39,7 +40,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'auth_provider.g.dart';
 
 const _resendCooldown = Duration(seconds: 30);
-const _splashMinDuration = Duration(milliseconds: 2400);
 
 enum AuthStatus {
   initializing,
@@ -532,14 +532,18 @@ class Auth extends _$Auth {
     _setAuthStatus(AuthStatus.initializing);
     state = state.copyWith(clearError: true, backendLoginCompleted: false);
 
-    // Keep branded splash visible for the full animation on all platforms.
-    final splashWait = Future<void>.delayed(_splashMinDuration);
+    // Keep branded splash visible at least [kStartupSplashMinDuration]; overlap
+    // auth service + session restore with that window.
+    final splashWait = Future<void>.delayed(kStartupSplashMinDuration);
 
     try {
-      final service = await _service().timeout(const Duration(seconds: 8));
-      final sessionFuture = service.loadStoredSession().timeout(
-        const Duration(seconds: 8),
-      );
+      final sessionFuture = _service()
+          .timeout(const Duration(seconds: 8))
+          .then(
+            (service) => service.loadStoredSession().timeout(
+              const Duration(seconds: 8),
+            ),
+          );
       final results = await Future.wait<Object?>([
         splashWait,
         sessionFuture,

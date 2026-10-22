@@ -139,6 +139,23 @@ void main() {
       expect(rankedEngine.searchIds('test'), containsAll(['test-1', 'test-2']));
     });
 
+    test('does not match unrelated items via single-letter name tokens', () {
+      final rankedEngine = InventorySearchEngine.build(
+        items: const [
+          InventorySearchableFields(
+            id: 'sf',
+            name: 'S/F',
+          ),
+          InventorySearchableFields(
+            id: 'milk',
+            name: 'Amul Milk',
+          ),
+        ],
+      );
+
+      expect(rankedEngine.searchIds('teadiisdsahj'), isEmpty);
+    });
+
     test('short numeric queries match item names, not barcode digits', () {
       final rankedEngine = InventorySearchEngine.build(
         items: const [

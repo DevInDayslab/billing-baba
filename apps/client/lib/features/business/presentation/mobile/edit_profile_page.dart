@@ -9,6 +9,9 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/business/data/business_branding_repository.dart';
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/business_form_fields.dart';
+import 'package:billing_baba/features/business/utils/business_category_value.dart';
+import 'package:billing_baba/features/business/utils/business_type_value.dart';
 import 'package:billing_baba/features/business/presentation/mobile/application/mobile_business_profile_completion.dart';
 import 'package:billing_baba/features/business/presentation/mobile/application/mobile_business_profile_loader.dart';
 import 'package:billing_baba/features/business/presentation/mobile/widgets/mobile_business_profile_completion_section.dart';
@@ -50,18 +53,6 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     'Other',
   ];
 
-  static const _businessCategories = [
-    'Apparels',
-    'Medical',
-    'Fruits',
-    'Restaurant',
-    'Hardware',
-    'Electronics',
-    'Salon',
-    'Gym',
-    'Other',
-  ];
-
   static const _indianStates = [
     'Delhi',
     'Maharashtra',
@@ -98,7 +89,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
   final _upiIdController = TextEditingController();
 
   MobileBusinessProfileTab _activeTab = MobileBusinessProfileTab.basicDetails;
-  String? _businessType;
+  List<String> _selectedBusinessTypes = [];
   String? _businessCategory;
   String? _state;
   String? _hydratedProfileId;
@@ -161,7 +152,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     _pincodeController.text =
         Validators.normalizePincode(profile.pincode) ?? '';
     _upiIdController.text = profile.upiId ?? '';
-    _businessType = profile.businessType;
+    _selectedBusinessTypes = parseBusinessTypes(profile.businessType);
     _businessCategory = profile.businessCategory;
     _state = profile.state;
     _logoUrl = profile.logoUrl;
@@ -384,7 +375,9 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
       gstin: _gstinController.text,
       address: _addressController.text,
       pincode: _pincodeController.text,
-      businessType: _businessType,
+      businessType: _selectedBusinessTypes.isEmpty
+          ? null
+          : formatBusinessTypes(_selectedBusinessTypes),
       businessCategory: _businessCategory,
       state: _state,
       upiId: _upiIdController.text,
@@ -400,7 +393,9 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
       email: _emailController.text,
       gstin: _gstinController.text,
       address: _addressController.text,
-      businessType: _businessType,
+      businessType: _selectedBusinessTypes.isEmpty
+          ? null
+          : formatBusinessTypes(_selectedBusinessTypes),
       businessCategory: _businessCategory,
       state: _state,
       pincode: Validators.normalizePincode(_pincodeController.text),
@@ -415,7 +410,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
 
     if (updated != null) {
       setState(() {
-        _businessType = updated.businessType;
+        _selectedBusinessTypes = parseBusinessTypes(updated.businessType);
         _businessCategory = updated.businessCategory;
         _state = updated.state;
       });
@@ -587,6 +582,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
           onChanged: () => setState(() {}),
           errorText: formState.errorFor('name'),
           inputFormatters: [
+            const CapitalizeFirstLetterFormatter(),
             LengthLimitingTextInputFormatter(Validators.businessNameMaxLength),
             FilteringTextInputFormatter.allow(
               Validators.businessNameInputPattern,
@@ -599,11 +595,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
           controller: _gstinController,
           onChanged: () => setState(() {}),
           errorText: formState.errorFor('gstin'),
-          inputFormatters: [
-            const UpperCaseTextFormatter(),
-            LengthLimitingTextInputFormatter(15),
-            FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-          ],
+          inputFormatters: gstinInputFormatters,
           // suffix: Row(
           //   mainAxisSize: MainAxisSize.min,
           //   children: [
@@ -664,6 +656,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
           minLines: 3,
           maxLines: 4,
           errorText: formState.errorFor('address'),
+          inputFormatters: const [CapitalizeFirstLetterFormatter()],
         ),
         const SizedBox(height: AppSpacing.lg),
         MobileBusinessProfileLabeledField(
@@ -721,20 +714,39 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DropdownField(
-          label: 'Business Type',
-          value: _businessType,
-          options: _dropdownOptions(_businessTypes, _businessType),
-          onChanged: (value) => setState(() {
-            _businessType = value;
-          }),
-          errorText: formState.errorFor('business_type'),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Business Type',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            BusinessSearchableDropdown(
+              hintText: 'Business Type',
+              items: businessTypeDropdownItems(
+                _businessTypes,
+                _selectedBusinessTypes,
+              ),
+              multiSelect: true,
+              selectedValues: _selectedBusinessTypes,
+              serverError: formState.errorFor('business_type'),
+              onSelectedValuesChanged: (value) =>
+                  setState(() => _selectedBusinessTypes = value),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.lg),
         _DropdownField(
           label: 'Business Category',
           value: _businessCategory,
-          options: _dropdownOptions(_businessCategories, _businessCategory),
+          options: businessCategoryDropdownItems(
+            kBusinessCategories,
+            _businessCategory,
+          ),
           onChanged: (value) => setState(() {
             _businessCategory = value;
           }),

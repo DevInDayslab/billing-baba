@@ -49,7 +49,6 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
     required this.itemType,
     required this.onMenuSelected,
     this.onItemDoubleTap,
-    this.onSearchMatchSelected,
     this.toolbarMenuItems = const [],
     this.onLoadMore,
     this.hasMore = false,
@@ -90,7 +89,6 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
   final VoidCallback onAddPressed;
   final VoidCallback onImportItems;
   final void Function(String value, InventoryItem item) onMenuSelected;
-  final ValueChanged<InventoryItem>? onSearchMatchSelected;
   final List<SalesActionMenuItem> toolbarMenuItems;
   final IconData leadingIcon;
   final bool showListFilters;
@@ -164,9 +162,6 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
             searchHint: widget.searchHint,
             addButtonLabel: widget.addButtonLabel,
             initialSearchQuery: widget.searchQuery,
-            searchMatches: widget.searchQuery.trim().isEmpty
-                ? const []
-                : widget.items,
             textStyle: saleFieldTextStyle.copyWith(fontSize: 12),
             onSearchChanged: widget.onSearchChanged,
             onSearchDebounced: widget.onSearchDebounced,
@@ -176,7 +171,6 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
             onEnter: widget.onEnter,
             onAddPressed: widget.onAddPressed,
             onImportItems: widget.onImportItems,
-            onSearchMatchSelected: widget.onSearchMatchSelected,
             toolbarMenuItems: widget.toolbarMenuItems,
           ),
         ),

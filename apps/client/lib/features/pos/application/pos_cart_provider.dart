@@ -304,6 +304,7 @@ class PosCart extends _$PosCart {
       items: [],
       payments: [],
       billDiscountPercent: 0,
+      billDiscountFixedAmount: 0,
       clearCustomerName: true,
     );
   }
@@ -332,12 +333,37 @@ class PosCart extends _$PosCart {
 
   void updateBillDiscount(double percent) {
     final clamped = percent.clamp(0, 100).toDouble();
-    state = state.copyWith(billDiscountPercent: clamped);
+    state = state.copyWith(
+      billDiscountPercent: clamped,
+      billDiscountFixedAmount: 0,
+    );
+    _syncSinglePaymentAmount();
+  }
+
+  void updateBillDiscountAmount(double amount) {
+    final taxable = state.taxableAmount;
+    final clamped = amount.clamp(0, taxable).toDouble();
+    state = state.copyWith(
+      billDiscountFixedAmount: clamped,
+      billDiscountPercent: 0,
+    );
+    _syncSinglePaymentAmount();
+  }
+
+  void updateTaxOption(String option) {
+    final trimmed = option.trim();
+    if (trimmed.isEmpty) return;
+    state = state.copyWith(taxOption: trimmed);
     _syncSinglePaymentAmount();
   }
 
   void clearCart() {
-    state = state.copyWith(items: [], payments: [], billDiscountPercent: 0);
+    state = state.copyWith(
+      items: [],
+      payments: [],
+      billDiscountPercent: 0,
+      billDiscountFixedAmount: 0,
+    );
   }
 
   void setCustomerName(String? name) {

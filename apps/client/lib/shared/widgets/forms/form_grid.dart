@@ -100,6 +100,8 @@ class _FormGridRow extends StatelessWidget {
     final usedSpan = cells.fold<int>(0, (sum, cell) => sum + cell.span);
     final trailing = FormSpacing.columns - usedSpan;
 
+    // Do not wrap in [IntrinsicHeight]: this grid is used inside vertically
+    // scrolling forms (e.g. Add Party) where intrinsic sizing fails layout.
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -7,6 +7,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/business/application/company_list_cloud_backup.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card_menu.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/create_business_dialog.dart';
@@ -18,6 +19,7 @@ import 'package:billing_baba/features/business/presentation/mobile/widgets/busin
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
+import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/manage_company_users_dialog.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_relationship.dart';
 import 'package:billing_baba/shared/widgets/app_button.dart';
@@ -135,9 +137,6 @@ class _MobileBusinessListPageState
           businessId: entry.id,
         );
         if (!mounted || updated != true) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${entry.name} updated successfully')),
-        );
         ref.invalidate(companyDirectoryProvider);
       case CompanyCardMenuAction.delete:
         final confirmed = await showDeleteBusinessDialog(
@@ -171,10 +170,12 @@ class _MobileBusinessListPageState
         }
       case CompanyCardMenuAction.manageUsers:
         if (!context.mounted) return;
-        context.go(AppRoutes.collaborationSyncShare);
+        await showManageCompanyUsersModal(context, ref, entry: entry);
       case CompanyCardMenuAction.backup:
         if (!context.mounted) return;
-        context.go(AppRoutes.settingsBackup);
+        unawaited(
+          runCompanyCloudBackup(context: context, ref: ref, entry: entry),
+        );
       case CompanyCardMenuAction.leave:
         final sessionService = await ref.read(
           companySessionServiceProvider.future,

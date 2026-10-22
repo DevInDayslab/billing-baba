@@ -221,7 +221,7 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
                 FilledButton.icon(
                   onPressed: widget.onCompleteSale,
                   icon: const Icon(Icons.check_circle_outline, size: 20),
-                  label: const Text('Complete Sale (F9)'),
+                  label: const Text('Complete Sale (F2)'),
                   style: PosButtonStyles.primaryFilled.copyWith(
                     padding: const WidgetStatePropertyAll(
                       EdgeInsets.symmetric(vertical: 16),

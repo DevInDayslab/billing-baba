@@ -13,8 +13,26 @@ const _calendarRowCount = 6;
 const double _panelHorizontalPadding = AppSpacing.md;
 const double _panelWidth =
     _navButtonSize * 2 + _monthCalendarWidth + _panelHorizontalPadding * 2;
-const _overlayVerticalOffset = 40.0;
+const double _panelHeight =
+    _panelHorizontalPadding * 2 +
+    _navButtonSize +
+    AppSpacing.sm +
+    18 +
+    _dayCellHeight * _calendarRowCount;
+const _pickerGap = 4.0;
 const _screenEdgePadding = 8.0;
+
+class _SingleDatePickerPlacement {
+  const _SingleDatePickerPlacement({
+    required this.targetAnchor,
+    required this.followerAnchor,
+    required this.offset,
+  });
+
+  final Alignment targetAnchor;
+  final Alignment followerAnchor;
+  final Offset offset;
+}
 
 /// Single-date picker overlay — separate from the range picker in sale_date_range_picker.dart.
 class SaleSingleDatePickerAnchor extends StatefulWidget {
@@ -60,10 +78,10 @@ class SaleSingleDatePickerAnchorState
 
   void _showOverlay() {
     final overlay = Overlay.of(context);
-    final followerOffset = _followerOffset(context);
 
     _overlayEntry = OverlayEntry(
       builder: (overlayContext) {
+        final placement = _computePlacement(context);
         return Stack(
           children: [
             Positioned.fill(
@@ -75,8 +93,9 @@ class SaleSingleDatePickerAnchorState
             CompositedTransformFollower(
               link: _layerLink,
               showWhenUnlinked: false,
-              targetAnchor: Alignment.bottomLeft,
-              offset: followerOffset,
+              targetAnchor: placement.targetAnchor,
+              followerAnchor: placement.followerAnchor,
+              offset: placement.offset,
               child: _SaleSingleDatePickerPanel(
                 selectedDate: widget.selectedDate,
                 onDateSelected: (date) {
@@ -91,14 +110,16 @@ class SaleSingleDatePickerAnchorState
     );
 
     overlay.insert(_overlayEntry!);
-  }
 
-  Offset _followerOffset(BuildContext context) {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) {
-      return const Offset(0, _overlayVerticalOffset);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _overlayEntry?.markNeedsBuild();
+      });
     }
+  }
 
+  double _horizontalDx(BuildContext context, RenderBox box) {
     final targetOrigin = box.localToGlobal(Offset.zero);
     final screenWidth = MediaQuery.sizeOf(context).width;
 
@@ -112,7 +133,57 @@ class SaleSingleDatePickerAnchorState
       dx += _screenEdgePadding - leftEdge;
     }
 
-    return Offset(dx, _overlayVerticalOffset);
+    return dx;
+  }
+
+  _SingleDatePickerPlacement _computePlacement(BuildContext context) {
+    const defaultBelow = _SingleDatePickerPlacement(
+      targetAnchor: Alignment.bottomLeft,
+      followerAnchor: Alignment.topLeft,
+      offset: Offset(0, _pickerGap),
+    );
+
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return defaultBelow;
+
+    final media = MediaQuery.of(context);
+    final screenHeight = media.size.height;
+    final padding = media.padding;
+
+    final targetTopLeft = box.localToGlobal(Offset.zero);
+    final targetBottom = targetTopLeft.dy + box.size.height;
+    final dx = _horizontalDx(context, box);
+
+    final spaceBelow = screenHeight - padding.bottom - targetBottom;
+    final spaceAbove = targetTopLeft.dy - padding.top;
+
+    final minBelow = _panelHeight + _pickerGap;
+    final minAbove = _panelHeight + _pickerGap;
+
+    final fitsBelow = spaceBelow >= minBelow;
+    final fitsAbove = spaceAbove >= minAbove;
+
+    if (fitsBelow || (!fitsAbove && spaceBelow >= spaceAbove)) {
+      var dy = _pickerGap;
+      if (!fitsBelow) {
+        dy -= minBelow - spaceBelow;
+      }
+      return _SingleDatePickerPlacement(
+        targetAnchor: Alignment.bottomLeft,
+        followerAnchor: Alignment.topLeft,
+        offset: Offset(dx, dy),
+      );
+    }
+
+    var dy = -_pickerGap;
+    if (!fitsAbove) {
+      dy += minAbove - spaceAbove;
+    }
+    return _SingleDatePickerPlacement(
+      targetAnchor: Alignment.topLeft,
+      followerAnchor: Alignment.bottomLeft,
+      offset: Offset(dx, dy),
+    );
   }
 
   @override
@@ -198,6 +269,7 @@ class SaleEditableSingleDateField extends StatefulWidget {
     this.datePickerKey,
     this.decoration,
     this.hintText = 'DD/MM/YYYY',
+    this.style,
     super.key,
   });
 
@@ -206,6 +278,7 @@ class SaleEditableSingleDateField extends StatefulWidget {
   final GlobalKey<SaleSingleDatePickerAnchorState>? datePickerKey;
   final InputDecoration? decoration;
   final String hintText;
+  final TextStyle? style;
 
   @override
   State<SaleEditableSingleDateField> createState() =>
@@ -321,7 +394,7 @@ class _SaleEditableSingleDateFieldState
       child: TextField(
         controller: _controller,
         focusNode: _focusNode,
-        style: saleFieldTextStyle,
+        style: widget.style ?? saleFieldTextStyle,
         decoration: decoration,
         keyboardType: TextInputType.number,
         inputFormatters: [saleSingleDateMaskFormatter],

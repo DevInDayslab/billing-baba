@@ -225,14 +225,18 @@ class _AddItemCategoryPickerFieldState
   Widget build(BuildContext context) {
     final closedHeight =
         widget.triggerHeight ??
-        (widget.borderless ? saleFieldHeight - 20 : saleFieldHeight);
+        (widget.borderless
+            ? saleFloatingLabelInputLineHeight
+            : saleFieldHeight);
+    final shellHeight =
+        _isOpen ? FormSpacing.inputHeight : closedHeight;
     final display = widget.selectedCategoryName ?? '';
 
     return CompositedTransformTarget(
       link: _layerLink,
       child: SizedBox(
         key: _triggerKey,
-        height: FormSpacing.inputHeight,
+        height: shellHeight,
         width: double.infinity,
         child: _isOpen
             ? _CategorySearchBar(
@@ -241,33 +245,28 @@ class _AddItemCategoryPickerFieldState
                 focusNode: _searchFocusNode,
                 onChanged: _onSearchChanged,
               )
-            : Center(
-                child: SizedBox(
-                  height: closedHeight,
-                  width: double.infinity,
-                  child: SaleFieldTrigger(
-                    onTap: _openOverlay,
-                    borderless: widget.borderless,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: AppEllipsisText(
-                            display.isEmpty ? ' ' : display,
-                            style: saleFieldTextStyle.copyWith(
-                              color: display.isEmpty
-                                  ? Colors.transparent
-                                  : AppColors.textPrimary,
-                            ),
-                          ),
+            : SaleFieldTrigger(
+                onTap: _openOverlay,
+                borderless: widget.borderless,
+                height: closedHeight,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AppEllipsisText(
+                        display.isEmpty ? ' ' : display,
+                        style: saleFieldTextStyle.copyWith(
+                          color: display.isEmpty
+                              ? Colors.transparent
+                              : AppColors.textPrimary,
                         ),
-                        const Icon(
-                          Icons.keyboard_arrow_down,
-                          size: 18,
-                          color: AppColors.textSecondary,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    const Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
                 ),
               ),
       ),

@@ -1,3 +1,5 @@
+import 'package:billing_baba/features/inventory/utils/gst_tax_rate_catalog.dart';
+import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
@@ -11,7 +13,12 @@ class PosCartState {
     this.warehouseLabel = 'Main Store',
     this.priceListLabel = 'Retail Price',
     this.billDiscountPercent = 0,
+    this.billDiscountFixedAmount = 0,
+    this.taxOption = PosCartState.defaultTaxOption,
   });
+
+  /// Vyapar-style bill tax label ([GstTaxRateCatalog]).
+  static const defaultTaxOption = 'GST @ 18%';
 
   final List<CartItem> items;
   final String? customerName;
@@ -21,6 +28,18 @@ class PosCartState {
   final String priceListLabel;
   final double billDiscountPercent;
 
+  /// Flat bill discount (₹); used when [billDiscountPercent] is 0.
+  final double billDiscountFixedAmount;
+
+  final String taxOption;
+
+  bool get usesBillDiscountFixed => billDiscountFixedAmount > 0;
+
+  double get billGstPercent =>
+      ItemTaxRate.invoiceLinePercent(ItemTaxRate.parsePercent(taxOption));
+
+  bool get usesIgst => taxOption.trim().toUpperCase().startsWith('IGST');
+
   double get subtotal => items.fold(0, (sum, item) => sum + item.grossTotal);
 
   double get totalDiscount =>
@@ -28,15 +47,29 @@ class PosCartState {
 
   double get taxableAmount => subtotal - totalDiscount;
 
-  double get billDiscountAmount => taxableAmount * billDiscountPercent / 100;
+  double get billDiscountAmount {
+    if (usesBillDiscountFixed) {
+      if (taxableAmount <= 0) return 0;
+      return billDiscountFixedAmount.clamp(0, taxableAmount).toDouble();
+    }
+    return taxableAmount * billDiscountPercent / 100;
+  }
 
   double get taxableAfterBillDiscount => taxableAmount - billDiscountAmount;
 
-  double get cgst => taxableAfterBillDiscount * 0.09;
+  double get igst => usesIgst
+      ? taxableAfterBillDiscount * billGstPercent / 100
+      : 0;
 
-  double get sgst => taxableAfterBillDiscount * 0.09;
+  double get cgst => usesIgst
+      ? 0
+      : taxableAfterBillDiscount * billGstPercent / 200;
 
-  double get totalTax => cgst + sgst;
+  double get sgst => usesIgst
+      ? 0
+      : taxableAfterBillDiscount * billGstPercent / 200;
+
+  double get totalTax => usesIgst ? igst : cgst + sgst;
 
   double get roundOff {
     final beforeRound = taxableAfterBillDiscount + totalTax;
@@ -64,6 +97,8 @@ class PosCartState {
     String? warehouseLabel,
     String? priceListLabel,
     double? billDiscountPercent,
+    double? billDiscountFixedAmount,
+    String? taxOption,
   }) {
     return PosCartState(
       items: items ?? this.items,
@@ -75,7 +110,15 @@ class PosCartState {
       warehouseLabel: warehouseLabel ?? this.warehouseLabel,
       priceListLabel: priceListLabel ?? this.priceListLabel,
       billDiscountPercent: billDiscountPercent ?? this.billDiscountPercent,
+      billDiscountFixedAmount:
+          billDiscountFixedAmount ?? this.billDiscountFixedAmount,
+      taxOption: taxOption ?? this.taxOption,
     );
+  }
+
+  /// Ensures [taxOption] matches a catalog entry when possible.
+  String get normalizedTaxOption {
+    return GstTaxRateCatalog.findByValue(taxOption)?.value ?? taxOption;
   }
 }
 

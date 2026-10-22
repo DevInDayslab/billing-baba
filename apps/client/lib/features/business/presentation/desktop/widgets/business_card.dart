@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/business/application/company_list_backup_provider.dart';
 import 'package:billing_baba/features/business/models/business_model.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card_menu.dart';
@@ -92,6 +93,7 @@ class BusinessCard extends StatefulWidget {
     this.onAccept,
     this.onReject,
     this.onMenuAction,
+    this.backupUi,
     super.key,
   });
 
@@ -100,6 +102,7 @@ class BusinessCard extends StatefulWidget {
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
   final ValueChanged<CompanyCardMenuAction>? onMenuAction;
+  final CompanyBackupUiState? backupUi;
 
   @override
   State<BusinessCard> createState() => _BusinessCardState();
@@ -123,6 +126,7 @@ class _BusinessCardState extends State<BusinessCard> {
     final entry = widget.entry;
     final dateFormat = DateFormat("dd/MM/yyyy 'at' hh:mm a");
     final syncOn = entry.syncStatus == SyncStatus.on;
+    final backupUi = widget.backupUi ?? const CompanyBackupUiState.idle();
     final isSharedTab = entry.isSharedTab;
     final isInvitePending = entry.relationship.isPending;
     final isExpired = entry.relationship.isExpired;
@@ -257,7 +261,7 @@ class _BusinessCardState extends State<BusinessCard> {
                               alpha: 0.08,
                             ),
                           ),
-                        _SyncStatusChip(syncOn: syncOn),
+                        _SyncStatusChip(syncOn: syncOn, backupUi: backupUi),
                       ],
                     ),
                   ] else ...[
@@ -272,7 +276,7 @@ class _BusinessCardState extends State<BusinessCard> {
                       ),
                     ],
                     const SizedBox(height: AppSpacing.sm),
-                    _SyncStatusChip(syncOn: syncOn),
+                    _SyncStatusChip(syncOn: syncOn, backupUi: backupUi),
                   ],
                 ],
               ),
@@ -343,40 +347,105 @@ class _MetaChip extends StatelessWidget {
 }
 
 class _SyncStatusChip extends StatelessWidget {
-  const _SyncStatusChip({required this.syncOn});
+  const _SyncStatusChip({
+    required this.syncOn,
+    required this.backupUi,
+  });
 
   final bool syncOn;
+  final CompanyBackupUiState backupUi;
 
   static const _syncOnColor = Color(0xFF2E7D32);
+  static const _syncingColor = Color(0xFF1565C0);
+  static final _timeFormat = DateFormat('h:mm a');
 
   @override
   Widget build(BuildContext context) {
+    final phase = backupUi.phase;
+
+    if (phase == CompanyBackupPhase.syncing) {
+      return _chip(
+        label: 'Backing up...',
+        color: _syncingColor,
+        background: _syncingColor.withValues(alpha: 0.08),
+        leading: SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: _syncingColor,
+          ),
+        ),
+      );
+    }
+
+    if (phase == CompanyBackupPhase.failed) {
+      return _chip(
+        label: 'Backup failed',
+        color: AppColors.error,
+        background: AppColors.error.withValues(alpha: 0.08),
+        leading: const Icon(
+          Icons.cloud_off_outlined,
+          size: 14,
+          color: AppColors.error,
+        ),
+      );
+    }
+
+    if (phase == CompanyBackupPhase.succeeded && backupUi.completedAt != null) {
+      final at = _timeFormat.format(backupUi.completedAt!);
+      return _chip(
+        label: 'Backed up · $at',
+        color: _syncOnColor,
+        background: _syncOnColor.withValues(alpha: 0.08),
+        leading: const Icon(
+          Icons.cloud_done_outlined,
+          size: 14,
+          color: _syncOnColor,
+        ),
+      );
+    }
+
+    return _chip(
+      label: syncOn ? 'Sync On' : 'Sync Off',
+      color: syncOn ? _syncOnColor : AppColors.textSecondary,
+      background: syncOn
+          ? _syncOnColor.withValues(alpha: 0.08)
+          : Colors.grey.shade100,
+      leading: Icon(
+        syncOn ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
+        size: 14,
+        color: syncOn ? _syncOnColor : AppColors.textSecondary,
+      ),
+    );
+  }
+
+  Widget _chip({
+    required String label,
+    required Color color,
+    required Color background,
+    required Widget leading,
+  }) {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: syncOn
-            ? _syncOnColor.withValues(alpha: 0.08)
-            : Colors.grey.shade100,
+        color: background,
         borderRadius: AppRadius.smBorder,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            syncOn ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
-            size: 14,
-            color: syncOn ? _syncOnColor : AppColors.textSecondary,
-          ),
+          leading,
           const SizedBox(width: 4),
           Text(
-            syncOn ? 'Sync On' : 'Sync Off',
+            label,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: syncOn ? _syncOnColor : AppColors.textSecondary,
+              color: color,
               letterSpacing: 0.2,
             ),
           ),

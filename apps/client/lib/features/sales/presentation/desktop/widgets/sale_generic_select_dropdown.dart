@@ -130,6 +130,7 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
                 borderless: widget.borderless,
                 height: height,
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: AppEllipsisText(

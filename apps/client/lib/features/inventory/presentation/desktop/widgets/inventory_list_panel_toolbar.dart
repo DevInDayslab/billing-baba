@@ -1,23 +1,17 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/inventory/application/inventory_list_image_warmup.dart';
-import 'package:billing_baba/features/inventory/models/item_model.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_highlighted_text.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_item_list_thumbnail.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_toolbar_add_item_button.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _toolbarControlHeight = 36.0;
-const _maxSearchSuggestions = 8;
 
 /// Products/Services left panel — search (expandable), add, overflow menu.
-class InventoryListPanelToolbar extends ConsumerStatefulWidget {
+class InventoryListPanelToolbar extends StatefulWidget {
   const InventoryListPanelToolbar({
     required this.searchHint,
     required this.addButtonLabel,
@@ -34,8 +28,6 @@ class InventoryListPanelToolbar extends ConsumerStatefulWidget {
     this.textStyle,
     this.toolbarMenuItems = const [],
     this.searchResetToken = 0,
-    this.searchMatches = const [],
-    this.onSearchMatchSelected,
     super.key,
   });
 
@@ -54,19 +46,15 @@ class InventoryListPanelToolbar extends ConsumerStatefulWidget {
   final TextStyle? textStyle;
   final List<SalesActionMenuItem> toolbarMenuItems;
   final int searchResetToken;
-  final List<InventoryItem> searchMatches;
-  final ValueChanged<InventoryItem>? onSearchMatchSelected;
 
   @override
-  ConsumerState<InventoryListPanelToolbar> createState() =>
+  State<InventoryListPanelToolbar> createState() =>
       _InventoryListPanelToolbarState();
 }
 
-class _InventoryListPanelToolbarState extends ConsumerState<InventoryListPanelToolbar> {
+class _InventoryListPanelToolbarState extends State<InventoryListPanelToolbar> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
-  final LayerLink _searchLayerLink = LayerLink();
-  OverlayEntry? _suggestionsOverlay;
   Timer? _debounce;
   /// Inline search field visible (not collapsed to icon-only).
   late bool _searchFieldExpanded;
@@ -85,29 +73,30 @@ class _InventoryListPanelToolbarState extends ConsumerState<InventoryListPanelTo
   void didUpdateWidget(InventoryListPanelToolbar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.searchResetToken != oldWidget.searchResetToken) {
-      _resetSearchField();
+      _schedulePostFrame(_resetSearchField);
       return;
     }
     if (widget.initialSearchQuery != oldWidget.initialSearchQuery &&
         widget.initialSearchQuery != _controller.text) {
       _controller.text = widget.initialSearchQuery;
-      _syncSearchFieldExpanded();
+      _schedulePostFrame(_syncSearchFieldExpanded);
     }
-    if (widget.searchMatches != oldWidget.searchMatches) {
-      _suggestionsOverlay?.markNeedsBuild();
-    }
+  }
+
+  void _schedulePostFrame(VoidCallback callback) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) callback();
+    });
   }
 
   void _resetSearchField() {
     _controller.text = widget.initialSearchQuery;
     _focusNode.unfocus();
-    _removeSuggestionsOverlay();
     _syncSearchFieldExpanded();
   }
 
   @override
   void dispose() {
-    _removeSuggestionsOverlay();
     _debounce?.cancel();
     _focusNode
       ..removeListener(_onFocusChange)
@@ -143,57 +132,9 @@ class _InventoryListPanelToolbarState extends ConsumerState<InventoryListPanelTo
       if (!_searchFieldExpanded) {
         setState(() => _searchFieldExpanded = true);
       }
-      _syncSuggestionsOverlay();
-    } else {
-      _removeSuggestionsOverlay();
-      if (!_hasActiveQuery && _searchFieldExpanded) {
-        setState(() => _searchFieldExpanded = false);
-      }
+    } else if (!_hasActiveQuery && _searchFieldExpanded) {
+      setState(() => _searchFieldExpanded = false);
     }
-  }
-
-  List<InventoryItem> _visibleSuggestions() {
-    if (_controller.text.trim().isEmpty) return const [];
-    return widget.searchMatches.take(_maxSearchSuggestions).toList();
-  }
-
-  bool _shouldShowSuggestions() =>
-      _focusNode.hasFocus && _visibleSuggestions().isNotEmpty;
-
-  void _removeSuggestionsOverlay() {
-    _suggestionsOverlay?.remove();
-    _suggestionsOverlay = null;
-  }
-
-  void _syncSuggestionsOverlay() {
-    if (!_shouldShowSuggestions()) {
-      _removeSuggestionsOverlay();
-      return;
-    }
-
-    for (final item in _visibleSuggestions()) {
-      ref.read(inventoryListImageWarmupProvider).warmItem(item);
-    }
-
-    if (_suggestionsOverlay != null) {
-      _suggestionsOverlay!.markNeedsBuild();
-      return;
-    }
-
-    _suggestionsOverlay = OverlayEntry(
-      builder: (context) => _SearchSuggestionsOverlay(
-        layerLink: _searchLayerLink,
-        query: _controller.text,
-        suggestions: _visibleSuggestions(),
-        onSelected: (item) {
-          widget.onSearchMatchSelected?.call(item);
-          _removeSuggestionsOverlay();
-          _collapseSearch();
-        },
-        onDismiss: _removeSuggestionsOverlay,
-      ),
-    );
-    Overlay.of(context, rootOverlay: true).insert(_suggestionsOverlay!);
   }
 
   void _collapseSearch() {
@@ -219,7 +160,6 @@ class _InventoryListPanelToolbarState extends ConsumerState<InventoryListPanelTo
 
   void _handleChanged(String value) {
     widget.onSearchChanged(value);
-    _syncSuggestionsOverlay();
     _debounce?.cancel();
     if (widget.debounceDuration == Duration.zero) {
       widget.onSearchDebounced(value);
@@ -279,39 +219,35 @@ class _InventoryListPanelToolbarState extends ConsumerState<InventoryListPanelTo
   }
 
   Widget _buildSearchField() {
-    return CompositedTransformTarget(
-      link: _searchLayerLink,
-      child: SizedBox(
-        height: _toolbarControlHeight,
-        child: Focus(
-          onKeyEvent: _handleKey,
-          child: TextField(
-            controller: _controller,
-            focusNode: _focusNode,
-            onChanged: _handleChanged,
-            onTap: () {
-              if (!_searchFieldExpanded) {
-                setState(() => _searchFieldExpanded = true);
-              }
-              _syncSuggestionsOverlay();
-            },
-            showCursor: true,
-            cursorColor: AppColors.textPrimary,
-            cursorWidth: 2,
-            cursorHeight: 18,
-            style: widget.textStyle ?? saleFieldTextStyle.copyWith(fontSize: 12),
-            decoration:
-                buildSaleFieldDecoration(
-                  hint: widget.searchHint,
-                  suffixIcon: _buildSuffixIcon(),
-                ).copyWith(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  isDense: true,
+    return SizedBox(
+      height: _toolbarControlHeight,
+      child: Focus(
+        onKeyEvent: _handleKey,
+        child: TextField(
+          controller: _controller,
+          focusNode: _focusNode,
+          onChanged: _handleChanged,
+          onTap: () {
+            if (!_searchFieldExpanded) {
+              setState(() => _searchFieldExpanded = true);
+            }
+          },
+          showCursor: true,
+          cursorColor: AppColors.textPrimary,
+          cursorWidth: 2,
+          cursorHeight: 18,
+          style: widget.textStyle ?? saleFieldTextStyle.copyWith(fontSize: 12),
+          decoration:
+              buildSaleFieldDecoration(
+                hint: widget.searchHint,
+                suffixIcon: _buildSuffixIcon(),
+              ).copyWith(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
                 ),
-          ),
+                isDense: true,
+              ),
         ),
       ),
     );
@@ -413,84 +349,6 @@ class _InventoryListPanelToolbarState extends ConsumerState<InventoryListPanelTo
               : _buildCollapsedToolbar(fullWidth),
         );
       },
-    );
-  }
-}
-
-class _SearchSuggestionsOverlay extends StatelessWidget {
-  const _SearchSuggestionsOverlay({
-    required this.layerLink,
-    required this.query,
-    required this.suggestions,
-    required this.onSelected,
-    required this.onDismiss,
-  });
-
-  final LayerLink layerLink;
-  final String query;
-  final List<InventoryItem> suggestions;
-  final ValueChanged<InventoryItem> onSelected;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: onDismiss,
-          ),
-        ),
-        CompositedTransformFollower(
-          link: layerLink,
-          showWhenUnlinked: false,
-          targetAnchor: Alignment.bottomLeft,
-          followerAnchor: Alignment.topLeft,
-          offset: const Offset(0, 4),
-          child: Material(
-            elevation: 4,
-            shadowColor: Colors.black26,
-            borderRadius: AppRadius.mdBorder,
-            clipBehavior: Clip.antiAlias,
-            color: AppColors.surface,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                itemCount: suggestions.length,
-                itemBuilder: (context, index) {
-                  final item = suggestions[index];
-                  return InkWell(
-                    onTap: () => onSelected(item),
-                    hoverColor: const Color(0xFFF5F5F5),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
-                      ),
-                      child: Row(
-                        children: [
-                          InventoryItemListThumbnail(item: item),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: InventoryHighlightedText(
-                              text: item.name,
-                              query: query,
-                              style: InventoryStyles.listPanelCompactCellStyle,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

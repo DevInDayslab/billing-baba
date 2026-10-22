@@ -64,8 +64,12 @@ abstract final class _SidebarTokens {
   static const plans = Color(0xFFF472B6);
   static const saleScreen = Color(0xFF60A5FA);
 
+  /// Solid fill behind [activeGradient] so selection never falls back to theme
+  /// surface (white) when ink/focus overlays differ by platform.
+  static const activeBackground = Color(0xFF6338E0);
+
   static const activeGradient = LinearGradient(
-    colors: [Color(0xFF6338E0), Color(0xFF5B4FCF)],
+    colors: [activeBackground, Color(0xFF5B4FCF)],
   );
 
   static const activeGlow = [
@@ -1108,6 +1112,8 @@ class _SidebarTileSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final borderRadius = AppRadius.mdBorder;
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: _sidebarTileMarginH,
@@ -1115,31 +1121,52 @@ class _SidebarTileSurface extends StatelessWidget {
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: AppRadius.mdBorder,
+          borderRadius: borderRadius,
           boxShadow: isActive ? _SidebarTokens.activeGlow : null,
         ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: AppRadius.mdBorder,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: AppRadius.mdBorder,
-            hoverColor: isActive ? Colors.transparent : _SidebarTokens.hover,
-            splashColor: isActive
-                ? Colors.white.withValues(alpha: 0.08)
-                : _SidebarTokens.hover,
-            highlightColor: Colors.transparent,
-            child: Ink(
-              decoration: BoxDecoration(
-                gradient: isActive ? _SidebarTokens.activeGradient : null,
-                borderRadius: AppRadius.mdBorder,
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: horizontalPadding ?? _sidebarNavPaddingH,
-                  vertical: verticalPadding ?? AppSpacing.sm + 2,
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: Material(
+            color: isActive
+                ? _SidebarTokens.activeBackground
+                : Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: borderRadius,
+              hoverColor: isActive ? Colors.transparent : _SidebarTokens.hover,
+              splashColor: isActive
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : _SidebarTokens.hover,
+              highlightColor: Colors.transparent,
+              focusColor: Colors.transparent,
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.focused)) {
+                  return Colors.transparent;
+                }
+                if (isActive) {
+                  if (states.contains(WidgetState.pressed)) {
+                    return Colors.white.withValues(alpha: 0.08);
+                  }
+                  return Colors.transparent;
+                }
+                if (states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.pressed)) {
+                  return _SidebarTokens.hover;
+                }
+                return Colors.transparent;
+              }),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: isActive ? _SidebarTokens.activeGradient : null,
+                  color: isActive ? _SidebarTokens.activeBackground : null,
                 ),
-                child: child,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: horizontalPadding ?? _sidebarNavPaddingH,
+                    vertical: verticalPadding ?? AppSpacing.sm + 2,
+                  ),
+                  child: child,
+                ),
               ),
             ),
           ),

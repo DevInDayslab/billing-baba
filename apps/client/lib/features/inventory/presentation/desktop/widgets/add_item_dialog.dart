@@ -30,7 +30,7 @@ import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_image_link_button.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_product_images_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternatives_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/general_information_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/manufacturing_section.dart';
@@ -62,6 +62,7 @@ import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate_preference.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/utils/item_unit_qty_conversion.dart';
+import 'package:billing_baba/features/inventory/utils/rack_location_capacity.dart';
 import 'package:billing_baba/features/inventory/utils/min_wholesale_qty_units.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
@@ -157,6 +158,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   final _atPriceController = TextEditingController();
   final _minStockController = TextEditingController();
   final _locationController = TextEditingController();
+  final _rackCapacityController = TextEditingController();
   final _rackEmployeeController = TextEditingController();
   final _onlineStorePriceController = TextEditingController();
   final _onlineStoreDescriptionController = TextEditingController();
@@ -177,6 +179,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   Uint8List? _pendingRackPhoto;
   Uint8List? _pendingRackPhotoRaw;
   String _initialRackLocation = '';
+  int _initialRackCapacity = 0;
   String? _rackEmployeeError;
   double _initialOpeningQty = 0;
 
@@ -386,7 +389,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     }
     if (item.salePrice != null) {
       notifier.updateSalePrice(item.salePrice!);
-      _salePriceController.text = formatIndianItemPriceInput(item.salePrice!);
+      _salePriceController.text = formatIndianItemPriceField(item.salePrice!);
       notifier.syncMrpSaleDiscountFromPrices();
       _syncMrpSaleDiscountController();
     }
@@ -433,7 +436,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         final purchasePrice = double.tryParse(detailDto.purchasePrice);
         if (purchasePrice != null) {
           notifier.updateAtPrice(purchasePrice);
-          _atPriceController.text = formatIndianItemPriceInput(purchasePrice);
+          _atPriceController.text = formatIndianItemPriceField(purchasePrice);
         }
       }
       if (detailDto.mrp != null && detailDto.mrp!.isNotEmpty) {
@@ -640,6 +643,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _atPriceController.dispose();
     _minStockController.dispose();
     _locationController.dispose();
+    _rackCapacityController.dispose();
     _rackEmployeeController.dispose();
     _onlineStorePriceController.dispose();
     _onlineStoreDescriptionController.dispose();
@@ -664,9 +668,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
+  void _syncItemNameFromController() {
+    ref
+        .read(addItemFormProvider.notifier)
+        .setItemNameFromController(_itemNameController.text);
+  }
+
   Future<void> _save({required bool saveAndNew}) async {
     if (_isSaving) return;
     final notifier = ref.read(addItemFormProvider.notifier);
+    _syncItemNameFromController();
     if (!notifier.validate()) {
       _revealFieldErrors();
       return;
@@ -820,6 +831,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     showTransactionErrorToast(context, message: message);
   }
 
+  void _applyRackCapacityFromShelf(
+    AddItemForm notifier,
+    String? shelf,
+  ) {
+    final capacity = RackLocationCapacity.fromShelf(shelf) ?? 0;
+    notifier.updateRackCapacity(capacity);
+    _rackCapacityController.text = capacity > 0 ? capacity.toString() : '';
+    _initialRackCapacity = capacity;
+  }
+
   void _applyRackShellFromDetailLocation(
     ItemLocationSummaryDto location,
     AddItemForm notifier,
@@ -830,6 +851,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       _locationController.text = rack;
       _initialRackLocation = rack;
     }
+    _applyRackCapacityFromShelf(notifier, location.shelf);
     final locationId = location.id.trim();
     if (locationId.isNotEmpty) {
       setState(() => _rackLocationId = locationId);
@@ -850,12 +872,14 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   void _applyRackLocationFromApi(ItemLocationModel firstLocation) {
+    final notifier = ref.read(addItemFormProvider.notifier);
     final rackFromApi = firstLocation.rack?.trim();
     if (rackFromApi != null && rackFromApi.isNotEmpty) {
-      ref.read(addItemFormProvider.notifier).updateLocation(rackFromApi);
+      notifier.updateLocation(rackFromApi);
       _locationController.text = rackFromApi;
       _initialRackLocation = rackFromApi;
     }
+    _applyRackCapacityFromShelf(notifier, firstLocation.shelf);
     setState(() {
       _rackLocationId = firstLocation.id;
       _rackPhotoUrl = firstLocation.photoUrl;
@@ -884,13 +908,17 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     final rack = form.location.trim();
     final employee = _rackEmployeeController.text.trim();
     final rackChanged = rack != _initialRackLocation;
-    final hasWork = rackShelfHasPendingWork(
+    final capacityChanged = form.rackCapacity != _initialRackCapacity;
+    final capacityShelf = RackLocationCapacity.toShelf(form.rackCapacity);
+    final hasWork =
+        rackShelfHasPendingWork(
       rack: rack,
       initialRack: _initialRackLocation,
       employee: employee,
       pendingPhoto: _pendingRackPhoto,
       locationId: _rackLocationId,
-    );
+        ) ||
+        capacityChanged;
 
     if (!hasWork) return;
 
@@ -921,19 +949,21 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             .firstOrNull;
         if (existing != null) {
           locationId = existing.id;
-        } else if (rack.isNotEmpty) {
+        } else if (rack.isNotEmpty || capacityShelf != null) {
           final created = await service.createItemLocation(
             itemId: itemId,
             godownId: defaultGodown,
-            rack: rack,
+            rack: rack.isEmpty ? null : rack,
+            shelf: capacityShelf,
             employeeLabel: employee.isEmpty ? null : employee,
           );
           locationId = created.id;
         }
-      } else if (rackChanged) {
+      } else if (rackChanged || capacityChanged) {
         await service.updateItemLocation(
           locationId,
           rack: rack.isEmpty ? '' : rack,
+          shelf: capacityShelf,
         );
       }
 
@@ -976,6 +1006,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       setState(() {
         _rackLocationId = locationId;
         _initialRackLocation = rack;
+        _initialRackCapacity = form.rackCapacity;
       });
       await _refreshRackHistory(locationId);
     } on Object catch (error) {
@@ -1171,6 +1202,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _atPriceController.clear();
     _minStockController.clear();
     _locationController.clear();
+    _rackCapacityController.clear();
     _rackEmployeeController.clear();
     _pendingRackPhoto = null;
     _pendingRackPhotoRaw = null;
@@ -1181,6 +1213,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _rackPhotoTakenAt = null;
     _rackHistory = const [];
     _initialRackLocation = '';
+    _initialRackCapacity = 0;
     _onlineStorePriceController.clear();
     _onlineStoreDescriptionController.clear();
     _primaryImageUrlController.clear();
@@ -1440,7 +1473,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
               descriptionController: _descriptionController,
               itemNameError: form.itemNameError,
               baseUnitError: form.baseUnitError,
-              onItemNameChanged: notifier.updateItemName,
+              onItemNameChanged: (_) => notifier.noteItemNameEdited(),
               onShortNameChanged: notifier.updateShortName,
               onSearchKeywordsChanged: notifier.updateSearchKeywords,
               onHsnChanged: notifier.updateHsn,
@@ -1462,17 +1495,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
               onBrandSelected: notifier.setBrand,
               unitLabel: _displayUnitLabel(),
               onSelectUnit: _openUnitPicker,
-              alternativesInlineAddButton: AddItemImageLinkButton(
-                itemType: form.itemType,
-                onPressed: () => unawaited(_addItemPhoto()),
-              ),
-              alternativesListSection: null,
-              itemId: widget.editItem?.id,
-              seedPrimaryImageUrl: widget.editItem?.primaryImageUrl,
-              pendingItemPhotos: _pendingItemPhotos,
-              onPendingPhotoTap: (index) => unawaited(_openPendingPhoto(index)),
               showCategory: itemSettings.itemCategory,
-              showDescription: itemSettings.descriptionEnabled,
+              showDescription:
+                  form.itemType == ItemType.service &&
+                  itemSettings.descriptionEnabled,
               showHsnSacCode: itemSettings.hsnSacCode,
               descriptionFieldLabel: itemSettings.resolvedDescriptionFieldLabel,
             ),
@@ -1492,7 +1518,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                 },
               ),
             ],
-            const SizedBox(height: FormSpacing.section),
+            const SizedBox(height: 18),
             _buildTabBar(form),
             const Divider(height: 1, color: _cardBorder),
             const SizedBox(height: FormSpacing.section),
@@ -1549,7 +1575,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           hsnController: _hsnController,
           itemNameError: form.itemNameError,
           baseUnitError: form.baseUnitError,
-          onItemNameChanged: notifier.updateItemName,
+          onItemNameChanged: (_) => notifier.noteItemNameEdited(),
           onItemCodeChanged: notifier.updateItemCode,
           onDescriptionChanged: notifier.updateDescription,
           onHsnChanged: notifier.updateHsn,
@@ -1604,7 +1630,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   void _syncSalePriceController() {
     final sale = ref.read(addItemFormProvider).salePrice;
-    _salePriceController.text = formatIndianItemPriceInput(sale);
+    _salePriceController.text = formatIndianItemPriceField(sale);
   }
 
   void _syncMrpSaleDiscountController() {
@@ -1998,13 +2024,19 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required int quantityDecimalPlaces,
   }) {
     final form = ref.read(addItemFormProvider);
-    _openingQtyController.text = _displayStockQtyText(
+    final plain = _displayStockQtyText(
       baseQty: baseQty,
       displayUnitId: form.openingQtyUnitId,
       form: form,
       units: units,
       quantityDecimalPlaces: quantityDecimalPlaces,
     );
+    if (plain.isEmpty) {
+      _openingQtyController.text = '';
+      return;
+    }
+    _openingQtyController.text =
+        IndianDecimalInputFormatter.formatCleanedDecimal(plain);
   }
 
   void _syncMinStockController(
@@ -2061,9 +2093,13 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required ItemSettings itemSettings,
     required String? categoryName,
   }) async {
+    _syncItemNameFromController();
+    final syncedForm = ref.read(addItemFormProvider);
     final result = await showAddOpeningStockBatchesDialog(
       context,
-      itemName: form.itemName.trim().isEmpty ? 'Item' : form.itemName.trim(),
+      itemName: syncedForm.itemName.trim().isEmpty
+          ? 'Item'
+          : syncedForm.itemName.trim(),
       categoryLabel: categoryName ?? '',
       vyapar: itemSettings.vyapar,
       initialRows: form.openingStockBatches,
@@ -2103,6 +2139,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       openingPriceController: _atPriceController,
       minStockController: _minStockController,
       locationController: _locationController,
+      rackCapacityController: _rackCapacityController,
+      onRackCapacityChanged: notifier.updateRackCapacity,
       employeeController: _rackEmployeeController,
       asOfDate: form.asOfDate,
       onOpeningQtyChanged: notifier.updateOpeningQty,
@@ -2179,6 +2217,14 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return ProductDescriptionSection(
       descriptionController: _onlineStoreDescriptionController,
       onDescriptionChanged: notifier.updateOnlineStoreDescription,
+      imagesSection: AddItemProductImagesSection(
+        itemType: form.itemType,
+        itemId: widget.editItem?.id,
+        seedPrimaryImageUrl: widget.editItem?.primaryImageUrl,
+        pendingPhotos: _pendingItemPhotos,
+        onAddPhotos: () => unawaited(_addItemPhoto()),
+        onPendingPhotoTap: (index) => unawaited(_openPendingPhoto(index)),
+      ),
     );
   }
 

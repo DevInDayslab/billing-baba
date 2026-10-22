@@ -37,6 +37,7 @@ List<CompanyListEntry> mergeDirectoryProfileFields(
     final sameAddress = business.address == entry.address;
     final sameDeletion =
         business.scheduledDeletionAt == entry.scheduledDeletionAt;
+    final sameSync = business.syncStatus == entry.syncStatus;
     if (sameName &&
         sameLogo &&
         sameGstin &&
@@ -44,7 +45,8 @@ List<CompanyListEntry> mergeDirectoryProfileFields(
         samePhone &&
         sameEmail &&
         sameAddress &&
-        sameDeletion) {
+        sameDeletion &&
+        sameSync) {
       return entry;
     }
 
@@ -59,7 +61,7 @@ List<CompanyListEntry> mergeDirectoryProfileFields(
       invitationStatus: entry.invitationStatus,
       inviteCode: entry.inviteCode,
       memberId: entry.memberId,
-      syncStatus: entry.syncStatus,
+      syncStatus: business.syncStatus,
       source: entry.source,
       lastSaleAt: entry.lastSaleAt,
       isCurrent: entry.isCurrent,

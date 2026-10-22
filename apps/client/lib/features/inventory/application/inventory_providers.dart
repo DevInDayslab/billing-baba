@@ -42,7 +42,7 @@ final productsProvider = Provider<List<InventoryItem>>((ref) {
       .watch(inventoryItemListProvider)
       .where((item) => item.type == ItemType.product);
 
-  return searchInventoryItems(engine, products, query: query)
+  return filterInventoryItemsForSearch(engine, products, query: query)
       .where(
         (item) => InventoryItemFilterService.matches(item, filters: filters),
       )
@@ -58,7 +58,7 @@ final servicesProvider = Provider<List<InventoryItem>>((ref) {
       .watch(inventoryItemListProvider)
       .where((item) => item.type == ItemType.service);
 
-  return searchInventoryItems(engine, services, query: query)
+  return filterInventoryItemsForSearch(engine, services, query: query)
       .where(
         (item) => InventoryItemFilterService.matches(item, filters: filters),
       )

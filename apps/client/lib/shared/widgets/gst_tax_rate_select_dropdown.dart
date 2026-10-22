@@ -22,6 +22,7 @@ class GstTaxRateSelectDropdown extends ConsumerStatefulWidget {
     this.borderless = false,
     this.triggerHeight,
     this.maxMenuHeight = 300,
+    this.onMenuVisibilityChanged,
     super.key,
   });
 
@@ -30,6 +31,7 @@ class GstTaxRateSelectDropdown extends ConsumerStatefulWidget {
   final bool borderless;
   final double? triggerHeight;
   final double maxMenuHeight;
+  final ValueChanged<bool>? onMenuVisibilityChanged;
 
   @override
   ConsumerState<GstTaxRateSelectDropdown> createState() =>
@@ -112,6 +114,7 @@ class _GstTaxRateSelectDropdownState
   }
 
   void _removeOverlay() {
+    final wasOpen = _isOpen;
     _overlayEntry?.remove();
     _overlayEntry = null;
     _searchController.clear();
@@ -119,6 +122,12 @@ class _GstTaxRateSelectDropdownState
     if (_isOpen) {
       _isOpen = false;
       _scheduleRebuild();
+    }
+    if (wasOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onMenuVisibilityChanged?.call(false);
+      });
     }
   }
 
@@ -209,6 +218,10 @@ class _GstTaxRateSelectDropdownState
     );
 
     Overlay.of(context, rootOverlay: true).insert(_overlayEntry!);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.onMenuVisibilityChanged?.call(true);
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _isOpen) {

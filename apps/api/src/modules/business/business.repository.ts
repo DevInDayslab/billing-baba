@@ -723,6 +723,8 @@ export class BusinessRepository {
           gstin,
           stateCode,
           address: input.address?.trim() || null,
+          pincode: input.pincode?.trim() || null,
+          upiId: input.upi_id?.trim() || null,
           phone: input.phone?.trim() || null,
           email: input.email?.trim() || null,
           businessType: input.business_type?.trim() || null,

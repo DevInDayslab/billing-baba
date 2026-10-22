@@ -1,5 +1,32 @@
 import { z } from 'zod';
 
+const optionalPincode = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => (value === '' ? undefined : value))
+  .pipe(
+    z.union([
+      z.undefined(),
+      z.string().regex(/^\d{6}$/, 'Pincode must be exactly 6 digits'),
+    ]),
+  );
+
+const optionalUpiId = z
+  .string()
+  .trim()
+  .max(100)
+  .optional()
+  .transform((value) => (value === '' ? undefined : value))
+  .pipe(
+    z.union([
+      z.undefined(),
+      z
+        .string()
+        .regex(/^[\w.-]{2,60}@[\w.-]{2,40}$/, 'UPI ID must look like name@bank'),
+    ]),
+  );
+
 export const createBusinessBodySchema = z.object({
   name: z.string().trim().min(1, 'Business name is required').max(200),
   owner_name: z.string().trim().max(200).optional(),
@@ -18,6 +45,8 @@ export const createBusinessBodySchema = z.object({
   state_code: z.string().trim().max(4).optional(),
   currency: z.string().trim().max(10).optional(),
   address: z.string().trim().max(500).optional(),
+  pincode: optionalPincode,
+  upi_id: optionalUpiId,
   refresh_token: z.string().min(1).optional(),
 });
 
@@ -42,18 +71,6 @@ const optionalPhone = z
     z.union([
       z.undefined(),
       z.string().regex(/^\d{10}$/, 'Phone must be exactly 10 digits'),
-    ]),
-  );
-
-const optionalPincode = z
-  .string()
-  .trim()
-  .optional()
-  .transform((value) => (value === '' ? undefined : value))
-  .pipe(
-    z.union([
-      z.undefined(),
-      z.string().regex(/^\d{6}$/, 'Pincode must be exactly 6 digits'),
     ]),
   );
 
@@ -92,17 +109,7 @@ export const updateBusinessProfileBodySchema = z.object({
     .max(500)
     .optional()
     .transform((value) => (value === '' ? undefined : value)),
-  upi_id: z
-    .string()
-    .trim()
-    .max(100)
-    .optional()
-    .transform((value) => (value === '' ? undefined : value))
-    .refine(
-      (value) =>
-        value === undefined || /^[\w.-]{2,60}@[\w.-]{2,40}$/.test(value),
-      { message: 'UPI ID must look like name@bank' },
-    ),
+  upi_id: optionalUpiId,
 });
 
 export type UpdateBusinessProfileBody = z.infer<

@@ -39,6 +39,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'business_service.g.dart';
 
+typedef BusinessCreateProgressCallback =
+    void Function({required int progress, required String message});
+
 @Riverpod(keepAlive: true)
 Future<BusinessService> businessService(Ref ref) async {
   final api = await ref.watch(apiClientProvider.future);
@@ -176,11 +179,17 @@ class BusinessService {
         state: request.state,
         currency: request.currency,
         address: request.address,
+        pincode: request.pincode,
+        upiId: request.upiId,
         refreshToken: refreshToken,
       );
 
       final outcome = await _repository.createBusiness(enriched);
-      await _syncPendingCreates();
+      try {
+        await _syncPendingCreates();
+      } on Object {
+        // Primary create succeeded; stale pending rows can sync later.
+      }
       return outcome;
     } on DioException catch (e) {
       final validation = ApiErrorParser.parseValidation(e);
@@ -217,6 +226,8 @@ class BusinessService {
           state: item['state'] as String?,
           currency: item['currency'] as String?,
           address: item['address'] as String?,
+          pincode: item['pincode'] as String?,
+          upiId: item['upi_id'] as String?,
         ),
       );
     }
@@ -609,6 +620,10 @@ class BusinessService {
     );
   }
 
+  Future<void> upsertCreatedBusinessInCache(BusinessDetailDto dto) async {
+    await _cache.upsertBusinessEntry(_businessToJson(dto));
+  }
+
   Map<String, dynamic> _businessToJson(BusinessDetailDto dto) => {
     'id': dto.id,
     'name': dto.name,
@@ -781,8 +796,9 @@ class BusinessList extends _$BusinessList {
       );
       _ensureOpenRefMounted('after invalidate');
 
-      BusinessOpenDebugLog.step('openBusiness', 'warm providers');
-      await warmBusinessScopedProviders(ref, businessId: id);
+      BusinessOpenDebugLog.step('openBusiness', 'warm providers (critical)');
+      await warmBusinessScopedProvidersCritical(ref, businessId: id);
+      unawaited(warmBusinessScopedProvidersDeferred(ref, businessId: id));
       BusinessOpenDebugLog.step('openBusiness', 'complete');
     } finally {
       SyncPauseGate.instance.resume();
@@ -804,35 +820,114 @@ class BusinessList extends _$BusinessList {
     );
   }
 
-  Future<BusinessModel> createBusiness(CreateBusinessRequest request) async {
-    final service = await ref.read(businessServiceProvider.future);
-    final outcome = await service.createBusiness(request);
-
-    if (outcome.session != null) {
-      await ref
-          .read(authProvider.notifier)
-          .commitSessionAfterBusinessCreate(
-            outcome.session!,
-            businessId: outcome.business.id,
-          );
+  Future<BusinessModel> createBusiness(
+    CreateBusinessRequest request, {
+    BusinessCreateProgressCallback? onProgress,
+  }) async {
+    void report(int progress, String message) {
+      try {
+        onProgress?.call(progress: progress, message: message);
+      } on Object {
+        // Progress UI must never block business creation.
+      }
     }
 
-    await _activateBusiness(outcome.business.id);
-    _ensureOpenRefMounted('createBusiness after activate');
+    report(8, 'Creating your business…');
+    final service = await ref.read(businessServiceProvider.future);
+    final outcome = await service.createBusiness(request);
+    report(35, 'Securing your account…');
+    SyncPauseGate.instance.pause();
+    late final BusinessModel model;
+    try {
+      if (outcome.session != null) {
+        await ref
+            .read(authProvider.notifier)
+            .commitSessionAfterBusinessCreate(
+              outcome.session!,
+              businessId: outcome.business.id,
+            );
+      }
 
-    await ref.read(authProvider.notifier).refreshBusinesses();
-    await service.fetchBusinesses(forceRefresh: true);
-    invalidateAllBusinessScopedProviders(
-      ref,
-      includeBusinessService: false,
-    );
-    _ensureOpenRefMounted('createBusiness after invalidate');
+      report(48, 'Opening your business…');
+      await _activateBusiness(outcome.business.id);
+      _ensureOpenRefMounted('createBusiness after activate');
 
-    await warmBusinessScopedProviders(ref, businessId: outcome.business.id);
-    await refresh();
-    return service.businessModelFromDetail(
-      outcome.business,
-      selectedId: outcome.business.id,
+      model = service.businessModelFromDetail(
+        outcome.business,
+        selectedId: outcome.business.id,
+      );
+      await service.upsertCreatedBusinessInCache(outcome.business);
+
+      report(58, 'Preparing your workspace…');
+      invalidateAllBusinessScopedProviders(
+        ref,
+        includeBusinessService: false,
+      );
+      _ensureOpenRefMounted('createBusiness after invalidate');
+
+      report(68, 'Loading essentials…');
+      try {
+        await warmBusinessScopedProvidersCritical(
+          ref,
+          businessId: outcome.business.id,
+        );
+      } on Object catch (error) {
+        BusinessOpenDebugLog.step(
+          'createBusiness',
+          'warm-critical failed ($error)',
+        );
+      }
+      unawaited(
+        warmBusinessScopedProvidersDeferred(
+          ref,
+          businessId: outcome.business.id,
+        ),
+      );
+
+      state = AsyncData(_mergeCreatedBusiness(state.asData?.value ?? [], model));
+    } finally {
+      SyncPauseGate.instance.resume();
+    }
+
+    unawaited(_refreshBusinessListInBackground(service));
+    report(82, 'Almost ready…');
+    return model;
+  }
+
+  List<BusinessModel> _mergeCreatedBusiness(
+    List<BusinessModel> existing,
+    BusinessModel created,
+  ) {
+    final others = existing
+        .where((business) => business.id != created.id)
+        .map((business) => business.copyWith(isCurrent: false))
+        .toList();
+    return [...others, created.copyWith(isCurrent: true)];
+  }
+
+  Future<void> _refreshBusinessListInBackground(BusinessService service) async {
+    try {
+      final remote = await service.fetchBusinesses(forceRefresh: true);
+      if (ref.mounted) {
+        state = AsyncData(remote);
+      }
+    } on Object {
+      // Optimistic list is already shown.
+    }
+  }
+
+  void markCloudBackupSynced(String businessId) {
+    final businesses = state.asData?.value;
+    if (businesses == null) return;
+
+    state = AsyncData(
+      businesses
+          .map(
+            (business) => business.id == businessId
+                ? business.copyWith(syncStatus: SyncStatus.on)
+                : business,
+          )
+          .toList(),
     );
   }
 

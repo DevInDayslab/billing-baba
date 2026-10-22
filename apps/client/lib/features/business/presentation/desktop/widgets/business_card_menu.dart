@@ -90,10 +90,6 @@ class BusinessCardMenu extends StatelessWidget {
           child: _MenuRow(icon: Icons.backup_outlined, label: 'Backup'),
         ),
         const PopupMenuItem(
-          value: CompanyCardMenuAction.leave,
-          child: _MenuRow(icon: Icons.logout, label: 'Leave'),
-        ),
-        const PopupMenuItem(
           value: CompanyCardMenuAction.delete,
           child: _MenuRow(
             icon: Icons.delete_outline_rounded,
@@ -110,17 +106,8 @@ class BusinessCardMenu extends StatelessWidget {
             label: 'Manage Users',
           ),
         ),
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.leave,
-          child: _MenuRow(icon: Icons.logout, label: 'Leave'),
-        ),
       ],
-      CompanyRelationship.member => [
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.leave,
-          child: _MenuRow(icon: Icons.logout, label: 'Leave'),
-        ),
-      ],
+      CompanyRelationship.member => const [],
       CompanyRelationship.pendingInvite => [
         const PopupMenuItem(
           value: CompanyCardMenuAction.accept,
@@ -165,12 +152,8 @@ class BusinessCardMenu extends StatelessWidget {
           ),
         ),
       ],
-      CompanyRelationship.secondaryAdmin || CompanyRelationship.member => [
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.leave,
-          child: _MenuRow(icon: Icons.logout, label: 'Leave'),
-        ),
-      ],
+      CompanyRelationship.secondaryAdmin || CompanyRelationship.member =>
+        const [],
       CompanyRelationship.pendingInvite => [
         const PopupMenuItem(
           value: CompanyCardMenuAction.accept,

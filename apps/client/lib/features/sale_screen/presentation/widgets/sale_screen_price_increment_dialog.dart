@@ -69,14 +69,80 @@ class SaleScreenPriceIncrementDialog extends ConsumerStatefulWidget {
 class _SaleScreenPriceIncrementDialogState
     extends ConsumerState<SaleScreenPriceIncrementDialog> {
   _IncrementMode _mode = _IncrementMode.amount;
-  final _amountController = TextEditingController(text: '0.00');
-  final _percentController = TextEditingController(text: '0');
+  final _amountController = TextEditingController();
+  final _percentController = TextEditingController();
+  final _amountFocusNode = FocusNode();
+  final _percentFocusNode = FocusNode();
+
+  static const _amountHintStyle = TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textSecondary,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _amountFocusNode.addListener(_onAmountFocusChange);
+    _percentFocusNode.addListener(_onPercentFocusChange);
+  }
 
   @override
   void dispose() {
+    _amountFocusNode.removeListener(_onAmountFocusChange);
+    _percentFocusNode.removeListener(_onPercentFocusChange);
+    _amountFocusNode.dispose();
+    _percentFocusNode.dispose();
     _amountController.dispose();
     _percentController.dispose();
     super.dispose();
+  }
+
+  bool _isZeroLikeAmount(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+    return SalePriceInput.parse(trimmed) == 0;
+  }
+
+  bool _isZeroLikePercent(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+    final parsed = double.tryParse(trimmed);
+    return parsed == null || parsed == 0;
+  }
+
+  void _clearZeroLikeAmountIfNeeded() {
+    if (_isZeroLikeAmount(_amountController.text)) {
+      _amountController.clear();
+    }
+  }
+
+  void _clearZeroLikePercentIfNeeded() {
+    if (_isZeroLikePercent(_percentController.text)) {
+      _percentController.clear();
+    }
+  }
+
+  void _onAmountFocusChange() {
+    if (_amountFocusNode.hasFocus) {
+      _clearZeroLikeAmountIfNeeded();
+      return;
+    }
+    if (_isZeroLikeAmount(_amountController.text)) {
+      _amountController.clear();
+      setState(() {});
+    }
+  }
+
+  void _onPercentFocusChange() {
+    if (_percentFocusNode.hasFocus) {
+      _clearZeroLikePercentIfNeeded();
+      return;
+    }
+    if (_isZeroLikePercent(_percentController.text)) {
+      _percentController.clear();
+      setState(() {});
+    }
   }
 
   double? _amountPerItem() {
@@ -138,8 +204,9 @@ class _SaleScreenPriceIncrementDialogState
     final previews = _buildPreviews();
     if (previews.isEmpty) return;
 
-    final notifier =
-        ref.read(posCartProvider(sessionKey: widget.cartSessionKey).notifier);
+    final notifier = ref.read(
+      posCartProvider(sessionKey: widget.cartSessionKey).notifier,
+    );
     for (final preview in previews) {
       notifier.updateUnitPrice(preview.line.item.id, preview.appliedRate);
     }
@@ -267,200 +334,217 @@ class _SaleScreenPriceIncrementDialogState
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                    _SelectedItemsBar(
-                      count: count,
-                      lines: widget.lines,
-                      onViewItems: _showSelectedItems,
+                  _SelectedItemsBar(
+                    count: count,
+                    lines: widget.lines,
+                    onViewItems: _showSelectedItems,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Increment type',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _IncrementTypeCard(
+                          label: 'By amount',
+                          symbol: '₹',
+                          selected: _mode == _IncrementMode.amount,
+                          onTap: () => setState(() {
+                            _mode = _IncrementMode.amount;
+                            _clearZeroLikeAmountIfNeeded();
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: _IncrementTypeCard(
+                          label: 'By percentage',
+                          symbol: '%',
+                          selected: _mode == _IncrementMode.percent,
+                          onTap: () => setState(() {
+                            _mode = _IncrementMode.percent;
+                            _clearZeroLikePercentIfNeeded();
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (_mode == _IncrementMode.amount) ...[
                     Text(
-                      'Increment type',
+                      'Total increase (₹)',
                       style: textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _IncrementTypeCard(
-                            label: 'By amount',
-                            symbol: '₹',
-                            selected: _mode == _IncrementMode.amount,
-                            onTap: () => setState(
-                              () => _mode = _IncrementMode.amount,
-                            ),
+                    TextField(
+                      controller: _amountController,
+                      focusNode: _amountFocusNode,
+                      keyboardType: SalePriceInput.keyboardType,
+                      inputFormatters: SalePriceInput.formatters,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      decoration: InputDecoration(
+                        prefixText: '₹ ',
+                        prefixStyle: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
+                        hintText: '0.00',
+                        hintStyle: _amountHintStyle,
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: AppRadius.mdBorder,
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE0E0E0),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: _IncrementTypeCard(
-                            label: 'By percentage',
-                            symbol: '%',
-                            selected: _mode == _IncrementMode.percent,
-                            onTap: () => setState(
-                              () => _mode = _IncrementMode.percent,
-                            ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.mdBorder,
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE0E0E0),
                           ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.mdBorder,
+                          borderSide: const BorderSide(
+                            color: AppColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.md,
+                        ),
+                      ),
+                      onTap: _clearZeroLikeAmountIfNeeded,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'This amount will be added to the current price of '
+                      'each selected item.',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const _HowItWorksBox(
+                      body:
+                          'The entered amount will be split equally across '
+                          'all selected items (per unit rate).',
+                    ),
+                  ] else ...[
+                    Text(
+                      'Increase (%)',
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    TextField(
+                      controller: _percentController,
+                      focusNode: _percentFocusNode,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}'),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    if (_mode == _IncrementMode.amount) ...[
-                      Text(
-                        'Total increase (₹)',
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      decoration: InputDecoration(
+                        suffixText: '%',
+                        hintText: '0',
+                        hintStyle: _amountHintStyle,
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: AppRadius.mdBorder,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.md,
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      TextField(
-                        controller: _amountController,
-                        keyboardType: SalePriceInput.keyboardType,
-                        inputFormatters: SalePriceInput.formatters,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        decoration: InputDecoration(
-                          prefixText: '₹ ',
-                          prefixStyle: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
-                          ),
-                          hintText: '0.00',
-                          filled: true,
-                          fillColor: AppColors.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: AppRadius.mdBorder,
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE0E0E0),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: AppRadius.mdBorder,
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE0E0E0),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: AppRadius.mdBorder,
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 1.5,
-                            ),
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.md,
-                          ),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'This amount will be added to the current price of '
-                        'each selected item.',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      const _HowItWorksBox(
-                        body:
-                            'The entered amount will be split equally across '
-                            'all selected items (per unit rate).',
-                      ),
-                    ] else ...[
-                      Text(
-                        'Increase (%)',
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      TextField(
-                        controller: _percentController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'^\d*\.?\d{0,2}'),
-                          ),
-                        ],
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        decoration: InputDecoration(
-                          suffixText: '%',
-                          hintText: '0',
-                          filled: true,
-                          fillColor: AppColors.surface,
-                          border: OutlineInputBorder(
-                            borderRadius: AppRadius.mdBorder,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.md,
-                          ),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Each selected item’s unit rate will increase by this '
-                        'percentage.',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      const _HowItWorksBox(
-                        body:
-                            'The percentage is applied to each item’s current '
-                            'selling rate. Prices are capped at MRP when set.',
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'Preview',
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      onTap: _clearZeroLikePercentIfNeeded,
+                      onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    if (_mode == _IncrementMode.amount)
+                    Text(
+                      'Each selected item’s unit rate will increase by this '
+                      'percentage.',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const _HowItWorksBox(
+                      body:
+                          'The percentage is applied to each item’s current '
+                          'selling rate. Prices are capped at MRP when set.',
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Preview',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (_mode == _IncrementMode.amount) ...[
+                    if (perItem != null)
                       _AmountPreviewCard(
-                        perItem: perItem ?? 0,
+                        perItem: perItem,
                         itemCount: count,
                       )
-                    else if (previews.isNotEmpty)
-                      _PercentPreviewList(previews: previews)
                     else
-                      const _PercentPreviewEmpty(),
-                    if (previews.any((p) => p.cappedByMrp)) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      ...previews.where((p) => p.cappedByMrp).map(
-                        (p) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            '${p.line.item.name}: MRP limit — capped at '
-                            '${_currency.format(p.appliedRate)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.error,
+                      const _IncrementPreviewPlaceholder(
+                        message: 'Enter an amount to see the per-item increase',
+                      ),
+                  ] else if (previews.isNotEmpty)
+                    _PercentPreviewList(previews: previews)
+                  else
+                    const _IncrementPreviewPlaceholder(
+                      message: 'Enter a percentage to see updated rates',
+                    ),
+                  if (previews.any((p) => p.cappedByMrp)) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    ...previews
+                        .where((p) => p.cappedByMrp)
+                        .map(
+                          (p) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              '${p.line.item.name}: MRP limit — capped at '
+                              '${_currency.format(p.appliedRate)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.error,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
+            ),
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),
@@ -595,9 +679,7 @@ class _IncrementTypeCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: selected
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
+                  color: selected ? AppColors.primary : AppColors.textSecondary,
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -614,9 +696,7 @@ class _IncrementTypeCard extends StatelessWidget {
                 ),
               ),
               Icon(
-                selected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_off,
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
                 size: 20,
                 color: selected ? AppColors.primary : AppColors.textSecondary,
               ),
@@ -740,8 +820,10 @@ class _AmountPreviewCard extends StatelessWidget {
   }
 }
 
-class _PercentPreviewEmpty extends StatelessWidget {
-  const _PercentPreviewEmpty();
+class _IncrementPreviewPlaceholder extends StatelessWidget {
+  const _IncrementPreviewPlaceholder({required this.message});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -752,18 +834,18 @@ class _PercentPreviewEmpty extends StatelessWidget {
         borderRadius: AppRadius.mdBorder,
         border: Border.all(color: _tintPurpleBorder),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(
+          const Icon(
             LucideIcons.calculator,
             size: 20,
             color: AppColors.primary,
           ),
-          SizedBox(width: AppSpacing.md),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
-              'Enter a percentage to see updated rates',
-              style: TextStyle(
+              message,
+              style: const TextStyle(
                 fontSize: 13,
                 color: AppColors.textSecondary,
               ),

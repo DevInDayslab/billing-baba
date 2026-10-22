@@ -321,7 +321,7 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
       },
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.f9): () {
+          const SingleActivator(LogicalKeyboardKey.f2): () {
             unawaited(_payAndComplete(sessionKey));
           },
         },

@@ -200,6 +200,7 @@ class AddItemFormState {
     this.asOfDate,
     this.minStock = 0,
     this.location = '',
+    this.rackCapacity = 0,
     this.onlineStorePrice = 0,
     this.onlineStoreDescription = '',
     this.rawMaterials = const [],
@@ -259,6 +260,10 @@ class AddItemFormState {
   final DateTime? asOfDate;
   final double minStock;
   final String location;
+
+  /// Max units for rack; persisted in item location `shelf` when numeric.
+  final int rackCapacity;
+
   final double onlineStorePrice;
   final String onlineStoreDescription;
   final List<RawMaterialRow> rawMaterials;
@@ -355,6 +360,7 @@ class AddItemFormState {
     DateTime? asOfDate,
     double? minStock,
     String? location,
+    int? rackCapacity,
     double? onlineStorePrice,
     String? onlineStoreDescription,
     List<RawMaterialRow>? rawMaterials,
@@ -422,6 +428,7 @@ class AddItemFormState {
       asOfDate: asOfDate ?? this.asOfDate,
       minStock: minStock ?? this.minStock,
       location: location ?? this.location,
+      rackCapacity: rackCapacity ?? this.rackCapacity,
       onlineStorePrice: onlineStorePrice ?? this.onlineStorePrice,
       onlineStoreDescription:
           onlineStoreDescription ?? this.onlineStoreDescription,

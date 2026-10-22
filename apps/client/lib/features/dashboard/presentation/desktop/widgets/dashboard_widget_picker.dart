@@ -148,7 +148,10 @@ class _DashboardWidgetPickerState extends ConsumerState<DashboardWidgetPicker> {
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: DashboardDecor.cardRadius,
-              border: Border.all(color: DashboardColors.border),
+              border: Border.all(
+                color: DashboardColors.border,
+                width: DashboardLayout.sideWidgetBorderWidth,
+              ),
             ),
             child: trigger,
           );
@@ -442,7 +445,7 @@ class _DashedBorderPainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = DashboardLayout.sideWidgetBorderWidth;
 
     final path = Path()
       ..addRRect(
