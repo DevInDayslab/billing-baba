@@ -105,6 +105,15 @@ List<PosCategoryOption> posCategoriesForCatalog(
     ..sort((a, b) => a.name.compareTo(b.name));
 }
 
+/// Case-insensitive name order for mobile POS "All" catalog.
+List<PosItem> sortPosCatalogAlphabetically(List<PosItem> items) {
+  final sorted = [...items];
+  sorted.sort(
+    (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+  );
+  return sorted;
+}
+
 /// In-stock products first; stable tie-break by name.
 List<PosItem> sortPosCatalogStockFirst(List<PosItem> items) {
   final sorted = [...items];

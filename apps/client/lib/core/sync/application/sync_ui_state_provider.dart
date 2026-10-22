@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/providers/data_refresh.dart';
+import 'package:billing_baba/core/sync/application/remote_pull_ui_refresh.dart';
 import 'package:billing_baba/core/sync/application/sync_activity_log.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
@@ -101,6 +102,8 @@ final syncActivityWatcherProvider = Provider<void>((ref) {
   SyncLifecycleState? lastLifecycle;
   int? lastPendingCount;
   String? lastResultMessage;
+  final pullRefreshGate = RemotePullUiRefreshGate();
+  ref.onDispose(pullRefreshGate.dispose);
 
   void recordFromState(SyncState state, int pendingCount) {
     final log = ref.read(syncActivityLogProvider.notifier);
@@ -129,8 +132,6 @@ final syncActivityWatcherProvider = Provider<void>((ref) {
             }
             if (message.contains('Sync complete')) {
               log.add('Queue empty', kind: SyncActivityKind.success);
-              invalidatePartyOutstandingIndex(ref);
-              invalidateInventoryLists(ref);
             }
           }
         case SyncLifecycleState.paused:
@@ -151,7 +152,18 @@ final syncActivityWatcherProvider = Provider<void>((ref) {
 
   ref.listen(syncStateProvider, (previous, next) {
     final pending = ref.read(_pendingCountsProvider);
-    next.whenData((state) => recordFromState(state, pending.queueSize));
+    next.whenData((state) {
+      final previousLifecycle =
+          previous?.asData?.value.lifecycle ?? lastLifecycle;
+      recordFromState(state, pending.queueSize);
+      pullRefreshGate.handle(
+        previousLifecycle: previousLifecycle,
+        next: state,
+        refresh: () {
+          if (ref.mounted) refreshAfterRemotePull(ref);
+        },
+      );
+    });
   });
 
   ref.listen(_pendingCountsProvider, (previous, next) {
