@@ -50,6 +50,24 @@ function Get-S3Args([string]$Endpoint) {
   return $s3Args
 }
 
+# AWS CLI 2.22+ defaults checksum headers that break Railway/Tigris signing (SignatureDoesNotMatch).
+function Set-S3CliCompatibilityEnv {
+  $env:AWS_REQUEST_CHECKSUM_CALCULATION = "when_required"
+  $env:AWS_RESPONSE_CHECKSUM_VALIDATION = "when_required"
+}
+
+function Invoke-AwsCli {
+  param(
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$AwsArgs
+  )
+
+  & aws @AwsArgs
+  if ($LASTEXITCODE -ne 0) {
+    throw "AWS CLI failed (exit $LASTEXITCODE): aws $($AwsArgs -join ' ')"
+  }
+}
+
 function Get-ProtectedInstallerNames {
   param(
     [string]$NewManifestPath,
@@ -124,7 +142,7 @@ function Invoke-InstallerPrune {
       throw [System.InvalidOperationException]::new('Simulated prune failure')
     }
 
-    $json = aws s3api list-objects-v2 --bucket $Bucket --prefix $listPrefix @s3Args | ConvertFrom-Json
+    $json = Invoke-AwsCli s3api list-objects-v2 --bucket $Bucket --prefix $listPrefix @s3Args | ConvertFrom-Json
     $installerNames = @()
     $nameToKey = @{}
     foreach ($item in @($json.Contents)) {
@@ -159,7 +177,7 @@ function Invoke-InstallerPrune {
         Write-Host "[DryRun] Would delete old installer s3://$Bucket/$key"
       } else {
         Write-Host "Deleting old installer s3://$Bucket/$key"
-        aws s3 rm "s3://$Bucket/$key" @s3Args
+        Invoke-AwsCli s3 rm "s3://$Bucket/$key" @s3Args
       }
     }
   } catch {
@@ -197,7 +215,7 @@ function Invoke-UploadArtifacts {
     Write-Host "[DryRun] Would upload installer to s3://$Bucket/$installerKey"
   } else {
     Write-Host "Uploading installer to s3://$Bucket/$installerKey"
-    aws s3 cp $InstallerLocalPath "s3://$Bucket/$installerKey" `
+    Invoke-AwsCli s3 cp $InstallerLocalPath "s3://$Bucket/$installerKey" `
       @s3Args `
       --cache-control "public, max-age=31536000, immutable" `
       --content-type "application/octet-stream"
@@ -211,7 +229,7 @@ function Invoke-UploadArtifacts {
     Write-Host "[DryRun] Would upload manifest LAST to s3://$Bucket/$manifestKey"
   } else {
     Write-Host "Uploading manifest to s3://$Bucket/$manifestKey"
-    aws s3 cp $ManifestLocalPath "s3://$Bucket/$manifestKey" `
+    Invoke-AwsCli s3 cp $ManifestLocalPath "s3://$Bucket/$manifestKey" `
       @s3Args `
       --cache-control "no-cache, max-age=0" `
       --content-type "application/json"
@@ -236,18 +254,22 @@ $manifestUrl = Require-Env "UPDATE_MANIFEST_URL"
 $downloadBase = Require-Env "UPDATE_DOWNLOAD_BASE_URL"
 Assert-UpdateHostsMatch -ManifestUrl $manifestUrl -DownloadBaseUrl $downloadBase
 
-$bucket = Require-Env "UPDATE_S3_BUCKET"
-$accessKey = Require-Env "UPDATE_S3_ACCESS_KEY_ID"
-$secretKey = Require-Env "UPDATE_S3_SECRET_ACCESS_KEY"
+$bucket = (Require-Env "UPDATE_S3_BUCKET").Trim()
+$accessKey = (Require-Env "UPDATE_S3_ACCESS_KEY_ID").Trim()
+$secretKey = (Require-Env "UPDATE_S3_SECRET_ACCESS_KEY").Trim()
 $prefix = [Environment]::GetEnvironmentVariable("UPDATE_S3_PATH_PREFIX")
 if ([string]::IsNullOrWhiteSpace($prefix)) {
   $prefix = "updates/windows"
 }
 $endpoint = [Environment]::GetEnvironmentVariable("UPDATE_S3_ENDPOINT")
+if ($endpoint) {
+  $endpoint = $endpoint.Trim().TrimEnd('/')
+}
 
 $env:AWS_ACCESS_KEY_ID = $accessKey
 $env:AWS_SECRET_ACCESS_KEY = $secretKey
 $env:AWS_DEFAULT_REGION = "auto"
+Set-S3CliCompatibilityEnv
 # Railway and most S3-compatible stores use path-style addressing (matches API S3_FORCE_PATH_STYLE).
 $forcePathStyle = [Environment]::GetEnvironmentVariable("UPDATE_S3_FORCE_PATH_STYLE")
 if ($forcePathStyle -eq 'false' -or $forcePathStyle -eq 'False') {
