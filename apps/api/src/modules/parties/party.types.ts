@@ -15,6 +15,7 @@ export type PartyRecord = {
     | 'manufacturer'
     | 'custom'
     | null;
+  party_status: 'good' | 'risky' | 'regular';
   party_group: string | null;
   area_code: string | null;
   pricing_tier: PricingTier;
@@ -61,6 +62,7 @@ export type PartyInsertValues = {
     | 'manufacturer'
     | 'custom'
     | null;
+  partyStatus?: 'good' | 'risky' | 'regular';
   partyGroup?: string | null;
   areaCode?: string | null;
   pricingTier: PricingTier;

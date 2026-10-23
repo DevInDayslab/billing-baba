@@ -7,6 +7,7 @@ CI/CD for Billing Baba. See [07-git-workflow.md](../../docs/07-git-workflow.md) 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
 | [backend-ci.yml](./backend-ci.yml) | PR / push → `develop` | API typecheck, lint, build, and tests |
+| [website-ci.yml](./website-ci.yml) | PR / push → `develop` / `main` (`apps/website`) | Site typecheck, test, build; deploy hook on `main` |
 | [flutter-ci.yml](./flutter-ci.yml) | PR / push → `develop` | Dart format, analyze, and unit/widget tests |
 | [release.yml](./release.yml) | push → `main` | Desktop + API production artifacts and GitHub Release |
 | [build-demo.yml](./build-demo.yml) | push → `demo`, manual | Internal unsigned Windows demo builds |

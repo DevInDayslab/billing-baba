@@ -4,6 +4,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/hidden_ledger/models/short_payment_handling.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/widgets/short_payment_handling_dialog.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/payments/presentation/mobile/widgets/payment_recovery_banner.dart';
 import 'package:billing_baba/features/payments/presentation/shared/payment_flow_launcher.dart';
 import 'package:billing_baba/features/payments/presentation/shared/payment_intent_builder.dart';
@@ -108,6 +109,7 @@ class _MobileAddPaymentInPageState
       context,
       paidAmount: form.receivedAmount + form.discount,
       targetAmount: form.balanceDue,
+      allowHiddenLedger: ref.read(canUseHiddenLedgerProvider),
     );
   }
 
@@ -115,10 +117,18 @@ class _MobileAddPaymentInPageState
     final payment = notifier.buildPaymentModel();
     if (payment == null) return;
 
-    final form = ref.read(paymentInFormProvider);
     final handling = await _resolveShortPaymentHandling(notifier);
-    if (!mounted || handling == null) return;
+    if (!mounted) return;
+    if (handling == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose how to record the shortfall to continue.'),
+        ),
+      );
+      return;
+    }
 
+    final form = ref.read(paymentInFormProvider);
     final shortfall = form.hasShortPayment
         ? (form.balanceDue - form.receivedAmount - form.discount)
               .clamp(0, double.infinity)

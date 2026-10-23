@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_selector.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_items_provider.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
@@ -315,6 +316,9 @@ class _CustomerSearchResults extends StatelessWidget {
                         style: PosStyles.metadataStyle,
                       )
                     : null,
+                trailing: PartyRelationshipStatusSelectorById(
+                  partyId: customer.id,
+                ),
                 onTap: () => onSelect(customer),
               );
             },

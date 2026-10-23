@@ -3,6 +3,7 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/add_party_dialog.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_selector.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'dart:async';
 
@@ -368,6 +369,17 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
     widget.onSelected(result.partyName);
   }
 
+  PartyModel? _resolveSelectedParty() {
+    final name = widget.selectedName?.trim();
+    if (name == null || name.isEmpty || isWalkInCartCustomerName(name)) {
+      return null;
+    }
+    return widget.parties.maybeWhen(
+      data: (list) => list.where((party) => party.name == name).firstOrNull,
+      orElse: () => null,
+    );
+  }
+
   ({double width, double maxHeight, bool openAbove})? _panelMetrics() {
     final fieldContext = _fieldKey.currentContext;
     final box = fieldContext?.findRenderObject() as RenderBox?;
@@ -447,6 +459,7 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
         ? PosConstants.walkInCustomerLabel
         : widget.selectedName!.trim();
     final isOpen = _overlay != null;
+    final selectedParty = _resolveSelectedParty();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -484,10 +497,18 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
                   vertical: AppSpacing.sm,
                 ),
               ),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (selectedParty != null)
+                    PartyRelationshipStatusSelector(party: selectedParty),
+                ],
               ),
             ),
           ),
@@ -543,14 +564,13 @@ class _CustomerPanel extends StatelessWidget {
               else ...[
                 _AddPartyTile(onTap: onAddParty),
                 const Divider(height: 1, color: posCardBorder),
-                _CustomerTile(
-                  label: PosConstants.walkInCustomerLabel,
+                _WalkInCustomerTile(
                   selected: walkInSelected,
                   onTap: () => onSelected(null),
                 ),
                 for (final party in customers)
                   _CustomerTile(
-                    label: party.name,
+                    party: party,
                     selected: currentName == party.name,
                     onTap: () => onSelected(party.name),
                   ),
@@ -595,14 +615,12 @@ class _AddPartyTile extends StatelessWidget {
   }
 }
 
-class _CustomerTile extends StatelessWidget {
-  const _CustomerTile({
-    required this.label,
+class _WalkInCustomerTile extends StatelessWidget {
+  const _WalkInCustomerTile({
     required this.selected,
     required this.onTap,
   });
 
-  final String label;
   final bool selected;
   final VoidCallback onTap;
 
@@ -618,13 +636,57 @@ class _CustomerTile extends StatelessWidget {
             vertical: AppSpacing.sm,
           ),
           child: Text(
-            label,
+            PosConstants.walkInCustomerLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: AppColors.textPrimary,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomerTile extends StatelessWidget {
+  const _CustomerTile({
+    required this.party,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PartyModel party;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: ColoredBox(
+        color: selected ? AppColors.tabActiveTint : Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  party.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              PartyRelationshipStatusSelector(party: party),
+            ],
           ),
         ),
       ),

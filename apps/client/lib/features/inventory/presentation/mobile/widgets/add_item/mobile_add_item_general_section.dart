@@ -11,6 +11,7 @@ import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_category_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternative_items_field.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_field.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/brands/mobile_add_brand_sheet.dart';
 import 'package:collection/collection.dart';
@@ -130,6 +131,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
               controller: itemNameController,
               label: nameLabel,
               hint: nameLabel,
+              inputFormatters: const [CapitalizeFirstCharacterFormatter()],
               hasError: itemNameError || baseUnitError,
               errorText: _nameFieldErrorText,
               helperText: baseUnitError ? null : _unitHelper,

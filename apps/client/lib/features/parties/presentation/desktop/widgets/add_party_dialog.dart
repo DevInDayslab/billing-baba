@@ -17,6 +17,8 @@ import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/models/add_party_result.dart';
 import 'package:billing_baba/features/parties/models/gstin_verification_response.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/parties/models/party_relationship_status.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_dot_row.dart';
 import 'package:billing_baba/features/parties/models/party_additional_phone_detail.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/add_party_additional_phone_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
@@ -62,7 +64,8 @@ const _defaultDecimal = '0.00';
 const _defaultState = 'Andhra Pradesh';
 const _saveBlue = Color(0xFF42A5F5);
 const _vyaparReceiveRadioColor = Color(0xFF00897B);
-const _creditBalanceFieldMaxWidth = 280.0;
+const _openingBalanceAmountFieldWidth = 196.0;
+const _openingBalanceDateFieldWidth = 196.0;
 enum _PartyDialogDensityTier { comfortable, compact, tight }
 
 /// Responsive spacing and control sizes so the party dialog fits with less scrolling.
@@ -524,6 +527,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   String? _creditLimitError;
   String? _loyaltyBalanceError;
   String _partyType = 'customer';
+  PartyRelationshipStatus _partyStatusSelection =
+      PartyRelationshipStatus.regular;
   String _defaultPriceTier = PriceTier.retail;
   bool _isSaving = false;
   bool _isVerifyingGstin = false;
@@ -560,7 +565,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    _openingBalanceController.text = _defaultDecimal;
+    _tabController.addListener(_onPartyTabChanged);
     _loyaltyPointsOpeningBalanceController.text = _defaultDecimal;
     final party = widget.partyToEdit;
     final duplicateFrom = widget.duplicateFrom;
@@ -638,6 +643,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         a.legalName == b.legalName &&
         a.alias == b.alias &&
         a.partyType == b.partyType &&
+        a.relationshipStatus == b.relationshipStatus &&
+        a.isActive == b.isActive &&
         a.gstin == b.gstin &&
         a.phone == b.phone &&
         a.gstType == b.gstType &&
@@ -952,6 +959,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     _aliasController.text = party.alias;
     _areaCodeController.text = party.areaCode;
     _partyType = party.partyType;
+    _partyStatusSelection = party.isActive
+        ? party.relationshipStatus
+        : PartyRelationshipStatus.inactive;
     _gstinController.text = party.gstin.trim().isEmpty
         ? ''
         : GstinValidator.normalize(party.gstin);
@@ -1022,9 +1032,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     _openingBalanceDirection = PartyModel.openingBalanceDirection(
       party.openingBalance,
     );
-    _openingBalanceController.text = PartyModel.formatDecimalInput(
-      party.openingBalance,
-    );
+    final openingMagnitude = party.openingBalance.abs();
+    _openingBalanceController.text = openingMagnitude == 0
+        ? ''
+        : formatIndianDecimalInput(openingMagnitude);
     _openingBalanceAsOfDate = party.openingBalanceAsOfDate ?? DateTime.now();
 
     _loyaltyPointsOpeningBalanceController.text =
@@ -1034,10 +1045,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
     _useCustomCreditLimit = party.hasCustomCreditLimit;
     _creditLimitController.text = party.hasCustomCreditLimit
-        ? formatIndianDecimalInput(
-            ItemPriceLimits.clamp(
-              double.tryParse(party.creditLimit.replaceAll(',', '')) ?? 0,
-            ),
+        ? _optionalIndianAmountField(
+            double.tryParse(party.creditLimit.replaceAll(',', '')) ?? 0,
           )
         : '';
 
@@ -1062,8 +1071,13 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         .toList();
   }
 
+  void _onPartyTabChanged() {
+    setState(() {});
+  }
+
   @override
   void dispose() {
+    _tabController.removeListener(_onPartyTabChanged);
     _tabController.dispose();
     _partyNameController.dispose();
     _legalNameController.dispose();
@@ -1093,6 +1107,15 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     super.dispose();
   }
 
+  PartyRelationshipStatus _resolvedRelationshipStatusForSave() {
+    if (_partyStatusSelection == PartyRelationshipStatus.inactive) {
+      return widget.partyToEdit?.relationshipStatus ??
+          widget.duplicateFrom?.relationshipStatus ??
+          PartyRelationshipStatus.regular;
+    }
+    return _partyStatusSelection;
+  }
+
   AddPartyResult _buildResult() {
     _prepareAddressesForSave();
     return AddPartyResult(
@@ -1102,6 +1125,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           : Validators.capitalizeFirstLetter(_legalNameController.text),
       alias: _aliasController.text.trim(),
       partyType: _partyType,
+      relationshipStatus: _resolvedRelationshipStatusForSave(),
+      isActive: _partyStatusSelection != PartyRelationshipStatus.inactive,
       gstin: _gstinController.text.trim().isEmpty
           ? ''
           : GstinValidator.normalize(_gstinController.text),
@@ -1186,12 +1211,28 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     return trimmed.isEmpty ? _defaultDecimal : trimmed;
   }
 
+  String _optionalIndianAmountField(double value) {
+    final clamped = ItemPriceLimits.clamp(value);
+    if (clamped == 0) return '';
+    return formatIndianDecimalInput(clamped);
+  }
+
   String? _validateCreditLimitAmount(String value) {
     final formatError = Validators.nonNegativeDecimalAmount(value);
     if (formatError != null) return formatError;
     final parsed = parseIndianDecimalInput(value);
     if (parsed > ItemPriceLimits.maxAmount) {
       return 'Maximum credit limit is ₹${ItemPriceLimits.maxAmountIndianLabel}';
+    }
+    return null;
+  }
+
+  String? _validateOpeningBalanceAmount(String value) {
+    final formatError = Validators.nonNegativeDecimalAmount(value);
+    if (formatError != null) return formatError;
+    final parsed = parseIndianDecimalInput(value);
+    if (parsed > ItemPriceLimits.maxAmount) {
+      return 'Maximum opening balance is ₹${ItemPriceLimits.maxAmountIndianLabel}';
     }
     return null;
   }
@@ -1572,7 +1613,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
             fieldName: 'Party group',
           )
         : null;
-    final openingBalanceError = Validators.nonNegativeDecimalAmount(
+    final openingBalanceError = _validateOpeningBalanceAmount(
       _openingBalanceController.text,
     );
     final creditLimitError = _useCustomCreditLimit
@@ -1805,7 +1846,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           .updateParty(
             party.id,
             result,
-            isActive: party.isActive,
+            isActive: result.isActive,
             seedParty: party,
           );
 
@@ -1975,7 +2016,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     _shippingAddressLineController.clear();
     _shippingCityController.clear();
     _shippingPincodeController.clear();
-    _openingBalanceController.text = _defaultDecimal;
+    _openingBalanceController.clear();
     _loyaltyPointsOpeningBalanceController.text = _defaultDecimal;
     _creditLimitController.clear();
     _additionalField1Controller.clear();
@@ -2025,6 +2066,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       _creditLimitError = null;
       _loyaltyBalanceError = null;
       _partyType = 'customer';
+      _partyStatusSelection = PartyRelationshipStatus.regular;
       _defaultPriceTier = PriceTier.retail;
       _verifiedGstin = null;
       _lastVerificationResponse = null;
@@ -2134,14 +2176,15 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                       const Divider(height: 1, color: _cardBorder),
                     ],
                     Expanded(
-                      child: Scrollbar(
-                        thumbVisibility: true,
-                        child: SingleChildScrollView(
-                          primary: true,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            flex: 4,
+                            child: Scrollbar(
+                              thumbVisibility: true,
+                              child: SingleChildScrollView(
+                                primary: true,
                                 padding: EdgeInsets.fromLTRB(
                                   density.pagePaddingH,
                                   density.pagePaddingTop,
@@ -2150,30 +2193,37 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                                 ),
                                 child: _buildTopFields(),
                               ),
-                              SizedBox(height: density.sectionGap),
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: density.pagePaddingH,
-                                ),
-                                child: _buildTabBar(),
-                              ),
-                              const Divider(height: 1, color: _cardBorder),
-                              Padding(
-                                padding: EdgeInsets.all(density.pagePaddingH),
-                                child: AnimatedBuilder(
-                                  animation: _tabController,
-                                  builder: (context, _) {
-                                    return switch (_tabController.index) {
-                                      0 => _buildGstAddressTab(),
-                                      1 => _buildCreditBalanceTab(),
-                                      _ => _buildAdditionalFieldsTab(),
-                                    };
-                                  },
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: density.pagePaddingH,
+                            ),
+                            child: _buildTabBar(),
+                          ),
+                          const Divider(height: 1, color: _cardBorder),
+                          Expanded(
+                            flex: 5,
+                            child: IndexedStack(
+                              index: _tabController.index,
+                              sizing: StackFit.expand,
+                              children: [
+                                _buildPartyTabScrollBody(
+                                  density: density,
+                                  child: _buildGstAddressTab(),
+                                ),
+                                _buildPartyTabScrollBody(
+                                  density: density,
+                                  child: _buildCreditBalanceTab(),
+                                ),
+                                _buildPartyTabScrollBody(
+                                  density: density,
+                                  child: _buildAdditionalFieldsTab(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const Divider(height: 1, color: _cardBorder),
@@ -2200,6 +2250,21 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   }
 
   _PartyDialogDensity _partyDensity() => _PartyDialogDensityScope.of(context);
+
+  /// Tab panes need a bounded height from [IndexedStack]; each tab scrolls when
+  /// content is taller than the pane (unlike nesting scroll views in [TabBarView]).
+  Widget _buildPartyTabScrollBody({
+    required _PartyDialogDensity density,
+    required Widget child,
+  }) {
+    return Scrollbar(
+      thumbVisibility: true,
+      child: ListView(
+        padding: EdgeInsets.all(density.pagePaddingH),
+        children: [child],
+      ),
+    );
+  }
 
   TextStyle _partyFieldTextStyle() =>
       saleFieldTextStyle.copyWith(fontSize: _partyDensity().fieldFontSize);
@@ -2454,12 +2519,26 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           builder: (context, value, _) {
             final name = value.text.trim();
             final label = name.isEmpty ? '<Party Name>' : "'$name'";
-            return Text(
-              '$label will be printed on your invoice.',
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    '$label will be printed on your invoice.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                PartyRelationshipStatusDotRow(
+                  selected: _partyStatusSelection,
+                  enabled: !_isSaving,
+                  onSelected: (status) {
+                    setState(() => _partyStatusSelection = status);
+                  },
+                ),
+              ],
             );
           },
         ),
@@ -2771,7 +2850,6 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
     return TabBar(
       controller: _tabController,
-      onTap: (_) => setState(() {}),
       isScrollable: true,
       tabAlignment: TabAlignment.start,
       labelColor: AppColors.primary,
@@ -3623,85 +3701,120 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   }
 
   Widget _buildCreditBalanceTab() {
-    final gap = _PartyDialogDensityScope.of(context).sectionGap;
     final loyaltyEnabled = ref.watch(partyLoyaltyPointsEnabledProvider);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildVyaparOpeningBalanceDateRow(),
-        SizedBox(height: gap),
-        _buildVyaparOpeningBalanceTypeRadios(),
-        SizedBox(height: gap),
-        _buildVyaparCreditLimitSection(),
-        if (loyaltyEnabled) ...[
-          SizedBox(height: gap),
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: _creditBalanceFieldMaxWidth,
-            ),
-            child: _buildVyaparLoyaltyPointsField(),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final density = _PartyDialogDensityScope.of(context);
+        final columnGap = density.isTight ? 10.0 : FormSpacing.gutter;
+        final isNarrow = constraints.maxWidth < 640;
+
+        final openingBalancePanel = _buildPartySectionPanel(
+          title: 'Opening Balance',
+          titleIcon: LucideIcons.user,
+          titleIconColor: AppColors.primary,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildVyaparOpeningBalanceDateRow(),
+              SizedBox(height: density.sectionGap),
+              _buildVyaparOpeningBalanceTypeRadios(),
+            ],
           ),
-        ],
-      ],
+        );
+
+        final creditLimitPanel = _buildPartySectionPanel(
+          title: 'Credit Limit',
+          titleIcon: LucideIcons.circleMinus,
+          titleIconColor: AppColors.primary,
+          child: _buildVyaparCreditLimitSection(),
+        );
+
+        final panels = isNarrow
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  openingBalancePanel,
+                  SizedBox(height: columnGap),
+                  creditLimitPanel,
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: openingBalancePanel,
+                    ),
+                  ),
+                  SizedBox(width: columnGap),
+                  Expanded(
+                    flex: 5,
+                    child: creditLimitPanel,
+                  ),
+                ],
+              );
+
+        if (!loyaltyEnabled) {
+          return panels;
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            panels,
+            SizedBox(height: columnGap),
+            _buildPartySectionPanel(
+              title: 'Loyalty Points',
+              titleIcon: LucideIcons.award,
+              titleIconColor: AppColors.primary,
+              child: _buildVyaparLoyaltyPointsField(),
+            ),
+          ],
+        );
+      },
     );
   }
 
   Widget _buildVyaparOpeningBalanceDateRow() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 560;
-        final openingBalance = ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: _creditBalanceFieldMaxWidth,
-          ),
-          child: _buildVyaparOutlinedAmountField(
-            label: 'Opening Balance',
-            controller: _openingBalanceController,
-            focusNode: _openingBalanceFocusNode,
-            errorText: _openingBalanceError,
-            onChanged: () {
-              if (_openingBalanceError != null) {
-                setState(() => _openingBalanceError = null);
-              }
-            },
-          ),
-        );
-        final asOfDate = ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: _creditBalanceFieldMaxWidth,
-          ),
-          child: _buildVyaparOutlinedDateField(
-            label: 'As Of Date',
-            selectedDate: _openingBalanceAsOfDate,
-            datePickerKey: _openingBalanceAsOfDatePickerKey,
-            onDateSelected: (date) =>
-                setState(() => _openingBalanceAsOfDate = _dateOnly(date)),
-          ),
-        );
-
-        final gap = _partyDensity().sectionGap;
-
-        if (isNarrow) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              openingBalance,
-              SizedBox(height: gap),
-              asOfDate,
-            ],
-          );
+    final gap = _partyDensity().sectionGap;
+    final openingBalance = _buildVyaparOutlinedAmountField(
+      label: 'Opening Balance',
+      controller: _openingBalanceController,
+      focusNode: _openingBalanceFocusNode,
+      errorText: _openingBalanceError,
+      inputFormatters: const [indianPartyOpeningBalanceInputFormatter],
+      onChanged: () {
+        if (_openingBalanceError != null) {
+          setState(() => _openingBalanceError = null);
         }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            openingBalance,
-            SizedBox(width: gap + 4),
-            asOfDate,
-          ],
-        );
       },
+    );
+    final asOfDate = _buildVyaparOutlinedDateField(
+      label: 'As Of Date',
+      selectedDate: _openingBalanceAsOfDate,
+      datePickerKey: _openingBalanceAsOfDatePickerKey,
+      onDateSelected: (date) =>
+          setState(() => _openingBalanceAsOfDate = _dateOnly(date)),
+    );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: _openingBalanceAmountFieldWidth,
+          child: openingBalance,
+        ),
+        SizedBox(width: gap),
+        SizedBox(
+          width: _openingBalanceDateFieldWidth,
+          child: asOfDate,
+        ),
+      ],
     );
   }
 
@@ -3713,6 +3826,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     Widget? prefix,
     VoidCallback? onChanged,
     List<TextInputFormatter>? inputFormatters,
+    bool enabled = true,
+    String? hintText,
   }) {
     final density = _partyDensity();
     final verticalPad = density.isTight
@@ -3725,6 +3840,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         TextField(
           controller: controller,
           focusNode: focusNode,
+          enabled: enabled,
           style: _partyFieldTextStyle(),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters:
@@ -3736,6 +3852,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 hasError: errorText != null,
                 fixedHeight: false,
               ).copyWith(
+                hintText: hintText,
                 prefix: prefix,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: 12,
@@ -3851,7 +3968,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     final gap = density.sectionGap;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
@@ -3874,10 +3991,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
               onChanged: (useCustom) {
                 setState(() {
                   _useCustomCreditLimit = useCustom;
-                  if (useCustom && _creditLimitController.text.trim().isEmpty) {
-                    _creditLimitController.text = formatIndianDecimalInput(0);
-                  }
                   if (!useCustom) {
+                    _creditLimitController.clear();
                     _creditLimitError = null;
                   }
                 });
@@ -3898,26 +4013,22 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         ),
         if (_useCustomCreditLimit) ...[
           SizedBox(height: gap),
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: _creditBalanceFieldMaxWidth,
+          _buildVyaparOutlinedAmountField(
+            label: 'Custom Limit',
+            controller: _creditLimitController,
+            focusNode: _creditLimitFocusNode,
+            errorText: _creditLimitError,
+            hintText: 'Enter credit limit amount',
+            inputFormatters: const [indianPartyCreditLimitInputFormatter],
+            prefix: const Padding(
+              padding: EdgeInsets.only(left: 4),
+              child: Text('₹', style: saleFieldTextStyle),
             ),
-            child: _buildVyaparOutlinedAmountField(
-                label: 'Credit Limit Amount',
-                controller: _creditLimitController,
-                focusNode: _creditLimitFocusNode,
-                errorText: _creditLimitError,
-                inputFormatters: const [indianPartyCreditLimitInputFormatter],
-                prefix: const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Text('₹', style: saleFieldTextStyle),
-                ),
-                onChanged: () {
-                  if (_creditLimitError != null) {
-                    setState(() => _creditLimitError = null);
-                  }
-                },
-              ),
+            onChanged: () {
+              if (_creditLimitError != null) {
+                setState(() => _creditLimitError = null);
+              }
+            },
           ),
         ],
       ],

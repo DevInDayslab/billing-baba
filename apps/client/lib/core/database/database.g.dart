@@ -8622,6 +8622,18 @@ class $PartiesLocalTable extends PartiesLocal
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _partyStatusMeta = const VerificationMeta(
+    'partyStatus',
+  );
+  @override
+  late final GeneratedColumn<String> partyStatus = GeneratedColumn<String>(
+    'party_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('regular'),
+  );
   static const VerificationMeta _pricingTierMeta = const VerificationMeta(
     'pricingTier',
   );
@@ -8849,6 +8861,7 @@ class $PartiesLocalTable extends PartiesLocal
     areaCode,
     partyType,
     partyCategory,
+    partyStatus,
     pricingTier,
     gstin,
     pan,
@@ -8950,6 +8963,15 @@ class $PartiesLocalTable extends PartiesLocal
         partyCategory.isAcceptableOrUnknown(
           data['party_category']!,
           _partyCategoryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('party_status')) {
+      context.handle(
+        _partyStatusMeta,
+        partyStatus.isAcceptableOrUnknown(
+          data['party_status']!,
+          _partyStatusMeta,
         ),
       );
     }
@@ -9148,6 +9170,10 @@ class $PartiesLocalTable extends PartiesLocal
         DriftSqlType.string,
         data['${effectivePrefix}party_category'],
       ),
+      partyStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}party_status'],
+      )!,
       pricingTier: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}pricing_tier'],
@@ -9245,6 +9271,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
   final String? areaCode;
   final String partyType;
   final String? partyCategory;
+  final String partyStatus;
   final String pricingTier;
   final String? gstin;
   final String? pan;
@@ -9276,6 +9303,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
     this.areaCode,
     required this.partyType,
     this.partyCategory,
+    required this.partyStatus,
     required this.pricingTier,
     this.gstin,
     this.pan,
@@ -9324,6 +9352,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
     if (!nullToAbsent || partyCategory != null) {
       map['party_category'] = Variable<String>(partyCategory);
     }
+    map['party_status'] = Variable<String>(partyStatus);
     map['pricing_tier'] = Variable<String>(pricingTier);
     if (!nullToAbsent || gstin != null) {
       map['gstin'] = Variable<String>(gstin);
@@ -9393,6 +9422,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
       partyCategory: partyCategory == null && nullToAbsent
           ? const Value.absent()
           : Value(partyCategory),
+      partyStatus: Value(partyStatus),
       pricingTier: Value(pricingTier),
       gstin: gstin == null && nullToAbsent
           ? const Value.absent()
@@ -9450,6 +9480,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
       areaCode: serializer.fromJson<String?>(json['areaCode']),
       partyType: serializer.fromJson<String>(json['partyType']),
       partyCategory: serializer.fromJson<String?>(json['partyCategory']),
+      partyStatus: serializer.fromJson<String>(json['partyStatus']),
       pricingTier: serializer.fromJson<String>(json['pricingTier']),
       gstin: serializer.fromJson<String?>(json['gstin']),
       pan: serializer.fromJson<String?>(json['pan']),
@@ -9490,6 +9521,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
       'areaCode': serializer.toJson<String?>(areaCode),
       'partyType': serializer.toJson<String>(partyType),
       'partyCategory': serializer.toJson<String?>(partyCategory),
+      'partyStatus': serializer.toJson<String>(partyStatus),
       'pricingTier': serializer.toJson<String>(pricingTier),
       'gstin': serializer.toJson<String?>(gstin),
       'pan': serializer.toJson<String?>(pan),
@@ -9524,6 +9556,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
     Value<String?> areaCode = const Value.absent(),
     String? partyType,
     Value<String?> partyCategory = const Value.absent(),
+    String? partyStatus,
     String? pricingTier,
     Value<String?> gstin = const Value.absent(),
     Value<String?> pan = const Value.absent(),
@@ -9557,6 +9590,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
     partyCategory: partyCategory.present
         ? partyCategory.value
         : this.partyCategory,
+    partyStatus: partyStatus ?? this.partyStatus,
     pricingTier: pricingTier ?? this.pricingTier,
     gstin: gstin.present ? gstin.value : this.gstin,
     pan: pan.present ? pan.value : this.pan,
@@ -9602,6 +9636,9 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
       partyCategory: data.partyCategory.present
           ? data.partyCategory.value
           : this.partyCategory,
+      partyStatus: data.partyStatus.present
+          ? data.partyStatus.value
+          : this.partyStatus,
       pricingTier: data.pricingTier.present
           ? data.pricingTier.value
           : this.pricingTier,
@@ -9654,6 +9691,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
           ..write('areaCode: $areaCode, ')
           ..write('partyType: $partyType, ')
           ..write('partyCategory: $partyCategory, ')
+          ..write('partyStatus: $partyStatus, ')
           ..write('pricingTier: $pricingTier, ')
           ..write('gstin: $gstin, ')
           ..write('pan: $pan, ')
@@ -9690,6 +9728,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
     areaCode,
     partyType,
     partyCategory,
+    partyStatus,
     pricingTier,
     gstin,
     pan,
@@ -9725,6 +9764,7 @@ class PartyTableData extends DataClass implements Insertable<PartyTableData> {
           other.areaCode == this.areaCode &&
           other.partyType == this.partyType &&
           other.partyCategory == this.partyCategory &&
+          other.partyStatus == this.partyStatus &&
           other.pricingTier == this.pricingTier &&
           other.gstin == this.gstin &&
           other.pan == this.pan &&
@@ -9758,6 +9798,7 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
   final Value<String?> areaCode;
   final Value<String> partyType;
   final Value<String?> partyCategory;
+  final Value<String> partyStatus;
   final Value<String> pricingTier;
   final Value<String?> gstin;
   final Value<String?> pan;
@@ -9790,6 +9831,7 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
     this.areaCode = const Value.absent(),
     this.partyType = const Value.absent(),
     this.partyCategory = const Value.absent(),
+    this.partyStatus = const Value.absent(),
     this.pricingTier = const Value.absent(),
     this.gstin = const Value.absent(),
     this.pan = const Value.absent(),
@@ -9823,6 +9865,7 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
     this.areaCode = const Value.absent(),
     this.partyType = const Value.absent(),
     this.partyCategory = const Value.absent(),
+    this.partyStatus = const Value.absent(),
     this.pricingTier = const Value.absent(),
     this.gstin = const Value.absent(),
     this.pan = const Value.absent(),
@@ -9860,6 +9903,7 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
     Expression<String>? areaCode,
     Expression<String>? partyType,
     Expression<String>? partyCategory,
+    Expression<String>? partyStatus,
     Expression<String>? pricingTier,
     Expression<String>? gstin,
     Expression<String>? pan,
@@ -9893,6 +9937,7 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
       if (areaCode != null) 'area_code': areaCode,
       if (partyType != null) 'party_type': partyType,
       if (partyCategory != null) 'party_category': partyCategory,
+      if (partyStatus != null) 'party_status': partyStatus,
       if (pricingTier != null) 'pricing_tier': pricingTier,
       if (gstin != null) 'gstin': gstin,
       if (pan != null) 'pan': pan,
@@ -9930,6 +9975,7 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
     Value<String?>? areaCode,
     Value<String>? partyType,
     Value<String?>? partyCategory,
+    Value<String>? partyStatus,
     Value<String>? pricingTier,
     Value<String?>? gstin,
     Value<String?>? pan,
@@ -9963,6 +10009,7 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
       areaCode: areaCode ?? this.areaCode,
       partyType: partyType ?? this.partyType,
       partyCategory: partyCategory ?? this.partyCategory,
+      partyStatus: partyStatus ?? this.partyStatus,
       pricingTier: pricingTier ?? this.pricingTier,
       gstin: gstin ?? this.gstin,
       pan: pan ?? this.pan,
@@ -10021,6 +10068,9 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
     }
     if (partyCategory.present) {
       map['party_category'] = Variable<String>(partyCategory.value);
+    }
+    if (partyStatus.present) {
+      map['party_status'] = Variable<String>(partyStatus.value);
     }
     if (pricingTier.present) {
       map['pricing_tier'] = Variable<String>(pricingTier.value);
@@ -10103,6 +10153,7 @@ class PartiesLocalCompanion extends UpdateCompanion<PartyTableData> {
           ..write('areaCode: $areaCode, ')
           ..write('partyType: $partyType, ')
           ..write('partyCategory: $partyCategory, ')
+          ..write('partyStatus: $partyStatus, ')
           ..write('pricingTier: $pricingTier, ')
           ..write('gstin: $gstin, ')
           ..write('pan: $pan, ')
@@ -45196,6 +45247,7 @@ typedef $$PartiesLocalTableCreateCompanionBuilder =
       Value<String?> areaCode,
       Value<String> partyType,
       Value<String?> partyCategory,
+      Value<String> partyStatus,
       Value<String> pricingTier,
       Value<String?> gstin,
       Value<String?> pan,
@@ -45230,6 +45282,7 @@ typedef $$PartiesLocalTableUpdateCompanionBuilder =
       Value<String?> areaCode,
       Value<String> partyType,
       Value<String?> partyCategory,
+      Value<String> partyStatus,
       Value<String> pricingTier,
       Value<String?> gstin,
       Value<String?> pan,
@@ -45313,6 +45366,11 @@ class $$PartiesLocalTableFilterComposer
 
   ColumnFilters<String> get partyCategory => $composableBuilder(
     column: $table.partyCategory,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get partyStatus => $composableBuilder(
+    column: $table.partyStatus,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -45476,6 +45534,11 @@ class $$PartiesLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get partyStatus => $composableBuilder(
+    column: $table.partyStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get pricingTier => $composableBuilder(
     column: $table.pricingTier,
     builder: (column) => ColumnOrderings(column),
@@ -45620,6 +45683,11 @@ class $$PartiesLocalTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get partyStatus => $composableBuilder(
+    column: $table.partyStatus,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get pricingTier => $composableBuilder(
     column: $table.pricingTier,
     builder: (column) => column,
@@ -45736,6 +45804,7 @@ class $$PartiesLocalTableTableManager
                 Value<String?> areaCode = const Value.absent(),
                 Value<String> partyType = const Value.absent(),
                 Value<String?> partyCategory = const Value.absent(),
+                Value<String> partyStatus = const Value.absent(),
                 Value<String> pricingTier = const Value.absent(),
                 Value<String?> gstin = const Value.absent(),
                 Value<String?> pan = const Value.absent(),
@@ -45768,6 +45837,7 @@ class $$PartiesLocalTableTableManager
                 areaCode: areaCode,
                 partyType: partyType,
                 partyCategory: partyCategory,
+                partyStatus: partyStatus,
                 pricingTier: pricingTier,
                 gstin: gstin,
                 pan: pan,
@@ -45802,6 +45872,7 @@ class $$PartiesLocalTableTableManager
                 Value<String?> areaCode = const Value.absent(),
                 Value<String> partyType = const Value.absent(),
                 Value<String?> partyCategory = const Value.absent(),
+                Value<String> partyStatus = const Value.absent(),
                 Value<String> pricingTier = const Value.absent(),
                 Value<String?> gstin = const Value.absent(),
                 Value<String?> pan = const Value.absent(),
@@ -45834,6 +45905,7 @@ class $$PartiesLocalTableTableManager
                 areaCode: areaCode,
                 partyType: partyType,
                 partyCategory: partyCategory,
+                partyStatus: partyStatus,
                 pricingTier: pricingTier,
                 gstin: gstin,
                 pan: pan,

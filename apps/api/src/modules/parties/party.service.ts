@@ -150,6 +150,7 @@ export class PartyService {
       email: input.email?.trim() || null,
       partyType: input.party_type,
       partyCategory: input.party_category ?? null,
+      partyStatus: input.party_status ?? 'regular',
       partyGroup: input.party_group?.trim() || null,
       areaCode: input.area_code?.trim() || null,
       pricingTier: resolvePartyPricingTier(input) ?? 'tier_1',
@@ -259,6 +260,9 @@ export class PartyService {
         : {}),
       ...(input.party_category !== undefined
         ? { partyCategory: input.party_category ?? null }
+        : {}),
+      ...(input.party_status !== undefined
+        ? { partyStatus: input.party_status }
         : {}),
       ...(input.party_group !== undefined
         ? { partyGroup: input.party_group?.trim() || null }

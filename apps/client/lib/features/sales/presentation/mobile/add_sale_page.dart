@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/models/short_payment_handling.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/widgets/hidden_ledger_recovery_dialog.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/widgets/hidden_ledger_summary_tile.dart';
@@ -435,9 +435,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
     }
 
     final paidAmount = form.displayReceivedAmount;
-    final allowHiddenLedger = ref
-        .read(permissionServiceProvider)
-        .canViewHiddenLedger;
+    final allowHiddenLedger = ref.read(canUseHiddenLedgerProvider);
 
     final handling = await showShortPaymentHandlingDialog(
       context,
@@ -461,7 +459,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
   }
 
   Future<double?> _resolveHiddenLedgerRecovery() async {
-    if (!ref.read(permissionServiceProvider).canViewHiddenLedger) return 0;
+    if (!ref.read(canUseHiddenLedgerProvider)) return 0;
 
     final form = ref.read(addSaleFormProvider(sessionKey: _sessionKey));
     if (!form.hasRecoverableMarkup) return 0;
@@ -617,9 +615,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
     final title = widget.readOnly
         ? 'View Sale'
         : (_isEditing ? 'Edit Sale' : 'Sale');
-    final canViewHiddenLedger = ref
-        .watch(permissionServiceProvider)
-        .canViewHiddenLedger;
+    final canViewHiddenLedger = ref.watch(canUseHiddenLedgerProvider);
     final partyId = form.partyId;
     final showHiddenLedgerBanner =
         canViewHiddenLedger && partyId != null && partyId.isNotEmpty;

@@ -130,14 +130,10 @@ class PaymentInFiltersState {
 }
 
 bool needsPaymentInClientSideFiltering(PaymentInFiltersState filters) {
-  return filters.hasColumnFilters ||
-      filters.selectedStatus != 'All Status' ||
-      filters.selectedUser != 'All Users' ||
-      filters.selectedFirm != 'All Firms' ||
-      filters.searchQuery.trim().isNotEmpty;
+  return filters.hasActiveFilters;
 }
 
-extension on PaymentInFiltersState {
+extension PaymentInFiltersStateX on PaymentInFiltersState {
   bool get hasColumnFilters =>
       dateColumnFilter != null ||
       refNoColumnFilter != null ||
@@ -145,6 +141,16 @@ extension on PaymentInFiltersState {
       totalAmountColumnFilter != null ||
       receivedAmountColumnFilter != null ||
       paymentTypeColumnFilter != null;
+
+  bool get hasActiveFilters =>
+      hasColumnFilters ||
+      timeRangeOption != TimeRangeOption.thisMonth ||
+      customDateRange != null ||
+      partyId != null ||
+      selectedStatus != 'All Status' ||
+      selectedUser != 'All Users' ||
+      selectedFirm != 'All Firms' ||
+      searchQuery.trim().isNotEmpty;
 }
 
 PaymentInStatus? _statusFromFilterLabel(String label) => switch (label) {
@@ -480,6 +486,11 @@ class PaymentInFilters extends _$PaymentInFilters {
     state = filter == null
         ? state.copyWith(clearPaymentTypeColumnFilter: true, currentPage: 1)
         : state.copyWith(paymentTypeColumnFilter: filter, currentPage: 1);
+  }
+
+  void clearAllFilters() {
+    _searchDebouncer?.cancel();
+    state = const PaymentInFiltersState();
   }
 }
 
@@ -860,10 +871,26 @@ class PaymentInForm extends _$PaymentInForm {
       }
 
       final service = await ref.read(salesServiceProvider.future);
+      final routeToHiddenLedger =
+          shortPaymentHandling == 'unrecovered' &&
+          shortfallAmount != null &&
+          shortfallAmount > 0;
+      if (routeToHiddenLedger && !state.hasShortPayment) {
+        throw const SalesException(
+          'Received amount must be less than balance due for hidden ledger routing.',
+        );
+      }
+
       final allocations = await service.buildFifoAllocations(
         partyId: state.partyId!,
         amount: payment.receivedAmount,
+        hiddenLedgerShortfall: routeToHiddenLedger ? shortfallAmount! : 0,
       );
+      if (routeToHiddenLedger && allocations.isEmpty) {
+        throw const SalesException(
+          'Hidden ledger short payments require an open sales invoice to allocate against.',
+        );
+      }
 
       final balanceAfterPayment =
           (state.balanceDue - payment.receivedAmount - payment.discount).clamp(
@@ -888,9 +915,11 @@ class PaymentInForm extends _$PaymentInForm {
           balanceAfterPayment: payment.discount > 0
               ? balanceAfterPayment.toStringAsFixed(4)
               : null,
-          shortPaymentHandling: shortPaymentHandling,
-          shortfallAmount: shortfallAmount != null && shortfallAmount > 0
-              ? shortfallAmount.toStringAsFixed(4)
+          shortPaymentHandling: state.hasShortPayment
+              ? shortPaymentHandling
+              : null,
+          shortfallAmount: routeToHiddenLedger
+              ? shortfallAmount!.toStringAsFixed(4)
               : null,
           allocations: allocations,
           bankAccountId: state.bankAccountId,

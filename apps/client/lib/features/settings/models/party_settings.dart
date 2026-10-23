@@ -121,6 +121,7 @@ class PartySettings {
     required this.paymentReminderDueDays,
     required this.reminderAdditionalMessage,
     required this.loyaltyPointsEnabled,
+    required this.hiddenLedgerEnabled,
     required this.additionalFields,
   });
 
@@ -133,6 +134,7 @@ class PartySettings {
     paymentReminderDueDays: 15,
     reminderAdditionalMessage: '',
     loyaltyPointsEnabled: false,
+    hiddenLedgerEnabled: true,
     additionalFields: PartyAdditionalFieldCatalog.defaultFields(),
   );
 
@@ -173,6 +175,8 @@ class PartySettings {
           defaults.reminderAdditionalMessage,
       loyaltyPointsEnabled:
           json['loyaltyPointsEnabled'] as bool? ?? defaults.loyaltyPointsEnabled,
+      hiddenLedgerEnabled:
+          json['hiddenLedgerEnabled'] as bool? ?? defaults.hiddenLedgerEnabled,
       additionalFields: fields,
     );
   }
@@ -185,6 +189,7 @@ class PartySettings {
   final int paymentReminderDueDays;
   final String reminderAdditionalMessage;
   final bool loyaltyPointsEnabled;
+  final bool hiddenLedgerEnabled;
   final List<PartyAdditionalFieldConfig> additionalFields;
 
   PartySettings copyWith({
@@ -196,6 +201,7 @@ class PartySettings {
     int? paymentReminderDueDays,
     String? reminderAdditionalMessage,
     bool? loyaltyPointsEnabled,
+    bool? hiddenLedgerEnabled,
     List<PartyAdditionalFieldConfig>? additionalFields,
   }) {
     return PartySettings(
@@ -213,6 +219,7 @@ class PartySettings {
       reminderAdditionalMessage:
           reminderAdditionalMessage ?? this.reminderAdditionalMessage,
       loyaltyPointsEnabled: loyaltyPointsEnabled ?? this.loyaltyPointsEnabled,
+      hiddenLedgerEnabled: hiddenLedgerEnabled ?? this.hiddenLedgerEnabled,
       additionalFields: additionalFields ?? this.additionalFields,
     );
   }
@@ -226,6 +233,7 @@ class PartySettings {
     'paymentReminderDueDays': paymentReminderDueDays,
     'reminderAdditionalMessage': reminderAdditionalMessage,
     'loyaltyPointsEnabled': loyaltyPointsEnabled,
+    'hiddenLedgerEnabled': hiddenLedgerEnabled,
     'additionalFields': [
       for (var i = 0; i < additionalFields.length; i++)
         additionalFields[i].toJson(i),

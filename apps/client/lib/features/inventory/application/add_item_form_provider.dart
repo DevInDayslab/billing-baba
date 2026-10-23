@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.d
 import 'package:billing_baba/features/inventory/models/mappers/add_item_form_mapper.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_discount.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,9 +68,12 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void setItemNameFromController(String value) {
-    if (value == state.itemName && !state.itemNameError) return;
+    final name = value.isEmpty
+        ? value
+        : Validators.capitalizeFirstLetter(value);
+    if (name == state.itemName && !state.itemNameError) return;
     state = state.copyWith(
-      itemName: value,
+      itemName: name,
       itemNameError: false,
       isDirty: true,
     );

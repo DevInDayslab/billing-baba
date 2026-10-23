@@ -646,7 +646,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: _SidebarTokens.textMuted,
+                                  color: _SidebarTokens.textActive,
                                   fontSize: 13,
                                   height: 1.2,
                                 ),
@@ -664,7 +664,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                               child: Text(
                                 _searchShortcutBadge(),
                                 style: const TextStyle(
-                                  color: _SidebarTokens.textMuted,
+                                  color: _SidebarTokens.textActive,
                                   fontSize: 10,
                                   fontWeight: FontWeight.w500,
                                   height: 1.2,

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/providers/data_refresh.dart';
-import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/loyalty/application/loyalty_service.dart';
@@ -445,9 +445,7 @@ class AddSaleForm extends _$AddSaleForm {
   }
 
   void applyPartyDetails(PartyModel party) {
-    final canViewHiddenLedger = ref
-        .read(permissionServiceProvider)
-        .canViewHiddenLedger;
+    final canViewHiddenLedger = ref.read(canUseHiddenLedgerProvider);
     final loyaltyAvailable = LoyaltyRules.isEligibleParty(party)
         ? _cachedLoyaltyAvailable(party.id)
         : 0.0;
@@ -494,7 +492,7 @@ class AddSaleForm extends _$AddSaleForm {
   }
 
   Future<void> _refreshHiddenLedgerBalance(String partyId) async {
-    if (!ref.read(permissionServiceProvider).canViewHiddenLedger) {
+    if (!ref.read(canUseHiddenLedgerProvider)) {
       state = state.copyWith(clearHiddenLedgerBalance: true);
       return;
     }

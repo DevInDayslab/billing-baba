@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/hidden_ledger/models/short_payment_handling.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/widgets/short_payment_handling_dialog.dart';
 import 'package:billing_baba/features/payments/presentation/shared/payment_flow_launcher.dart';
 import 'package:billing_baba/features/payments/presentation/shared/payment_intent_builder.dart';
@@ -39,6 +40,7 @@ Future<void> showPaymentInDialog(
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
+    useRootNavigator: true,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -109,6 +111,7 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
       context,
       paidAmount: form.receivedAmount + form.discount,
       targetAmount: form.balanceDue,
+      allowHiddenLedger: ref.read(canUseHiddenLedgerProvider),
     );
   }
 
@@ -117,10 +120,18 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
     final payment = notifier.buildPaymentModel();
     if (payment == null) return;
 
-    final form = ref.read(paymentInFormProvider);
     final handling = await _resolveShortPaymentHandling();
-    if (!mounted || handling == null) return;
+    if (!mounted) return;
+    if (handling == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose how to record the shortfall to continue.'),
+        ),
+      );
+      return;
+    }
 
+    final form = ref.read(paymentInFormProvider);
     final shortfall = form.hasShortPayment
         ? (form.balanceDue - form.receivedAmount - form.discount)
               .clamp(0, double.infinity)
@@ -175,9 +186,17 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
         VoucherPrintActions.showSaveBeforePrinting(context);
         return;
       }
-      final form = ref.read(paymentInFormProvider);
       final handling = await _resolveShortPaymentHandling();
-      if (!mounted || handling == null) return;
+      if (!mounted) return;
+      if (handling == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Choose how to record the shortfall to continue.'),
+          ),
+        );
+        return;
+      }
+      final form = ref.read(paymentInFormProvider);
       final shortfall = form.hasShortPayment
           ? (form.balanceDue - form.receivedAmount - form.discount)
                 .clamp(0, double.infinity)

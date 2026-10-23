@@ -16,6 +16,12 @@ export const partyCategoryEnum = pgEnum('party_category', [
   'custom',
 ]);
 
+export const partyRelationshipStatusEnum = pgEnum('party_relationship_status', [
+  'good',
+  'risky',
+  'regular',
+]);
+
 export const pricingTierEnum = pgEnum('pricing_tier', [
   'tier_1',
   'tier_2',

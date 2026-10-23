@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_brand_picker_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_category_picker_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:flutter/material.dart';
@@ -132,6 +133,7 @@ class GeneralInformationSection extends StatelessWidget {
                 child: TextField(
                   controller: itemNameController,
                   style: saleFieldTextStyle,
+                  inputFormatters: const [CapitalizeFirstCharacterFormatter()],
                   decoration: buildFormControlDecoration(
                     labelText: nameLabel,
                     hasError: itemNameError,

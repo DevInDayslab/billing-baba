@@ -88,6 +88,7 @@ class PartyMasterRepository {
       areaCode: row.areaCode,
       partyType: row.partyType,
       partyCategory: row.partyCategory,
+      partyStatus: row.partyStatus,
       pricingTier: row.pricingTier,
       gstin: row.gstin,
       stateCode: row.stateCode,
@@ -127,6 +128,7 @@ class PartyMasterRepository {
       partyGroup: _emptyToNull(party.partyGroup),
       areaCode: _emptyToNull(party.areaCode),
       partyType: party.partyType,
+      partyStatus: party.relationshipStatus.apiValue,
       pricingTier: PriceTier.toApiTier(party.defaultPriceTier),
       gstin: _emptyToNull(party.gstin),
       creditLimit: party.creditLimit.isEmpty ? '0' : party.creditLimit,
@@ -167,6 +169,7 @@ class PartyMasterRepository {
       areaCode: merged.areaCode,
       partyType: merged.partyType,
       partyCategory: merged.partyCategory,
+      partyStatus: merged.partyStatus,
       pricingTier: merged.pricingTier,
       gstin: merged.gstin,
       stateCode: merged.stateCode,
@@ -251,6 +254,7 @@ class PartyMasterRepository {
       areaCode: _emptyToNull(request.areaCode),
       partyType: request.partyType,
       partyCategory: request.partyCategory,
+      partyStatus: request.partyStatus,
       pricingTier: request.pricingTier,
       gstin: _emptyToNull(request.gstin),
       stateCode: _emptyToNull(request.stateCode),
@@ -276,6 +280,7 @@ class PartyMasterRepository {
       areaCode: _coalesceNullable(request.areaCode, existing.areaCode),
       partyType: request.partyType ?? existing.partyType,
       partyCategory: request.partyCategory ?? existing.partyCategory,
+      partyStatus: request.partyStatus ?? existing.partyStatus,
       pricingTier: request.pricingTier ?? existing.pricingTier,
       gstin: _coalesceNullable(request.gstin, existing.gstin),
       stateCode: _coalesceNullable(request.stateCode, existing.stateCode),
@@ -302,6 +307,7 @@ class PartyMasterRepository {
       'area_code': row.areaCode,
       'party_type': row.partyType,
       'party_category': row.partyCategory,
+      'party_status': row.partyStatus,
       'pricing_tier': row.pricingTier,
       'gstin': row.gstin,
       'state_code': row.stateCode,
@@ -344,6 +350,7 @@ class _PartyFields {
     this.partyGroup,
     this.areaCode,
     this.partyCategory,
+    this.partyStatus = 'regular',
     this.gstin,
     this.stateCode,
     this.areaId,
@@ -363,6 +370,7 @@ class _PartyFields {
   final String? areaCode;
   final String partyType;
   final String? partyCategory;
+  final String partyStatus;
   final String pricingTier;
   final String? gstin;
   final String? stateCode;

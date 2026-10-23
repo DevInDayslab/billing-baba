@@ -42,6 +42,7 @@ export function AppRoutes() {
       </Route>
 
       <Route element={<MainLayout subtitle="Import contacts" maxWidthClassName="max-w-3xl" />}>
+        <Route path="/import-contacts" element={<ImportContactsPage />} />
         <Route path="/import-contacts/:token" element={<ImportContactsPage />} />
       </Route>
 

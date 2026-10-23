@@ -72,7 +72,7 @@ final class BusinessListProvider
   BusinessList create() => BusinessList();
 }
 
-String _$businessListHash() => r'dbb256c4866457276349a1cd18848fd78fc0a43f';
+String _$businessListHash() => r'dd1fd74a8156412c077a92a3a1e8ec83e99ab066';
 
 abstract class _$BusinessList extends $AsyncNotifier<List<BusinessModel>> {
   FutureOr<List<BusinessModel>> build();

@@ -1,6 +1,9 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_highlighted_text.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_dot_row.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_selector.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_status_chip.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:flutter/material.dart';
@@ -11,12 +14,20 @@ class PartyNameStack extends StatelessWidget {
     required this.party,
     required this.nameStyle,
     this.searchQuery = '',
+    this.showStatusDot = false,
+    this.allowStatusChange = false,
     super.key,
   });
 
   final PartyModel party;
   final TextStyle nameStyle;
   final String searchQuery;
+
+  /// Read-only coloured dot next to the name.
+  final bool showStatusDot;
+
+  /// Dot opens status menu (sales / POS only).
+  final bool allowStatusChange;
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +47,29 @@ class PartyNameStack extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _NameLine(
-          text: title,
-          style: compactNameStyle,
-          searchQuery: searchQuery,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: _NameLine(
+                text: title,
+                style: compactNameStyle,
+                searchQuery: searchQuery,
+              ),
+            ),
+            if (showStatusDot || allowStatusChange) ...[
+              const SizedBox(width: 6),
+              if (allowStatusChange)
+                PartyRelationshipStatusSelector(party: party)
+              else
+                Tooltip(
+                  message: PartyRelationshipStatusDotRow.tooltipMessage(
+                    party.displayRelationshipStatus,
+                  ),
+                  child: PartyStatusDot.forParty(party),
+                ),
+            ],
+          ],
         ),
         if (PartyModel.hasDistinctLegalName(party)) ...[
           const SizedBox(height: 1),

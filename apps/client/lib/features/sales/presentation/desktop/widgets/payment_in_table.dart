@@ -35,6 +35,8 @@ class PaymentInTable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final recordsAsync = ref.watch(paymentInRecordsProvider);
     final paginated = ref.watch(paginatedPaymentInRecordsProvider);
+    final filters = ref.watch(paymentInFiltersProvider);
+    final filtersNotifier = ref.read(paymentInFiltersProvider.notifier);
     final notifier = ref.read(paymentInRecordsProvider.notifier);
 
     return DecoratedBox(
@@ -61,6 +63,13 @@ class PaymentInTable extends ConsumerWidget {
                     color: AppColors.textPrimary,
                   ),
                 ),
+                if (filters.hasActiveFilters) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  TextButton(
+                    onPressed: filtersNotifier.clearAllFilters,
+                    child: const Text('Clear Filters'),
+                  ),
+                ],
                 const Spacer(),
                 ExpandableTableSearchField(
                   hint: 'Search Data',
@@ -111,10 +120,7 @@ class _PaymentInTransactionsTable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(paymentInFiltersProvider);
     final hasActiveFilters = needsPaymentInClientSideFiltering(filters);
-
-    if (items.isEmpty) {
-      return _EmptyTransactionsState(isFiltered: hasActiveFilters);
-    }
+    final filtersNotifier = ref.read(paymentInFiltersProvider.notifier);
 
     final rows = [
       for (var i = 0; i < items.length; i++)
@@ -133,12 +139,24 @@ class _PaymentInTransactionsTable extends ConsumerWidget {
           ref.read(paymentInFiltersProvider.notifier).setStatus(status),
     );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      child: ResizableDataTable(
-        columns: columns,
-        rows: rows,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          child: ResizableDataTable(
+            columns: columns,
+            rows: rows,
+          ),
+        ),
+        if (items.isEmpty)
+          _EmptyTransactionsState(
+            isFiltered: hasActiveFilters,
+            onClearFilters: hasActiveFilters
+                ? filtersNotifier.clearAllFilters
+                : null,
+          ),
+      ],
     );
   }
 }
@@ -230,6 +248,13 @@ class PaymentInTableRows {
 
 class _PaymentInTableColumns {
   const _PaymentInTableColumns._();
+
+  static const statusFilterOptions = [
+    'All Status',
+    'Paid',
+    'Partial',
+    'Unpaid',
+  ];
 
   static List<ResizableDataColumn> build({
     required BuildContext context,
@@ -339,9 +364,21 @@ class _PaymentInTableColumns {
       ),
       ResizableDataColumn(
         initialWidth: _statusColWidth,
-        header: _StatusColumnFilterHeader(
-          onStatusFilter: onStatusFilter,
-          selectedStatus: filters.selectedStatus,
+        header: TableColumnFilterTrigger(
+          config: const ColumnFilter(
+            id: 'status',
+            title: 'Status',
+            type: FilterType.singleSelect,
+            values: _PaymentInTableColumns.statusFilterOptions,
+          ),
+          initialValue: filters.selectedStatus != 'All Status'
+              ? SelectColumnFilter(value: filters.selectedStatus)
+              : null,
+          onApply: (result) {
+            final selected =
+                FilterUtils.fromResult(result) as SelectColumnFilter?;
+            onStatusFilter(selected?.value ?? 'All Status');
+          },
         ),
       ),
       const ResizableDataColumn(
@@ -350,212 +387,6 @@ class _PaymentInTableColumns {
         header: _HeaderCell(label: 'Actions'),
       ),
     ];
-  }
-}
-
-class _StatusColumnFilterHeader extends StatefulWidget {
-  const _StatusColumnFilterHeader({
-    required this.onStatusFilter,
-    required this.selectedStatus,
-  });
-
-  final ValueChanged<String> onStatusFilter;
-  final String selectedStatus;
-
-  @override
-  State<_StatusColumnFilterHeader> createState() =>
-      _StatusColumnFilterHeaderState();
-}
-
-class _StatusColumnFilterHeaderState extends State<_StatusColumnFilterHeader> {
-  final LayerLink _layerLink = LayerLink();
-  final GlobalKey _triggerKey = GlobalKey();
-  OverlayEntry? _overlayEntry;
-
-  static const _headerStyle = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    color: AppColors.textSecondary,
-  );
-
-  static const _statusOptions = [
-    'All Status',
-    'Paid',
-    'Partial',
-    'Unpaid',
-  ];
-
-  @override
-  void dispose() {
-    _removeOverlay();
-    super.dispose();
-  }
-
-  void _removeOverlay() {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-  }
-
-  void _toggleMenu() {
-    if (_overlayEntry != null) {
-      _removeOverlay();
-      return;
-    }
-    _showMenu();
-  }
-
-  void _showMenu() {
-    final renderBox =
-        _triggerKey.currentContext?.findRenderObject() as RenderBox?;
-    if (renderBox == null || !renderBox.hasSize) return;
-
-    final overlay = Overlay.of(context);
-
-    _overlayEntry = OverlayEntry(
-      builder: (overlayContext) {
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _removeOverlay,
-              ),
-            ),
-            CompositedTransformFollower(
-              link: _layerLink,
-              showWhenUnlinked: false,
-              targetAnchor: Alignment.bottomLeft,
-              offset: const Offset(0, 4),
-              child: Material(
-                elevation: 4,
-                shadowColor: Colors.black26,
-                color: AppColors.surface,
-                borderRadius: AppRadius.mdBorder,
-                clipBehavior: Clip.antiAlias,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 160),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final option in _statusOptions)
-                        _StatusFilterMenuItem(
-                          label: option,
-                          isSelected: option == widget.selectedStatus,
-                          onTap: () {
-                            _removeOverlay();
-                            widget.onStatusFilter(option);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-
-    overlay.insert(_overlayEntry!);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isActive = widget.selectedStatus != 'All Status';
-
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: _cellHorizontalPadding,
-          vertical: AppSpacing.sm,
-        ),
-        child: Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Status',
-                style: _headerStyle,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 2,
-              ),
-            ),
-            const SizedBox(width: 2),
-            InkWell(
-              key: _triggerKey,
-              onTap: _toggleMenu,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: Icon(
-                  Icons.filter_list,
-                  size: 14,
-                  color: isActive ? AppColors.primary : AppColors.textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusFilterMenuItem extends StatelessWidget {
-  const _StatusFilterMenuItem({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  static const _hoverColor = Color(0xFFF5F5F5);
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        hoverColor: _hoverColor,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 20,
-                child: isSelected
-                    ? Center(
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: Colors.black87,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      )
-                    : null,
-              ),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Colors.black87,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -622,9 +453,13 @@ class _DataCell extends StatelessWidget {
 }
 
 class _EmptyTransactionsState extends StatelessWidget {
-  const _EmptyTransactionsState({this.isFiltered = false});
+  const _EmptyTransactionsState({
+    this.isFiltered = false,
+    this.onClearFilters,
+  });
 
   final bool isFiltered;
+  final VoidCallback? onClearFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -663,6 +498,13 @@ class _EmptyTransactionsState extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
+          if (onClearFilters != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton(
+              onPressed: onClearFilters,
+              child: const Text('Clear Filters'),
+            ),
+          ],
         ],
       ),
     );

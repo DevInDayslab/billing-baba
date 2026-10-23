@@ -46,6 +46,7 @@ class PartySync {
               areaCode: Value(existing?.areaCode),
               partyType: Value(existing?.partyType ?? 'customer'),
               partyCategory: Value(existing?.partyCategory),
+              partyStatus: Value(existing?.partyStatus ?? 'regular'),
               pricingTier: Value(existing?.pricingTier ?? 'tier_1'),
               gstin: Value(existing?.gstin),
               stateCode: Value(existing?.stateCode),
@@ -94,6 +95,9 @@ class PartySync {
             ),
             partyCategory: Value(
               _str(payload, 'party_category') ?? existing?.partyCategory,
+            ),
+            partyStatus: Value(
+              _str(payload, 'party_status') ?? existing?.partyStatus ?? 'regular',
             ),
             pricingTier: Value(
               _str(payload, 'pricing_tier') ??

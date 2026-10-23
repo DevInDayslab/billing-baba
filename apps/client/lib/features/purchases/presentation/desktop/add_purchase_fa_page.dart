@@ -173,6 +173,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
               child: _LabeledField(
                 label: 'Party *',
                 child: BillingNamePartySearchField(
+                  allowRelationshipStatusChange: false,
                   value: form.party,
                   selectedPartyId: form.partyId,
                   hasError: form.partyHasError,

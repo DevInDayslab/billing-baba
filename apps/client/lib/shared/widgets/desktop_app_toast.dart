@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/routing/app_navigator_key.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/shared/layout/dashboard_layout.dart';
 import 'package:flutter/material.dart';
@@ -40,7 +41,11 @@ abstract final class DesktopAppToast {
     dismiss();
     _onClosed = onClosed;
 
-    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlay = _resolveOverlay(context);
+    if (overlay == null) {
+      onClosed?.call();
+      return;
+    }
     final style = _styleFor(variant);
 
     _entry = OverlayEntry(
@@ -129,6 +134,25 @@ abstract final class DesktopAppToast {
     if (duration > Duration.zero) {
       _autoDismissTimer = Timer(duration, dismiss);
     }
+  }
+
+  static OverlayState? _resolveOverlay(BuildContext context) {
+    if (context.mounted) {
+      final fromContext = Overlay.maybeOf(context, rootOverlay: true);
+      if (fromContext != null) return fromContext;
+    }
+
+    final navigator = rootNavigatorKey.currentState;
+    if (navigator?.overlay != null) {
+      return navigator!.overlay;
+    }
+
+    final navContext = rootNavigatorKey.currentContext;
+    if (navContext != null && navContext.mounted) {
+      return Overlay.maybeOf(navContext, rootOverlay: true);
+    }
+
+    return null;
   }
 
   static void showFromSnackBar(

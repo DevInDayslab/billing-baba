@@ -59,7 +59,8 @@ class PartyMoreDetailsDialog extends ConsumerWidget {
 
     final lines = <_DetailLine>[
       _DetailLine('Party Type', party.partyTypeLabel),
-      _DetailLine('Status', party.statusLabel),
+      _DetailLine('Party Status', party.displayRelationshipStatus.label),
+      _DetailLine('Active', party.statusLabel),
       if (party.alias.trim().isNotEmpty)
         _DetailLine('Alias', party.alias.trim()),
       if (party.partyGroup.trim().isNotEmpty)

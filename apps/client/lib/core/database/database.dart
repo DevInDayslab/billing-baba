@@ -87,7 +87,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   /// Drift schema version — keep in sync with [schemaVersion].
-  static const currentSchemaVersion = 32;
+  static const currentSchemaVersion = 33;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -400,6 +400,9 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(otherIncomesLocal);
         await m.createTable(loanAccountsLocal);
         await m.createTable(loanTransactionsLocal);
+      }
+      if (from < 33) {
+        await _addColumnIfMissing(m, partiesLocal, partiesLocal.partyStatus);
       }
     },
   );

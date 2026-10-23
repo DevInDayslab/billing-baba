@@ -9,6 +9,7 @@ const partyCategoryValues = [
   'manufacturer',
   'custom',
 ] as const;
+const partyStatusValues = ['good', 'risky', 'regular'] as const;
 const pricingTierInput = z.enum(PRICING_TIER_INPUT_VALUES);
 const sortFieldValues = ['name', 'created_at', 'opening_balance'] as const;
 const sortOrderValues = ['asc', 'desc'] as const;
@@ -125,6 +126,7 @@ export const createPartyBodySchema = z.object({
   gstin: optionalGstin,
   party_type: z.enum(partyTypeValues).default('customer'),
   party_category: z.enum(partyCategoryValues).optional(),
+  party_status: z.enum(partyStatusValues).optional().default('regular'),
   party_group: optionalText(100),
   area_code: optionalText(50),
   pricing_tier: pricingTierInput.optional(),
