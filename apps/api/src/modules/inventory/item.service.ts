@@ -226,6 +226,7 @@ export class ItemService extends InventoryServiceBase {
         reorderLevel: input.reorder_level ?? null,
         defaultTaxRate: input.default_tax_rate ?? null,
         primaryImageUrl: input.primary_image_url ?? null,
+        customFields: input.custom_fields ?? null,
         createdBy: userId ?? null,
         updatedBy: userId ?? null,
       });
@@ -386,6 +387,9 @@ export class ItemService extends InventoryServiceBase {
         : {}),
       ...(input.primary_image_url !== undefined
         ? { primaryImageUrl: input.primary_image_url }
+        : {}),
+      ...(input.custom_fields !== undefined
+        ? { customFields: input.custom_fields }
         : {}),
       updatedBy: userId ?? null,
     });

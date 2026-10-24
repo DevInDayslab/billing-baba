@@ -300,11 +300,11 @@ class StockSection extends StatelessWidget {
   Widget _buildAtPriceField(double width) {
     return _stockFormField(
       width: width,
-      label: 'At Price',
+      label: 'At Purchase Price',
       child: TextField(
         controller: openingPriceController,
         style: saleFieldTextStyle,
-        decoration: buildFormControlDecoration(labelText: 'At Price'),
+        decoration: buildFormControlDecoration(labelText: 'At Purchase Price'),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: _priceFormatters,
         onChanged: (v) {

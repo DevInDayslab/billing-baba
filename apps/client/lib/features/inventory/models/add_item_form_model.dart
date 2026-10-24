@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
+import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 
 enum PriceTaxMode { withoutTax, withTax }
@@ -216,7 +217,19 @@ class AddItemFormState {
     this.isDirty = false,
     this.batchTrackingEnabled = false,
     this.openingStockBatches = const [],
+    this.additionalCess = 0,
+    this.customFieldValues = AddItemFormState.defaultCustomFieldValues,
   });
+
+  /// Must stay in sync with [ItemCustomFieldsCodec.slotCount] (const ctor).
+  static const List<String> defaultCustomFieldValues = [
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+  ];
 
   final ItemType itemType;
   final String itemName;
@@ -281,6 +294,8 @@ class AddItemFormState {
   final bool isDirty;
   final bool batchTrackingEnabled;
   final List<OpeningStockBatchRow> openingStockBatches;
+  final double additionalCess;
+  final List<String> customFieldValues;
 
   String? errorFor(String field) => fieldErrors[field];
 
@@ -379,6 +394,8 @@ class AddItemFormState {
     bool? batchTrackingEnabled,
     List<OpeningStockBatchRow>? openingStockBatches,
     bool clearOpeningStockBatches = false,
+    double? additionalCess,
+    List<String>? customFieldValues,
   }) {
     return AddItemFormState(
       itemType: itemType ?? this.itemType,
@@ -451,6 +468,8 @@ class AddItemFormState {
       openingStockBatches: clearOpeningStockBatches
           ? const []
           : (openingStockBatches ?? this.openingStockBatches),
+      additionalCess: additionalCess ?? this.additionalCess,
+      customFieldValues: customFieldValues ?? this.customFieldValues,
     );
   }
 }

@@ -53,10 +53,26 @@ class MobileAddItemPricingSection extends StatelessWidget {
     this.salePriceAmount = 0,
     this.wholesalePriceAmount = 0,
     this.purchasePriceAmount = 0,
+    this.showMrp = true,
+    this.showMrpSaleDiscount = true,
+    this.mrpLabel = 'MRP',
+    this.showSalePriceDiscount = true,
+    this.showTaxRate = true,
+    this.showAdditionalCess = false,
+    this.additionalCessController,
+    this.onAdditionalCessChanged,
     super.key,
   });
 
   final bool isService;
+  final bool showMrp;
+  final bool showMrpSaleDiscount;
+  final String mrpLabel;
+  final bool showSalePriceDiscount;
+  final bool showTaxRate;
+  final bool showAdditionalCess;
+  final TextEditingController? additionalCessController;
+  final ValueChanged<double>? onAdditionalCessChanged;
   final bool showWholesaleSection;
   final VoidCallback onAddWholesale;
   final bool showPriceAmountInWords;
@@ -108,46 +124,51 @@ class MobileAddItemPricingSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          MobileAddItemTheme.sectionBandDivider(),
-          MobileAddItemTheme.sectionHeader('MRP'),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: MobileAddItemTheme.horizontalPadding,
+          if (showMrp) ...[
+            MobileAddItemTheme.sectionBandDivider(),
+            MobileAddItemTheme.sectionHeader(mrpLabel),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: MobileAddItemTheme.horizontalPadding,
+              ),
+              child: Column(
+                children: [
+                  MobileAddItemField(
+                    controller: mrpController,
+                    label: mrpLabel,
+                    hint: mrpLabel,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: _priceFormatters,
+                    onChanged: (v) =>
+                        onMrpChanged(parseIndianItemPriceInput(v)),
+                  ),
+                  PriceAmountInWordsHint(
+                    amount: mrpAmount,
+                    enabled: showPriceAmountInWords,
+                  ),
+                  if (showMrpSaleDiscount) ...[
+                    const SizedBox(height: MobileAddItemTheme.fieldSpacing),
+                    MobileAddItemField(
+                      controller: mrpSaleDiscountController,
+                      label: 'Disc. On MRP For Sale (%)',
+                      hint: 'Disc. On MRP For Sale (%)',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (v) =>
+                          onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
+                      suffix: _DiscountTypeChip(
+                        kind: mrpSaleDiscountKind,
+                        onChanged: onMrpSaleDiscountKindChanged,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-            child: Column(
-              children: [
-                MobileAddItemField(
-                  controller: mrpController,
-                  label: 'MRP',
-                  hint: 'MRP',
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: _priceFormatters,
-                  onChanged: (v) => onMrpChanged(parseIndianItemPriceInput(v)),
-                ),
-                PriceAmountInWordsHint(
-                  amount: mrpAmount,
-                  enabled: showPriceAmountInWords,
-                ),
-                const SizedBox(height: MobileAddItemTheme.fieldSpacing),
-                MobileAddItemField(
-                  controller: mrpSaleDiscountController,
-                  label: 'Disc. On MRP For Sale (%)',
-                  hint: 'Disc. On MRP For Sale (%)',
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  onChanged: (v) =>
-                      onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
-                  suffix: _DiscountTypeChip(
-                    kind: mrpSaleDiscountKind,
-                    onChanged: onMrpSaleDiscountKindChanged,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
           MobileAddItemTheme.sectionBandDivider(),
           MobileAddItemTheme.sectionHeader('Sale Price'),
           Padding(
@@ -176,21 +197,23 @@ class MobileAddItemPricingSection extends StatelessWidget {
                   amount: salePriceAmount,
                   enabled: showPriceAmountInWords,
                 ),
-                const SizedBox(height: MobileAddItemTheme.fieldSpacing),
-                MobileAddItemField(
-                  controller: salePriceDiscountController,
-                  label: 'Disc. On Sale Price...',
-                  hint: 'Disc. On Sale Price...',
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                if (showSalePriceDiscount) ...[
+                  const SizedBox(height: MobileAddItemTheme.fieldSpacing),
+                  MobileAddItemField(
+                    controller: salePriceDiscountController,
+                    label: 'Disc. On Sale Price...',
+                    hint: 'Disc. On Sale Price...',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (v) =>
+                        onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
+                    suffix: _DiscountTypeChip(
+                      kind: salePriceDiscountKind,
+                      onChanged: onSalePriceDiscountKindChanged,
+                    ),
                   ),
-                  onChanged: (v) =>
-                      onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
-                  suffix: _DiscountTypeChip(
-                    kind: salePriceDiscountKind,
-                    onChanged: onSalePriceDiscountKindChanged,
-                  ),
-                ),
+                ],
                 if (showWholesaleSection) ...[
                   const SizedBox(height: 8),
                   MobileAddItemField(
@@ -271,24 +294,52 @@ class MobileAddItemPricingSection extends StatelessWidget {
               ),
             ),
           ],
-          MobileAddItemTheme.sectionBandDivider(),
-          MobileAddItemTheme.sectionHeader('Taxes'),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              MobileAddItemTheme.horizontalPadding,
-              0,
-              MobileAddItemTheme.horizontalPadding,
-              16,
-            ),
-            child: InputDecorator(
-              decoration: MobileAddItemTheme.fieldDecoration(label: 'Tax Rate'),
-              child: GstTaxRateSelectDropdown(
-                borderless: true,
-                value: taxRate,
-                onSelected: onTaxRateChanged,
+          if (showTaxRate) ...[
+            MobileAddItemTheme.sectionBandDivider(),
+            MobileAddItemTheme.sectionHeader('Taxes'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MobileAddItemTheme.horizontalPadding,
+                0,
+                MobileAddItemTheme.horizontalPadding,
+                16,
+              ),
+              child: InputDecorator(
+                decoration: MobileAddItemTheme.fieldDecoration(
+                  label: 'Tax Rate',
+                ),
+                child: GstTaxRateSelectDropdown(
+                  borderless: true,
+                  value: taxRate,
+                  onSelected: onTaxRateChanged,
+                ),
               ),
             ),
-          ),
+          ],
+          if (showAdditionalCess &&
+              additionalCessController != null &&
+              onAdditionalCessChanged != null) ...[
+            MobileAddItemTheme.sectionBandDivider(),
+            MobileAddItemTheme.sectionHeader('Additional Cess'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                MobileAddItemTheme.horizontalPadding,
+                0,
+                MobileAddItemTheme.horizontalPadding,
+                16,
+              ),
+              child: MobileAddItemField(
+                controller: additionalCessController!,
+                label: 'Additional Cess (%)',
+                hint: 'Additional Cess (%)',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: (v) =>
+                    onAdditionalCessChanged!(double.tryParse(v) ?? 0),
+              ),
+            ),
+          ],
           if (showTierPricing &&
               priceControllerFor != null &&
               onUpdateTierPrice != null)

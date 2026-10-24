@@ -16,6 +16,7 @@ import {
   itemSuppliers,
   itemTierPrices,
   stockLevels,
+  unitConversions,
   unitDefinitions,
 } from '../../../db/schema/inventory/tables';
 import { todos } from '../../../db/schema/notifications/tables';
@@ -178,6 +179,7 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'reorderLevel',
       'defaultTaxRate',
       'primaryImageUrl',
+      'customFields',
     ],
   }),
   unit_definitions: defineEntity({
@@ -191,6 +193,11 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'isSystem',
       'isActive',
     ],
+  }),
+  unit_conversions: defineEntity({
+    entityType: 'unit_conversions',
+    table: unitConversions,
+    allowedColumns: ['fromUnitId', 'toUnitId', 'conversionFactor'],
   }),
   tax_rates: defineEntity({
     entityType: 'tax_rates',

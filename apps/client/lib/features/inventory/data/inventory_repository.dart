@@ -18,6 +18,7 @@ import 'package:billing_baba/features/inventory/data/inventory_remote_data_sourc
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/stock_adjustment_command_repository.dart';
+import 'package:billing_baba/features/inventory/data/unit_conversion_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/unit_master_repository.dart';
 import 'package:billing_baba/features/inventory/models/dto/brand_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/category_dto.dart';
@@ -66,6 +67,7 @@ class InventoryRepository {
     this._itemBom,
     this._itemAlternatives,
     this._itemTierPrices,
+    this._unitConversions,
     this._deviceIdReader,
     this._stockApplier,
     this._metadata,
@@ -85,6 +87,7 @@ class InventoryRepository {
   final ItemBomMasterRepository? _itemBom;
   final ItemAlternativeMasterRepository? _itemAlternatives;
   final ItemTierPriceMasterRepository? _itemTierPrices;
+  final UnitConversionMasterRepository? _unitConversions;
   final String? Function()? _deviceIdReader;
   final InventoryDocumentStockApplier? _stockApplier;
   final SyncMetadataStore? _metadata;
@@ -399,7 +402,10 @@ class InventoryRepository {
 
   Future<UnitDetailDto> getUnit(String id) async {
     final local = await _units?.getActive(id);
-    if (local != null) return local;
+    if (local != null) {
+      final conversions = await _unitConversions?.listForFromUnit(id) ?? [];
+      return local.copyWith(conversions: conversions);
+    }
     return _remote.getUnit(id);
   }
 
@@ -414,19 +420,39 @@ class InventoryRepository {
 
   Future<PaginatedUnitConversionsDto> getUnitConversions(
     UnitConversionListQuery query,
-  ) => _remote.listUnitConversions(query);
+  ) async {
+    if (_unitConversions != null) {
+      await _unitConversions.hydrateFromRemoteIfEmpty();
+      return _unitConversions.list(query);
+    }
+    return _remote.listUnitConversions(query);
+  }
 
   Future<UnitConversionDto> createUnitConversion(
     CreateUnitConversionRequest request,
-  ) => _remote.createUnitConversion(request);
+  ) {
+    if (_unitConversions != null) {
+      return _unitConversions.create(request);
+    }
+    return _remote.createUnitConversion(request);
+  }
 
   Future<UnitConversionDto> updateUnitConversion(
     String id,
     UpdateUnitConversionRequest request,
-  ) => _remote.updateUnitConversion(id, request);
+  ) {
+    if (_unitConversions != null) {
+      return _unitConversions.update(id, request);
+    }
+    return _remote.updateUnitConversion(id, request);
+  }
 
-  Future<void> deleteUnitConversion(String id) =>
-      _remote.deleteUnitConversion(id);
+  Future<void> deleteUnitConversion(String id) {
+    if (_unitConversions != null) {
+      return _unitConversions.softDelete(id);
+    }
+    return _remote.deleteUnitConversion(id);
+  }
 
   Future<PaginatedGodownsDto> getGodowns(GodownListQuery query) =>
       _godowns?.list(query) ?? _remote.listGodowns(query);

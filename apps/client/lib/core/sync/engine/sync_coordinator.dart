@@ -22,6 +22,7 @@ import 'package:billing_baba/features/inventory/data/item_supplier_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_tier_price_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/stock_level_sync.dart';
+import 'package:billing_baba/features/inventory/data/unit_conversion_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
 import 'package:billing_baba/features/parties/data/party_sync.dart';
 import 'package:billing_baba/features/loans/data/loan_sync.dart';
@@ -59,6 +60,7 @@ class SyncCoordinator {
     this._itemBomCostSync,
     this._itemAlternativeSync,
     this._itemTierPriceSync,
+    this._unitConversionSync,
     this._unitSync,
     this._taxRateSync,
     this._bankAccountSync,
@@ -95,6 +97,7 @@ class SyncCoordinator {
     this.itemAlternativesEntityType = 'item_alternatives',
     this.itemTierPricesEntityType = 'item_tier_prices',
     this.unitEntityType = 'unit_definitions',
+    this.unitConversionsEntityType = 'unit_conversions',
     this.taxRateEntityType = 'tax_rates',
     this.bankAccountsEntityType = 'bank_accounts',
     this.withholdingTaxSectionsEntityType = 'withholding_tax_sections',
@@ -137,6 +140,7 @@ class SyncCoordinator {
   final ItemBomCostSync? _itemBomCostSync;
   final ItemAlternativeSync? _itemAlternativeSync;
   final ItemTierPriceSync? _itemTierPriceSync;
+  final UnitConversionSync? _unitConversionSync;
   final UnitSync? _unitSync;
   final TaxRateSync? _taxRateSync;
   final BankAccountSync? _bankAccountSync;
@@ -173,6 +177,7 @@ class SyncCoordinator {
   final String itemAlternativesEntityType;
   final String itemTierPricesEntityType;
   final String unitEntityType;
+  final String unitConversionsEntityType;
   final String taxRateEntityType;
   final String bankAccountsEntityType;
   final String withholdingTaxSectionsEntityType;
@@ -202,7 +207,7 @@ class SyncCoordinator {
 
   String get _pullEntityTypes =>
       '$categoryEntityType,$brandEntityType,$partyEntityType,$itemEntityType,'
-      '$itemSuppliersEntityType,$itemBomMaterialsEntityType,$itemBomCostsEntityType,$itemAlternativesEntityType,$itemTierPricesEntityType,$unitEntityType,$taxRateEntityType,$bankAccountsEntityType,$withholdingTaxSectionsEntityType,$withholdingTaxEntriesEntityType,$taxDepositsEntityType,$godownEntityType,'
+      '$itemSuppliersEntityType,$itemBomMaterialsEntityType,$itemBomCostsEntityType,$itemAlternativesEntityType,$itemTierPricesEntityType,$unitEntityType,$unitConversionsEntityType,$taxRateEntityType,$bankAccountsEntityType,$withholdingTaxSectionsEntityType,$withholdingTaxEntriesEntityType,$taxDepositsEntityType,$godownEntityType,'
       '$businessSettingsEntityType,$salesDocumentsEntityType,'
       '$salesDocumentLinesEntityType,$purchaseDocumentsEntityType,'
       '$purchaseDocumentLinesEntityType,$leadsEntityType,'
@@ -224,6 +229,7 @@ class SyncCoordinator {
       type == itemAlternativesEntityType ||
       type == itemTierPricesEntityType ||
       type == unitEntityType ||
+      type == unitConversionsEntityType ||
       type == taxRateEntityType ||
       type == bankAccountsEntityType ||
       type == withholdingTaxSectionsEntityType ||
@@ -916,6 +922,17 @@ class SyncCoordinator {
           deviceId: deviceId,
           payload: payload,
         );
+      case 'unit_conversions':
+        await _unitConversionSync?.applyChange(
+          businessId: businessId,
+          entityId: entityId,
+          syncVersion: syncVersion,
+          updatedAt: updatedAt,
+          isDeleted: isDeleted,
+          deletedAt: deletedAt,
+          deviceId: deviceId,
+          payload: payload,
+        );
       case 'tax_rates':
         await _taxRateSync?.applyChange(
           businessId: businessId,
@@ -1268,6 +1285,13 @@ class SyncCoordinator {
           updatedAt: updatedAt,
           deviceId: deviceId,
         );
+      case 'unit_conversions':
+        await _unitConversionSync?.updateAckMeta(
+          entityId: entityId,
+          syncVersion: syncVersion,
+          updatedAt: updatedAt,
+          deviceId: deviceId,
+        );
       case 'tax_rates':
         await _taxRateSync?.updateAckMeta(
           entityId: entityId,
@@ -1514,6 +1538,7 @@ class SyncCoordinator {
     'item_tier_prices',
     'item_alternatives',
     'unit_definitions',
+    'unit_conversions',
     'tax_rates',
     'bank_accounts',
     'godowns',

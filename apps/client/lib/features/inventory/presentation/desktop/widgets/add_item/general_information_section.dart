@@ -45,6 +45,7 @@ class GeneralInformationSection extends StatelessWidget {
     this.showDescription = true,
     this.showHsnSacCode = true,
     this.descriptionFieldLabel = 'Description',
+    this.onScanBarcode,
     super.key,
   });
 
@@ -79,6 +80,7 @@ class GeneralInformationSection extends StatelessWidget {
   final bool showDescription;
   final bool showHsnSacCode;
   final String descriptionFieldLabel;
+  final VoidCallback? onScanBarcode;
   bool get _isProduct => itemType == ItemType.product;
 
   static const _gridRowGap = 12.0;
@@ -179,21 +181,39 @@ class GeneralInformationSection extends StatelessWidget {
                   style: saleFieldTextStyle,
                   decoration: buildFormControlDecoration(
                     labelText: codeLabel,
-                    suffix: TextButton(
-                      onPressed: onAssignCode,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: const Text(
-                        'Assign Code',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                    suffix: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (itemType == ItemType.product &&
+                            onScanBarcode != null)
+                          IconButton(
+                            onPressed: onScanBarcode,
+                            icon: const Icon(Icons.qr_code_scanner, size: 20),
+                            color: AppColors.textSecondary,
+                            tooltip: 'Scan barcode',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                          ),
+                        TextButton(
+                          onPressed: onAssignCode,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text(
+                            'Assign Code',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                   onChanged: onItemCodeChanged,

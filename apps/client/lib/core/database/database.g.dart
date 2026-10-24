@@ -10431,6 +10431,17 @@ class $ItemsLocalTable extends ItemsLocal
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _customFieldsMeta = const VerificationMeta(
+    'customFields',
+  );
+  @override
+  late final GeneratedColumn<String> customFields = GeneratedColumn<String>(
+    'custom_fields',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _syncVersionMeta = const VerificationMeta(
     'syncVersion',
   );
@@ -10526,6 +10537,7 @@ class $ItemsLocalTable extends ItemsLocal
     reorderLevel,
     defaultTaxRate,
     primaryImageUrl,
+    customFields,
     syncVersion,
     isDeleted,
     createdAt,
@@ -10704,6 +10716,15 @@ class $ItemsLocalTable extends ItemsLocal
         ),
       );
     }
+    if (data.containsKey('custom_fields')) {
+      context.handle(
+        _customFieldsMeta,
+        customFields.isAcceptableOrUnknown(
+          data['custom_fields']!,
+          _customFieldsMeta,
+        ),
+      );
+    }
     if (data.containsKey('sync_version')) {
       context.handle(
         _syncVersionMeta,
@@ -10844,6 +10865,10 @@ class $ItemsLocalTable extends ItemsLocal
         DriftSqlType.string,
         data['${effectivePrefix}primary_image_url'],
       ),
+      customFields: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}custom_fields'],
+      ),
       syncVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sync_version'],
@@ -10900,6 +10925,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
   final String? reorderLevel;
   final String? defaultTaxRate;
   final String? primaryImageUrl;
+  final String? customFields;
   final int syncVersion;
   final bool isDeleted;
   final DateTime createdAt;
@@ -10929,6 +10955,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     this.reorderLevel,
     this.defaultTaxRate,
     this.primaryImageUrl,
+    this.customFields,
     required this.syncVersion,
     required this.isDeleted,
     required this.createdAt,
@@ -10986,6 +11013,9 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     }
     if (!nullToAbsent || primaryImageUrl != null) {
       map['primary_image_url'] = Variable<String>(primaryImageUrl);
+    }
+    if (!nullToAbsent || customFields != null) {
+      map['custom_fields'] = Variable<String>(customFields);
     }
     map['sync_version'] = Variable<int>(syncVersion);
     map['is_deleted'] = Variable<bool>(isDeleted);
@@ -11048,6 +11078,9 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       primaryImageUrl: primaryImageUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(primaryImageUrl),
+      customFields: customFields == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customFields),
       syncVersion: Value(syncVersion),
       isDeleted: Value(isDeleted),
       createdAt: Value(createdAt),
@@ -11089,6 +11122,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       reorderLevel: serializer.fromJson<String?>(json['reorderLevel']),
       defaultTaxRate: serializer.fromJson<String?>(json['defaultTaxRate']),
       primaryImageUrl: serializer.fromJson<String?>(json['primaryImageUrl']),
+      customFields: serializer.fromJson<String?>(json['customFields']),
       syncVersion: serializer.fromJson<int>(json['syncVersion']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -11123,6 +11157,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       'reorderLevel': serializer.toJson<String?>(reorderLevel),
       'defaultTaxRate': serializer.toJson<String?>(defaultTaxRate),
       'primaryImageUrl': serializer.toJson<String?>(primaryImageUrl),
+      'customFields': serializer.toJson<String?>(customFields),
       'syncVersion': serializer.toJson<int>(syncVersion),
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -11155,6 +11190,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     Value<String?> reorderLevel = const Value.absent(),
     Value<String?> defaultTaxRate = const Value.absent(),
     Value<String?> primaryImageUrl = const Value.absent(),
+    Value<String?> customFields = const Value.absent(),
     int? syncVersion,
     bool? isDeleted,
     DateTime? createdAt,
@@ -11190,6 +11226,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     primaryImageUrl: primaryImageUrl.present
         ? primaryImageUrl.value
         : this.primaryImageUrl,
+    customFields: customFields.present ? customFields.value : this.customFields,
     syncVersion: syncVersion ?? this.syncVersion,
     isDeleted: isDeleted ?? this.isDeleted,
     createdAt: createdAt ?? this.createdAt,
@@ -11241,6 +11278,9 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       primaryImageUrl: data.primaryImageUrl.present
           ? data.primaryImageUrl.value
           : this.primaryImageUrl,
+      customFields: data.customFields.present
+          ? data.customFields.value
+          : this.customFields,
       syncVersion: data.syncVersion.present
           ? data.syncVersion.value
           : this.syncVersion,
@@ -11277,6 +11317,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
           ..write('reorderLevel: $reorderLevel, ')
           ..write('defaultTaxRate: $defaultTaxRate, ')
           ..write('primaryImageUrl: $primaryImageUrl, ')
+          ..write('customFields: $customFields, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
@@ -11311,6 +11352,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     reorderLevel,
     defaultTaxRate,
     primaryImageUrl,
+    customFields,
     syncVersion,
     isDeleted,
     createdAt,
@@ -11344,6 +11386,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
           other.reorderLevel == this.reorderLevel &&
           other.defaultTaxRate == this.defaultTaxRate &&
           other.primaryImageUrl == this.primaryImageUrl &&
+          other.customFields == this.customFields &&
           other.syncVersion == this.syncVersion &&
           other.isDeleted == this.isDeleted &&
           other.createdAt == this.createdAt &&
@@ -11375,6 +11418,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
   final Value<String?> reorderLevel;
   final Value<String?> defaultTaxRate;
   final Value<String?> primaryImageUrl;
+  final Value<String?> customFields;
   final Value<int> syncVersion;
   final Value<bool> isDeleted;
   final Value<DateTime> createdAt;
@@ -11405,6 +11449,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     this.reorderLevel = const Value.absent(),
     this.defaultTaxRate = const Value.absent(),
     this.primaryImageUrl = const Value.absent(),
+    this.customFields = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -11436,6 +11481,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     this.reorderLevel = const Value.absent(),
     this.defaultTaxRate = const Value.absent(),
     this.primaryImageUrl = const Value.absent(),
+    this.customFields = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
     required DateTime createdAt,
@@ -11471,6 +11517,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     Expression<String>? reorderLevel,
     Expression<String>? defaultTaxRate,
     Expression<String>? primaryImageUrl,
+    Expression<String>? customFields,
     Expression<int>? syncVersion,
     Expression<bool>? isDeleted,
     Expression<DateTime>? createdAt,
@@ -11502,6 +11549,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
       if (reorderLevel != null) 'reorder_level': reorderLevel,
       if (defaultTaxRate != null) 'default_tax_rate': defaultTaxRate,
       if (primaryImageUrl != null) 'primary_image_url': primaryImageUrl,
+      if (customFields != null) 'custom_fields': customFields,
       if (syncVersion != null) 'sync_version': syncVersion,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (createdAt != null) 'created_at': createdAt,
@@ -11535,6 +11583,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     Value<String?>? reorderLevel,
     Value<String?>? defaultTaxRate,
     Value<String?>? primaryImageUrl,
+    Value<String?>? customFields,
     Value<int>? syncVersion,
     Value<bool>? isDeleted,
     Value<DateTime>? createdAt,
@@ -11566,6 +11615,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
       reorderLevel: reorderLevel ?? this.reorderLevel,
       defaultTaxRate: defaultTaxRate ?? this.defaultTaxRate,
       primaryImageUrl: primaryImageUrl ?? this.primaryImageUrl,
+      customFields: customFields ?? this.customFields,
       syncVersion: syncVersion ?? this.syncVersion,
       isDeleted: isDeleted ?? this.isDeleted,
       createdAt: createdAt ?? this.createdAt,
@@ -11645,6 +11695,9 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     if (primaryImageUrl.present) {
       map['primary_image_url'] = Variable<String>(primaryImageUrl.value);
     }
+    if (customFields.present) {
+      map['custom_fields'] = Variable<String>(customFields.value);
+    }
     if (syncVersion.present) {
       map['sync_version'] = Variable<int>(syncVersion.value);
     }
@@ -11694,6 +11747,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
           ..write('reorderLevel: $reorderLevel, ')
           ..write('defaultTaxRate: $defaultTaxRate, ')
           ..write('primaryImageUrl: $primaryImageUrl, ')
+          ..write('customFields: $customFields, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
@@ -16082,6 +16136,687 @@ class UnitDefinitionsLocalCompanion
           ..write('decimalPlaces: $decimalPlaces, ')
           ..write('isSystem: $isSystem, ')
           ..write('isActive: $isActive, ')
+          ..write('syncVersion: $syncVersion, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $UnitConversionsLocalTable extends UnitConversionsLocal
+    with TableInfo<$UnitConversionsLocalTable, UnitConversionTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UnitConversionsLocalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _businessIdMeta = const VerificationMeta(
+    'businessId',
+  );
+  @override
+  late final GeneratedColumn<String> businessId = GeneratedColumn<String>(
+    'business_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fromUnitIdMeta = const VerificationMeta(
+    'fromUnitId',
+  );
+  @override
+  late final GeneratedColumn<String> fromUnitId = GeneratedColumn<String>(
+    'from_unit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _toUnitIdMeta = const VerificationMeta(
+    'toUnitId',
+  );
+  @override
+  late final GeneratedColumn<String> toUnitId = GeneratedColumn<String>(
+    'to_unit_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conversionFactorMeta = const VerificationMeta(
+    'conversionFactor',
+  );
+  @override
+  late final GeneratedColumn<String> conversionFactor = GeneratedColumn<String>(
+    'conversion_factor',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncVersionMeta = const VerificationMeta(
+    'syncVersion',
+  );
+  @override
+  late final GeneratedColumn<int> syncVersion = GeneratedColumn<int>(
+    'sync_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
+    'isDeleted',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+    'is_deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    businessId,
+    fromUnitId,
+    toUnitId,
+    conversionFactor,
+    syncVersion,
+    isDeleted,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    deviceId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'unit_conversions_local';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UnitConversionTableData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('business_id')) {
+      context.handle(
+        _businessIdMeta,
+        businessId.isAcceptableOrUnknown(data['business_id']!, _businessIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_businessIdMeta);
+    }
+    if (data.containsKey('from_unit_id')) {
+      context.handle(
+        _fromUnitIdMeta,
+        fromUnitId.isAcceptableOrUnknown(
+          data['from_unit_id']!,
+          _fromUnitIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_fromUnitIdMeta);
+    }
+    if (data.containsKey('to_unit_id')) {
+      context.handle(
+        _toUnitIdMeta,
+        toUnitId.isAcceptableOrUnknown(data['to_unit_id']!, _toUnitIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_toUnitIdMeta);
+    }
+    if (data.containsKey('conversion_factor')) {
+      context.handle(
+        _conversionFactorMeta,
+        conversionFactor.isAcceptableOrUnknown(
+          data['conversion_factor']!,
+          _conversionFactorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_conversionFactorMeta);
+    }
+    if (data.containsKey('sync_version')) {
+      context.handle(
+        _syncVersionMeta,
+        syncVersion.isAcceptableOrUnknown(
+          data['sync_version']!,
+          _syncVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(
+        _isDeletedMeta,
+        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  UnitConversionTableData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UnitConversionTableData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      businessId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}business_id'],
+      )!,
+      fromUnitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}from_unit_id'],
+      )!,
+      toUnitId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_unit_id'],
+      )!,
+      conversionFactor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversion_factor'],
+      )!,
+      syncVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sync_version'],
+      )!,
+      isDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deleted'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      ),
+    );
+  }
+
+  @override
+  $UnitConversionsLocalTable createAlias(String alias) {
+    return $UnitConversionsLocalTable(attachedDatabase, alias);
+  }
+}
+
+class UnitConversionTableData extends DataClass
+    implements Insertable<UnitConversionTableData> {
+  final String id;
+  final String businessId;
+  final String fromUnitId;
+  final String toUnitId;
+  final String conversionFactor;
+  final int syncVersion;
+  final bool isDeleted;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String? deviceId;
+  const UnitConversionTableData({
+    required this.id,
+    required this.businessId,
+    required this.fromUnitId,
+    required this.toUnitId,
+    required this.conversionFactor,
+    required this.syncVersion,
+    required this.isDeleted,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    this.deviceId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['business_id'] = Variable<String>(businessId);
+    map['from_unit_id'] = Variable<String>(fromUnitId);
+    map['to_unit_id'] = Variable<String>(toUnitId);
+    map['conversion_factor'] = Variable<String>(conversionFactor);
+    map['sync_version'] = Variable<int>(syncVersion);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || deviceId != null) {
+      map['device_id'] = Variable<String>(deviceId);
+    }
+    return map;
+  }
+
+  UnitConversionsLocalCompanion toCompanion(bool nullToAbsent) {
+    return UnitConversionsLocalCompanion(
+      id: Value(id),
+      businessId: Value(businessId),
+      fromUnitId: Value(fromUnitId),
+      toUnitId: Value(toUnitId),
+      conversionFactor: Value(conversionFactor),
+      syncVersion: Value(syncVersion),
+      isDeleted: Value(isDeleted),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      deviceId: deviceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deviceId),
+    );
+  }
+
+  factory UnitConversionTableData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UnitConversionTableData(
+      id: serializer.fromJson<String>(json['id']),
+      businessId: serializer.fromJson<String>(json['businessId']),
+      fromUnitId: serializer.fromJson<String>(json['fromUnitId']),
+      toUnitId: serializer.fromJson<String>(json['toUnitId']),
+      conversionFactor: serializer.fromJson<String>(json['conversionFactor']),
+      syncVersion: serializer.fromJson<int>(json['syncVersion']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      deviceId: serializer.fromJson<String?>(json['deviceId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'businessId': serializer.toJson<String>(businessId),
+      'fromUnitId': serializer.toJson<String>(fromUnitId),
+      'toUnitId': serializer.toJson<String>(toUnitId),
+      'conversionFactor': serializer.toJson<String>(conversionFactor),
+      'syncVersion': serializer.toJson<int>(syncVersion),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'deviceId': serializer.toJson<String?>(deviceId),
+    };
+  }
+
+  UnitConversionTableData copyWith({
+    String? id,
+    String? businessId,
+    String? fromUnitId,
+    String? toUnitId,
+    String? conversionFactor,
+    int? syncVersion,
+    bool? isDeleted,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    Value<String?> deviceId = const Value.absent(),
+  }) => UnitConversionTableData(
+    id: id ?? this.id,
+    businessId: businessId ?? this.businessId,
+    fromUnitId: fromUnitId ?? this.fromUnitId,
+    toUnitId: toUnitId ?? this.toUnitId,
+    conversionFactor: conversionFactor ?? this.conversionFactor,
+    syncVersion: syncVersion ?? this.syncVersion,
+    isDeleted: isDeleted ?? this.isDeleted,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    deviceId: deviceId.present ? deviceId.value : this.deviceId,
+  );
+  UnitConversionTableData copyWithCompanion(
+    UnitConversionsLocalCompanion data,
+  ) {
+    return UnitConversionTableData(
+      id: data.id.present ? data.id.value : this.id,
+      businessId: data.businessId.present
+          ? data.businessId.value
+          : this.businessId,
+      fromUnitId: data.fromUnitId.present
+          ? data.fromUnitId.value
+          : this.fromUnitId,
+      toUnitId: data.toUnitId.present ? data.toUnitId.value : this.toUnitId,
+      conversionFactor: data.conversionFactor.present
+          ? data.conversionFactor.value
+          : this.conversionFactor,
+      syncVersion: data.syncVersion.present
+          ? data.syncVersion.value
+          : this.syncVersion,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UnitConversionTableData(')
+          ..write('id: $id, ')
+          ..write('businessId: $businessId, ')
+          ..write('fromUnitId: $fromUnitId, ')
+          ..write('toUnitId: $toUnitId, ')
+          ..write('conversionFactor: $conversionFactor, ')
+          ..write('syncVersion: $syncVersion, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('deviceId: $deviceId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    businessId,
+    fromUnitId,
+    toUnitId,
+    conversionFactor,
+    syncVersion,
+    isDeleted,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    deviceId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UnitConversionTableData &&
+          other.id == this.id &&
+          other.businessId == this.businessId &&
+          other.fromUnitId == this.fromUnitId &&
+          other.toUnitId == this.toUnitId &&
+          other.conversionFactor == this.conversionFactor &&
+          other.syncVersion == this.syncVersion &&
+          other.isDeleted == this.isDeleted &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.deviceId == this.deviceId);
+}
+
+class UnitConversionsLocalCompanion
+    extends UpdateCompanion<UnitConversionTableData> {
+  final Value<String> id;
+  final Value<String> businessId;
+  final Value<String> fromUnitId;
+  final Value<String> toUnitId;
+  final Value<String> conversionFactor;
+  final Value<int> syncVersion;
+  final Value<bool> isDeleted;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String?> deviceId;
+  final Value<int> rowid;
+  const UnitConversionsLocalCompanion({
+    this.id = const Value.absent(),
+    this.businessId = const Value.absent(),
+    this.fromUnitId = const Value.absent(),
+    this.toUnitId = const Value.absent(),
+    this.conversionFactor = const Value.absent(),
+    this.syncVersion = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UnitConversionsLocalCompanion.insert({
+    required String id,
+    required String businessId,
+    required String fromUnitId,
+    required String toUnitId,
+    required String conversionFactor,
+    this.syncVersion = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       businessId = Value(businessId),
+       fromUnitId = Value(fromUnitId),
+       toUnitId = Value(toUnitId),
+       conversionFactor = Value(conversionFactor),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<UnitConversionTableData> custom({
+    Expression<String>? id,
+    Expression<String>? businessId,
+    Expression<String>? fromUnitId,
+    Expression<String>? toUnitId,
+    Expression<String>? conversionFactor,
+    Expression<int>? syncVersion,
+    Expression<bool>? isDeleted,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? deviceId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (businessId != null) 'business_id': businessId,
+      if (fromUnitId != null) 'from_unit_id': fromUnitId,
+      if (toUnitId != null) 'to_unit_id': toUnitId,
+      if (conversionFactor != null) 'conversion_factor': conversionFactor,
+      if (syncVersion != null) 'sync_version': syncVersion,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (deviceId != null) 'device_id': deviceId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UnitConversionsLocalCompanion copyWith({
+    Value<String>? id,
+    Value<String>? businessId,
+    Value<String>? fromUnitId,
+    Value<String>? toUnitId,
+    Value<String>? conversionFactor,
+    Value<int>? syncVersion,
+    Value<bool>? isDeleted,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String?>? deviceId,
+    Value<int>? rowid,
+  }) {
+    return UnitConversionsLocalCompanion(
+      id: id ?? this.id,
+      businessId: businessId ?? this.businessId,
+      fromUnitId: fromUnitId ?? this.fromUnitId,
+      toUnitId: toUnitId ?? this.toUnitId,
+      conversionFactor: conversionFactor ?? this.conversionFactor,
+      syncVersion: syncVersion ?? this.syncVersion,
+      isDeleted: isDeleted ?? this.isDeleted,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      deviceId: deviceId ?? this.deviceId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (businessId.present) {
+      map['business_id'] = Variable<String>(businessId.value);
+    }
+    if (fromUnitId.present) {
+      map['from_unit_id'] = Variable<String>(fromUnitId.value);
+    }
+    if (toUnitId.present) {
+      map['to_unit_id'] = Variable<String>(toUnitId.value);
+    }
+    if (conversionFactor.present) {
+      map['conversion_factor'] = Variable<String>(conversionFactor.value);
+    }
+    if (syncVersion.present) {
+      map['sync_version'] = Variable<int>(syncVersion.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UnitConversionsLocalCompanion(')
+          ..write('id: $id, ')
+          ..write('businessId: $businessId, ')
+          ..write('fromUnitId: $fromUnitId, ')
+          ..write('toUnitId: $toUnitId, ')
+          ..write('conversionFactor: $conversionFactor, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
@@ -40822,6 +41557,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ItemTierPricesLocalTable(this);
   late final $UnitDefinitionsLocalTable unitDefinitionsLocal =
       $UnitDefinitionsLocalTable(this);
+  late final $UnitConversionsLocalTable unitConversionsLocal =
+      $UnitConversionsLocalTable(this);
   late final $TaxRatesLocalTable taxRatesLocal = $TaxRatesLocalTable(this);
   late final $BankAccountsLocalTable bankAccountsLocal =
       $BankAccountsLocalTable(this);
@@ -40931,6 +41668,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     itemBomCostsLocal,
     itemTierPricesLocal,
     unitDefinitionsLocal,
+    unitConversionsLocal,
     taxRatesLocal,
     bankAccountsLocal,
     godownsLocal,
@@ -45976,6 +46714,7 @@ typedef $$ItemsLocalTableCreateCompanionBuilder =
       Value<String?> reorderLevel,
       Value<String?> defaultTaxRate,
       Value<String?> primaryImageUrl,
+      Value<String?> customFields,
       Value<int> syncVersion,
       Value<bool> isDeleted,
       required DateTime createdAt,
@@ -46008,6 +46747,7 @@ typedef $$ItemsLocalTableUpdateCompanionBuilder =
       Value<String?> reorderLevel,
       Value<String?> defaultTaxRate,
       Value<String?> primaryImageUrl,
+      Value<String?> customFields,
       Value<int> syncVersion,
       Value<bool> isDeleted,
       Value<DateTime> createdAt,
@@ -46133,6 +46873,11 @@ class $$ItemsLocalTableFilterComposer
 
   ColumnFilters<String> get primaryImageUrl => $composableBuilder(
     column: $table.primaryImageUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get customFields => $composableBuilder(
+    column: $table.customFields,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -46286,6 +47031,11 @@ class $$ItemsLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get customFields => $composableBuilder(
+    column: $table.customFields,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get syncVersion => $composableBuilder(
     column: $table.syncVersion,
     builder: (column) => ColumnOrderings(column),
@@ -46412,6 +47162,11 @@ class $$ItemsLocalTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get customFields => $composableBuilder(
+    column: $table.customFields,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get syncVersion => $composableBuilder(
     column: $table.syncVersion,
     builder: (column) => column,
@@ -46486,6 +47241,7 @@ class $$ItemsLocalTableTableManager
                 Value<String?> reorderLevel = const Value.absent(),
                 Value<String?> defaultTaxRate = const Value.absent(),
                 Value<String?> primaryImageUrl = const Value.absent(),
+                Value<String?> customFields = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -46516,6 +47272,7 @@ class $$ItemsLocalTableTableManager
                 reorderLevel: reorderLevel,
                 defaultTaxRate: defaultTaxRate,
                 primaryImageUrl: primaryImageUrl,
+                customFields: customFields,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
                 createdAt: createdAt,
@@ -46548,6 +47305,7 @@ class $$ItemsLocalTableTableManager
                 Value<String?> reorderLevel = const Value.absent(),
                 Value<String?> defaultTaxRate = const Value.absent(),
                 Value<String?> primaryImageUrl = const Value.absent(),
+                Value<String?> customFields = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 required DateTime createdAt,
@@ -46578,6 +47336,7 @@ class $$ItemsLocalTableTableManager
                 reorderLevel: reorderLevel,
                 defaultTaxRate: defaultTaxRate,
                 primaryImageUrl: primaryImageUrl,
+                customFields: customFields,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
                 createdAt: createdAt,
@@ -48775,6 +49534,344 @@ typedef $$UnitDefinitionsLocalTableProcessedTableManager =
         >,
       ),
       UnitDefinitionTableData,
+      PrefetchHooks Function()
+    >;
+typedef $$UnitConversionsLocalTableCreateCompanionBuilder =
+    UnitConversionsLocalCompanion Function({
+      required String id,
+      required String businessId,
+      required String fromUnitId,
+      required String toUnitId,
+      required String conversionFactor,
+      Value<int> syncVersion,
+      Value<bool> isDeleted,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String?> deviceId,
+      Value<int> rowid,
+    });
+typedef $$UnitConversionsLocalTableUpdateCompanionBuilder =
+    UnitConversionsLocalCompanion Function({
+      Value<String> id,
+      Value<String> businessId,
+      Value<String> fromUnitId,
+      Value<String> toUnitId,
+      Value<String> conversionFactor,
+      Value<int> syncVersion,
+      Value<bool> isDeleted,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String?> deviceId,
+      Value<int> rowid,
+    });
+
+class $$UnitConversionsLocalTableFilterComposer
+    extends Composer<_$AppDatabase, $UnitConversionsLocalTable> {
+  $$UnitConversionsLocalTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get businessId => $composableBuilder(
+    column: $table.businessId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fromUnitId => $composableBuilder(
+    column: $table.fromUnitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toUnitId => $composableBuilder(
+    column: $table.toUnitId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conversionFactor => $composableBuilder(
+    column: $table.conversionFactor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncVersion => $composableBuilder(
+    column: $table.syncVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UnitConversionsLocalTableOrderingComposer
+    extends Composer<_$AppDatabase, $UnitConversionsLocalTable> {
+  $$UnitConversionsLocalTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get businessId => $composableBuilder(
+    column: $table.businessId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fromUnitId => $composableBuilder(
+    column: $table.fromUnitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toUnitId => $composableBuilder(
+    column: $table.toUnitId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conversionFactor => $composableBuilder(
+    column: $table.conversionFactor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncVersion => $composableBuilder(
+    column: $table.syncVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UnitConversionsLocalTableAnnotationComposer
+    extends Composer<_$AppDatabase, $UnitConversionsLocalTable> {
+  $$UnitConversionsLocalTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get businessId => $composableBuilder(
+    column: $table.businessId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fromUnitId => $composableBuilder(
+    column: $table.fromUnitId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get toUnitId =>
+      $composableBuilder(column: $table.toUnitId, builder: (column) => column);
+
+  GeneratedColumn<String> get conversionFactor => $composableBuilder(
+    column: $table.conversionFactor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get syncVersion => $composableBuilder(
+    column: $table.syncVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+}
+
+class $$UnitConversionsLocalTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $UnitConversionsLocalTable,
+          UnitConversionTableData,
+          $$UnitConversionsLocalTableFilterComposer,
+          $$UnitConversionsLocalTableOrderingComposer,
+          $$UnitConversionsLocalTableAnnotationComposer,
+          $$UnitConversionsLocalTableCreateCompanionBuilder,
+          $$UnitConversionsLocalTableUpdateCompanionBuilder,
+          (
+            UnitConversionTableData,
+            BaseReferences<
+              _$AppDatabase,
+              $UnitConversionsLocalTable,
+              UnitConversionTableData
+            >,
+          ),
+          UnitConversionTableData,
+          PrefetchHooks Function()
+        > {
+  $$UnitConversionsLocalTableTableManager(
+    _$AppDatabase db,
+    $UnitConversionsLocalTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UnitConversionsLocalTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UnitConversionsLocalTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$UnitConversionsLocalTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> businessId = const Value.absent(),
+                Value<String> fromUnitId = const Value.absent(),
+                Value<String> toUnitId = const Value.absent(),
+                Value<String> conversionFactor = const Value.absent(),
+                Value<int> syncVersion = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> deviceId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UnitConversionsLocalCompanion(
+                id: id,
+                businessId: businessId,
+                fromUnitId: fromUnitId,
+                toUnitId: toUnitId,
+                conversionFactor: conversionFactor,
+                syncVersion: syncVersion,
+                isDeleted: isDeleted,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                deviceId: deviceId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String businessId,
+                required String fromUnitId,
+                required String toUnitId,
+                required String conversionFactor,
+                Value<int> syncVersion = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> deviceId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UnitConversionsLocalCompanion.insert(
+                id: id,
+                businessId: businessId,
+                fromUnitId: fromUnitId,
+                toUnitId: toUnitId,
+                conversionFactor: conversionFactor,
+                syncVersion: syncVersion,
+                isDeleted: isDeleted,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                deviceId: deviceId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UnitConversionsLocalTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $UnitConversionsLocalTable,
+      UnitConversionTableData,
+      $$UnitConversionsLocalTableFilterComposer,
+      $$UnitConversionsLocalTableOrderingComposer,
+      $$UnitConversionsLocalTableAnnotationComposer,
+      $$UnitConversionsLocalTableCreateCompanionBuilder,
+      $$UnitConversionsLocalTableUpdateCompanionBuilder,
+      (
+        UnitConversionTableData,
+        BaseReferences<
+          _$AppDatabase,
+          $UnitConversionsLocalTable,
+          UnitConversionTableData
+        >,
+      ),
+      UnitConversionTableData,
       PrefetchHooks Function()
     >;
 typedef $$TaxRatesLocalTableCreateCompanionBuilder =
@@ -60281,6 +61378,8 @@ class $AppDatabaseManager {
       $$ItemTierPricesLocalTableTableManager(_db, _db.itemTierPricesLocal);
   $$UnitDefinitionsLocalTableTableManager get unitDefinitionsLocal =>
       $$UnitDefinitionsLocalTableTableManager(_db, _db.unitDefinitionsLocal);
+  $$UnitConversionsLocalTableTableManager get unitConversionsLocal =>
+      $$UnitConversionsLocalTableTableManager(_db, _db.unitConversionsLocal);
   $$TaxRatesLocalTableTableManager get taxRatesLocal =>
       $$TaxRatesLocalTableTableManager(_db, _db.taxRatesLocal);
   $$BankAccountsLocalTableTableManager get bankAccountsLocal =>

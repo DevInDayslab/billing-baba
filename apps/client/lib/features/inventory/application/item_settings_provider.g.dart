@@ -76,7 +76,7 @@ final class ItemSettingsNotifierProvider
 }
 
 String _$itemSettingsNotifierHash() =>
-    r'235a9980abe4529393cf242ec44182696e31ac51';
+    r'5283b4866890e791a97a6fa824f6cd60a7642047';
 
 abstract class _$ItemSettingsNotifier extends $AsyncNotifier<ItemSettings> {
   FutureOr<ItemSettings> build();

@@ -73,6 +73,7 @@ export function toItemListRecord(
     reorder_level: row.reorderLevel,
     default_tax_rate: row.defaultTaxRate,
     primary_image_url: row.primaryImageUrl,
+    custom_fields: row.customFields,
     alternative_item_ids: alternativeItemIds,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),

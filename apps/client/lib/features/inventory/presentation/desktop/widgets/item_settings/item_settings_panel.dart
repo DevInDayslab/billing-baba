@@ -4,6 +4,8 @@ import 'package:billing_baba/shared/utils/debouncer.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_additional_fields_section.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_custom_fields_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_rows.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -77,6 +79,80 @@ class _ItemSettingsPanelState extends ConsumerState<ItemSettingsPanel> {
 
   void _update(ItemSettingsUpdater updater) {
     widget.onUpdate(updater);
+  }
+
+  Future<void> _patchFromPanel(ItemSettingsUpdater updater) async {
+    _update(updater);
+  }
+
+  Future<void> _openAdditionalItemFields(
+    BuildContext context,
+    ItemSettings settings,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.mdBorder),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720, maxHeight: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  child: Text(
+                    'Additional Item Fields',
+                    style: AppTypography.inter(
+                      fontSize: AppTypography.titleMediumSize,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const Divider(height: 1, color: listPanelCardBorder),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: ItemSettingsAdditionalFieldsSection(
+                      settings: settings,
+                      onPatch: _patchFromPanel,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Done'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openCustomFields(
+    BuildContext context,
+    ItemSettings settings,
+  ) async {
+    final saved = await showItemCustomFieldsDialog(
+      context: context,
+      initial: settings.vyapar.customFields,
+    );
+    if (saved == null) return;
+    _update((s) => s.copyWithVyapar((vy) => vy.copyWith(customFields: saved)));
   }
 
   Future<void> _pickDefaultUnit(List<InventoryUnit> units) async {
@@ -309,27 +385,13 @@ class _ItemSettingsPanelState extends ConsumerState<ItemSettingsPanel> {
           children: [
             ItemSettingsNavRow(
               label: 'Additional Item Fields',
-              isPremium: true,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Additional item fields coming soon'),
-                  ),
-                );
-              },
+              onTap: () => _openAdditionalItemFields(context, widget.settings),
             ),
             const ItemSettingsDivider(),
             ItemSettingsNavRow(
               label: 'Item Custom Fields',
               infoTooltip: 'Create custom fields for items.',
-              isPremium: true,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Item custom fields coming soon'),
-                  ),
-                );
-              },
+              onTap: () => _openCustomFields(context, widget.settings),
             ),
             const ItemSettingsDivider(),
             ItemSettingsToggleRow(

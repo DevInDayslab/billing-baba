@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/inventory_constants.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
+import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_bom_model.dart';
@@ -67,6 +68,7 @@ abstract final class AddItemFormMapper {
       openingCostPerUnit: hasOpeningStock ? _formatMoney(form.atPrice) : null,
       openingGodownId: hasOpeningStock ? godownId : null,
       location: location,
+      customFields: _customFieldsPayload(form),
     );
   }
 
@@ -139,7 +141,13 @@ abstract final class AddItemFormMapper {
           : null,
       openingGodownId: includeOpeningStock ? godownId : null,
       location: location,
+      customFields: ItemCustomFieldsCodec.encode(form.customFieldValues),
     );
+  }
+
+  static Map<String, String>? _customFieldsPayload(AddItemFormState form) {
+    final encoded = ItemCustomFieldsCodec.encode(form.customFieldValues);
+    return encoded.isEmpty ? null : encoded;
   }
 
   static List<CreateItemTierPriceRequest> tierPricesForUpsert(

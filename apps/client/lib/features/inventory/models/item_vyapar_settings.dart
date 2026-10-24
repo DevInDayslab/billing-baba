@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/utils/item_vyapar_label_codec.dart';
 import 'package:intl/intl.dart';
 
 class ItemDateFormatOption {
@@ -78,8 +79,18 @@ abstract final class ItemFieldCatalog {
     return ItemCustomFieldSetting(
       enabled: false,
       label: defaultCustomFieldLabel(index),
-      placeholder: defaultCustomFieldPlaceholder(index),
+      placeholder: '',
       showInPrint: false,
+    );
+  }
+
+  static String resolvedCustomFieldPlaceholder(
+    int index,
+    String storedPlaceholder,
+  ) {
+    return ItemVyaparLabelCodec.resolve(
+      storedPlaceholder,
+      defaultCustomFieldPlaceholder(index),
     );
   }
 
@@ -120,7 +131,10 @@ class ItemCustomFieldSetting {
     return ItemCustomFieldSetting(
       enabled: json['enabled'] as bool? ?? defaults.enabled,
       label: json['label'] as String? ?? defaults.label,
-      placeholder: json['placeholder'] as String? ?? defaults.placeholder,
+      placeholder: ItemVyaparLabelCodec.fromJsonValue(
+        json['placeholder'],
+        ItemFieldCatalog.defaultCustomFieldPlaceholder(index),
+      ),
       showInPrint: json['showInPrint'] as bool? ?? defaults.showInPrint,
     );
   }
@@ -169,24 +183,24 @@ class ItemVyaparExtension {
     defaultSecondaryUnitId: null,
     descriptionFieldLabel: 'Description',
     mrpEnabled: true,
-    mrpLabel: 'MRP',
+    mrpLabel: '',
     calculateSalePriceFromMrpDisc: true,
     useMrpForBatchTracking: false,
     serialTrackingEnabled: false,
-    serialFieldLabel: 'Serial No.',
+    serialFieldLabel: '',
     batchTrackingEnabled: false,
     batchNoEnabled: false,
-    batchNoLabel: 'Batch No.',
+    batchNoLabel: '',
     batchExpDateEnabled: false,
     batchExpDateFormatId: ItemFieldCatalog.batchDateFormatOptions.first.id,
-    batchExpDateLabel: 'Exp. Date',
+    batchExpDateLabel: '',
     batchMfgDateEnabled: false,
     batchMfgDateFormatId: ItemFieldCatalog.defaultBatchDateFormatId,
-    batchMfgDateLabel: 'Mfg. Date',
+    batchMfgDateLabel: '',
     batchModelNoEnabled: false,
-    batchModelNoLabel: 'Model No.',
+    batchModelNoLabel: '',
     batchSizeEnabled: false,
-    batchSizeLabel: 'Size',
+    batchSizeLabel: '',
     customFields: ItemFieldCatalog.defaultCustomFields(),
   );
 
@@ -220,7 +234,10 @@ class ItemVyaparExtension {
           json['descriptionFieldLabel'] as String? ??
           defaults.descriptionFieldLabel,
       mrpEnabled: json['mrpEnabled'] as bool? ?? defaults.mrpEnabled,
-      mrpLabel: json['mrpLabel'] as String? ?? defaults.mrpLabel,
+      mrpLabel: ItemVyaparLabelCodec.fromJsonValue(
+        json['mrpLabel'],
+        ItemVyaparDefaultLabels.mrp,
+      ),
       calculateSalePriceFromMrpDisc:
           json['calculateSalePriceFromMrpDisc'] as bool? ??
           defaults.calculateSalePriceFromMrpDisc,
@@ -230,12 +247,17 @@ class ItemVyaparExtension {
       serialTrackingEnabled:
           json['serialTrackingEnabled'] as bool? ??
           defaults.serialTrackingEnabled,
-      serialFieldLabel:
-          json['serialFieldLabel'] as String? ?? defaults.serialFieldLabel,
+      serialFieldLabel: ItemVyaparLabelCodec.fromJsonValue(
+        json['serialFieldLabel'],
+        ItemVyaparDefaultLabels.serial,
+      ),
       batchTrackingEnabled:
           json['batchTrackingEnabled'] as bool? ?? defaults.batchTrackingEnabled,
       batchNoEnabled: json['batchNoEnabled'] as bool? ?? defaults.batchNoEnabled,
-      batchNoLabel: json['batchNoLabel'] as String? ?? defaults.batchNoLabel,
+      batchNoLabel: ItemVyaparLabelCodec.fromJsonValue(
+        json['batchNoLabel'],
+        ItemVyaparDefaultLabels.batchNo,
+      ),
       batchExpDateEnabled:
           json['batchExpDateEnabled'] as bool? ?? defaults.batchExpDateEnabled,
       batchExpDateFormatId: ItemFieldCatalog.resolveBatchDateFormatId(
@@ -243,8 +265,10 @@ class ItemVyaparExtension {
             ? json['batchExpDateFormatId'] as String?
             : null,
       ),
-      batchExpDateLabel:
-          json['batchExpDateLabel'] as String? ?? defaults.batchExpDateLabel,
+      batchExpDateLabel: ItemVyaparLabelCodec.fromJsonValue(
+        json['batchExpDateLabel'],
+        ItemVyaparDefaultLabels.expDate,
+      ),
       batchMfgDateEnabled:
           json['batchMfgDateEnabled'] as bool? ?? defaults.batchMfgDateEnabled,
       batchMfgDateFormatId: ItemFieldCatalog.resolveBatchDateFormatId(
@@ -252,15 +276,22 @@ class ItemVyaparExtension {
             ? json['batchMfgDateFormatId'] as String?
             : null,
       ),
-      batchMfgDateLabel:
-          json['batchMfgDateLabel'] as String? ?? defaults.batchMfgDateLabel,
+      batchMfgDateLabel: ItemVyaparLabelCodec.fromJsonValue(
+        json['batchMfgDateLabel'],
+        ItemVyaparDefaultLabels.mfgDate,
+      ),
       batchModelNoEnabled:
           json['batchModelNoEnabled'] as bool? ?? defaults.batchModelNoEnabled,
-      batchModelNoLabel:
-          json['batchModelNoLabel'] as String? ?? defaults.batchModelNoLabel,
+      batchModelNoLabel: ItemVyaparLabelCodec.fromJsonValue(
+        json['batchModelNoLabel'],
+        ItemVyaparDefaultLabels.modelNo,
+      ),
       batchSizeEnabled:
           json['batchSizeEnabled'] as bool? ?? defaults.batchSizeEnabled,
-      batchSizeLabel: json['batchSizeLabel'] as String? ?? defaults.batchSizeLabel,
+      batchSizeLabel: ItemVyaparLabelCodec.fromJsonValue(
+        json['batchSizeLabel'],
+        ItemVyaparDefaultLabels.size,
+      ),
       customFields: fields,
     );
   }

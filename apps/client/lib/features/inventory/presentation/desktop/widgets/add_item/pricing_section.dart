@@ -56,11 +56,27 @@ class PricingSection extends StatelessWidget {
     this.purchasePriceAmount = 0,
     this.decimalInputFormatter,
     this.baseUnitId,
+    this.showMrp = true,
+    this.showMrpSaleDiscount = true,
+    this.mrpLabel = 'MRP',
+    this.showSalePriceDiscount = true,
+    this.showTaxRate = true,
+    this.showAdditionalCess = false,
+    this.additionalCessController,
+    this.onAdditionalCessChanged,
     super.key,
   });
 
   final String? baseUnitId;
   final bool isService;
+  final bool showMrp;
+  final bool showMrpSaleDiscount;
+  final String mrpLabel;
+  final bool showSalePriceDiscount;
+  final bool showTaxRate;
+  final bool showAdditionalCess;
+  final TextEditingController? additionalCessController;
+  final ValueChanged<double>? onAdditionalCessChanged;
   final bool wholesalePriceEnabled;
   final bool showWholesaleSection;
   final VoidCallback onAddWholesale;
@@ -235,7 +251,7 @@ class PricingSection extends StatelessWidget {
 
   Widget _buildMrpSection() {
     return FormSection(
-      title: 'MRP',
+      title: mrpLabel,
       padding: _cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -248,7 +264,7 @@ class PricingSection extends StatelessWidget {
                 child: TextField(
                   controller: mrpController,
                   style: saleFieldTextStyle,
-                  decoration: buildFormControlDecoration(hint: 'MRP'),
+                  decoration: buildFormControlDecoration(hint: mrpLabel),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -256,26 +272,27 @@ class PricingSection extends StatelessWidget {
                   onChanged: (v) => onMrpChanged(parseIndianItemPriceInput(v)),
                 ),
               ),
-              FormGridCell(
-                span: 3,
-                child: TextField(
-                  controller: mrpSaleDiscountController,
-                  style: saleFieldTextStyle,
-                  decoration: buildFormControlDecoration(
-                    hint: 'Disc. On MRP For Sale (%)',
-                    suffix: _discountKindSuffix(
-                      value: mrpSaleDiscountKind,
-                      onChanged: onMrpSaleDiscountKindChanged,
+              if (showMrpSaleDiscount)
+                FormGridCell(
+                  span: 3,
+                  child: TextField(
+                    controller: mrpSaleDiscountController,
+                    style: saleFieldTextStyle,
+                    decoration: buildFormControlDecoration(
+                      hint: 'Disc. On MRP For Sale (%)',
+                      suffix: _discountKindSuffix(
+                        value: mrpSaleDiscountKind,
+                        onChanged: onMrpSaleDiscountKindChanged,
+                      ),
                     ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: _qtyFormatters,
+                    onChanged: (v) =>
+                        onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
                   ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: _qtyFormatters,
-                  onChanged: (v) =>
-                      onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
                 ),
-              ),
             ],
           ),
           _amountInWords(mrpAmount),
@@ -304,26 +321,27 @@ class PricingSection extends StatelessWidget {
                   onTaxModeChanged: onSalePriceTaxModeChanged,
                 ),
               ),
-              FormGridCell(
-                span: 3,
-                child: TextField(
-                  controller: salePriceDiscountController,
-                  style: saleFieldTextStyle,
-                  decoration: buildFormControlDecoration(
-                    hint: 'Disc. On Sale Price...',
-                    suffix: _discountKindSuffix(
-                      value: salePriceDiscountKind,
-                      onChanged: onSalePriceDiscountKindChanged,
+              if (showSalePriceDiscount)
+                FormGridCell(
+                  span: 3,
+                  child: TextField(
+                    controller: salePriceDiscountController,
+                    style: saleFieldTextStyle,
+                    decoration: buildFormControlDecoration(
+                      hint: 'Disc. On Sale Price...',
+                      suffix: _discountKindSuffix(
+                        value: salePriceDiscountKind,
+                        onChanged: onSalePriceDiscountKindChanged,
+                      ),
                     ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: _qtyFormatters,
+                    onChanged: (v) =>
+                        onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
                   ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: _qtyFormatters,
-                  onChanged: (v) =>
-                      onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
                 ),
-              ),
             ],
           ),
           _amountInWords(salePriceAmount),
@@ -435,25 +453,48 @@ class PricingSection extends StatelessWidget {
     );
 
     if (isService) {
-      return taxesSection;
+      return showTaxRate ? taxesSection : const SizedBox.shrink();
     }
 
-    return FormGrid(
-      rowGap: 12,
-      cells: [
-        FormGridCell(span: 3, child: purchaseSection),
-        FormGridCell(span: 3, child: taxesSection),
-      ],
+    final cells = <FormGridCell>[
+      FormGridCell(span: 3, child: purchaseSection),
+      if (showTaxRate) FormGridCell(span: 3, child: taxesSection),
+    ];
+    if (cells.isEmpty) return const SizedBox.shrink();
+
+    return FormGrid(rowGap: 12, cells: cells);
+  }
+
+  Widget? _buildAdditionalCessRow() {
+    if (!showAdditionalCess ||
+        additionalCessController == null ||
+        onAdditionalCessChanged == null) {
+      return null;
+    }
+    return FormSection(
+      title: 'Additional Cess',
+      padding: _cardPadding,
+      child: TextField(
+        controller: additionalCessController,
+        style: saleFieldTextStyle,
+        decoration: buildFormControlDecoration(hint: 'Additional Cess (%)'),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: _qtyFormatters,
+        onChanged: (v) => onAdditionalCessChanged!(double.tryParse(v) ?? 0),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final cessSection = _buildAdditionalCessRow();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildMrpSection(),
-        const SizedBox(height: 12),
+        if (showMrp) ...[
+          _buildMrpSection(),
+          const SizedBox(height: 12),
+        ],
         _buildSalePriceSection(),
         if (showWholesaleSection) ...[
           const SizedBox(height: 12),
@@ -461,6 +502,10 @@ class PricingSection extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         _buildPurchaseAndTaxesRow(),
+        if (cessSection != null) ...[
+          const SizedBox(height: 12),
+          cessSection,
+        ],
       ],
     );
   }
