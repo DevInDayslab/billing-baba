@@ -244,6 +244,7 @@ class _PartyInGroupTile extends StatelessWidget {
             Expanded(
               child: PartyNameStack(
                 party: party,
+                showStatusDot: true,
                 nameStyle: InventoryStyles.listCellStyle.copyWith(
                   fontWeight: FontWeight.w500,
                   color: party.isActive

@@ -21,6 +21,7 @@ import 'package:billing_baba/features/parties/models/delete_status_dto.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/models/party_list_filter.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/parties/models/party_relationship_status.dart';
 import 'package:billing_baba/features/parties/models/party_type_filter.dart';
 import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:billing_baba/features/parties/utils/party_search_match.dart';
@@ -243,6 +244,19 @@ class PartyService {
     return _dtoToModel(businessId, updated);
   }
 
+  Future<PartyModel> updatePartyRelationshipStatus(
+    String partyId,
+    PartyRelationshipStatus status,
+  ) async {
+    final existingRow = await _master.local.getById(partyId);
+    final businessId = _resolveBusinessId(existingRow?.businessId);
+    final updated = await _master.update(
+      partyId,
+      UpdatePartyRequest(partyStatus: status.apiValue),
+    );
+    return _dtoToModel(businessId, updated);
+  }
+
   /// Upgrades customer-only parties so they can be used on purchase documents.
   Future<void> ensureSupplierRole(String partyId) async {
     final party = await getParty(partyId);
@@ -350,6 +364,7 @@ class PartyService {
       areaCode: row.areaCode,
       partyType: row.partyType,
       partyCategory: row.partyCategory,
+      partyStatus: row.partyStatus,
       pricingTier: row.pricingTier,
       gstin: row.gstin,
       stateCode: row.stateCode,
@@ -757,6 +772,21 @@ class PartyList extends _$PartyList {
   Future<PartyModel> updatePartyNotes(String partyId, String? notes) async {
     final service = await ref.read(partyServiceProvider.future);
     final updated = await service.updatePartyNotes(partyId, notes);
+    _upsertInState(updated);
+    ref.read(partyDetailProvider(partyId).notifier).setParty(updated);
+    refreshAfterPartyMutation(ref, refreshList: false, partyId: partyId);
+    return updated;
+  }
+
+  Future<PartyModel> updateRelationshipStatus(
+    String partyId,
+    PartyRelationshipStatus status,
+  ) async {
+    final service = await ref.read(partyServiceProvider.future);
+    final updated = await service.updatePartyRelationshipStatus(
+      partyId,
+      status,
+    );
     _upsertInState(updated);
     ref.read(partyDetailProvider(partyId).notifier).setParty(updated);
     refreshAfterPartyMutation(ref, refreshList: false, partyId: partyId);

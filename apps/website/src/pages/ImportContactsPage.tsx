@@ -10,11 +10,28 @@ export function ImportContactsPage() {
   const { token } = useParams<{ token: string }>();
   const query = usePartyContactImportPublic(token);
 
+  const sessionReady =
+    Boolean(token) &&
+    !query.isLoading &&
+    !query.error &&
+    query.data != null &&
+    query.data.status !== 'expired' &&
+    query.data.status !== 'cancelled';
+
   useEffect(() => {
-    if (token) {
-      tryOpenImportContactsApp(token);
-    }
-  }, [token]);
+    if (!sessionReady || !token) return;
+    const timer = window.setTimeout(() => tryOpenImportContactsApp(token), 800);
+    return () => window.clearTimeout(timer);
+  }, [sessionReady, token]);
+
+  if (!token) {
+    return (
+      <ErrorState
+        title="Invalid import link"
+        description="Open the full link from the Billing Baba desktop app or the message we sent on WhatsApp/SMS."
+      />
+    );
+  }
 
   if (query.isLoading) {
     return <LoadingState />;
@@ -27,7 +44,7 @@ export function ImportContactsPage() {
         return (
           <ErrorState
             title="Link not found"
-            description="This import link is invalid or has been removed."
+            description="This import link is invalid or has been removed. Start a new import from the Billing Baba desktop app."
           />
         );
       }
@@ -43,7 +60,7 @@ export function ImportContactsPage() {
     return (
       <ErrorState
         title="Unable to open import"
-        description="Please try again from the desktop app."
+        description="We couldn't load this import session. Check your connection and try again."
       />
     );
   }
@@ -63,30 +80,38 @@ export function ImportContactsPage() {
   }
 
   return (
-    <main style={{ maxWidth: 480, margin: '48px auto', padding: 24 }}>
-      <h1 style={{ fontSize: 24, marginBottom: 8 }}>Import contacts</h1>
-      <p style={{ color: '#555', marginBottom: 24 }}>
-        Import phone contacts as parties for <strong>{data.company_name}</strong>.
+    <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-lg font-semibold text-slate-700">
+        ↗
+      </div>
+      <h1 className="text-2xl font-bold text-slate-900">Import contacts</h1>
+      <p className="mt-2 text-sm text-slate-600">
+        Import phone contacts as parties for{' '}
+        <strong className="font-semibold text-slate-800">{data.company_name}</strong>.
       </p>
-      <p style={{ marginBottom: 16 }}>
-        We&apos;re opening the Billing Baba app. If nothing happens, tap below.
+      <p className="mt-4 text-sm text-slate-600">
+        Opening Billing Baba on your phone… If the app doesn&apos;t open automatically,
+        use the button below.
       </p>
-      <button
-        type="button"
-        onClick={() => token && tryOpenImportContactsApp(token)}
-        style={{
-          padding: '12px 20px',
-          fontSize: 16,
-          cursor: 'pointer',
-          marginBottom: 16,
-        }}
-      >
-        Open in Billing Baba
-      </button>
-      <p style={{ fontSize: 14, color: '#666' }}>
-        Don&apos;t have the app?{' '}
-        <a href={DOWNLOAD_URL}>Download Billing Baba</a>
+      <div className="mt-6 flex flex-col gap-3">
+        <button
+          type="button"
+          onClick={() => tryOpenImportContactsApp(token)}
+          className="rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+        >
+          Open Billing Baba
+        </button>
+        <a
+          href={DOWNLOAD_URL}
+          className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Download Billing Baba
+        </a>
+      </div>
+      <p className="mt-6 text-xs text-slate-500">
+        Sign in with the same account and company as on desktop, then pick contacts
+        to send back to your computer.
       </p>
-    </main>
+    </div>
   );
 }

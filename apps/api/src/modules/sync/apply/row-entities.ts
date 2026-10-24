@@ -138,6 +138,7 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'areaCode',
       'partyType',
       'partyCategory',
+      'partyStatus',
       'pricingTier',
       'gstin',
       'pan',

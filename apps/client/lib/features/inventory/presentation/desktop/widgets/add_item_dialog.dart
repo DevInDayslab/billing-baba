@@ -41,6 +41,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/item_batch_tracking_selector.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/stock_section.dart';
 import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/suppliers_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/tier_pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/rack_shelf_section.dart';
@@ -669,9 +670,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   void _syncItemNameFromController() {
-    ref
-        .read(addItemFormProvider.notifier)
-        .setItemNameFromController(_itemNameController.text);
+    final raw = _itemNameController.text;
+    final normalized = raw.isEmpty ? raw : Validators.capitalizeFirstLetter(raw);
+    if (normalized != raw) {
+      _itemNameController.text = normalized;
+    }
+    ref.read(addItemFormProvider.notifier).setItemNameFromController(normalized);
   }
 
   Future<void> _save({required bool saveAndNew}) async {

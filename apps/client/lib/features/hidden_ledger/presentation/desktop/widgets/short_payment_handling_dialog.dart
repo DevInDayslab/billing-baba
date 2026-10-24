@@ -17,6 +17,7 @@ Future<ShortPaymentHandling?> showShortPaymentHandlingDialog(
 
   return showDialog<ShortPaymentHandling>(
     context: context,
+    useRootNavigator: true,
     barrierDismissible: false,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Short Payment'),
@@ -39,14 +40,17 @@ Future<ShortPaymentHandling?> showShortPaymentHandlingDialog(
       ),
       actions: [
         TextButton(
-          onPressed: () =>
-              Navigator.of(dialogContext).pop(ShortPaymentHandling.officialDue),
+          onPressed: () => Navigator.of(
+            dialogContext,
+            rootNavigator: true,
+          ).pop(ShortPaymentHandling.officialDue),
           child: const Text('Add to Official Due'),
         ),
         if (allowHiddenLedger)
           FilledButton(
             onPressed: () => Navigator.of(
               dialogContext,
+              rootNavigator: true,
             ).pop(ShortPaymentHandling.hiddenLedger),
             child: const Text('Add to Hidden Ledger'),
           ),

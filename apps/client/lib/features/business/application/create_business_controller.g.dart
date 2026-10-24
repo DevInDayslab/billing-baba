@@ -42,7 +42,7 @@ final class CreateBusinessFormProvider
 }
 
 String _$createBusinessFormHash() =>
-    r'01ce954fb9f8666f396a76fafa95740820c5e11e';
+    r'1a07585277c895697aaea166052460622869b0fe';
 
 abstract class _$CreateBusinessForm extends $Notifier<CreateBusinessFormState> {
   CreateBusinessFormState build();

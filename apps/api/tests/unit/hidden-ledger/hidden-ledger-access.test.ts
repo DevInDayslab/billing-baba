@@ -12,6 +12,7 @@ const sampleParty: PartyRecord = {
   email: null,
   party_type: 'customer',
   party_category: null,
+  party_status: 'regular',
   party_group: null,
   area_code: null,
   pricing_tier: 'tier_1',

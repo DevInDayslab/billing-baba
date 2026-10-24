@@ -23,8 +23,11 @@ import 'package:billing_baba/features/collaboration/guards/permission_guard.dart
 import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_route_guard.dart';
 import 'package:billing_baba/features/settings/models/accounting_settings.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
+import 'package:billing_baba/features/settings/models/party_settings.dart';
 import 'package:billing_baba/features/collaboration/presentation/sync_share_page.dart';
 import 'package:billing_baba/features/crm/presentation/crm_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/coming_soon_page.dart';
@@ -216,7 +219,12 @@ GoRouter createAppRouter({
           final general =
               ref.read(generalSettingsProvider).value ??
               GeneralSettings.defaults();
-          return GeneralSettingsRouteGuard.redirect(location, general);
+          final generalRedirect =
+              GeneralSettingsRouteGuard.redirect(location, general);
+          if (generalRedirect != null) return generalRedirect;
+          final partySettings =
+              ref.read(partySettingsProvider).value ?? PartySettings.defaults();
+          return PartySettingsRouteGuard.redirect(location, partySettings);
         case AuthStatus.initializing:
           return showSplash ? AppRoutes.splash : AppRoutes.login;
       }
@@ -1000,6 +1008,7 @@ class RouterRefreshListenable extends ChangeNotifier {
       ..listen<AuthState>(authProvider, (_, _) => notifyListeners())
       ..listen<CompanySession?>(companySessionProvider, (_, _) {
         notifyListeners();
-      });
+      })
+      ..listen(partySettingsProvider, (_, _) => notifyListeners());
   }
 }

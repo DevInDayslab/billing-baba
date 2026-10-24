@@ -130,6 +130,13 @@ class _PartySettingsColumn extends StatelessWidget {
               onPatch((s) => s.copyWith(managePartyStatusEnabled: v ?? false)),
         ),
         PartySettingsCheckboxRow(
+          label: 'Enable Hidden Ledger',
+          value: settings.hiddenLedgerEnabled,
+          infoKey: PartySettingsInfoKey.enableHiddenLedger,
+          onChanged: (v) =>
+              onPatch((s) => s.copyWith(hiddenLedgerEnabled: v ?? false)),
+        ),
+        PartySettingsCheckboxRow(
           label: 'Enable Payment Reminder',
           value: settings.paymentReminderEnabled,
           infoKey: PartySettingsInfoKey.enablePaymentReminder,

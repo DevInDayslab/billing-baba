@@ -95,6 +95,7 @@ class SalesService {
   Future<PaginatedSaleInvoices> fetchInvoicesPage(
     SalesDocumentListQuery query, {
     Map<String, String>? partyNames,
+    bool remoteOnly = false,
   }) async {
     final isTaxInvoiceQuery =
         query.documentType == SalesDocumentType.taxInvoice.apiValue;
@@ -102,17 +103,19 @@ class SalesService {
         query.documentType == SalesDocumentType.salesReturn.apiValue;
 
     var localDocs = const <SalesDocumentDto>[];
-    if (isTaxInvoiceQuery && _commandRepository != null) {
-      try {
-        localDocs = await _commandRepository.listTaxInvoices();
-      } on Object {
-        localDocs = const [];
-      }
-    } else if (isSalesReturnQuery && _returnCommandRepository != null) {
-      try {
-        localDocs = await _returnCommandRepository.listSalesReturns();
-      } on Object {
-        localDocs = const [];
+    if (!remoteOnly) {
+      if (isTaxInvoiceQuery && _commandRepository != null) {
+        try {
+          localDocs = await _commandRepository.listTaxInvoices();
+        } on Object {
+          localDocs = const [];
+        }
+      } else if (isSalesReturnQuery && _returnCommandRepository != null) {
+        try {
+          localDocs = await _returnCommandRepository.listSalesReturns();
+        } on Object {
+          localDocs = const [];
+        }
       }
     }
 
@@ -122,7 +125,9 @@ class SalesService {
       final remoteDocs = response.documents;
 
       final mergedDocs =
-          (isTaxInvoiceQuery || isSalesReturnQuery) && localDocs.isNotEmpty
+          !remoteOnly &&
+              (isTaxInvoiceQuery || isSalesReturnQuery) &&
+              localDocs.isNotEmpty
           ? _mergeLocalSalesDocuments(remoteDocs, localDocs)
           : remoteDocs;
 
@@ -140,7 +145,9 @@ class SalesService {
             ..sort((a, b) => b.date.compareTo(a.date));
 
       final total =
-          (isTaxInvoiceQuery || isSalesReturnQuery) && localDocs.isNotEmpty
+          !remoteOnly &&
+              (isTaxInvoiceQuery || isSalesReturnQuery) &&
+              localDocs.isNotEmpty
           ? items.length
           : response.meta.total;
       final totalPages = total == 0 ? 1 : (total / query.limit).ceil();
@@ -166,7 +173,9 @@ class SalesService {
         summary: summary,
       );
     } on DioException catch (error) {
-      if ((isTaxInvoiceQuery || isSalesReturnQuery) && localDocs.isNotEmpty) {
+      if (!remoteOnly &&
+          (isTaxInvoiceQuery || isSalesReturnQuery) &&
+          localDocs.isNotEmpty) {
         final resolvedPartyNames = partyNames ?? await _partyNameMap();
         final sortedDocs = [...localDocs]
           ..sort((a, b) {
@@ -936,6 +945,7 @@ class SalesService {
   Future<List<PaymentAllocationRequest>> buildFifoAllocations({
     required String partyId,
     required double amount,
+    double hiddenLedgerShortfall = 0,
   }) async {
     if (amount <= 0) return const [];
 
@@ -947,12 +957,16 @@ class SalesService {
         limit: 100,
         order: 'asc',
       ),
+      remoteOnly: true,
     );
+
+    final invoices = [...page.items]
+      ..sort((a, b) => a.date.compareTo(b.date));
 
     var remaining = amount;
     final allocations = <PaymentAllocationRequest>[];
 
-    for (final invoice in page.items) {
+    for (final invoice in invoices) {
       if (remaining <= 0) break;
       if (invoice.balance <= 0) continue;
 
@@ -966,6 +980,17 @@ class SalesService {
         ),
       );
       remaining -= allocate;
+    }
+
+    if (hiddenLedgerShortfall > 0 && allocations.isNotEmpty) {
+      final last = allocations.last;
+      final bumped =
+          (double.tryParse(last.allocatedAmount) ?? 0) + hiddenLedgerShortfall;
+      allocations[allocations.length - 1] = PaymentAllocationRequest(
+        salesDocumentId: last.salesDocumentId,
+        purchaseDocumentId: last.purchaseDocumentId,
+        allocatedAmount: bumped.toStringAsFixed(4),
+      );
     }
 
     return allocations;

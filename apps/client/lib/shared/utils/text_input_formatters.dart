@@ -23,6 +23,12 @@ const indianPartyCreditLimitInputFormatter = IndianDecimalInputFormatter(
   maxWholeDigitCount: 9,
 );
 
+/// Party opening balance — same cap and Indian grouping as credit limit.
+const indianPartyOpeningBalanceInputFormatter = IndianDecimalInputFormatter(
+  maxAmount: ItemPriceLimits.maxAmount,
+  maxWholeDigitCount: 9,
+);
+
 /// Indian postal pincode — digits only, maximum 6 characters.
 final indianPincodeInputFormatters = <TextInputFormatter>[
   FilteringTextInputFormatter.digitsOnly,
@@ -215,6 +221,30 @@ final class CapitalizeFirstLetterFormatter extends TextInputFormatter {
 
     return TextEditingValue(
       text: formatted,
+      selection: newValue.selection,
+      composing: newValue.composing,
+    );
+  }
+}
+
+/// Uppercases only the first character; the rest of the string is unchanged.
+final class CapitalizeFirstCharacterFormatter extends TextInputFormatter {
+  const CapitalizeFirstCharacterFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final text = newValue.text;
+    if (text.isEmpty) return newValue;
+
+    final first = text[0];
+    final upper = first.toUpperCase();
+    if (first == upper) return newValue;
+
+    return TextEditingValue(
+      text: upper + text.substring(1),
       selection: newValue.selection,
       composing: newValue.composing,
     );

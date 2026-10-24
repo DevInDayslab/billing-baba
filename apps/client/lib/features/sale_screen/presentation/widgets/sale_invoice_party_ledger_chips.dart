@@ -1,6 +1,6 @@
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
@@ -41,8 +41,7 @@ class SaleInvoicePartyLedgerChips extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final canViewHiddenLedger =
-        ref.watch(permissionServiceProvider).canViewHiddenLedger;
+    final canViewHiddenLedger = ref.watch(canUseHiddenLedgerProvider);
     final hiddenSummary = canViewHiddenLedger
         ? ref.watch(partyHiddenLedgerSummaryProvider(party.id))
         : null;

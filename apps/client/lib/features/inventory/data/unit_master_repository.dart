@@ -182,7 +182,10 @@ class UnitMasterRepository {
     }
 
     final count = await _local.countActive(businessId);
-    if (count > 0) return;
+    if (count > 0) {
+      await _ensureDefaultLocalUnits(businessId);
+      return;
+    }
     try {
       var page = 1;
       while (true) {
@@ -219,9 +222,15 @@ class UnitMasterRepository {
   }
 
   Future<void> _ensureDefaultLocalUnits(String businessId) async {
-    if (await _local.countActive(businessId) > 0) return;
+    final existing = await _local.listActive(businessId);
+    final seenIds = {for (final unit in existing) unit.id};
+    final seenShortNames = {
+      for (final unit in existing) unit.shortName.toLowerCase(),
+    };
     final now = DateTime.now().toUtc();
     for (final seed in defaultInventoryUnitSeeds) {
+      if (seenIds.contains(seed.id)) continue;
+      if (seenShortNames.contains(seed.shortName.toLowerCase())) continue;
       await _local.upsertRow(
         id: seed.id,
         businessId: businessId,

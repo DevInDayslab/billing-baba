@@ -13,8 +13,8 @@ class DefaultInventoryUnitSeed {
   final String shortName;
 }
 
+/// Vyapar default unit list (FULLNAME / SHORTNAME), alphabetical by full name.
 const defaultInventoryUnitSeeds = <DefaultInventoryUnitSeed>[
-  DefaultInventoryUnitSeed(id: 'pcs', fullName: 'PIECES', shortName: 'PCS'),
   DefaultInventoryUnitSeed(id: 'bags', fullName: 'BAGS', shortName: 'Bag'),
   DefaultInventoryUnitSeed(
     id: 'bottles',
@@ -27,18 +27,30 @@ const defaultInventoryUnitSeeds = <DefaultInventoryUnitSeed>[
     fullName: 'BUNDLES',
     shortName: 'Bdl',
   ),
-  DefaultInventoryUnitSeed(id: 'cans', fullName: 'CANS', shortName: 'Cns'),
+  DefaultInventoryUnitSeed(id: 'cans', fullName: 'CANS', shortName: 'Can'),
   DefaultInventoryUnitSeed(
     id: 'cartons',
     fullName: 'CARTONS',
     shortName: 'Ctn',
   ),
+  DefaultInventoryUnitSeed(
+    id: 'cubic_meter',
+    fullName: 'CUBIC METER',
+    shortName: 'Mtq',
+  ),
+  DefaultInventoryUnitSeed(id: 'day', fullName: 'DAY', shortName: 'Day'),
   DefaultInventoryUnitSeed(id: 'dozens', fullName: 'DOZENS', shortName: 'Dzn'),
   DefaultInventoryUnitSeed(id: 'grammes', fullName: 'GRAMMES', shortName: 'Gm'),
+  DefaultInventoryUnitSeed(id: 'hour', fullName: 'HOUR', shortName: 'Hur'),
   DefaultInventoryUnitSeed(
     id: 'kilograms',
     fullName: 'KILOGRAMS',
     shortName: 'Kg',
+  ),
+  DefaultInventoryUnitSeed(
+    id: 'kilometer',
+    fullName: 'KILOMETER',
+    shortName: 'Kmt',
   ),
   DefaultInventoryUnitSeed(id: 'litre', fullName: 'LITRE', shortName: 'Ltr'),
   DefaultInventoryUnitSeed(id: 'meters', fullName: 'METERS', shortName: 'Mtr'),
@@ -47,6 +59,31 @@ const defaultInventoryUnitSeeds = <DefaultInventoryUnitSeed>[
     fullName: 'MILILITRE',
     shortName: 'Ml',
   ),
+  DefaultInventoryUnitSeed(id: 'numbers', fullName: 'NUMBERS', shortName: 'Nos'),
+  DefaultInventoryUnitSeed(id: 'packs', fullName: 'PACKS', shortName: 'Pac'),
+  DefaultInventoryUnitSeed(id: 'pairs', fullName: 'PAIRS', shortName: 'Prs'),
+  DefaultInventoryUnitSeed(id: 'pcs', fullName: 'PIECES', shortName: 'Pcs'),
+  DefaultInventoryUnitSeed(id: 'quintal', fullName: 'QUINTAL', shortName: 'Qtl'),
+  DefaultInventoryUnitSeed(id: 'rolls', fullName: 'ROLLS', shortName: 'Rol'),
+  DefaultInventoryUnitSeed(id: 'service', fullName: 'SERVICE', shortName: 'Ser'),
+  DefaultInventoryUnitSeed(id: 'set', fullName: 'SET', shortName: 'Set'),
+  DefaultInventoryUnitSeed(
+    id: 'square_feet',
+    fullName: 'SQUARE FEET',
+    shortName: 'Sqf',
+  ),
+  DefaultInventoryUnitSeed(
+    id: 'square_meters',
+    fullName: 'SQUARE METERS',
+    shortName: 'Sqm',
+  ),
+  DefaultInventoryUnitSeed(id: 'tablets', fullName: 'TABLETS', shortName: 'Tbs'),
+  DefaultInventoryUnitSeed(
+    id: 'ton',
+    fullName: 'TON / METRIC TON',
+    shortName: 'Ton',
+  ),
+  DefaultInventoryUnitSeed(id: 'unit', fullName: 'UNIT', shortName: 'Unit'),
 ];
 
 /// Demo catalog units (includes sample conversion metadata for UI mocks).

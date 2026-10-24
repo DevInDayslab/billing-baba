@@ -32,8 +32,6 @@ const _referenceColWidth = 108.0;
 const _dateColWidth = 132.0;
 const _totalColWidth = 88.0;
 const _balanceColWidth = 124.0;
-const _dueDateColWidth = 92.0;
-const _statusColWidth = 96.0;
 const _actionsColWidth = 64.0;
 
 enum PartyTransactionSortColumn {
@@ -192,15 +190,6 @@ class _PartyLedgerTransactionsSectionState
     return transactions
         .map((tx) => tx.type.trim())
         .where((value) => value.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
-  }
-
-  List<String> _statusOptions(List<PartyLedgerTransactionModel> transactions) {
-    return transactions
-        .map(_transactionStatus)
-        .where((value) => value != '—')
         .toSet()
         .toList()
       ..sort();
@@ -415,7 +404,6 @@ class _PartyLedgerTransactionsSectionState
     }
 
     final typeOptions = _typeOptions(sourceTransactions);
-    final statusOptions = _statusOptions(sourceTransactions);
 
     return [
       column(
@@ -507,47 +495,18 @@ class _PartyLedgerTransactionsSectionState
           );
         }),
       ),
-      column(
-        label: 'Due Date',
-        initialWidth: _dueDateColWidth,
-        sortColumn: PartyTransactionSortColumn.dueDate,
-        filterConfig: const ColumnFilter(
-          id: 'due_date',
-          title: 'Due Date',
-          type: FilterType.date,
-        ),
-        initialFilter: _tableState.dateFilter,
-        onApply: (result) => setState(() {
-          _tableState = _tableState.copyWith(
-            dateFilter: () =>
-                FilterUtils.fromResult(result) as DateColumnFilter?,
-          );
-        }),
-      ),
-      column(
-        label: 'Status',
-        initialWidth: _statusColWidth,
-        sortColumn: PartyTransactionSortColumn.status,
-        filterConfig: ColumnFilter(
-          id: 'status',
-          title: 'Status',
-          type: FilterType.multiSelect,
-          values: statusOptions,
-        ),
-        initialFilter: _tableState.statusFilter,
-        onApply: (result) => setState(() {
-          _tableState = _tableState.copyWith(
-            statusFilter: () =>
-                FilterUtils.fromResult(result) as MultiSelectColumnFilter?,
-          );
-        }),
-      ),
       const ResizableDataColumn(
         initialWidth: _actionsColWidth,
         minWidth: _actionsColWidth,
         maxWidth: _actionsColWidth,
         resizable: false,
-        header: _HeaderCell(label: 'Actions'),
+        header: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: _cellHorizontalPadding,
+            vertical: AppSpacing.sm,
+          ),
+          child: const SizedBox.shrink(),
+        ),
       ),
     ];
   }
@@ -566,7 +525,6 @@ class _PartyLedgerTransactionsSectionState
     int index,
   ) {
     final total = _transactionTotal(transaction);
-    final status = _transactionStatus(transaction);
 
     return ResizableDataRow(
       backgroundColor: index.isOdd ? _zebraRowBg : Colors.transparent,
@@ -605,10 +563,6 @@ class _PartyLedgerTransactionsSectionState
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
-        ),
-        _DataCell(child: Text(_dueDateLabel(transaction))),
-        _DataCell(
-          child: _PartyTransactionStatusChip(status: status),
         ),
         _DataCell(
           child: Center(
@@ -820,35 +774,6 @@ class _PartyLedgerColumnHeader extends StatelessWidget {
   }
 }
 
-class _HeaderCell extends StatelessWidget {
-  const _HeaderCell({required this.label});
-
-  final String label;
-
-  static const _headerStyle = TextStyle(
-    fontSize: 11,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.3,
-    color: AppColors.textSecondary,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: _cellHorizontalPadding,
-        vertical: AppSpacing.sm,
-      ),
-      child: Text(
-        label.toUpperCase(),
-        style: _headerStyle,
-        overflow: TextOverflow.ellipsis,
-        maxLines: 1,
-      ),
-    );
-  }
-}
-
 class _DataCell extends StatelessWidget {
   const _DataCell({
     required this.child,
@@ -914,63 +839,6 @@ class _EmptyTransactionsState extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PartyTransactionStatusChip extends StatelessWidget {
-  const _PartyTransactionStatusChip({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    if (status == '—') {
-      return Text(status);
-    }
-
-    final normalized = status.trim().toLowerCase();
-    final (background, foreground) = switch (normalized) {
-      'paid' || 'completed' => (
-        const Color(0xFFE8F5E9),
-        const Color(0xFF2E7D32),
-      ),
-      'unpaid' || 'unused' => (
-        const Color(0xFFFFEBEE),
-        const Color(0xFFC62828),
-      ),
-      'partial' || 'partially paid' => (
-        const Color(0xFFFFF3E0),
-        const Color(0xFFE65100),
-      ),
-      'returned' => (
-        const Color(0xFFFFF3E0),
-        const Color(0xFFE65100),
-      ),
-      _ when normalized.startsWith('overdue') => (
-        const Color(0xFFFFF3E0),
-        const Color(0xFFE65100),
-      ),
-      _ => (
-        const Color(0xFFF5F5F5),
-        AppColors.textPrimary,
-      ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(3),
-      ),
-      child: Text(
-        status,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: foreground,
         ),
       ),
     );

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/hidden_ledger_list_page.dart';
 import 'package:billing_baba/features/parties/application/parties_tab_provider.dart';
@@ -42,7 +41,7 @@ class DesktopPartiesPage extends ConsumerStatefulWidget {
 }
 
 class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   TabController? _tabController;
   int _lastTabCount = 0;
   List<_PartiesTabSpec> _visibleTabs = const [];
@@ -110,8 +109,7 @@ class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
 
   @override
   Widget build(BuildContext context) {
-    final permissions = ref.watch(permissionServiceProvider);
-    final showHiddenLedger = permissions.canViewHiddenLedger;
+    final showHiddenLedger = ref.watch(canUseHiddenLedgerProvider);
     final partyGroupingEnabled = ref.watch(partyGroupingEnabledProvider);
     final tabs = _buildVisibleTabs(showHiddenLedger, partyGroupingEnabled);
     _visibleTabs = tabs;

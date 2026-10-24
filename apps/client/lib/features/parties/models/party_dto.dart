@@ -18,6 +18,7 @@ class PartyDto {
     this.additionalPhones = const [],
     this.email,
     this.partyCategory,
+    this.partyStatus,
     this.partyGroup,
     this.areaCode,
     this.gstin,
@@ -46,6 +47,7 @@ class PartyDto {
       email: json['email'] as String?,
       partyType: json['party_type'] as String? ?? 'customer',
       partyCategory: json['party_category'] as String?,
+      partyStatus: json['party_status'] as String? ?? 'regular',
       partyGroup: json['party_group'] as String?,
       areaCode: json['area_code'] as String?,
       pricingTier: pricingTier,
@@ -75,6 +77,7 @@ class PartyDto {
   final String? email;
   final String partyType;
   final String? partyCategory;
+  final String? partyStatus;
   final String? partyGroup;
   final String? areaCode;
   final String pricingTier;
@@ -117,6 +120,7 @@ class PartyDto {
       additionalPhones: additionalPhones,
       email: email,
       partyCategory: partyCategory,
+      partyStatus: partyStatus,
       partyGroup: partyGroup,
       areaCode: areaCode,
       gstin: clearGstin ? null : (gstin ?? this.gstin),
@@ -139,6 +143,7 @@ class PartyDto {
     'email': email,
     'party_type': partyType,
     'party_category': partyCategory,
+    'party_status': partyStatus,
     'party_group': partyGroup,
     'area_code': areaCode,
     'pricing_tier': pricingTier,

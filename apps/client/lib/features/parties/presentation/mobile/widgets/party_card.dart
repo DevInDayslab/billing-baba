@@ -2,6 +2,8 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_dot_row.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_status_chip.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
 import 'package:flutter/material.dart';
 
@@ -70,10 +72,13 @@ class MobilePartyCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (!party.isActive) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      const _StatusChip(label: 'Inactive'),
-                    ],
+                    const SizedBox(width: AppSpacing.sm),
+                    Tooltip(
+                      message: PartyRelationshipStatusDotRow.tooltipMessage(
+                        party.displayRelationshipStatus,
+                      ),
+                      child: PartyStatusDot.forParty(party),
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -122,29 +127,3 @@ class MobilePartyCard extends StatelessWidget {
   }
 }
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade200,
-        borderRadius: AppRadius.smBorder,
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: Colors.grey.shade700,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}

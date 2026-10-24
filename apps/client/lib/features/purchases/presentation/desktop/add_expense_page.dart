@@ -211,6 +211,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                 child: _LabeledField(
                   label: 'Search by Name/Phone *',
                   child: BillingNamePartySearchField(
+                    allowRelationshipStatusChange: false,
                     value: form.party,
                     selectedPartyId: form.partyId,
                     partyTypeFilter: PartyTypeFilter.supplier,

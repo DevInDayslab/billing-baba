@@ -244,6 +244,7 @@ class _PartyDetailHeader extends ConsumerWidget {
                 child: PartyDetailNameBlock(
                   party: party,
                   nameStyle: nameStyle,
+                  showStatusDot: true,
                 ),
               ),
               if (!party.isActive)

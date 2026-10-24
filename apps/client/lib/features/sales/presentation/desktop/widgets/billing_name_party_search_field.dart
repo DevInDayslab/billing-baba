@@ -12,6 +12,7 @@ class BillingNamePartySearchField extends PartySearchField {
     super.hasError,
     super.emptyPlaceholder,
     super.errorMessage,
+    super.allowRelationshipStatusChange = true,
     super.key,
   });
 }

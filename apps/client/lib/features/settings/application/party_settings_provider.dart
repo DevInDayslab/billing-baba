@@ -1,5 +1,6 @@
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/settings/application/settings_save_feedback.dart';
 import 'package:billing_baba/features/settings/application/settings_save_messages.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
@@ -41,6 +42,16 @@ final partyManageStatusEnabledProvider = Provider<bool>((ref) {
 
 final partyLoyaltyPointsEnabledProvider = Provider<bool>((ref) {
   return ref.watch(partySettingsProvider).value?.loyaltyPointsEnabled ?? false;
+});
+
+final partyHiddenLedgerEnabledProvider = Provider<bool>((ref) {
+  return ref.watch(partySettingsProvider).value?.hiddenLedgerEnabled ?? true;
+});
+
+/// Hidden ledger UI and short-payment routing (party setting + role).
+final canUseHiddenLedgerProvider = Provider<bool>((ref) {
+  if (!ref.watch(partyHiddenLedgerEnabledProvider)) return false;
+  return ref.watch(permissionServiceProvider).canViewHiddenLedger;
 });
 
 class PartySettingsNotifier extends AsyncNotifier<PartySettings> {

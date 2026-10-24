@@ -4,7 +4,11 @@ import 'package:billing_baba/features/collaboration/domain/models/permission_mod
 
 /// Sidebar and search visibility rules.
 abstract final class NavigationPermissionRegistry {
-  static bool isVisible(String route, PermissionService service) {
+  static bool isVisible(
+    String route,
+    PermissionService service, {
+    bool hiddenLedgerEnabled = true,
+  }) {
     // Cold start: company session may not be seeded yet. Show standard nav
     // (owner-like) so the desktop sidebar is never empty; route guards still
     // enforce real permissions once the session exists.
@@ -18,7 +22,7 @@ abstract final class NavigationPermissionRegistry {
     }
 
     if (route == AppRoutes.partyHiddenLedger) {
-      return service.canViewHiddenLedger;
+      return hiddenLedgerEnabled && service.canViewHiddenLedger;
     }
 
     if (_isOwnerOnlyRoute(route)) return false;
