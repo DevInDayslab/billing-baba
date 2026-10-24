@@ -340,6 +340,7 @@ async function seedParty(
       email: undefined,
       party_type: seed.partyType,
       party_category: seed.partyCategory,
+      party_status: 'regular',
       party_group: undefined,
       area_code: undefined,
       pricing_tier: 'tier_1',
