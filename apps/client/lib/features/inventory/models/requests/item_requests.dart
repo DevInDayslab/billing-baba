@@ -121,6 +121,7 @@ class CreateItemRequest {
     this.openingCostPerUnit,
     this.openingGodownId,
     this.location,
+    this.customFields,
   });
 
   final String name;
@@ -148,6 +149,7 @@ class CreateItemRequest {
   final String? openingCostPerUnit;
   final String? openingGodownId;
   final CreateItemLocationRequest? location;
+  final Map<String, String>? customFields;
 
   Map<String, dynamic> toJson() {
     return {
@@ -180,6 +182,8 @@ class CreateItemRequest {
         'opening_cost_per_unit': openingCostPerUnit,
       if (openingGodownId != null) 'opening_godown_id': openingGodownId,
       if (location != null) 'location': location!.toJson(),
+      if (customFields != null && customFields!.isNotEmpty)
+        'custom_fields': customFields,
     };
   }
 }
@@ -216,6 +220,7 @@ class UpdateItemRequest {
     this.openingCostPerUnit,
     this.openingGodownId,
     this.location,
+    this.customFields,
   });
 
   final String? name;
@@ -248,6 +253,7 @@ class UpdateItemRequest {
   final String? openingCostPerUnit;
   final String? openingGodownId;
   final CreateItemLocationRequest? location;
+  final Map<String, String>? customFields;
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -305,6 +311,7 @@ class UpdateItemRequest {
     }
     if (openingGodownId != null) json['opening_godown_id'] = openingGodownId;
     if (location != null) json['location'] = location!.toJson();
+    if (customFields != null) json['custom_fields'] = customFields;
     return json;
   }
 }

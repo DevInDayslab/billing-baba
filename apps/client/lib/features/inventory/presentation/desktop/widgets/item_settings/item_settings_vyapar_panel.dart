@@ -1,11 +1,11 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
-import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
 import 'package:billing_baba/features/inventory/models/item_settings_info_catalog.dart';
-import 'package:billing_baba/features/inventory/models/item_vyapar_settings.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_additional_fields_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_custom_fields_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_desktop_dialogs.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_vyapar_form_widgets.dart';
@@ -14,11 +14,47 @@ import 'package:billing_baba/features/settings/presentation/desktop/widgets/sett
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class ItemSettingsVyaparPanel extends ConsumerWidget {
+enum _ItemSettingsVyaparTab {
+  general('General'),
+  inventory('Inventory'),
+  units('Units'),
+  pricing('Pricing'),
+  fields('Fields');
+
+  const _ItemSettingsVyaparTab(this.label);
+
+  final String label;
+}
+
+class ItemSettingsVyaparPanel extends ConsumerStatefulWidget {
   const ItemSettingsVyaparPanel({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ItemSettingsVyaparPanel> createState() =>
+      _ItemSettingsVyaparPanelState();
+}
+
+class _ItemSettingsVyaparPanelState extends ConsumerState<ItemSettingsVyaparPanel>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(
+      length: _ItemSettingsVyaparTab.values.length,
+      vsync: this,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settingsAsync = ref.watch(itemSettingsProvider);
     return settingsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -32,40 +68,74 @@ class ItemSettingsVyaparPanel extends ConsumerWidget {
 
         return ColoredBox(
           color: AppColors.background,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final three = constraints.maxWidth >= 1100;
-                final c1 = _ItemSettingsColumn(
-                  settings: settings,
-                  onPatch: patch,
-                  units: units,
-                );
-                final c2 = _AdditionalItemFieldsColumn(
-                  settings: settings,
-                  onPatch: patch,
-                );
-                final c3 = _CustomFieldsColumn(settings: settings, onPatch: patch);
-                if (three) {
-                  return IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: c1),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(child: c2),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(child: c3),
-                      ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Material(
+                color: AppColors.surface,
+                child: TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  labelColor: AppColors.primary,
+                  unselectedLabelColor: AppColors.textSecondary,
+                  indicatorColor: AppColors.primary,
+                  indicatorWeight: 3,
+                  dividerColor: listPanelCardBorder,
+                  labelStyle: AppTypography.inter(
+                    fontSize: AppTypography.bodyMediumSize,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  unselectedLabelStyle: AppTypography.inter(
+                    fontSize: AppTypography.bodyMediumSize,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  tabs: [
+                    for (final tab in _ItemSettingsVyaparTab.values)
+                      Tab(text: tab.label),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _ItemSettingsTabPane(
+                      child: _ItemSettingsGeneralTab(
+                        settings: settings,
+                        onPatch: patch,
+                      ),
                     ),
-                  );
-                }
-                return Column(
-                  children: [c1, const SizedBox(height: AppSpacing.md), c2, const SizedBox(height: AppSpacing.md), c3],
-                );
-              },
-            ),
+                    _ItemSettingsTabPane(
+                      child: _ItemSettingsInventoryTab(
+                        settings: settings,
+                        onPatch: patch,
+                      ),
+                    ),
+                    _ItemSettingsTabPane(
+                      child: _ItemSettingsUnitsTab(
+                        settings: settings,
+                        onPatch: patch,
+                        units: units,
+                      ),
+                    ),
+                    _ItemSettingsTabPane(
+                      child: _ItemSettingsPricingTab(
+                        settings: settings,
+                        onPatch: patch,
+                      ),
+                    ),
+                    _ItemSettingsTabPane(
+                      scrollable: true,
+                      child: _ItemSettingsFieldsTab(
+                        settings: settings,
+                        onPatch: patch,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -73,22 +143,40 @@ class ItemSettingsVyaparPanel extends ConsumerWidget {
   }
 }
 
-class _ItemSettingsColumn extends StatelessWidget {
-  const _ItemSettingsColumn({
+class _ItemSettingsTabPane extends StatelessWidget {
+  const _ItemSettingsTabPane({
+    required this.child,
+    this.scrollable = false,
+  });
+
+  final Widget child;
+  final bool scrollable;
+
+  @override
+  Widget build(BuildContext context) {
+    final padded = Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: child,
+    );
+    if (!scrollable) return padded;
+    return SingleChildScrollView(child: padded);
+  }
+}
+
+class _ItemSettingsGeneralTab extends StatelessWidget {
+  const _ItemSettingsGeneralTab({
     required this.settings,
     required this.onPatch,
-    required this.units,
   });
 
   final ItemSettings settings;
   final Future<void> Function(ItemSettingsUpdater) onPatch;
-  final List<InventoryUnit> units;
 
   @override
   Widget build(BuildContext context) {
     final v = settings.vyapar;
     return GeneralSettingsSectionCard(
-      title: 'Item Settings',
+      title: 'General',
       children: [
         ItemSettingsVyaparCheckboxRow(
           label: 'Enable Item',
@@ -175,6 +263,26 @@ class _ItemSettingsColumn extends StatelessWidget {
                   )
                 : null,
           ),
+      ],
+    );
+  }
+}
+
+class _ItemSettingsInventoryTab extends StatelessWidget {
+  const _ItemSettingsInventoryTab({
+    required this.settings,
+    required this.onPatch,
+  });
+
+  final ItemSettings settings;
+  final Future<void> Function(ItemSettingsUpdater) onPatch;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = settings.vyapar;
+    return GeneralSettingsSectionCard(
+      title: 'Inventory',
+      children: [
         ItemSettingsVyaparCheckboxRow(
           label: 'Stock Maintenance',
           value: settings.stockMaintenance,
@@ -203,6 +311,27 @@ class _ItemSettingsColumn extends StatelessWidget {
                 )
               : null,
         ),
+      ],
+    );
+  }
+}
+
+class _ItemSettingsUnitsTab extends StatelessWidget {
+  const _ItemSettingsUnitsTab({
+    required this.settings,
+    required this.onPatch,
+    required this.units,
+  });
+
+  final ItemSettings settings;
+  final Future<void> Function(ItemSettingsUpdater) onPatch;
+  final List<InventoryUnit> units;
+
+  @override
+  Widget build(BuildContext context) {
+    return GeneralSettingsSectionCard(
+      title: 'Units & categories',
+      children: [
         ItemSettingsVyaparCheckboxRow(
           label: 'Items Unit',
           value: settings.itemUnits,
@@ -233,6 +362,61 @@ class _ItemSettingsColumn extends StatelessWidget {
               ? (val) => onPatch((s) => s.copyWith(itemCategory: val ?? false))
               : null,
         ),
+      ],
+    );
+  }
+
+  Future<void> _pickDefaultUnits(
+    BuildContext context,
+    List<InventoryUnit> units,
+    ItemSettings settings,
+    Future<void> Function(ItemSettingsUpdater) onPatch,
+  ) async {
+    if (units.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add units before selecting defaults')),
+      );
+      return;
+    }
+    final result = await showSelectDefaultUnitsDialog(
+      context: context,
+      units: units,
+      baseUnitId: settings.defaultUnitId,
+      secondaryUnitId: settings.vyapar.defaultSecondaryUnitId,
+    );
+    if (result == null) return;
+    await onPatch(
+      (s) => s
+          .copyWith(
+            defaultUnitId: result.baseUnitId,
+            defaultUnitEnabled: true,
+            clearDefaultUnitId: result.baseUnitId == null,
+          )
+          .copyWithVyapar(
+            (vy) => vy.copyWith(
+              defaultSecondaryUnitId: result.secondaryUnitId,
+              clearDefaultSecondaryUnitId: result.secondaryUnitId == null,
+            ),
+          ),
+    );
+  }
+}
+
+class _ItemSettingsPricingTab extends StatelessWidget {
+  const _ItemSettingsPricingTab({
+    required this.settings,
+    required this.onPatch,
+  });
+
+  final ItemSettings settings;
+  final Future<void> Function(ItemSettingsUpdater) onPatch;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = settings.vyapar;
+    return GeneralSettingsSectionCard(
+      title: 'Pricing & tax',
+      children: [
         ItemSettingsVyaparCheckboxRow(
           label: 'Party Wise Item Rate',
           value: settings.partyWiseItemRate,
@@ -361,45 +545,10 @@ class _ItemSettingsColumn extends StatelessWidget {
       ],
     );
   }
-
-  Future<void> _pickDefaultUnits(
-    BuildContext context,
-    List<InventoryUnit> units,
-    ItemSettings settings,
-    Future<void> Function(ItemSettingsUpdater) onPatch,
-  ) async {
-    if (units.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add units before selecting defaults')),
-      );
-      return;
-    }
-    final result = await showSelectDefaultUnitsDialog(
-      context: context,
-      units: units,
-      baseUnitId: settings.defaultUnitId,
-      secondaryUnitId: settings.vyapar.defaultSecondaryUnitId,
-    );
-    if (result == null) return;
-    await onPatch(
-      (s) => s
-          .copyWith(
-            defaultUnitId: result.baseUnitId,
-            defaultUnitEnabled: true,
-            clearDefaultUnitId: result.baseUnitId == null,
-          )
-          .copyWithVyapar(
-            (vy) => vy.copyWith(
-              defaultSecondaryUnitId: result.secondaryUnitId,
-              clearDefaultSecondaryUnitId: result.secondaryUnitId == null,
-            ),
-          ),
-    );
-  }
 }
 
-class _AdditionalItemFieldsColumn extends StatelessWidget {
-  const _AdditionalItemFieldsColumn({
+class _ItemSettingsFieldsTab extends StatelessWidget {
+  const _ItemSettingsFieldsTab({
     required this.settings,
     required this.onPatch,
   });
@@ -409,483 +558,41 @@ class _AdditionalItemFieldsColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final v = settings.vyapar;
-    return GeneralSettingsSectionCard(
-      title: 'Additional Item Fields',
+    return Column(
       children: [
-        Text(
-          'MRP/Price',
-          style: AppTypography.inter(
-            fontSize: AppTypography.bodySmallSize,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        _LabeledFieldRow(
-          enabled: v.mrpEnabled,
-          label: v.mrpLabel,
-          hint: v.mrpLabel,
-          infoKey: ItemSettingsInfoKey.mrp,
-          onEnabled: (e) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(mrpEnabled: e)),
-          ),
-          onLabel: (t) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(mrpLabel: t)),
-          ),
-        ),
-        ItemSettingsVyaparCheckboxRow(
-          label: 'Calculate Sale Price From MRP & Disc.',
-          value: v.calculateSalePriceFromMrpDisc,
-          infoKey: ItemSettingsInfoKey.calculateSalePriceFromMrpDisc,
-          onChanged: (val) => onPatch(
-            (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(calculateSalePriceFromMrpDisc: val ?? false),
-            ),
-          ),
-        ),
-        ItemSettingsVyaparCheckboxRow(
-          label: 'Use MRP for Batch Tracking',
-          value: v.useMrpForBatchTracking,
-          onChanged: (val) => onPatch(
-            (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(useMrpForBatchTracking: val ?? false),
-            ),
-          ),
-        ),
-        ItemSettingsVyaparCheckboxRow(
-          label: 'Calculate Tax based on MRP',
-          value: settings.calculateTaxBasedOnMrp,
-          infoKey: ItemSettingsInfoKey.calculateTaxBasedOnMrp,
-          onChanged: (val) => onPatch(
-            (s) => s.copyWith(calculateTaxBasedOnMrp: val ?? false),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
+        GeneralSettingsSectionCard(
+          title: 'Additional Item Fields',
           children: [
-            Text(
-              'Serial No. Tracking',
-              style: AppTypography.inter(
-                fontSize: AppTypography.bodySmallSize,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SettingsInfoHoverIcon(
-              heading: 'Serial No. Tracking',
-              sections: ItemSettingsInfoCatalog.sectionsFor(
-                ItemSettingsInfoKey.serialTracking,
-              ),
+            ItemSettingsAdditionalFieldsSection(
+              settings: settings,
+              onPatch: onPatch,
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
-        _LabeledFieldRow(
-          enabled: v.serialTrackingEnabled,
-          label: 'Serial No./ IMEI No. etc',
-          hint: v.serialFieldLabel,
-          onEnabled: (e) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(serialTrackingEnabled: e)),
-          ),
-          onLabel: (t) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(serialFieldLabel: t)),
-          ),
-        ),
         const SizedBox(height: AppSpacing.md),
-        Row(
+        GeneralSettingsSectionCard(
+          title: 'Item Custom Fields',
           children: [
-            Text(
-              'Batch Tracking',
-              style: AppTypography.inter(
-                fontSize: AppTypography.bodySmallSize,
-                fontWeight: FontWeight.w700,
+            OutlinedButton(
+              onPressed: () async {
+                final saved = await showItemCustomFieldsDialog(
+                  context: context,
+                  initial: settings.vyapar.customFields,
+                );
+                if (saved == null) return;
+                await onPatch(
+                  (s) => s.copyWithVyapar((vy) => vy.copyWith(customFields: saved)),
+                );
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
               ),
-            ),
-            SettingsInfoHoverIcon(
-              heading: 'Batch Tracking',
-              sections: ItemSettingsInfoCatalog.sectionsFor(
-                ItemSettingsInfoKey.batchTracking,
-              ),
+              child: const Text('Add Custom Fields >'),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
-        _BatchFieldRow(
-          settings: settings,
-          onPatch: onPatch,
-          enabled: v.batchNoEnabled,
-          label: v.batchNoLabel,
-          hint: 'Batch No.',
-          onToggle: (e) => onPatch(
-            (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchNoEnabled: e).withSyncedBatchTrackingEnabled(),
-            ),
-          ),
-          onLabel: (t) =>
-              onPatch((s) => s.copyWithVyapar((vy) => vy.copyWith(batchNoLabel: t))),
-        ),
-        _BatchDateFieldRow(
-          settings: settings,
-          onPatch: onPatch,
-          enabled: v.batchExpDateEnabled,
-          fieldHint: 'Exp. Date',
-          label: v.batchExpDateLabel,
-          formatId: v.batchExpDateFormatId,
-          onToggle: (e) => onPatch(
-            (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchExpDateEnabled: e).withSyncedBatchTrackingEnabled(),
-            ),
-          ),
-          onLabel: (t) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(batchExpDateLabel: t)),
-          ),
-          onFormat: (id) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(batchExpDateFormatId: id)),
-          ),
-        ),
-        _BatchDateFieldRow(
-          settings: settings,
-          onPatch: onPatch,
-          enabled: v.batchMfgDateEnabled,
-          fieldHint: 'Mfg. Date',
-          label: v.batchMfgDateLabel,
-          formatId: v.batchMfgDateFormatId,
-          onToggle: (e) => onPatch(
-            (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchMfgDateEnabled: e).withSyncedBatchTrackingEnabled(),
-            ),
-          ),
-          onLabel: (t) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(batchMfgDateLabel: t)),
-          ),
-          onFormat: (id) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(batchMfgDateFormatId: id)),
-          ),
-        ),
-        _BatchFieldRow(
-          settings: settings,
-          onPatch: onPatch,
-          enabled: v.batchModelNoEnabled,
-          label: v.batchModelNoLabel,
-          hint: 'Model No.',
-          onToggle: (e) => onPatch(
-            (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchModelNoEnabled: e).withSyncedBatchTrackingEnabled(),
-            ),
-          ),
-          onLabel: (t) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(batchModelNoLabel: t)),
-          ),
-        ),
-        _BatchFieldRow(
-          settings: settings,
-          onPatch: onPatch,
-          enabled: v.batchSizeEnabled,
-          label: v.batchSizeLabel,
-          hint: 'Size',
-          onToggle: (e) => onPatch(
-            (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchSizeEnabled: e).withSyncedBatchTrackingEnabled(),
-            ),
-          ),
-          onLabel: (t) =>
-              onPatch((s) => s.copyWithVyapar((vy) => vy.copyWith(batchSizeLabel: t))),
-        ),
       ],
-    );
-  }
-}
-
-class _CustomFieldsColumn extends StatelessWidget {
-  const _CustomFieldsColumn({
-    required this.settings,
-    required this.onPatch,
-  });
-
-  final ItemSettings settings;
-  final Future<void> Function(ItemSettingsUpdater) onPatch;
-
-  @override
-  Widget build(BuildContext context) {
-    return GeneralSettingsSectionCard(
-      title: 'Item Custom Fields',
-      children: [
-        OutlinedButton(
-          onPressed: () async {
-            final saved = await showItemCustomFieldsDialog(
-              context: context,
-              initial: settings.vyapar.customFields,
-            );
-            if (saved == null) return;
-            await onPatch(
-              (s) => s.copyWithVyapar((vy) => vy.copyWith(customFields: saved)),
-            );
-          },
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.primary,
-            side: const BorderSide(color: AppColors.primary),
-          ),
-          child: const Text('Add Custom Fields >'),
-        ),
-      ],
-    );
-  }
-}
-
-class _LabeledFieldRow extends StatelessWidget {
-  const _LabeledFieldRow({
-    required this.enabled,
-    required this.label,
-    required this.hint,
-    required this.onEnabled,
-    required this.onLabel,
-    this.infoKey,
-  });
-
-  final bool enabled;
-  final String label;
-  final String hint;
-  final ValueChanged<bool> onEnabled;
-  final ValueChanged<String> onLabel;
-  final ItemSettingsInfoKey? infoKey;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Checkbox(
-            value: enabled,
-            onChanged: (v) => onEnabled(v ?? false),
-            activeColor: AppColors.primary,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          if (infoKey != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: SettingsInfoHoverIcon(
-                heading: label,
-                sections: ItemSettingsInfoCatalog.sectionsFor(infoKey!),
-              ),
-            ),
-          Expanded(
-            child: TextFormField(
-              initialValue: hint,
-              enabled: enabled,
-              decoration: InputDecoration(
-                isDense: true,
-                border: OutlineInputBorder(borderRadius: AppRadius.smBorder),
-              ),
-              onChanged: onLabel,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BatchFieldRow extends StatelessWidget {
-  const _BatchFieldRow({
-    required this.settings,
-    required this.onPatch,
-    required this.enabled,
-    required this.label,
-    required this.hint,
-    required this.onToggle,
-    required this.onLabel,
-  });
-
-  final ItemSettings settings;
-  final Future<void> Function(ItemSettingsUpdater) onPatch;
-  final bool enabled;
-  final String label;
-  final String hint;
-  final ValueChanged<bool> onToggle;
-  final ValueChanged<String> onLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Checkbox(
-            value: enabled,
-            onChanged: (v) => onToggle(v ?? false),
-            activeColor: AppColors.primary,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  hint,
-                  style: AppTypography.inter(fontSize: AppTypography.bodySmallSize),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                TextFormField(
-                  key: ValueKey('batch-field-$hint-$label'),
-                  initialValue: label.trim().isEmpty ? hint : label,
-                  enabled: enabled,
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    isDense: true,
-                    border: OutlineInputBorder(borderRadius: AppRadius.smBorder),
-                  ),
-                  onChanged: onLabel,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BatchDateFieldRow extends StatefulWidget {
-  const _BatchDateFieldRow({
-    required this.settings,
-    required this.onPatch,
-    required this.enabled,
-    required this.fieldHint,
-    required this.label,
-    required this.formatId,
-    required this.onToggle,
-    required this.onLabel,
-    required this.onFormat,
-  });
-
-  final ItemSettings settings;
-  final Future<void> Function(ItemSettingsUpdater) onPatch;
-  final bool enabled;
-  final String fieldHint;
-  final String label;
-  final String formatId;
-  final ValueChanged<bool> onToggle;
-  final ValueChanged<String> onLabel;
-  final ValueChanged<String> onFormat;
-
-  @override
-  State<_BatchDateFieldRow> createState() => _BatchDateFieldRowState();
-}
-
-class _BatchDateFieldRowState extends State<_BatchDateFieldRow> {
-  late String _selectedFormatId;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedFormatId = ItemFieldCatalog.resolveBatchDateFormatId(
-      widget.formatId,
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant _BatchDateFieldRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final resolved = ItemFieldCatalog.resolveBatchDateFormatId(widget.formatId);
-    if (resolved != _selectedFormatId) {
-      _selectedFormatId = resolved;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final displayLabel = widget.label.trim().isEmpty
-        ? widget.fieldHint
-        : widget.label;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Checkbox(
-            value: widget.enabled,
-            onChanged: (v) => widget.onToggle(v ?? false),
-            activeColor: AppColors.primary,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  widget.fieldHint,
-                  style: AppTypography.inter(
-                    fontSize: AppTypography.bodySmallSize,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 124,
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey(
-                          'batch-date-format-${widget.fieldHint}-$_selectedFormatId',
-                        ),
-                        isExpanded: true,
-                        value: _selectedFormatId,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: AppRadius.smBorder,
-                          ),
-                        ),
-                        style: AppTypography.inter(
-                          fontSize: AppTypography.bodySmallSize,
-                        ),
-                        items: [
-                          for (final o
-                              in ItemFieldCatalog.batchDateFormatOptions)
-                            DropdownMenuItem(
-                              value: o.id,
-                              child: Text(o.label),
-                            ),
-                        ],
-                        onChanged: (id) {
-                          if (id == null || id == _selectedFormatId) return;
-                          setState(() => _selectedFormatId = id);
-                          widget.onFormat(id);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: TextFormField(
-                        key: ValueKey(
-                          'batch-date-label-${widget.fieldHint}-$displayLabel',
-                        ),
-                        initialValue: displayLabel,
-                        enabled: widget.enabled,
-                        decoration: InputDecoration(
-                          hintText: widget.fieldHint,
-                          isDense: true,
-                          border: OutlineInputBorder(
-                            borderRadius: AppRadius.smBorder,
-                          ),
-                        ),
-                        onChanged: widget.onLabel,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -94,6 +94,12 @@ export const unitConversions = pgTable(
     uniqueIndex('uq_unit_conversions_business_pair_active')
       .on(table.businessId, table.fromUnitId, table.toUnitId)
       .where(sql`${table.isDeleted} = false`),
+    syncPullIndex(
+      'unit_conversions',
+      table.businessId,
+      table.updatedAt,
+      table.isDeleted,
+    ),
   ],
 );
 
@@ -134,6 +140,7 @@ export const items = pgTable(
     reorderLevel: money('reorder_level'),
     defaultTaxRate: money('default_tax_rate'),
     primaryImageUrl: text('primary_image_url'),
+    customFields: jsonb('custom_fields'),
   },
   (table) => [
     uniqueIndex('uq_items_business_barcode_active')

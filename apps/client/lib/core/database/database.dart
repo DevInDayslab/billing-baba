@@ -27,7 +27,9 @@ import 'package:billing_baba/core/database/tables/sales_document_tables.dart';
 import 'package:billing_baba/core/database/tables/sync_queue_table.dart';
 import 'package:billing_baba/core/database/tables/tax_rates_table.dart';
 import 'package:billing_baba/core/database/tables/todos_table.dart';
+import 'package:billing_baba/core/database/tables/unit_conversions_table.dart';
 import 'package:billing_baba/core/database/tables/unit_definitions_table.dart';
+import 'package:billing_baba/features/inventory/default_inventory_units.dart';
 import 'package:billing_baba/core/database/tables/withholding_tax_tables.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
@@ -56,6 +58,7 @@ part 'database.g.dart';
     ItemBomCostsLocal,
     ItemTierPricesLocal,
     UnitDefinitionsLocal,
+    UnitConversionsLocal,
     TaxRatesLocal,
     BankAccountsLocal,
     GodownsLocal,
@@ -87,7 +90,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   /// Drift schema version — keep in sync with [schemaVersion].
-  static const currentSchemaVersion = 33;
+  static const currentSchemaVersion = 35;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -404,8 +407,39 @@ class AppDatabase extends _$AppDatabase {
       if (from < 33) {
         await _addColumnIfMissing(m, partiesLocal, partiesLocal.partyStatus);
       }
+      if (from < 34) {
+        await m.createTable(unitConversionsLocal);
+        await _migrateLegacyCatalogUnitIds(m);
+      }
+      if (from < 35) {
+        await _addColumnIfMissing(m, itemsLocal, itemsLocal.customFields);
+      }
     },
   );
+
+  static Future<void> _migrateLegacyCatalogUnitIds(Migrator m) async {
+    for (final seed in defaultInventoryUnitSeeds) {
+      final legacyId = seed.key;
+      final stableId = seed.id;
+      if (legacyId == stableId) continue;
+      await m.database.customStatement(
+        'UPDATE unit_definitions_local SET id = ? WHERE id = ?',
+        [stableId, legacyId],
+      );
+      await m.database.customStatement(
+        'UPDATE item_bom_materials_local SET unit_id = ? WHERE unit_id = ?',
+        [stableId, legacyId],
+      );
+      await m.database.customStatement(
+        'UPDATE unit_conversions_local SET from_unit_id = ? WHERE from_unit_id = ?',
+        [stableId, legacyId],
+      );
+      await m.database.customStatement(
+        'UPDATE unit_conversions_local SET to_unit_id = ? WHERE to_unit_id = ?',
+        [stableId, legacyId],
+      );
+    }
+  }
 
   static Future<void> _createSyncQueueIndexes(Migrator m) async {
     const statements = [

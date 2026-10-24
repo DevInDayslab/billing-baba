@@ -5,6 +5,8 @@ import 'package:billing_baba/shared/widgets/mobile/mobile_option_sheet.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_additional_fields_section.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_custom_fields_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/item_settings/item_settings_mobile_rows.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +31,44 @@ class _ItemSettingsMobilePanelState
     extends ConsumerState<ItemSettingsMobilePanel> {
   void _update(ItemSettingsUpdater updater) {
     widget.onUpdate(updater);
+  }
+
+  Future<void> _patchFromPanel(ItemSettingsUpdater updater) async {
+    _update(updater);
+  }
+
+  Future<void> _openAdditionalItemFields(ItemSettings settings) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (pageContext) {
+          return Scaffold(
+            backgroundColor: AppColors.surface,
+            appBar: AppBar(
+              title: const Text('Additional Item Fields'),
+              backgroundColor: AppColors.surface,
+              foregroundColor: AppColors.textPrimary,
+              elevation: 0,
+            ),
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ItemSettingsAdditionalFieldsSection(
+                settings: settings,
+                onPatch: _patchFromPanel,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openCustomFields(ItemSettings settings) async {
+    final saved = await showItemCustomFieldsDialog(
+      context: context,
+      initial: settings.vyapar.customFields,
+    );
+    if (saved == null || !mounted) return;
+    _update((s) => s.copyWithVyapar((vy) => vy.copyWith(customFields: saved)));
   }
 
   Future<void> _pickItemType(ItemSettings settings) async {
@@ -362,27 +402,13 @@ class _ItemSettingsMobilePanelState
               children: [
                 ItemSettingsMobileNavTile(
                   label: 'Additional Item Fields',
-                  isPremium: true,
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Additional item fields coming soon'),
-                      ),
-                    );
-                  },
+                  onTap: () => _openAdditionalItemFields(settings),
                 ),
                 const ItemSettingsMobileDivider(),
                 ItemSettingsMobileNavTile(
                   label: 'Item Custom Fields',
                   infoTooltip: 'Create custom fields for items.',
-                  isPremium: true,
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Item custom fields coming soon'),
-                      ),
-                    );
-                  },
+                  onTap: () => _openCustomFields(settings),
                 ),
                 const ItemSettingsMobileDivider(),
                 ItemSettingsMobileCheckboxTile(

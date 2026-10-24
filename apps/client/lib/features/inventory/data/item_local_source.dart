@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
 import 'package:drift/drift.dart';
@@ -151,6 +153,7 @@ class ItemLocalSource {
     String? reorderLevel,
     String? defaultTaxRate,
     String? primaryImageUrl,
+    String? customFields,
     DateTime? deletedAt,
     bool isDeleted = false,
     String? deviceId,
@@ -181,6 +184,7 @@ class ItemLocalSource {
             reorderLevel: Value(reorderLevel),
             defaultTaxRate: Value(defaultTaxRate),
             primaryImageUrl: Value(primaryImageUrl),
+            customFields: Value(customFields),
             syncVersion: Value(syncVersion),
             createdAt: createdAt.toUtc(),
             updatedAt: updatedAt.toUtc(),
@@ -219,6 +223,7 @@ class ItemLocalSource {
       reorderLevel: dto.reorderLevel,
       defaultTaxRate: dto.defaultTaxRate,
       primaryImageUrl: dto.primaryImageUrl,
+      customFields: _encodeCustomFields(dto.customFields),
       syncVersion: 1,
       createdAt: created,
       updatedAt: updated,
@@ -262,6 +267,7 @@ class ItemLocalSource {
       marketPrice: row.marketPrice,
       reorderLevel: row.reorderLevel,
       primaryImageUrl: row.primaryImageUrl,
+      customFields: _decodeCustomFields(row.customFields),
     );
   }
 
@@ -289,7 +295,27 @@ class ItemLocalSource {
       marketPrice: row.marketPrice,
       reorderLevel: row.reorderLevel,
       primaryImageUrl: row.primaryImageUrl,
+      customFields: _decodeCustomFields(row.customFields),
     );
+  }
+
+  static String? _encodeCustomFields(Map<String, dynamic>? fields) {
+    if (fields == null || fields.isEmpty) return null;
+    return jsonEncode(fields);
+  }
+
+  static Map<String, dynamic>? _decodeCustomFields(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) {
+        return decoded.map((key, value) => MapEntry(key.toString(), value));
+      }
+    } on Object {
+      return null;
+    }
+    return null;
   }
 
   static List<String> _splitKeywords(String? raw) {

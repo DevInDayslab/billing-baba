@@ -3,6 +3,17 @@ import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('catalog unit ids are stable UUIDs', () {
+    final bags = defaultInventoryUnitSeeds.firstWhere((u) => u.key == 'bags');
+    expect(bags.id, stableCatalogUnitId('bags'));
+    expect(
+      RegExp(
+        r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+      ).hasMatch(bags.id),
+      isTrue,
+    );
+  });
+
   test('defaultInventoryUnitSeeds matches Vyapar catalog', () {
     expect(defaultInventoryUnitSeeds.length, 29);
     final shortNames = defaultInventoryUnitSeeds

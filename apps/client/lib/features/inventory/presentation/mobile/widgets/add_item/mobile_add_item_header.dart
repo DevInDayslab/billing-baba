@@ -10,12 +10,14 @@ class MobileAddItemHeader extends StatelessWidget {
     required this.isProduct,
     required this.onBack,
     required this.onProductServiceChanged,
+    this.onSettings,
     super.key,
   });
 
   final String title;
   final bool isProduct;
   final VoidCallback onBack;
+  final VoidCallback? onSettings;
   final ValueChanged<bool> onProductServiceChanged;
 
   @override
@@ -47,7 +49,16 @@ class MobileAddItemHeader extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 48),
+                if (onSettings != null)
+                  IconButton(
+                    onPressed: onSettings,
+                    icon: const Icon(LucideIcons.settings),
+                    tooltip: 'Item settings',
+                    color: AppColors.textSecondary,
+                    visualDensity: VisualDensity.compact,
+                  )
+                else
+                  const SizedBox(width: 48),
               ],
             ),
           ),

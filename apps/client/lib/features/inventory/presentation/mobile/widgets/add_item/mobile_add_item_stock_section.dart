@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/presentation/widgets/item_qty_un
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/utils/item_unit_qty_conversion.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -70,9 +71,9 @@ class MobileAddItemStockSection extends StatelessWidget {
   List<TextInputFormatter> get _qtyFormatters =>
       ItemQuantityInput.formatters(quantityDecimalPlaces);
 
-  static final _priceDecimalFormatter = FilteringTextInputFormatter.allow(
-    RegExp(r'^\d*\.?\d*'),
-  );
+  static const List<TextInputFormatter> _priceFormatters = [
+    indianItemPriceInputFormatter,
+  ];
 
   String? get _selectedGodownName {
     return godowns
@@ -260,14 +261,14 @@ class MobileAddItemStockSection extends StatelessWidget {
                 const SizedBox(height: MobileAddItemTheme.fieldSpacing),
                 MobileAddItemField(
                   controller: openingPriceController,
-                  label: 'At Price',
-                  hint: 'At Price',
+                  label: 'At Purchase Price',
+                  hint: 'At Purchase Price',
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  inputFormatters: [_priceDecimalFormatter],
+                  inputFormatters: _priceFormatters,
                   onChanged: (v) =>
-                      onOpeningPriceChanged(double.tryParse(v) ?? 0),
+                      onOpeningPriceChanged(parseIndianItemPriceInput(v)),
                 ),
                 const SizedBox(height: MobileAddItemTheme.fieldSpacing),
                 InkWell(

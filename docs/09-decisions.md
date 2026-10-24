@@ -1963,3 +1963,41 @@ Desktop clients read a public `version.json` manifest. Previously only `latest_b
 
 - Build-only comparison — rejected (semver bumps with reset build numbers).
 - Tag-only publish — rejected (branch CI artifacts did not update the live manifest).
+
+---
+
+## ADR-046: Per-item custom field values (`items.custom_fields`)
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-10-24 |
+| **Status** | Accepted |
+
+#### Context
+
+Vyapar-style item settings define up to six optional custom field slots per business (`ItemSettings.vyapar.customFields`). Add Item must show enabled slots and persist values per item across devices.
+
+#### Decision
+
+- Store per-item values on `items.custom_fields` as JSON: keys are slot indices `"0"`–`"5"` (string), values are user-entered strings; omit empty slots.
+- Field **definitions** (labels, enabled flags) remain in business item settings only.
+- API: nullable `jsonb` column; REST/sync snake_case `custom_fields`. Client Drift `items_local.custom_fields` stores the same JSON as a text column.
+- Add Item visibility and tabs are driven by `ItemSettings` via `item_add_item_visibility.dart` (shared desktop/mobile).
+
+#### Consequences
+
+- Enabling/disabling a slot in settings shows or hides inputs immediately; existing values for disabled slots remain in JSON until cleared on edit.
+- Serial tracking on Add Item is a Stock-tab stub until an `item_serials` entity exists.
+
+#### Manual test matrix
+
+1. Enable wholesale, description, MRP, and custom fields 1–2 in Item Settings → Add Item shows matching sections without closing the dialog.
+2. Disable MRP → Pricing tab hides MRP block.
+3. Disable item-wise tax/discount → tax and discount fields hide.
+4. Save item with custom values → edit reloads values; sync pull on a second device shows the same JSON.
+5. Batch tracking selector still works when batch sub-fields are enabled.
+
+#### Alternatives Considered
+
+- Normalized `item_custom_field_values` table — rejected for MVP (six slots, JSON matches Vyapar export patterns and sync row payload simplicity).
+- UI-only custom fields without persistence — rejected (data loss on save/sync).

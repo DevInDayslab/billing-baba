@@ -89,6 +89,7 @@ export class ItemRepository {
       reorderLevel: items.reorderLevel,
       defaultTaxRate: items.defaultTaxRate,
       primaryImageUrl: items.primaryImageUrl,
+      customFields: items.customFields,
       createdAt: items.createdAt,
       updatedAt: items.updatedAt,
     };
@@ -378,6 +379,7 @@ export class ItemRepository {
         reorderLevel: values.reorderLevel ?? null,
         defaultTaxRate: values.defaultTaxRate ?? null,
         primaryImageUrl: values.primaryImageUrl ?? null,
+        customFields: values.customFields ?? null,
         createdBy: values.createdBy ?? null,
         updatedBy: values.updatedBy ?? null,
       })
@@ -407,6 +409,7 @@ export class ItemRepository {
         reorderLevel: items.reorderLevel,
         defaultTaxRate: items.defaultTaxRate,
         primaryImageUrl: items.primaryImageUrl,
+        customFields: items.customFields,
         createdAt: items.createdAt,
         updatedAt: items.updatedAt,
       });
@@ -545,6 +548,9 @@ export class ItemRepository {
         ...(values.primaryImageUrl !== undefined
           ? { primaryImageUrl: values.primaryImageUrl }
           : {}),
+        ...(values.customFields !== undefined
+          ? { customFields: values.customFields }
+          : {}),
         ...(values.updatedBy !== undefined
           ? { updatedBy: values.updatedBy }
           : {}),
@@ -584,6 +590,7 @@ export class ItemRepository {
         reorderLevel: items.reorderLevel,
         defaultTaxRate: items.defaultTaxRate,
         primaryImageUrl: items.primaryImageUrl,
+        customFields: items.customFields,
         createdAt: items.createdAt,
         updatedAt: items.updatedAt,
       });

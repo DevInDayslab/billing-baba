@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/engine/sync_apply_guard.dart';
 import 'package:drift/drift.dart';
@@ -57,6 +59,7 @@ class ItemSync {
               reorderLevel: Value(existing?.reorderLevel),
               defaultTaxRate: Value(existing?.defaultTaxRate),
               primaryImageUrl: Value(existing?.primaryImageUrl),
+              customFields: Value(existing?.customFields),
               syncVersion: Value(syncVersion),
               createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
               updatedAt: updatedAt.toUtc(),
@@ -127,6 +130,9 @@ class ItemSync {
             primaryImageUrl: Value(
               _str(payload, 'primary_image_url') ?? existing?.primaryImageUrl,
             ),
+            customFields: Value(
+              _customFields(payload) ?? existing?.customFields,
+            ),
             syncVersion: Value(syncVersion),
             createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
             updatedAt: updatedAt.toUtc(),
@@ -170,6 +176,13 @@ class ItemSync {
           .join(' ');
     }
     return value.toString();
+  }
+
+  static String? _customFields(Map<String, dynamic>? payload) {
+    final value = payload?['custom_fields'];
+    if (value == null) return null;
+    if (value is Map && value.isEmpty) return null;
+    return jsonEncode(value);
   }
 
   static bool? _bool(Map<String, dynamic>? payload, String key) {

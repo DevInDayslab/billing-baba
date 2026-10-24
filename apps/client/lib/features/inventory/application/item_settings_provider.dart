@@ -51,8 +51,8 @@ class ItemSettingsNotifier extends _$ItemSettingsNotifier {
     }
   }
 
-  Future<void> patch(ItemSettingsUpdater update) async {
+  Future<void> patch(ItemSettingsUpdater update, {bool silent = false}) async {
     final current = state.value ?? await future;
-    await save(update(current));
+    await save(update(current), silent: silent);
   }
 }

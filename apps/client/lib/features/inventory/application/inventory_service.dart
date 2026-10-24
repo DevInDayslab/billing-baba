@@ -35,6 +35,8 @@ import 'package:billing_baba/features/inventory/data/item_supplier_local_source.
 import 'package:billing_baba/features/inventory/data/item_supplier_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_tier_price_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_tier_price_master_repository.dart';
+import 'package:billing_baba/features/inventory/data/unit_conversion_local_source.dart';
+import 'package:billing_baba/features/inventory/data/unit_conversion_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/unit_local_source.dart';
 import 'package:billing_baba/features/inventory/data/unit_master_repository.dart';
 import 'package:billing_baba/features/inventory/inventory_constants.dart';
@@ -194,6 +196,14 @@ Future<InventoryService> inventoryService(Ref ref) async {
       syncQueue: queue,
       remote: remote,
       storage: storage,
+      businessIdReader: businessIdReader,
+      deviceIdReader: deviceIdReader,
+    ),
+    unitConversions: UnitConversionMasterRepository(
+      local: UnitConversionLocalSource(db),
+      unitsLocal: UnitLocalSource(db),
+      syncQueue: queue,
+      remote: remote,
       businessIdReader: businessIdReader,
       deviceIdReader: deviceIdReader,
     ),
@@ -545,6 +555,8 @@ class InventoryService {
         ),
       );
       return UnitConversionMapper.fromDto(dto);
+    } on UnitConversionConflictException catch (error) {
+      throw InventoryException(error.message);
     } on DioException catch (error) {
       final validation = ApiErrorParser.parseValidation(error);
       if (validation != null) rethrow;

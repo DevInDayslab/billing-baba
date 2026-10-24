@@ -243,6 +243,22 @@ class UnitMasterRepository {
         isActive: true,
         deviceId: _deviceIdReader?.call(),
       );
+      await _syncQueue.enqueueRowMutation(
+        businessId: businessId,
+        deviceId: _deviceIdReader?.call(),
+        entityType: _unitsEntity,
+        entityId: seed.id,
+        operation: SyncQueueOperation.create,
+        payload: _domainPayload(
+          name: seed.fullName,
+          shortName: seed.shortName,
+          symbol: null,
+          decimalPlaces: 0,
+          isSystem: true,
+          isActive: true,
+        ),
+        clientUpdatedAt: now,
+      );
     }
   }
 

@@ -23,6 +23,7 @@ import 'package:billing_baba/features/inventory/data/item_supplier_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_tier_price_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/stock_level_sync.dart';
+import 'package:billing_baba/features/inventory/data/unit_conversion_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
 import 'package:billing_baba/features/parties/data/party_sync.dart';
 import 'package:billing_baba/features/loans/data/loan_sync.dart';
@@ -119,6 +120,7 @@ final syncCoordinatorProvider = FutureProvider<SyncCoordinator>((ref) async {
     itemBomCostSync: ItemBomCostSync(db),
     itemAlternativeSync: ItemAlternativeSync(db),
     itemTierPriceSync: ItemTierPriceSync(db),
+    unitConversionSync: UnitConversionSync(db),
     unitSync: UnitSync(db),
     taxRateSync: TaxRateSync(db),
     bankAccountSync: BankAccountSync(db),

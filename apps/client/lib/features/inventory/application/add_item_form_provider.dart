@@ -333,6 +333,24 @@ class AddItemForm extends Notifier<AddItemFormState> {
     state = state.copyWith(description: value, isDirty: true);
   }
 
+  void updateAdditionalCess(double value) {
+    state = state.copyWith(additionalCess: value, isDirty: true);
+  }
+
+  void updateCustomFieldValue(int index, String value) {
+    if (index < 0 || index >= state.customFieldValues.length) return;
+    final next = List<String>.from(state.customFieldValues);
+    next[index] = value;
+    state = state.copyWith(customFieldValues: next, isDirty: true);
+  }
+
+  void setCustomFieldValues(List<String> values) {
+    state = state.copyWith(
+      customFieldValues: List<String>.from(values),
+      isDirty: true,
+    );
+  }
+
   void setActiveTab(int index) {
     state = state.copyWith(activeTab: index);
   }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
@@ -202,6 +203,7 @@ class ItemMasterRepository {
       reorderLevel: row.reorderLevel,
       defaultTaxRate: row.defaultTaxRate,
       primaryImageUrl: row.primaryImageUrl,
+      customFields: row.customFields,
     );
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
@@ -251,6 +253,7 @@ class ItemMasterRepository {
       reorderLevel: merged.reorderLevel,
       defaultTaxRate: merged.defaultTaxRate,
       primaryImageUrl: merged.primaryImageUrl,
+      customFields: merged.customFields,
     );
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
@@ -396,6 +399,7 @@ class ItemMasterRepository {
           marketPrice: listDto.marketPrice,
           reorderLevel: listDto.reorderLevel,
           primaryImageUrl: listDto.primaryImageUrl,
+          customFields: listDto.customFields,
         ),
       );
     }
@@ -425,6 +429,7 @@ class ItemMasterRepository {
       reorderLevel: request.reorderLevel,
       defaultTaxRate: request.defaultTaxRate,
       primaryImageUrl: request.primaryImageUrl,
+      customFields: _encodeCustomFields(request.customFields),
     );
   }
 
@@ -465,7 +470,15 @@ class ItemMasterRepository {
           ? null
           : (request.defaultTaxRate ?? existing.defaultTaxRate),
       primaryImageUrl: request.primaryImageUrl ?? existing.primaryImageUrl,
+      customFields: request.customFields != null
+          ? _encodeCustomFields(request.customFields)
+          : existing.customFields,
     );
+  }
+
+  static String? _encodeCustomFields(Map<String, String>? fields) {
+    if (fields == null || fields.isEmpty) return null;
+    return jsonEncode(fields);
   }
 
   static Map<String, dynamic> _domainPayload(_ItemFields row) {
@@ -490,6 +503,8 @@ class ItemMasterRepository {
       'reorder_level': row.reorderLevel,
       'default_tax_rate': row.defaultTaxRate,
       'primary_image_url': row.primaryImageUrl,
+      if (row.customFields != null)
+        'custom_fields': jsonDecode(row.customFields!) as Map<String, dynamic>,
     };
   }
 
@@ -522,6 +537,7 @@ class _ItemFields {
     this.reorderLevel,
     this.defaultTaxRate,
     this.primaryImageUrl,
+    this.customFields,
   });
 
   final String name;
@@ -544,4 +560,5 @@ class _ItemFields {
   final String? reorderLevel;
   final String? defaultTaxRate;
   final String? primaryImageUrl;
+  final String? customFields;
 }

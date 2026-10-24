@@ -263,26 +263,47 @@ class _ItemImageGallerySectionState
     }
   }
 
+  Future<bool> _confirmRemoveImage({required bool isPendingUpload}) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(isPendingUpload ? 'Discard image?' : 'Remove image?'),
+            content: Text(
+              isPendingUpload
+                  ? 'This photo has not been saved to the item yet. '
+                      'It will be discarded.'
+                  : 'This image will be removed from the item gallery. '
+                      'You can add it again later if needed.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                child: Text(isPendingUpload ? 'Discard' : 'Remove'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _discardPending(PendingItemImage pending) async {
+    final confirmed = await _confirmRemoveImage(isPendingUpload: true);
+    if (!confirmed) return;
+    if (!mounted) return;
+    setState(() {
+      _uploadGeneration++;
+      _pending.removeWhere((p) => p.localId == pending.localId);
+    });
+  }
+
   Future<bool> _deleteImage(ItemImageModel image) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete image?'),
-        content: const Text('This image will be removed from the gallery.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return false;
+    final confirmed = await _confirmRemoveImage(isPendingUpload: false);
+    if (!confirmed) return false;
 
     final previous = ref.read(itemImagesProvider(widget.itemId)).value ?? [];
     _imagesNotifier.removeLocal(image.id);
@@ -451,11 +472,13 @@ class _ItemImageGallerySectionState
               _RemoteThumb(
                 image: visibleRemote[i],
                 onTap: () => _openPreview(visibleRemote, i),
+                onRemove: () => _deleteImage(visibleRemote[i]),
               ),
             for (final pending in _pending)
               _PendingThumb(
                 bytes: pending.bytes,
                 isPrimary: pending.isPrimary,
+                onRemove: () => _discardPending(pending),
               ),
             if (remote.length + _pending.length < _maxGalleryImages)
               _AddChip(onTap: _upload),
@@ -466,74 +489,47 @@ class _ItemImageGallerySectionState
   }
 }
 
-class _RemoteThumb extends StatelessWidget {
+class _RemoteThumb extends StatefulWidget {
   const _RemoteThumb({
     required this.image,
     required this.onTap,
+    required this.onRemove,
   });
 
   final ItemImageModel image;
   final VoidCallback onTap;
+  final Future<void> Function() onRemove;
+
+  @override
+  State<_RemoteThumb> createState() => _RemoteThumbState();
+}
+
+class _RemoteThumbState extends State<_RemoteThumb> {
+  var _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
+    return _GalleryThumbFrame(
+      hovered: _hovered,
+      isPrimary: widget.image.isPrimary,
+      onHoverChanged: (hovered) => setState(() => _hovered = hovered),
+      onTap: widget.onTap,
+      onRemove: widget.onRemove,
+      child: ClipRRect(
         borderRadius: AppRadius.smBorder,
-        child: Ink(
-          width: _thumbSize,
-          height: _thumbSize,
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.smBorder,
-            border: Border.all(color: const Color(0xFFE0E0E0)),
+        child: AppNetworkImage(
+          imageUrl: widget.image.urlForGrid(),
+          sourceMediaAssetId: widget.image.mediaAssetId,
+          displayContext: ImageDisplayContext.galleryThumb,
+          fit: BoxFit.contain,
+          memCacheWidth: (_thumbSize * 2).round(),
+          placeholder: ColoredBox(
+            color: Colors.grey.shade100,
+            child: const SizedBox.shrink(),
           ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              ClipRRect(
-                borderRadius: AppRadius.smBorder,
-                child: AppNetworkImage(
-                  imageUrl: image.urlForGrid(),
-                  sourceMediaAssetId: image.mediaAssetId,
-                  displayContext: ImageDisplayContext.galleryThumb,
-                  fit: BoxFit.contain,
-                  memCacheWidth: (_thumbSize * 2).round(),
-                  placeholder: ColoredBox(
-                    color: Colors.grey.shade100,
-                    child: const SizedBox.shrink(),
-                  ),
-                  errorWidget: ColoredBox(
-                    color: Colors.grey.shade100,
-                    child: const Icon(Icons.broken_image_outlined, size: 18),
-                  ),
-                ),
-              ),
-              if (image.isPrimary)
-                Positioned(
-                  top: 2,
-                  left: 2,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                    child: const Text(
-                      'Primary',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          errorWidget: ColoredBox(
+            color: Colors.grey.shade100,
+            child: const Icon(Icons.broken_image_outlined, size: 18),
           ),
         ),
       ),
@@ -541,57 +537,146 @@ class _RemoteThumb extends StatelessWidget {
   }
 }
 
-class _PendingThumb extends StatelessWidget {
+class _PendingThumb extends StatefulWidget {
   const _PendingThumb({
     required this.bytes,
     required this.isPrimary,
+    required this.onRemove,
   });
 
   final Uint8List bytes;
   final bool isPrimary;
+  final Future<void> Function() onRemove;
+
+  @override
+  State<_PendingThumb> createState() => _PendingThumbState();
+}
+
+class _PendingThumbState extends State<_PendingThumb> {
+  var _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: _thumbSize,
-      height: _thumbSize,
-      decoration: BoxDecoration(
-        borderRadius: AppRadius.smBorder,
-        border: Border.all(color: const Color(0xFFE0E0E0)),
+    return _GalleryThumbFrame(
+      hovered: _hovered,
+      isPrimary: widget.isPrimary,
+      onHoverChanged: (hovered) => setState(() => _hovered = hovered),
+      onRemove: widget.onRemove,
+      child: Image.memory(
+        widget.bytes,
+        fit: BoxFit.contain,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.low,
+        cacheWidth: (_thumbSize * MediaQuery.devicePixelRatioOf(context))
+            .round(),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.memory(
-            bytes,
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
-            filterQuality: FilterQuality.low,
-            cacheWidth: (_thumbSize * MediaQuery.devicePixelRatioOf(context))
-                .round(),
-          ),
-          if (isPrimary)
-            Positioned(
-              top: 2,
-              left: 2,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(3),
+    );
+  }
+}
+
+class _GalleryThumbFrame extends StatelessWidget {
+  const _GalleryThumbFrame({
+    required this.hovered,
+    required this.isPrimary,
+    required this.onHoverChanged,
+    required this.onRemove,
+    required this.child,
+    this.onTap,
+  });
+
+  final bool hovered;
+  final bool isPrimary;
+  final ValueChanged<bool> onHoverChanged;
+  final Future<void> Function() onRemove;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => onHoverChanged(true),
+      onExit: (_) => onHoverChanged(false),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.smBorder,
+          child: Ink(
+            width: _thumbSize,
+            height: _thumbSize,
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.smBorder,
+              border: Border.all(color: const Color(0xFFE0E0E0)),
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.expand,
+              children: [
+                ClipRRect(
+                  borderRadius: AppRadius.smBorder,
+                  child: child,
                 ),
-                child: const Text(
-                  'Primary',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
+                if (isPrimary)
+                  Positioned(
+                    top: 2,
+                    left: 2,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: const Text(
+                        'Primary',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: AnimatedOpacity(
+                    opacity: hovered ? 1 : 0,
+                    duration: const Duration(milliseconds: 120),
+                    child: IgnorePointer(
+                      ignoring: !hovered,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: const BorderRadius.only(
+                          topRight: Radius.circular(6),
+                          bottomLeft: Radius.circular(6),
+                        ),
+                        child: InkWell(
+                          onTap: () => unawaited(onRemove()),
+                          borderRadius: const BorderRadius.only(
+                            topRight: Radius.circular(6),
+                            bottomLeft: Radius.circular(6),
+                          ),
+                          child: const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: Icon(
+                              LucideIcons.x,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
