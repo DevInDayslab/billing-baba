@@ -54,17 +54,17 @@ class DesktopPartySettingsScreen extends ConsumerWidget {
                 final col3 = _LoyaltyColumn(settings: settings, onPatch: patch);
 
                 if (useThreeColumns) {
-                  return IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: col1),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(child: col2),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(child: col3),
-                      ],
-                    ),
+                  // Do not use [IntrinsicHeight] here: this screen scrolls vertically and
+                  // intrinsic sizing under unbounded height breaks layout / hit testing.
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: col1),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(child: col2),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(child: col3),
+                    ],
                   );
                 }
                 return Column(
