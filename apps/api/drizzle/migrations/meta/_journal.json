@@ -456,6 +456,13 @@
       "when": 1789000000000,
       "tag": "0064_party_relationship_status",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1789100000000,
+      "tag": "0065_items_custom_fields",
+      "breakpoints": true
     }
   ]
 }
