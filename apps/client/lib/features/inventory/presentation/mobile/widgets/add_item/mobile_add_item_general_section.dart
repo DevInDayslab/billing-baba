@@ -131,7 +131,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
               controller: itemNameController,
               label: nameLabel,
               hint: nameLabel,
-              inputFormatters: const [CapitalizeFirstCharacterFormatter()],
+              inputFormatters: const [UpperCaseTextFormatter()],
               hasError: itemNameError || baseUnitError,
               errorText: _nameFieldErrorText,
               helperText: baseUnitError ? null : _unitHelper,

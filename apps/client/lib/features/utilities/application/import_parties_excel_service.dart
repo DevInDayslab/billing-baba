@@ -143,7 +143,7 @@ abstract final class ImportPartiesExcelService {
           Validators.normalizeDecimalString(row.openingBalance) ?? '0.00';
 
       final importResult = AddPartyResult(
-        partyName: row.partyName.trim(),
+        partyName: Validators.normalizeMasterName(row.partyName),
         partyType: _parsePartyType(row.partyType),
         phone: normalizedPhone,
         email: email,

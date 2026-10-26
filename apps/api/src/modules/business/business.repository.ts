@@ -14,6 +14,7 @@ import {
   PRICING_TIER_VALUES,
 } from '../../shared/pricing/pricing-tier';
 import { SYSTEM_EXPENSE_CATEGORIES } from '../purchases/expense-category.constants';
+import { todayIstDateKey } from '../bank-accounts/utils/ist-date';
 import { seedWithholdingTaxSections } from '../withholding-tax';
 import type {
   CreateBusinessBody,
@@ -312,6 +313,7 @@ export class BusinessRepository {
         businessType: businesses.businessType,
         businessCategory: businesses.businessCategory,
         pincode: businesses.pincode,
+        accountBooksBeginningDate: businesses.accountBooksBeginningDate,
         currency: businesses.currency,
         timezone: businesses.timezone,
         language: businesses.language,
@@ -408,6 +410,12 @@ export class BusinessRepository {
           ...(input.upi_id !== undefined
             ? { upiId: input.upi_id?.trim() || null }
             : {}),
+          ...(input.account_books_beginning_date !== undefined
+            ? {
+                accountBooksBeginningDate:
+                  input.account_books_beginning_date ?? null,
+              }
+            : {}),
           ...(stateCode ? { stateCode } : {}),
           updatedAt: new Date(),
           syncVersion: sql`${businesses.syncVersion} + 1`,
@@ -426,6 +434,7 @@ export class BusinessRepository {
           businessType: businesses.businessType,
           businessCategory: businesses.businessCategory,
           pincode: businesses.pincode,
+          accountBooksBeginningDate: businesses.accountBooksBeginningDate,
           currency: businesses.currency,
           timezone: businesses.timezone,
           language: businesses.language,
@@ -564,6 +573,7 @@ export class BusinessRepository {
       businessType: string | null;
       businessCategory: string | null;
       pincode: string | null;
+      accountBooksBeginningDate: string | null;
       currency: string;
       timezone: string;
       language: string;
@@ -588,6 +598,7 @@ export class BusinessRepository {
       business_category: business.businessCategory,
       state: resolveStateName(business.stateCode),
       pincode: business.pincode,
+      account_books_beginning_date: business.accountBooksBeginningDate,
       currency: business.currency,
       address: business.address,
       timezone: business.timezone,
@@ -730,6 +741,8 @@ export class BusinessRepository {
           businessType: input.business_type?.trim() || null,
           businessCategory: input.business_category?.trim() || null,
           currency: input.currency?.trim() || 'INR',
+          accountBooksBeginningDate:
+            input.account_books_beginning_date ?? todayIstDateKey(),
           valuationMethod: 'average',
         })
         .returning({

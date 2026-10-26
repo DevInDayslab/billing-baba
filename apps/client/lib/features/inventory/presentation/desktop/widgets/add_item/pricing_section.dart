@@ -165,16 +165,13 @@ class PricingSection extends StatelessWidget {
     required PriceTaxMode value,
     required ValueChanged<PriceTaxMode> onChanged,
   }) {
-    return SizedBox(
-      width: 118,
-      child: SaleGenericSelectDropdown(
-        borderless: true,
-        compact: true,
-        triggerHeight: saleFieldHeight - 20,
-        value: priceTaxModeLabel(value),
-        options: _taxModeOptions,
-        onSelected: (v) => _onTaxMode(v, onChanged),
-      ),
+    return SaleGenericSelectDropdown(
+      borderless: true,
+      compact: true,
+      triggerHeight: saleFieldHeight - 20,
+      value: priceTaxModeLabel(value),
+      options: _taxModeOptions,
+      onSelected: (v) => _onTaxMode(v, onChanged),
     );
   }
 
@@ -253,11 +250,14 @@ class PricingSection extends StatelessWidget {
     return FormSection(
       title: mrpLabel,
       padding: _cardPadding,
+      hugWidth: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           FormGrid(
             rowGap: 12,
+            hugWidth: true,
             cells: [
               FormGridCell(
                 span: 3,
@@ -305,11 +305,14 @@ class PricingSection extends StatelessWidget {
     return FormSection(
       title: 'Sale Price',
       padding: _cardPadding,
+      hugWidth: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           FormGrid(
             rowGap: 12,
+            hugWidth: true,
             cells: [
               FormGridCell(
                 span: 3,
@@ -347,21 +350,23 @@ class PricingSection extends StatelessWidget {
           _amountInWords(salePriceAmount),
           if (wholesalePriceEnabled && !showWholesaleSection) ...[
             const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: onAddWholesale,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: onAddWholesale,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    '+ Add Wholesale Price',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
                 ),
-                child: const Text(
-                  '+ Add Wholesale Price',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-              ),
+              ],
             ),
           ],
         ],
@@ -373,11 +378,14 @@ class PricingSection extends StatelessWidget {
     return FormSection(
       title: 'Wholesale Price',
       padding: _cardPadding,
+      hugWidth: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           FormGrid(
             rowGap: 12,
+            hugWidth: true,
             cells: [
               FormGridCell(
                 span: 3,

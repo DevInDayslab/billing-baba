@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/utils/party_search_match.dart';
+import 'package:billing_baba/features/parties/utils/walk_in_party_ids.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:drift/drift.dart';
 
 /// Drift-backed local store for party masters. Does not enqueue SyncJobs.
@@ -103,13 +105,16 @@ class PartyLocalSource {
     bool isDeleted = false,
     String? deviceId,
   }) {
+    final storedName = isWalkInPartyId(businessId, id) || isWalkInPartyName(name)
+        ? name.trim()
+        : Validators.normalizeMasterName(name);
     return _db
         .into(_db.partiesLocal)
         .insertOnConflictUpdate(
           PartiesLocalCompanion.insert(
             id: id,
             businessId: businessId,
-            name: name,
+            name: storedName,
             legalName: Value(legalName),
             alias: Value(alias),
             mobile: Value(mobile),

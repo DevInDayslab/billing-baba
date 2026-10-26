@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
+import 'package:billing_baba/features/pos/models/held_bill_storage.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
@@ -148,7 +149,7 @@ class PosLocalDataSource {
             itemsJson: Value(jsonEncode(_cartItemsToJson(bill.items))),
             paymentsJson: Value(jsonEncode(_paymentsToJson(bill.payments))),
             customerName: Value(bill.customerName),
-            notes: Value(bill.notes),
+            notes: Value(encodeHeldBillNotes(bill)),
             heldAt: Value(bill.heldAt),
           ),
         );
@@ -175,7 +176,7 @@ class PosLocalDataSource {
   HeldBill _heldBillFromRow(HeldBillsLocalData row) {
     final itemsJson = jsonDecode(row.itemsJson) as List<dynamic>;
     final paymentsJson = jsonDecode(row.paymentsJson) as List<dynamic>;
-    return HeldBill(
+    final base = HeldBill(
       id: row.id,
       items: itemsJson
           .map((e) => _cartItemFromJson(e as Map<String, dynamic>))
@@ -187,6 +188,7 @@ class PosLocalDataSource {
       customerName: row.customerName,
       notes: row.notes,
     );
+    return decodeHeldBillMeta(bill: base, storedNotes: row.notes);
   }
 
   List<Map<String, dynamic>> _cartItemsToJson(List<CartItem> items) {

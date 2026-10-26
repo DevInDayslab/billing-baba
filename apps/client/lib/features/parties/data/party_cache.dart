@@ -4,7 +4,8 @@ import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
 import 'package:billing_baba/features/parties/models/add_party_result.dart';
 import 'package:billing_baba/features/parties/models/party_additional_phone_detail.dart';
-import 'package:billing_baba/features/parties/utils/party_group_names.dart';
+import 'package:billing_baba/features/parties/models/party_group_entry.dart';
+import 'package:billing_baba/features/parties/utils/party_group_registry.dart';
 
 /// Local-only UI fields not yet stored on the API.
 class PartyLocalExtension {
@@ -340,24 +341,38 @@ class PartyCache {
     await _storage.write(_pendingKey(businessId), '[]');
   }
 
-  Future<void> savePartyGroupNames(
+  Future<void> savePartyGroupRegistry(
     String businessId,
-    List<String> names,
+    List<PartyGroupEntry> entries,
   ) async {
-    await _storage.write(_groupNamesKey(businessId), jsonEncode(names));
+    final payload = entries.map((entry) => entry.toJson()).toList();
+    await _storage.write(_groupNamesKey(businessId), jsonEncode(payload));
   }
 
-  List<String> readPartyGroupNames(String businessId) {
+  List<PartyGroupEntry> readPartyGroupRegistry(String businessId) {
     final raw = _storage.read(_groupNamesKey(businessId));
     if (raw == null || raw.isEmpty) return [];
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      return mergePartyGroupNames(
-        decoded.map((item) => item.toString()),
-      );
+      return parsePartyGroupRegistry(decoded);
     } on Object catch (_) {
       return [];
     }
+  }
+
+  @Deprecated('Use readPartyGroupRegistry')
+  List<String> readPartyGroupNames(String businessId) {
+    return readPartyGroupRegistry(businessId).map((entry) => entry.name).toList();
+  }
+
+  @Deprecated('Use savePartyGroupRegistry')
+  Future<void> savePartyGroupNames(
+    String businessId,
+    List<String> names,
+  ) async {
+    await savePartyGroupRegistry(
+      businessId,
+      entriesFromPartyGroupNames(names),
+    );
   }
 }

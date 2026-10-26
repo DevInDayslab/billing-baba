@@ -31,14 +31,17 @@ class PartyPageTitleBar extends ConsumerWidget {
 
   static const _addPartyRed = Color(0xFFE53935);
 
-  static const double _barHeight = DashboardSpacing.topBarHeight;
+  /// Slightly shorter than [DashboardSpacing.topBarHeight]; control sizes unchanged.
+  static const double _barHeight = 47;
 
   static const _titleStyle = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
-    height: 1.2,
+    height: 1,
   );
+
+  static const double _controlHeight = 40;
 
   bool get _isGroupsView => currentRoute == AppRoutes.partyGroups;
 
@@ -59,6 +62,7 @@ class PartyPageTitleBar extends ConsumerWidget {
     return SizedBox(
       height: _barHeight,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Align(
@@ -67,6 +71,10 @@ class PartyPageTitleBar extends ConsumerWidget {
                 pageLabel,
                 style: _titleStyle,
                 overflow: TextOverflow.ellipsis,
+                textHeightBehavior: const TextHeightBehavior(
+                  applyHeightToFirstAscent: false,
+                  applyHeightToLastDescent: false,
+                ),
               ),
             ),
           ),
@@ -78,16 +86,30 @@ class PartyPageTitleBar extends ConsumerWidget {
             const SizedBox(width: AppSpacing.xs),
           ],
           if (onSettingsTap != null)
-            IconButton(
-              onPressed: onSettingsTap,
-              icon: const Icon(Icons.settings_outlined, size: 18),
-              color: AppColors.textSecondary,
-              tooltip: 'Settings',
-              padding: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              visualDensity: VisualDensity.compact,
+            SizedBox(
+              height: _controlHeight,
+              child: Center(
+                child: IconButton(
+                  onPressed: onSettingsTap,
+                  icon: const Icon(Icons.settings_outlined, size: 18),
+                  color: AppColors.textSecondary,
+                  tooltip: 'Settings',
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
             ),
-          if (!_isHiddenLedgerView) _MoreMenu(onMoreSelected: onMoreSelected),
+          if (!_isHiddenLedgerView)
+            SizedBox(
+              height: _controlHeight,
+              child: Center(
+                child: _MoreMenu(onMoreSelected: onMoreSelected),
+              ),
+            ),
         ],
       ),
     );
@@ -115,8 +137,8 @@ class _AddPartyButton extends StatelessWidget {
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.sm + 2,
         ),
-        minimumSize: const Size(0, 40),
-        maximumSize: const Size(double.infinity, 40),
+        minimumSize: const Size(0, PartyPageTitleBar._controlHeight),
+        maximumSize: const Size(double.infinity, PartyPageTitleBar._controlHeight),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
         shape: RoundedRectangleBorder(
@@ -172,7 +194,7 @@ class _MoreMenu extends ConsumerWidget {
       itemBuilder: (context) => const [
         PopupMenuItem(
           value: 'Manage Party Groups',
-          child: Text('View All Party Groups'),
+          child: Text('Manage groups & subgroups'),
         ),
         PopupMenuItem(
           value: 'Import Parties',

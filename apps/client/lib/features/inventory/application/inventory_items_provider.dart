@@ -15,6 +15,7 @@ import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/paginated_inventory_items.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -583,7 +584,7 @@ InventoryItem _itemFromForm(
   final unit = units.where((u) => u.id == form.baseUnitId).firstOrNull;
   return InventoryItem(
     id: 'item-local-${_uuid.v4()}',
-    name: form.itemName.trim(),
+    name: Validators.normalizeMasterName(form.itemName),
     type: form.itemType,
     salePrice: form.salePrice,
     purchasePrice: form.atPrice,

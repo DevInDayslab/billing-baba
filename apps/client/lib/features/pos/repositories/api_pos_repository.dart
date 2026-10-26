@@ -19,6 +19,7 @@ class ApiPosRepository implements PosRepository {
       return await _posSaleService.completeSale(
         businessId: businessId,
         cart: cart,
+        partyId: cart.partyId,
         customerName: cart.customerName,
       );
     } on PosRepositoryException {

@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import { todayIstDateKey } from '../bank-accounts/utils/ist-date';
+
+const accountBooksBeginningDateNotFuture = (
+  date: string | undefined,
+): boolean => date == null || date <= todayIstDateKey();
 
 const optionalPincode = z
   .string()
@@ -9,6 +14,20 @@ const optionalPincode = z
     z.union([
       z.undefined(),
       z.string().regex(/^\d{6}$/, 'Pincode must be exactly 6 digits'),
+    ]),
+  );
+
+const optionalCalendarDate = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => (value === '' ? undefined : value))
+  .pipe(
+    z.union([
+      z.undefined(),
+      z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
     ]),
   );
 
@@ -46,9 +65,16 @@ export const createBusinessBodySchema = z.object({
   currency: z.string().trim().max(10).optional(),
   address: z.string().trim().max(500).optional(),
   pincode: optionalPincode,
+  account_books_beginning_date: optionalCalendarDate,
   upi_id: optionalUpiId,
   refresh_token: z.string().min(1).optional(),
-});
+}).refine(
+  (data) => accountBooksBeginningDateNotFuture(data.account_books_beginning_date),
+  {
+    message: 'Account books beginning date cannot be in the future',
+    path: ['account_books_beginning_date'],
+  },
+);
 
 export type CreateBusinessBody = Omit<
   z.infer<typeof createBusinessBodySchema>,
@@ -110,7 +136,14 @@ export const updateBusinessProfileBodySchema = z.object({
     .optional()
     .transform((value) => (value === '' ? undefined : value)),
   upi_id: optionalUpiId,
-});
+  account_books_beginning_date: optionalCalendarDate,
+}).refine(
+  (data) => accountBooksBeginningDateNotFuture(data.account_books_beginning_date),
+  {
+    message: 'Account books beginning date cannot be in the future',
+    path: ['account_books_beginning_date'],
+  },
+);
 
 export type UpdateBusinessProfileBody = z.infer<
   typeof updateBusinessProfileBodySchema

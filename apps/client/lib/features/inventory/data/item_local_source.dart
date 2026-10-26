@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:drift/drift.dart';
 
 typedef ItemLocalFilter = ({
@@ -158,13 +159,14 @@ class ItemLocalSource {
     bool isDeleted = false,
     String? deviceId,
   }) {
+    final storedName = Validators.normalizeMasterName(name);
     return _db
         .into(_db.itemsLocal)
         .insertOnConflictUpdate(
           ItemsLocalCompanion.insert(
             id: id,
             businessId: businessId,
-            name: name,
+            name: storedName,
             shortName: Value(shortName),
             alias: Value(alias),
             searchKeywords: Value(searchKeywords),

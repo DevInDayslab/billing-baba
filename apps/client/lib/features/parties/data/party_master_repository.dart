@@ -8,6 +8,7 @@ import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/models/party_list_query.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -245,7 +246,7 @@ class PartyMasterRepository {
 
   static _PartyFields _rowFromCreate(CreatePartyRequest request) {
     return _PartyFields(
-      name: request.name.trim(),
+      name: Validators.normalizeMasterName(request.name),
       legalName: _emptyToNull(request.legalName),
       alias: _emptyToNull(request.alias),
       mobile: _emptyToNull(request.mobile),
@@ -271,7 +272,9 @@ class PartyMasterRepository {
     UpdatePartyRequest request,
   ) {
     return _PartyFields(
-      name: request.name?.trim() ?? existing.name,
+      name: request.name != null
+          ? Validators.normalizeMasterName(request.name!)
+          : existing.name,
       legalName: _coalesceNullable(request.legalName, existing.legalName),
       alias: _coalesceNullable(request.alias, existing.alias),
       mobile: _coalesceNullable(request.mobile, existing.mobile),

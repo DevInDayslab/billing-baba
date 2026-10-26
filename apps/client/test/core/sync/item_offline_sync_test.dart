@@ -167,16 +167,16 @@ void main() {
       final created = await repo.create(
         const CreateItemRequest(name: 'Widget A', baseUnit: 'piece'),
       );
-      expect(created.name, 'Widget A');
+      expect(created.name, 'WIDGET A');
 
       final listed = await items.listActive('biz-1');
-      expect(listed.map((i) => i.name), ['Widget A']);
+      expect(listed.map((i) => i.name), ['WIDGET A']);
 
       var pending = await queue.listPending();
       expect(pending, hasLength(1));
       expect(pending.first.entityType, 'items');
       expect(pending.first.operation, SyncQueueOperation.create);
-      expect(SyncJob.domainOnly(pending.first.payload)['name'], 'Widget A');
+      expect(SyncJob.domainOnly(pending.first.payload)['name'], 'WIDGET A');
       expect(SyncJob.readBaseSyncVersion(pending.first.payload), 0);
 
       await repo.update(

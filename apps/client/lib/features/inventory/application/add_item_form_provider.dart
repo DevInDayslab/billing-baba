@@ -68,9 +68,7 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void setItemNameFromController(String value) {
-    final name = value.isEmpty
-        ? value
-        : Validators.capitalizeFirstLetter(value);
+    final name = value.isEmpty ? value : Validators.normalizeMasterName(value);
     if (name == state.itemName && !state.itemNameError) return;
     state = state.copyWith(
       itemName: name,

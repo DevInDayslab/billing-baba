@@ -10,6 +10,7 @@ import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -407,7 +408,7 @@ class ItemMasterRepository {
 
   static _ItemFields _rowFromCreate(CreateItemRequest request) {
     return _ItemFields(
-      name: request.name.trim(),
+      name: Validators.normalizeMasterName(request.name),
       shortName: _emptyToNull(request.shortName),
       alias: _emptyToNull(request.alias),
       searchKeywords:
@@ -438,7 +439,9 @@ class ItemMasterRepository {
     UpdateItemRequest request,
   ) {
     return _ItemFields(
-      name: request.name?.trim() ?? existing.name,
+      name: request.name != null
+          ? Validators.normalizeMasterName(request.name!)
+          : existing.name,
       shortName: request.clearShortName
           ? null
           : (request.shortName ?? existing.shortName),

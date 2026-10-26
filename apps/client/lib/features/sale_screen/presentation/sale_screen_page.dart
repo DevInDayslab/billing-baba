@@ -4,7 +4,10 @@ import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/out_of_stock_dialog.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_screen_checkout_service.dart';
+import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:billing_baba/features/pos/application/pos_items_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_receipt_printer.dart';
 import 'package:billing_baba/features/pos/application/pos_sales_list_provider.dart';
@@ -234,14 +237,35 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
       return;
     }
 
+    final businessId = ref.read(currentBusinessProvider)?.id;
+    if (businessId == null || businessId.isEmpty) {
+      _showMessage('No active business selected. Open a business first.');
+      _searchFocus.requestFocus();
+      return;
+    }
+
     setState(() => _isCompleting = true);
     try {
-      final sale = await ref
-          .read(posCartProvider(sessionKey: sessionKey).notifier)
-          .completeSale();
+      final checkout = await ref.read(saleScreenCheckoutServiceProvider.future);
+      final result = await checkout.complete(
+        cart: cart,
+        businessId: businessId,
+      );
       if (!mounted) return;
-      ref.read(posSalesListProvider.notifier).addSale(sale);
-      _showMessage('Sale ${sale.docNumber} completed');
+      final cartNotifier =
+          ref.read(posCartProvider(sessionKey: sessionKey).notifier);
+      if (result.posSale != null) {
+        ref.read(posSalesListProvider.notifier).addSale(result.posSale!);
+      }
+      cartNotifier.clearCart();
+      cartNotifier.setCustomerName(null);
+      _showMessage(result.successMessage);
+    } on SaleScreenCheckoutException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
+    } on SalesException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message);
     } on PosRepositoryException catch (error) {
       if (!mounted) return;
       _showMessage(error.message);

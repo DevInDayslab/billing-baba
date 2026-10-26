@@ -24,6 +24,8 @@ class FormGrid extends StatelessWidget {
     this.rowGap = FormSpacing.row,
     this.columnGap = FormSpacing.gutter,
     this.narrowBreakpoint = FormSpacing.narrowBreakpoint,
+    this.hugWidth = false,
+    this.widthReference = FormSpacing.contentColumnWidth,
     super.key,
   });
 
@@ -32,13 +34,21 @@ class FormGrid extends StatelessWidget {
   final double columnGap;
   final double narrowBreakpoint;
 
+  /// When true, each row is only as wide as its cells (Vyapar-style pricing cards).
+  final bool hugWidth;
+
+  /// 12-column reference width used with [hugWidth].
+  final double widthReference;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < narrowBreakpoint) {
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: hugWidth
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < cells.length; i++) ...[
                 if (i > 0) SizedBox(height: rowGap),
@@ -69,13 +79,17 @@ class FormGrid extends StatelessWidget {
         if (current.isNotEmpty) rows.add(current);
 
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: hugWidth
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.stretch,
           children: [
             for (var r = 0; r < rows.length; r++) ...[
               if (r > 0) SizedBox(height: rowGap),
               _FormGridRow(
                 cells: rows[r],
                 columnGap: columnGap,
+                hugWidth: hugWidth,
+                widthReference: widthReference,
               ),
             ],
           ],
@@ -89,13 +103,34 @@ class _FormGridRow extends StatelessWidget {
   const _FormGridRow({
     required this.cells,
     required this.columnGap,
+    required this.hugWidth,
+    required this.widthReference,
   });
 
   final List<FormGridCell> cells;
   final double columnGap;
+  final bool hugWidth;
+  final double widthReference;
 
   @override
   Widget build(BuildContext context) {
+    if (hugWidth) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i > 0) SizedBox(width: columnGap),
+            SizedBox(
+              width:
+                  widthReference * cells[i].span / FormSpacing.columns,
+              child: cells[i].child,
+            ),
+          ],
+        ],
+      );
+    }
+
     // Use Expanded flex so equal spans render identical widths (no float drift).
     final usedSpan = cells.fold<int>(0, (sum, cell) => sum + cell.span);
     final trailing = FormSpacing.columns - usedSpan;

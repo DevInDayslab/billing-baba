@@ -27,6 +27,7 @@ import {
   validateNormalizedMobile,
 } from './party.utils';
 import { PartyProfileImageService } from './party-profile-image.service';
+import { normalizeMasterName } from '../../shared/utils/master-name';
 
 export class PartyService {
   private readonly repository: PartyRepository;
@@ -143,7 +144,7 @@ export class PartyService {
 
     const created = await this.repository.create({
       businessId,
-      name: input.name.trim(),
+      name: normalizeMasterName(input.name),
       legalName: input.legal_name?.trim() || null,
       alias: input.alias?.trim() || null,
       mobile,
@@ -244,7 +245,9 @@ export class PartyService {
     const resolvedPricingTier = resolvePartyPricingTier(input);
 
     const updated = await this.repository.update(businessId, partyId, {
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.name !== undefined
+        ? { name: normalizeMasterName(input.name) }
+        : {}),
       ...(input.legal_name !== undefined
         ? { legalName: input.legal_name?.trim() || null }
         : {}),

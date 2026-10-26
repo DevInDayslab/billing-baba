@@ -1,11 +1,10 @@
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
-import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/models/sales_document_draft_input.dart';
-import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:uuid/uuid.dart';
 
 const _uuid = Uuid();
@@ -21,14 +20,16 @@ String _posTaxOptionForCart(PosCartState cart) {
 /// Maps POS cart state into command-sync sales draft input.
 SalesDocumentDraftInput mapPosCartToDraftInput({
   required PosCartState cart,
-  required String posSessionId,
+  String? posSessionId,
   String? partyId,
   String? notes,
+  SaleScreenOrderType? orderType,
 }) {
+  final resolvedType = orderType ?? cart.orderType;
   return SalesDocumentDraftInput(
-    documentType: SalesDocumentType.pos,
-    documentSeries: SalesConstants.posSeries,
-    partyId: partyId,
+    documentType: resolvedType.documentType,
+    documentSeries: resolvedType.documentSeries,
+    partyId: partyId ?? cart.partyId,
     documentDate: DateTime.now(),
     notes: notes,
     items: mapPosCartItemsToSaleLines(
@@ -36,7 +37,7 @@ SalesDocumentDraftInput mapPosCartToDraftInput({
       billDiscountAmount: cart.billDiscountAmount,
     ),
     taxOption: _posTaxOptionForCart(cart),
-    posSessionId: posSessionId,
+    posSessionId: resolvedType == SaleScreenOrderType.pos ? posSessionId : null,
   );
 }
 

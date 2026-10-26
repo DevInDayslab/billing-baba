@@ -1,22 +1,26 @@
 import 'dart:async';
 
-import 'package:billing_baba/core/constants/dev_demo_constants.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
-import 'package:billing_baba/features/auth/models/business_summary.dart';
-import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/create_business_controller.dart';
 import 'package:billing_baba/features/business/models/create_business_input.dart';
-import 'package:billing_baba/features/business/utils/business_category_value.dart';
-import 'package:billing_baba/features/business/utils/business_type_value.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_form_fields.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_payment_details_dialog.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_signature_upload_field.dart';
+import 'package:billing_baba/features/business/utils/business_category_value.dart';
+import 'package:billing_baba/features/business/utils/business_type_value.dart';
+import 'package:billing_baba/features/parties/application/gstin_verification_error_mapper.dart';
+import 'package:billing_baba/features/parties/application/gstin_verification_service.dart';
+import 'package:billing_baba/features/parties/models/gstin_verification_response.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/gstin_verification_dialogs.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
+import 'package:billing_baba/shared/utils/gstin_validator.dart';
+import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,6 +95,7 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _gstinController = TextEditingController();
+  final _gstinFocusNode = FocusNode();
   final _addressController = TextEditingController();
   final _pincodeController = TextEditingController();
   final _upiIdController = TextEditingController();
@@ -123,6 +128,10 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
   Uint8List? _upiQrPreviewBytes;
   String? _upiQrMimeType;
   var _prefilled = false;
+  var _isVerifyingGstin = false;
+  String? _verifiedGstin;
+  GstinVerificationResponse? _lastVerificationResponse;
+  String? _gstinClientError;
   AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
 
   @override
@@ -154,28 +163,182 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
     if (phone.length >= 10) {
       _phoneController.text = phone.substring(phone.length - 10);
     }
+  }
 
-    String? gstin;
-    final businesses = ref.read(businessListProvider).value ?? const [];
-    for (final business in businesses) {
-      final value = business.gstin?.trim();
-      if (value != null && value.isNotEmpty) {
-        gstin = value;
-        break;
+  Future<void> _verifyGstin() async {
+    if (_isVerifyingGstin) return;
+
+    final gstin = GstinValidator.normalize(_gstinController.text);
+    if (!GstinValidator.isValid(gstin)) {
+      setState(() => _gstinClientError = 'Please enter a valid GSTIN.');
+      _gstinFocusNode.requestFocus();
+      return;
+    }
+
+    setState(() {
+      _isVerifyingGstin = true;
+      _gstinClientError = null;
+    });
+    showGstinVerificationLoadingDialog(context);
+    try {
+      final service = await ref.read(gstinVerificationServiceProvider.future);
+      final response = await service.verify(gstin);
+      await hideGstinVerificationLoadingDialog();
+      if (!mounted) return;
+
+      setState(() {
+        _verifiedGstin = gstin;
+        _lastVerificationResponse = response;
+      });
+
+      final useDetails = await showGstinVerificationConfirmationDialog(
+        context,
+        response.data,
+      );
+      if (useDetails == true) {
+        _applyGstinVerification(response.data);
+      }
+    } on DioException catch (error) {
+      await hideGstinVerificationLoadingDialog();
+      if (!mounted) return;
+      await showGstinVerificationErrorDialog(
+        context,
+        message: GstinVerificationErrorMapper.messageFor(error),
+      );
+    } on Object catch (error) {
+      await hideGstinVerificationLoadingDialog();
+      if (!mounted) return;
+      await showGstinVerificationErrorDialog(
+        context,
+        message: GstinVerificationErrorMapper.messageFor(error),
+      );
+    } finally {
+      await hideGstinVerificationLoadingDialog();
+      if (mounted) {
+        setState(() => _isVerifyingGstin = false);
       }
     }
-    if (gstin == null) {
-      for (final business
-          in auth.session?.businesses ?? const <BusinessSummary>[]) {
-        final value = business.gstin?.trim();
-        if (value != null && value.isNotEmpty) {
-          gstin = value;
-          break;
+  }
+
+  Future<void> _showStoredGstinVerificationDetails() async {
+    final response = _lastVerificationResponse;
+    if (response == null) return;
+
+    final useDetails = await showGstinVerificationConfirmationDialog(
+      context,
+      response.data,
+    );
+    if (useDetails == true) {
+      _applyGstinVerification(response.data);
+    }
+  }
+
+  void _handleGstinChanged(String value) {
+    final normalized = GstinValidator.normalize(value);
+    final shouldClearVerified =
+        _verifiedGstin != null && normalized != _verifiedGstin;
+    if (_gstinClientError != null || shouldClearVerified) {
+      setState(() {
+        if (_gstinClientError != null) _gstinClientError = null;
+        if (shouldClearVerified) {
+          _verifiedGstin = null;
+          _lastVerificationResponse = null;
+        }
+      });
+    }
+  }
+
+  Widget _buildGstinSuffixIcon() {
+    const verifiedColor = Color(0xFF2E7D32);
+    const iconSize = 40.0;
+    final normalized = GstinValidator.normalize(_gstinController.text);
+    final isVerified =
+        _verifiedGstin != null &&
+        normalized.isNotEmpty &&
+        normalized == _verifiedGstin;
+
+    if (isVerified) {
+      return IconButton(
+        onPressed: _isVerifyingGstin
+            ? null
+            : _showStoredGstinVerificationDetails,
+        icon: const Icon(Icons.check_circle, size: 18, color: verifiedColor),
+        color: verifiedColor,
+        tooltip: 'View GST details',
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(
+          width: iconSize - 8,
+          height: iconSize - 2,
+        ),
+        visualDensity: VisualDensity.compact,
+      );
+    }
+
+    return IconButton(
+      onPressed: _isVerifyingGstin ? null : _verifyGstin,
+      icon: _isVerifyingGstin
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.search, size: 18),
+      color: AppColors.textSecondary,
+      tooltip: 'Verify GSTIN',
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(
+        width: iconSize - 8,
+        height: iconSize - 2,
+      ),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
+  void _applyGstinVerification(GstinDetails data) {
+    final businessName = data.tradeName.trim().isNotEmpty
+        ? data.tradeName.trim()
+        : data.legalName.trim();
+    _setControllerIfEmpty(_businessNameController, businessName);
+    _setControllerIfEmpty(_ownerNameController, data.legalName);
+    _setControllerIfEmpty(_gstinController, data.gstin);
+    _setControllerIfEmpty(_addressController, data.address);
+
+    final pincode = GstinVerificationAutofill.extractPincode(data.address);
+    if (pincode != null) {
+      _setControllerIfEmpty(_pincodeController, pincode);
+    }
+
+    final resolvedState = GstinVerificationAutofill.resolveIndianStateName(
+      verificationState: data.state,
+      gstin: data.gstin,
+    );
+
+    final mappedTypes = GstinVerificationAutofill.mapNatureOfBusinessToTypes(
+      data.natureOfBusiness,
+      _businessTypes,
+    );
+
+    setState(() {
+      if (_state == null && resolvedState != null) {
+        _state = resolvedState;
+      }
+      if (mappedTypes.isNotEmpty) {
+        if (_selectedBusinessTypes.isEmpty) {
+          _selectedBusinessTypes = mappedTypes;
+        } else {
+          final merged = {..._selectedBusinessTypes, ...mappedTypes}.toList();
+          _selectedBusinessTypes = _businessTypes
+              .where(merged.contains)
+              .toList();
         }
       }
+    });
+  }
+
+  void _setControllerIfEmpty(TextEditingController controller, String value) {
+    if (controller.text.trim().isEmpty && value.trim().isNotEmpty) {
+      controller.text = value.trim();
     }
-    _gstinController.text =
-        (gstin ?? DevDemoConstants.businessGstin).toUpperCase();
   }
 
   @override
@@ -186,6 +349,7 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
     _phoneController.dispose();
     _emailController.dispose();
     _gstinController.dispose();
+    _gstinFocusNode.dispose();
     _addressController.dispose();
     _pincodeController.dispose();
     _upiIdController.dispose();
@@ -446,6 +610,9 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       phoneController: _phoneController,
       emailController: _emailController,
       gstinController: _gstinController,
+      gstinFocusNode: _gstinFocusNode,
+      gstinSuffixIcon: _buildGstinSuffixIcon(),
+      onGstinChanged: _handleGstinChanged,
       addressController: _addressController,
       pincodeController: _pincodeController,
       selectedBusinessTypes: _selectedBusinessTypes,
@@ -466,13 +633,15 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       },
       signaturePreviewBytes: _signaturePreviewBytes,
       onPickSignature: _pickSignature,
-      onClearSignature: _signaturePreviewBytes != null ? _clearSignature : null,
       hasPaymentDetails: _hasPaymentDetails,
       onOpenPaymentDetails: _openPaymentDetailsDialog,
       onCancel: formState.isSubmitting
           ? null
           : () => Navigator.of(context).pop(false),
       onSubmit: _submit,
+      gstinClientError: _gstinClientError,
+      onClearSignature:
+          _signaturePreviewBytes != null ? _clearSignature : null,
     );
 
     if (widget.isDialog) {
@@ -623,6 +792,9 @@ class _CreateBusinessFormContent extends StatelessWidget {
     required this.phoneController,
     required this.emailController,
     required this.gstinController,
+    required this.gstinFocusNode,
+    required this.gstinSuffixIcon,
+    required this.onGstinChanged,
     required this.addressController,
     required this.pincodeController,
     required this.selectedBusinessTypes,
@@ -639,11 +811,12 @@ class _CreateBusinessFormContent extends StatelessWidget {
     required this.onCurrencyChanged,
     required this.signaturePreviewBytes,
     required this.onPickSignature,
-    this.onClearSignature,
     required this.hasPaymentDetails,
     required this.onOpenPaymentDetails,
     required this.onCancel,
     required this.onSubmit,
+    this.gstinClientError,
+    this.onClearSignature,
   });
 
   final GlobalKey<FormState> formKey;
@@ -656,6 +829,10 @@ class _CreateBusinessFormContent extends StatelessWidget {
   final TextEditingController phoneController;
   final TextEditingController emailController;
   final TextEditingController gstinController;
+  final FocusNode gstinFocusNode;
+  final Widget gstinSuffixIcon;
+  final String? gstinClientError;
+  final ValueChanged<String> onGstinChanged;
   final TextEditingController addressController;
   final TextEditingController pincodeController;
   final List<String> selectedBusinessTypes;
@@ -898,8 +1075,11 @@ class _CreateBusinessFormContent extends StatelessWidget {
           label: 'GSTIN',
           child: BusinessOutlinedField(
             controller: gstinController,
+            focusNode: gstinFocusNode,
             hintText: '15-character GSTIN',
-            serverError: formState.errorFor('gstin'),
+            suffixIcon: gstinSuffixIcon,
+            onChanged: onGstinChanged,
+            serverError: gstinClientError ?? formState.errorFor('gstin'),
             inputFormatters: gstinInputFormatters,
             validator: Validators.gstin,
           ),
@@ -970,6 +1150,9 @@ class _CreateBusinessFormContent extends StatelessWidget {
           label: 'Business Type',
           required: true,
           child: BusinessSearchableDropdown(
+            key: ValueKey(
+              'business-type-${selectedBusinessTypes.join('|')}',
+            ),
             hintText: 'Business Type',
             items: businessTypes,
             multiSelect: true,
@@ -1001,6 +1184,7 @@ class _CreateBusinessFormContent extends StatelessWidget {
           label: 'State',
           required: true,
           child: BusinessSearchableDropdown(
+            key: ValueKey('state-$state'),
             value: state,
             hintText: 'State',
             items: states,
@@ -1082,6 +1266,5 @@ class _CreateBusinessFormContent extends StatelessWidget {
       ],
     );
   }
-
 }
 

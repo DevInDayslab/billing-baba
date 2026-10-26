@@ -47,6 +47,7 @@ import {
   withholdingTaxEntries,
   withholdingTaxSections,
 } from '../../../db/schema/withholding/tables';
+import { normalizeMasterName } from '../../../shared/utils/master-name';
 import { guardDraftDocumentRow } from './document-row-guards';
 import { rowToWirePayload, wirePayloadToDomainValues } from './row-serializers';
 import type { ApplyOutcome, RowMutationInput } from './sync-apply.types';
@@ -119,6 +120,21 @@ function defineEntity(input: {
   };
 }
 
+function withNormalizedMasterName(
+  base: RowEntityDef,
+): RowEntityDef {
+  return {
+    ...base,
+    fromPayload: (payload) => {
+      const values = base.fromPayload(payload);
+      if (typeof values.name === 'string') {
+        values.name = normalizeMasterName(values.name);
+      }
+      return values;
+    },
+  };
+}
+
 /** MVP registered masters. Add entries as client cutovers land. */
 export const ROW_ENTITIES: Record<string, RowEntityDef> = {
   categories: defineEntity({
@@ -126,7 +142,8 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
     table: categories,
     allowedColumns: ['name'],
   }),
-  parties: defineEntity({
+  parties: withNormalizedMasterName(
+    defineEntity({
     entityType: 'parties',
     table: parties,
     allowedColumns: [
@@ -155,7 +172,9 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'isActive',
     ],
   }),
-  items: defineEntity({
+  ),
+  items: withNormalizedMasterName(
+    defineEntity({
     entityType: 'items',
     table: items,
     allowedColumns: [
@@ -182,6 +201,7 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'customFields',
     ],
   }),
+  ),
   unit_definitions: defineEntity({
     entityType: 'unit_definitions',
     table: unitDefinitions,

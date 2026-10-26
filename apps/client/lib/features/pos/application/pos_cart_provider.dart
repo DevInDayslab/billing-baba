@@ -15,7 +15,9 @@ import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
+import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -223,6 +225,18 @@ class PosCart extends _$PosCart {
     _syncSinglePaymentAmount();
   }
 
+  /// Updates discount percent for multiple lines (0–100 per item).
+  void applyLineDiscountPercents(Map<String, double> itemIdToPercent) {
+    if (itemIdToPercent.isEmpty) return;
+    final updated = state.items.map((c) {
+      final percent = itemIdToPercent[c.item.id];
+      if (percent == null) return c;
+      return c.copyWith(discountPercent: percent.clamp(0, 100).toDouble());
+    }).toList();
+    state = state.copyWith(items: updated);
+    _syncSinglePaymentAmount();
+  }
+
   void addPayment(PaymentEntry entry) {
     state = state.copyWith(payments: [...state.payments, entry]);
   }
@@ -297,6 +311,8 @@ class PosCart extends _$PosCart {
       heldAt: DateTime.now(),
       payments: List<PaymentEntry>.from(state.payments),
       customerName: state.customerName,
+      orderType: state.orderType,
+      partyId: state.partyId,
     );
     await _localDataSource.saveHeldBill(businessId, bill);
     state = state.copyWith(
@@ -316,6 +332,9 @@ class PosCart extends _$PosCart {
       payments: List<PaymentEntry>.from(bill.payments),
       customerName: bill.customerName,
       clearCustomerName: bill.customerName == null,
+      partyId: bill.partyId,
+      clearPartyId: bill.partyId == null,
+      orderType: bill.orderType,
     );
     unawaited(_localDataSource.deleteHeldBill(_businessId ?? '', bill.id));
     _syncSinglePaymentAmount();
@@ -366,11 +385,31 @@ class PosCart extends _$PosCart {
     );
   }
 
-  void setCustomerName(String? name) {
+  void setCustomerName(String? name, {String? partyId}) {
+    final walkIn = name == null || isWalkInCartCustomerName(name);
     state = state.copyWith(
-      customerName: name,
-      clearCustomerName: name == null,
+      customerName: walkIn ? null : name,
+      clearCustomerName: walkIn,
+      partyId: walkIn ? null : partyId,
+      clearPartyId: walkIn || partyId == null,
     );
+  }
+
+  /// Returns false when the type disallows walk-in and no party is linked.
+  bool setOrderType(SaleScreenOrderType orderType) {
+    if (!orderType.allowsWalkInParty) {
+      final hasParty =
+          state.partyId != null && state.partyId!.trim().isNotEmpty;
+      final hasNamedCustomer =
+          state.customerName != null &&
+          state.customerName!.trim().isNotEmpty &&
+          !isWalkInCartCustomerName(state.customerName);
+      if (!hasParty && !hasNamedCustomer) {
+        return false;
+      }
+    }
+    state = state.copyWith(orderType: orderType);
+    return true;
   }
 
   Future<PosSale> completeSale({bool clearCartOnSuccess = true}) async {
