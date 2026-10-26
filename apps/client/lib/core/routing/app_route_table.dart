@@ -10,7 +10,6 @@ import 'package:billing_baba/features/auth/presentation/login_page.dart';
 import 'package:billing_baba/features/auth/presentation/splash_page.dart';
 import 'package:billing_baba/features/auth/presentation/user_profile_page.dart';
 import 'package:billing_baba/features/auth/presentation/verify_otp_page.dart';
-import 'package:billing_baba/features/backup/presentation/desktop/backup_restore_page.dart';
 import 'package:billing_baba/features/business/presentation/business_list_page.dart';
 import 'package:billing_baba/features/business/presentation/edit_profile_page.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
@@ -44,7 +43,6 @@ import 'package:billing_baba/features/inventory/presentation/brands_screen.dart'
 import 'package:billing_baba/features/inventory/presentation/categories_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/godowns_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/item_details_screen.dart';
-import 'package:billing_baba/features/inventory/presentation/item_settings_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/items_page.dart';
 import 'package:billing_baba/features/inventory/presentation/units_screen.dart';
 import 'package:billing_baba/features/notifications/presentation/mobile/notification_settings_screen.dart';
@@ -98,15 +96,7 @@ import 'package:billing_baba/features/sales/presentation/sale_invoices_page.dart
 import 'package:billing_baba/features/sales/presentation/sale_order_page.dart';
 import 'package:billing_baba/features/sales/presentation/sale_return_page.dart';
 import 'package:billing_baba/features/settings/models/settings_tab.dart';
-import 'package:billing_baba/features/settings/presentation/print_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/general_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/accounting_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/party_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/gst_tax_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/transaction_settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/settings_desktop_route.dart';
-import 'package:billing_baba/features/settings/presentation/settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/transaction_messages_screen.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_processing_page.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_success_page.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/review_order_summary_page.dart';
@@ -126,6 +116,11 @@ typedef AppShellBuilder =
       GoRouterState state,
       Widget child,
     );
+
+/// Matched only for URL/deep links; content is rendered in [settingsShell].
+Page<void> _settingsSectionPage(BuildContext context, GoRouterState state) {
+  return const NoTransitionPage<void>(child: SizedBox.shrink());
+}
 
 /// Shared GoRouter configuration used by desktop and mobile routers.
 GoRouter createAppRouter({
@@ -347,11 +342,6 @@ GoRouter createAppRouter({
             path: AppRoutes.itemsStockTransfer,
             builder: (context, state) =>
                 const ComingSoonPage(title: 'Stock Transfer'),
-          ),
-          GoRoute(
-            path: AppRoutes.itemsSettings,
-            builder: (context, state) =>
-                settingsDesktopRoute(const ItemSettingsScreen()),
           ),
           GoRoute(
             path: AppRoutes.sale,
@@ -854,79 +844,75 @@ GoRouter createAppRouter({
                   title: item.label,
                 ),
               ),
-          GoRoute(
-            path: AppRoutes.settings,
-            redirect: (context, state) => AppRoutes.settingsGeneral,
-          ),
-          GoRoute(
-            path: '/settings/users',
-            redirect: (context, state) => AppRoutes.settingsPreferences,
-          ),
-          GoRoute(
-            path: '/settings/invoice-templates',
-            redirect: (context, state) => AppRoutes.settingsPreferences,
-          ),
-          GoRoute(
-            path: '/settings/whatsapp',
-            redirect: (context, state) =>
-                AppRoutes.settingsTab(SettingsTab.transactionMessages.id),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsGeneral,
-            builder: (context, state) =>
-                settingsDesktopRoute(const GeneralSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsTransaction,
-            builder: (context, state) =>
-                settingsDesktopRoute(const TransactionSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsTaxes,
-            builder: (context, state) =>
-                settingsDesktopRoute(const GstTaxSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsParty,
-            builder: (context, state) =>
-                settingsDesktopRoute(const PartySettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsServiceReminders,
-            builder: (context, state) => settingsDesktopRoute(
-              const ComingSoonPage(title: 'Service Reminders'),
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsAccounting,
-            builder: (context, state) =>
-                settingsDesktopRoute(const AccountingSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsMultiCurrency,
-            builder: (context, state) => settingsDesktopRoute(
-              const ComingSoonPage(title: 'Multi Currency'),
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsPreferences,
-            builder: (context, state) =>
-                settingsDesktopRoute(const SettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsPrint,
-            builder: (context, state) =>
-                settingsDesktopRoute(const PrintSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsTransactionMessages,
-            builder: (context, state) =>
-                settingsDesktopRoute(const TransactionMessagesScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsBackup,
-            builder: (context, state) =>
-                settingsDesktopRoute(const BackupRestorePage()),
+          ShellRoute(
+            builder: settingsShell,
+            routes: [
+              GoRoute(
+                path: AppRoutes.settings,
+                redirect: (context, state) => AppRoutes.settingsGeneral,
+              ),
+              GoRoute(
+                path: '/settings/users',
+                redirect: (context, state) => AppRoutes.settingsPreferences,
+              ),
+              GoRoute(
+                path: '/settings/invoice-templates',
+                redirect: (context, state) => AppRoutes.settingsPreferences,
+              ),
+              GoRoute(
+                path: '/settings/whatsapp',
+                redirect: (context, state) =>
+                    AppRoutes.settingsTab(SettingsTab.transactionMessages.id),
+              ),
+              GoRoute(
+                path: AppRoutes.settingsGeneral,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsTransaction,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsTaxes,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsParty,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsServiceReminders,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsAccounting,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsMultiCurrency,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsPreferences,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsPrint,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsTransactionMessages,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsBackup,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.itemsSettings,
+                pageBuilder: _settingsSectionPage,
+              ),
+            ],
           ),
           GoRoute(
             path: AppRoutes.settingsNotifications,
