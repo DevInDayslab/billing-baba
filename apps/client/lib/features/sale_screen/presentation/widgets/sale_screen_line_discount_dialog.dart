@@ -78,7 +78,7 @@ class _SaleScreenLineDiscountDialogState
     super.initState();
     _discountPercentByItemId = {
       for (final line in widget.lines)
-        line.item.id: line.discountPercent.clamp(0, 100).toDouble(),
+        line.item.id: line.effectiveLineDiscountPercent,
     };
     for (final line in widget.lines) {
       _lineControllers[line.item.id] = TextEditingController(
@@ -105,7 +105,7 @@ class _SaleScreenLineDiscountDialogState
 
   double get _maxBulkAmount =>
       PosLineDiscountDistribution.sumPositiveGross(
-        widget.lines.map((l) => l.grossTotal).toList(),
+        widget.lines.map((l) => l.lineDiscountBaseGross).toList(),
       );
 
   String _lineControllerText(CartItem line) {
@@ -113,7 +113,7 @@ class _SaleScreenLineDiscountDialogState
     if (_lineEntryMode == _LineDiscountEntryMode.percent) {
       return percent > 0 ? percent.toStringAsFixed(0) : '';
     }
-    final amount = line.grossTotal * percent / 100;
+    final amount = line.lineDiscountBaseGross * percent / 100;
     return amount > 0 ? amount.toStringAsFixed(2) : '';
   }
 
@@ -175,7 +175,7 @@ class _SaleScreenLineDiscountDialogState
         return;
       }
 
-      final grossList = widget.lines.map((l) => l.grossTotal).toList();
+      final grossList = widget.lines.map((l) => l.lineDiscountBaseGross).toList();
       final shares = PosLineDiscountDistribution.distributeAmountByGrossWeights(
         grossList,
         total,
@@ -183,7 +183,7 @@ class _SaleScreenLineDiscountDialogState
       for (var i = 0; i < widget.lines.length; i++) {
         final line = widget.lines[i];
         final percent = PosLineDiscountDistribution.grossWeightDiscountPercent(
-          grossTotal: line.grossTotal,
+          grossTotal: line.lineDiscountBaseGross,
           discountAmount: shares[i],
         );
         _discountPercentByItemId[line.item.id] = percent;
@@ -203,7 +203,7 @@ class _SaleScreenLineDiscountDialogState
       }
       final amount = SalePriceInput.parse(value.trim());
       final percent = PosLineDiscountDistribution.grossWeightDiscountPercent(
-        grossTotal: line.grossTotal,
+        grossTotal: line.lineDiscountBaseGross,
         discountAmount: amount,
       );
       _discountPercentByItemId[line.item.id] = percent;
@@ -742,6 +742,60 @@ class _ModeChip extends StatelessWidget {
   }
 }
 
+class _LineDiscountPricingHint extends StatelessWidget {
+  const _LineDiscountPricingHint({
+    required this.line,
+    required this.newRate,
+  });
+
+  final CartItem line;
+  final double newRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final mrp = line.item.mrp;
+    final hasMrp = mrp != null && mrp > 0;
+    final selling = line.catalogUnitPrice;
+    final hintStyle = const TextStyle(
+      fontSize: 11,
+      color: AppColors.textSecondary,
+    );
+    final strikeStyle = hintStyle.copyWith(
+      decoration: TextDecoration.lineThrough,
+    );
+
+    return Text.rich(
+      TextSpan(
+        style: hintStyle,
+        children: [
+          TextSpan(text: 'Qty ${line.quantity} · '),
+          if (hasMrp) ...[
+            const TextSpan(text: 'MRP '),
+            TextSpan(text: _currency.format(mrp), style: strikeStyle),
+            const TextSpan(text: ' · '),
+          ],
+          const TextSpan(text: 'SP '),
+          TextSpan(
+            text: _currency.format(selling),
+            style: selling > newRate + 0.0001 ? strikeStyle : hintStyle,
+          ),
+          const TextSpan(text: ' · Rate '),
+          TextSpan(
+            text: _currency.format(newRate),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ],
+      ),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
 class _LineDiscountRow extends StatelessWidget {
   const _LineDiscountRow({
     required this.line,
@@ -759,8 +813,10 @@ class _LineDiscountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final discountAmount = line.grossTotal * discountPercent / 100;
-    final afterDiscount = line.grossTotal - discountAmount;
+    final baseGross = line.lineDiscountBaseGross;
+    final discountAmount = baseGross * discountPercent / 100;
+    final afterDiscount = baseGross - discountAmount;
+    final newRate = line.unitPriceForLineDiscountPercent(discountPercent);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -783,13 +839,7 @@ class _LineDiscountRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                Text(
-                  'Qty ${line.quantity} · ${_currency.format(line.grossTotal)}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
+                _LineDiscountPricingHint(line: line, newRate: newRate),
               ],
             ),
           ),

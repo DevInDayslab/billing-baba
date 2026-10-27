@@ -37,6 +37,7 @@ import 'package:billing_baba/features/pricing/presentation/desktop/widgets/edit_
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/constants/item_price_limits.dart';
 import 'package:billing_baba/shared/utils/clear_zero_decimal_on_focus.dart';
@@ -3116,15 +3117,22 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       label: label,
       child: _partyIconInputShell(
         icon: icon,
-        field: SaleGenericSelectDropdown(
-          value: value,
-          options: options,
-          hintText: hintText,
-          compact: density.useCompactFields,
-          borderless: true,
-          triggerHeight: density.controlHeight,
-          onSelected: onSelected,
-        ),
+        field: options == SaleDropdownOptions.indianStates
+            ? SaleIndianStateSelectDropdown(
+                value: value,
+                borderless: true,
+                triggerHeight: density.controlHeight,
+                onSelected: onSelected,
+              )
+            : SaleGenericSelectDropdown(
+                value: value,
+                options: options,
+                hintText: hintText,
+                compact: density.useCompactFields,
+                borderless: true,
+                triggerHeight: density.controlHeight,
+                onSelected: onSelected,
+              ),
       ),
     );
   }
@@ -3650,10 +3658,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           label: 'State',
           child: IgnorePointer(
             ignoring: readOnly,
-            child: SaleGenericSelectDropdown(
+            child: SaleIndianStateSelectDropdown(
               value: detailState,
-              options: SaleDropdownOptions.indianStates,
-              compact: density.useCompactFields,
               triggerHeight: density.controlHeight,
               onSelected: onStateChanged,
             ),

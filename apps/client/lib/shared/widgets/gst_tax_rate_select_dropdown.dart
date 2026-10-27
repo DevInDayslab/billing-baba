@@ -5,6 +5,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:collection/collection.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/utils/gst_tax_rate_catalog.dart';
+import 'package:billing_baba/features/inventory/utils/gst_tax_rate_search.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate_preference.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
@@ -367,9 +368,10 @@ class _GstTaxRateOverlayMenuState extends State<_GstTaxRateOverlayMenu> {
 
   List<GstTaxRateOption> _filteredOptions() {
     final query = widget.searchController.text;
-    return GstTaxRateCatalog.allOptions()
-        .where((option) => option.matchesQuery(query))
-        .toList();
+    return GstTaxRateSearch.filterAndRank(
+      GstTaxRateCatalog.allOptions(),
+      query,
+    );
   }
 
   @override

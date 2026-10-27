@@ -26,6 +26,9 @@ class InventoryItem {
     this.searchKeywords = const [],
     this.defaultTaxRate,
     this.alternativeItemIds = const [],
+    this.purchasePriceTaxInclusive,
+    this.salePriceTaxInclusive,
+    this.gstInclusiveSalePrice,
   });
 
   final String id;
@@ -53,6 +56,15 @@ class InventoryItem {
   final double? defaultTaxRate;
   final List<String> alternativeItemIds;
 
+  /// `false` when purchase price is stored excluding tax; `null` if unknown.
+  final bool? purchasePriceTaxInclusive;
+
+  /// `true` when sale price includes tax; `null` if unknown.
+  final bool? salePriceTaxInclusive;
+
+  /// GST-inclusive selling rate when sale price is ex-tax.
+  final double? gstInclusiveSalePrice;
+
   InventoryItem copyWith({
     String? id,
     String? name,
@@ -78,6 +90,9 @@ class InventoryItem {
     List<String>? searchKeywords,
     double? defaultTaxRate,
     List<String>? alternativeItemIds,
+    bool? purchasePriceTaxInclusive,
+    bool? salePriceTaxInclusive,
+    double? gstInclusiveSalePrice,
   }) {
     return InventoryItem(
       id: id ?? this.id,
@@ -104,6 +119,11 @@ class InventoryItem {
       searchKeywords: searchKeywords ?? this.searchKeywords,
       defaultTaxRate: defaultTaxRate ?? this.defaultTaxRate,
       alternativeItemIds: alternativeItemIds ?? this.alternativeItemIds,
+      purchasePriceTaxInclusive:
+          purchasePriceTaxInclusive ?? this.purchasePriceTaxInclusive,
+      salePriceTaxInclusive: salePriceTaxInclusive ?? this.salePriceTaxInclusive,
+      gstInclusiveSalePrice:
+          gstInclusiveSalePrice ?? this.gstInclusiveSalePrice,
     );
   }
 }

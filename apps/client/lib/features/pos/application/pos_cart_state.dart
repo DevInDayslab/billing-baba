@@ -45,10 +45,11 @@ class PosCartState {
 
   bool get usesIgst => taxOption.trim().toUpperCase().startsWith('IGST');
 
-  double get subtotal => items.fold(0, (sum, item) => sum + item.grossTotal);
+  double get subtotal =>
+      items.fold(0, (sum, item) => sum + item.lineDiscountBaseGross);
 
   double get totalDiscount =>
-      items.fold(0, (sum, item) => sum + item.discountAmount);
+      items.fold(0, (sum, item) => sum + item.lineDiscountSavings);
 
   double get taxableAmount => subtotal - totalDiscount;
 
@@ -167,10 +168,13 @@ List<PaymentEntry> applySplitPaymentCascade({
 }
 
 double heldBillTotal(List<CartItem> items) {
-  final subtotal = items.fold<double>(0, (sum, item) => sum + item.grossTotal);
+  final subtotal = items.fold<double>(
+    0,
+    (sum, item) => sum + item.lineDiscountBaseGross,
+  );
   final discount = items.fold<double>(
     0,
-    (sum, item) => sum + item.discountAmount,
+    (sum, item) => sum + item.lineDiscountSavings,
   );
   final taxable = subtotal - discount;
   final tax = taxable * 0.18;

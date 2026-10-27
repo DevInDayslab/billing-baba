@@ -27,11 +27,23 @@ class SalesActionMenuButton extends StatefulWidget {
   const SalesActionMenuButton({
     required this.items,
     this.iconButtonConstraints,
+    this.useRootOverlay = false,
+    this.menuMinWidth = _menuMinWidth,
+    this.menuAlignment = AlignmentDirectional.topEnd,
+    this.menuAlignmentOffset = const Offset(0, 4),
+    this.menuItemMinHeight = 44,
+    this.tooltip = 'Actions',
     super.key,
   });
 
   final List<SalesActionMenuItem> items;
   final BoxConstraints? iconButtonConstraints;
+  final bool useRootOverlay;
+  final double menuMinWidth;
+  final AlignmentGeometry menuAlignment;
+  final Offset menuAlignmentOffset;
+  final double menuItemMinHeight;
+  final String? tooltip;
 
   @override
   State<SalesActionMenuButton> createState() => _SalesActionMenuButtonState();
@@ -57,9 +69,10 @@ class _SalesActionMenuButtonState extends State<SalesActionMenuButton> {
   Widget build(BuildContext context) {
     return MenuAnchor(
       controller: _menuController,
-      alignmentOffset: const Offset(0, 4),
+      useRootOverlay: widget.useRootOverlay,
+      alignmentOffset: widget.menuAlignmentOffset,
       style: MenuStyle(
-        alignment: AlignmentDirectional.topEnd,
+        alignment: widget.menuAlignment,
         backgroundColor: const WidgetStatePropertyAll(AppColors.surface),
         elevation: const WidgetStatePropertyAll(4),
         shadowColor: const WidgetStatePropertyAll(Colors.black26),
@@ -71,7 +84,7 @@ class _SalesActionMenuButtonState extends State<SalesActionMenuButton> {
           ),
         ),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        minimumSize: const WidgetStatePropertyAll(Size(_menuMinWidth, 0)),
+        minimumSize: WidgetStatePropertyAll(Size(widget.menuMinWidth, 0)),
       ),
       menuChildren: [
         for (final item in widget.items) ...[
@@ -82,7 +95,10 @@ class _SalesActionMenuButtonState extends State<SalesActionMenuButton> {
             ),
           MenuItemButton(
             onPressed: () => _selectItem(item),
-            style: _menuItemStyle(item.isDestructive),
+            style: _menuItemStyle(
+              item.isDestructive,
+              widget.menuItemMinHeight,
+            ),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -100,20 +116,28 @@ class _SalesActionMenuButtonState extends State<SalesActionMenuButton> {
         return IconButton(
           onPressed: _toggleMenu,
           icon: const Icon(Icons.more_vert, size: 18),
-          color: AppColors.textSecondary,
           padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
           constraints:
               widget.iconButtonConstraints ??
               const BoxConstraints(minWidth: 32, minHeight: 32),
-          tooltip: 'Actions',
+          tooltip: widget.tooltip ?? '',
+          style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: AppColors.textSecondary,
+          ).copyWith(
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+            splashFactory: NoSplash.splashFactory,
+          ),
         );
       },
     );
   }
 
-  ButtonStyle _menuItemStyle(bool isDestructive) {
+  ButtonStyle _menuItemStyle(bool isDestructive, double minHeight) {
     return ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(44)),
+      minimumSize: WidgetStatePropertyAll(Size.fromHeight(minHeight)),
       padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(
           horizontal: AppSpacing.md,

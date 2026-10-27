@@ -208,16 +208,17 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
                         ],
                       )
                     : Row(
-                        mainAxisSize: MainAxisSize.max,
+                        mainAxisSize: tightBorderlessSuffix
+                            ? MainAxisSize.min
+                            : MainAxisSize.max,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           if (tightBorderlessSuffix) ...[
-                            Expanded(
-                              child: AppEllipsisText(
-                                displayText,
-                                style: labelStyle,
-                                textAlign: widget.textAlign,
-                              ),
+                            Text(
+                              displayText,
+                              style: labelStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             Icon(
                               Icons.keyboard_arrow_down,

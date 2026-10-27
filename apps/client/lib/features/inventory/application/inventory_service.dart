@@ -77,6 +77,7 @@ import 'package:billing_baba/features/inventory/models/requests/category_request
 import 'package:billing_baba/features/inventory/models/requests/godown_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_bom_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 import 'package:billing_baba/features/inventory/models/requests/movement_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/unit_requests.dart';
 import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
@@ -999,6 +1000,13 @@ class InventoryService {
     await _repository.createMovement(request);
   }
 
+  Future<void> deleteStockAdjustment(String movementId) async {
+    final deleted = await _repository.deleteStockAdjustment(movementId);
+    if (!deleted) {
+      throw const InventoryException('Stock adjustment could not be deleted');
+    }
+  }
+
   Future<List<InventoryItem>> fetchItems({
     String? searchQuery,
     ItemType? type,
@@ -1208,6 +1216,46 @@ class InventoryService {
       InventoryErrorMapper.mapAndThrow(error);
     } on Object {
       rethrow;
+    }
+  }
+
+  /// Saves GST-inclusive selling rate for items whose purchase price is ex-tax.
+  Future<InventoryItem> saveGstInclusiveSalePrice({
+    required String itemId,
+    required double gstInclusivePrice,
+  }) async {
+    if (gstInclusivePrice <= 0) {
+      throw const InventoryException('Enter a valid GST selling rate.');
+    }
+
+    final detail = await fetchItemDetailDto(itemId);
+    final merged = Map<String, String>.from(
+      ItemPricingTaxCodec.decodeAllStringFields(detail.customFields),
+    );
+    ItemPricingTaxCodec.setGstInclusiveSalePrice(merged, gstInclusivePrice);
+
+    final price = gstInclusivePrice == gstInclusivePrice.roundToDouble()
+        ? gstInclusivePrice.toStringAsFixed(0)
+        : gstInclusivePrice.toStringAsFixed(2);
+
+    try {
+      final dto = await _repository.updateItem(
+        itemId,
+        UpdateItemRequest(
+          salePrice: price,
+          customFields: merged,
+        ),
+      );
+      return ItemMapper.fromDetailDto(
+        dto,
+        quantity: _parseDecimal(dto.quantity),
+        reservedQuantity: _parseDecimal(dto.reservedQuantity),
+        availableForSale: _parseDecimal(dto.availableForSale),
+      );
+    } on DioException catch (error) {
+      final validation = ApiErrorParser.parseValidation(error);
+      if (validation != null) throw validation;
+      InventoryErrorMapper.mapAndThrow(error);
     }
   }
 

@@ -6,6 +6,7 @@ import 'package:billing_baba/features/inventory/models/inventory_transaction_fil
 import 'package:billing_baba/features/inventory/models/product_transaction_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_ledger_column_header.dart';
 import 'package:billing_baba/features/inventory/application/inventory_transaction_table_service.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_product_transaction_actions_menu.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_product_transaction_detail.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
@@ -28,7 +29,8 @@ const _dateColWidth = 120.0;
 const _qtyColWidth = 72.0;
 const _priceColWidth = 88.0;
 const _statusColWidth = 88.0;
-const _columnMaxWidth = 2000.0;
+const _actionsColWidth = 72.0;
+const _columnMaxWidth = 520.0;
 
 class InventoryTransactionsTable extends ConsumerWidget {
   const InventoryTransactionsTable({
@@ -141,7 +143,6 @@ class _TransactionsTableShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selectedId = ref.watch(selectedProductTransactionIdProvider);
     final columns = _InventoryTransactionTableColumns.build(
       ref: ref,
       itemId: itemId,
@@ -153,11 +154,7 @@ class _TransactionsTableShell extends ConsumerWidget {
           transaction: rows[i],
           unitLabel: unitLabel,
           isOdd: i.isOdd,
-          isSelected: rows[i].id == selectedId,
           onTap: () {
-            ref
-                .read(selectedProductTransactionIdProvider.notifier)
-                .select(rows[i].id);
             unawaited(
               showInventoryProductTransactionDetail(
                 context,
@@ -176,6 +173,7 @@ class _TransactionsTableShell extends ConsumerWidget {
             width: constraints.maxWidth,
             height: constraints.maxHeight,
             child: ResizableDataTable(
+              key: ValueKey('inventory-tx-$itemId'),
               columns: columns,
               rows: tableRows,
               headerBackgroundColor: const Color(0xFFF5F5F5),
@@ -192,6 +190,7 @@ class _TransactionsTableShell extends ConsumerWidget {
               SizedBox(
                 width: constraints.maxWidth,
                 child: ResizableDataTable(
+                  key: ValueKey('inventory-tx-empty-$itemId'),
                   columns: columns,
                   rows: const [],
                   headerBackgroundColor: const Color(0xFFF5F5F5),
@@ -231,7 +230,6 @@ class InventoryTransactionTableRows {
     required ProductTransaction transaction,
     required String unitLabel,
     required bool isOdd,
-    required bool isSelected,
     required VoidCallback onTap,
   }) {
     final quantityColor =
@@ -245,7 +243,6 @@ class InventoryTransactionTableRows {
         : inventoryEmDash;
 
     return ResizableDataRow(
-      isSelected: isSelected,
       onTap: onTap,
       backgroundColor: isOdd ? _zebraRowBg : Colors.transparent,
       cells: [
@@ -285,6 +282,13 @@ class InventoryTransactionTableRows {
           child: Text(priceText),
         ),
         _DataCell(child: _TransactionStatusText(status: transaction.status)),
+        _DataCell(
+          alignment: Alignment.center,
+          child: InventoryProductTransactionActionsMenu(
+            transaction: transaction,
+            unitLabel: unitLabel,
+          ),
+        ),
       ],
     );
   }
@@ -312,11 +316,16 @@ class _InventoryTransactionTableColumns {
       required double initialWidth,
       required Widget header,
       double minWidth = 56,
+      double? maxWidth,
+      int shrinkPriority = 5,
+      bool resizable = true,
     }) {
       return ResizableDataColumn(
         initialWidth: initialWidth,
         minWidth: minWidth,
-        maxWidth: _columnMaxWidth,
+        maxWidth: maxWidth ?? _columnMaxWidth,
+        shrinkPriority: shrinkPriority,
+        resizable: resizable,
         header: header,
       );
     }
@@ -324,6 +333,8 @@ class _InventoryTransactionTableColumns {
     return [
       col(
         initialWidth: _typeColWidth,
+        maxWidth: 120,
+        shrinkPriority: 2,
         header: InventoryLedgerColumnHeader(
           label: 'Type',
           sortColumn: InventoryTransactionSortColumn.type,
@@ -349,6 +360,8 @@ class _InventoryTransactionTableColumns {
       ),
       col(
         initialWidth: _invoiceRefColWidth,
+        maxWidth: 132,
+        shrinkPriority: 0,
         header: InventoryLedgerColumnHeader(
           label: 'Invoice/Ref.',
           sortColumn: InventoryTransactionSortColumn.invoiceRef,
@@ -373,6 +386,8 @@ class _InventoryTransactionTableColumns {
       ),
       col(
         initialWidth: _nameColWidth,
+        maxWidth: 140,
+        shrinkPriority: 0,
         header: InventoryLedgerColumnHeader(
           label: 'Name',
           sortColumn: InventoryTransactionSortColumn.party,
@@ -397,7 +412,9 @@ class _InventoryTransactionTableColumns {
       ),
       col(
         initialWidth: _dateColWidth,
-        minWidth: 72,
+        minWidth: 96,
+        maxWidth: 168,
+        shrinkPriority: 4,
         header: InventoryLedgerColumnHeader(
           label: 'Date',
           sortColumn: InventoryTransactionSortColumn.date,
@@ -421,6 +438,9 @@ class _InventoryTransactionTableColumns {
       ),
       col(
         initialWidth: _qtyColWidth,
+        minWidth: 68,
+        maxWidth: 96,
+        shrinkPriority: 6,
         header: InventoryLedgerColumnHeader(
           label: 'Quantity',
           sortColumn: InventoryTransactionSortColumn.quantity,
@@ -446,6 +466,9 @@ class _InventoryTransactionTableColumns {
       ),
       col(
         initialWidth: _priceColWidth,
+        minWidth: 80,
+        maxWidth: 108,
+        shrinkPriority: 6,
         header: InventoryLedgerColumnHeader(
           label: 'Price/Unit',
           sortColumn: InventoryTransactionSortColumn.pricePerUnit,
@@ -467,8 +490,12 @@ class _InventoryTransactionTableColumns {
           ),
         ),
       ),
-      col(
+      ResizableDataColumn(
         initialWidth: _statusColWidth,
+        minWidth: _statusColWidth,
+        maxWidth: _statusColWidth,
+        resizable: false,
+        shrinkPriority: 100,
         header: InventoryLedgerColumnHeader(
           label: 'Status',
           sortColumn: InventoryTransactionSortColumn.status,
@@ -492,7 +519,37 @@ class _InventoryTransactionTableColumns {
           ),
         ),
       ),
+      const ResizableDataColumn(
+        initialWidth: _actionsColWidth,
+        minWidth: _actionsColWidth,
+        maxWidth: _actionsColWidth,
+        resizable: false,
+        shrinkPriority: 100,
+        header: _TransactionTableActionsHeader(),
+      ),
     ];
+  }
+}
+
+class _TransactionTableActionsHeader extends StatelessWidget {
+  const _TransactionTableActionsHeader();
+
+  static const _headerStyle = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.3,
+    color: AppColors.textSecondary,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text('ACTIONS', style: _headerStyle),
+      ),
+    );
   }
 }
 

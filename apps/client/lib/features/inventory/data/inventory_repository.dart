@@ -785,6 +785,13 @@ class InventoryRepository {
     ).applyAdjustment(request);
   }
 
+  Future<bool> deleteStockAdjustment(String movementId) {
+    return _stockLocal.softDeleteStockAdjustment(
+      businessId: _requireBusinessId(),
+      movementId: movementId,
+    );
+  }
+
   Future<List<MovementDto>> listLocalMovementsForItem(String itemId) async {
     final businessId = _requireBusinessId();
     final stored = await _stockLocal.listMovementsForItem(

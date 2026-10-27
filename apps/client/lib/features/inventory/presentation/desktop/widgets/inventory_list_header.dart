@@ -46,7 +46,7 @@ class InventoryListHeader extends StatelessWidget {
           ? const EdgeInsets.symmetric(vertical: 12)
           : EdgeInsets.zero,
       trailing: includeTrailingSpace
-          ? const SizedBox(width: inventoryListRowMenuWidth)
+          ? const SizedBox(width: inventoryListRowMenuTrailingWidth)
           : const SizedBox.shrink(),
       children: [
         for (final column in columns)
@@ -80,7 +80,7 @@ class InventoryListRowLayout extends StatelessWidget {
     required this.children,
     this.fixedWidths,
     this.alignEnds,
-    this.trailing = const SizedBox(width: inventoryListRowMenuWidth),
+    this.trailing = const SizedBox(width: inventoryListRowMenuTrailingWidth),
     this.showColumnSeparators = true,
     this.dividerAfterColumnIndex,
     this.cellVerticalPadding = EdgeInsets.zero,
@@ -150,6 +150,7 @@ class InventoryListRowLayout extends StatelessWidget {
 
     if (!showColumnSeparators) {
       return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0 &&
@@ -214,35 +215,29 @@ class _HeaderCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final label = _SortableHeaderContent(
+      column: column,
+      alignEnd: column.alignEnd,
+      labelStyle: labelStyle,
+    );
+
     if (column.trailing != null) {
       return Row(
         children: [
-          Expanded(
-            child: _SortableHeaderContent(
-              column: column,
-              alignEnd: column.alignEnd,
-              labelStyle: labelStyle,
-            ),
-          ),
+          Expanded(child: label),
           const SizedBox(width: 4),
           column.trailing!,
         ],
       );
     }
 
-    return Row(
+    final row = Row(
       children: [
         if (column.leading != null) ...[
           column.leading!,
           const SizedBox(width: 4),
         ],
-        Expanded(
-          child: _SortableHeaderContent(
-            column: column,
-            alignEnd: column.alignEnd,
-            labelStyle: labelStyle,
-          ),
-        ),
+        Expanded(child: label),
         if (column.showFilter) ...[
           const SizedBox(width: 4),
           Icon(
@@ -252,6 +247,22 @@ class _HeaderCell extends StatelessWidget {
           ),
         ],
       ],
+    );
+
+    if (!column.sortable || column.onSort == null) {
+      return row;
+    }
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: column.onSort,
+        behavior: HitTestBehavior.opaque,
+        child: Align(
+          alignment: Alignment.center,
+          child: row,
+        ),
+      ),
     );
   }
 }
@@ -277,14 +288,6 @@ class _SortableHeaderContent extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
     );
 
-    if (!column.sortable || column.onSort == null) {
-      return Align(
-        alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
-        widthFactor: 1,
-        child: label,
-      );
-    }
-
     final sortIcon = column.isSorted
         ? Icon(
             column.sortAscending ? Icons.arrow_upward : Icons.arrow_downward,
@@ -293,28 +296,41 @@ class _SortableHeaderContent extends StatelessWidget {
           )
         : null;
 
+    if (alignEnd && column.sortable) {
+      return Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: label,
+            ),
+          ),
+          SizedBox(
+            width: inventoryListQtySortIconWidth,
+            child: Align(
+              alignment: Alignment.center,
+              child: sortIcon,
+            ),
+          ),
+        ],
+      );
+    }
+
     final labelRow = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (alignEnd) label else Flexible(child: label),
-        if (sortIcon != null) ...[
+        if (!alignEnd && sortIcon != null) ...[
           const SizedBox(width: 4),
           sortIcon,
         ],
       ],
     );
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: column.onSort,
-        behavior: HitTestBehavior.opaque,
-        child: Align(
-          alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
-          widthFactor: 1,
-          child: labelRow,
-        ),
-      ),
+    return Align(
+      alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+      widthFactor: 1,
+      child: labelRow,
     );
   }
 }

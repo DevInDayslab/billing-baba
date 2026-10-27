@@ -38,6 +38,10 @@ abstract final class StorageKeys {
       'item_tier_prices_migrated_$businessId';
   static const saleLineItemColumnVisibility =
       'sale_line_item_column_visibility';
+  static const saleInvoiceTableColumnVisibility =
+      'sale_invoice_table_column_visibility';
+  static const transactionTableColumnWidths =
+      'transaction_table_column_widths';
   static const itemSettings = 'item_settings';
   static const generalSettings = 'general_settings';
   static const partySettings = 'party_settings';
