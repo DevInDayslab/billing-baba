@@ -12,6 +12,7 @@ class BusinessProfileModel {
     this.businessCategory,
     this.state,
     this.pincode,
+    this.accountBooksBeginningDate,
     this.currency = 'INR',
     this.address,
     this.timezone = 'Asia/Kolkata',
@@ -35,6 +36,9 @@ class BusinessProfileModel {
       businessCategory: json['business_category'] as String?,
       state: json['state'] as String?,
       pincode: json['pincode'] as String?,
+      accountBooksBeginningDate: _parseAccountBooksBeginningDate(
+        json['account_books_beginning_date'] as String?,
+      ),
       currency: json['currency'] as String? ?? 'INR',
       address: json['address'] as String?,
       timezone: json['timezone'] as String? ?? 'Asia/Kolkata',
@@ -57,6 +61,7 @@ class BusinessProfileModel {
   final String? businessCategory;
   final String? state;
   final String? pincode;
+  final DateTime? accountBooksBeginningDate;
   final String currency;
   final String? address;
   final String timezone;
@@ -84,6 +89,10 @@ class BusinessProfileModel {
     'business_category': businessCategory,
     'state': state,
     'pincode': pincode,
+    if (accountBooksBeginningDate != null)
+      'account_books_beginning_date': _formatAccountBooksBeginningDate(
+        accountBooksBeginningDate!,
+      ),
     'currency': currency,
     'address': address,
     'timezone': timezone,
@@ -106,6 +115,7 @@ class BusinessProfileModel {
     String? businessCategory,
     String? state,
     String? pincode,
+    DateTime? accountBooksBeginningDate,
     String? currency,
     String? address,
     String? timezone,
@@ -130,6 +140,8 @@ class BusinessProfileModel {
       businessCategory: businessCategory ?? this.businessCategory,
       state: state ?? this.state,
       pincode: pincode ?? this.pincode,
+      accountBooksBeginningDate:
+          accountBooksBeginningDate ?? this.accountBooksBeginningDate,
       currency: currency ?? this.currency,
       address: address ?? this.address,
       timezone: timezone ?? this.timezone,
@@ -145,6 +157,18 @@ class BusinessProfileModel {
   }
 }
 
+DateTime? _parseAccountBooksBeginningDate(String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+  final parsed = DateTime.tryParse(value.trim());
+  if (parsed == null) return null;
+  return DateTime(parsed.year, parsed.month, parsed.day);
+}
+
+String _formatAccountBooksBeginningDate(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
 class UpdateBusinessProfileRequest {
   const UpdateBusinessProfileRequest({
     required this.name,
@@ -157,6 +181,7 @@ class UpdateBusinessProfileRequest {
     this.pincode,
     this.address,
     this.upiId,
+    this.accountBooksBeginningDate,
   });
 
   final String name;
@@ -169,6 +194,7 @@ class UpdateBusinessProfileRequest {
   final String? pincode;
   final String? address;
   final String? upiId;
+  final DateTime? accountBooksBeginningDate;
 
   Map<String, dynamic> toJson() => {
     'name': name.trim(),
@@ -185,6 +211,10 @@ class UpdateBusinessProfileRequest {
     if (address != null && address!.trim().isNotEmpty)
       'address': address!.trim(),
     if (upiId != null && upiId!.trim().isNotEmpty) 'upi_id': upiId!.trim(),
+    if (accountBooksBeginningDate != null)
+      'account_books_beginning_date': _formatAccountBooksBeginningDate(
+        accountBooksBeginningDate!,
+      ),
   };
 }
 
@@ -200,6 +230,7 @@ class UpdateBusinessProfileInput {
     this.pincode,
     this.address,
     this.upiId,
+    this.accountBooksBeginningDate,
   });
 
   final String name;
@@ -212,6 +243,7 @@ class UpdateBusinessProfileInput {
   final String? pincode;
   final String? address;
   final String? upiId;
+  final DateTime? accountBooksBeginningDate;
 
   UpdateBusinessProfileRequest toRequest() => UpdateBusinessProfileRequest(
     name: name,
@@ -228,5 +260,12 @@ class UpdateBusinessProfileInput {
     pincode: Validators.normalizePincode(pincode),
     address: address?.trim().isEmpty ?? true ? null : address?.trim(),
     upiId: upiId?.trim().isEmpty ?? true ? null : upiId?.trim(),
+    accountBooksBeginningDate: accountBooksBeginningDate == null
+        ? null
+        : DateTime(
+            accountBooksBeginningDate!.year,
+            accountBooksBeginningDate!.month,
+            accountBooksBeginningDate!.day,
+          ),
   );
 }

@@ -83,11 +83,28 @@ class PartyGroupListPanel extends ConsumerWidget {
                   itemCount: summaries.length,
                   itemBuilder: (context, index) {
                     final summary = summaries[index];
+                    final expandedParents = ref.watch(
+                      expandedPartyGroupParentsProvider,
+                    );
+                    final isParentExpanded =
+                        summary.hasSubgroups &&
+                        expandedParents.any(
+                          (name) =>
+                              name.toLowerCase() == summary.name.toLowerCase(),
+                        );
                     return _PartyGroupListTile(
                       summary: summary,
                       index: index,
                       isSelected: summary.name == selectedGroup,
                       searchQuery: searchQuery,
+                      isParentExpanded: isParentExpanded,
+                      onToggleExpand: summary.hasSubgroups
+                          ? () => ref
+                                .read(
+                                  expandedPartyGroupParentsProvider.notifier,
+                                )
+                                .toggle(summary.name)
+                          : null,
                       onTap: () {
                         ref.read(selectedPartyGroupProvider.notifier).selected =
                             summary.name;
@@ -130,6 +147,8 @@ class _PartyGroupListTile extends StatelessWidget {
     required this.isSelected,
     required this.searchQuery,
     required this.onTap,
+    this.isParentExpanded = false,
+    this.onToggleExpand,
   });
 
   final PartyGroupSummary summary;
@@ -137,6 +156,8 @@ class _PartyGroupListTile extends StatelessWidget {
   final bool isSelected;
   final String searchQuery;
   final VoidCallback onTap;
+  final bool isParentExpanded;
+  final VoidCallback? onToggleExpand;
 
   @override
   Widget build(BuildContext context) {
@@ -155,8 +176,32 @@ class _PartyGroupListTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         child: Row(
           children: [
+            SizedBox(width: summary.listDepth * 16.0),
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: summary.hasSubgroups
+                  ? IconButton(
+                      onPressed: onToggleExpand,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      icon: Icon(
+                        isParentExpanded
+                            ? Icons.keyboard_arrow_down
+                            : Icons.keyboard_arrow_right,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
+                      tooltip: isParentExpanded
+                          ? 'Collapse subgroups'
+                          : 'Expand subgroups',
+                    )
+                  : null,
+            ),
             Icon(
-              Icons.groups_outlined,
+              summary.isParentHeader
+                  ? Icons.folder_outlined
+                  : Icons.groups_outlined,
               size: 16,
               color: Colors.grey.shade500,
             ),
@@ -168,6 +213,9 @@ class _PartyGroupListTile extends StatelessWidget {
                 query: searchQuery,
                 style: InventoryStyles.listCellStyle.copyWith(
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: summary.isParentHeader
+                      ? AppColors.textSecondary
+                      : null,
                 ),
               ),
             ),

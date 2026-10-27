@@ -170,16 +170,16 @@ void main() {
           mobile: '9876543210',
         ),
       );
-      expect(created.name, 'Acme Traders');
+      expect(created.name, 'ACME TRADERS');
 
       final listed = await parties.listActive('biz-1');
-      expect(listed.map((p) => p.name), ['Acme Traders']);
+      expect(listed.map((p) => p.name), ['ACME TRADERS']);
 
       var pending = await queue.listPending();
       expect(pending, hasLength(1));
       expect(pending.first.entityType, 'parties');
       expect(pending.first.operation, SyncQueueOperation.create);
-      expect(SyncJob.domainOnly(pending.first.payload)['name'], 'Acme Traders');
+      expect(SyncJob.domainOnly(pending.first.payload)['name'], 'ACME TRADERS');
       expect(SyncJob.readBaseSyncVersion(pending.first.payload), 0);
 
       await repo.update(

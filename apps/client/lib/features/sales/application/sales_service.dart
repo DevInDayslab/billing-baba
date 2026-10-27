@@ -25,6 +25,7 @@ import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:billing_baba/shared/documents/document_line_sync.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
+import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -371,11 +372,15 @@ class SalesService {
     );
   }
 
+  bool _usesSalesInvoiceCommands(SalesDocumentType type) =>
+      type == SalesDocumentType.taxInvoice ||
+      type == SalesDocumentType.billOfSupply;
+
   Future<SalesDocumentDto> saveDocumentDraft(
     SalesDocumentDraftInput input, {
     required Map<String, String> itemNameToId,
   }) async {
-    if (input.documentType == SalesDocumentType.taxInvoice &&
+    if (_usesSalesInvoiceCommands(input.documentType) &&
         _commandRepository != null) {
       return _commandRepository.saveDraft(input, itemNameToId: itemNameToId);
     }
@@ -456,12 +461,13 @@ class SalesService {
     required Map<String, String> itemNameToId,
     String? godownId,
     FinalizeSalePaymentCommand? payment,
+    List<FinalizeSalePaymentCommand>? payments,
   }) async {
     if (input.partyId == null || input.partyId!.isEmpty) {
       throw const SalesException('Party is required');
     }
 
-    if (input.documentType == SalesDocumentType.taxInvoice &&
+    if (_usesSalesInvoiceCommands(input.documentType) &&
         _commandRepository != null) {
       final draft = await _commandRepository.saveDraft(
         input,
@@ -471,9 +477,12 @@ class SalesService {
         documentId: draft.id,
         localDocumentNumber: draft.documentNumber,
         godownId: godownId ?? input.godownId,
-        payment: payment,
+        payments: payments != null && payments.length > 1 ? payments : null,
+        payment: payments != null && payments.length > 1
+            ? null
+            : (payment ?? payments?.firstOrNull),
       );
-      return draft;
+      return (await _commandRepository.getDocument(draft.id)) ?? draft;
     }
 
     if (input.documentType == SalesDocumentType.salesReturn &&

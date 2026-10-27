@@ -1,14 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/api_validation_exception.dart';
-import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
 import 'package:billing_baba/features/parties/application/device_contact_import_service.dart';
+import 'package:billing_baba/features/parties/application/gstin_verification_error_mapper.dart';
 import 'package:billing_baba/features/parties/application/gstin_verification_service.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/party_error_mapper.dart';
@@ -16,12 +15,15 @@ import 'package:billing_baba/features/parties/application/party_groups_provider.
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/models/add_party_result.dart';
 import 'package:billing_baba/features/parties/models/gstin_verification_response.dart';
+import 'package:billing_baba/features/parties/models/party_group_entry.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/models/party_relationship_status.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_dot_row.dart';
 import 'package:billing_baba/features/parties/models/party_additional_phone_detail.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/add_party_additional_phone_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/create_party_group_dialog.dart';
+import 'package:billing_baba/features/parties/utils/party_group_registry.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_profile_image_editor.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_settings_side_panel.dart';
 import 'package:billing_baba/features/parties/presentation/mobile/party_contact_import_session_page.dart';
@@ -510,7 +512,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   String _state = _defaultState;
   String _billingDetailState = _defaultState;
   String _shippingDetailState = _defaultState;
-  String _partyGroup = '';
+  static const _partyGroupSubgroupNone = '— None —';
+
+  String _partyGroupParent = '';
+  String _partyGroupSubgroup = '';
   String _billingCountry = 'India';
   String _shippingCountry = 'India';
   bool _showShippingAddress = false;
@@ -741,7 +746,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
     final groups = ref.read(partyGroupsProvider);
     final generalGroup = groups
-        .where((group) => group.toLowerCase() == 'general')
+        .where((group) => group.name.toLowerCase() == 'general')
+        .map((group) => group.name)
         .firstOrNull;
 
     setState(() {
@@ -750,8 +756,36 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       _shippingDetailState = resolvedState;
       _savedBillingState = resolvedState;
       _savedShippingState = resolvedState;
-      if (generalGroup != null) _partyGroup = generalGroup;
+      if (generalGroup != null) {
+        _applyStoredPartyGroup(generalGroup, groups);
+      }
     });
+  }
+
+  String get _storedPartyGroup {
+    final subgroup = _partyGroupSubgroup.trim();
+    if (subgroup.isNotEmpty) return subgroup;
+    return _partyGroupParent.trim();
+  }
+
+  void _applyStoredPartyGroup(
+    String stored,
+    List<PartyGroupEntry> entries,
+  ) {
+    final trimmed = stored.trim();
+    if (trimmed.isEmpty) {
+      _partyGroupParent = '';
+      _partyGroupSubgroup = '';
+      return;
+    }
+    final parent = parentPartyGroupName(entries, trimmed);
+    if (parent != null && parent.isNotEmpty) {
+      _partyGroupParent = parent;
+      _partyGroupSubgroup = trimmed;
+      return;
+    }
+    _partyGroupParent = trimmed;
+    _partyGroupSubgroup = '';
   }
 
   String _resolvedBusinessState() {
@@ -948,7 +982,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   }
 
   void _populateFromParty(PartyModel party, {String? duplicateNameSuffix}) {
-    _partyNameController.text = Validators.capitalizeFirstLetter(
+    _partyNameController.text = Validators.normalizeMasterName(
       duplicateNameSuffix == null
           ? party.name
           : '${party.name}$duplicateNameSuffix',
@@ -979,7 +1013,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         ? party.gstType
         : 'Unregistered/Consumer';
     _state = party.state.isNotEmpty ? party.state : _resolvedBusinessState();
-    _partyGroup = party.partyGroup;
+    _applyStoredPartyGroup(
+      party.partyGroup,
+      ref.read(partyGroupsProvider),
+    );
     if (duplicateNameSuffix == null) {
       _profileImageUrl = party.profileImageUrl;
       _profileMediaAssetId = party.profileMediaAssetId;
@@ -1119,7 +1156,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   AddPartyResult _buildResult() {
     _prepareAddressesForSave();
     return AddPartyResult(
-      partyName: Validators.capitalizeFirstLetter(_partyNameController.text),
+      partyName: Validators.normalizeMasterName(_partyNameController.text),
       legalName: _legalNameController.text.trim().isEmpty
           ? ''
           : Validators.capitalizeFirstLetter(_legalNameController.text),
@@ -1144,7 +1181,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 ? _billingAddressController.text.trim()
                 : _shippingAddressController.text.trim())
           : '',
-      partyGroup: _partyGroup,
+      partyGroup: _storedPartyGroup,
       areaCode: _areaCodeController.text.trim(),
       addressLine: _savedBillingAddressLine,
       city: _savedBillingCity,
@@ -1470,16 +1507,16 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     } on DioException catch (error) {
       await hideGstinVerificationLoadingDialog();
       if (!mounted) return;
-      final message = ApiErrorParser.isOffline(error)
-          ? OfflineUiMessages.workingOffline
-          : ApiErrorParser.userFacingMessage(error);
-      await showGstinVerificationErrorDialog(context, message: message);
-    } catch (_) {
+      await showGstinVerificationErrorDialog(
+        context,
+        message: GstinVerificationErrorMapper.messageFor(error),
+      );
+    } catch (error) {
       await hideGstinVerificationLoadingDialog();
       if (!mounted) return;
       await showGstinVerificationErrorDialog(
         context,
-        message: 'Unable to verify GSTIN. Please try again later.',
+        message: GstinVerificationErrorMapper.messageFor(error),
       );
     } finally {
       await hideGstinVerificationLoadingDialog();
@@ -1607,12 +1644,13 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     final emailError = Validators.email(_emailController.text);
     final gstinError = _validateGstinField();
     final partyGroupingEnabled = ref.read(partyGroupingEnabledProvider);
-    final partyGroupError = partyGroupingEnabled
-        ? Validators.requiredSelection(
-            _partyGroup,
-            fieldName: 'Party group',
-          )
-        : null;
+    String? partyGroupError;
+    if (partyGroupingEnabled) {
+      partyGroupError = Validators.requiredSelection(
+        _partyGroupParent,
+        fieldName: 'Party group',
+      );
+    }
     final openingBalanceError = _validateOpeningBalanceAmount(
       _openingBalanceController.text,
     );
@@ -2029,7 +2067,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       _state = defaultState;
       _billingDetailState = defaultState;
       _shippingDetailState = defaultState;
-      _partyGroup = '';
+      _partyGroupParent = '';
+      _partyGroupSubgroup = '';
       _billingCountry = 'India';
       _shippingCountry = 'India';
       _openingBalanceAsOfDate = DateTime.now();
@@ -2385,7 +2424,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       autofocus: !_isEditMode,
       maxLength: Validators.partyNameMaxLength,
       inputFormatters: [
-        const CapitalizeFirstLetterFormatter(),
+        const UpperCaseTextFormatter(),
         LengthLimitingTextInputFormatter(Validators.partyNameMaxLength),
         FilteringTextInputFormatter.allow(Validators.businessNameInputPattern),
       ],
@@ -2751,25 +2790,62 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   }
 
   Widget _buildPartyGroupControls() {
-    final partyGroups = ref.watch(partyGroupsProvider);
+    final entries = ref.watch(partyGroupsProvider);
+    final rootNames = rootPartyGroups(entries).map((entry) => entry.name).toList();
+    final parent = _partyGroupParent;
+    final hasSubgroups =
+        parent.isNotEmpty && partyGroupHasSubgroups(entries, parent);
+    final subgroupNames = hasSubgroups
+        ? subgroupsOf(entries, parent).map((entry) => entry.name).toList()
+        : const <String>[];
     final density = _partyDensity();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SaleGenericSelectDropdown(
-          value: _partyGroup,
-          options: partyGroups,
-          hintText: 'Party Group *',
-          hasError: _partyGroupError != null,
-          compact: density.useCompactFields,
-          triggerHeight: density.controlHeight,
-          footerActionLabel: 'Add new group',
-          onFooterAction: _showAddPartyGroupDialog,
-          onSelected: (value) => setState(() {
-            _partyGroup = value;
-            _partyGroupError = null;
-          }),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: SaleGenericSelectDropdown(
+                value: parent,
+                options: rootNames,
+                hintText: 'Party Group *',
+                hasError: _partyGroupError != null,
+                compact: density.useCompactFields,
+                triggerHeight: density.controlHeight,
+                footerActionLabel: 'Add new group',
+                onFooterAction: _showAddPartyGroupDialog,
+                onSelected: (value) => setState(() {
+                  _partyGroupParent = value;
+                  _partyGroupSubgroup = '';
+                  _partyGroupError = null;
+                }),
+              ),
+            ),
+            if (hasSubgroups) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: SaleGenericSelectDropdown(
+                  value: _partyGroupSubgroup.isEmpty
+                      ? _partyGroupSubgroupNone
+                      : _partyGroupSubgroup,
+                  options: [_partyGroupSubgroupNone, ...subgroupNames],
+                  hintText: 'Subgroup',
+                  compact: density.useCompactFields,
+                  triggerHeight: density.controlHeight,
+                  footerActionLabel: 'Add subgroup',
+                  onFooterAction: () => _showAddPartySubgroupDialog(parent),
+                  onSelected: (value) => setState(() {
+                    _partyGroupSubgroup = value == _partyGroupSubgroupNone
+                        ? ''
+                        : value;
+                    _partyGroupError = null;
+                  }),
+                ),
+              ),
+            ],
+          ],
         ),
         if (_partyGroupError != null)
           Padding(
@@ -2784,22 +2860,25 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   }
 
   Future<void> _showAddPartyGroupDialog() async {
-    final groupName = await showTextInputDialog(
+    final created = await createPartyGroupFromDialog(context, ref);
+    if (created == null || !mounted) return;
+    setState(() {
+      _applyStoredPartyGroup(created, ref.read(partyGroupsProvider));
+    });
+  }
+
+  Future<void> _showAddPartySubgroupDialog(String parentName) async {
+    final created = await createPartyGroupFromDialog(
       context,
-      title: 'New Party Group',
-      hint: 'Group name',
-      confirmLabel: 'Add',
-      textCapitalization: TextCapitalization.words,
-      decoration: buildSaleFieldDecoration(hint: 'Group name'),
-      textStyle: saleFieldTextStyle,
+      ref,
+      initialParentName: parentName,
+      initialAsSubgroup: true,
     );
-
-    if (groupName == null || !mounted) return;
-
-    final added = ref.read(partyGroupsProvider.notifier).addGroup(groupName);
-    if (!added) return;
-
-    setState(() => _partyGroup = groupName);
+    if (created == null || !mounted) return;
+    setState(() {
+      _partyGroupParent = parentName;
+      _partyGroupSubgroup = created;
+    });
   }
 
   Widget _buildInlineTextField({

@@ -82,6 +82,7 @@ class SaleInvoicePartyLedgerChips extends ConsumerWidget {
               icon: LucideIcons.wallet,
               accent: _outstandingAccent,
               background: _outstandingBg,
+              emphasized: true,
               showChevron: true,
               onTap: () => context.go(
                 Uri(
@@ -117,6 +118,7 @@ class _CompactLedgerChip extends StatelessWidget {
     required this.accent,
     required this.background,
     required this.onTap,
+    this.emphasized = false,
     this.showChevron = false,
   });
 
@@ -127,18 +129,20 @@ class _CompactLedgerChip extends StatelessWidget {
   final Color accent;
   final Color background;
   final VoidCallback onTap;
+  final bool emphasized;
   final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
     final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-      fontSize: 10,
-      color: AppColors.textSecondary,
+      fontSize: emphasized ? 11 : 10,
+      fontWeight: emphasized ? FontWeight.w600 : FontWeight.w500,
+      color: emphasized ? accent : AppColors.textSecondary,
       height: 1.2,
     );
     final amountStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-      fontSize: 11,
-      fontWeight: FontWeight.w700,
+      fontSize: 12,
+      fontWeight: emphasized ? FontWeight.w800 : FontWeight.w700,
       color: accent,
       height: 1.2,
     );

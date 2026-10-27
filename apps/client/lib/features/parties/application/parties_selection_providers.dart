@@ -77,3 +77,45 @@ final partyGroupSearchQueryProvider =
     NotifierProvider<PartyGroupSearchQuery, String>(
       PartyGroupSearchQuery.new,
     );
+
+/// Parent group names whose subgroups are visible in the Groups list.
+final expandedPartyGroupParentsProvider =
+    NotifierProvider<ExpandedPartyGroupParents, Set<String>>(
+      ExpandedPartyGroupParents.new,
+    );
+
+class ExpandedPartyGroupParents extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => {};
+
+  bool isExpanded(String parentName) {
+    final key = parentName.trim().toLowerCase();
+    return state.any((name) => name.toLowerCase() == key);
+  }
+
+  void toggle(String parentName) {
+    final trimmed = parentName.trim();
+    if (trimmed.isEmpty) return;
+    final key = trimmed.toLowerCase();
+    final next = Set<String>.from(state);
+    String? existing;
+    for (final name in next) {
+      if (name.toLowerCase() == key) {
+        existing = name;
+        break;
+      }
+    }
+    if (existing != null) {
+      next.remove(existing);
+    } else {
+      next.add(trimmed);
+    }
+    state = next;
+  }
+
+  void expand(String parentName) {
+    final trimmed = parentName.trim();
+    if (trimmed.isEmpty || isExpanded(trimmed)) return;
+    state = {...state, trimmed};
+  }
+}

@@ -32,7 +32,11 @@ export class GstinService {
 
     const apiKey = this.config.gstverifyApiKey?.trim() ?? '';
     if (!apiKey) {
-      return buildMockVerificationResponse(normalized);
+      throw new AppError(
+        'GST_VERIFY_NOT_CONFIGURED',
+        'GST verification is temporarily unavailable.',
+        503,
+      );
     }
 
     const start = Date.now();
@@ -54,34 +58,7 @@ export class GstinService {
         });
       }
 
-      if (this.config.environment === 'development') {
-        return buildMockVerificationResponse(normalized);
-      }
-
       throw err;
     }
   }
-}
-
-function buildMockVerificationResponse(
-  gstin: string,
-): GstinVerificationResponseDto {
-  return {
-    success: true,
-    cached: false,
-    credits_remaining: 99,
-    data: {
-      gstin,
-      legal_name: 'EXAMPLE COMPANY PRIVATE LIMITED',
-      trade_name: 'Example Co',
-      status: 'Active',
-      constitution: 'Private Limited Company',
-      taxpayer_type: 'Regular',
-      registration_date: '01/07/2017',
-      state: 'Maharashtra',
-      pan: 'AAAAA0000A',
-      address: '123 Business Park, Mumbai - 400001',
-      nature_of_business: ['Supplier of Services'],
-    },
-  };
 }

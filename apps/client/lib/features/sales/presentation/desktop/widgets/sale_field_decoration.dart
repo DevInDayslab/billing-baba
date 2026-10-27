@@ -57,6 +57,8 @@ class SaleFieldChrome extends StatelessWidget {
     this.filled = false,
     this.onTap,
     this.height,
+    this.borderRadius,
+    this.borderColor,
     super.key,
   });
 
@@ -66,15 +68,18 @@ class SaleFieldChrome extends StatelessWidget {
   final bool filled;
   final VoidCallback? onTap;
   final double? height;
+  final double? borderRadius;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
     final height = this.height ?? saleFieldControlHeight(compact: compact);
-    final radius = saleFieldBorderRadius(compact: compact);
-    final borderColor = saleFieldBorderSideColor(
-      hasError: hasError,
-      compact: compact,
-    );
+    final radius = borderRadius ?? saleFieldBorderRadius(compact: compact);
+    final resolvedBorderColor = borderColor ??
+        saleFieldBorderSideColor(
+          hasError: hasError,
+          compact: compact,
+        );
 
     // No [alignment] — Align would loosen height and top-bias TextField text.
     // Child receives a tight height so inputs/selects can center content.
@@ -88,7 +93,7 @@ class SaleFieldChrome extends StatelessWidget {
             ? (filled && !compact ? const Color(0xFFF9F9F9) : Colors.white)
             : Colors.white,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: resolvedBorderColor),
       ),
       child: child,
     );
@@ -383,10 +388,10 @@ InputDecoration buildSaleFieldDecoration({
       minHeight: fieldHeight - 2,
       maxHeight: fieldHeight - 2,
     ),
-    filled: compact || filled,
+    filled: true,
     fillColor: compact
         ? Colors.white
-        : (filled ? const Color(0xFFF9F9F9) : null),
+        : (filled ? const Color(0xFFF9F9F9) : AppColors.surface),
     suffixIcon: suffixIcon,
     suffix: suffix,
     border: OutlineInputBorder(
@@ -490,6 +495,9 @@ class SaleFieldTrigger extends StatelessWidget {
     this.compact = false,
     this.borderless = false,
     this.height,
+    this.borderRadius,
+    this.borderColor,
+    this.contentAlignment = Alignment.centerLeft,
     super.key,
   });
 
@@ -499,6 +507,9 @@ class SaleFieldTrigger extends StatelessWidget {
   final bool compact;
   final bool borderless;
   final double? height;
+  final double? borderRadius;
+  final Color? borderColor;
+  final Alignment contentAlignment;
 
   @override
   Widget build(BuildContext context) {
@@ -514,7 +525,7 @@ class SaleFieldTrigger extends StatelessWidget {
             width: double.infinity,
             height: fieldHeight,
             child: Align(
-              alignment: Alignment.centerLeft,
+              alignment: contentAlignment,
               child: child,
             ),
           ),
@@ -527,8 +538,12 @@ class SaleFieldTrigger extends StatelessWidget {
       hasError: hasError,
       compact: compact,
       height: height,
+      borderRadius: borderRadius,
+      borderColor: borderColor,
       child: Align(
-        alignment: Alignment.centerLeft,
+        alignment: contentAlignment,
+        widthFactor: 1,
+        heightFactor: 1,
         child: child,
       ),
     );

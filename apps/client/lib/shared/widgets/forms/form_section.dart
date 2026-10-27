@@ -8,6 +8,7 @@ class FormSection extends StatelessWidget {
     required this.child,
     this.title,
     this.padding = const EdgeInsets.all(FormSpacing.cardPadding),
+    this.hugWidth = false,
     super.key,
   });
 
@@ -15,20 +16,27 @@ class FormSection extends StatelessWidget {
   final String? title;
   final EdgeInsetsGeometry padding;
 
-  static const Color borderColor = Color(0xFFE0E0E0);
+  /// When true, the card only spans its content (not the full dialog width).
+  final bool hugWidth;
+
+  /// Light fill behind grouped fields (Vyapar-style section cards).
+  static const Color sectionFill = AppColors.background;
+
+  static const Color borderColor = AppColors.divider;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    final section = Container(
+      width: hugWidth ? null : double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: sectionFill,
         border: Border.all(color: borderColor),
         borderRadius: FormSpacing.cardBorderRadius,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: hugWidth ? MainAxisSize.min : MainAxisSize.max,
         children: [
           if (title != null) ...[
             Text(
@@ -45,5 +53,8 @@ class FormSection extends StatelessWidget {
         ],
       ),
     );
+
+    if (!hugWidth) return section;
+    return Align(alignment: Alignment.centerLeft, child: section);
   }
 }

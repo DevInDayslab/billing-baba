@@ -135,7 +135,7 @@ class GeneralInformationSection extends StatelessWidget {
                 child: TextField(
                   controller: itemNameController,
                   style: saleFieldTextStyle,
-                  inputFormatters: const [CapitalizeFirstCharacterFormatter()],
+                  inputFormatters: const [UpperCaseTextFormatter()],
                   decoration: buildFormControlDecoration(
                     labelText: nameLabel,
                     hasError: itemNameError,

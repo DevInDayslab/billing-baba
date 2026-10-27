@@ -31,6 +31,7 @@ import type {
   ItemTierPriceRecord,
 } from './item.types';
 import { ItemMediaService } from './item-media.service';
+import { normalizeMasterName } from '../../shared/utils/master-name';
 
 export class ItemService extends InventoryServiceBase {
   private readonly repository: ItemRepository;
@@ -155,7 +156,7 @@ export class ItemService extends InventoryServiceBase {
   ): Promise<ItemDetailRecord> {
     await this.assertBusinessAccess(businessId, accountId);
 
-    const name = input.name.trim();
+    const name = normalizeMasterName(input.name);
     const baseUnit = input.base_unit.trim();
     const hasStockTracking =
       input.item_type === 'service' ? false : input.has_stock_tracking;
@@ -345,7 +346,9 @@ export class ItemService extends InventoryServiceBase {
     }
 
     const updated = await this.repository.update(businessId, itemId, {
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.name !== undefined
+        ? { name: normalizeMasterName(input.name) }
+        : {}),
       ...(input.short_name !== undefined
         ? { shortName: input.short_name?.trim() || null }
         : {}),

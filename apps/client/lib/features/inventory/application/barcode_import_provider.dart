@@ -22,6 +22,7 @@ import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/mappers/category_mapper.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -639,7 +640,7 @@ class BarcodeImport extends _$BarcodeImport {
     final hsnCode = row.hsnCode.trim();
 
     return CreateItemRequest(
-      name: row.itemName.trim(),
+      name: Validators.normalizeMasterName(row.itemName),
       baseUnit: _resolveBaseUnitShortName(row, units),
       barcode: row.barcode.trim().isNotEmpty ? row.barcode.trim() : null,
       hsnCode: hsnCode.isNotEmpty ? hsnCode : null,

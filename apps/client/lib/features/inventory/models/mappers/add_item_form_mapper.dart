@@ -10,6 +10,7 @@ import 'package:billing_baba/features/inventory/models/requests/item_bom_request
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 
 abstract final class AddItemFormMapper {
   static CreateItemRequest toCreateRequest(
@@ -36,7 +37,7 @@ abstract final class AddItemFormMapper {
         form.itemType == ItemType.product && form.openingQty > 0;
 
     return CreateItemRequest(
-      name: form.itemName.trim(),
+      name: Validators.normalizeMasterName(form.itemName),
       shortName: form.shortName.trim().isEmpty ? null : form.shortName.trim(),
       alias: form.alias.trim().isEmpty ? null : form.alias.trim(),
       searchKeywords: _parseSearchKeywords(form.searchKeywords),
@@ -102,7 +103,7 @@ abstract final class AddItemFormMapper {
         openingChanged;
 
     return UpdateItemRequest(
-      name: form.itemName.trim(),
+      name: Validators.normalizeMasterName(form.itemName),
       shortName: form.shortName.trim(),
       clearShortName: form.shortName.trim().isEmpty,
       alias: form.alias.trim(),

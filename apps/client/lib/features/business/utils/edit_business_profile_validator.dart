@@ -16,6 +16,21 @@ abstract final class EditBusinessProfileValidator {
     add('pincode', Validators.pincode(input.pincode));
     add('upi_id', Validators.upiId(input.upiId));
 
+    final booksDate = input.accountBooksBeginningDate;
+    if (booksDate != null) {
+      final today = DateTime.now();
+      final todayOnly = DateTime(today.year, today.month, today.day);
+      final selected = DateTime(
+        booksDate.year,
+        booksDate.month,
+        booksDate.day,
+      );
+      if (selected.isAfter(todayOnly)) {
+        errors['account_books_beginning_date'] =
+            'Date cannot be in the future';
+      }
+    }
+
     return errors;
   }
 }

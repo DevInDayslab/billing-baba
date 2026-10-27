@@ -462,8 +462,8 @@ void main() {
       final parties = await android.parties.listActive('biz-1');
       final items = await android.items.listActive('biz-1');
       expect(cats.map((c) => c.name), ['Retail']);
-      expect(parties.map((p) => p.name), ['Acme']);
-      expect(items.map((i) => i.name), ['Widget']);
+      expect(parties.map((p) => p.name), ['ACME']);
+      expect(items.map((i) => i.name), ['WIDGET']);
       expect(state.lastResultMessage, contains('pull='));
     },
   );
@@ -510,11 +510,11 @@ void main() {
       );
       expect(
         (await android.parties.listActive('biz-1')).map((p) => p.name),
-        ['Vendor Co'],
+        ['VENDOR CO'],
       );
       expect(
         (await android.items.listActive('biz-1')).map((i) => i.name),
-        ['Cable'],
+        ['CABLE'],
       );
 
       // Android edits all three.
@@ -536,8 +536,8 @@ void main() {
       // Desktop pulls edits.
       await desktop.sync();
       expect((await desktop.categories.getById(cat.id))!.name, 'Electronics++');
-      expect((await desktop.parties.getById(party.id))!.name, 'Vendor Co Pvt');
-      expect((await desktop.items.getById(item.id))!.name, 'Cable XL');
+      expect((await desktop.parties.getById(party.id))!.name, 'VENDOR CO PVT');
+      expect((await desktop.items.getById(item.id))!.name, 'CABLE XL');
 
       // Desktop soft-deletes; Android pulls soft deletes.
       await desktop.categoryRepo.deleteCategory(cat.id);

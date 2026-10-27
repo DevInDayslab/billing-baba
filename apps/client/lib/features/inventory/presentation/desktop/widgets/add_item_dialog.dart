@@ -731,7 +731,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   void _syncItemNameFromController() {
     final raw = _itemNameController.text;
-    final normalized = raw.isEmpty ? raw : Validators.capitalizeFirstLetter(raw);
+    final normalized = raw.isEmpty ? raw : Validators.normalizeMasterName(raw);
     if (normalized != raw) {
       _itemNameController.text = normalized;
     }
