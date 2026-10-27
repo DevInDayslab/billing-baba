@@ -4,6 +4,7 @@ import 'package:billing_baba/features/settings/application/settings_save_feedbac
 import 'package:billing_baba/features/settings/application/settings_save_messages.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/repositories/sale_invoice_settings_repository.dart';
+import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -34,7 +35,12 @@ Future<SaleInvoiceSettingsRepository> saleInvoiceSettingsRepository(
 ) async {
   final storage = await ref.watch(storageServiceProvider.future);
   final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-  return SaleInvoiceSettingsRepository(storage, businessId);
+  final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
+  return SaleInvoiceSettingsRepository(
+    storage,
+    businessId,
+    cloudSync: cloudSync,
+  );
 }
 
 @Riverpod(keepAlive: true)

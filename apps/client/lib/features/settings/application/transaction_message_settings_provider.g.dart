@@ -51,7 +51,7 @@ final class TransactionMessageSettingsRepositoryProvider
 }
 
 String _$transactionMessageSettingsRepositoryHash() =>
-    r'5db1f7de71026ed2e4fc4de54997df08bfe161a0';
+    r'd8c4ca02f9d2a0fbe9de33bf96d570f817e51d03';
 
 @ProviderFor(TransactionMessageSettingsNotifier)
 final transactionMessageSettingsProvider =

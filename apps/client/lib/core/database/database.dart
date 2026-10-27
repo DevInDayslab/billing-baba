@@ -90,7 +90,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   /// Drift schema version — keep in sync with [schemaVersion].
-  static const currentSchemaVersion = 35;
+  static const currentSchemaVersion = 36;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -413,6 +413,13 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 35) {
         await _addColumnIfMissing(m, itemsLocal, itemsLocal.customFields);
+      }
+      if (from < 36) {
+        await _addColumnIfMissing(
+          m,
+          businessSettingsLocal,
+          businessSettingsLocal.clientPreferences,
+        );
       }
     },
   );

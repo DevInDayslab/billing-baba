@@ -50,7 +50,7 @@ final class SaleInvoiceSettingsRepositoryProvider
 }
 
 String _$saleInvoiceSettingsRepositoryHash() =>
-    r'e9ddbb96ccb65c5122977cd32c58a6b728f17f32';
+    r'dec79a3ab9644f76c6a8ee119b652e2ea4b29325';
 
 @ProviderFor(SaleInvoiceSettingsNotifier)
 final saleInvoiceSettingsProvider = SaleInvoiceSettingsNotifierProvider._();

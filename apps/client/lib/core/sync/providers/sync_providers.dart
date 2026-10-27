@@ -31,6 +31,7 @@ import 'package:billing_baba/features/other_income/data/other_income_sync.dart';
 import 'package:billing_baba/features/purchases/data/expense_sync.dart';
 import 'package:billing_baba/features/purchases/data/purchase_document_sync.dart';
 import 'package:billing_baba/features/sales/data/sales_document_sync.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_applier.dart';
 import 'package:billing_baba/features/settings/data/business_settings_sync.dart';
 import 'package:billing_baba/features/bank_accounts/data/bank_account_sync.dart';
 import 'package:billing_baba/features/settings/data/tax_rate_sync.dart';
@@ -128,7 +129,10 @@ final syncCoordinatorProvider = FutureProvider<SyncCoordinator>((ref) async {
     withholdingTaxEntrySync: WithholdingTaxEntrySync(db),
     taxDepositSync: TaxDepositSync(db),
     godownSync: GodownSync(db),
-    businessSettingsSync: BusinessSettingsSync(db),
+    businessSettingsSync: BusinessSettingsSync(
+      db,
+      preferencesApplier: BusinessClientPreferencesApplier(storage),
+    ),
     salesDocumentSync: SalesDocumentSync(db),
     purchaseDocumentSync: PurchaseDocumentSync(db),
     leadSync: LeadSync(db),

@@ -2,13 +2,20 @@ import 'dart:convert';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_keys.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_sync.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 
 class GeneralSettingsRepository {
-  GeneralSettingsRepository(this._storage, this._businessId);
+  GeneralSettingsRepository(
+    this._storage,
+    this._businessId, {
+    BusinessClientPreferencesSync? cloudSync,
+  }) : _cloudSync = cloudSync;
 
   final StorageService _storage;
   final String _businessId;
+  final BusinessClientPreferencesSync? _cloudSync;
 
   String get _settingsKey => '${StorageKeys.generalSettings}_$_businessId';
 
@@ -32,6 +39,10 @@ class GeneralSettingsRepository {
 
   Future<void> save(GeneralSettings settings) async {
     await _storage.write(_settingsKey, jsonEncode(settings.toJson()));
+    await _cloudSync?.pushPreference(
+      BusinessClientPreferenceKeys.general,
+      settings.toJson(),
+    );
   }
 
   DateTime? readLastBackupAt() {

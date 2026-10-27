@@ -4,6 +4,7 @@ import 'package:billing_baba/features/collaboration/application/permission_servi
 import 'package:billing_baba/features/settings/application/settings_save_feedback.dart';
 import 'package:billing_baba/features/settings/application/settings_save_messages.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
+import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
 import 'package:billing_baba/features/settings/repositories/party_settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +12,8 @@ final partySettingsRepositoryProvider =
     FutureProvider<PartySettingsRepository>((ref) async {
       final storage = await ref.watch(storageServiceProvider.future);
       final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-      return PartySettingsRepository(storage, businessId);
+      final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
+      return PartySettingsRepository(storage, businessId, cloudSync: cloudSync);
     });
 
 final partySettingsProvider =

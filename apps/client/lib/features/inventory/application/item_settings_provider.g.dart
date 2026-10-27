@@ -49,7 +49,7 @@ final class ItemSettingsRepositoryProvider
 }
 
 String _$itemSettingsRepositoryHash() =>
-    r'7d8d62268741a448f1c987fb095bca34178f46d7';
+    r'5f7ee1cdd512b0423be2d8c7001d74ec5ac2f8d8';
 
 @ProviderFor(ItemSettingsNotifier)
 final itemSettingsProvider = ItemSettingsNotifierProvider._();

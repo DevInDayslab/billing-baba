@@ -5,6 +5,7 @@ import 'package:billing_baba/features/settings/application/settings_save_message
 import 'package:billing_baba/features/inventory/application/item_settings_guard.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/repositories/item_settings_repository.dart';
+import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -21,7 +22,8 @@ final itemQuantityDecimalPlacesProvider = Provider<int>((ref) {
 Future<ItemSettingsRepository> itemSettingsRepository(Ref ref) async {
   final storage = await ref.watch(storageServiceProvider.future);
   final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-  return ItemSettingsRepository(storage, businessId);
+  final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
+  return ItemSettingsRepository(storage, businessId, cloudSync: cloudSync);
 }
 
 @Riverpod(keepAlive: true)

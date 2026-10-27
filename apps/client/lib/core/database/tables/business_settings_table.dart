@@ -22,6 +22,10 @@ class BusinessSettingsLocal extends Table {
   TextColumn get defaultInvoiceTaxRate => text().nullable()();
   BoolColumn get enableTds => boolean().withDefault(const Constant(false))();
   BoolColumn get enableTcs => boolean().withDefault(const Constant(false))();
+
+  /// JSON object: per-module settings blobs for cross-device sync.
+  TextColumn get clientPreferences => text().nullable()();
+
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();

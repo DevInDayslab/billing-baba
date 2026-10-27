@@ -20,7 +20,15 @@ import 'package:billing_baba/features/sales/application/sale_fa_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_return_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_documents_list_provider.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/transaction_message_settings_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -232,8 +240,20 @@ Future<void> _refreshStockContext(
 /// KeepAlive document lists do not watch Drift, so they must be invalidated
 /// when another device's changes arrive. Unlike [refreshAfterSaleMutation],
 /// this does not refresh a specific party timeline or stock item.
+void invalidateSyncedSettingsProviders(Ref ref) {
+  ref.invalidate(generalSettingsProvider);
+  ref.invalidate(partySettingsProvider);
+  ref.invalidate(accountingSettingsProvider);
+  ref.invalidate(gstTaxSettingsProvider);
+  ref.invalidate(itemSettingsProvider);
+  ref.invalidate(saleInvoiceSettingsProvider);
+  ref.invalidate(printSettingsProvider);
+  ref.invalidate(transactionMessageSettingsProvider);
+}
+
 void refreshAfterRemotePull(Ref ref) {
   if (!ref.mounted) return;
+  invalidateSyncedSettingsProviders(ref);
   invalidateSaleLists(ref);
   invalidatePurchaseLists(ref);
   invalidatePaymentInLists(ref);

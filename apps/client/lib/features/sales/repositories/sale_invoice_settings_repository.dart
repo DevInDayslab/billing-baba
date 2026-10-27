@@ -4,12 +4,19 @@ import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/models/transaction_form_extras.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_keys.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_sync.dart';
 
 class SaleInvoiceSettingsRepository {
-  SaleInvoiceSettingsRepository(this._storage, this._businessId);
+  SaleInvoiceSettingsRepository(
+    this._storage,
+    this._businessId, {
+    BusinessClientPreferencesSync? cloudSync,
+  }) : _cloudSync = cloudSync;
 
   final StorageService _storage;
   final String _businessId;
+  final BusinessClientPreferencesSync? _cloudSync;
 
   String get _key => '${StorageKeys.saleInvoiceSettings}_$_businessId.json';
 
@@ -28,7 +35,12 @@ class SaleInvoiceSettingsRepository {
   }
 
   Future<void> save(SaleInvoiceSettings settings) async {
-    await _storage.write(_key, jsonEncode(_toJson(settings)));
+    final json = _toJson(settings);
+    await _storage.write(_key, jsonEncode(json));
+    await _cloudSync?.pushPreference(
+      BusinessClientPreferenceKeys.saleInvoice,
+      json,
+    );
   }
 
   Map<String, dynamic> _toJson(SaleInvoiceSettings settings) {

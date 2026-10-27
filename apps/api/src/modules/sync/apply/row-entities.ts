@@ -468,6 +468,7 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'defaultInvoiceTaxRate',
       'enableTds',
       'enableTcs',
+      'clientPreferences',
     ],
   }),
   withholding_tax_sections: defineEntity({

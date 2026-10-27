@@ -6,6 +6,7 @@ import 'package:billing_baba/features/settings/application/settings_save_feedbac
 import 'package:billing_baba/features/settings/application/settings_save_messages.dart';
 import 'package:billing_baba/features/settings/models/desktop_ui_scale.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
+import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
 import 'package:billing_baba/features/settings/repositories/general_settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +14,12 @@ final generalSettingsRepositoryProvider =
     FutureProvider<GeneralSettingsRepository>((ref) async {
       final storage = await ref.watch(storageServiceProvider.future);
       final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-      return GeneralSettingsRepository(storage, businessId);
+      final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
+      return GeneralSettingsRepository(
+        storage,
+        businessId,
+        cloudSync: cloudSync,
+      );
     });
 
 final generalSettingsProvider =

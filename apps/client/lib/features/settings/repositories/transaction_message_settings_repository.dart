@@ -2,13 +2,20 @@ import 'dart:convert';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_keys.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_sync.dart';
 import 'package:billing_baba/features/settings/models/transaction_message_settings.dart';
 
 class TransactionMessageSettingsRepository {
-  TransactionMessageSettingsRepository(this._storage, this._businessId);
+  TransactionMessageSettingsRepository(
+    this._storage,
+    this._businessId, {
+    BusinessClientPreferencesSync? cloudSync,
+  }) : _cloudSync = cloudSync;
 
   final StorageService _storage;
   final String _businessId;
+  final BusinessClientPreferencesSync? _cloudSync;
 
   String get _key =>
       '${StorageKeys.transactionMessageSettings}_$_businessId.json';
@@ -27,7 +34,12 @@ class TransactionMessageSettingsRepository {
   }
 
   Future<void> save(TransactionMessageSettings settings) async {
-    await _storage.write(_key, jsonEncode(_toJson(settings)));
+    final json = _toJson(settings);
+    await _storage.write(_key, jsonEncode(json));
+    await _cloudSync?.pushPreference(
+      BusinessClientPreferenceKeys.transactionMessages,
+      json,
+    );
   }
 
   Map<String, dynamic> _toJson(TransactionMessageSettings s) {
