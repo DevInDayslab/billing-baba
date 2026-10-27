@@ -49,7 +49,7 @@ final class PrintSettingsRepositoryProvider
 }
 
 String _$printSettingsRepositoryHash() =>
-    r'64c410d9acb5457b61fe34e646c3a8b6ce0c9b53';
+    r'091acb9537f4bd489c4e915dbd32a5c40ea8f274';
 
 @ProviderFor(PrintSettingsNotifier)
 final printSettingsProvider = PrintSettingsNotifierProvider._();

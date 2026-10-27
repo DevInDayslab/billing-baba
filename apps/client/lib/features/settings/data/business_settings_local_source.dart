@@ -40,6 +40,9 @@ class UpdateBusinessSettingsRequest {
     this.defaultInvoiceTaxRate,
     this.clearDefaultInvoiceTaxRate = false,
     this.clearInvoiceTerms = false,
+    this.enableTds,
+    this.enableTcs,
+    this.clientPreferences,
   });
 
   final String? valuationMethod;
@@ -51,6 +54,9 @@ class UpdateBusinessSettingsRequest {
   final String? defaultInvoiceTaxRate;
   final bool clearDefaultInvoiceTaxRate;
   final bool clearInvoiceTerms;
+  final bool? enableTds;
+  final bool? enableTcs;
+  final Map<String, dynamic>? clientPreferences;
 }
 
 /// Drift-backed local store for business settings. Does not enqueue SyncJobs.
@@ -93,6 +99,9 @@ class BusinessSettingsLocalSource {
     String creditLimitAction = 'warn',
     String? pricingTierLabels,
     String? defaultInvoiceTaxRate,
+    bool enableTds = false,
+    bool enableTcs = false,
+    String? clientPreferences,
     DateTime? deletedAt,
     bool isDeleted = false,
     String? deviceId,
@@ -110,6 +119,9 @@ class BusinessSettingsLocalSource {
             creditLimitAction: Value(creditLimitAction),
             pricingTierLabels: Value(pricingTierLabels),
             defaultInvoiceTaxRate: Value(defaultInvoiceTaxRate),
+            enableTds: Value(enableTds),
+            enableTcs: Value(enableTcs),
+            clientPreferences: Value(clientPreferences),
             syncVersion: Value(syncVersion),
             createdAt: createdAt.toUtc(),
             updatedAt: updatedAt.toUtc(),

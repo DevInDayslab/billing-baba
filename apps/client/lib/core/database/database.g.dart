@@ -19319,6 +19319,18 @@ class $BusinessSettingsLocalTable extends BusinessSettingsLocal
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _clientPreferencesMeta = const VerificationMeta(
+    'clientPreferences',
+  );
+  @override
+  late final GeneratedColumn<String> clientPreferences =
+      GeneratedColumn<String>(
+        'client_preferences',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _syncVersionMeta = const VerificationMeta(
     'syncVersion',
   );
@@ -19403,6 +19415,7 @@ class $BusinessSettingsLocalTable extends BusinessSettingsLocal
     defaultInvoiceTaxRate,
     enableTds,
     enableTcs,
+    clientPreferences,
     syncVersion,
     isDeleted,
     createdAt,
@@ -19510,6 +19523,15 @@ class $BusinessSettingsLocalTable extends BusinessSettingsLocal
         enableTcs.isAcceptableOrUnknown(data['enable_tcs']!, _enableTcsMeta),
       );
     }
+    if (data.containsKey('client_preferences')) {
+      context.handle(
+        _clientPreferencesMeta,
+        clientPreferences.isAcceptableOrUnknown(
+          data['client_preferences']!,
+          _clientPreferencesMeta,
+        ),
+      );
+    }
     if (data.containsKey('sync_version')) {
       context.handle(
         _syncVersionMeta,
@@ -19609,6 +19631,10 @@ class $BusinessSettingsLocalTable extends BusinessSettingsLocal
         DriftSqlType.bool,
         data['${effectivePrefix}enable_tcs'],
       )!,
+      clientPreferences: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}client_preferences'],
+      ),
       syncVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sync_version'],
@@ -19657,6 +19683,9 @@ class BusinessSettingsTableData extends DataClass
   final String? defaultInvoiceTaxRate;
   final bool enableTds;
   final bool enableTcs;
+
+  /// JSON object: per-module settings blobs for cross-device sync.
+  final String? clientPreferences;
   final int syncVersion;
   final bool isDeleted;
   final DateTime createdAt;
@@ -19675,6 +19704,7 @@ class BusinessSettingsTableData extends DataClass
     this.defaultInvoiceTaxRate,
     required this.enableTds,
     required this.enableTcs,
+    this.clientPreferences,
     required this.syncVersion,
     required this.isDeleted,
     required this.createdAt,
@@ -19704,6 +19734,9 @@ class BusinessSettingsTableData extends DataClass
     }
     map['enable_tds'] = Variable<bool>(enableTds);
     map['enable_tcs'] = Variable<bool>(enableTcs);
+    if (!nullToAbsent || clientPreferences != null) {
+      map['client_preferences'] = Variable<String>(clientPreferences);
+    }
     map['sync_version'] = Variable<int>(syncVersion);
     map['is_deleted'] = Variable<bool>(isDeleted);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -19736,6 +19769,9 @@ class BusinessSettingsTableData extends DataClass
           : Value(defaultInvoiceTaxRate),
       enableTds: Value(enableTds),
       enableTcs: Value(enableTcs),
+      clientPreferences: clientPreferences == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clientPreferences),
       syncVersion: Value(syncVersion),
       isDeleted: Value(isDeleted),
       createdAt: Value(createdAt),
@@ -19772,6 +19808,9 @@ class BusinessSettingsTableData extends DataClass
       ),
       enableTds: serializer.fromJson<bool>(json['enableTds']),
       enableTcs: serializer.fromJson<bool>(json['enableTcs']),
+      clientPreferences: serializer.fromJson<String?>(
+        json['clientPreferences'],
+      ),
       syncVersion: serializer.fromJson<int>(json['syncVersion']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -19799,6 +19838,7 @@ class BusinessSettingsTableData extends DataClass
       ),
       'enableTds': serializer.toJson<bool>(enableTds),
       'enableTcs': serializer.toJson<bool>(enableTcs),
+      'clientPreferences': serializer.toJson<String?>(clientPreferences),
       'syncVersion': serializer.toJson<int>(syncVersion),
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -19820,6 +19860,7 @@ class BusinessSettingsTableData extends DataClass
     Value<String?> defaultInvoiceTaxRate = const Value.absent(),
     bool? enableTds,
     bool? enableTcs,
+    Value<String?> clientPreferences = const Value.absent(),
     int? syncVersion,
     bool? isDeleted,
     DateTime? createdAt,
@@ -19843,6 +19884,9 @@ class BusinessSettingsTableData extends DataClass
         : this.defaultInvoiceTaxRate,
     enableTds: enableTds ?? this.enableTds,
     enableTcs: enableTcs ?? this.enableTcs,
+    clientPreferences: clientPreferences.present
+        ? clientPreferences.value
+        : this.clientPreferences,
     syncVersion: syncVersion ?? this.syncVersion,
     isDeleted: isDeleted ?? this.isDeleted,
     createdAt: createdAt ?? this.createdAt,
@@ -19881,6 +19925,9 @@ class BusinessSettingsTableData extends DataClass
           : this.defaultInvoiceTaxRate,
       enableTds: data.enableTds.present ? data.enableTds.value : this.enableTds,
       enableTcs: data.enableTcs.present ? data.enableTcs.value : this.enableTcs,
+      clientPreferences: data.clientPreferences.present
+          ? data.clientPreferences.value
+          : this.clientPreferences,
       syncVersion: data.syncVersion.present
           ? data.syncVersion.value
           : this.syncVersion,
@@ -19906,6 +19953,7 @@ class BusinessSettingsTableData extends DataClass
           ..write('defaultInvoiceTaxRate: $defaultInvoiceTaxRate, ')
           ..write('enableTds: $enableTds, ')
           ..write('enableTcs: $enableTcs, ')
+          ..write('clientPreferences: $clientPreferences, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
@@ -19929,6 +19977,7 @@ class BusinessSettingsTableData extends DataClass
     defaultInvoiceTaxRate,
     enableTds,
     enableTcs,
+    clientPreferences,
     syncVersion,
     isDeleted,
     createdAt,
@@ -19951,6 +20000,7 @@ class BusinessSettingsTableData extends DataClass
           other.defaultInvoiceTaxRate == this.defaultInvoiceTaxRate &&
           other.enableTds == this.enableTds &&
           other.enableTcs == this.enableTcs &&
+          other.clientPreferences == this.clientPreferences &&
           other.syncVersion == this.syncVersion &&
           other.isDeleted == this.isDeleted &&
           other.createdAt == this.createdAt &&
@@ -19972,6 +20022,7 @@ class BusinessSettingsLocalCompanion
   final Value<String?> defaultInvoiceTaxRate;
   final Value<bool> enableTds;
   final Value<bool> enableTcs;
+  final Value<String?> clientPreferences;
   final Value<int> syncVersion;
   final Value<bool> isDeleted;
   final Value<DateTime> createdAt;
@@ -19991,6 +20042,7 @@ class BusinessSettingsLocalCompanion
     this.defaultInvoiceTaxRate = const Value.absent(),
     this.enableTds = const Value.absent(),
     this.enableTcs = const Value.absent(),
+    this.clientPreferences = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -20011,6 +20063,7 @@ class BusinessSettingsLocalCompanion
     this.defaultInvoiceTaxRate = const Value.absent(),
     this.enableTds = const Value.absent(),
     this.enableTcs = const Value.absent(),
+    this.clientPreferences = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
     required DateTime createdAt,
@@ -20034,6 +20087,7 @@ class BusinessSettingsLocalCompanion
     Expression<String>? defaultInvoiceTaxRate,
     Expression<bool>? enableTds,
     Expression<bool>? enableTcs,
+    Expression<String>? clientPreferences,
     Expression<int>? syncVersion,
     Expression<bool>? isDeleted,
     Expression<DateTime>? createdAt,
@@ -20056,6 +20110,7 @@ class BusinessSettingsLocalCompanion
         'default_invoice_tax_rate': defaultInvoiceTaxRate,
       if (enableTds != null) 'enable_tds': enableTds,
       if (enableTcs != null) 'enable_tcs': enableTcs,
+      if (clientPreferences != null) 'client_preferences': clientPreferences,
       if (syncVersion != null) 'sync_version': syncVersion,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (createdAt != null) 'created_at': createdAt,
@@ -20078,6 +20133,7 @@ class BusinessSettingsLocalCompanion
     Value<String?>? defaultInvoiceTaxRate,
     Value<bool>? enableTds,
     Value<bool>? enableTcs,
+    Value<String?>? clientPreferences,
     Value<int>? syncVersion,
     Value<bool>? isDeleted,
     Value<DateTime>? createdAt,
@@ -20100,6 +20156,7 @@ class BusinessSettingsLocalCompanion
           defaultInvoiceTaxRate ?? this.defaultInvoiceTaxRate,
       enableTds: enableTds ?? this.enableTds,
       enableTcs: enableTcs ?? this.enableTcs,
+      clientPreferences: clientPreferences ?? this.clientPreferences,
       syncVersion: syncVersion ?? this.syncVersion,
       isDeleted: isDeleted ?? this.isDeleted,
       createdAt: createdAt ?? this.createdAt,
@@ -20150,6 +20207,9 @@ class BusinessSettingsLocalCompanion
     if (enableTcs.present) {
       map['enable_tcs'] = Variable<bool>(enableTcs.value);
     }
+    if (clientPreferences.present) {
+      map['client_preferences'] = Variable<String>(clientPreferences.value);
+    }
     if (syncVersion.present) {
       map['sync_version'] = Variable<int>(syncVersion.value);
     }
@@ -20188,6 +20248,7 @@ class BusinessSettingsLocalCompanion
           ..write('defaultInvoiceTaxRate: $defaultInvoiceTaxRate, ')
           ..write('enableTds: $enableTds, ')
           ..write('enableTcs: $enableTcs, ')
+          ..write('clientPreferences: $clientPreferences, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
@@ -50999,6 +51060,7 @@ typedef $$BusinessSettingsLocalTableCreateCompanionBuilder =
       Value<String?> defaultInvoiceTaxRate,
       Value<bool> enableTds,
       Value<bool> enableTcs,
+      Value<String?> clientPreferences,
       Value<int> syncVersion,
       Value<bool> isDeleted,
       required DateTime createdAt,
@@ -51020,6 +51082,7 @@ typedef $$BusinessSettingsLocalTableUpdateCompanionBuilder =
       Value<String?> defaultInvoiceTaxRate,
       Value<bool> enableTds,
       Value<bool> enableTcs,
+      Value<String?> clientPreferences,
       Value<int> syncVersion,
       Value<bool> isDeleted,
       Value<DateTime> createdAt,
@@ -51090,6 +51153,11 @@ class $$BusinessSettingsLocalTableFilterComposer
 
   ColumnFilters<bool> get enableTcs => $composableBuilder(
     column: $table.enableTcs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get clientPreferences => $composableBuilder(
+    column: $table.clientPreferences,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -51188,6 +51256,11 @@ class $$BusinessSettingsLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get clientPreferences => $composableBuilder(
+    column: $table.clientPreferences,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get syncVersion => $composableBuilder(
     column: $table.syncVersion,
     builder: (column) => ColumnOrderings(column),
@@ -51277,6 +51350,11 @@ class $$BusinessSettingsLocalTableAnnotationComposer
   GeneratedColumn<bool> get enableTcs =>
       $composableBuilder(column: $table.enableTcs, builder: (column) => column);
 
+  GeneratedColumn<String> get clientPreferences => $composableBuilder(
+    column: $table.clientPreferences,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get syncVersion => $composableBuilder(
     column: $table.syncVersion,
     builder: (column) => column,
@@ -51355,6 +51433,7 @@ class $$BusinessSettingsLocalTableTableManager
                 Value<String?> defaultInvoiceTaxRate = const Value.absent(),
                 Value<bool> enableTds = const Value.absent(),
                 Value<bool> enableTcs = const Value.absent(),
+                Value<String?> clientPreferences = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -51374,6 +51453,7 @@ class $$BusinessSettingsLocalTableTableManager
                 defaultInvoiceTaxRate: defaultInvoiceTaxRate,
                 enableTds: enableTds,
                 enableTcs: enableTcs,
+                clientPreferences: clientPreferences,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
                 createdAt: createdAt,
@@ -51395,6 +51475,7 @@ class $$BusinessSettingsLocalTableTableManager
                 Value<String?> defaultInvoiceTaxRate = const Value.absent(),
                 Value<bool> enableTds = const Value.absent(),
                 Value<bool> enableTcs = const Value.absent(),
+                Value<String?> clientPreferences = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 required DateTime createdAt,
@@ -51414,6 +51495,7 @@ class $$BusinessSettingsLocalTableTableManager
                 defaultInvoiceTaxRate: defaultInvoiceTaxRate,
                 enableTds: enableTds,
                 enableTcs: enableTcs,
+                clientPreferences: clientPreferences,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
                 createdAt: createdAt,

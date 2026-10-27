@@ -1,12 +1,19 @@
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_keys.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_sync.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
 
 class PrintSettingsRepository {
-  PrintSettingsRepository(this._storageService, this._businessId);
+  PrintSettingsRepository(
+    this._storageService,
+    this._businessId, {
+    BusinessClientPreferencesSync? cloudSync,
+  }) : _cloudSync = cloudSync;
 
   final StorageService _storageService;
   final String _businessId;
+  final BusinessClientPreferencesSync? _cloudSync;
 
   String _scopedKey(String suffix) =>
       '${StorageKeys.printSettings}_$_businessId.$suffix';
@@ -142,6 +149,67 @@ class PrintSettingsRepository {
         settings.termsAndConditions,
       ),
     ]);
+    await _cloudSync?.pushPreference(
+      BusinessClientPreferenceKeys.print,
+      toCloudJson(settings),
+    );
+  }
+
+  Map<String, dynamic> toCloudJson(PrintSettings settings) {
+    return {
+      'printerType': settings.printerType.storageKey,
+      'thermalPageSize': settings.thermalPageSize.storageKey,
+      'useTextStylingBold': settings.useTextStylingBold,
+      'autoCutPaperAfterPrinting': settings.autoCutPaperAfterPrinting,
+      'extraLinesAtEnd': settings.extraLinesAtEnd,
+      'numberOfCopies': settings.numberOfCopies,
+      'orientation': settings.orientation.storageKey,
+      'invoiceTextSize': settings.invoiceTextSize.storageKey,
+      'companyTextSize': settings.companyTextSize.storageKey,
+      'printCompanyName': settings.printCompanyName,
+      'printCompanyLogo': settings.printCompanyLogo,
+      'printAddress': settings.printAddress,
+      'printPhone': settings.printPhone,
+      'printGstin': settings.printGstin,
+      'printBankDetails': settings.printBankDetails,
+      'printTermsAndConditions': settings.printTermsAndConditions,
+      'termsAndConditions': settings.termsAndConditions,
+    };
+  }
+
+  Future<void> applyFromCloudJson(Map<String, dynamic> json) {
+    final settings = PrintSettings(
+      printerType: PrinterTypeX.fromStorageKey(json['printerType'] as String?),
+      thermalPageSize: ThermalPageSizeX.fromStorageKey(
+        json['thermalPageSize'] as String?,
+      ),
+      useTextStylingBold: json['useTextStylingBold'] as bool? ?? true,
+      autoCutPaperAfterPrinting:
+          json['autoCutPaperAfterPrinting'] as bool? ?? false,
+      extraLinesAtEnd: (json['extraLinesAtEnd'] as num?)?.toInt() ?? 0,
+      numberOfCopies: (json['numberOfCopies'] as num?)?.toInt() ?? 1,
+      orientation: RegularOrientationX.fromStorageKey(
+        json['orientation'] as String?,
+      ),
+      invoiceTextSize: PrintTextSizeX.fromStorageKey(
+        json['invoiceTextSize'] as String?,
+      ),
+      companyTextSize: PrintTextSizeX.fromStorageKey(
+        json['companyTextSize'] as String?,
+      ),
+      printCompanyName: json['printCompanyName'] as bool? ?? true,
+      printCompanyLogo: json['printCompanyLogo'] as bool? ?? true,
+      printAddress: json['printAddress'] as bool? ?? true,
+      printPhone: json['printPhone'] as bool? ?? true,
+      printGstin: json['printGstin'] as bool? ?? true,
+      printBankDetails: json['printBankDetails'] as bool? ?? true,
+      printTermsAndConditions:
+          json['printTermsAndConditions'] as bool? ?? true,
+      termsAndConditions:
+          json['termsAndConditions'] as String? ??
+          const PrintSettings.defaults().termsAndConditions,
+    );
+    return save(settings);
   }
 
   bool _readBool(String key, bool defaultValue) {
