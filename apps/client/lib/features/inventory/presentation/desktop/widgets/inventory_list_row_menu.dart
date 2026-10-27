@@ -2,7 +2,8 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
 import 'package:flutter/material.dart';
 
-/// Three-dot row menu anchored to the trigger icon (filter-dropdown style).
+/// Instant ⋮ row menu ([MenuAnchor] + root overlay). Avoids [PopupMenuButton]
+/// route delay and must not share the row's select-on-tap gesture.
 class InventoryListRowMenu extends StatelessWidget {
   const InventoryListRowMenu({
     this.items,
@@ -15,10 +16,20 @@ class InventoryListRowMenu extends StatelessWidget {
 
   static const _defaultItems = ['Edit', 'Delete'];
 
+  static String _menuLabel(String value) {
+    if (value == 'Edit') return 'View/Edit';
+    return value;
+  }
+
   @override
   Widget build(BuildContext context) {
     final labels = items ?? _defaultItems;
     return SalesActionMenuButton(
+      useRootOverlay: true,
+      menuMinWidth: inventoryListRowPopupMenuMinWidth,
+      menuAlignmentOffset: inventoryListRowMenuAnchorOffset,
+      menuItemMinHeight: 36,
+      tooltip: null,
       iconButtonConstraints: const BoxConstraints(
         minWidth: inventoryListRowMenuWidth,
         minHeight: inventoryListRowMenuWidth,
@@ -28,7 +39,8 @@ class InventoryListRowMenu extends StatelessWidget {
       items: [
         for (final label in labels)
           SalesActionMenuItem(
-            label: label,
+            label: _menuLabel(label),
+            isDestructive: label == 'Delete',
             onSelected: () async {
               if (onSelected != null) {
                 onSelected!(label);

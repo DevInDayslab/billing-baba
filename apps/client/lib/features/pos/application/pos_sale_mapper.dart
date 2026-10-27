@@ -65,8 +65,9 @@ SaleLineItem _mapCartItemToSaleLine(
   CartItem cartItem, {
   required double billDiscountShare,
 }) {
-  final gross = cartItem.grossTotal;
-  final totalDiscount = cartItem.discountAmount + billDiscountShare;
+  final gross = cartItem.lineDiscountBaseGross;
+  final lineDiscount = cartItem.lineDiscountSavings;
+  final totalDiscount = lineDiscount + billDiscountShare;
   final discountPercent = gross > 0 ? totalDiscount / gross * 100 : 0.0;
 
   return SaleLineItem(
@@ -75,7 +76,7 @@ SaleLineItem _mapCartItemToSaleLine(
     itemName: cartItem.item.name,
     qty: cartItem.quantity.toDouble(),
     unit: cartItem.item.unit,
-    pricePerUnit: cartItem.unitPrice,
+    pricePerUnit: cartItem.lineDiscountBaseUnitPrice,
     discountPercent: discountPercent,
     mrp: cartItem.item.mrp ?? 0,
   );

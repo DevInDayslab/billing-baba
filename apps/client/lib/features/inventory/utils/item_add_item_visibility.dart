@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/utils/item_vyapar_label_codec.da
 /// Add Item tab identifiers (stable across desktop/mobile).
 enum AddItemTabId {
   pricing,
+  tierPricing,
   stock,
   productDescription,
   onlineStore,
@@ -18,6 +19,7 @@ enum AddItemTabId {
 extension AddItemTabIdX on AddItemTabId {
   String get label => switch (this) {
     AddItemTabId.pricing => 'Pricing',
+    AddItemTabId.tierPricing => 'Tier Pricing',
     AddItemTabId.stock => 'Stock',
     AddItemTabId.productDescription => 'Product Description',
     AddItemTabId.onlineStore => 'Online Store',
@@ -71,6 +73,7 @@ class ItemAddItemVisibility {
 
     final productTabs = <AddItemTabId>[
       AddItemTabId.pricing,
+      if (settings.wholesalePrice) AddItemTabId.tierPricing,
       if (settings.stockMaintenance) AddItemTabId.stock,
       AddItemTabId.productDescription,
       AddItemTabId.onlineStore,

@@ -48,6 +48,8 @@ import 'package:billing_baba/features/sales/application/job_work_orders_provider
 import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_fa_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_table_column_visibility_provider.dart';
+import 'package:billing_baba/shared/application/transaction_table_column_widths_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_return_provider.dart';
@@ -192,6 +194,8 @@ void invalidateAllBusinessScopedProvidersOn(
     ..invalidate(partyReminderScheduleRepositoryProvider)
     ..invalidate(dashboardWidgetPreferencesProvider)
     ..invalidate(saleLineItemColumnVisibilityStateProvider)
+    ..invalidate(saleInvoiceTableColumnVisibilityProvider)
+    ..invalidate(transactionTableColumnWidthsProvider)
     ..invalidate(itemTierPricesProvider)
     ..invalidate(itemSuppliersProvider)
     ..invalidate(itemBomProvider)

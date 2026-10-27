@@ -16,7 +16,7 @@ const inventoryItemListRowHeight = 44.0;
 
 /// Shared row shell for left-panel lists and right-side detail tables.
 ///
-/// Background colors are owned here via [MouseRegion] + [AnimatedContainer].
+/// Background colors are owned here via [MouseRegion] on the row shell.
 /// [GestureDetector] handles tap/double-tap; press state drives row highlight.
 class InventoryListTableRow extends StatefulWidget {
   const InventoryListTableRow({
@@ -24,6 +24,7 @@ class InventoryListTableRow extends StatefulWidget {
     required this.child,
     this.isSelected = false,
     this.isFocused = false,
+    this.suppressFocusHighlight = false,
     this.onTap,
     this.onDoubleTap,
     this.onDoubleTapDown,
@@ -34,6 +35,10 @@ class InventoryListTableRow extends StatefulWidget {
   final Widget child;
   final bool isSelected;
   final bool isFocused;
+
+  /// Hides keyboard-focus background while the pointer is over the list so only
+  /// the hovered row highlights.
+  final bool suppressFocusHighlight;
   final VoidCallback? onTap;
   final VoidCallback? onDoubleTap;
   final GestureTapDownCallback? onDoubleTapDown;
@@ -63,8 +68,20 @@ class _InventoryListTableRowState extends State<InventoryListTableRow> {
     }
     if (_isPressed) return listPanelRowPressedColor;
     if (_isHovered) return listPanelRowHoverColor;
-    if (widget.isFocused) return listPanelRowFocusColor;
+    if (widget.isFocused && !widget.suppressFocusHighlight) {
+      return listPanelRowFocusColor;
+    }
     return widget.index.isOdd ? listPanelZebraRowColor : AppColors.surface;
+  }
+
+  void _setHovered(bool hovered) {
+    if (_isHovered == hovered) return;
+    setState(() => _isHovered = hovered);
+  }
+
+  void _setPressed(bool pressed) {
+    if (_isPressed == pressed) return;
+    setState(() => _isPressed = pressed);
   }
 
   bool get _hasTapHandlers =>
@@ -82,9 +99,9 @@ class _InventoryListTableRowState extends State<InventoryListTableRow> {
       onTap: widget.onTap,
       onDoubleTap: widget.onDoubleTap,
       onDoubleTapDown: widget.onDoubleTapDown,
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) => setState(() => _isPressed = false),
-      onTapCancel: () => setState(() => _isPressed = false),
+      onTapDown: (_) => _setPressed(true),
+      onTapUp: (_) => _setPressed(false),
+      onTapCancel: () => _setPressed(false),
       child: child,
     );
   }
@@ -92,13 +109,12 @@ class _InventoryListTableRowState extends State<InventoryListTableRow> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() {
-        _isHovered = false;
-        _isPressed = false;
-      }),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) {
+        _setHovered(false);
+        _setPressed(false);
+      },
+      child: Container(
         height: inventoryItemListRowHeight,
         decoration: BoxDecoration(
           color: _backgroundColor,

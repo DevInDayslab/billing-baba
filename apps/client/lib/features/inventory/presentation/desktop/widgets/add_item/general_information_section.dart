@@ -181,7 +181,7 @@ class GeneralInformationSection extends StatelessWidget {
                   style: saleFieldTextStyle,
                   decoration: buildFormControlDecoration(
                     labelText: codeLabel,
-                    suffix: Row(
+                    suffixIcon: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (itemType == ItemType.product &&
@@ -214,6 +214,12 @@ class GeneralInformationSection extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ).copyWith(
+                    // Wider than default icon slot; keep vertical centering.
+                    suffixIconConstraints: const BoxConstraints(
+                      minHeight: saleFieldHeight - 2,
+                      maxHeight: saleFieldHeight - 2,
                     ),
                   ),
                   onChanged: onItemCodeChanged,

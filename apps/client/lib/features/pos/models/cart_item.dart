@@ -21,11 +21,54 @@ class CartItem {
 
   double get unitPrice => unitPriceOverride ?? item.price;
 
+  /// Catalog selling price before line-level discount (used for MRP/SP display).
+  double get catalogUnitPrice => item.price;
+
+  /// Baseline rate for applying or displaying line discounts.
+  double get lineDiscountBaseUnitPrice {
+    if (discountPercent > 0) return unitPrice;
+    final catalog = catalogUnitPrice;
+    if (catalog > 0 && unitPrice < catalog - 0.0001) return catalog;
+    return unitPrice;
+  }
+
+  /// Rate charged after line discount (percent and/or reduced rate).
+  double get effectiveUnitPrice => discountPercent > 0
+      ? unitPrice * (1 - discountPercent / 100)
+      : unitPrice;
+
   double get grossTotal => unitPrice * quantity;
+
+  double get lineDiscountBaseGross => lineDiscountBaseUnitPrice * quantity;
 
   double get discountAmount => grossTotal * discountPercent / 100;
 
-  double get lineTotal => grossTotal - discountAmount;
+  /// Savings from line discount vs [lineDiscountBaseUnitPrice].
+  double get lineDiscountSavings {
+    if (discountPercent > 0) return discountAmount;
+    final savingsPerUnit = lineDiscountBaseUnitPrice - unitPrice;
+    if (savingsPerUnit <= 0.0001) return 0;
+    return savingsPerUnit * quantity;
+  }
+
+  bool get hasLineDiscount => lineDiscountSavings > 0.0001;
+
+  double get effectiveLineDiscountPercent {
+    if (discountPercent > 0) return discountPercent.clamp(0, 100).toDouble();
+    final base = lineDiscountBaseUnitPrice;
+    if (base <= 0) return 0;
+    final effective = effectiveUnitPrice;
+    if (effective >= base - 0.0001) return 0;
+    return ((base - effective) / base * 100).clamp(0, 100).toDouble();
+  }
+
+  double unitPriceForLineDiscountPercent(double percent) {
+    final base = lineDiscountBaseUnitPrice;
+    final clamped = percent.clamp(0, 100).toDouble();
+    return base * (1 - clamped / 100);
+  }
+
+  double get lineTotal => effectiveUnitPrice * quantity;
 
   CartItem copyWith({
     PosItem? item,

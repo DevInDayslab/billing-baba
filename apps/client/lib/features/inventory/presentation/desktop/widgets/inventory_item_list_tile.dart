@@ -11,9 +11,6 @@ import 'package:flutter/material.dart';
 
 const inventoryItemListRowHeight = 48.0;
 
-/// Gap between ellipsized item name and quantity value.
-const inventoryListQtyNameGap = 6.0;
-
 /// Left sidebar list row used by Products and Services.
 class InventoryItemListTile extends StatefulWidget {
   const InventoryItemListTile({
@@ -28,6 +25,7 @@ class InventoryItemListTile extends StatefulWidget {
     this.item,
     this.trailingColor,
     this.leadingIcon = Icons.inventory_2_outlined,
+    this.suppressFocusHighlight = false,
     super.key,
   });
 
@@ -36,6 +34,7 @@ class InventoryItemListTile extends StatefulWidget {
   final Color? trailingColor;
   final bool isSelected;
   final bool isFocused;
+  final bool suppressFocusHighlight;
   final String searchQuery;
   final VoidCallback onTap;
   final VoidCallback? onDoubleTap;
@@ -68,8 +67,20 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
     }
     if (_isPressed) return listPanelRowPressedColor;
     if (_isHovered) return listPanelRowHoverColor;
-    if (widget.isFocused) return listPanelRowFocusColor;
+    if (widget.isFocused && !widget.suppressFocusHighlight) {
+      return listPanelRowFocusColor;
+    }
     return Colors.transparent;
+  }
+
+  void _setHovered(bool hovered) {
+    if (_isHovered == hovered) return;
+    setState(() => _isHovered = hovered);
+  }
+
+  void _setPressed(bool pressed) {
+    if (_isPressed == pressed) return;
+    setState(() => _isPressed = pressed);
   }
 
   double _resolveThumbSize(double rowContentWidth) {
@@ -110,13 +121,12 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() {
-        _isHovered = false;
-        _isPressed = false;
-      }),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+      onEnter: (_) => _setHovered(true),
+      onExit: (_) {
+        _setHovered(false);
+        _setPressed(false);
+      },
+      child: Container(
         height: inventoryItemListRowHeight,
         decoration: BoxDecoration(
           color: _backgroundColor,
@@ -124,75 +134,91 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
         ),
         child: Material(
           color: Colors.transparent,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onTap,
-            onDoubleTap: widget.onDoubleTap,
-            onTapDown: (_) => setState(() => _isPressed = true),
-            onTapUp: (_) => setState(() => _isPressed = false),
-            onTapCancel: () => setState(() => _isPressed = false),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final rowWidth = constraints.maxWidth;
-                  final contentWidth = math.max(
-                    0,
-                    rowWidth - inventoryListRowMenuWidth,
-                  ).toDouble();
-                  final thumbSize = _resolveThumbSize(contentWidth);
-                  final double thumbGap =
-                      thumbSize > 0 ? AppSpacing.xs.toDouble() : 0.0;
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final rowWidth = constraints.maxWidth;
+                final nameColumnWidth = math.max(
+                  0,
+                  rowWidth -
+                      inventoryListQtyHeaderWidth -
+                      AppSpacing.xs -
+                      inventoryListRowMenuTrailingWidth,
+                ).toDouble();
+                final thumbSize = _resolveThumbSize(nameColumnWidth);
+                final thumbGap =
+                    thumbSize > 0 ? AppSpacing.xs.toDouble() : 0.0;
 
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            if (thumbSize > 0) ...[
-                              _buildLeading(thumbSize),
-                              SizedBox(width: thumbGap),
-                            ],
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: InventoryHighlightedText(
-                                      text: widget.title,
-                                      query: widget.searchQuery,
-                                      style: _nameStyle,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: inventoryListQtyNameGap,
-                                    ),
-                                    child: Text(
-                                      widget.trailingValue,
-                                      maxLines: 1,
-                                      textAlign: TextAlign.right,
-                                      style: _qtyStyle,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                Widget rowTapTarget(Widget child) {
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onTap,
+                    onDoubleTap: widget.onDoubleTap,
+                    onTapDown: (_) => _setPressed(true),
+                    onTapUp: (_) => _setPressed(false),
+                    onTapCancel: () => _setPressed(false),
+                    child: child,
+                  );
+                }
+
+                return InventoryListRowLayout(
+                  flexValues: const [
+                    inventoryListPrimaryColumnFlex,
+                    inventoryListTrailingColumnFlex,
+                  ],
+                  fixedWidths: const [
+                    null,
+                    inventoryListQtyHeaderWidth,
+                  ],
+                  alignEnds: const [false, true],
+                  showColumnSeparators: false,
+                  children: [
+                    rowTapTarget(
+                      Row(
+                        children: [
+                          if (thumbSize > 0) ...[
+                            _buildLeading(thumbSize),
+                            SizedBox(width: thumbGap),
                           ],
-                        ),
+                          Expanded(
+                            child: InventoryHighlightedText(
+                              text: widget.title,
+                              query: widget.searchQuery,
+                              style: _nameStyle,
+                            ),
+                          ),
+                        ],
                       ),
-                      SizedBox(
-                        width: inventoryListRowMenuWidth,
+                    ),
+                    rowTapTarget(
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          right: inventoryListQtySortIconWidth,
+                        ),
                         child: Align(
                           alignment: Alignment.centerRight,
-                          child: InventoryListRowMenu(
-                            onSelected: widget.onMenuSelected,
+                          child: Text(
+                            widget.trailingValue,
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: _qtyStyle,
                           ),
                         ),
                       ),
-                    ],
-                  );
-                },
-              ),
+                    ),
+                  ],
+                  trailing: SizedBox(
+                    width: inventoryListRowMenuTrailingWidth,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: InventoryListRowMenu(
+                        onSelected: widget.onMenuSelected,
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ),

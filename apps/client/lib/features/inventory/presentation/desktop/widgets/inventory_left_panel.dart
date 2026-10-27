@@ -104,6 +104,7 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
 class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
   bool _bulkCalloutVisible = false;
   var _bulkCalloutLoaded = false;
+  var _pointerOverItemList = false;
 
   @override
   void initState() {
@@ -217,37 +218,51 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
           ],
         ),
         Expanded(
-          child: InventoryAsyncList<InventoryItem>(
-            asyncValue: widget.itemsAsync,
-            items: widget.items,
-            showCachedWhileLoading: true,
-            estimatedItemExtent: inventoryItemListRowHeight,
-            onRefresh: widget.onRefresh,
-            onLoadMore: widget.onLoadMore,
-            hasMore: widget.hasMore,
-            isLoadingMore: widget.isLoadingMore,
-            emptyMessage: widget.emptyMessage,
-            onPrefetchItems: (window) {
-              ref.read(inventoryListImageWarmupProvider).warmItems(window);
+          child: MouseRegion(
+            onEnter: (_) {
+              if (!_pointerOverItemList) {
+                setState(() => _pointerOverItemList = true);
+              }
             },
-            itemBuilder: (context, item, index) {
-              return InventoryItemListTile(
-                key: ValueKey(item.id),
-                item: item,
-                title: item.name,
-                trailingValue: widget.trailingValueBuilder(item),
-                trailingColor: widget.trailingColorBuilder(item),
-                isSelected: item.id == widget.selectedId,
-                isFocused: index == widget.focusedIndex,
-                searchQuery: widget.searchQuery,
-                leadingIcon: widget.leadingIcon,
-                onTap: () => widget.onItemSelected(item.id),
-                onDoubleTap: widget.onItemDoubleTap == null
-                    ? null
-                    : () => widget.onItemDoubleTap!(item),
-                onMenuSelected: (value) => widget.onMenuSelected(value, item),
-              );
+            onExit: (_) {
+              if (_pointerOverItemList) {
+                setState(() => _pointerOverItemList = false);
+              }
             },
+            child: InventoryAsyncList<InventoryItem>(
+              asyncValue: widget.itemsAsync,
+              items: widget.items,
+              showCachedWhileLoading: true,
+              estimatedItemExtent: inventoryItemListRowHeight,
+              onRefresh: widget.onRefresh,
+              onLoadMore: widget.onLoadMore,
+              hasMore: widget.hasMore,
+              isLoadingMore: widget.isLoadingMore,
+              emptyMessage: widget.emptyMessage,
+              onPrefetchItems: (window) {
+                ref.read(inventoryListImageWarmupProvider).warmItems(window);
+              },
+              itemBuilder: (context, item, index) {
+                return InventoryItemListTile(
+                  key: ValueKey(item.id),
+                  item: item,
+                  title: item.name,
+                  trailingValue: widget.trailingValueBuilder(item),
+                  trailingColor: widget.trailingColorBuilder(item),
+                  isSelected: item.id == widget.selectedId,
+                  isFocused: index == widget.focusedIndex,
+                  suppressFocusHighlight: _pointerOverItemList,
+                  searchQuery: widget.searchQuery,
+                  leadingIcon: widget.leadingIcon,
+                  onTap: () => widget.onItemSelected(item.id),
+                  onDoubleTap: widget.onItemDoubleTap == null
+                      ? null
+                      : () => widget.onItemDoubleTap!(item),
+                  onMenuSelected: (value) =>
+                      widget.onMenuSelected(value, item),
+                );
+              },
+            ),
           ),
         ),
       ],

@@ -60,10 +60,12 @@ import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_product_description_section.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_stock_section.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_tab_bar.dart';
+import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_tier_pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/item_custom_fields_section.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/item_image_pick_crop.dart';
 import 'package:billing_baba/features/inventory/utils/item_add_item_visibility.dart';
 import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate_preference.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
@@ -536,6 +538,19 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       final customValues = ItemCustomFieldsCodec.decode(detailDto.customFields);
       notifier.setCustomFieldValues(customValues);
       _syncCustomFieldControllers(customValues);
+
+      final purchaseTaxMode = ItemPricingTaxCodec.purchasePriceTaxModeFrom(
+        detailDto.customFields,
+      );
+      if (purchaseTaxMode != null) {
+        notifier.setPurchasePriceTaxMode(purchaseTaxMode);
+      }
+      final saleTaxMode = ItemPricingTaxCodec.salePriceTaxModeFrom(
+        detailDto.customFields,
+      );
+      if (saleTaxMode != null) {
+        notifier.setSalePriceTaxMode(saleTaxMode);
+      }
 
       // Prefer detail opening summary; do not fall back to current quantity —
       // that value is stock on hand, not opening, and re-saving it fails once
@@ -1726,9 +1741,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required bool isService,
     required ItemSettings itemSettings,
   }) {
-    if (itemSettings.wholesalePrice) {
-      notifier.ensureAllTierRows();
-    }
     final visibility = itemSettings.addItemVisibility;
     return MobileAddItemPricingSection(
       isService: isService,
@@ -1785,7 +1797,15 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       showWholesaleSection: form.showWholesaleSection,
       onAddWholesale: notifier.enableWholesaleSection,
       showWholesalePrice: itemSettings.wholesalePrice,
-      showTierPricing: itemSettings.wholesalePrice,
+    );
+  }
+
+  Widget _buildMobileTierPricingSection({
+    required AddItemFormState form,
+    required AddItemForm notifier,
+  }) {
+    notifier.ensureAllTierRows();
+    return MobileTierPricingSection(
       tierPrices: form.tierPrices,
       apiTierLabels: ref.watch(pricingTierLabelsProvider),
       priceControllerFor: _tierPriceController,
@@ -1806,6 +1826,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier: notifier,
         isService: form.itemType == ItemType.service,
         itemSettings: itemSettings,
+      ),
+      AddItemTabId.tierPricing => _buildMobileTierPricingSection(
+        form: form,
+        notifier: notifier,
       ),
       AddItemTabId.onlineStore => _buildMobileOnlineStoreSection(
         form,
@@ -2002,6 +2026,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         isService: form.itemType == ItemType.service,
         itemSettings: itemSettings,
       ),
+      AddItemTabId.tierPricing => _buildTierPricingTab(
+        form,
+        notifier,
+        itemSettings: itemSettings,
+      ),
       AddItemTabId.stock => _buildStockTab(
         form,
         notifier,
@@ -2033,97 +2062,99 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required ItemSettings itemSettings,
   }) {
     final visibility = itemSettings.addItemVisibility;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PricingSection(
-          isService: isService,
-          showMrp: visibility.showMrp,
-          showMrpSaleDiscount: visibility.showMrpSaleDiscount,
-          mrpLabel: visibility.mrpLabel,
-          showSalePriceDiscount: visibility.showSalePriceDiscount,
-          showTaxRate: visibility.showTaxRate,
-          showAdditionalCess: visibility.showAdditionalCess,
-          additionalCessController: _additionalCessController,
-          onAdditionalCessChanged: notifier.updateAdditionalCess,
-          wholesalePriceEnabled: itemSettings.wholesalePrice,
-          showWholesaleSection: form.showWholesaleSection,
-          onAddWholesale: notifier.enableWholesaleSection,
-          showPriceAmountInWords: itemSettings.showPriceAmountInWords,
-          mrpAmount: form.mrp,
-          salePriceAmount: form.salePrice,
-          wholesalePriceAmount: form.wholesalePrice,
-          purchasePriceAmount: form.atPrice,
-          mrpController: _mrpController,
-          onMrpChanged: (value) {
-            notifier.updateMrp(value);
-            _syncSalePriceController();
-            _syncMrpSaleDiscountController();
-          },
-          mrpSaleDiscountController: _mrpSaleDiscountController,
-          onMrpSaleDiscountChanged: (value) {
-            notifier.updateMrpSaleDiscount(value);
-            _syncSalePriceController();
-          },
-          mrpSaleDiscountKind: form.mrpSaleDiscountKind,
-          onMrpSaleDiscountKindChanged: (kind) {
-            notifier.setMrpSaleDiscountKind(kind);
-            _syncSalePriceController();
-          },
-          salePriceController: _salePriceController,
-          salePriceTaxMode: form.salePriceTaxMode,
-          onSalePriceChanged: (value) {
-            notifier.updateSalePrice(value);
-            _syncMrpSaleDiscountController();
-          },
-          onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
-          salePriceDiscountController: _salePriceDiscountController,
-          onSalePriceDiscountChanged: notifier.updateSalePriceDiscount,
-          salePriceDiscountKind: form.salePriceDiscountKind,
-          onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,
-          wholesalePriceController: _wholesalePriceController,
-          wholesalePriceTaxMode: form.wholesalePriceTaxMode,
-          onWholesalePriceChanged: notifier.updateWholesalePrice,
-          onWholesalePriceTaxModeChanged: notifier.setWholesalePriceTaxMode,
-          minWholesaleQtyController: _minWholesaleQtyController,
-          onMinWholesaleQtyChanged: notifier.updateMinWholesaleQty,
-          minWholesaleQtyUnitOptions: minWholesaleQtyUnitOptions(
-            allUnits: ref.watch(unitsProvider),
-            baseUnitId: form.baseUnitId,
-            secondaryUnitId: form.secondaryUnitId,
-          ),
-          minWholesaleQtyUnitId: form.minWholesaleQtyUnitId,
-          onMinWholesaleQtyUnitChanged: notifier.updateMinWholesaleQtyUnitId,
-          baseUnitId: form.baseUnitId,
-          purchasePriceController: _atPriceController,
-          purchasePriceTaxMode: form.purchasePriceTaxMode,
-          onPurchasePriceChanged: notifier.updateAtPrice,
-          onPurchasePriceTaxModeChanged: notifier.setPurchasePriceTaxMode,
-          taxRate: form.taxRate,
-          onTaxRateChanged: notifier.setTaxRate,
-          decimalInputFormatter: ItemQuantityInput.formatter(
-            itemSettings.quantityDecimalPlaces,
-          ),
-        ),
-        if (itemSettings.wholesalePrice) ...[
-          const SizedBox(height: FormSpacing.section),
-          TierPricingSection(
-            tierPrices: form.tierPrices,
-            apiTierLabels: ref.watch(pricingTierLabelsProvider),
-            onCustomizeTierNames: () async {
-              await showEditPricingTierLabelsDialog(context);
-              if (mounted) setState(() {});
-            },
-            priceControllerFor: _tierPriceController,
-            onUpdateTierPrice: notifier.updateTierPriceRow,
-            onRemoveTierPrice: (id) {
-              _tierPriceControllers.remove(id)?.dispose();
-              notifier.removeTierPriceRow(id);
-            },
-            onAddTierPrice: notifier.addTierPriceRow,
-          ),
-        ],
-      ],
+    return PricingSection(
+      isService: isService,
+      showMrp: visibility.showMrp,
+      showMrpSaleDiscount: visibility.showMrpSaleDiscount,
+      mrpLabel: visibility.mrpLabel,
+      showSalePriceDiscount: visibility.showSalePriceDiscount,
+      showTaxRate: visibility.showTaxRate,
+      showAdditionalCess: visibility.showAdditionalCess,
+      additionalCessController: _additionalCessController,
+      onAdditionalCessChanged: notifier.updateAdditionalCess,
+      wholesalePriceEnabled: itemSettings.wholesalePrice,
+      showWholesaleSection: form.showWholesaleSection,
+      onAddWholesale: notifier.enableWholesaleSection,
+      showPriceAmountInWords: itemSettings.showPriceAmountInWords,
+      mrpAmount: form.mrp,
+      salePriceAmount: form.salePrice,
+      wholesalePriceAmount: form.wholesalePrice,
+      purchasePriceAmount: form.atPrice,
+      mrpController: _mrpController,
+      onMrpChanged: (value) {
+        notifier.updateMrp(value);
+        _syncSalePriceController();
+        _syncMrpSaleDiscountController();
+      },
+      mrpSaleDiscountController: _mrpSaleDiscountController,
+      onMrpSaleDiscountChanged: (value) {
+        notifier.updateMrpSaleDiscount(value);
+        _syncSalePriceController();
+      },
+      mrpSaleDiscountKind: form.mrpSaleDiscountKind,
+      onMrpSaleDiscountKindChanged: (kind) {
+        notifier.setMrpSaleDiscountKind(kind);
+        _syncSalePriceController();
+      },
+      salePriceController: _salePriceController,
+      salePriceTaxMode: form.salePriceTaxMode,
+      onSalePriceChanged: (value) {
+        notifier.updateSalePrice(value);
+        _syncMrpSaleDiscountController();
+      },
+      onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
+      salePriceDiscountController: _salePriceDiscountController,
+      onSalePriceDiscountChanged: notifier.updateSalePriceDiscount,
+      salePriceDiscountKind: form.salePriceDiscountKind,
+      onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,
+      wholesalePriceController: _wholesalePriceController,
+      wholesalePriceTaxMode: form.wholesalePriceTaxMode,
+      onWholesalePriceChanged: notifier.updateWholesalePrice,
+      onWholesalePriceTaxModeChanged: notifier.setWholesalePriceTaxMode,
+      minWholesaleQtyController: _minWholesaleQtyController,
+      onMinWholesaleQtyChanged: notifier.updateMinWholesaleQty,
+      minWholesaleQtyUnitOptions: minWholesaleQtyUnitOptions(
+        allUnits: ref.watch(unitsProvider),
+        baseUnitId: form.baseUnitId,
+        secondaryUnitId: form.secondaryUnitId,
+      ),
+      minWholesaleQtyUnitId: form.minWholesaleQtyUnitId,
+      onMinWholesaleQtyUnitChanged: notifier.updateMinWholesaleQtyUnitId,
+      baseUnitId: form.baseUnitId,
+      purchasePriceController: _atPriceController,
+      purchasePriceTaxMode: form.purchasePriceTaxMode,
+      onPurchasePriceChanged: notifier.updateAtPrice,
+      onPurchasePriceTaxModeChanged: notifier.setPurchasePriceTaxMode,
+      taxRate: form.taxRate,
+      onTaxRateChanged: notifier.setTaxRate,
+      decimalInputFormatter: ItemQuantityInput.formatter(
+        itemSettings.quantityDecimalPlaces,
+      ),
+    );
+  }
+
+  Widget _buildTierPricingTab(
+    AddItemFormState form,
+    AddItemForm notifier, {
+    required ItemSettings itemSettings,
+  }) {
+    return TierPricingSection(
+      tierPrices: form.tierPrices,
+      apiTierLabels: ref.watch(pricingTierLabelsProvider),
+      onCustomizeTierNames: () async {
+        await showEditPricingTierLabelsDialog(context);
+        if (mounted) setState(() {});
+      },
+      priceControllerFor: _tierPriceController,
+      onUpdateTierPrice: notifier.updateTierPriceRow,
+      onRemoveTierPrice: (id) {
+        _tierPriceControllers.remove(id)?.dispose();
+        notifier.removeTierPriceRow(id);
+      },
+      onAddTierPrice: notifier.addTierPriceRow,
+      decimalInputFormatter: ItemQuantityInput.formatter(
+        itemSettings.quantityDecimalPlaces,
+      ),
     );
   }
 

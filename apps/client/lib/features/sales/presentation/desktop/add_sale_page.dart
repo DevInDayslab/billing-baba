@@ -35,6 +35,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_na
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_profit_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_item_serial_no_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_line_items_table.dart';
@@ -1257,14 +1258,10 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           const SizedBox(height: _sectionGap),
           _LabeledField(
             label: 'State of supply',
-            child: SaleGenericSelectDropdown(
-              value: form.stateOfSupply,
-              options: SaleDropdownOptions.indianStates,
-              hintText: 'Select state',
-              maxMenuHeight: 280,
-              compact: true,
-              onSelected: notifier.updateStateOfSupply,
-            ),
+            child: SaleIndianStateSelectDropdown(
+                  value: form.stateOfSupply,
+                  onSelected: notifier.updateStateOfSupply,
+                ),
           ),
         ],
         if (!isLiteSale && headerVisibility.showCustomerPoDetails) ...[

@@ -14,9 +14,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Label + gap above unit dropdown triggers (matches [_UnitField]).
-const _unitDropdownTopInset = 27.0;
-
 const _conversionLabelStyle = TextStyle(
   fontSize: 14,
   height: 1,
@@ -358,24 +355,7 @@ class _SelectUnitDialogState extends ConsumerState<SelectUnitDialog> {
                       onSelected: (label) => _onBaseUnitSelected(units, label),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: _unitDropdownTopInset),
-                    child: SizedBox(
-                      width: 28,
-                      height: saleFieldHeight,
-                      child: const Center(
-                        child: Text(
-                          '+',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.primary,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: _UnitField(
                       label: 'SECONDARY UNIT',

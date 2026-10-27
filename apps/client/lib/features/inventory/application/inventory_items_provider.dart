@@ -378,6 +378,33 @@ class InventoryItems extends _$InventoryItems {
     }
   }
 
+  void patchItemPricingTax({
+    required String itemId,
+    bool? purchasePriceTaxInclusive,
+    bool? salePriceTaxInclusive,
+    double? gstInclusiveSalePrice,
+    double? salePrice,
+  }) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        items: [
+          for (final item in current.items)
+            if (item.id == itemId)
+              item.copyWith(
+                purchasePriceTaxInclusive: purchasePriceTaxInclusive,
+                salePriceTaxInclusive: salePriceTaxInclusive,
+                gstInclusiveSalePrice: gstInclusiveSalePrice,
+                salePrice: salePrice ?? item.salePrice,
+              )
+            else
+              item,
+        ],
+      ),
+    );
+  }
+
   void patchItemQuantity(String itemId, double newQuantity) {
     final current = state.value;
     if (current == null) return;

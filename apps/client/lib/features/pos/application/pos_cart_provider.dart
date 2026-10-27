@@ -89,6 +89,37 @@ class PosCart extends _$PosCart {
     return targetTotalQty <= live.stock;
   }
 
+  PosItem resolveLiveItem(PosItem item) => _livePosItem(item) ?? item;
+
+  int cartQuantityFor(String itemId) =>
+      state.items
+          .where((c) => c.item.id == itemId)
+          .map((c) => c.quantity)
+          .firstOrNull ??
+      0;
+
+  bool isBlockedFromAddingOne(PosItem item) {
+    final live = resolveLiveItem(item);
+    final existing = state.items.where((c) => c.item.id == live.id).firstOrNull;
+    final allowStock = existing?.allowInsufficientStock ?? false;
+    final nextQty = (existing?.quantity ?? 0) + 1;
+    return !_canAddQuantity(
+      live,
+      nextQty,
+      allowInsufficientStock: allowStock,
+    );
+  }
+
+  bool isBlockedQuantity(String itemId, int targetQty) {
+    final cartItem = state.items.where((c) => c.item.id == itemId).firstOrNull;
+    if (cartItem == null) return false;
+    return !_canAddQuantity(
+      cartItem.item,
+      targetQty,
+      allowInsufficientStock: cartItem.allowInsufficientStock,
+    );
+  }
+
   Future<void> _loadHeldBills() async {
     final businessId = _businessId;
     if (businessId == null || businessId.isEmpty) {
@@ -165,19 +196,27 @@ class PosCart extends _$PosCart {
     _syncSinglePaymentAmount();
   }
 
-  void updateQuantity(String itemId, int qty) {
+  void updateQuantity(
+    String itemId,
+    int qty, {
+    bool allowInsufficientStock = false,
+  }) {
     if (qty <= 0) {
       removeItem(itemId);
       return;
     }
 
     final cartItem = state.items.where((c) => c.item.id == itemId).firstOrNull;
+    if (cartItem == null) return;
+
+    final allowStock =
+        allowInsufficientStock || cartItem.allowInsufficientStock;
     var nextQty = qty;
-    if (cartItem != null &&
+    if (!allowStock &&
         !_canAddQuantity(
           cartItem.item,
           nextQty,
-          allowInsufficientStock: cartItem.allowInsufficientStock,
+          allowInsufficientStock: false,
         )) {
       final live = _livePosItem(cartItem.item);
       nextQty = live?.stock ?? cartItem.item.stock;
@@ -190,7 +229,11 @@ class PosCart extends _$PosCart {
     final updated = state.items.map((c) {
       if (c.item.id == itemId) {
         final live = _livePosItem(c.item) ?? c.item;
-        return c.copyWith(item: live, quantity: nextQty);
+        return c.copyWith(
+          item: live,
+          quantity: nextQty,
+          allowInsufficientStock: allowStock,
+        );
       }
       return c;
     }).toList();
@@ -206,9 +249,9 @@ class PosCart extends _$PosCart {
       final catalogPrice = _livePosItem(c.item)?.price ?? c.item.price;
       final matchesCatalog = (price - catalogPrice).abs() < 0.0001;
       if (matchesCatalog) {
-        return c.copyWith(clearUnitPriceOverride: true);
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
       }
-      return c.copyWith(unitPriceOverride: price);
+      return c.copyWith(discountPercent: 0, unitPriceOverride: price);
     }).toList();
     state = state.copyWith(items: updated);
     _syncSinglePaymentAmount();
@@ -225,13 +268,23 @@ class PosCart extends _$PosCart {
     _syncSinglePaymentAmount();
   }
 
-  /// Updates discount percent for multiple lines (0–100 per item).
+  /// Applies line discounts by updating each line's rate (0–100 per item).
   void applyLineDiscountPercents(Map<String, double> itemIdToPercent) {
     if (itemIdToPercent.isEmpty) return;
     final updated = state.items.map((c) {
       final percent = itemIdToPercent[c.item.id];
       if (percent == null) return c;
-      return c.copyWith(discountPercent: percent.clamp(0, 100).toDouble());
+      final clamped = percent.clamp(0, 100).toDouble();
+      if (clamped <= 0) {
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
+      }
+      final newRate = c.unitPriceForLineDiscountPercent(clamped);
+      final catalogPrice = _livePosItem(c.item)?.price ?? c.item.price;
+      final matchesCatalog = (newRate - catalogPrice).abs() < 0.0001;
+      if (matchesCatalog) {
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
+      }
+      return c.copyWith(discountPercent: 0, unitPriceOverride: newRate);
     }).toList();
     state = state.copyWith(items: updated);
     _syncSinglePaymentAmount();

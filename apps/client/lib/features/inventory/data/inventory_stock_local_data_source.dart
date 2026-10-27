@@ -465,6 +465,43 @@ class InventoryStockLocalDataSource {
     return movement;
   }
 
+  /// Soft-deletes a locally recorded stock adjustment and rebuilds stock levels.
+  Future<bool> softDeleteStockAdjustment({
+    required String businessId,
+    required String movementId,
+  }) async {
+    final existing =
+        await (_db.select(_db.inventoryMovementsLocal)..where(
+              (t) =>
+                  t.id.equals(movementId) &
+                  t.businessId.equals(businessId) &
+                  t.isDeleted.equals(false),
+            ))
+            .getSingleOrNull();
+    if (existing == null) return false;
+
+    final movementType = existing.movementType.toLowerCase();
+    final referenceType = existing.referenceType?.toLowerCase() ?? '';
+    final isAdjustment =
+        movementType == 'adjustment' ||
+        movementType == 'manual_adjustment' ||
+        referenceType == 'stock_adjustment';
+    if (!isAdjustment) return false;
+
+    final now = DateTime.now().toUtc();
+    await (_db.update(_db.inventoryMovementsLocal)
+          ..where((t) => t.id.equals(movementId)))
+        .write(
+      InventoryMovementsLocalCompanion(
+        isDeleted: const Value(true),
+        updatedAt: Value(now),
+      ),
+    );
+
+    await reconcileItemStock(businessId: businessId, itemId: existing.itemId);
+    return true;
+  }
+
   Future<void> upsertMovementFromDto({
     required String businessId,
     required MovementDto dto,
