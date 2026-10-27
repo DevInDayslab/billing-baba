@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_item_thumbnail.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
 import 'package:billing_baba/features/pos/presentation/widgets/pos_quantity_pad_sheet.dart';
+import 'package:billing_baba/features/pos/presentation/widgets/pos_stock_limit_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -99,10 +102,17 @@ class CartRow extends ConsumerWidget {
                   ),
                   _QtyButton(
                     icon: Icons.add,
-                    onTap: () => notifier.updateQuantity(
-                      item.id,
-                      cartItem.quantity + 1,
-                    ),
+                    onTap: () {
+                      unawaited(
+                        tryApplyPosCartQuantity(
+                          context: context,
+                          ref: ref,
+                          sessionKey: defaultPosCartSessionKey,
+                          itemId: item.id,
+                          targetQty: cartItem.quantity + 1,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -190,9 +200,13 @@ class CartRow extends ConsumerWidget {
           : (cartItem.item.stock > 0 ? cartItem.item.stock : null),
     );
     if (result != null) {
-      ref
-          .read(posCartProvider().notifier)
-          .updateQuantity(cartItem.item.id, result);
+      await tryApplyPosCartQuantity(
+        context: context,
+        ref: ref,
+        sessionKey: defaultPosCartSessionKey,
+        itemId: cartItem.item.id,
+        targetQty: result,
+      );
     }
   }
 

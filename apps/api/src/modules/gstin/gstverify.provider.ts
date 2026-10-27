@@ -8,15 +8,22 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const gstVerifyDataSchema = z.object({
   gstin: z.string(),
   legal_name: z.string(),
-  trade_name: z.string(),
+  trade_name: z.string().optional().default(''),
   status: z.string(),
-  constitution: z.string(),
+  constitution: z.string().optional().default(''),
   taxpayer_type: z.string(),
-  registration_date: z.string(),
+  registration_date: z.string().optional().default(''),
   state: z.string(),
   pan: z.string(),
-  address: z.string(),
-  nature_of_business: z.array(z.string()),
+  address: z.string().optional().default(''),
+  nature_of_business: z
+    .union([z.array(z.string()), z.string()])
+    .optional()
+    .transform((value) => {
+      if (value == null || value === '') return [];
+      if (Array.isArray(value)) return value;
+      return [value];
+    }),
 });
 
 const gstVerifyResponseSchema = z.object({

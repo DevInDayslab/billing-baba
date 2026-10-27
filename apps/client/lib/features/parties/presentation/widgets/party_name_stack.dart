@@ -31,7 +31,7 @@ class PartyNameStack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayName = Validators.capitalizeFirstLetter(party.name);
+    final displayName = Validators.normalizeMasterName(party.name);
     final legalName = party.legalName.trim().isEmpty
         ? ''
         : Validators.capitalizeFirstLetter(party.legalName);

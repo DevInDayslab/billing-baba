@@ -15,7 +15,9 @@ import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
+import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -85,6 +87,37 @@ class PosCart extends _$PosCart {
     final live = _livePosItem(item);
     if (live == null || live.stock <= 0) return false;
     return targetTotalQty <= live.stock;
+  }
+
+  PosItem resolveLiveItem(PosItem item) => _livePosItem(item) ?? item;
+
+  int cartQuantityFor(String itemId) =>
+      state.items
+          .where((c) => c.item.id == itemId)
+          .map((c) => c.quantity)
+          .firstOrNull ??
+      0;
+
+  bool isBlockedFromAddingOne(PosItem item) {
+    final live = resolveLiveItem(item);
+    final existing = state.items.where((c) => c.item.id == live.id).firstOrNull;
+    final allowStock = existing?.allowInsufficientStock ?? false;
+    final nextQty = (existing?.quantity ?? 0) + 1;
+    return !_canAddQuantity(
+      live,
+      nextQty,
+      allowInsufficientStock: allowStock,
+    );
+  }
+
+  bool isBlockedQuantity(String itemId, int targetQty) {
+    final cartItem = state.items.where((c) => c.item.id == itemId).firstOrNull;
+    if (cartItem == null) return false;
+    return !_canAddQuantity(
+      cartItem.item,
+      targetQty,
+      allowInsufficientStock: cartItem.allowInsufficientStock,
+    );
   }
 
   Future<void> _loadHeldBills() async {
@@ -163,19 +196,27 @@ class PosCart extends _$PosCart {
     _syncSinglePaymentAmount();
   }
 
-  void updateQuantity(String itemId, int qty) {
+  void updateQuantity(
+    String itemId,
+    int qty, {
+    bool allowInsufficientStock = false,
+  }) {
     if (qty <= 0) {
       removeItem(itemId);
       return;
     }
 
     final cartItem = state.items.where((c) => c.item.id == itemId).firstOrNull;
+    if (cartItem == null) return;
+
+    final allowStock =
+        allowInsufficientStock || cartItem.allowInsufficientStock;
     var nextQty = qty;
-    if (cartItem != null &&
+    if (!allowStock &&
         !_canAddQuantity(
           cartItem.item,
           nextQty,
-          allowInsufficientStock: cartItem.allowInsufficientStock,
+          allowInsufficientStock: false,
         )) {
       final live = _livePosItem(cartItem.item);
       nextQty = live?.stock ?? cartItem.item.stock;
@@ -188,7 +229,11 @@ class PosCart extends _$PosCart {
     final updated = state.items.map((c) {
       if (c.item.id == itemId) {
         final live = _livePosItem(c.item) ?? c.item;
-        return c.copyWith(item: live, quantity: nextQty);
+        return c.copyWith(
+          item: live,
+          quantity: nextQty,
+          allowInsufficientStock: allowStock,
+        );
       }
       return c;
     }).toList();
@@ -204,9 +249,9 @@ class PosCart extends _$PosCart {
       final catalogPrice = _livePosItem(c.item)?.price ?? c.item.price;
       final matchesCatalog = (price - catalogPrice).abs() < 0.0001;
       if (matchesCatalog) {
-        return c.copyWith(clearUnitPriceOverride: true);
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
       }
-      return c.copyWith(unitPriceOverride: price);
+      return c.copyWith(discountPercent: 0, unitPriceOverride: price);
     }).toList();
     state = state.copyWith(items: updated);
     _syncSinglePaymentAmount();
@@ -218,6 +263,28 @@ class PosCart extends _$PosCart {
         return c.copyWith(discountPercent: percent);
       }
       return c;
+    }).toList();
+    state = state.copyWith(items: updated);
+    _syncSinglePaymentAmount();
+  }
+
+  /// Applies line discounts by updating each line's rate (0–100 per item).
+  void applyLineDiscountPercents(Map<String, double> itemIdToPercent) {
+    if (itemIdToPercent.isEmpty) return;
+    final updated = state.items.map((c) {
+      final percent = itemIdToPercent[c.item.id];
+      if (percent == null) return c;
+      final clamped = percent.clamp(0, 100).toDouble();
+      if (clamped <= 0) {
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
+      }
+      final newRate = c.unitPriceForLineDiscountPercent(clamped);
+      final catalogPrice = _livePosItem(c.item)?.price ?? c.item.price;
+      final matchesCatalog = (newRate - catalogPrice).abs() < 0.0001;
+      if (matchesCatalog) {
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
+      }
+      return c.copyWith(discountPercent: 0, unitPriceOverride: newRate);
     }).toList();
     state = state.copyWith(items: updated);
     _syncSinglePaymentAmount();
@@ -297,6 +364,8 @@ class PosCart extends _$PosCart {
       heldAt: DateTime.now(),
       payments: List<PaymentEntry>.from(state.payments),
       customerName: state.customerName,
+      orderType: state.orderType,
+      partyId: state.partyId,
     );
     await _localDataSource.saveHeldBill(businessId, bill);
     state = state.copyWith(
@@ -316,6 +385,9 @@ class PosCart extends _$PosCart {
       payments: List<PaymentEntry>.from(bill.payments),
       customerName: bill.customerName,
       clearCustomerName: bill.customerName == null,
+      partyId: bill.partyId,
+      clearPartyId: bill.partyId == null,
+      orderType: bill.orderType,
     );
     unawaited(_localDataSource.deleteHeldBill(_businessId ?? '', bill.id));
     _syncSinglePaymentAmount();
@@ -366,11 +438,31 @@ class PosCart extends _$PosCart {
     );
   }
 
-  void setCustomerName(String? name) {
+  void setCustomerName(String? name, {String? partyId}) {
+    final walkIn = name == null || isWalkInCartCustomerName(name);
     state = state.copyWith(
-      customerName: name,
-      clearCustomerName: name == null,
+      customerName: walkIn ? null : name,
+      clearCustomerName: walkIn,
+      partyId: walkIn ? null : partyId,
+      clearPartyId: walkIn || partyId == null,
     );
+  }
+
+  /// Returns false when the type disallows walk-in and no party is linked.
+  bool setOrderType(SaleScreenOrderType orderType) {
+    if (!orderType.allowsWalkInParty) {
+      final hasParty =
+          state.partyId != null && state.partyId!.trim().isNotEmpty;
+      final hasNamedCustomer =
+          state.customerName != null &&
+          state.customerName!.trim().isNotEmpty &&
+          !isWalkInCartCustomerName(state.customerName);
+      if (!hasParty && !hasNamedCustomer) {
+        return false;
+      }
+    }
+    state = state.copyWith(orderType: orderType);
+    return true;
   }
 
   Future<PosSale> completeSale({bool clearCartOnSuccess = true}) async {

@@ -10,6 +10,7 @@ import 'package:billing_baba/features/pos/models/pos_sale.dart';
 import 'package:billing_baba/features/pos/models/pos_sale_line_item.dart';
 import 'package:billing_baba/features/pos/pos_constants.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -57,10 +58,16 @@ class PosSaleService {
     }
 
     final session = await _sessionService.getOrOpenSession();
+    if (cart.orderType != SaleScreenOrderType.pos) {
+      throw const PosRepositoryException(
+        message: 'Use sale screen checkout for non-POS order types',
+      );
+    }
+
     final draftInput = mapPosCartToDraftInput(
       cart: cart,
       posSessionId: session.id,
-      partyId: partyId,
+      partyId: partyId ?? cart.partyId,
       notes: notes,
     );
     final itemNameToId = {

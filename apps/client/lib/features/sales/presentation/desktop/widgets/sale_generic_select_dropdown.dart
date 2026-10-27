@@ -23,6 +23,11 @@ class SaleGenericSelectDropdown extends StatefulWidget {
     this.triggerHeight,
     this.footerActionLabel,
     this.onFooterAction,
+    this.useRootOverlay = true,
+    this.textAlign = TextAlign.start,
+    this.borderRadius,
+    this.borderColor,
+    this.optionIcons,
     super.key,
   });
 
@@ -43,6 +48,15 @@ class SaleGenericSelectDropdown extends StatefulWidget {
 
   final String? footerActionLabel;
   final VoidCallback? onFooterAction;
+
+  /// When false, the menu anchors to the trigger's overlay (e.g. sale screen header).
+  final bool useRootOverlay;
+  final TextAlign textAlign;
+  final double? borderRadius;
+  final Color? borderColor;
+
+  /// Optional leading icon per option label (e.g. sale-screen order types).
+  final Map<String, IconData>? optionIcons;
 
   @override
   State<SaleGenericSelectDropdown> createState() =>
@@ -72,6 +86,11 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
 
   bool get _showCheckmark => widget.highlight != SaleDropdownHighlight.neutral;
 
+  bool get _usesIconMenu =>
+      widget.optionIcons != null && widget.optionIcons!.isNotEmpty;
+
+  static const _iconMenuSelectedBackground = Color(0xFFEDE9FE);
+
   static const _defaultMinMenuWidth = 100.0;
 
   @override
@@ -85,25 +104,45 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
             constraints.maxWidth.isFinite && constraints.maxWidth > 0
             ? constraints.maxWidth
             : _defaultMinMenuWidth;
-        final menuWidth = math.max(
-          widget.minMenuWidth ?? triggerWidth,
-          triggerWidth,
+        final menuWidth = _resolveMenuWidth(context, triggerWidth);
+        final menuHorizontalOffset = _menuHorizontalAlignmentOffset(
+          triggerWidth: triggerWidth,
+          menuWidth: menuWidth,
         );
 
-        return MenuAnchor(
-          controller: _menuController,
-          useRootOverlay: true,
-          consumeOutsideTap: true,
-          alignmentOffset: Offset(0, widget.compact ? 2 : 4),
+        return SizedBox(
+          width: triggerWidth,
+          child: MenuAnchor(
+            controller: _menuController,
+            useRootOverlay: widget.useRootOverlay,
+            consumeOutsideTap: true,
+            crossAxisUnconstrained: false,
+            alignmentOffset: Offset(
+              menuHorizontalOffset,
+              widget.compact ? 2 : 4,
+            ),
           style: MenuStyle(
             backgroundColor: const WidgetStatePropertyAll(AppColors.surface),
-            elevation: const WidgetStatePropertyAll(4),
+            elevation: WidgetStatePropertyAll(_usesIconMenu ? 8 : 4),
             shadowColor: const WidgetStatePropertyAll(Colors.black26),
             surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
             shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: AppRadius.mdBorder),
+              RoundedRectangleBorder(
+                borderRadius: widget.borderRadius != null
+                    ? BorderRadius.circular(widget.borderRadius!)
+                    : (_usesIconMenu
+                        ? BorderRadius.circular(10)
+                        : AppRadius.mdBorder),
+                side: BorderSide(
+                  color: widget.borderColor ?? saleFieldBorderColor,
+                ),
+              ),
             ),
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+            padding: WidgetStatePropertyAll(
+              _usesIconMenu
+                  ? const EdgeInsets.symmetric(vertical: 6, horizontal: 4)
+                  : EdgeInsets.zero,
+            ),
             minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
             maximumSize: WidgetStatePropertyAll(
               Size(menuWidth, widget.maxMenuHeight),
@@ -114,6 +153,21 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
             final height =
                 widget.triggerHeight ??
                 (widget.compact ? saleCompactFieldHeight : saleFieldHeight);
+            final tightBorderlessSuffix =
+                widget.borderless && widget.compact;
+            final labelStyle = TextStyle(
+              fontSize: widget.compact ? 12 : 14,
+              height: 1,
+              color: isPlaceholder
+                  ? Colors.grey.shade400
+                  : AppColors.textPrimary,
+            );
+            final centerText = widget.textAlign == TextAlign.center;
+            final triggerAlignment = switch (widget.textAlign) {
+              TextAlign.center => Alignment.center,
+              TextAlign.end => Alignment.centerRight,
+              _ => Alignment.centerLeft,
+            };
             return SizedBox(
               height: height,
               width: double.infinity,
@@ -129,34 +183,116 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
                 compact: widget.compact,
                 borderless: widget.borderless,
                 height: height,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: AppEllipsisText(
-                        displayText,
-                        style: TextStyle(
-                          fontSize: widget.compact ? 12 : 14,
-                          height: 1,
-                          color: isPlaceholder
-                              ? Colors.grey.shade400
-                              : AppColors.textPrimary,
-                        ),
+                borderRadius: widget.borderRadius,
+                borderColor: widget.borderColor,
+                contentAlignment: triggerAlignment,
+                child: centerText
+                    ? Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Center(
+                            child: AppEllipsisText(
+                              displayText,
+                              style: labelStyle,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Icon(
+                              Icons.keyboard_arrow_down,
+                              size: widget.compact ? 16 : 18,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        mainAxisSize: tightBorderlessSuffix
+                            ? MainAxisSize.min
+                            : MainAxisSize.max,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          if (tightBorderlessSuffix) ...[
+                            Text(
+                              displayText,
+                              style: labelStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Icon(
+                              Icons.keyboard_arrow_down,
+                              size: widget.compact ? 16 : 18,
+                              color: AppColors.textSecondary,
+                            ),
+                          ] else ...[
+                            Expanded(
+                              child: AppEllipsisText(
+                                displayText,
+                                style: labelStyle,
+                              ),
+                            ),
+                            Icon(
+                              Icons.keyboard_arrow_down,
+                              size: widget.compact ? 16 : 18,
+                              color: AppColors.textSecondary,
+                            ),
+                          ],
+                        ],
                       ),
-                    ),
-                    Icon(
-                      Icons.keyboard_arrow_down,
-                      size: widget.compact ? 16 : 18,
-                      color: AppColors.textSecondary,
-                    ),
-                  ],
-                ),
               ),
             );
           },
+          ),
         );
       },
     );
+  }
+
+  /// When the menu is wider than the trigger, shift left so it is centered.
+  double _menuHorizontalAlignmentOffset({
+    required double triggerWidth,
+    required double menuWidth,
+  }) {
+    if (!_usesIconMenu || menuWidth <= triggerWidth + 0.5) {
+      return 0;
+    }
+    return -(menuWidth - triggerWidth) / 2;
+  }
+
+  double _resolveMenuWidth(BuildContext context, double triggerWidth) {
+    if (widget.minMenuWidth != null) {
+      return math.max(widget.minMenuWidth!, triggerWidth);
+    }
+    if (_usesIconMenu) {
+      return math.max(_measureIconMenuWidth(context), triggerWidth);
+    }
+    return triggerWidth;
+  }
+
+  double _measureIconMenuWidth(BuildContext context) {
+    const rowChrome =
+        18 + // leading icon
+        10 + // gap after icon
+        8 +
+        8 + // item horizontal padding
+        8 +
+        18 + // check + gap before check
+        8 +
+        4 +
+        4; // menu surface padding
+    var maxLabel = 0.0;
+    const labelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
+    final textDirection = Directionality.of(context);
+    for (final option in widget.options) {
+      final painter = TextPainter(
+        text: TextSpan(text: option, style: labelStyle),
+        textDirection: textDirection,
+        maxLines: 1,
+      )..layout();
+      maxLabel = math.max(maxLabel, painter.width);
+    }
+    return maxLabel + rowChrome;
   }
 
   List<Widget> _buildMenuChildren() {
@@ -214,13 +350,27 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
 
   MenuItemButton _buildMenuItem(String option) {
     final isSelected = option == widget.value;
+    final icon = widget.optionIcons?[option];
+    final selectedBackground = _usesIconMenu && isSelected
+        ? _iconMenuSelectedBackground
+        : isSelected
+        ? _highlightColor.withValues(alpha: 0.08)
+        : null;
+    final itemHeight = _usesIconMenu ? 42.0 : 40.0;
 
     return MenuItemButton(
       onPressed: () => widget.onSelected(option),
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size.fromHeight(40)),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        minimumSize: WidgetStatePropertyAll(Size.fromHeight(itemHeight)),
+        padding: WidgetStatePropertyAll(
+          _usesIconMenu
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 2)
+              : const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(_usesIconMenu ? 8 : 4),
+          ),
         ),
         overlayColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.hovered) && !isSelected) {
@@ -228,19 +378,27 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
           }
           return null;
         }),
-        backgroundColor: WidgetStatePropertyAll(
-          isSelected ? _highlightColor.withValues(alpha: 0.08) : null,
-        ),
+        backgroundColor: WidgetStatePropertyAll(selectedBackground),
         splashFactory: NoSplash.splashFactory,
       ),
       child: Row(
         children: [
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: 18,
+              color: isSelected
+                  ? _highlightTextColor
+                  : AppColors.textSecondary.withValues(alpha: 0.9),
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
             child: Text(
               option,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 color: isSelected ? _highlightTextColor : AppColors.textPrimary,
               ),
               overflow: TextOverflow.ellipsis,
@@ -248,7 +406,7 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
           ),
           if (isSelected && _showCheckmark) ...[
             const SizedBox(width: 8),
-            Icon(Icons.check, size: 16, color: _highlightTextColor),
+            Icon(Icons.check, size: 18, color: _highlightTextColor),
           ],
         ],
       ),

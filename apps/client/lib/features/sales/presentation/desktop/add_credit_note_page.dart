@@ -15,6 +15,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/godown_
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
@@ -503,14 +504,10 @@ class _CreditNoteMetaFields extends ConsumerWidget {
         const SizedBox(height: _sectionGap),
         _LabeledField(
           label: 'State of supply',
-          child: SaleGenericSelectDropdown(
-            value: form.stateOfSupply,
-            options: SaleDropdownOptions.indianStates,
-            hintText: 'Select state',
-            maxMenuHeight: 280,
-            compact: true,
-            onSelected: notifier.updateStateOfSupply,
-          ),
+          child: SaleIndianStateSelectDropdown(
+                  value: form.stateOfSupply,
+                  onSelected: notifier.updateStateOfSupply,
+                ),
         ),
       ],
     );

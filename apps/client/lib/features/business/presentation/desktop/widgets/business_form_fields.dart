@@ -393,6 +393,7 @@ class BusinessOutlinedField extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.readOnly = false,
+    this.onChanged,
     super.key,
   });
 
@@ -409,6 +410,7 @@ class BusinessOutlinedField extends StatelessWidget {
   final FocusNode? focusNode;
   final bool autofocus;
   final bool readOnly;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -417,6 +419,7 @@ class BusinessOutlinedField extends StatelessWidget {
       focusNode: focusNode,
       autofocus: autofocus,
       readOnly: readOnly,
+      onChanged: onChanged,
       validator: (value) => serverError ?? validator?.call(value),
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,

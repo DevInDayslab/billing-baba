@@ -268,6 +268,7 @@ async function updateBusinessProfile(
     business_category: 'General Store',
     pincode: '411004',
     upi_id: undefined,
+    account_books_beginning_date: undefined,
   });
 
   await db

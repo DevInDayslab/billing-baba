@@ -83,7 +83,7 @@ abstract final class ApiErrorParser {
       return OfflineUiMessages.workingOffline;
     }
 
-    return 'Unable to save business profile. Please try again.';
+    return 'Something went wrong. Please try again.';
   }
 
   static bool isOffline(DioException error) {

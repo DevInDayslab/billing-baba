@@ -8,23 +8,34 @@ import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'dart:async';
 
 import 'package:billing_baba/shared/widgets/gst_tax_rate_select_dropdown.dart';
+import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/application/inventory_search_engine.dart';
+import 'package:billing_baba/features/inventory/application/inventory_search_provider.dart';
+import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/sales/utils/sale_price_input.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_invoice_focus_provider.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_alternative_replace_dialog.dart';
+import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_line_discount_dialog.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_price_increment_dialog.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/pos_constants.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_item_thumbnail.dart';
+import 'package:billing_baba/features/pos/presentation/widgets/pos_stock_limit_dialog.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/hold_bills_panel.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_invoice_party_ledger_chips.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_share_bill_dialog.dart';
 import 'package:billing_baba/shared/widgets/desktop_scrollbar.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -43,10 +54,119 @@ const _invoiceItemColumnFlex = 5;
 const _invoiceQtyColumnFlex = 2;
 const _invoiceRateColumnFlex = 2;
 const _invoiceAmountColumnFlex = 3;
-const _invoiceItemNameLeadingInset = AppSpacing.xxxl + AppSpacing.sm;
 const _invoiceRateFieldWidth = 72.0;
 
-class SaleInvoicePanel extends ConsumerWidget {
+/// Sale panel invoice / order-type / date header row (uses top panel inset).
+const _salePanelHeaderLabelHeight = 12.0;
+const _salePanelHeaderValueHeight = 38.0;
+const _salePanelHeaderLabelGap = 2.0;
+const _salePanelHeaderOrderTypeBoxHeight = 44.0;
+const _salePanelOrderTypeWidth = 108.0;
+const _salePanelHeaderTopInset = 5.0;
+
+const _salePanelHeaderLabelStyle = TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w500,
+  height: 1.2,
+  color: AppColors.textSecondary,
+);
+
+/// Reorders cart lines for in-bill search — matches move up; every line stays visible.
+List<CartItem> filterCartLinesForItemSearch({
+  required List<CartItem> lines,
+  required String searchQuery,
+  required InventorySearchEngine searchEngine,
+  required Iterable<InventoryItem> inventoryItems,
+}) {
+  final query = searchQuery.trim();
+  if (query.isEmpty) return List<CartItem>.from(lines);
+
+  final lineIds = lines.map((line) => line.item.id).toSet();
+  final productsInCart = inventoryItems.where(
+    (item) => item.type == ItemType.product && lineIds.contains(item.id),
+  );
+
+  final rankById = <String, int>{};
+
+  final barcodeMatch = findInventoryItemByExactBarcode(
+    productsInCart,
+    query: query,
+  );
+  if (barcodeMatch != null) {
+    rankById[barcodeMatch.id] = 0;
+  } else {
+    final matched = searchInventoryItems(
+      searchEngine,
+      productsInCart,
+      query: query,
+    );
+    for (var i = 0; i < matched.length; i++) {
+      rankById[matched[i].id] = i;
+    }
+  }
+
+  var nextRank = rankById.length;
+  final q = query.toLowerCase();
+  for (final line in lines) {
+    if (rankById.containsKey(line.item.id)) continue;
+    final item = line.item;
+    final haystack = [
+      item.name,
+      item.sku,
+      item.brandName,
+      item.categoryName,
+      item.hsnCode,
+    ].whereType<String>().join(' ').toLowerCase();
+    if (haystack.contains(q)) {
+      rankById[line.item.id] = nextRank++;
+    }
+  }
+
+  final indexed = lines.asMap().entries.toList();
+  indexed.sort((a, b) {
+    final rankA = rankById[a.value.item.id];
+    final rankB = rankById[b.value.item.id];
+    if (rankA != null && rankB != null) return rankA.compareTo(rankB);
+    if (rankA != null) return -1;
+    if (rankB != null) return 1;
+    return a.key.compareTo(b.key);
+  });
+
+  return indexed.map((entry) => entry.value).toList();
+}
+
+enum _InvoiceLineSortKey { quantity, rate, amount }
+
+List<CartItem> sortInvoiceCartLines(
+  List<CartItem> lines, {
+  _InvoiceLineSortKey? sortKey,
+  required bool ascending,
+}) {
+  if (sortKey == null || lines.length < 2) return lines;
+
+  final indexed = lines.asMap().entries.toList();
+  indexed.sort((a, b) {
+    final cmp = switch (sortKey) {
+      _InvoiceLineSortKey.quantity =>
+        a.value.quantity.compareTo(b.value.quantity),
+      _InvoiceLineSortKey.rate => a.value.effectiveUnitPrice.compareTo(
+        b.value.effectiveUnitPrice,
+      ),
+      _InvoiceLineSortKey.amount =>
+        a.value.lineTotal.compareTo(b.value.lineTotal),
+    };
+    if (cmp != 0) return ascending ? cmp : -cmp;
+    return a.key.compareTo(b.key);
+  });
+  return indexed.map((entry) => entry.value).toList();
+}
+
+/// Customer picker share of the header row; quick actions sit on the far right.
+/// ~54% of the row (was 44:56); >10% wider for longer party names.
+const _customerMenuHeaderFlex = 13;
+const _customerMenuHeaderSpacerFlex = 11;
+
+class SaleInvoicePanel extends ConsumerStatefulWidget {
   const SaleInvoicePanel({
     required this.cartSessionKey,
     required this.isCompleting,
@@ -65,69 +185,225 @@ class SaleInvoicePanel extends ConsumerWidget {
   final VoidCallback onPay;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SaleInvoicePanel> createState() => _SaleInvoicePanelState();
+}
+
+class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
+  final GlobalKey<_SaleInvoiceItemsTableState> _itemsTableKey =
+      GlobalKey<_SaleInvoiceItemsTableState>();
+
+  void _openBillLineSearch() {
+    _itemsTableKey.currentState?.openBillLineSearch();
+  }
+
+  Future<void> _copyBillItemsToClipboard(PosCartState cart) async {
+    if (cart.items.isEmpty) return;
+
+    final text = cart.items
+        .map(
+          (line) =>
+              '${line.item.name}: ${_money.format(line.effectiveUnitPrice)}',
+        )
+        .join('\n');
+
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Copied to clipboard'),
+        content: const Text(
+          'Item names and prices from this bill were copied to the clipboard.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cartSessionKey = widget.cartSessionKey;
     final cart = ref.watch(posCartProvider(sessionKey: cartSessionKey));
     final heldBills = cart.heldBills;
     final parties = ref.watch(partyPickerListProvider);
     final now = DateTime.now();
     final textTheme = Theme.of(context).textTheme;
 
+    final orderType = cart.orderType;
+    final orderTypeLabels = SaleScreenOrderType.dropdownOptions
+        .map((type) => type.label)
+        .toList();
+    final orderTypeIcons = {
+      for (final type in SaleScreenOrderType.dropdownOptions)
+        type.label: type.menuIcon,
+    };
+
     final invoiceHeader = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Invoice No.',
-                  style: textTheme.labelMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                Text(
-                  'Auto',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-            Expanded(
-              child: heldBills.isEmpty
-                  ? const SizedBox.shrink()
-                  : Center(
-                      child: _InvoiceHeldBillsChip(
-                        count: heldBills.length,
-                        onTap: () => HoldBillsPanel.show(
-                          context,
-                          cartSessionKey: cartSessionKey,
-                        ),
+        Padding(
+          padding: const EdgeInsets.only(top: _salePanelHeaderTopInset),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      orderType.documentNumberLabel,
+                      style: _salePanelHeaderLabelStyle,
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      'Auto',
+                      style: textTheme.titleMedium?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
                       ),
                     ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  _dateFormat.format(now),
-                  style: textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: _salePanelOrderTypeWidth,
+                height: _salePanelHeaderOrderTypeBoxHeight,
+                child: InputDecorator(
+                  decoration:
+                      buildSaleFieldDecoration(
+                        fixedHeight: false,
+                        compact: true,
+                      ).copyWith(
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.fileText,
+                              size: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            const Text(
+                              'Order Type',
+                              style: _salePanelHeaderLabelStyle,
+                            ),
+                          ],
+                        ),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.fromLTRB(
+                          10,
+                          8,
+                          8,
+                          6,
+                        ),
+                        constraints: const BoxConstraints(
+                          minHeight: _salePanelHeaderOrderTypeBoxHeight,
+                          maxHeight: _salePanelHeaderOrderTypeBoxHeight,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.mdBorder,
+                          borderSide: const BorderSide(color: posCardBorder),
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: AppRadius.mdBorder,
+                          borderSide: const BorderSide(color: posCardBorder),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: AppRadius.mdBorder,
+                          borderSide: const BorderSide(
+                            color: AppColors.primary,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                  child: SaleGenericSelectDropdown(
+                    value: orderType.label,
+                    options: orderTypeLabels,
+                    optionIcons: orderTypeIcons,
+                    hintText: 'Select',
+                    highlight: SaleDropdownHighlight.blue,
+                    textAlign: TextAlign.start,
+                    compact: true,
+                    borderless: true,
+                    triggerHeight: 24,
+                    maxMenuHeight: 360,
+                    useRootOverlay: false,
+                    onSelected: (label) {
+                      final selected = SaleScreenOrderType.dropdownOptions
+                          .firstWhere((type) => type.label == label);
+                      final notifier = ref.read(
+                        posCartProvider(sessionKey: cartSessionKey).notifier,
+                      );
+                      final applied = notifier.setOrderType(selected);
+                      if (!applied && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              selected.partyRequiredMessage ??
+                                  'Select a customer first',
+                            ),
+                          ),
+                        );
+                      }
+                    },
                   ),
                 ),
-                Text(
-                  _timeFormat.format(now),
-                  style: textTheme.labelMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              ),
+              Expanded(
+                child: Align(
+                alignment: Alignment.topRight,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _dateFormat.format(now),
+                      style: textTheme.labelLarge?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        height: 1,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      _timeFormat.format(now),
+                      style: textTheme.labelMedium?.copyWith(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ],
+          ),
         ),
+        if (heldBills.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _InvoiceHeldBillsChip(
+                count: heldBills.length,
+                onTap: () => HoldBillsPanel.show(
+                  context,
+                  cartSessionKey: cartSessionKey,
+                ),
+              ),
+            ),
+          ),
         const SizedBox(height: AppSpacing.md),
         Text(
           'Customer',
@@ -136,14 +412,40 @@ class SaleInvoicePanel extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xs),
-        _CustomerMenu(
-          parties: parties,
-          selectedName: cart.customerName,
-          onSelected: (name) {
-            ref
-                .read(posCartProvider(sessionKey: cartSessionKey).notifier)
-                .setCustomerName(name);
-          },
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              flex: _customerMenuHeaderFlex,
+              child: _CustomerMenu(
+                parties: parties,
+                selectedName: cart.customerName,
+                onSelected: (name, partyId) {
+                  ref
+                      .read(
+                        posCartProvider(sessionKey: cartSessionKey).notifier,
+                      )
+                      .setCustomerName(name, partyId: partyId);
+                },
+              ),
+            ),
+            const Expanded(
+              flex: _customerMenuHeaderSpacerFlex,
+              child: SizedBox.shrink(),
+            ),
+            _InvoiceHeaderQuickActions(
+              enabled: cart.items.isNotEmpty,
+              onBillLineSearch: _openBillLineSearch,
+              onCopyBillItems: () => unawaited(_copyBillItemsToClipboard(cart)),
+              onHold: widget.onHold,
+              onClear: widget.onClear,
+              onShare: () => SaleScreenShareBillDialog.show(
+                context,
+                cartSessionKey: cartSessionKey,
+              ),
+              onPrint: widget.onPrint,
+            ),
+          ],
         ),
         parties.maybeWhen(
           data: (list) => SaleInvoicePartyLedgerChips(
@@ -157,6 +459,7 @@ class SaleInvoicePanel extends ConsumerWidget {
     );
 
     final invoiceLines = _SaleInvoiceItemsTable(
+      key: _itemsTableKey,
       cartSessionKey: cartSessionKey,
       textTheme: textTheme,
     );
@@ -172,55 +475,20 @@ class SaleInvoicePanel extends ConsumerWidget {
           textTheme: textTheme,
         ),
         const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: cart.items.isEmpty ? null : onHold,
-                icon: const Icon(Icons.pause_circle_outline),
-                label: const Text('Hold'),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: cart.items.isEmpty ? null : onClear,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Clear'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: cart.items.isEmpty
-              ? null
-              : () => SaleScreenShareBillDialog.show(
-                  context,
-                  cartSessionKey: cartSessionKey,
-                ),
-          icon: const Icon(Icons.share_outlined, size: 18),
-          label: const Text('Share Bill'),
-          style: PosButtonStyles.primaryOutlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        OutlinedButton.icon(
-          onPressed: cart.items.isEmpty ? null : onPrint,
-          icon: const Icon(Icons.print_outlined),
-          label: const Text('Print'),
-          style: PosButtonStyles.primaryOutlined,
-        ),
-        const SizedBox(height: AppSpacing.sm),
         FilledButton.icon(
-          onPressed: cart.items.isEmpty || isCompleting ? null : onPay,
-          icon: isCompleting
+          onPressed: cart.items.isEmpty || widget.isCompleting ? null : widget.onPay,
+          icon: widget.isCompleting
               ? const SizedBox(
                   width: AppSpacing.lg,
                   height: AppSpacing.lg,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.payments_outlined),
-          label: Text(isCompleting ? 'Completing…' : 'Pay & Complete (F2)'),
+          label: Text(
+            widget.isCompleting
+                ? 'Completing…'
+                : cart.orderType.primaryActionLabel,
+          ),
         ),
       ],
     );
@@ -231,7 +499,12 @@ class SaleInvoicePanel extends ConsumerWidget {
         border: Border(left: BorderSide(color: posCardBorder)),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -239,6 +512,183 @@ class SaleInvoicePanel extends ConsumerWidget {
             Expanded(child: invoiceLines),
             invoiceFooter,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared label + value row height for invoice no / order type / date header.
+class _SalePanelHeaderSlot extends StatelessWidget {
+  const _SalePanelHeaderSlot({
+    required this.label,
+    required this.child,
+    this.align = CrossAxisAlignment.start,
+    this.labelAlign = TextAlign.start,
+    this.valueHeight,
+    this.compact = false,
+  });
+
+  final String label;
+  final Widget child;
+  final CrossAxisAlignment align;
+  final TextAlign labelAlign;
+  final double? valueHeight;
+  final bool compact;
+
+  static const _labelStyle = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    height: 1.2,
+    color: AppColors.textSecondary,
+  );
+
+  static const _compactLabelStyle = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w500,
+    height: 1.2,
+    color: AppColors.textSecondary,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final labelHeight =
+        compact ? _salePanelHeaderLabelHeight : 14.4;
+    final labelStyle = compact ? _compactLabelStyle : _labelStyle;
+    final labelBlock = label.isEmpty
+        ? SizedBox(height: labelHeight)
+        : Text(
+            label,
+            style: labelStyle,
+            textAlign: labelAlign,
+          );
+
+    final slotHeight = valueHeight ??
+        (compact ? _salePanelHeaderValueHeight : saleCompactFieldHeight);
+    final labelGap =
+        compact ? _salePanelHeaderLabelGap : AppSpacing.xs;
+
+    return Column(
+      crossAxisAlignment: align,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: labelBlock,
+        ),
+        SizedBox(height: labelGap),
+        SizedBox(
+          width: double.infinity,
+          height: slotHeight,
+          child: child,
+        ),
+      ],
+    );
+  }
+}
+
+class _InvoiceHeaderQuickActions extends StatelessWidget {
+  const _InvoiceHeaderQuickActions({
+    required this.enabled,
+    required this.onBillLineSearch,
+    required this.onCopyBillItems,
+    required this.onHold,
+    required this.onClear,
+    required this.onShare,
+    required this.onPrint,
+  });
+
+  final bool enabled;
+  final VoidCallback onBillLineSearch;
+  final VoidCallback onCopyBillItems;
+  final VoidCallback onHold;
+  final VoidCallback onClear;
+  final VoidCallback onShare;
+  final VoidCallback onPrint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _InvoiceHeaderIconAction(
+          tooltip: 'Search items in bill',
+          icon: Icons.search,
+          onPressed: enabled ? onBillLineSearch : null,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        _InvoiceHeaderIconAction(
+          tooltip: 'Copy item names and prices',
+          icon: Icons.content_copy_outlined,
+          onPressed: enabled ? onCopyBillItems : null,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        _InvoiceHeaderIconAction(
+          tooltip: 'Hold',
+          icon: Icons.pause_circle_outline,
+          onPressed: enabled ? onHold : null,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        _InvoiceHeaderIconAction(
+          tooltip: 'Clear',
+          icon: Icons.delete_outline,
+          onPressed: enabled ? onClear : null,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        _InvoiceHeaderIconAction(
+          tooltip: 'Share bill',
+          icon: Icons.share_outlined,
+          onPressed: enabled ? onShare : null,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        _InvoiceHeaderIconAction(
+          tooltip: 'Print',
+          icon: Icons.print_outlined,
+          onPressed: enabled ? onPrint : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _InvoiceHeaderIconAction extends StatelessWidget {
+  const _InvoiceHeaderIconAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 400),
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20),
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ).copyWith(
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (!enabled) {
+              return AppColors.textSecondary.withValues(alpha: 0.35);
+            }
+            if (states.contains(WidgetState.hovered) ||
+                states.contains(WidgetState.focused) ||
+                states.contains(WidgetState.pressed)) {
+              return AppColors.primary;
+            }
+            return AppColors.textSecondary;
+          }),
         ),
       ),
     );
@@ -309,7 +759,7 @@ class _CustomerMenu extends ConsumerStatefulWidget {
 
   final AsyncValue<List<PartyModel>> parties;
   final String? selectedName;
-  final ValueChanged<String?> onSelected;
+  final void Function(String? name, String? partyId) onSelected;
 
   @override
   ConsumerState<_CustomerMenu> createState() => _CustomerMenuState();
@@ -350,11 +800,11 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
     }
   }
 
-  void _select(String? name) {
-    if (isWalkInPartyName(name ?? '')) {
-      widget.onSelected(null);
+  void _select(String? name, {String? partyId}) {
+    if (name == null || isWalkInPartyName(name)) {
+      widget.onSelected(null, null);
     } else {
-      widget.onSelected(name);
+      widget.onSelected(name, partyId);
     }
     _close();
   }
@@ -366,7 +816,11 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
 
     ref.invalidate(partyPickerListProvider);
     ref.invalidate(partiesListProvider);
-    widget.onSelected(result.partyName);
+    final parties = await ref.read(partyPickerListProvider.future);
+    final party = parties.firstWhereOrNull(
+      (row) => row.name == result.partyName,
+    );
+    widget.onSelected(result.partyName, party?.id);
   }
 
   PartyModel? _resolveSelectedParty() {
@@ -440,7 +894,7 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
               customers: customers,
               selectedName: selected,
               loading: widget.parties.isLoading,
-              onSelected: _select,
+              onSelected: (name, partyId) => _select(name, partyId: partyId),
               onAddParty: _openAddPartyDialog,
             ),
           ),
@@ -518,7 +972,7 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
   }
 }
 
-class _CustomerPanel extends StatelessWidget {
+class _CustomerPanel extends StatefulWidget {
   const _CustomerPanel({
     required this.maxHeight,
     required this.customers,
@@ -532,13 +986,58 @@ class _CustomerPanel extends StatelessWidget {
   final List<PartyModel> customers;
   final String? selectedName;
   final bool loading;
-  final ValueChanged<String?> onSelected;
+  final void Function(String? name, String? partyId) onSelected;
   final VoidCallback onAddParty;
 
   @override
+  State<_CustomerPanel> createState() => _CustomerPanelState();
+}
+
+class _CustomerPanelState extends State<_CustomerPanel> {
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  String get _searchQuery => _searchController.text.trim().toLowerCase();
+
+  bool _walkInMatchesSearch() {
+    if (_searchQuery.isEmpty) return true;
+    return PosConstants.walkInCustomerLabel.toLowerCase().contains(_searchQuery);
+  }
+
+  List<PartyModel> _filteredCustomers() {
+    if (_searchQuery.isEmpty) return widget.customers;
+    return widget.customers
+        .where(
+          (party) =>
+              party.name.toLowerCase().contains(_searchQuery) ||
+              party.phone.toLowerCase().contains(_searchQuery),
+        )
+        .toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final currentName = selectedName?.trim();
-    final walkInSelected = isWalkInCartCustomerName(selectedName);
+    final currentName = widget.selectedName?.trim();
+    final walkInSelected = isWalkInCartCustomerName(widget.selectedName);
+    final filteredCustomers = _filteredCustomers();
+    final showWalkIn = _walkInMatchesSearch();
+    final showEmptyState =
+        !widget.loading && !showWalkIn && filteredCustomers.isEmpty;
 
     return Material(
       color: AppColors.surface,
@@ -546,7 +1045,7 @@ class _CustomerPanel extends StatelessWidget {
       shadowColor: Colors.black26,
       borderRadius: AppRadius.mdBorder,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
+        constraints: BoxConstraints(maxHeight: widget.maxHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: AppRadius.mdBorder,
@@ -556,23 +1055,78 @@ class _CustomerPanel extends StatelessWidget {
             shrinkWrap: true,
             padding: EdgeInsets.zero,
             children: [
-              if (loading)
+              _AddPartyTile(onTap: widget.onAddParty),
+              const Divider(height: 1, color: posCardBorder),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  AppSpacing.xs,
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  focusNode: _searchFocus,
+                  decoration: InputDecoration(
+                    hintText: 'Search parties',
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.sm,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: AppRadius.smBorder,
+                      borderSide: const BorderSide(color: posCardBorder),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: AppRadius.smBorder,
+                      borderSide: const BorderSide(color: posCardBorder),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: AppRadius.smBorder,
+                      borderSide: const BorderSide(
+                        color: AppColors.primary,
+                        width: 1.5,
+                      ),
+                    ),
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                  ),
+                  style: const TextStyle(fontSize: 13),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const Divider(height: 1, color: posCardBorder),
+              if (widget.loading)
                 const Padding(
                   padding: EdgeInsets.all(AppSpacing.lg),
                   child: Center(child: CircularProgressIndicator()),
                 )
               else ...[
-                _AddPartyTile(onTap: onAddParty),
-                const Divider(height: 1, color: posCardBorder),
-                _WalkInCustomerTile(
-                  selected: walkInSelected,
-                  onTap: () => onSelected(null),
-                ),
-                for (final party in customers)
+                if (showWalkIn)
+                  _WalkInCustomerTile(
+                    selected: walkInSelected,
+                    onTap: () => widget.onSelected(null, null),
+                  ),
+                for (final party in filteredCustomers)
                   _CustomerTile(
                     party: party,
                     selected: currentName == party.name,
-                    onTap: () => onSelected(party.name),
+                    onTap: () => widget.onSelected(party.name, party.id),
+                  ),
+                if (showEmptyState)
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Text(
+                      'No parties found',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ),
               ],
             ],
@@ -698,6 +1252,7 @@ class _SaleInvoiceItemsTable extends ConsumerStatefulWidget {
   const _SaleInvoiceItemsTable({
     required this.cartSessionKey,
     required this.textTheme,
+    super.key,
   });
 
   final String cartSessionKey;
@@ -712,11 +1267,72 @@ class _SaleInvoiceItemsTableState
     extends ConsumerState<_SaleInvoiceItemsTable> {
   final Set<String> _selectedItemIds = {};
   final ScrollController _itemsScrollController = ScrollController();
+  final TextEditingController _billLineSearchController =
+      TextEditingController();
+  final FocusNode _billLineSearchFocus = FocusNode();
+  bool _billLineSearchOpen = false;
+  String _billLineSearchQuery = '';
+  _InvoiceLineSortKey? _lineSortKey;
+  bool _lineSortAscending = true;
+
+  void openBillLineSearch() {
+    final hasItems =
+        ref.read(posCartProvider(sessionKey: widget.cartSessionKey)).items.isNotEmpty;
+    if (!hasItems) return;
+    setState(() => _billLineSearchOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _billLineSearchFocus.requestFocus();
+    });
+  }
+
+  void _closeBillLineSearch() {
+    if (!_billLineSearchOpen && _billLineSearchQuery.isEmpty) return;
+    setState(() {
+      _billLineSearchOpen = false;
+      _billLineSearchQuery = '';
+      _billLineSearchController.clear();
+    });
+    _billLineSearchFocus.unfocus();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _billLineSearchFocus.addListener(_onBillLineSearchFocusChanged);
+  }
 
   @override
   void dispose() {
+    _billLineSearchFocus.removeListener(_onBillLineSearchFocusChanged);
     _itemsScrollController.dispose();
+    _billLineSearchController.dispose();
+    _billLineSearchFocus.dispose();
     super.dispose();
+  }
+
+  void _onBillLineSearchFocusChanged() {
+    if (!_billLineSearchOpen || _billLineSearchFocus.hasFocus) return;
+    _closeBillLineSearch();
+  }
+
+  void _onBillLineSearchQueryChanged(String value) {
+    setState(() => _billLineSearchQuery = value);
+  }
+
+  void _onLineSortTap(_InvoiceLineSortKey key) {
+    setState(() {
+      if (_lineSortKey != key) {
+        _lineSortKey = key;
+        _lineSortAscending = true;
+        return;
+      }
+      if (_lineSortAscending) {
+        _lineSortAscending = false;
+        return;
+      }
+      _lineSortKey = null;
+      _lineSortAscending = true;
+    });
   }
 
   @override
@@ -763,6 +1379,13 @@ class _SaleInvoiceItemsTableState
     });
   }
 
+  void _removeLine(String itemId) {
+    ref
+        .read(posCartProvider(sessionKey: widget.cartSessionKey).notifier)
+        .removeItem(itemId);
+    setState(() => _selectedItemIds.remove(itemId));
+  }
+
   List<CartItem> _selectedLines(List<CartItem> items) =>
       items.where((line) => _selectedItemIds.contains(line.item.id)).toList();
 
@@ -787,6 +1410,12 @@ class _SaleInvoiceItemsTableState
           cartSessionKey: widget.cartSessionKey,
           lines: selectedLines,
         );
+      case _InvoiceItemsColumnMenuAction.lineDiscount:
+        await SaleScreenLineDiscountDialog.show(
+          context,
+          cartSessionKey: widget.cartSessionKey,
+          lines: selectedLines,
+        );
     }
 
     if (!context.mounted) return;
@@ -798,31 +1427,64 @@ class _SaleInvoiceItemsTableState
     final items = ref
         .watch(posCartProvider(sessionKey: widget.cartSessionKey))
         .items;
-
+    final inventoryItems = ref.watch(inventoryItemListProvider);
+    final searchEngine = ref.watch(inventorySearchEngineProvider);
+    final hasItems = items.isNotEmpty;
+    if (!hasItems && (_billLineSearchOpen || _billLineSearchQuery.isNotEmpty)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _closeBillLineSearch();
+      });
+    }
+    final billSearchActive = hasItems && _billLineSearchOpen;
+    final filteredLines = filterCartLinesForItemSearch(
+      lines: items,
+      searchQuery: billSearchActive ? _billLineSearchQuery : '',
+      searchEngine: searchEngine,
+      inventoryItems: inventoryItems,
+    );
+    final displayedLines = sortInvoiceCartLines(
+      filteredLines,
+      sortKey: _lineSortKey,
+      ascending: _lineSortAscending,
+    );
+    final linesForSelection =
+        billSearchActive && _billLineSearchQuery.trim().isNotEmpty
+        ? displayedLines
+        : items;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(height: 1, color: posCardBorder),
-        _LineHeader(
-          textTheme: widget.textTheme,
-          selectAllValue: _selectAllValue(items),
-          onSelectAllChanged: items.isEmpty
-              ? null
-              : (_) => _toggleSelectAll(items),
-          hasSelectedLines: _selectedItemIds.isNotEmpty,
-          onColumnMenuSelected: (action) =>
-              _onColumnMenuSelected(context, action, items),
-        ),
-        const Divider(height: 1, color: posCardBorder),
+        if (hasItems) ...[
+          _LineHeader(
+            textTheme: widget.textTheme,
+            selectAllValue: _selectAllValue(linesForSelection),
+            onSelectAllChanged: linesForSelection.isEmpty
+                ? null
+                : (_) => _toggleSelectAll(linesForSelection),
+            hasSelectedLines: _selectedItemIds.isNotEmpty,
+            onColumnMenuSelected: (action) =>
+                _onColumnMenuSelected(context, action, items),
+            billLineSearchOpen: billSearchActive,
+            billLineSearchController: _billLineSearchController,
+            billLineSearchFocus: _billLineSearchFocus,
+            onBillLineSearchQueryChanged: _onBillLineSearchQueryChanged,
+            onBillLineSearchClose: _closeBillLineSearch,
+            lineSortKey: _lineSortKey,
+            lineSortAscending: _lineSortAscending,
+            onLineSortTap: _onLineSortTap,
+          ),
+          const Divider(height: 1, color: posCardBorder),
+        ],
         Expanded(
-          child: items.isEmpty
+          child: !hasItems
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: AppSpacing.lg,
                     ),
                     child: Text(
-                      'Search a product and press Enter',
+                      'Add products from the catalog',
                       style: PosStyles.emptyStateStyle,
                       textAlign: TextAlign.center,
                     ),
@@ -833,11 +1495,11 @@ class _SaleInvoiceItemsTableState
                   child: ListView.separated(
                     controller: _itemsScrollController,
                     padding: EdgeInsets.zero,
-                    itemCount: items.length,
+                    itemCount: displayedLines.length,
                     separatorBuilder: (_, _) =>
                         const Divider(height: 1, color: posCardBorder),
                     itemBuilder: (context, index) {
-                      final line = items[index];
+                      final line = displayedLines[index];
                       return _InvoiceLine(
                         key: ValueKey(line.item.id),
                         cartSessionKey: widget.cartSessionKey,
@@ -845,6 +1507,7 @@ class _SaleInvoiceItemsTableState
                         isSelected: _selectedItemIds.contains(line.item.id),
                         onSelectionChanged: (selected) =>
                             _toggleLine(line.item.id, selected),
+                        onDelete: () => _removeLine(line.item.id),
                       );
                     },
                   ),
@@ -858,6 +1521,123 @@ class _SaleInvoiceItemsTableState
 enum _InvoiceItemsColumnMenuAction {
   alternativeItems,
   priceIncrement,
+  lineDiscount,
+}
+
+class _InvoiceLineSortableHeader extends StatelessWidget {
+  const _InvoiceLineSortableHeader({
+    required this.label,
+    required this.sortKey,
+    required this.activeKey,
+    required this.ascending,
+    required this.onTap,
+    required this.alignment,
+  });
+
+  final String label;
+  final _InvoiceLineSortKey sortKey;
+  final _InvoiceLineSortKey? activeKey;
+  final bool ascending;
+  final ValueChanged<_InvoiceLineSortKey> onTap;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final isActive = activeKey == sortKey;
+    final textTheme = Theme.of(context).textTheme;
+    final labelStyle = textTheme.labelSmall?.copyWith(
+      color: isActive ? AppColors.primary : AppColors.textSecondary,
+      fontWeight: FontWeight.w700,
+    );
+    final icon = isActive
+        ? (ascending ? Icons.arrow_upward : Icons.arrow_downward)
+        : Icons.swap_vert;
+
+    return Align(
+      alignment: alignment,
+      child: InkWell(
+        onTap: () => onTap(sortKey),
+        borderRadius: AppRadius.smBorder,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xxs,
+            vertical: AppSpacing.xxs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: labelStyle),
+              const SizedBox(width: 2),
+              Icon(
+                icon,
+                size: 14,
+                color: isActive ? AppColors.primary : AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InvoiceBillItemSearchField extends StatelessWidget {
+  const _InvoiceBillItemSearchField({
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onClose,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return SizedBox(
+      height: saleFieldHeight,
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        style: textTheme.bodyMedium,
+        decoration: InputDecoration(
+          hintText: 'Search items in this bill',
+          isDense: true,
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: IconButton(
+            tooltip: 'Close',
+            onPressed: onClose,
+            icon: const Icon(Icons.close, size: 18),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.sm,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: AppRadius.mdBorder,
+            borderSide: const BorderSide(color: posCardBorder),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: AppRadius.mdBorder,
+            borderSide: const BorderSide(color: posCardBorder),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: AppRadius.mdBorder,
+            borderSide: const BorderSide(
+              color: AppColors.primary,
+              width: 1.5,
+            ),
+          ),
+        ),
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+      ),
+    );
+  }
 }
 
 class _LineHeader extends StatelessWidget {
@@ -866,6 +1646,14 @@ class _LineHeader extends StatelessWidget {
     required this.selectAllValue,
     required this.hasSelectedLines,
     required this.onColumnMenuSelected,
+    required this.billLineSearchOpen,
+    required this.billLineSearchController,
+    required this.billLineSearchFocus,
+    required this.onBillLineSearchQueryChanged,
+    required this.onBillLineSearchClose,
+    required this.lineSortKey,
+    required this.lineSortAscending,
+    required this.onLineSortTap,
     this.onSelectAllChanged,
   });
 
@@ -873,10 +1661,30 @@ class _LineHeader extends StatelessWidget {
   final bool? selectAllValue;
   final bool hasSelectedLines;
   final ValueChanged<_InvoiceItemsColumnMenuAction> onColumnMenuSelected;
+  final bool billLineSearchOpen;
+  final TextEditingController billLineSearchController;
+  final FocusNode billLineSearchFocus;
+  final ValueChanged<String> onBillLineSearchQueryChanged;
+  final VoidCallback onBillLineSearchClose;
+  final _InvoiceLineSortKey? lineSortKey;
+  final bool lineSortAscending;
+  final ValueChanged<_InvoiceLineSortKey> onLineSortTap;
   final ValueChanged<bool?>? onSelectAllChanged;
 
   @override
   Widget build(BuildContext context) {
+    if (billLineSearchOpen) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: _InvoiceBillItemSearchField(
+          controller: billLineSearchController,
+          focusNode: billLineSearchFocus,
+          onChanged: onBillLineSearchQueryChanged,
+          onClose: onBillLineSearchClose,
+        ),
+      );
+    }
+
     final style = textTheme.labelSmall?.copyWith(
       color: AppColors.textSecondary,
       fontWeight: FontWeight.w700,
@@ -887,37 +1695,58 @@ class _LineHeader extends StatelessWidget {
         children: [
           SizedBox(
             width: _lineSelectColumnWidth,
-            child: Tooltip(
-              message: 'Select all',
-              child: Checkbox(
-                tristate: true,
-                value: selectAllValue,
-                onChanged: onSelectAllChanged,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
+            child: Center(
+              child: Tooltip(
+                message: 'Select all',
+                child: Checkbox(
+                  tristate: true,
+                  value: selectAllValue,
+                  onChanged: onSelectAllChanged,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
             ),
           ),
           Expanded(
             flex: _invoiceItemColumnFlex,
-            child: Padding(
-              padding: const EdgeInsets.only(
-                left: _invoiceItemNameLeadingInset,
-              ),
+            child: Align(
+              alignment: Alignment.centerLeft,
               child: Text('Item', style: style),
             ),
           ),
           Expanded(
             flex: _invoiceQtyColumnFlex,
-            child: Text('Qty', style: style, textAlign: TextAlign.center),
+            child: _InvoiceLineSortableHeader(
+              label: 'Qty',
+              sortKey: _InvoiceLineSortKey.quantity,
+              activeKey: lineSortKey,
+              ascending: lineSortAscending,
+              onTap: onLineSortTap,
+              alignment: Alignment.center,
+            ),
           ),
           Expanded(
             flex: _invoiceRateColumnFlex,
-            child: Text('Rate', style: style, textAlign: TextAlign.center),
+            child: _InvoiceLineSortableHeader(
+              label: 'Rate',
+              sortKey: _InvoiceLineSortKey.rate,
+              activeKey: lineSortKey,
+              ascending: lineSortAscending,
+              onTap: onLineSortTap,
+              alignment: Alignment.center,
+            ),
           ),
           Expanded(
             flex: _invoiceAmountColumnFlex,
-            child: Text('Amount', style: style, textAlign: TextAlign.end),
+            child: _InvoiceLineSortableHeader(
+              label: 'Amount',
+              sortKey: _InvoiceLineSortKey.amount,
+              activeKey: lineSortKey,
+              ascending: lineSortAscending,
+              onTap: onLineSortTap,
+              alignment: Alignment.centerRight,
+            ),
           ),
           SizedBox(
             width: _lineMenuColumnWidth,
@@ -944,11 +1773,85 @@ class _LineHeader extends StatelessWidget {
                         value: _InvoiceItemsColumnMenuAction.priceIncrement,
                         child: Text('Price increment'),
                       ),
+                      const PopupMenuItem(
+                        value: _InvoiceItemsColumnMenuAction.lineDiscount,
+                        child: Text('Discount per item'),
+                      ),
                     ],
                   )
                 : const SizedBox.shrink(),
           ),
         ],
+      ),
+    );
+  }
+}
+
+String _lineDiscountBreakdownLabel(CartItem line) {
+  final mrp = line.item.mrp;
+  final mrpPart =
+      mrp != null && mrp > 0 ? 'MRP ${_money.format(mrp)}, ' : '';
+  return '${line.item.name}: $mrpPart'
+      'SP ${_money.format(line.catalogUnitPrice)} → '
+      'Rate ${_money.format(line.effectiveUnitPrice)} '
+      '(−${_money.format(line.lineDiscountSavings)})';
+}
+
+class _InvoiceLinePricingHint extends StatelessWidget {
+  const _InvoiceLinePricingHint({required this.line});
+
+  final CartItem line;
+
+  @override
+  Widget build(BuildContext context) {
+    final mrp = line.item.mrp;
+    final hasMrp = mrp != null && mrp > 0;
+    final selling = line.catalogUnitPrice;
+    final rate = line.effectiveUnitPrice;
+    final showSellingStrike = selling > rate + 0.0001;
+    if (!hasMrp && !showSellingStrike) {
+      return const SizedBox.shrink();
+    }
+
+    final hintStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: AppColors.textSecondary,
+      fontSize: 10,
+    );
+    final strikeStyle = hintStyle?.copyWith(
+      decoration: TextDecoration.lineThrough,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text.rich(
+        TextSpan(
+          style: hintStyle,
+          children: [
+            if (hasMrp) ...[
+              const TextSpan(text: 'MRP '),
+              TextSpan(text: _money.format(mrp), style: strikeStyle),
+              const TextSpan(text: '  '),
+            ],
+            const TextSpan(text: 'SP '),
+            TextSpan(
+              text: _money.format(selling),
+              style: showSellingStrike ? strikeStyle : hintStyle,
+            ),
+            if (showSellingStrike) ...[
+              const TextSpan(text: '  Rate '),
+              TextSpan(
+                text: _money.format(rate),
+                style: hintStyle?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ],
+          ],
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }
@@ -960,6 +1863,7 @@ class _InvoiceLine extends ConsumerWidget {
     required this.line,
     required this.isSelected,
     required this.onSelectionChanged,
+    required this.onDelete,
     super.key,
   });
 
@@ -967,6 +1871,7 @@ class _InvoiceLine extends ConsumerWidget {
   final CartItem line;
   final bool isSelected;
   final ValueChanged<bool?> onSelectionChanged;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1017,6 +1922,7 @@ class _InvoiceLine extends ConsumerWidget {
                             color: AppColors.textSecondary,
                           ),
                         ),
+                      _InvoiceLinePricingHint(line: line),
                     ],
                   ),
                 ),
@@ -1032,17 +1938,34 @@ class _InvoiceLine extends ConsumerWidget {
                 line.item.id,
                 line.quantity - 1,
               ),
-              onIncrease: () => notifier.updateQuantity(
-                line.item.id,
-                line.quantity + 1,
-              ),
-              onCommit: (qty) => notifier.updateQuantity(line.item.id, qty),
+              onIncrease: () {
+                unawaited(
+                  tryApplyPosCartQuantity(
+                    context: context,
+                    ref: ref,
+                    sessionKey: cartSessionKey,
+                    itemId: line.item.id,
+                    targetQty: line.quantity + 1,
+                  ),
+                );
+              },
+              onCommit: (qty) {
+                unawaited(
+                  tryApplyPosCartQuantity(
+                    context: context,
+                    ref: ref,
+                    sessionKey: cartSessionKey,
+                    itemId: line.item.id,
+                    targetQty: qty,
+                  ),
+                );
+              },
             ),
           ),
           Expanded(
             flex: _invoiceRateColumnFlex,
             child: _InvoiceLineRateField(
-              rate: line.unitPrice,
+              rate: line.effectiveUnitPrice,
               onCommit: (rate) => notifier.updateUnitPrice(line.item.id, rate),
             ),
           ),
@@ -1059,7 +1982,21 @@ class _InvoiceLine extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(width: _lineMenuColumnWidth),
+          SizedBox(
+            width: _lineMenuColumnWidth,
+            child: IconButton(
+              tooltip: 'Remove item',
+              icon: const Icon(Icons.delete_outline, size: 18),
+              color: posNegativeColor,
+              onPressed: onDelete,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(
+                minWidth: _lineMenuColumnWidth,
+                minHeight: 28,
+              ),
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
         ],
       ),
     );
@@ -1995,7 +2932,7 @@ class _DiscountInfoPopoverBodyState
     final cart = ref.watch(posCartProvider(sessionKey: widget.cartSessionKey));
 
     final lineDiscounts = cart.items
-        .where((line) => line.discountAmount > 0)
+        .where((line) => line.hasLineDiscount)
         .toList(growable: false);
     final totalDiscount = cart.totalDiscount + cart.billDiscountAmount;
     final maxBillDiscount = cart.taxableAmount;
@@ -2019,9 +2956,7 @@ class _DiscountInfoPopoverBodyState
             const _BreakdownSectionTitle('Line discounts'),
             for (final line in lineDiscounts)
               _BreakdownDetailLine(
-                '${line.item.name}: ${line.discountPercent.toStringAsFixed(0)}% '
-                '× ${_money.format(line.grossTotal)} = '
-                '${_money.format(line.discountAmount)}',
+                _lineDiscountBreakdownLabel(line),
               ),
           ],
           if (cart.billDiscountAmount > 0) ...[

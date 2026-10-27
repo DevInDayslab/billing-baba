@@ -11,6 +11,7 @@ import 'package:billing_baba/features/business/presentation/desktop/widgets/busi
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_form_fields.dart';
 import 'package:billing_baba/features/business/utils/business_category_value.dart';
 import 'package:billing_baba/features/business/utils/business_type_value.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
@@ -21,6 +22,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+const _editProfileOutlinedBorder = OutlineInputBorder(
+  borderRadius: BorderRadius.all(Radius.circular(6)),
+  borderSide: BorderSide(color: Color(0xFFCCCCCC)),
+);
 
 class DesktopEditProfilePage extends ConsumerStatefulWidget {
   const DesktopEditProfilePage({this.embedded = false, super.key});
@@ -86,6 +92,10 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
   final _addressController = TextEditingController();
   final _pincodeController = TextEditingController();
   final _upiIdController = TextEditingController();
+  final _accountBooksBeginningDatePickerKey =
+      GlobalKey<SaleSingleDatePickerAnchorState>();
+
+  DateTime _accountBooksBeginningDate = DateTime.now();
 
   List<String> _selectedBusinessTypes = [];
   String? _businessCategory;
@@ -154,6 +164,9 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     _selectedBusinessTypes = parseBusinessTypes(profile.businessType);
     _businessCategory = profile.businessCategory;
     _state = profile.state;
+    _accountBooksBeginningDate = _clampAccountBooksDate(
+      profile.accountBooksBeginningDate ?? DateTime.now(),
+    );
     _profileSeed = profile.id;
     _hydratedProfileId = profile.id;
     _logoUrl = profile.logoUrl;
@@ -404,6 +417,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
       state: _state,
       pincode: Validators.normalizePincode(_pincodeController.text),
       upiId: _upiIdController.text,
+      accountBooksBeginningDate: _dateOnly(_accountBooksBeginningDate),
     );
 
     final updated = await ref
@@ -448,6 +462,17 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
       _pincodeController.text =
           Validators.normalizePincode(profile.pincode) ?? '';
     });
+  }
+
+  DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  DateTime _todayDateOnly() => _dateOnly(DateTime.now());
+
+  DateTime _clampAccountBooksDate(DateTime date) {
+    final normalized = _dateOnly(date);
+    final today = _todayDateOnly();
+    return normalized.isAfter(today) ? today : normalized;
   }
 
   Widget _buildBusinessDetailsColumn(EditBusinessProfileFormState formState) {
@@ -515,6 +540,31 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
                 ),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _LabeledField(
+          label: 'Account Books Beginning Date',
+          errorText: formState.errorFor('account_books_beginning_date'),
+          child: SaleEditableSingleDateField(
+            datePickerKey: _accountBooksBeginningDatePickerKey,
+            selectedDate: _accountBooksBeginningDate,
+            lastDate: _todayDateOnly(),
+            onDateSelected: (date) => setState(
+              () => _accountBooksBeginningDate = _clampAccountBooksDate(date),
+            ),
+            style: const TextStyle(color: Colors.black87),
+            decoration: const InputDecoration(
+              hintText: 'DD/MM/YYYY',
+              hintStyle: TextStyle(color: Colors.grey),
+              border: _editProfileOutlinedBorder,
+              enabledBorder: _editProfileOutlinedBorder,
+              focusedBorder: _editProfileOutlinedBorder,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm + 4,
+                vertical: AppSpacing.sm + 4,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.md),

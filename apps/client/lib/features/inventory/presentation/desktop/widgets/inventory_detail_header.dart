@@ -2,8 +2,8 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
 import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_primary_button.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -21,6 +21,7 @@ class InventoryDetailHeader extends StatelessWidget {
     this.categoryName,
     this.actionLabel,
     this.onAction,
+    this.onShare,
     super.key,
   });
 
@@ -32,12 +33,16 @@ class InventoryDetailHeader extends StatelessWidget {
   final String? categoryName;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final VoidCallback? onShare;
 
   static final _currencyFormat = NumberFormat.currency(
     locale: 'en_IN',
     symbol: '₹',
     decimalDigits: 2,
   );
+
+  static const Color _moneyValueColor = inventoryPositiveColor;
+  static const Color _outOfStockQuantityColor = Color(0xFFE57373);
 
   @override
   Widget build(BuildContext context) {
@@ -49,119 +54,144 @@ class InventoryDetailHeader extends StatelessWidget {
         AppSpacing.md,
         AppSpacing.sm,
         AppSpacing.md,
-        AppSpacing.xs,
+        AppSpacing.sm,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: Border.all(color: inventoryCardBorder),
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0D000000),
+              blurRadius: 6,
+              offset: Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm + 2,
+            AppSpacing.md,
+            AppSpacing.sm + 4,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: AppEllipsisText(
-                  item.name,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+              Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: AppEllipsisText(
+                            item.name.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: onShare ??
+                              () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Share item coming soon'),
+                                  ),
+                                );
+                              },
+                          icon: const Icon(
+                            Icons.reply_outlined,
+                            size: 18,
+                            color: AppColors.textPrimary,
+                          ),
+                          tooltip: 'Share item',
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.all(4),
+                          constraints: const BoxConstraints(
+                            minWidth: 28,
+                            minHeight: 28,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  if (actionLabel != null && onAction != null) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    _InventoryDetailAdjustButton(
+                      label: actionLabel!,
+                      onPressed: onAction,
+                    ),
+                  ],
+                ],
               ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(width: AppSpacing.sm),
-                InventorySecondaryButton(
-                  label: actionLabel!,
-                  onPressed: onAction,
-                ),
-              ],
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final line in left)
+                          InventoryDetailMetaLine(
+                            label: line.label,
+                            value: line.value,
+                            valueColor: line.valueColor,
+                            valueSuffix: line.valueSuffix,
+                            leading: line.leading,
+                          ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final line in right)
+                          InventoryDetailMetaLine(
+                            label: line.label,
+                            value: line.value,
+                            valueColor: line.valueColor,
+                            valueSuffix: line.valueSuffix,
+                            leading: line.leading,
+                            alignEnd: true,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final line in left)
-                      InventoryDetailMetaLine(
-                        label: line.label,
-                        value: line.value,
-                        valueColor: line.valueColor,
-                      ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final line in right)
-                      InventoryDetailMetaLine(
-                        label: line.label,
-                        value: line.value,
-                        valueColor: line.valueColor,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 
   List<_MetaData> _leftLines() {
-    if (mode == InventoryDetailHeaderMode.service) {
-      return [
-        _MetaData(
-          label: 'Sale Price',
-          value: item.salePrice != null
-              ? '${_currencyFormat.format(item.salePrice)} (incl)'
-              : inventoryEmDash,
-        ),
-        _MetaData(
-          label: 'Purchase Price',
-          value: item.purchasePrice != null
-              ? '${_currencyFormat.format(item.purchasePrice)} (excl)'
-              : inventoryEmDash,
-        ),
-        _MetaData(
-          label: 'HSN',
-          value: (item.hsnCode?.trim().isNotEmpty ?? false)
-              ? item.hsnCode!
-              : inventoryEmDash,
-        ),
-      ];
-    }
-
-    final metrics =
-        stockMetrics ?? InventoryStockCalculator.metricsFromItem(item);
     return [
       _MetaData(
         label: 'Sale Price',
-        value: item.salePrice != null
-            ? '${_currencyFormat.format(item.salePrice)} (incl)'
-            : inventoryEmDash,
+        value: _formatMoney(item.salePrice),
+        valueSuffix: ' (excl)',
+        valueColor: _moneyValueColor,
       ),
       _MetaData(
         label: 'Purchase Price',
-        value: item.purchasePrice != null
-            ? '${_currencyFormat.format(item.purchasePrice)} (excl)'
-            : inventoryEmDash,
-      ),
-      _MetaData(
-        label: 'Available for Sale',
-        value: formatQuantityValue(metrics.availableForSale),
+        value: _formatMoney(item.purchasePrice),
+        valueSuffix: ' (excl)',
+        valueColor: _moneyValueColor,
       ),
     ];
   }
 
   List<_MetaData> _rightLines() {
     if (mode == InventoryDetailHeaderMode.service) {
-      final description = item.description?.trim();
       return [
         _MetaData(
           label: 'Category',
@@ -175,58 +205,86 @@ class InventoryDetailHeader extends StatelessWidget {
               ? item.baseUnitShortName!
               : inventoryEmDash,
         ),
-        _MetaData(
-          label: 'Description',
-          value: (description != null && description.isNotEmpty)
-              ? description
-              : inventoryEmDash,
-        ),
       ];
     }
 
     final summary = stockSummary;
     final metrics =
         stockMetrics ?? InventoryStockCalculator.metricsFromItem(item);
+    final quantity = metrics.physicalQuantity;
+    final showStockWarning = quantity <= 0 || _isLowStock(quantity);
+
     return [
       _MetaData(
         label: 'Stock Quantity',
-        value: formatQuantityValue(metrics.physicalQuantity),
-        valueColor: listQuantityColor(
-          metrics.physicalQuantity,
-          reorderLevel: item.reorderLevel,
-        ),
+        value: formatQuantityValue(quantity),
+        valueColor: showStockWarning
+            ? _outOfStockQuantityColor
+            : listQuantityColor(
+                quantity,
+                reorderLevel: item.reorderLevel,
+              ),
+        leading: showStockWarning
+            ? const Padding(
+                padding: EdgeInsets.only(right: 4),
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  size: 14,
+                  color: _outOfStockQuantityColor,
+                ),
+              )
+            : null,
       ),
       _MetaData(
         label: 'Stock Value',
-        value: summary?.stockValue != null && summary!.stockValue! > 0
-            ? _currencyFormat.format(summary.stockValue)
-            : inventoryEmDash,
+        value: _formatMoney(summary?.stockValue ?? 0),
+        valueColor: _moneyValueColor,
       ),
-      _MetaData(
-        label: 'Reserved Quantity',
-        value: metrics.reservedQuantity > 0
-            ? formatQuantityValue(metrics.reservedQuantity)
-            : inventoryEmDash,
-      ),
-      if (latestStockUpdate != null) ...[
-        _MetaData(
-          label: 'Last Stock Update',
-          value: DateFormat('dd MMM yyyy, hh:mm a').format(
-            latestStockUpdate!.updatedAt.toLocal(),
-          ),
-        ),
-        _MetaData(
-          label: 'Updated By',
-          value: (latestStockUpdate!.updatedByName?.trim().isNotEmpty ?? false)
-              ? latestStockUpdate!.updatedByName!
-              : inventoryEmDash,
-        ),
-        _MetaData(
-          label: 'Last Change',
-          value: latestStockUpdate!.changeDescription,
-        ),
-      ],
     ];
+  }
+
+  bool _isLowStock(double quantity) {
+    final reorder = item.reorderLevel;
+    return reorder != null && quantity > 0 && quantity <= reorder;
+  }
+
+  String _formatMoney(double? amount) {
+    return _currencyFormat.format(amount ?? 0);
+  }
+}
+
+class _InventoryDetailAdjustButton extends StatelessWidget {
+  const _InventoryDetailAdjustButton({
+    required this.label,
+    this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton.icon(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: inventoryTabActiveColor,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size(0, 36),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      ),
+      icon: const Icon(Icons.tune, size: 18),
+      label: Text(
+        label.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+        ),
+      ),
+    );
   }
 }
 
@@ -235,38 +293,66 @@ class InventoryDetailMetaLine extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueColor,
+    this.valueSuffix,
+    this.leading,
+    this.alignEnd = false,
     super.key,
   });
 
   final String label;
   final String value;
   final Color? valueColor;
+  final String? valueSuffix;
+  final Widget? leading;
+  final bool alignEnd;
+
+  static const _labelStyle = TextStyle(
+    fontSize: 12,
+    height: 1.5,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textSecondary,
+    letterSpacing: 0.2,
+  );
+
+  static const _valueStyle = TextStyle(
+    fontSize: 12,
+    height: 1.5,
+    fontWeight: FontWeight.w600,
+  );
+
+  static const _suffixStyle = TextStyle(
+    fontSize: 11,
+    height: 1.5,
+    fontWeight: FontWeight.w500,
+    color: AppColors.textSecondary,
+  );
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
+        mainAxisAlignment:
+            alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(
-            '${label.toUpperCase()}: ',
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.35,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-              letterSpacing: 0.2,
-            ),
-          ),
-          Expanded(
-            child: AppEllipsisText(
-              value,
-              style: TextStyle(
-                fontSize: 12,
-                height: 1.35,
-                fontWeight: FontWeight.w600,
-                color: valueColor ?? AppColors.textPrimary,
-              ),
+          ?leading,
+          Flexible(
+            child: Wrap(
+              alignment: alignEnd ? WrapAlignment.end : WrapAlignment.start,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('${label.toUpperCase()}: ', style: _labelStyle),
+                Text(
+                  value,
+                  style: _valueStyle.copyWith(
+                    color: valueColor ?? AppColors.textPrimary,
+                  ),
+                ),
+                if (valueSuffix != null)
+                  Text(valueSuffix!, style: _suffixStyle),
+              ],
             ),
           ),
         ],
@@ -280,9 +366,13 @@ class _MetaData {
     required this.label,
     required this.value,
     this.valueColor,
+    this.valueSuffix,
+    this.leading,
   });
 
   final String label;
   final String value;
   final Color? valueColor;
+  final String? valueSuffix;
+  final Widget? leading;
 }

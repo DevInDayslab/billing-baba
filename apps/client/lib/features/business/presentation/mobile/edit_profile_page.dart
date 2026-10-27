@@ -10,20 +10,22 @@ import 'package:billing_baba/features/business/data/business_branding_repository
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_form_fields.dart';
-import 'package:billing_baba/features/business/utils/business_category_value.dart';
-import 'package:billing_baba/features/business/utils/business_type_value.dart';
 import 'package:billing_baba/features/business/presentation/mobile/application/mobile_business_profile_completion.dart';
 import 'package:billing_baba/features/business/presentation/mobile/application/mobile_business_profile_loader.dart';
 import 'package:billing_baba/features/business/presentation/mobile/widgets/mobile_business_profile_completion_section.dart';
 import 'package:billing_baba/features/business/presentation/mobile/widgets/mobile_business_profile_labeled_field.dart';
 import 'package:billing_baba/features/business/presentation/mobile/widgets/mobile_business_profile_signature_section.dart';
 import 'package:billing_baba/features/business/presentation/mobile/widgets/mobile_business_profile_tab_bar.dart';
+import 'package:billing_baba/features/business/utils/business_category_value.dart';
+import 'package:billing_baba/features/business/utils/business_type_value.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/shared/widgets/app_error.dart';
+import 'package:billing_baba/shared/widgets/mobile/forms/mobile_form_fields.dart';
 import 'package:billing_baba/shared/widgets/optimistic_media_uploader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -94,7 +96,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
   String? _state;
   String? _hydratedProfileId;
   String? _profileSeed;
-  final _showGstinOnCard = false;
+  DateTime _accountBooksBeginningDate = DateTime.now();
 
   String? _logoUrl;
   String? _signatureUrl;
@@ -155,6 +157,9 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     _selectedBusinessTypes = parseBusinessTypes(profile.businessType);
     _businessCategory = profile.businessCategory;
     _state = profile.state;
+    _accountBooksBeginningDate = _clampAccountBooksDate(
+      profile.accountBooksBeginningDate ?? DateTime.now(),
+    );
     _logoUrl = profile.logoUrl;
     _signatureUrl = profile.signatureUrl;
     _logoOptimisticBytes = null;
@@ -384,6 +389,17 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     );
   }
 
+  DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  DateTime _todayDateOnly() => _dateOnly(DateTime.now());
+
+  DateTime _clampAccountBooksDate(DateTime date) {
+    final normalized = _dateOnly(date);
+    final today = _todayDateOnly();
+    return normalized.isAfter(today) ? today : normalized;
+  }
+
   Future<void> _save() async {
     ref.read(editBusinessProfileFormProvider.notifier).clearErrors();
 
@@ -400,6 +416,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
       state: _state,
       pincode: Validators.normalizePincode(_pincodeController.text),
       upiId: _upiIdController.text,
+      accountBooksBeginningDate: _dateOnly(_accountBooksBeginningDate),
     );
 
     final updated = await ref
@@ -647,6 +664,23 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        MobileFormPickerField(
+          label: 'Account Books Beginning Date',
+          value: formatSaleSingleDate(_accountBooksBeginningDate),
+          onTap: () async {
+            final date = await showMobileDatePicker(
+              context,
+              initialDate: _accountBooksBeginningDate,
+              lastDate: _todayDateOnly(),
+            );
+            if (date != null) {
+              setState(
+                () => _accountBooksBeginningDate = _clampAccountBooksDate(date),
+              );
+            }
+          },
         ),
         const SizedBox(height: AppSpacing.lg),
         MobileBusinessProfileLabeledField(

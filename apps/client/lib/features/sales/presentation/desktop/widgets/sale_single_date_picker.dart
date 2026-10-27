@@ -35,17 +35,23 @@ class _SingleDatePickerPlacement {
 }
 
 /// Single-date picker overlay — separate from the range picker in sale_date_range_picker.dart.
+DateTime saleSingleDateOnly(DateTime date) =>
+    DateTime(date.year, date.month, date.day);
+
 class SaleSingleDatePickerAnchor extends StatefulWidget {
   const SaleSingleDatePickerAnchor({
     required this.child,
     required this.selectedDate,
     required this.onDateSelected,
+    this.lastDate,
     super.key,
   });
 
   final Widget child;
   final DateTime? selectedDate;
   final ValueChanged<DateTime> onDateSelected;
+  /// Inclusive upper bound; days after this are not selectable.
+  final DateTime? lastDate;
 
   @override
   State<SaleSingleDatePickerAnchor> createState() =>
@@ -98,6 +104,7 @@ class SaleSingleDatePickerAnchorState
               offset: placement.offset,
               child: _SaleSingleDatePickerPanel(
                 selectedDate: widget.selectedDate,
+                lastDate: widget.lastDate,
                 onDateSelected: (date) {
                   widget.onDateSelected(date);
                   _removeOverlay();
@@ -270,6 +277,7 @@ class SaleEditableSingleDateField extends StatefulWidget {
     this.decoration,
     this.hintText = 'DD/MM/YYYY',
     this.style,
+    this.lastDate,
     super.key,
   });
 
@@ -279,6 +287,8 @@ class SaleEditableSingleDateField extends StatefulWidget {
   final InputDecoration? decoration;
   final String hintText;
   final TextStyle? style;
+  /// Inclusive upper bound; typed and picked dates are clamped to this day.
+  final DateTime? lastDate;
 
   @override
   State<SaleEditableSingleDateField> createState() =>
@@ -327,6 +337,15 @@ class _SaleEditableSingleDateFieldState
     return _saleSingleDateDisplayFormat.format(date);
   }
 
+  DateTime _clampToLastDate(DateTime date) {
+    final normalized = saleSingleDateOnly(date);
+    final last = widget.lastDate;
+    if (last == null) return normalized;
+    final lastOnly = saleSingleDateOnly(last);
+    if (normalized.isAfter(lastOnly)) return lastOnly;
+    return normalized;
+  }
+
   void _handleFocusChange() {
     if (!_focusNode.hasFocus) {
       _commitTypedDateOrRevert();
@@ -336,7 +355,7 @@ class _SaleEditableSingleDateFieldState
   void _commitTypedDateOrRevert() {
     final parsed = parseSaleSingleDateInput(_controller.text);
     if (parsed != null) {
-      final normalized = DateTime(parsed.year, parsed.month, parsed.day);
+      final normalized = _clampToLastDate(parsed);
       _lastCommittedDate = normalized;
       _controller.text = _textForDate(normalized);
       widget.onDateSelected(normalized);
@@ -354,13 +373,14 @@ class _SaleEditableSingleDateFieldState
   void _onTextChanged(String value) {
     final parsed = parseSaleSingleDateInput(value);
     if (parsed == null) return;
-    final normalized = DateTime(parsed.year, parsed.month, parsed.day);
+    final normalized = _clampToLastDate(parsed);
     _lastCommittedDate = normalized;
+    _controller.text = _textForDate(normalized);
     widget.onDateSelected(normalized);
   }
 
   void _onPickerDate(DateTime date) {
-    final normalized = DateTime(date.year, date.month, date.day);
+    final normalized = _clampToLastDate(date);
     _lastCommittedDate = normalized;
     widget.onDateSelected(normalized);
     _controller.text = _textForDate(normalized);
@@ -390,6 +410,7 @@ class _SaleEditableSingleDateFieldState
     return SaleSingleDatePickerAnchor(
       key: widget.datePickerKey,
       selectedDate: widget.selectedDate,
+      lastDate: widget.lastDate,
       onDateSelected: _onPickerDate,
       child: TextField(
         controller: _controller,
@@ -410,9 +431,11 @@ class _SaleSingleDatePickerPanel extends StatefulWidget {
   const _SaleSingleDatePickerPanel({
     required this.onDateSelected,
     this.selectedDate,
+    this.lastDate,
   });
 
   final DateTime? selectedDate;
+  final DateTime? lastDate;
   final ValueChanged<DateTime> onDateSelected;
 
   @override
@@ -436,10 +459,21 @@ class _SaleSingleDatePickerPanelState
     _selected = _dateOnly(initial);
   }
 
-  DateTime _dateOnly(DateTime date) =>
-      DateTime(date.year, date.month, date.day);
+  DateTime _dateOnly(DateTime date) => saleSingleDateOnly(date);
+
+  DateTime? get _lastDateOnly =>
+      widget.lastDate == null ? null : _dateOnly(widget.lastDate!);
+
+  bool _canGoForwardMonth() {
+    final last = _lastDateOnly;
+    if (last == null) return true;
+    final nextMonth = DateTime(_displayMonth.year, _displayMonth.month + 1);
+    final lastMonthStart = DateTime(last.year, last.month);
+    return !nextMonth.isAfter(lastMonthStart);
+  }
 
   void _shiftMonth(int delta) {
+    if (delta > 0 && !_canGoForwardMonth()) return;
     setState(() {
       _displayMonth = DateTime(_displayMonth.year, _displayMonth.month + delta);
     });
@@ -447,6 +481,8 @@ class _SaleSingleDatePickerPanelState
 
   void _onDayTap(DateTime day) {
     final tapped = _dateOnly(day);
+    final last = _lastDateOnly;
+    if (last != null && tapped.isAfter(last)) return;
     setState(() => _selected = tapped);
     widget.onDateSelected(tapped);
   }
@@ -484,7 +520,7 @@ class _SaleSingleDatePickerPanelState
                   ),
                   _NavButton(
                     icon: Icons.chevron_right,
-                    onTap: () => _shiftMonth(1),
+                    onTap: _canGoForwardMonth() ? () => _shiftMonth(1) : null,
                   ),
                 ],
               ),
@@ -510,6 +546,7 @@ class _SaleSingleDatePickerPanelState
                 child: _MonthGrid(
                   month: _displayMonth,
                   selected: _selected,
+                  lastDate: _lastDateOnly,
                   onDayTap: _onDayTap,
                 ),
               ),
@@ -525,7 +562,7 @@ class _NavButton extends StatelessWidget {
   const _NavButton({required this.icon, required this.onTap});
 
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -546,10 +583,12 @@ class _MonthGrid extends StatelessWidget {
     required this.month,
     required this.selected,
     required this.onDayTap,
+    this.lastDate,
   });
 
   final DateTime month;
   final DateTime? selected;
+  final DateTime? lastDate;
   final ValueChanged<DateTime> onDayTap;
 
   @override
@@ -571,6 +610,7 @@ class _MonthGrid extends StatelessWidget {
                       daysInMonth: daysInMonth,
                       month: month,
                       selected: selected,
+                      lastDate: lastDate,
                       onDayTap: onDayTap,
                     ),
                   ),
@@ -589,12 +629,14 @@ class _DayCell extends StatelessWidget {
     required this.month,
     required this.selected,
     required this.onDayTap,
+    this.lastDate,
   });
 
   final int dayIndex;
   final int daysInMonth;
   final DateTime month;
   final DateTime? selected;
+  final DateTime? lastDate;
   final ValueChanged<DateTime> onDayTap;
 
   @override
@@ -604,14 +646,17 @@ class _DayCell extends StatelessWidget {
     }
 
     final day = DateTime(month.year, month.month, dayIndex);
+    final isDisabled =
+        lastDate != null && saleSingleDateOnly(day).isAfter(lastDate!);
     final isSelected =
+        !isDisabled &&
         selected != null &&
         selected!.year == day.year &&
         selected!.month == day.month &&
         selected!.day == day.day;
 
     return GestureDetector(
-      onTap: () => onDayTap(day),
+      onTap: isDisabled ? null : () => onDayTap(day),
       child: Container(
         height: _dayCellHeight,
         alignment: Alignment.center,
@@ -624,7 +669,11 @@ class _DayCell extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: isSelected ? Colors.white : AppColors.textPrimary,
+            color: isDisabled
+                ? AppColors.textSecondary.withValues(alpha: 0.35)
+                : isSelected
+                ? Colors.white
+                : AppColors.textPrimary,
           ),
         ),
       ),

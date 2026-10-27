@@ -143,6 +143,17 @@ class PricingSection extends StatelessWidget {
 
   static const EdgeInsets _cardPadding = EdgeInsets.all(12);
 
+  Widget _floatingField({
+    required String label,
+    required Widget child,
+  }) {
+    return AppFormField(
+      label: label,
+      floatingLabel: true,
+      child: child,
+    );
+  }
+
   Widget _discountKindSuffix({
     required PriceDiscountKind value,
     required ValueChanged<PriceDiscountKind> onChanged,
@@ -165,12 +176,14 @@ class PricingSection extends StatelessWidget {
     required PriceTaxMode value,
     required ValueChanged<PriceTaxMode> onChanged,
   }) {
+    // Suffix gets unbounded width — without a cap the dropdown fills the field.
     return SizedBox(
-      width: 118,
+      width: 112,
       child: SaleGenericSelectDropdown(
         borderless: true,
         compact: true,
         triggerHeight: saleFieldHeight - 20,
+        minMenuWidth: 132,
         value: priceTaxModeLabel(value),
         options: _taxModeOptions,
         onSelected: (v) => _onTaxMode(v, onChanged),
@@ -224,21 +237,24 @@ class PricingSection extends StatelessWidget {
 
   Widget _priceField({
     required TextEditingController controller,
-    required String hint,
+    required String label,
     required ValueChanged<double> onChanged,
     required PriceTaxMode taxMode,
     required ValueChanged<PriceTaxMode> onTaxModeChanged,
   }) {
-    return TextField(
-      controller: controller,
-      style: saleFieldTextStyle,
-      decoration: buildFormControlDecoration(
-        hint: hint,
-        suffix: _taxModeSuffix(value: taxMode, onChanged: onTaxModeChanged),
+    return _floatingField(
+      label: label,
+      child: TextField(
+        controller: controller,
+        style: saleFieldTextStyle,
+        decoration: buildFormControlDecoration(
+          labelText: label,
+          suffix: _taxModeSuffix(value: taxMode, onChanged: onTaxModeChanged),
+        ),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: _priceFormatters,
+        onChanged: (v) => onChanged(parseIndianItemPriceInput(v)),
       ),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: _priceFormatters,
-      onChanged: (v) => onChanged(parseIndianItemPriceInput(v)),
     );
   }
 
@@ -253,44 +269,54 @@ class PricingSection extends StatelessWidget {
     return FormSection(
       title: mrpLabel,
       padding: _cardPadding,
+      hugWidth: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           FormGrid(
             rowGap: 12,
+            hugWidth: true,
             cells: [
               FormGridCell(
                 span: 3,
-                child: TextField(
-                  controller: mrpController,
-                  style: saleFieldTextStyle,
-                  decoration: buildFormControlDecoration(hint: mrpLabel),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                child: _floatingField(
+                  label: mrpLabel,
+                  child: TextField(
+                    controller: mrpController,
+                    style: saleFieldTextStyle,
+                    decoration: buildFormControlDecoration(labelText: mrpLabel),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: _priceFormatters,
+                    onChanged: (v) =>
+                        onMrpChanged(parseIndianItemPriceInput(v)),
                   ),
-                  inputFormatters: _priceFormatters,
-                  onChanged: (v) => onMrpChanged(parseIndianItemPriceInput(v)),
                 ),
               ),
               if (showMrpSaleDiscount)
                 FormGridCell(
                   span: 3,
-                  child: TextField(
-                    controller: mrpSaleDiscountController,
-                    style: saleFieldTextStyle,
-                    decoration: buildFormControlDecoration(
-                      hint: 'Disc. On MRP For Sale (%)',
-                      suffix: _discountKindSuffix(
-                        value: mrpSaleDiscountKind,
-                        onChanged: onMrpSaleDiscountKindChanged,
+                  child: _floatingField(
+                    label: 'Disc. On MRP For Sale (%)',
+                    child: TextField(
+                      controller: mrpSaleDiscountController,
+                      style: saleFieldTextStyle,
+                      decoration: buildFormControlDecoration(
+                        labelText: 'Disc. On MRP For Sale (%)',
+                        suffix: _discountKindSuffix(
+                          value: mrpSaleDiscountKind,
+                          onChanged: onMrpSaleDiscountKindChanged,
+                        ),
                       ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: _qtyFormatters,
+                      onChanged: (v) =>
+                          onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: _qtyFormatters,
-                    onChanged: (v) =>
-                        onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
                   ),
                 ),
             ],
@@ -305,17 +331,20 @@ class PricingSection extends StatelessWidget {
     return FormSection(
       title: 'Sale Price',
       padding: _cardPadding,
+      hugWidth: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           FormGrid(
             rowGap: 12,
+            hugWidth: true,
             cells: [
               FormGridCell(
                 span: 3,
                 child: _priceField(
                   controller: salePriceController,
-                  hint: 'Sale Price',
+                  label: 'Sale Price',
                   onChanged: onSalePriceChanged,
                   taxMode: salePriceTaxMode,
                   onTaxModeChanged: onSalePriceTaxModeChanged,
@@ -324,22 +353,25 @@ class PricingSection extends StatelessWidget {
               if (showSalePriceDiscount)
                 FormGridCell(
                   span: 3,
-                  child: TextField(
-                    controller: salePriceDiscountController,
-                    style: saleFieldTextStyle,
-                    decoration: buildFormControlDecoration(
-                      hint: 'Disc. On Sale Price...',
-                      suffix: _discountKindSuffix(
-                        value: salePriceDiscountKind,
-                        onChanged: onSalePriceDiscountKindChanged,
+                  child: _floatingField(
+                    label: 'Disc. On Sale Price...',
+                    child: TextField(
+                      controller: salePriceDiscountController,
+                      style: saleFieldTextStyle,
+                      decoration: buildFormControlDecoration(
+                        labelText: 'Disc. On Sale Price...',
+                        suffix: _discountKindSuffix(
+                          value: salePriceDiscountKind,
+                          onChanged: onSalePriceDiscountKindChanged,
+                        ),
                       ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: _qtyFormatters,
+                      onChanged: (v) =>
+                          onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: _qtyFormatters,
-                    onChanged: (v) =>
-                        onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
                   ),
                 ),
             ],
@@ -347,21 +379,23 @@ class PricingSection extends StatelessWidget {
           _amountInWords(salePriceAmount),
           if (wholesalePriceEnabled && !showWholesaleSection) ...[
             const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: onAddWholesale,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton(
+                  onPressed: onAddWholesale,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    '+ Add Wholesale Price',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
                 ),
-                child: const Text(
-                  '+ Add Wholesale Price',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-              ),
+              ],
             ),
           ],
         ],
@@ -373,17 +407,20 @@ class PricingSection extends StatelessWidget {
     return FormSection(
       title: 'Wholesale Price',
       padding: _cardPadding,
+      hugWidth: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           FormGrid(
             rowGap: 12,
+            hugWidth: true,
             cells: [
               FormGridCell(
                 span: 3,
                 child: _priceField(
                   controller: wholesalePriceController,
-                  hint: 'Wholesale Price',
+                  label: 'Wholesale Price',
                   onChanged: onWholesalePriceChanged,
                   taxMode: wholesalePriceTaxMode,
                   onTaxModeChanged: onWholesalePriceTaxModeChanged,
@@ -391,19 +428,24 @@ class PricingSection extends StatelessWidget {
               ),
               FormGridCell(
                 span: 3,
-                child: TextField(
-                  controller: minWholesaleQtyController,
-                  style: saleFieldTextStyle,
-                  decoration: buildFormControlDecoration(
-                    hint: 'Minimum Wholesale Qty',
-                    suffix: _minWholesaleQtyUnitSuffix(baseUnitId: baseUnitId),
+                child: _floatingField(
+                  label: 'Minimum Wholesale Qty',
+                  child: TextField(
+                    controller: minWholesaleQtyController,
+                    style: saleFieldTextStyle,
+                    decoration: buildFormControlDecoration(
+                      labelText: 'Minimum Wholesale Qty',
+                      suffix: _minWholesaleQtyUnitSuffix(
+                        baseUnitId: baseUnitId,
+                      ),
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: _qtyFormatters,
+                    onChanged: (v) =>
+                        onMinWholesaleQtyChanged(double.tryParse(v) ?? 0),
                   ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: _qtyFormatters,
-                  onChanged: (v) =>
-                      onMinWholesaleQtyChanged(double.tryParse(v) ?? 0),
                 ),
               ),
             ],
@@ -423,7 +465,7 @@ class PricingSection extends StatelessWidget {
         children: [
           _priceField(
             controller: purchasePriceController,
-            hint: 'Purchase Price',
+            label: 'Purchase Price',
             onChanged: onPurchasePriceChanged,
             taxMode: purchasePriceTaxMode,
             onTaxModeChanged: onPurchasePriceTaxModeChanged,
@@ -436,9 +478,8 @@ class PricingSection extends StatelessWidget {
     final taxesSection = FormSection(
       title: 'Taxes',
       padding: _cardPadding,
-      child: AppFormField(
+      child: _floatingField(
         label: 'Tax Rate',
-        floatingLabel: true,
         child: InputDecorator(
           isEmpty: taxRate.isEmpty,
           decoration: buildFormControlDecoration(labelText: 'Tax Rate'),
@@ -474,13 +515,18 @@ class PricingSection extends StatelessWidget {
     return FormSection(
       title: 'Additional Cess',
       padding: _cardPadding,
-      child: TextField(
-        controller: additionalCessController,
-        style: saleFieldTextStyle,
-        decoration: buildFormControlDecoration(hint: 'Additional Cess (%)'),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: _qtyFormatters,
-        onChanged: (v) => onAdditionalCessChanged!(double.tryParse(v) ?? 0),
+      child: _floatingField(
+        label: 'Additional Cess (%)',
+        child: TextField(
+          controller: additionalCessController!,
+          style: saleFieldTextStyle,
+          decoration: buildFormControlDecoration(
+            labelText: 'Additional Cess (%)',
+          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: _qtyFormatters,
+          onChanged: (v) => onAdditionalCessChanged!(double.tryParse(v) ?? 0),
+        ),
       ),
     );
   }

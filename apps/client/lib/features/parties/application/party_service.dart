@@ -18,6 +18,7 @@ import 'package:billing_baba/features/parties/data/party_repository.dart';
 import 'package:billing_baba/features/parties/models/add_party_result.dart';
 import 'package:billing_baba/features/parties/models/create_party_request.dart';
 import 'package:billing_baba/features/parties/models/delete_status_dto.dart';
+import 'package:billing_baba/features/parties/models/party_group_entry.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/models/party_list_filter.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
@@ -309,16 +310,16 @@ class PartyService {
         .firstOrNull;
   }
 
-  Future<List<String>> readPartyGroupNames() async {
+  Future<List<PartyGroupEntry>> readPartyGroupRegistry() async {
     final businessId = _businessId;
     if (businessId == null || businessId.isEmpty) return [];
-    return _cache.readPartyGroupNames(businessId);
+    return _cache.readPartyGroupRegistry(businessId);
   }
 
-  Future<void> savePartyGroupNames(List<String> names) async {
+  Future<void> savePartyGroupRegistry(List<PartyGroupEntry> entries) async {
     final businessId = _businessId;
     if (businessId == null || businessId.isEmpty) return;
-    await _cache.savePartyGroupNames(businessId, names);
+    await _cache.savePartyGroupRegistry(businessId, entries);
   }
 
   /// All locally cached parties with extensions — ignores Parties page filters.

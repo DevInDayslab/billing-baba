@@ -1,6 +1,7 @@
 import 'package:billing_baba/features/inventory/inventory_constants.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_bom_model.dart';
@@ -10,6 +11,7 @@ import 'package:billing_baba/features/inventory/models/requests/item_bom_request
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 
 abstract final class AddItemFormMapper {
   static CreateItemRequest toCreateRequest(
@@ -36,7 +38,7 @@ abstract final class AddItemFormMapper {
         form.itemType == ItemType.product && form.openingQty > 0;
 
     return CreateItemRequest(
-      name: form.itemName.trim(),
+      name: Validators.normalizeMasterName(form.itemName),
       shortName: form.shortName.trim().isEmpty ? null : form.shortName.trim(),
       alias: form.alias.trim().isEmpty ? null : form.alias.trim(),
       searchKeywords: _parseSearchKeywords(form.searchKeywords),
@@ -102,7 +104,7 @@ abstract final class AddItemFormMapper {
         openingChanged;
 
     return UpdateItemRequest(
-      name: form.itemName.trim(),
+      name: Validators.normalizeMasterName(form.itemName),
       shortName: form.shortName.trim(),
       clearShortName: form.shortName.trim().isEmpty,
       alias: form.alias.trim(),
@@ -141,12 +143,12 @@ abstract final class AddItemFormMapper {
           : null,
       openingGodownId: includeOpeningStock ? godownId : null,
       location: location,
-      customFields: ItemCustomFieldsCodec.encode(form.customFieldValues),
+      customFields: _customFieldsPayload(form),
     );
   }
 
   static Map<String, String>? _customFieldsPayload(AddItemFormState form) {
-    final encoded = ItemCustomFieldsCodec.encode(form.customFieldValues);
+    final encoded = ItemPricingTaxCodec.mergeWithFormCustomFields(form);
     return encoded.isEmpty ? null : encoded;
   }
 

@@ -2,6 +2,7 @@ import 'package:billing_baba/core/theme/app_gradients.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_categories_provider.dart';
+import 'package:billing_baba/features/inventory/application/inventory_item_sold_quantity_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_search_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
@@ -25,6 +26,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 const _dialogWidth = 920.0;
 const _dialogHeight = 600.0;
+const _catalogStatusDialogWidth = 760.0;
+const _catalogStatusDialogHeight = 520.0;
 const _sidebarWidth = 280.0;
 
 const _bulkItemNameFontSize = 13.0;
@@ -356,12 +359,10 @@ class _BulkCatalogStatusDialogState
   Widget build(BuildContext context) {
     final allItems = ref.watch(inventoryItemListProvider);
     final eligible = _eligibleItems(allItems);
-    final selected = eligible.where((i) => _selectedIds.contains(i.id));
+    final selected = eligible.where((i) => _selectedIds.contains(i.id)).toList();
 
-    return _BulkDialogShell(
+    return _BulkCatalogStatusTableShell(
       title: widget.title,
-      description: widget.description,
-      heroIcon: widget.active ? LucideIcons.eye : LucideIcons.eyeOff,
       items: eligible,
       emptyMessage: widget.emptyMessage,
       selectedIds: _selectedIds,
@@ -370,11 +371,15 @@ class _BulkCatalogStatusDialogState
           ..clear()
           ..addAll(ids);
       }),
-      primaryLabel: widget.active ? 'Mark active' : 'Mark inactive',
-      primaryIcon: widget.active ? LucideIcons.eye : LucideIcons.eyeOff,
-      showQuantityBadge: widget.itemType == ItemType.product,
+      showQuantityColumn: widget.itemType == ItemType.product,
+      showSoldColumn: widget.itemType == ItemType.product,
+      infoBannerText: widget.active
+          ? 'Showing only inactive items'
+          : 'Showing only active items',
+      primaryLabel: widget.active ? 'Mark as Active' : 'Mark as Inactive',
+      destructivePrimary: !widget.active,
       isSaving: _isSaving,
-      onPrimary: () => _apply(selected.toList()),
+      onPrimary: selected.isEmpty ? null : () => _apply(selected),
     );
   }
 }
@@ -391,11 +396,19 @@ class _BulkAssignCodeDialog extends ConsumerStatefulWidget {
 
 class _BulkAssignCodeDialogState extends ConsumerState<_BulkAssignCodeDialog> {
   final _selectedIds = <String>{};
-  var _onlyWithoutBarcode = true;
   var _isSaving = false;
 
+  bool _itemHasNoCode(InventoryItem item) {
+    final code = item.barcode?.trim();
+    return code == null || code.isEmpty;
+  }
+
   List<InventoryItem> _eligibleItems(List<InventoryItem> all) {
-    return all.where((item) => item.type == widget.itemType).toList()
+    return all
+        .where(
+          (item) => item.type == widget.itemType && _itemHasNoCode(item),
+        )
+        .toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
@@ -406,7 +419,7 @@ class _BulkAssignCodeDialogState extends ConsumerState<_BulkAssignCodeDialog> {
         .read(inventoryItemsProvider.notifier)
         .bulkAssignBarcodes(
           items: selected,
-          onlyWithoutBarcode: _onlyWithoutBarcode,
+          onlyWithoutBarcode: true,
         );
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -427,43 +440,26 @@ class _BulkAssignCodeDialogState extends ConsumerState<_BulkAssignCodeDialog> {
   @override
   Widget build(BuildContext context) {
     final eligible = _eligibleItems(ref.watch(inventoryItemListProvider));
-    final selected = eligible.where((i) => _selectedIds.contains(i.id));
+    final selected =
+        eligible.where((i) => _selectedIds.contains(i.id)).toList();
 
-    return _BulkDialogShell(
+    return _BulkCatalogStatusTableShell(
       title: 'Bulk Assign Code',
-      description:
-          'Auto-generate item codes (barcodes) for the selected items.',
-      heroIcon: LucideIcons.barcode,
       items: eligible,
-      emptyMessage: 'No items available',
+      emptyMessage: 'No items without a code',
       selectedIds: _selectedIds,
       onSelectionChanged: (ids) => setState(() {
         _selectedIds
           ..clear()
           ..addAll(ids);
       }),
-      primaryLabel: 'Assign codes',
-      primaryIcon: LucideIcons.barcode,
-      showQuantityBadge: widget.itemType == ItemType.product,
+      showQuantityColumn: widget.itemType == ItemType.product,
+      showSoldColumn: false,
+      infoBannerText: "Showing items that don't have item code",
+      primaryLabel: 'Assign Code',
+      destructivePrimary: true,
       isSaving: _isSaving,
-      onPrimary: () => _apply(selected.toList()),
-      footer: Row(
-        children: [
-          Checkbox(
-            value: _onlyWithoutBarcode,
-            onChanged: (value) =>
-                setState(() => _onlyWithoutBarcode = value ?? true),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          const Expanded(
-            child: Text(
-              'Only assign to items without an existing code',
-              style: TextStyle(fontSize: 13),
-            ),
-          ),
-        ],
-      ),
+      onPrimary: selected.isEmpty ? null : () => _apply(selected),
     );
   }
 }
@@ -1106,6 +1102,600 @@ class _BulkQuantityBadge extends StatelessWidget {
           fontWeight: FontWeight.w600,
           height: 1.2,
           color: color,
+        ),
+      ),
+    );
+  }
+}
+
+enum _CatalogStatusSortField { name, quantity, soldLast90Days }
+
+class _BulkCatalogStatusTableShell extends ConsumerStatefulWidget {
+  const _BulkCatalogStatusTableShell({
+    required this.title,
+    required this.items,
+    required this.emptyMessage,
+    required this.selectedIds,
+    required this.onSelectionChanged,
+    required this.showQuantityColumn,
+    this.showSoldColumn = false,
+    required this.infoBannerText,
+    required this.primaryLabel,
+    required this.destructivePrimary,
+    required this.isSaving,
+    required this.onPrimary,
+  });
+
+  final String title;
+  final List<InventoryItem> items;
+  final String emptyMessage;
+  final Set<String> selectedIds;
+  final ValueChanged<Set<String>> onSelectionChanged;
+  final bool showQuantityColumn;
+  final bool showSoldColumn;
+  final String infoBannerText;
+  final String primaryLabel;
+  final bool destructivePrimary;
+  final bool isSaving;
+  final VoidCallback? onPrimary;
+
+  @override
+  ConsumerState<_BulkCatalogStatusTableShell> createState() =>
+      _BulkCatalogStatusTableShellState();
+}
+
+class _BulkCatalogStatusTableShellState
+    extends ConsumerState<_BulkCatalogStatusTableShell> {
+  var _searchQuery = '';
+  _CatalogStatusSortField _sortField = _CatalogStatusSortField.name;
+  var _sortAscending = true;
+
+  List<InventoryItem> get _visibleItems {
+    final engine = ref.read(inventorySearchEngineProvider);
+    final filtered = searchInventoryItems(
+      engine,
+      widget.items,
+      query: _searchQuery,
+    ).toList();
+
+    final soldMap = widget.showSoldColumn
+        ? ref.watch(itemQuantitySoldLast90DaysProvider).asData?.value
+        : null;
+
+    filtered.sort((a, b) {
+      final comparison = switch (_sortField) {
+        _CatalogStatusSortField.name => a.name.toLowerCase().compareTo(
+          b.name.toLowerCase(),
+        ),
+        _CatalogStatusSortField.quantity => _itemQuantity(a).compareTo(
+          _itemQuantity(b),
+        ),
+        _CatalogStatusSortField.soldLast90Days => widget.showSoldColumn
+            ? _soldQuantity(a.id, soldMap).compareTo(
+                _soldQuantity(b.id, soldMap),
+              )
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      };
+      return _sortAscending ? comparison : -comparison;
+    });
+    return filtered;
+  }
+
+  double _itemQuantity(InventoryItem item) {
+    return InventoryStockCalculator.metricsFromItem(item).physicalQuantity;
+  }
+
+  double _soldQuantity(String itemId, Map<String, double>? soldMap) {
+    return soldMap?[itemId] ?? 0;
+  }
+
+  void _toggleSort(_CatalogStatusSortField field) {
+    setState(() {
+      if (_sortField == field) {
+        _sortAscending = !_sortAscending;
+      } else {
+        _sortField = field;
+        _sortAscending = true;
+      }
+    });
+  }
+
+  void _toggleAll(List<InventoryItem> visible) {
+    final next = Set<String>.from(widget.selectedIds);
+    final allSelected =
+        visible.isNotEmpty && visible.every((i) => next.contains(i.id));
+    if (allSelected) {
+      for (final item in visible) {
+        next.remove(item.id);
+      }
+    } else {
+      next.addAll(visible.map((i) => i.id));
+    }
+    widget.onSelectionChanged(next);
+  }
+
+  void _toggleItem(String id) {
+    final next = Set<String>.from(widget.selectedIds);
+    if (next.contains(id)) {
+      next.remove(id);
+    } else {
+      next.add(id);
+    }
+    widget.onSelectionChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _visibleItems;
+    final allSelected =
+        visible.isNotEmpty &&
+        visible.every((i) => widget.selectedIds.contains(i.id));
+    final soldAsync = widget.showSoldColumn
+        ? ref.watch(itemQuantitySoldLast90DaysProvider)
+        : null;
+    final soldMap = soldAsync?.asData?.value;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: ClipRRect(
+        borderRadius: AppRadius.lgBorder,
+        child: SizedBox(
+          width: _catalogStatusDialogWidth,
+          height: _catalogStatusDialogHeight,
+          child: Material(
+            color: AppColors.surface,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          style: AppTypography.inter(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: widget.isSaving
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close, size: 20),
+                        tooltip: 'Close',
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  InventorySearchField(
+                    hint: 'Search items',
+                    initialValue: _searchQuery,
+                    onChanged: (query) => setState(() => _searchQuery = query),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _CatalogStatusTableHeader(
+                    allSelected: allSelected,
+                    hasItems: visible.isNotEmpty,
+                    sortField: _sortField,
+                    sortAscending: _sortAscending,
+                    showQuantityColumn: widget.showQuantityColumn,
+                    showSoldColumn: widget.showSoldColumn,
+                    onSelectAll: () => _toggleAll(visible),
+                    onSortName: () => _toggleSort(_CatalogStatusSortField.name),
+                    onSortQuantity: () =>
+                        _toggleSort(_CatalogStatusSortField.quantity),
+                    onSortSold: () =>
+                        _toggleSort(_CatalogStatusSortField.soldLast90Days),
+                  ),
+                  Expanded(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(color: inventoryCardBorder),
+                          right: BorderSide(color: inventoryCardBorder),
+                          bottom: BorderSide(color: inventoryCardBorder),
+                        ),
+                      ),
+                      child: visible.isEmpty
+                          ? Center(
+                              child: Text(
+                                widget.emptyMessage,
+                                style: InventoryStyles.emptyStateStyle,
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: visible.length,
+                              itemBuilder: (context, index) {
+                                final item = visible[index];
+                                final isSelected = widget.selectedIds.contains(
+                                  item.id,
+                                );
+                                final soldQty = widget.showSoldColumn &&
+                                        soldAsync != null &&
+                                        soldAsync.isLoading
+                                    ? null
+                                    : widget.showSoldColumn
+                                    ? _soldQuantity(item.id, soldMap)
+                                    : null;
+                                return _CatalogStatusItemRow(
+                                  item: item,
+                                  isSelected: isSelected,
+                                  showQuantityColumn:
+                                      widget.showQuantityColumn,
+                                  showSoldColumn: widget.showSoldColumn,
+                                  quantity: _itemQuantity(item),
+                                  soldLast90Days: soldQty,
+                                  onToggle: () => _toggleItem(item.id),
+                                );
+                              },
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: _BulkCatalogInfoBanner(
+                        text: widget.infoBannerText,
+                      )),
+                      const SizedBox(width: AppSpacing.md),
+                      OutlinedButton(
+                        onPressed: widget.isSaving
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.textPrimary,
+                          backgroundColor: const Color(0xFFF5F5F5),
+                          side: const BorderSide(color: inventoryCardBorder),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      widget.isSaving
+                          ? FilledButton(
+                              onPressed: null,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: widget.destructivePrimary
+                                    ? inventoryNegativeColor
+                                    : AppColors.primary,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 12,
+                                ),
+                              ),
+                              child: const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            )
+                          : FilledButton(
+                              onPressed: widget.onPrimary,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: widget.destructivePrimary
+                                    ? inventoryNegativeColor
+                                    : AppColors.primary,
+                                disabledBackgroundColor:
+                                    (widget.destructivePrimary
+                                            ? inventoryNegativeColor
+                                            : AppColors.primary)
+                                        .withValues(alpha: 0.4),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              child: Text(
+                                widget.primaryLabel,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BulkCatalogInfoBanner extends StatelessWidget {
+  const _BulkCatalogInfoBanner({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.info_outline,
+            size: 18,
+            color: AppColors.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTypography.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CatalogStatusTableHeader extends StatelessWidget {
+  const _CatalogStatusTableHeader({
+    required this.allSelected,
+    required this.hasItems,
+    required this.sortField,
+    required this.sortAscending,
+    required this.showQuantityColumn,
+    this.showSoldColumn = false,
+    required this.onSelectAll,
+    required this.onSortName,
+    required this.onSortQuantity,
+    required this.onSortSold,
+  });
+
+  final bool allSelected;
+  final bool hasItems;
+  final _CatalogStatusSortField sortField;
+  final bool sortAscending;
+  final bool showQuantityColumn;
+  final bool showSoldColumn;
+  final VoidCallback onSelectAll;
+  final VoidCallback onSortName;
+  final VoidCallback onSortQuantity;
+  final VoidCallback onSortSold;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F5F5),
+        border: Border.all(color: inventoryCardBorder),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 40,
+            child: Checkbox(
+              value: allSelected && hasItems,
+              tristate: true,
+              onChanged: hasItems ? (_) => onSelectAll() : null,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              activeColor: inventoryTabActiveColor,
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: _CatalogStatusSortableHeaderCell(
+              label: 'Item Name',
+              isActive: sortField == _CatalogStatusSortField.name,
+              ascending: sortAscending,
+              onTap: onSortName,
+            ),
+          ),
+          if (showQuantityColumn)
+            SizedBox(
+              width: showSoldColumn ? 88 : 100,
+              child: _CatalogStatusSortableHeaderCell(
+                label: 'Quantity',
+                isActive: sortField == _CatalogStatusSortField.quantity,
+                ascending: sortAscending,
+                onTap: onSortQuantity,
+                alignment: Alignment.centerRight,
+              ),
+            ),
+          if (showSoldColumn)
+            SizedBox(
+              width: 168,
+              child: _CatalogStatusSortableHeaderCell(
+                label: 'Quantity Sold in Last 90 Days',
+                isActive: sortField == _CatalogStatusSortField.soldLast90Days,
+                ascending: sortAscending,
+                onTap: onSortSold,
+                alignment: Alignment.centerRight,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CatalogStatusSortableHeaderCell extends StatelessWidget {
+  const _CatalogStatusSortableHeaderCell({
+    required this.label,
+    required this.isActive,
+    required this.ascending,
+    required this.onTap,
+    this.alignment = Alignment.centerLeft,
+  });
+
+  final String label;
+  final bool isActive;
+  final bool ascending;
+  final VoidCallback onTap;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Align(
+        alignment: alignment,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: InventoryStyles.listHeaderStyle,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              isActive
+                  ? (ascending ? Icons.arrow_upward : Icons.arrow_downward)
+                  : Icons.swap_vert,
+              size: 14,
+              color: Colors.grey.shade500,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogStatusItemRow extends StatelessWidget {
+  const _CatalogStatusItemRow({
+    required this.item,
+    required this.isSelected,
+    required this.showQuantityColumn,
+    this.showSoldColumn = false,
+    required this.quantity,
+    required this.soldLast90Days,
+    required this.onToggle,
+  });
+
+  final InventoryItem item;
+  final bool isSelected;
+  final bool showQuantityColumn;
+  final bool showSoldColumn;
+  final double quantity;
+  final double? soldLast90Days;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final quantityColor = listQuantityColor(
+      quantity,
+      reorderLevel: item.reorderLevel,
+    );
+
+    return Material(
+      color: isSelected ? inventorySelectedRowColor : Colors.transparent,
+      child: InkWell(
+        onTap: onToggle,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 10,
+          ),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: inventoryCardBorder)),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 40,
+                child: Checkbox(
+                  value: isSelected,
+                  onChanged: (_) => onToggle(),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  activeColor: inventoryTabActiveColor,
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  item.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (showQuantityColumn)
+                SizedBox(
+                  width: showSoldColumn ? 88 : 100,
+                  child: Text(
+                    formatQuantityValue(quantity),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 13, color: quantityColor),
+                  ),
+                ),
+              if (showSoldColumn)
+                SizedBox(
+                  width: 168,
+                  child: Text(
+                    soldLast90Days == null
+                        ? '—'
+                        : formatQuantityValue(soldLast90Days!),
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

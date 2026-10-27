@@ -18,6 +18,7 @@ import 'package:billing_baba/features/business/presentation/desktop/widgets/busi
 import 'package:billing_baba/features/business/utils/business_category_value.dart';
 import 'package:billing_baba/features/business/utils/business_type_value.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
@@ -30,6 +31,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+const _editBusinessOutlinedBorder = OutlineInputBorder(
+  borderRadius: BorderRadius.all(Radius.circular(6)),
+  borderSide: BorderSide(color: Color(0xFFCCCCCC)),
+);
 
 const double _compactBreakpoint = 860;
 const double _dialogWideWidth = 1080;
@@ -218,6 +224,10 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
   String _initialIfsc = '';
   var _bankSnapshotCaptured = false;
 
+  final _accountBooksBeginningDatePickerKey =
+      GlobalKey<SaleSingleDatePickerAnchorState>();
+  late DateTime _accountBooksBeginningDate;
+
   @override
   void initState() {
     super.initState();
@@ -232,6 +242,9 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
     _selectedBusinessTypes = parseBusinessTypes(profile.businessType);
     _businessCategory = profile.businessCategory;
     _state = profile.state;
+    _accountBooksBeginningDate = _clampAccountBooksDate(
+      profile.accountBooksBeginningDate ?? DateTime.now(),
+    );
     _currencyDisplayController = TextEditingController(
       text: _currencyLabels[profile.currency] ?? profile.currency,
     );
@@ -265,6 +278,17 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
   }
 
   void _onFormFieldChanged() => setState(() {});
+
+  DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  DateTime _todayDateOnly() => _dateOnly(DateTime.now());
+
+  DateTime _clampAccountBooksDate(DateTime date) {
+    final normalized = _dateOnly(date);
+    final today = _todayDateOnly();
+    return normalized.isAfter(today) ? today : normalized;
+  }
 
   Future<void> _initBrandingAndBank() async {
     final api = await ref.read(apiClientProvider.future);
@@ -328,6 +352,7 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       pincode: profile.pincode,
       address: profile.address,
       upiId: profile.upiId,
+      accountBooksBeginningDate: profile.accountBooksBeginningDate,
     );
   }
 
@@ -454,6 +479,7 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       pincode: _pincodeController.text,
       address: _addressController.text,
       upiId: _upiIdController.text,
+      accountBooksBeginningDate: _dateOnly(_accountBooksBeginningDate),
     );
   }
 
@@ -889,6 +915,12 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       onBusinessCategoryChanged: (value) =>
           setState(() => _businessCategory = value),
       onStateChanged: (value) => setState(() => _state = value),
+      accountBooksBeginningDate: _accountBooksBeginningDate,
+      accountBooksBeginningDatePickerKey: _accountBooksBeginningDatePickerKey,
+      todayDateOnly: _todayDateOnly(),
+      onAccountBooksBeginningDateChanged: (date) => setState(
+        () => _accountBooksBeginningDate = _clampAccountBooksDate(date),
+      ),
       hasPaymentDetails: _hasPaymentDetails,
       onOpenPaymentDetails: _openPaymentDetailsDialog,
       signaturePreviewBytes: _signatureOptimisticBytes,
@@ -971,14 +1003,18 @@ class _EditBusinessFormContent extends StatelessWidget {
     required this.onSelectedBusinessTypesChanged,
     required this.onBusinessCategoryChanged,
     required this.onStateChanged,
+    required this.accountBooksBeginningDate,
+    required this.accountBooksBeginningDatePickerKey,
+    required this.todayDateOnly,
+    required this.onAccountBooksBeginningDateChanged,
     required this.hasPaymentDetails,
     required this.onOpenPaymentDetails,
     required this.signaturePreviewBytes,
     required this.signatureImageUrl,
     required this.onPickSignature,
-    this.onClearSignature,
     required this.onCancel,
     required this.onSubmit,
+    this.onClearSignature,
   });
 
   final GlobalKey<FormState> formKey;
@@ -1002,6 +1038,11 @@ class _EditBusinessFormContent extends StatelessWidget {
   final ValueChanged<List<String>> onSelectedBusinessTypesChanged;
   final ValueChanged<String?> onBusinessCategoryChanged;
   final ValueChanged<String?> onStateChanged;
+  final DateTime accountBooksBeginningDate;
+  final GlobalKey<SaleSingleDatePickerAnchorState>
+  accountBooksBeginningDatePickerKey;
+  final DateTime todayDateOnly;
+  final ValueChanged<DateTime> onAccountBooksBeginningDateChanged;
   final bool hasPaymentDetails;
   final VoidCallback onOpenPaymentDetails;
   final Uint8List? signaturePreviewBytes;
@@ -1241,6 +1282,32 @@ class _EditBusinessFormContent extends StatelessWidget {
               if (trimmed.isEmpty) return null;
               return Validators.email(trimmed);
             },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        BusinessLabeledField(
+          label: 'Account Books Beginning Date',
+          child: SaleEditableSingleDateField(
+            datePickerKey: accountBooksBeginningDatePickerKey,
+            selectedDate: accountBooksBeginningDate,
+            lastDate: todayDateOnly,
+            onDateSelected: onAccountBooksBeginningDateChanged,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+            ),
+            decoration: const InputDecoration(
+              hintText: 'DD/MM/YYYY',
+              hintStyle: TextStyle(color: AppColors.textSecondary),
+              border: _editBusinessOutlinedBorder,
+              enabledBorder: _editBusinessOutlinedBorder,
+              focusedBorder: _editBusinessOutlinedBorder,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm + 4,
+                vertical: AppSpacing.sm + 4,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.md),

@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/utils/gst_tax_rate_search.dart';
 import 'package:billing_baba/features/inventory/utils/gst_tax_slabs.dart';
 import 'package:flutter/material.dart';
 
@@ -30,23 +31,10 @@ class GstTaxRateOption {
     return percent!.toString();
   }
 
-  bool matchesQuery(String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    if (title.toLowerCase().contains(q)) return true;
-    if (value.toLowerCase().contains(q)) return true;
-    if (percent != null) {
-      final p = percent!.toString();
-      if (p.contains(q) || p.replaceAll('.0', '').contains(q)) return true;
-      if (percent == percent!.roundToDouble() &&
-          '${percent!.toInt()}'.contains(q)) {
-        return true;
-      }
-    }
-    if (q == 'nil') return percent == 0;
-    if (q == 'exempt') return title == 'Exempt' || percent == 0;
-    return false;
-  }
+  bool matchesQuery(String query) =>
+      GstTaxRateSearch.score(this, query) != null;
+
+  int? matchScore(String query) => GstTaxRateSearch.score(this, query);
 }
 
 abstract final class GstTaxRateCatalog {

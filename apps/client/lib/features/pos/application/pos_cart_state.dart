@@ -3,11 +3,13 @@ import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 
 class PosCartState {
   const PosCartState({
     this.items = const [],
     this.customerName,
+    this.partyId,
     this.payments = const [],
     this.heldBills = const [],
     this.warehouseLabel = 'Main Store',
@@ -15,6 +17,7 @@ class PosCartState {
     this.billDiscountPercent = 0,
     this.billDiscountFixedAmount = 0,
     this.taxOption = PosCartState.defaultTaxOption,
+    this.orderType = SaleScreenOrderType.pos,
   });
 
   /// Vyapar-style bill tax label ([GstTaxRateCatalog]).
@@ -22,6 +25,7 @@ class PosCartState {
 
   final List<CartItem> items;
   final String? customerName;
+  final String? partyId;
   final List<PaymentEntry> payments;
   final List<HeldBill> heldBills;
   final String warehouseLabel;
@@ -32,6 +36,7 @@ class PosCartState {
   final double billDiscountFixedAmount;
 
   final String taxOption;
+  final SaleScreenOrderType orderType;
 
   bool get usesBillDiscountFixed => billDiscountFixedAmount > 0;
 
@@ -40,10 +45,11 @@ class PosCartState {
 
   bool get usesIgst => taxOption.trim().toUpperCase().startsWith('IGST');
 
-  double get subtotal => items.fold(0, (sum, item) => sum + item.grossTotal);
+  double get subtotal =>
+      items.fold(0, (sum, item) => sum + item.lineDiscountBaseGross);
 
   double get totalDiscount =>
-      items.fold(0, (sum, item) => sum + item.discountAmount);
+      items.fold(0, (sum, item) => sum + item.lineDiscountSavings);
 
   double get taxableAmount => subtotal - totalDiscount;
 
@@ -92,6 +98,8 @@ class PosCartState {
     List<CartItem>? items,
     String? customerName,
     bool clearCustomerName = false,
+    String? partyId,
+    bool clearPartyId = false,
     List<PaymentEntry>? payments,
     List<HeldBill>? heldBills,
     String? warehouseLabel,
@@ -99,12 +107,14 @@ class PosCartState {
     double? billDiscountPercent,
     double? billDiscountFixedAmount,
     String? taxOption,
+    SaleScreenOrderType? orderType,
   }) {
     return PosCartState(
       items: items ?? this.items,
       customerName: clearCustomerName
           ? null
           : (customerName ?? this.customerName),
+      partyId: clearPartyId ? null : (partyId ?? this.partyId),
       payments: payments ?? this.payments,
       heldBills: heldBills ?? this.heldBills,
       warehouseLabel: warehouseLabel ?? this.warehouseLabel,
@@ -113,6 +123,7 @@ class PosCartState {
       billDiscountFixedAmount:
           billDiscountFixedAmount ?? this.billDiscountFixedAmount,
       taxOption: taxOption ?? this.taxOption,
+      orderType: orderType ?? this.orderType,
     );
   }
 
@@ -157,10 +168,13 @@ List<PaymentEntry> applySplitPaymentCascade({
 }
 
 double heldBillTotal(List<CartItem> items) {
-  final subtotal = items.fold<double>(0, (sum, item) => sum + item.grossTotal);
+  final subtotal = items.fold<double>(
+    0,
+    (sum, item) => sum + item.lineDiscountBaseGross,
+  );
   final discount = items.fold<double>(
     0,
-    (sum, item) => sum + item.discountAmount,
+    (sum, item) => sum + item.lineDiscountSavings,
   );
   final taxable = subtotal - discount;
   final tax = taxable * 0.18;

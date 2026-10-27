@@ -554,7 +554,7 @@ class PartyModel {
   }
 
   static String _normalizedPartyName(String value) {
-    return Validators.capitalizeFirstLetter(value);
+    return Validators.normalizeMasterName(value);
   }
 
   static String _normalizedLegalName(String value) {

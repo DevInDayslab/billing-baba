@@ -38,6 +38,9 @@ abstract final class FormSpacing {
   static const double cardRadius = AppRadius.md;
 
   static const double dialogWidth = 1120;
+
+  /// Usable inner width of wide add-item / ERP dialogs (dialog minus horizontal padding).
+  static const double contentColumnWidth = dialogWidth - page * 2;
   static const double dialogMaxWidth = 1160;
   static const double dialogCompactMaxWidth = 560;
   static const double dialogMediumMaxWidth = 720;
