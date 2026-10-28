@@ -64,7 +64,10 @@ class _PartyListSortState {
 }
 
 /// Fixed width for the Amount column in the Parties left list header.
-const partyListAmountHeaderWidth = 112.0;
+const partyListAmountHeaderWidth = 120.0;
+
+/// Inset so long currency values do not clip against the list panel edge.
+const partyListAmountCellRightInset = AppSpacing.sm;
 
 const _partyListFilterConfig = ColumnFilter(
   id: 'party_status',
@@ -407,13 +410,18 @@ class _PartyListTile extends StatelessWidget {
             ),
             SizedBox(
               width: partyListAmountHeaderWidth,
-              child: AppEllipsisText(
-                amountText,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: amountColor,
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  right: partyListAmountCellRightInset,
+                ),
+                child: AppEllipsisText(
+                  amountText,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: amountColor,
+                  ),
                 ),
               ),
             ),

@@ -52,6 +52,7 @@ class PosSaleService {
     String? partyId,
     String? notes,
     String? customerName,
+    bool useSystemDocumentDateTime = false,
   }) async {
     if (cart.items.isEmpty) {
       throw const PosRepositoryException(message: 'Cart is empty');
@@ -69,6 +70,7 @@ class PosSaleService {
       posSessionId: session.id,
       partyId: partyId ?? cart.partyId,
       notes: notes,
+      useSystemDocumentDateTime: useSystemDocumentDateTime,
     );
     final itemNameToId = {
       for (final item in cart.items) item.item.name: item.item.id,

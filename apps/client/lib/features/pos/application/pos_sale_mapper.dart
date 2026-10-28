@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
@@ -5,6 +6,7 @@ import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/models/sales_document_draft_input.dart';
+import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 const _uuid = Uuid();
@@ -24,14 +26,24 @@ SalesDocumentDraftInput mapPosCartToDraftInput({
   String? partyId,
   String? notes,
   SaleScreenOrderType? orderType,
+  bool useSystemDocumentDateTime = false,
 }) {
   final resolvedType = orderType ?? cart.orderType;
+  final now = DateTime.now();
+  final documentDate = useSystemDocumentDateTime
+      ? DateTime(now.year, now.month, now.day)
+      : cart.effectiveDocumentDate;
+  final documentTime = useSystemDocumentDateTime
+      ? TimeOfDay.fromDateTime(now)
+      : cart.invoiceTime;
   return SalesDocumentDraftInput(
     documentType: resolvedType.documentType,
     documentSeries: resolvedType.documentSeries,
     partyId: partyId ?? cart.partyId,
-    documentDate: DateTime.now(),
+    documentDate: documentDate,
+    documentTime: documentTime,
     notes: notes,
+    requestedDocumentNumber: requestedPosDocumentNumber(cart),
     items: mapPosCartItemsToSaleLines(
       cart.items,
       billDiscountAmount: cart.billDiscountAmount,
@@ -39,6 +51,13 @@ SalesDocumentDraftInput mapPosCartToDraftInput({
     taxOption: _posTaxOptionForCart(cart),
     posSessionId: resolvedType == SaleScreenOrderType.pos ? posSessionId : null,
   );
+}
+
+String? requestedPosDocumentNumber(PosCartState cart) {
+  if (cart.invoiceNumberMode != InvoiceNumberMode.manual) return null;
+  final number = cart.invoiceNumber.trim();
+  if (number.isEmpty || isUnsetDocumentNumber(number)) return null;
+  return number;
 }
 
 List<SaleLineItem> mapPosCartItemsToSaleLines(

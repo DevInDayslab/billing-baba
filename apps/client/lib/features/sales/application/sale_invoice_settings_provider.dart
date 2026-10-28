@@ -24,6 +24,12 @@ final saleManualInvoiceNumberEnabledProvider = Provider<bool>((ref) {
       settings.manualInvoiceNumberEnabled;
 });
 
+/// User may change transaction date and time on forms (Settings → Transaction).
+final saleEditTransactionDateAndTimeEnabledProvider = Provider<bool>((ref) {
+  final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+  return settings?.editTransactionDateAndTimeEnabled ?? false;
+});
+
 typedef SaleInvoiceSettingsUpdater =
     SaleInvoiceSettings Function(
       SaleInvoiceSettings settings,

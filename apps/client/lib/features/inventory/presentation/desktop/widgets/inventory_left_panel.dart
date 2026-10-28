@@ -196,12 +196,7 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
             InventoryListColumn(
               label: widget.primaryColumnLabel,
               flex: inventoryListPrimaryColumnFlex,
-            ),
-            InventoryListColumn(
-              label: widget.secondaryColumnLabel,
-              fixedWidth: inventoryListQtyHeaderWidth,
-              alignEnd: true,
-              leading: widget.showListFilters
+              trailing: widget.showListFilters
                   ? InventoryItemsFilterTrigger(
                       compact: true,
                       initialFilters: ref.watch(inventoryItemFiltersProvider),
@@ -210,6 +205,12 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
                           .apply,
                     )
                   : null,
+            ),
+            InventoryListColumn(
+              label: widget.secondaryColumnLabel,
+              fixedWidth: inventoryListQtyHeaderWidth,
+              alignEnd: true,
+              headerLabelShiftFraction: inventoryListQtyHeaderLabelShiftFraction,
               sortable: widget.onQtySortToggle != null,
               isSorted: widget.qtySort.isSorted,
               sortAscending: widget.qtySort.isAscending,

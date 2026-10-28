@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
+import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
@@ -35,6 +36,7 @@ import 'package:billing_baba/features/bank_accounts/data/bank_account_sync.dart'
 import 'package:billing_baba/features/settings/data/tax_rate_sync.dart';
 import 'package:billing_baba/features/settings/data/withholding_tax_sync.dart';
 import 'package:billing_baba/features/tasks/data/todo_sync.dart';
+import 'package:billing_baba/shared/utils/jwt_utils.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
@@ -279,6 +281,18 @@ class SyncCoordinator {
     try {
       if (SyncPauseGate.instance.isPaused) {
         return SyncResult.noop(message: 'Sync paused during business switch');
+      }
+
+      final accessToken = await _storage.readSecure(StorageKeys.accessToken);
+      if (JwtUtils.businessId(accessToken) == null) {
+        emit(
+          (s) => s.copyWith(
+            lifecycle: SyncLifecycleState.idle,
+            lastResultMessage: 'No company selected — sync skipped',
+            clearError: true,
+          ),
+        );
+        return SyncResult.noop(message: 'No company selected — sync skipped');
       }
 
       final syncGeneration = SyncPauseGate.instance.generation;
@@ -1450,7 +1464,8 @@ class SyncCoordinator {
     final lifecycle = auth
         ? SyncLifecycleState.needsAuthentication
         : SyncLifecycleState.failed;
-    final message = '$context failed: $error';
+    final detail = _formatSyncError(error);
+    final message = '$context failed: $detail';
     emit(
       (s) => s.copyWith(
         lifecycle: lifecycle,
@@ -1572,10 +1587,27 @@ class SyncCoordinator {
     if (error is DioException) {
       final code = error.response?.statusCode;
       if (code == 401 || code == 403) return true;
+      final apiCode = ApiErrorParser.errorCode(error);
+      if (apiCode == 'AUTH_EXPIRED' ||
+          apiCode == 'UNAUTHORIZED' ||
+          apiCode == 'INVALID_TOKEN') {
+        return true;
+      }
     }
     final text = error.toString().toLowerCase();
     return text.contains('401') ||
         text.contains('unauthorized') ||
         text.contains('forbidden');
+  }
+
+  static String _formatSyncError(Object error) {
+    if (error is DioException) {
+      final validation = ApiErrorParser.firstValidationDetail(error);
+      if (validation != null && validation.isNotEmpty) {
+        return validation;
+      }
+      return ApiErrorParser.userFacingMessage(error);
+    }
+    return error.toString();
   }
 }

@@ -1143,6 +1143,8 @@ class _InvoiceDetailsFields extends ConsumerWidget {
     final fieldValue = isManualNumber ? form.invoiceNumber : displayNumber;
     final fieldReadOnly = !allowManualInvoiceToggle || !isManualNumber;
     final showPlaceOfSupply = ref.watch(gstPlaceOfSupplyEnabledProvider);
+    final allowEditDateTime =
+        headerVisibility.allowEditTransactionDateAndTime;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1199,12 +1201,16 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           child: SaleSingleDatePickerAnchor(
             key: invoiceDatePickerKey,
             selectedDate: form.invoiceDate,
-            onDateSelected: notifier.updateInvoiceDate,
+            onDateSelected: allowEditDateTime
+                ? notifier.updateInvoiceDate
+                : (_) {},
             child: _PickerField(
               value: formatSaleSingleDate(form.invoiceDate),
               icon: Icons.calendar_today_outlined,
               compact: true,
-              onTap: () => invoiceDatePickerKey.currentState?.toggle(),
+              onTap: allowEditDateTime
+                  ? () => invoiceDatePickerKey.currentState?.toggle()
+                  : () {},
             ),
           ),
         ),
@@ -1212,11 +1218,24 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           const SizedBox(height: _sectionGap),
           _LabeledField(
             label: 'Time',
-            child: SaleTimeDropdown(
-              value: form.invoiceTime,
-              compact: true,
-              onSelected: notifier.updateInvoiceTime,
-            ),
+            child: allowEditDateTime
+                ? SaleTimeDropdown(
+                    value: form.invoiceTime,
+                    compact: true,
+                    onSelected: notifier.updateInvoiceTime,
+                  )
+                : Opacity(
+                    opacity: 0.65,
+                    child: _PickerField(
+                      value: formatSaleTime(
+                        form.invoiceTime,
+                        placeholder: '--:--',
+                      ),
+                      icon: Icons.schedule_outlined,
+                      compact: true,
+                      onTap: () {},
+                    ),
+                  ),
           ),
         ],
         if (form.saleType == SaleType.credit &&

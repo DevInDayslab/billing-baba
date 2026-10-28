@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
@@ -21,6 +23,42 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _MemoryStorage extends StorageService {
+  _MemoryStorage() : super(preferences: null);
+
+  final Map<String, String> _prefs = {};
+  final Map<String, String> _secure = {};
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  String? read(String key) => _prefs[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    _prefs[key] = value;
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    _prefs.remove(key);
+  }
+
+  @override
+  Future<String?> readSecure(String key) async => _secure[key];
+
+  @override
+  Future<void> writeSecure(String key, String value) async {
+    _secure[key] = value;
+  }
+
+  @override
+  Future<void> deleteSecure(String key) async {
+    _secure.remove(key);
+  }
+}
 
 class _FakeSyncApi extends SyncApi {
   _FakeSyncApi() : super(Dio());
@@ -116,7 +154,28 @@ class _FakeSyncApi extends SyncApi {
   }
 }
 
+String _scopedTestAccessToken({String businessId = 'biz-1'}) {
+  final payload = base64Url.encode(
+    utf8.encode(
+      '{"business_id":"$businessId","role":"owner","account_id":"acct-1"}',
+    ),
+  );
+  return 'header.$payload.signature';
+}
+
+Future<void> _seedScopedAccessToken(
+  StorageService storage, {
+  String businessId = 'biz-1',
+}) {
+  return storage.writeSecure(
+    StorageKeys.accessToken,
+    _scopedTestAccessToken(businessId: businessId),
+  );
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late StorageService storage;
   late AppDatabase db;
   late SyncQueue queue;
@@ -126,9 +185,8 @@ void main() {
   late List<SyncLifecycleState> lifecycles;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    storage = StorageService(preferences: prefs);
+    storage = _MemoryStorage();
+    await _seedScopedAccessToken(storage);
     db = AppDatabase(NativeDatabase.memory());
     queue = SyncQueue(db);
     metadata = SyncMetadataStore(storage);

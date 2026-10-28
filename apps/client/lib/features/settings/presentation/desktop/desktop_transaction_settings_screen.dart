@@ -83,6 +83,16 @@ class DesktopTransactionSettingsScreen extends ConsumerWidget {
                       : null,
                 ),
                 TransactionSettingsCheckboxRow(
+                  label: 'Edit Date and Time',
+                  value: settings.editTransactionDateAndTimeEnabled,
+                  infoKey: TransactionSettingsInfoKey.editTransactionDateAndTime,
+                  onChanged: (v) => patch(
+                    (s) => s.copyWith(
+                      editTransactionDateAndTimeEnabled: v ?? false,
+                    ),
+                  ),
+                ),
+                TransactionSettingsCheckboxRow(
                   label: 'Add Time on Transactions',
                   value: settings.addTimeOnTransactions,
                   infoKey: TransactionSettingsInfoKey.addTimeOnTransactions,

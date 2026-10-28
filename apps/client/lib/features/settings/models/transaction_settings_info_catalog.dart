@@ -3,6 +3,7 @@ import 'package:billing_baba/features/settings/models/general_settings_info_cata
 enum TransactionSettingsInfoKey {
   invoiceBillNo,
   manualInvoiceNumber,
+  editTransactionDateAndTime,
   addTimeOnTransactions,
   printTimeOnInvoices,
   cashSaleByDefault,
@@ -48,6 +49,14 @@ abstract final class TransactionSettingsInfoCatalog {
             'Turn this on, then open a new sale invoice — the invoice number field becomes editable. Numbers still use your Sale prefix and series counter when you leave auto numbering.',
         why:
             'Use when you need a specific invoice number for a customer, a gap in your series, or to match an external numbering scheme.',
+      ),
+      TransactionSettingsInfoKey.editTransactionDateAndTime => _sections(
+        what:
+            'Controls whether transaction date and time can be changed on POS and sale forms, or are set automatically by the system when you save.',
+        how:
+            'When enabled, use the date picker and time control on POS or Add Sale. When disabled, the app uses the current date and time at checkout and those fields are read-only.',
+        why:
+            'Retail counters often keep system date/time; backdated or corrected entries need manual control.',
       ),
       TransactionSettingsInfoKey.addTimeOnTransactions => _sections(
         what:

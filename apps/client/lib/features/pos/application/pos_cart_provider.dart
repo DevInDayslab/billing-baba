@@ -18,7 +18,10 @@ import 'package:billing_baba/features/pos/models/pos_sale.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'pos_cart_provider.g.dart';
@@ -44,9 +47,19 @@ class PosCart extends _$PosCart {
     unawaited(
       Future(() {
         if (!ref.mounted) return;
-        state = const PosCartState();
+        state = _freshDocumentHeaderFields(const PosCartState());
         unawaited(_loadHeldBills());
       }),
+    );
+  }
+
+  static PosCartState _freshDocumentHeaderFields(PosCartState base) {
+    final now = DateTime.now();
+    return base.copyWith(
+      invoiceNumber: 'Auto',
+      invoiceNumberMode: InvoiceNumberMode.auto,
+      documentDate: DateTime(now.year, now.month, now.day),
+      clearInvoiceTime: true,
     );
   }
 
@@ -61,7 +74,7 @@ class PosCart extends _$PosCart {
     });
     // Defer so we never mutate state while the widget tree is building.
     _scheduleLoadHeldBills();
-    return const PosCartState();
+    return _freshDocumentHeaderFields(const PosCartState());
   }
 
   String? get _businessId => ref.read(currentBusinessProvider)?.id;
@@ -375,7 +388,10 @@ class PosCart extends _$PosCart {
       billDiscountPercent: 0,
       billDiscountFixedAmount: 0,
       clearCustomerName: true,
+      invoiceNumber: 'Auto',
+      invoiceNumberMode: InvoiceNumberMode.auto,
     );
+    _refreshDocumentHeaderDateTime();
   }
 
   void resumeBill(HeldBill bill) {
@@ -430,11 +446,56 @@ class PosCart extends _$PosCart {
   }
 
   void clearCart() {
+    state = _freshDocumentHeaderFields(
+      state.copyWith(
+        items: [],
+        payments: [],
+        billDiscountPercent: 0,
+        billDiscountFixedAmount: 0,
+      ),
+    );
+  }
+
+  void updateInvoiceDate(DateTime date) {
     state = state.copyWith(
-      items: [],
-      payments: [],
-      billDiscountPercent: 0,
-      billDiscountFixedAmount: 0,
+      documentDate: DateTime(date.year, date.month, date.day),
+    );
+  }
+
+  void updateInvoiceTime(TimeOfDay time) {
+    state = state.copyWith(invoiceTime: time);
+  }
+
+  void updateInvoiceNumberFromUser(String value) {
+    state = state.copyWith(
+      invoiceNumber: value,
+      invoiceNumberMode: InvoiceNumberMode.manual,
+    );
+  }
+
+  void enableManualInvoiceNumber(String seedValue) {
+    state = state.copyWith(
+      invoiceNumber: seedValue,
+      invoiceNumberMode: InvoiceNumberMode.manual,
+    );
+  }
+
+  void toggleInvoiceNumberMode(InvoiceNumberMode mode) {
+    if (mode == InvoiceNumberMode.auto) {
+      state = state.copyWith(
+        invoiceNumber: 'Auto',
+        invoiceNumberMode: mode,
+      );
+      return;
+    }
+    state = state.copyWith(invoiceNumberMode: mode);
+  }
+
+  void _refreshDocumentHeaderDateTime() {
+    final now = DateTime.now();
+    state = state.copyWith(
+      documentDate: DateTime(now.year, now.month, now.day),
+      clearInvoiceTime: true,
     );
   }
 
@@ -461,7 +522,11 @@ class PosCart extends _$PosCart {
         return false;
       }
     }
-    state = state.copyWith(orderType: orderType);
+    state = state.copyWith(
+      orderType: orderType,
+      invoiceNumber: 'Auto',
+      invoiceNumberMode: InvoiceNumberMode.auto,
+    );
     return true;
   }
 
@@ -478,11 +543,14 @@ class PosCart extends _$PosCart {
     }
 
     final repository = await ref.read(posRepositoryProvider.future);
+    final useSystemDocumentDateTime =
+        !ref.read(saleEditTransactionDateAndTimeEnabledProvider);
     try {
       final itemIds = state.items.map((cartItem) => cartItem.item.id).toList();
       final sale = await repository.submitSale(
         cart: state,
         businessId: businessId,
+        useSystemDocumentDateTime: useSystemDocumentDateTime,
       );
       if (clearCartOnSuccess) {
         clearCart();

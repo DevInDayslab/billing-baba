@@ -271,8 +271,11 @@ List<_PartyDetailFieldData> _orderedPartyDetailFields({
 
 List<String> _partyPhoneNumbers(PartyModel party) {
   return <String>[
-    if (party.phone.trim().isNotEmpty) party.phone.trim(),
-    ...party.additionalPhones.map((p) => p.trim()).where((p) => p.isNotEmpty),
+    if (party.phone.trim().isNotEmpty)
+      PartyModel.formatPhoneForDisplay(party.phone),
+    ...party.additionalPhones
+        .where((p) => p.trim().isNotEmpty)
+        .map(PartyModel.formatPhoneForDisplay),
   ];
 }
 

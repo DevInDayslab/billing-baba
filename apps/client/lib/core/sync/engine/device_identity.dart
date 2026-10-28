@@ -24,7 +24,11 @@ class SyncDeviceIdentity {
 
   Future<String> deviceId() async {
     final existing = _storage.read(StorageKeys.syncDeviceId);
-    if (existing != null && existing.isNotEmpty) return existing;
+    if (existing != null &&
+        existing.isNotEmpty &&
+        _looksLikeUuid(existing)) {
+      return existing;
+    }
     final id = _uuid.v4();
     await _storage.write(StorageKeys.syncDeviceId, id);
     return id;
@@ -38,6 +42,12 @@ class SyncDeviceIdentity {
   String platform() => _platformName() ?? 'unknown';
 
   String deviceName() => 'Billing Baba (${platform()})';
+
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  static bool _looksLikeUuid(String value) => _uuidPattern.hasMatch(value);
 
   static String _defaultPlatformName() {
     final os = AppPlatform.current.os;

@@ -103,6 +103,14 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
                 ),
               ),
             SwitchTile(
+              title: 'Edit Date and Time',
+              value: settings.editTransactionDateAndTimeEnabled,
+              onChanged: (value) => _update(
+                ref,
+                (s) => s.copyWith(editTransactionDateAndTimeEnabled: value),
+              ),
+            ),
+            SwitchTile(
               title: 'Cash Sale by default',
               value: settings.cashSaleByDefault,
               onChanged: (value) => _update(

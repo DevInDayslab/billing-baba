@@ -98,6 +98,7 @@ class SaleInvoiceSettings {
     required this.billingNameOfParties,
     required this.poDetailsForCustomer,
     required this.addTimeOnTransactions,
+    required this.editTransactionDateAndTimeEnabled,
     required this.printTimeOnInvoices,
     required this.allowInclusiveExclusiveTax,
     required this.displayPurchasePrice,
@@ -146,6 +147,7 @@ class SaleInvoiceSettings {
       billingNameOfParties: false,
       poDetailsForCustomer: false,
       addTimeOnTransactions: false,
+      editTransactionDateAndTimeEnabled: false,
       printTimeOnInvoices: false,
       allowInclusiveExclusiveTax: true,
       displayPurchasePrice: false,
@@ -200,6 +202,7 @@ class SaleInvoiceSettings {
   final bool billingNameOfParties;
   final bool poDetailsForCustomer;
   final bool addTimeOnTransactions;
+  final bool editTransactionDateAndTimeEnabled;
   final bool printTimeOnInvoices;
   final bool allowInclusiveExclusiveTax;
   final bool displayPurchasePrice;
@@ -257,6 +260,7 @@ class SaleInvoiceSettings {
     bool? billingNameOfParties,
     bool? poDetailsForCustomer,
     bool? addTimeOnTransactions,
+    bool? editTransactionDateAndTimeEnabled,
     bool? printTimeOnInvoices,
     bool? allowInclusiveExclusiveTax,
     bool? displayPurchasePrice,
@@ -306,6 +310,9 @@ class SaleInvoiceSettings {
       poDetailsForCustomer: poDetailsForCustomer ?? this.poDetailsForCustomer,
       addTimeOnTransactions:
           addTimeOnTransactions ?? this.addTimeOnTransactions,
+      editTransactionDateAndTimeEnabled:
+          editTransactionDateAndTimeEnabled ??
+          this.editTransactionDateAndTimeEnabled,
       printTimeOnInvoices: printTimeOnInvoices ?? this.printTimeOnInvoices,
       allowInclusiveExclusiveTax:
           allowInclusiveExclusiveTax ?? this.allowInclusiveExclusiveTax,

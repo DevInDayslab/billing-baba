@@ -38,7 +38,7 @@ const inventoryButtonHeight = 48.0;
 const inventoryDropdownWidth = 36.0;
 
 /// Reserved width for compact list row overflow menus (18px icon, minimal padding).
-const inventoryListRowMenuWidth = 20.0;
+const inventoryListRowMenuWidth = 24.0;
 
 /// Gap between quantity column and the row overflow menu in compact list panels.
 const inventoryListQtyMenuGap = 4.0;
@@ -63,10 +63,10 @@ const inventoryListRowMenuAnchorOffset = Offset(0, 22);
 /// Max width for quantity / numeric cells in compact list rows.
 const inventoryListQtyColumnMaxWidth = 40.0;
 
-/// Header width for QTY column (filter + label + sort indicator slot).
-const inventoryListQtyHeaderWidth = 74.0;
+/// Header width for quantity column (label + sort indicator slot).
+const inventoryListQtyHeaderWidth = 92.0;
 
-/// Reserved at the right edge of the QTY column for sort arrows (always held).
+/// Reserved at the right edge of the quantity column for sort arrows (always held).
 const inventoryListQtySortIconWidth = 12.0;
 
 /// Flex weights for item name vs trailing value columns in compact list panels.

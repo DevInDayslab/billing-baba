@@ -13,6 +13,7 @@ import 'package:billing_baba/core/network/network_error_details.dart';
 import 'package:billing_baba/core/network/network_exception_classifier.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
+import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/core/services/session_cache_cleanup.dart';
 import 'package:billing_baba/features/auth/models/auth_session.dart';
 import 'package:billing_baba/features/auth/models/auth_user.dart';
@@ -1252,6 +1253,7 @@ class Auth extends _$Auth {
     if (refreshToken == null) return;
 
     SwitchCompanyDebugLog.action('enterBusinessSelection begin');
+    SyncPauseGate.instance.pause();
     ref.read(companySessionProvider.notifier).clear();
     SwitchCompanyDebugLog.action('companySession cleared');
     state = state.copyWith(clearError: true);

@@ -7,6 +7,7 @@ class SaleTransactionHeaderVisibility {
   const SaleTransactionHeaderVisibility({
     this.showInvoiceBillNumber = true,
     this.showTransactionTime = false,
+    this.allowEditTransactionDateAndTime = false,
     this.showBillingNameOnInvoice = false,
     this.showCustomerPoDetails = false,
     this.cashSaleByDefault = true,
@@ -18,6 +19,8 @@ class SaleTransactionHeaderVisibility {
     return SaleTransactionHeaderVisibility(
       showInvoiceBillNumber: settings.invoiceBillNumberEnabled,
       showTransactionTime: settings.addTimeOnTransactions,
+      allowEditTransactionDateAndTime:
+          settings.editTransactionDateAndTimeEnabled,
       showBillingNameOnInvoice: settings.billingNameOfParties,
       showCustomerPoDetails: settings.poDetailsForCustomer,
       cashSaleByDefault: settings.cashSaleByDefault,
@@ -26,6 +29,7 @@ class SaleTransactionHeaderVisibility {
 
   final bool showInvoiceBillNumber;
   final bool showTransactionTime;
+  final bool allowEditTransactionDateAndTime;
   final bool showBillingNameOnInvoice;
   final bool showCustomerPoDetails;
   final bool cashSaleByDefault;

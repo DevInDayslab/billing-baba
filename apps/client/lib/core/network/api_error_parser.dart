@@ -10,7 +10,9 @@ abstract final class ApiErrorParser {
     final envelope = _readErrorEnvelope(data);
     final code = envelope?['code']?.toString() ?? data['code']?.toString();
     final rawErrors = envelope?['details'] ?? data['errors'];
-    if (code != 'VALIDATION_ERROR' || rawErrors is! Map) return null;
+    final isValidationCode =
+        code == 'VALIDATION_ERROR' || code == 'VALIDATION_FAILED';
+    if (!isValidationCode || rawErrors is! Map) return null;
 
     final fieldErrors = <String, String>{};
     for (final entry in rawErrors.entries) {
@@ -62,12 +64,17 @@ abstract final class ApiErrorParser {
 
     switch (code) {
       case 'BUSINESS_NOT_SELECTED':
+      case 'BUSINESS_REQUIRED':
         return 'No company is selected in your session. Open a company from the Company List, then try again.';
       case 'UNAUTHORIZED':
       case 'INVALID_TOKEN':
       case 'TOKEN_EXPIRED':
+      case 'AUTH_EXPIRED':
         return message ?? 'Your session expired. Please sign in again.';
       case 'VALIDATION_ERROR':
+      case 'VALIDATION_FAILED':
+        final detail = firstValidationDetail(error);
+        if (detail != null && detail.isNotEmpty) return detail;
         return message ??
             'Some fields are invalid. Please review and try again.';
       default:
