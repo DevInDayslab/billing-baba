@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
@@ -11,9 +12,11 @@ import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_item_thumbnail.dart';
 import 'package:billing_baba/features/pos/presentation/widgets/pos_stock_limit_dialog.dart';
 import 'package:billing_baba/shared/media/image_display_context.dart';
+import 'package:billing_baba/shared/utils/platform_file_output.dart';
 import 'package:billing_baba/shared/widgets/app_network_image.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -60,9 +63,12 @@ class PosProductDetailDialog extends ConsumerStatefulWidget {
 }
 
 class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog> {
+  final _shareCaptureKey = GlobalKey();
+
   var _selectedImageIndex = 0;
   var _quantity = 1;
   var _seedApplied = false;
+  var _sharing = false;
 
   @override
   void initState() {
@@ -120,6 +126,43 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
     Navigator.of(context).pop();
   }
 
+  Future<void> _shareProductDetails(String productName) async {
+    if (_sharing) return;
+    setState(() => _sharing = true);
+    try {
+      final boundary = _shareCaptureKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+
+      final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+
+      if (boundary.debugNeedsPaint) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      if (!mounted) return;
+
+      final image = await boundary.toImage(pixelRatio: pixelRatio);
+      final byteData =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+
+      final stem = productName
+          .trim()
+          .replaceAll(RegExp(r'[^\w\s-]+'), '')
+          .replaceAll(RegExp(r'\s+'), '_');
+      final filename = stem.isEmpty ? 'product_details.png' : '${stem}_details.png';
+
+      await PlatformFileOutput.shareFromTemp(
+        filename: filename,
+        bytes: byteData.buffer.asUint8List(),
+        mimeType: 'image/png',
+        extension: 'png',
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(posCartProvider(sessionKey: widget.cartSessionKey));
@@ -143,8 +186,6 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
         inventoryItem?.baseUnitShortName ?? liveItem.unit;
     final mrp = inventoryItem?.mrp ?? liveItem.mrp;
     final selling = inventoryItem?.salePrice ?? liveItem.price;
-    final purchase =
-        inventoryItem?.purchasePrice ?? liveItem.purchasePrice;
     final categoryName =
         contextData.categoryName ?? liveItem.categoryName;
     final brandName = contextData.brandName ?? liveItem.brandName?.trim();
@@ -167,12 +208,14 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
         vertical: AppSpacing.lg,
       ),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.lgBorder),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 920,
-          maxHeight: maxDialogHeight,
-        ),
-        child: Column(
+      child: RepaintBoundary(
+        key: _shareCaptureKey,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 920,
+            maxHeight: maxDialogHeight,
+          ),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -196,8 +239,21 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Share',
+                    onPressed: _sharing
+                        ? null
+                        : () => unawaited(_shareProductDetails(displayName)),
+                    icon: _sharing
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(LucideIcons.share2, size: 20),
+                  ),
+                  IconButton(
                     tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: _sharing ? null : () => Navigator.of(context).pop(),
                     icon: const Icon(LucideIcons.x, size: 20),
                   ),
                 ],
@@ -232,7 +288,6 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
                               unit: unit,
                               selling: selling,
                               mrp: mrp,
-                              purchase: purchase,
                               barcode: barcode,
                               hsn: hsn,
                               description: description,
@@ -263,7 +318,6 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
                             unit: unit,
                             selling: selling,
                             mrp: mrp,
-                            purchase: purchase,
                             barcode: barcode,
                             hsn: hsn,
                             description: description,
@@ -301,6 +355,7 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -422,7 +477,6 @@ class _DetailsSection extends StatelessWidget {
     required this.unit,
     required this.selling,
     required this.mrp,
-    required this.purchase,
     required this.barcode,
     required this.hsn,
     required this.description,
@@ -438,7 +492,6 @@ class _DetailsSection extends StatelessWidget {
   final String unit;
   final double selling;
   final double? mrp;
-  final double? purchase;
   final String barcode;
   final String? hsn;
   final String? description;
@@ -460,19 +513,6 @@ class _DetailsSection extends StatelessWidget {
     if (categoryName.trim().isNotEmpty &&
         categoryName.toLowerCase() != 'uncategorized') {
       meta.add(_MetaRow('Category', categoryName));
-    }
-    if (purchase != null) {
-      meta.add(_MetaRow('Purchase price', _currency.format(purchase!)));
-      final profit = selling - purchase!;
-      final marginPercent =
-          selling > 0 ? (profit / selling * 100).round() : 0;
-      meta.add(
-        _MetaRow(
-          'Profit',
-          '${_currency.format(profit)} ($marginPercent%)',
-          valueColor: profit >= 0 ? AppColors.success : AppColors.danger,
-        ),
-      );
     }
     for (final line in _storageLines(locations)) {
       meta.add(_MetaRow(line.label, line.value));

@@ -10,6 +10,9 @@ const inventoryListHeaderHeight = 44.0;
 /// Shorter header variant for compact list panels (e.g. parties).
 const inventoryListHeaderCompactHeight = 30.0;
 
+/// Nudge right-aligned quantity header text right (fraction of label area width).
+const inventoryListQtyHeaderLabelShiftFraction = 0.2;
+
 class InventoryListHeader extends StatelessWidget {
   const InventoryListHeader({
     required this.columns,
@@ -55,7 +58,7 @@ class InventoryListHeader extends StatelessWidget {
     );
 
     return Container(
-      clipBehavior: Clip.hardEdge,
+      clipBehavior: Clip.none,
       padding: EdgeInsets.symmetric(
         horizontal: isCompact ? AppSpacing.sm : AppSpacing.md,
         vertical: showColumnSeparators ? 0 : (isCompact ? 6 : 10),
@@ -161,7 +164,7 @@ class InventoryListRowLayout extends StatelessWidget {
               index: i,
               child: _wrapColumnChild(
                 index: i,
-                child: ClipRect(child: children[i]),
+                child: children[i],
               ),
             ),
           ],
@@ -231,6 +234,21 @@ class _HeaderCell extends StatelessWidget {
       );
     }
 
+    if (column.alignEnd) {
+      if (!column.sortable || column.onSort == null) {
+        return label;
+      }
+
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: column.onSort,
+          behavior: HitTestBehavior.opaque,
+          child: label,
+        ),
+      );
+    }
+
     final row = Row(
       children: [
         if (column.leading != null) ...[
@@ -259,7 +277,8 @@ class _HeaderCell extends StatelessWidget {
         onTap: column.onSort,
         behavior: HitTestBehavior.opaque,
         child: Align(
-          alignment: Alignment.center,
+          alignment: Alignment.centerLeft,
+          widthFactor: 1,
           child: row,
         ),
       ),
@@ -297,30 +316,70 @@ class _SortableHeaderContent extends StatelessWidget {
         : null;
 
     if (alignEnd && column.sortable) {
-      return Row(
-        children: [
-          Expanded(
-            child: Align(
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final sortWidth = inventoryListQtySortIconWidth;
+          final labelShift =
+              constraints.maxWidth * column.headerLabelShiftFraction;
+
+          final titleAndSort = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              label,
+              SizedBox(
+                width: sortWidth,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: sortIcon,
+                ),
+              ),
+            ],
+          );
+
+          if (labelShift <= 0) {
+            return Align(
               alignment: Alignment.centerRight,
-              child: label,
+              widthFactor: 1,
+              child: titleAndSort,
+            );
+          }
+
+          return Align(
+            alignment: Alignment.centerRight,
+            widthFactor: 1,
+            child: Transform.translate(
+              offset: Offset(labelShift, 0),
+              child: titleAndSort,
             ),
-          ),
-          SizedBox(
-            width: inventoryListQtySortIconWidth,
-            child: Align(
-              alignment: Alignment.center,
-              child: sortIcon,
-            ),
-          ),
-        ],
+          );
+        },
+      );
+    }
+
+    if (alignEnd) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final labelShift =
+              constraints.maxWidth * column.headerLabelShiftFraction;
+          final aligned = Align(
+            alignment: Alignment.centerRight,
+            widthFactor: 1,
+            child: label,
+          );
+          if (labelShift <= 0) return aligned;
+          return Transform.translate(
+            offset: Offset(labelShift, 0),
+            child: aligned,
+          );
+        },
       );
     }
 
     final labelRow = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (alignEnd) label else Flexible(child: label),
-        if (!alignEnd && sortIcon != null) ...[
+        Flexible(child: label),
+        if (sortIcon != null) ...[
           const SizedBox(width: 4),
           sortIcon,
         ],
@@ -328,7 +387,7 @@ class _SortableHeaderContent extends StatelessWidget {
     );
 
     return Align(
-      alignment: alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: Alignment.centerLeft,
       widthFactor: 1,
       child: labelRow,
     );
@@ -348,6 +407,7 @@ class InventoryListColumn {
     this.onSort,
     this.leading,
     this.trailing,
+    this.headerLabelShiftFraction = 0,
   });
 
   final String label;
@@ -366,6 +426,9 @@ class InventoryListColumn {
   final VoidCallback? onSort;
   final Widget? leading;
   final Widget? trailing;
+
+  /// Optional horizontal nudge for right-aligned headers (inventory quantity only).
+  final double headerLabelShiftFraction;
 }
 
 class InventoryListEmptyState extends StatelessWidget {

@@ -4,6 +4,8 @@ import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
+import 'package:flutter/material.dart';
 
 class PosCartState {
   const PosCartState({
@@ -18,6 +20,10 @@ class PosCartState {
     this.billDiscountFixedAmount = 0,
     this.taxOption = PosCartState.defaultTaxOption,
     this.orderType = SaleScreenOrderType.pos,
+    this.invoiceNumber = 'Auto',
+    this.invoiceNumberMode = InvoiceNumberMode.auto,
+    this.documentDate,
+    this.invoiceTime,
   });
 
   /// Vyapar-style bill tax label ([GstTaxRateCatalog]).
@@ -37,8 +43,21 @@ class PosCartState {
 
   final String taxOption;
   final SaleScreenOrderType orderType;
+  final String invoiceNumber;
+  final InvoiceNumberMode invoiceNumberMode;
+  final DateTime? documentDate;
+  final TimeOfDay? invoiceTime;
 
   bool get usesBillDiscountFixed => billDiscountFixedAmount > 0;
+
+  DateTime get effectiveDocumentDate {
+    final date = documentDate;
+    if (date != null) {
+      return DateTime(date.year, date.month, date.day);
+    }
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
 
   double get billGstPercent =>
       ItemTaxRate.invoiceLinePercent(ItemTaxRate.parsePercent(taxOption));
@@ -108,6 +127,12 @@ class PosCartState {
     double? billDiscountFixedAmount,
     String? taxOption,
     SaleScreenOrderType? orderType,
+    String? invoiceNumber,
+    InvoiceNumberMode? invoiceNumberMode,
+    DateTime? documentDate,
+    bool clearDocumentDate = false,
+    TimeOfDay? invoiceTime,
+    bool clearInvoiceTime = false,
   }) {
     return PosCartState(
       items: items ?? this.items,
@@ -124,6 +149,13 @@ class PosCartState {
           billDiscountFixedAmount ?? this.billDiscountFixedAmount,
       taxOption: taxOption ?? this.taxOption,
       orderType: orderType ?? this.orderType,
+      invoiceNumber: invoiceNumber ?? this.invoiceNumber,
+      invoiceNumberMode: invoiceNumberMode ?? this.invoiceNumberMode,
+      documentDate: clearDocumentDate
+          ? null
+          : (documentDate ?? this.documentDate),
+      invoiceTime:
+          clearInvoiceTime ? null : (invoiceTime ?? this.invoiceTime),
     );
   }
 

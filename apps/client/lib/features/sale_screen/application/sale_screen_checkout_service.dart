@@ -10,6 +10,7 @@ import 'package:billing_baba/features/pos/application/pos_session_service.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sales/application/estimate_quotation_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_documents_list_provider.dart';
@@ -91,11 +92,14 @@ class SaleScreenCheckoutService {
     };
 
     if (orderType == SaleScreenOrderType.pos) {
+      final useSystemDocumentDateTime =
+          !ref.read(saleEditTransactionDateAndTimeEnabledProvider);
       final sale = await _posSaleService.completeSale(
         businessId: businessId,
         cart: cart,
         partyId: partyId,
         customerName: customerName ?? cart.customerName,
+        useSystemDocumentDateTime: useSystemDocumentDateTime,
       );
       await _refreshAfterSuccess(
         orderType: orderType,
@@ -111,10 +115,13 @@ class SaleScreenCheckoutService {
     }
 
     final session = await _sessionService.getOrOpenSession();
+    final useSystemDocumentDateTime =
+        !ref.read(saleEditTransactionDateAndTimeEnabledProvider);
     final draftInput = mapPosCartToDraftInput(
       cart: cart,
       posSessionId: session.id,
       partyId: partyId,
+      useSystemDocumentDateTime: useSystemDocumentDateTime,
     );
 
     final godownId = await GodownLocalSource(

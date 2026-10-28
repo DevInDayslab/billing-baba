@@ -6,6 +6,7 @@ abstract class PosRepository {
   Future<PosSale> submitSale({
     required PosCartState cart,
     required String businessId,
+    bool useSystemDocumentDateTime = false,
   });
 
   /// Search customers by name or phone

@@ -26,7 +26,7 @@ const _typeColWidth = 104.0;
 const _invoiceRefColWidth = 108.0;
 const _nameColWidth = 120.0;
 const _dateColWidth = 120.0;
-const _qtyColWidth = 72.0;
+const _qtyColWidth = 104.0;
 const _priceColWidth = 88.0;
 const _statusColWidth = 88.0;
 const _actionsColWidth = 72.0;
@@ -360,7 +360,7 @@ class _InventoryTransactionTableColumns {
       ),
       col(
         initialWidth: _invoiceRefColWidth,
-        maxWidth: 132,
+        maxWidth: 200,
         shrinkPriority: 0,
         header: InventoryLedgerColumnHeader(
           label: 'Invoice/Ref.',
@@ -386,7 +386,7 @@ class _InventoryTransactionTableColumns {
       ),
       col(
         initialWidth: _nameColWidth,
-        maxWidth: 140,
+        maxWidth: 240,
         shrinkPriority: 0,
         header: InventoryLedgerColumnHeader(
           label: 'Name',
@@ -438,9 +438,9 @@ class _InventoryTransactionTableColumns {
       ),
       col(
         initialWidth: _qtyColWidth,
-        minWidth: 68,
-        maxWidth: 96,
-        shrinkPriority: 6,
+        minWidth: 92,
+        maxWidth: 160,
+        shrinkPriority: 4,
         header: InventoryLedgerColumnHeader(
           label: 'Quantity',
           sortColumn: InventoryTransactionSortColumn.quantity,

@@ -28,6 +28,17 @@ void main() {
       expect(script, contains('/CLOSEAPPLICATIONS'));
       expect(script, contains('-Wait'));
       expect(script, contains('-Verb RunAs'));
+      expect(script, contains('billing_baba.exe'));
+      expect(script, contains('explorer.exe'));
+      expect(script, contains(windowsBillingBabaUninstallRegistryKey));
+    });
+  });
+
+  group('buildWindowsUpdateRelaunchScript', () {
+    test('skips relaunch when process already running', () {
+      final script = buildWindowsUpdateRelaunchScript();
+      expect(script, contains('Get-Process -Name billing_baba'));
+      expect(script, contains('explorer.exe'));
     });
   });
 

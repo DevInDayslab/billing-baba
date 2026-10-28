@@ -29,6 +29,24 @@ void main() {
         isFalse,
       );
     });
+
+    test('matches phone digits across formatting spaces', () {
+      const phone = '+91 98989 89889';
+      expect(
+        PartySearchMatch.matchesFields(
+          queryWords: PartySearchMatch.queryWords('989898'),
+          fields: [phone],
+        ),
+        isTrue,
+      );
+      expect(
+        PartySearchMatch.matchesFields(
+          queryWords: PartySearchMatch.queryWords('9898989889'),
+          fields: [phone],
+        ),
+        isTrue,
+      );
+    });
   });
 
   group('ClearZeroDecimalOnFocus', () {

@@ -14,6 +14,7 @@ class ApiPosRepository implements PosRepository {
   Future<PosSale> submitSale({
     required PosCartState cart,
     required String businessId,
+    bool useSystemDocumentDateTime = false,
   }) async {
     try {
       return await _posSaleService.completeSale(
@@ -21,6 +22,7 @@ class ApiPosRepository implements PosRepository {
         cart: cart,
         partyId: cart.partyId,
         customerName: cart.customerName,
+        useSystemDocumentDateTime: useSystemDocumentDateTime,
       );
     } on PosRepositoryException {
       rethrow;

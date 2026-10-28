@@ -14,7 +14,7 @@ double get inventoryListPanelWidthFraction =>
     (inventoryListPanelFlex + inventoryDetailPanelFlex);
 
 /// Minimum list pane width so party/product lists stay readable on smaller desktops.
-const inventoryListPanelMinWidth = 320.0;
+const inventoryListPanelMinWidth = 340.0;
 
 /// Upper bound when applying [inventoryListPanelMinWidth] (matches master/detail split).
 const inventoryListPanelMaxWidthFraction = 0.42;

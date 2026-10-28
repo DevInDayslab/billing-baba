@@ -15,12 +15,32 @@ abstract final class PartySearchMatch {
   }) {
     if (queryWords.isEmpty) return true;
 
-    final searchableText = fields
+    final values = fields
         .whereType<String>()
         .where((value) => value.trim().isNotEmpty)
-        .join(' ')
-        .toLowerCase();
+        .toList();
 
-    return queryWords.every(searchableText.contains);
+    final searchableText = values.join(' ').toLowerCase();
+    final searchableDigits = values
+        .map((value) => value.replaceAll(RegExp(r'\D'), ''))
+        .where((digits) => digits.isNotEmpty)
+        .join();
+
+    return queryWords.every(
+      (word) => _wordMatches(word, searchableText, searchableDigits),
+    );
+  }
+
+  static bool _wordMatches(
+    String word,
+    String searchableText,
+    String searchableDigits,
+  ) {
+    final normalizedWord = word.toLowerCase();
+    if (searchableText.contains(normalizedWord)) return true;
+
+    final wordDigits = word.replaceAll(RegExp(r'\D'), '');
+    if (wordDigits.isEmpty) return false;
+    return searchableDigits.contains(wordDigits);
   }
 }

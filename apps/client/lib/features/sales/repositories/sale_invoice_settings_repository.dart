@@ -51,6 +51,8 @@ class SaleInvoiceSettingsRepository {
       'billingNameOfParties': settings.billingNameOfParties,
       'poDetailsForCustomer': settings.poDetailsForCustomer,
       'addTimeOnTransactions': settings.addTimeOnTransactions,
+      'editTransactionDateAndTimeEnabled':
+          settings.editTransactionDateAndTimeEnabled,
       'printTimeOnInvoices': settings.printTimeOnInvoices,
       'allowInclusiveExclusiveTax': settings.allowInclusiveExclusiveTax,
       'displayPurchasePrice': settings.displayPurchasePrice,
@@ -131,6 +133,9 @@ class SaleInvoiceSettingsRepository {
       addTimeOnTransactions:
           json['addTimeOnTransactions'] as bool? ??
           defaults.addTimeOnTransactions,
+      editTransactionDateAndTimeEnabled:
+          json['editTransactionDateAndTimeEnabled'] as bool? ??
+          defaults.editTransactionDateAndTimeEnabled,
       printTimeOnInvoices:
           json['printTimeOnInvoices'] as bool? ?? defaults.printTimeOnInvoices,
       allowInclusiveExclusiveTax:

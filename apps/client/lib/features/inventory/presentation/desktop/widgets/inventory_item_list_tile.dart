@@ -192,18 +192,13 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
                       ),
                     ),
                     rowTapTarget(
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          right: inventoryListQtySortIconWidth,
-                        ),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: Text(
-                            widget.trailingValue,
-                            maxLines: 1,
-                            textAlign: TextAlign.right,
-                            style: _qtyStyle,
-                          ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          widget.trailingValue,
+                          maxLines: 1,
+                          textAlign: TextAlign.right,
+                          style: _qtyStyle,
                         ),
                       ),
                     ),

@@ -703,8 +703,17 @@ class BusinessSelectionFailed implements Exception {
   String toString() => message;
 }
 
-bool authHasBusinessScope(AuthState auth) =>
-    auth.status == AuthStatus.authenticated && auth.session?.user.role != null;
+bool authHasBusinessScope(AuthState auth) {
+  if (auth.status != AuthStatus.authenticated) return false;
+  final token = auth.session?.accessToken;
+  if (token == null || token.isEmpty) return false;
+  final businessId = JwtUtils.businessId(token);
+  final role = JwtUtils.role(token);
+  return businessId != null &&
+      businessId.isNotEmpty &&
+      role != null &&
+      role.isNotEmpty;
+}
 
 class BusinessOfflineException implements Exception {
   const BusinessOfflineException();

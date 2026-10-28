@@ -365,12 +365,15 @@ class PartyModel {
 
   static String displayPhones(PartyModel party) {
     final phones = <String>[
-      if (party.phone.trim().isNotEmpty) party.phone,
-      ...party.additionalPhones,
+      if (party.phone.trim().isNotEmpty) formatPhoneForDisplay(party.phone),
+      ...party.additionalPhones.map(formatPhoneForDisplay),
     ];
     if (phones.isEmpty) return '—';
     return phones.join(', ');
   }
+
+  /// Canonical display formatting for Indian mobile numbers.
+  static String formatPhoneForDisplay(String phone) => _formatPhone(phone);
 
   /// True when legal name is present and differs from the display/party name.
   static bool hasDistinctLegalName(PartyModel party) {
@@ -515,8 +518,9 @@ class PartyModel {
   static String _formatPhone(String? mobile) {
     if (mobile == null || mobile.isEmpty) return '';
     final digits = mobile.replaceAll(RegExp(r'\D'), '');
-    if (digits.length == 10) {
-      return '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+    if (digits.length >= 10) {
+      final local = digits.substring(digits.length - 10);
+      return '+91 $local';
     }
     return mobile;
   }
