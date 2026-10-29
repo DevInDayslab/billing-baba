@@ -10,6 +10,7 @@ import 'package:billing_baba/features/inventory/data/inventory_local_data_source
 import 'package:billing_baba/features/inventory/data/inventory_movement_projector.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_repository.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
@@ -105,6 +106,8 @@ Future<PrintDataService> printDataService(Ref ref) async {
         remote: remote,
         businessIdReader: businessIdReader,
         deviceIdReader: () => deviceId,
+        stockLocal: InventoryStockLocalDataSource(db),
+        godowns: GodownLocalSource(db),
       ),
     ),
     printRepository: printRepository,

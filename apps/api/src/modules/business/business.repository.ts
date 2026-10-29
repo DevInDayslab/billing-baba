@@ -60,6 +60,7 @@ export class BusinessRepository {
         logoUrl: businesses.logoUrl,
         logoMediaAssetId: businesses.logoMediaAssetId,
         scheduledDeletionAt: businesses.scheduledDeletionAt,
+        createdAt: businesses.createdAt,
       })
       .from(users)
       .innerJoin(businesses, eq(users.businessId, businesses.id))
@@ -90,6 +91,7 @@ export class BusinessRepository {
       logo_url: row.logoUrl,
       logoMediaAssetId: row.logoMediaAssetId,
       scheduled_deletion_at: row.scheduledDeletionAt?.toISOString() ?? null,
+      created_at: row.createdAt.toISOString(),
     }));
   }
 

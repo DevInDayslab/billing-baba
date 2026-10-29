@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
+import 'package:billing_baba/core/routing/app_navigator_key.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
@@ -42,6 +43,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/shared/constants/item_price_limits.dart';
 import 'package:billing_baba/shared/utils/clear_zero_decimal_on_focus.dart';
 import 'package:billing_baba/shared/utils/gstin_validator.dart';
+import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
@@ -1595,48 +1597,41 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   }
 
   void _applyGstinVerification(GstinDetails data) {
-    final gstinWasEmpty = _gstinController.text.trim().isEmpty;
     final billingWasEmpty = _billingAddressController.text.trim().isEmpty;
     final partyName = data.tradeName.trim().isNotEmpty
         ? data.tradeName.trim()
         : data.legalName.trim();
-    _setControllerIfEmpty(_partyNameController, partyName);
-    _setControllerIfEmpty(_legalNameController, data.legalName);
-    _setControllerIfEmpty(_gstinController, data.gstin);
-    _setControllerIfEmpty(_billingAddressController, data.address);
+    final legalName = data.legalName.trim();
 
-    if (billingWasEmpty &&
-        data.state.trim().isNotEmpty &&
-        SaleDropdownOptions.indianStates.contains(data.state)) {
-      setState(() {
+    setState(() {
+      _setControllerIfEmpty(_partyNameController, partyName);
+      if (legalName.isNotEmpty) {
+        _legalNameController.text =
+            CapitalizeFirstLetterFormatter.capitalizeWordStarts(legalName);
+      }
+      _setControllerIfEmpty(_gstinController, data.gstin);
+      _setControllerIfEmpty(_billingAddressController, data.address);
+
+      if (billingWasEmpty &&
+          data.state.trim().isNotEmpty &&
+          SaleDropdownOptions.indianStates.contains(data.state)) {
         _state = data.state;
         _billingDetailState = data.state;
         _savedBillingState = data.state;
-      });
-    }
+      }
 
-    if (gstinWasEmpty) {
-      setState(() {
-        _gstType = _mapTaxpayerTypeToGstType(data.taxpayerType);
-      });
-    }
+      if (data.taxpayerType.trim().isNotEmpty) {
+        _gstType = GstinVerificationAutofill.mapTaxpayerTypeToGstType(
+          data.taxpayerType,
+        );
+      }
+    });
   }
 
   void _setControllerIfEmpty(TextEditingController controller, String value) {
     if (controller.text.trim().isEmpty && value.trim().isNotEmpty) {
       controller.text = value.trim();
     }
-  }
-
-  String _mapTaxpayerTypeToGstType(String taxpayerType) {
-    final normalized = taxpayerType.trim().toLowerCase();
-    if (normalized == 'composition') {
-      return 'Registered Business - Composition';
-    }
-    if (normalized == 'regular') {
-      return 'Registered Business - Regular';
-    }
-    return 'Registered Business - Regular';
   }
 
   bool _validate() {
@@ -1981,13 +1976,20 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 profileMediaAssetId: _profileMediaAssetId,
               );
         } on Object {
-          if (mounted) {
-            _showSaveFeedback(
-              message:
-                  'Party saved, but profile photo upload failed. You can retry from Edit.',
-              isError: true,
-            );
+          if (!mounted) return;
+          const warningMessage =
+              'Party saved, but profile photo upload failed. You can retry from Edit.';
+          if (resetForm) {
+            _showSaveFeedback(message: warningMessage, isError: true);
+            _resetFormAfterSave();
+          } else {
+            _popDialog(result);
+            final rootContext = rootNavigatorKey.currentContext;
+            if (rootContext != null && rootContext.mounted) {
+              showTransactionErrorToast(rootContext, message: warningMessage);
+            }
           }
+          return;
         }
       }
 
@@ -2307,7 +2309,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   }
 
   TextStyle _partyFieldTextStyle() =>
-      saleFieldTextStyle.copyWith(fontSize: _partyDensity().fieldFontSize);
+      saleFieldTextStyle.copyWith(
+        fontSize: _partyDensity().fieldFontSize,
+        height: 1,
+      );
 
   SaleTextField _partySaleTextField({
     required TextEditingController controller,
@@ -3024,6 +3029,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     required Color titleIconColor,
     required Widget child,
     Widget? titleTrailing,
+    bool expandToMaxHeight = false,
   }) {
     final density = _partyDensity();
     final inset = density.isTight ? 10.0 : 14.0;
@@ -3038,6 +3044,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         padding: EdgeInsets.all(inset),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize:
+              expandToMaxHeight ? MainAxisSize.max : MainAxisSize.min,
           children: [
             Row(
               children: [
@@ -3058,7 +3066,15 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
               ],
             ),
             SizedBox(height: density.sectionGap + 2),
-            child,
+            if (expandToMaxHeight)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: child,
+                ),
+              )
+            else
+              child,
           ],
         ),
       ),
@@ -3798,6 +3814,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           title: 'Opening Balance',
           titleIcon: LucideIcons.user,
           titleIconColor: AppColors.primary,
+          expandToMaxHeight: !isNarrow,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -3813,6 +3830,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           title: 'Credit Limit',
           titleIcon: LucideIcons.circleMinus,
           titleIconColor: AppColors.primary,
+          expandToMaxHeight: !isNarrow,
           child: _buildVyaparCreditLimitSection(),
         );
 
@@ -3825,22 +3843,21 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                   creditLimitPanel,
                 ],
               )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: Align(
-                      alignment: Alignment.topLeft,
+            : IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 5,
                       child: openingBalancePanel,
                     ),
-                  ),
-                  SizedBox(width: columnGap),
-                  Expanded(
-                    flex: 5,
-                    child: creditLimitPanel,
-                  ),
-                ],
+                    SizedBox(width: columnGap),
+                    Expanded(
+                      flex: 5,
+                      child: creditLimitPanel,
+                    ),
+                  ],
+                ),
               );
 
         if (!loyaltyEnabled) {

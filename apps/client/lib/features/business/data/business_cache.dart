@@ -116,6 +116,33 @@ class BusinessCache {
     }
   }
 
+  Future<void> updateBusinessSyncStatus(
+    String businessId, {
+    required bool syncOn,
+  }) async {
+    final businesses = await readBusinesses();
+    if (businesses.isEmpty) return;
+
+    final updated = businesses.map((business) {
+      if (business['id'] != businessId) return business;
+      return {
+        ...business,
+        'sync_status': syncOn ? 'on' : 'off',
+      };
+    }).toList();
+
+    final accountId = readCachedBusinessesAccountId();
+    if (accountId == null || accountId.isEmpty) {
+      await _storage.write(
+        StorageKeys.cachedBusinesses,
+        jsonEncode(updated),
+      );
+      return;
+    }
+
+    await saveBusinesses(updated, accountId: accountId);
+  }
+
   Future<void> upsertBusinessEntry(Map<String, dynamic> entry) async {
     final businesses = await readBusinesses();
     final id = entry['id'];

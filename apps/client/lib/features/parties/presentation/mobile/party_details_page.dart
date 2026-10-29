@@ -84,7 +84,7 @@ class _MobilePartyDetailsPageState
 
   Future<void> _initialize() async {
     final current = ref.read(partyListFilterProvider);
-    if (PartiesNavigation.isDashboardBalanceFilter(current)) {
+    if (PartiesNavigation.isBalanceListFilter(current)) {
       await ref.read(partyListProvider.notifier).refresh(filter: current);
       return;
     }

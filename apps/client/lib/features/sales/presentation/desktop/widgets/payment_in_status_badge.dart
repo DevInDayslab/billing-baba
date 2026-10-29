@@ -16,7 +16,8 @@ class PaymentInStatusBadge extends StatelessWidget {
     final (label, textColor) = switch (status) {
       PaymentInStatus.paid => ('Paid', const Color(0xFF2E7D32)),
       PaymentInStatus.partial => ('Partial', const Color(0xFFE65100)),
-      PaymentInStatus.unused => ('Unpaid', const Color(0xFFC62828)),
+      // Unlinked to invoices — party advance (Vyapar-style "Unused"), not unpaid.
+      PaymentInStatus.unused => ('Unused', const Color(0xFFF9A825)),
     };
 
     if (plain) {

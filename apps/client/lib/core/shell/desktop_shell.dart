@@ -640,19 +640,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                               color: _SidebarTokens.textMuted,
                               size: AppIconSize.sm,
                             ),
-                            const SizedBox(width: AppSpacing.sm),
-                            const Expanded(
-                              child: Text(
-                                'Search',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: _SidebarTokens.textActive,
-                                  fontSize: 13,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
+                            const Spacer(),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,

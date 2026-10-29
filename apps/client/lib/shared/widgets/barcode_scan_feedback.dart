@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/shared/widgets/desktop_app_toast.dart';
 import 'package:flutter/material.dart';
 
 /// Shared snackbars for barcode scan outcomes on POS / invoice surfaces.
@@ -9,16 +10,16 @@ void showBarcodeNotFoundSnackBar(BuildContext context, [String? barcode]) {
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
-        content: Text('No item found for this barcode$suffix'),
+      billingFeedbackSnackBar(
+        message: 'No item found for this barcode$suffix',
         behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
         margin: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
           0,
           AppSpacing.lg,
           AppSpacing.xl,
         ),
-        duration: const Duration(seconds: 2),
       ),
     );
 }
@@ -29,16 +30,17 @@ void showBarcodeAddedSnackBar(BuildContext context, String itemName) {
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
-        content: Text('Added $itemName'),
+      billingFeedbackSnackBar(
+        message: 'Added $itemName',
+        variant: DesktopToastVariant.success,
         behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 1),
         margin: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
           0,
           AppSpacing.lg,
           AppSpacing.xl,
         ),
-        duration: const Duration(seconds: 1),
       ),
     );
 }

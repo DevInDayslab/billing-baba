@@ -183,6 +183,8 @@ class AddItemFormState {
     this.mrp = 0,
     this.mrpSaleDiscount = 0,
     this.mrpSaleDiscountKind = PriceDiscountKind.percentage,
+    this.mrpWholesaleDiscount = 0,
+    this.mrpWholesaleDiscountKind = PriceDiscountKind.percentage,
     this.salePrice = 0,
     this.salePriceDiscount = 0,
     this.salePriceDiscountKind = PriceDiscountKind.percentage,
@@ -194,6 +196,7 @@ class AddItemFormState {
     this.minWholesaleQtyUnitId,
     this.openingQtyUnitId,
     this.minStockUnitId,
+    this.rackCapacityUnitId,
     this.openingQty = 0,
     this.atPrice = 0,
     this.purchasePriceTaxMode = PriceTaxMode.withoutTax,
@@ -249,6 +252,8 @@ class AddItemFormState {
   final double mrp;
   final double mrpSaleDiscount;
   final PriceDiscountKind mrpSaleDiscountKind;
+  final double mrpWholesaleDiscount;
+  final PriceDiscountKind mrpWholesaleDiscountKind;
   final double salePrice;
   final double salePriceDiscount;
   final PriceDiscountKind salePriceDiscountKind;
@@ -266,6 +271,9 @@ class AddItemFormState {
 
   /// Display unit for [minStock] (stored in base unit); defaults to base.
   final String? minStockUnitId;
+
+  /// Display unit for [rackCapacity] (stored as base-unit count in shelf).
+  final String? rackCapacityUnitId;
   final double openingQty;
   final double atPrice;
   final PriceTaxMode purchasePriceTaxMode;
@@ -354,6 +362,8 @@ class AddItemFormState {
     double? mrp,
     double? mrpSaleDiscount,
     PriceDiscountKind? mrpSaleDiscountKind,
+    double? mrpWholesaleDiscount,
+    PriceDiscountKind? mrpWholesaleDiscountKind,
     double? salePrice,
     double? salePriceDiscount,
     PriceDiscountKind? salePriceDiscountKind,
@@ -368,6 +378,8 @@ class AddItemFormState {
     bool clearOpeningQtyUnit = false,
     String? minStockUnitId,
     bool clearMinStockUnit = false,
+    String? rackCapacityUnitId,
+    bool clearRackCapacityUnit = false,
     double? openingQty,
     double? atPrice,
     PriceTaxMode? purchasePriceTaxMode,
@@ -418,6 +430,9 @@ class AddItemFormState {
       mrp: mrp ?? this.mrp,
       mrpSaleDiscount: mrpSaleDiscount ?? this.mrpSaleDiscount,
       mrpSaleDiscountKind: mrpSaleDiscountKind ?? this.mrpSaleDiscountKind,
+      mrpWholesaleDiscount: mrpWholesaleDiscount ?? this.mrpWholesaleDiscount,
+      mrpWholesaleDiscountKind:
+          mrpWholesaleDiscountKind ?? this.mrpWholesaleDiscountKind,
       salePrice: salePrice ?? this.salePrice,
       salePriceDiscount: salePriceDiscount ?? this.salePriceDiscount,
       salePriceDiscountKind:
@@ -438,6 +453,9 @@ class AddItemFormState {
       minStockUnitId: clearMinStockUnit
           ? null
           : (minStockUnitId ?? this.minStockUnitId),
+      rackCapacityUnitId: clearRackCapacityUnit
+          ? null
+          : (rackCapacityUnitId ?? this.rackCapacityUnitId),
       openingQty: openingQty ?? this.openingQty,
       atPrice: atPrice ?? this.atPrice,
       purchasePriceTaxMode: purchasePriceTaxMode ?? this.purchasePriceTaxMode,

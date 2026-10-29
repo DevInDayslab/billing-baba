@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 final _currency = NumberFormat.currency(
   locale: 'en_IN',
@@ -496,7 +497,7 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-class _SaleProductCard extends ConsumerWidget {
+class _SaleProductCard extends ConsumerStatefulWidget {
   const _SaleProductCard({
     required this.item,
     required this.highlighted,
@@ -513,20 +514,28 @@ class _SaleProductCard extends ConsumerWidget {
   final VoidCallback onTap;
   final VoidCallback? onAddedToCart;
 
-  void _openDetail(BuildContext context, WidgetRef ref) {
+  @override
+  ConsumerState<_SaleProductCard> createState() => _SaleProductCardState();
+}
+
+class _SaleProductCardState extends ConsumerState<_SaleProductCard> {
+  bool _hovered = false;
+
+  void _openDetail(BuildContext context) {
     unawaited(
       showPosProductDetailDialog(
         context,
         ref: ref,
-        item: item,
-        cartSessionKey: cartSessionKey,
-        onAddedToCart: onAddedToCart,
+        item: widget.item,
+        cartSessionKey: widget.cartSessionKey,
+        onAddedToCart: widget.onAddedToCart,
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final item = widget.item;
     final locations =
         ref.watch(itemLocationsProvider(item.id)).value ?? const [];
 
@@ -543,29 +552,31 @@ class _SaleProductCard extends ConsumerWidget {
         : 'Qty Left: ${item.stock}';
     final textTheme = Theme.of(context).textTheme;
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: AppRadius.lgBorder,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: AppRadius.lgBorder,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
           borderRadius: AppRadius.lgBorder,
-          border: Border.all(
-            color: highlighted ? AppColors.primary : posCardBorder,
-            width: highlighted ? 2 : 1,
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                flex: 3,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => _openDetail(context, ref),
-                    borderRadius: AppRadius.mdBorder,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.lgBorder,
+              border: Border.all(
+                color: widget.highlighted ? AppColors.primary : posCardBorder,
+                width: widget.highlighted ? 2 : 1,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 3,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -576,113 +587,115 @@ class _SaleProductCard extends ConsumerWidget {
                             child: PosItemThumbnail(item: item),
                           ),
                         ),
-                        if (rank != null)
+                        if (widget.rank != null)
                           Positioned(
                             left: AppSpacing.sm,
                             top: AppSpacing.sm,
                             child: _Badge(
-                              label: '#$rank',
+                              label: '#${widget.rank}',
                               background: AppColors.primary,
                               foreground: Colors.white,
+                            ),
+                          ),
+                        if (_hovered)
+                          Positioned(
+                            top: AppSpacing.xs,
+                            right: AppSpacing.xs,
+                            child: _SaleProductDetailButton(
+                              onTap: () => _openDetail(context),
                             ),
                           ),
                       ],
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onTap,
-                  borderRadius: AppRadius.mdBorder,
-                  child: Column(
+                  const SizedBox(height: AppSpacing.sm),
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                  item.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                if (brand != null && brand.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    brand,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.xs),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: _Badge(
-                    label: inStock ? 'In Stock' : 'Out of Stock',
-                    background: inStock
-                        ? AppColors.successSoft
-                        : AppColors.dangerSoft,
-                    foreground: inStock ? AppColors.success : AppColors.danger,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    if (hasMrp) ...[
-                      Text(
-                        _currency.format(mrp),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
-                          decoration: TextDecoration.lineThrough,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                    ],
-                    Flexible(
-                      child: Text(
-                        _currency.format(selling),
-                        maxLines: 1,
+                        item.name,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
+                        style: textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        qtyFooter,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
+                      if (brand != null && brand.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          brand,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelMedium?.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.xs),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _Badge(
+                          label: inStock ? 'In Stock' : 'Out of Stock',
+                          background: inStock
+                              ? AppColors.successSoft
+                              : AppColors.dangerSoft,
+                          foreground:
+                              inStock ? AppColors.success : AppColors.danger,
                         ),
                       ),
-                    ),
-                      _SaleProductInfoButton(
-                        tooltip: _saleProductInfoTooltip(item, locations),
-                        onTap: () => _openDetail(context, ref),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          if (hasMrp) ...[
+                            Text(
+                              _currency.format(mrp),
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppColors.textSecondary,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                          Flexible(
+                            child: Text(
+                              _currency.format(selling),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              qtyFooter,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          _SaleProductInfoButton(
+                            tooltip: _saleProductInfoTooltip(item, locations),
+                            onTap: () => _openDetail(context),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                    ],
-                  ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -716,6 +729,34 @@ class _SaleProductInfoButton extends StatelessWidget {
               size: 16,
               color: AppColors.textSecondary.withValues(alpha: 0.85),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SaleProductDetailButton extends StatelessWidget {
+  const _SaleProductDetailButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface.withValues(alpha: 0.92),
+      elevation: 1,
+      shadowColor: Colors.black26,
+      borderRadius: AppRadius.smBorder,
+      child: InkWell(
+        borderRadius: AppRadius.smBorder,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xxs),
+          child: Icon(
+            LucideIcons.arrowUpRight,
+            size: 14,
+            color: AppColors.textSecondary,
           ),
         ),
       ),

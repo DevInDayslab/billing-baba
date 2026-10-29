@@ -56,8 +56,8 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
     this.leadingIcon = Icons.inventory_2_outlined,
     this.showListFilters = true,
     this.showBulkItemsUpdateCallout = true,
-    this.qtySort = const InventoryListPanelQtySort(),
-    this.onQtySortToggle,
+    this.listSort = const InventoryListPanelSort(),
+    this.onSortToggle,
     super.key,
   });
 
@@ -94,8 +94,8 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
   final bool showListFilters;
   final ItemType itemType;
   final bool showBulkItemsUpdateCallout;
-  final InventoryListPanelQtySort qtySort;
-  final VoidCallback? onQtySortToggle;
+  final InventoryListPanelSort listSort;
+  final void Function(InventoryListPanelSortColumn column)? onSortToggle;
 
   @override
   ConsumerState<InventoryLeftPanel> createState() => _InventoryLeftPanelState();
@@ -196,6 +196,18 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
             InventoryListColumn(
               label: widget.primaryColumnLabel,
               flex: inventoryListPrimaryColumnFlex,
+              sortable: widget.onSortToggle != null,
+              isSorted: widget.listSort.isSorted(
+                InventoryListPanelSortColumn.name,
+              ),
+              sortAscending: widget.listSort.isAscending(
+                InventoryListPanelSortColumn.name,
+              ),
+              onSort: widget.onSortToggle == null
+                  ? null
+                  : () => widget.onSortToggle!(
+                      InventoryListPanelSortColumn.name,
+                    ),
               trailing: widget.showListFilters
                   ? InventoryItemsFilterTrigger(
                       compact: true,
@@ -211,10 +223,18 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
               fixedWidth: inventoryListQtyHeaderWidth,
               alignEnd: true,
               headerLabelShiftFraction: inventoryListQtyHeaderLabelShiftFraction,
-              sortable: widget.onQtySortToggle != null,
-              isSorted: widget.qtySort.isSorted,
-              sortAscending: widget.qtySort.isAscending,
-              onSort: widget.onQtySortToggle,
+              sortable: widget.onSortToggle != null,
+              isSorted: widget.listSort.isSorted(
+                InventoryListPanelSortColumn.quantity,
+              ),
+              sortAscending: widget.listSort.isAscending(
+                InventoryListPanelSortColumn.quantity,
+              ),
+              onSort: widget.onSortToggle == null
+                  ? null
+                  : () => widget.onSortToggle!(
+                      InventoryListPanelSortColumn.quantity,
+                    ),
             ),
           ],
         ),

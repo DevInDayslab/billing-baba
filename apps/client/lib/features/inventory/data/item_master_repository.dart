@@ -4,8 +4,11 @@ import 'dart:convert';
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
+import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_opening_stock_local_applier.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
@@ -24,14 +27,20 @@ class ItemMasterRepository {
     required this._syncQueue,
     required this._remote,
     required this._businessIdReader,
+    required InventoryStockLocalDataSource stockLocal,
+    required GodownLocalSource godowns,
     this._deviceIdReader,
-  });
+  }) : _openingStock = ItemOpeningStockLocalApplier(
+         stockLocal: stockLocal,
+         godowns: godowns,
+       );
 
   final ItemLocalSource _local;
   final SyncQueue _syncQueue;
   final InventoryRemoteDataSource _remote;
   final String Function() _businessIdReader;
   final String? Function()? _deviceIdReader;
+  final ItemOpeningStockLocalApplier _openingStock;
 
   /// One in-flight hydrate per business so list/watch/warm do not stampede.
   static final Map<String, Future<void>> _hydrateInFlight = {};
@@ -160,13 +169,20 @@ class ItemMasterRepository {
   }
 
   Future<ItemDetailDto?> getActive(String id) async {
+    final businessId = _requireBusinessId();
     final local = await _local.getActiveDetail(id);
-    if (local != null) return local;
+    if (local != null) {
+      return _openingStock.enrichDetail(businessId: businessId, detail: local);
+    }
     try {
       final remote = await _remote.getItem(id);
-      final businessId = _requireBusinessId();
       await _local.upsertFromDetailDto(businessId, remote);
-      return remote;
+      final localDetail = await _local.getActiveDetail(id);
+      if (localDetail == null) return remote;
+      return _openingStock.enrichDetail(
+        businessId: businessId,
+        detail: localDetail,
+      );
     } on Object {
       return null;
     }
@@ -206,16 +222,28 @@ class ItemMasterRepository {
       primaryImageUrl: row.primaryImageUrl,
       customFields: row.customFields,
     );
+    await _openingStock.applyOnCreate(
+      businessId: businessId,
+      itemId: id,
+      request: request,
+      at: now,
+      deviceId: _deviceIdReader?.call(),
+    );
+
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
       deviceId: _deviceIdReader?.call(),
       entityType: _itemsEntity,
       entityId: id,
       operation: SyncQueueOperation.create,
-      payload: _domainPayload(row),
+      payload: {
+        ..._domainPayload(row),
+        ...ItemOpeningStockLocalApplier.openingFieldsFromCreate(request),
+      },
       clientUpdatedAt: now,
     );
-    return (await _local.getActiveDetail(id))!;
+    final detail = (await _local.getActiveDetail(id))!;
+    return _openingStock.enrichDetail(businessId: businessId, detail: detail);
   }
 
   Future<ItemDetailDto> update(String id, UpdateItemRequest request) async {
@@ -256,17 +284,31 @@ class ItemMasterRepository {
       primaryImageUrl: merged.primaryImageUrl,
       customFields: merged.customFields,
     );
+    await _openingStock.applyOnUpdate(
+      businessId: businessId,
+      itemId: id,
+      request: request,
+      hasStockTracking: merged.hasStockTracking,
+      baseUnit: merged.baseUnit,
+      at: now,
+      deviceId: _deviceIdReader?.call(),
+    );
+
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
       deviceId: _deviceIdReader?.call(),
       entityType: _itemsEntity,
       entityId: id,
       operation: SyncQueueOperation.update,
-      payload: _domainPayload(merged),
+      payload: {
+        ..._domainPayload(merged),
+        ...ItemOpeningStockLocalApplier.openingFieldsFromUpdate(request),
+      },
       baseSyncVersion: baseVersion,
       clientUpdatedAt: now,
     );
-    return (await _local.getActiveDetail(id))!;
+    final detail = (await _local.getActiveDetail(id))!;
+    return _openingStock.enrichDetail(businessId: businessId, detail: detail);
   }
 
   Future<void> softDelete(String id) async {

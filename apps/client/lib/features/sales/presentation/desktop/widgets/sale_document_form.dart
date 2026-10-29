@@ -697,6 +697,7 @@ class _DocumentFormFieldsState extends ConsumerState<_DocumentFormFields> {
               emptyPlaceholder: 'Search Party Name',
               errorMessage: 'Party is required',
               onSelected: notifier.updateParty,
+              onPartySelected: notifier.linkPartyFromModel,
               onPartySelectedWithId: (partyId, name) =>
                   notifier.updatePartyWithId(partyId: partyId, partyName: name),
             ),

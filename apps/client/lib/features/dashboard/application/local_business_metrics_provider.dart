@@ -4,6 +4,8 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/dashboard/application/local_business_metrics_service.dart';
 import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
+import 'package:billing_baba/features/purchases/application/purchase_service.dart';
+import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final localBusinessMetricsServiceProvider =
@@ -25,5 +27,11 @@ final localBusinessMetricsServiceProvider =
         businessIdReader: () => ref.read(currentBusinessProvider)?.id ?? '',
         partyLedgerService: partyLedgerService,
         partyService: partyService,
+        syncPartyPaymentLedger: () async {
+          final salesService = await ref.read(salesServiceProvider.future);
+          await salesService.syncReceivedPaymentsForPartyLedger();
+          final purchaseService = await ref.read(purchaseServiceProvider.future);
+          await purchaseService.syncPaidPaymentsForPartyLedger();
+        },
       );
     });

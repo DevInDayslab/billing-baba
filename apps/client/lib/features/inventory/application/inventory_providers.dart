@@ -549,15 +549,19 @@ final productStockSummaryProvider =
 
       final available = metrics.availableForSale;
       final reserved = metrics.reservedQuantity;
-      final stockValue =
-          item?.stockValue ??
-          stockLevels.fold<double>(
-            0,
-            (sum, level) =>
-                sum +
-                ((parseDecimal(level.quantity) ?? 0) *
-                    (parseDecimal(level.averageCost) ?? 0)),
-          );
+      final stockValueFromLevels = stockLevels.fold<double>(
+        0,
+        (sum, level) =>
+            sum +
+            ((parseDecimal(level.quantity) ?? 0) *
+                (parseDecimal(level.averageCost) ?? 0)),
+      );
+      final stockValue = InventoryStockCalculator.resolveStockValue(
+        quantity: metrics.physicalQuantity,
+        stockValueFromLevels: stockValueFromLevels,
+        itemStockValue: item?.stockValue,
+        purchasePrice: lastPurchase ?? item?.purchasePrice,
+      );
 
       final reorder =
           item?.reorderLevel ??
@@ -573,7 +577,7 @@ final productStockSummaryProvider =
       return ProductStockSummary(
         availableStock: available,
         reservedStock: reserved,
-        stockValue: stockValue > 0 ? stockValue : item?.stockValue,
+        stockValue: stockValue,
         averagePurchasePrice: averageCost,
         lastPurchasePrice: lastPurchase,
         reorderLevel: reorder,

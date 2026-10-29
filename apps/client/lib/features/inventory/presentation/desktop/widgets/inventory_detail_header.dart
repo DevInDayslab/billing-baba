@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
+import 'package:billing_baba/shared/widgets/share_menu_button.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -22,6 +23,7 @@ class InventoryDetailHeader extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.onShare,
+    this.onShareChannelSelected,
     super.key,
   });
 
@@ -34,6 +36,7 @@ class InventoryDetailHeader extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final VoidCallback? onShare;
+  final ValueChanged<ShareChannel>? onShareChannelSelected;
 
   static final _currencyFormat = NumberFormat.currency(
     locale: 'en_IN',
@@ -95,28 +98,41 @@ class InventoryDetailHeader extends StatelessWidget {
                             ),
                           ),
                         ),
-                        IconButton(
-                          onPressed: onShare ??
-                              () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Share item coming soon'),
-                                  ),
-                                );
-                              },
-                          icon: const Icon(
-                            Icons.reply_outlined,
-                            size: 18,
-                            color: AppColors.textPrimary,
+                        if (onShareChannelSelected != null)
+                          Tooltip(
+                            message: 'Share item',
+                            child: ShareMenuButton(
+                              overlayOffset: const Offset(-24, 32),
+                              onChannelSelected: onShareChannelSelected,
+                              child: Transform.flip(
+                                flipX: true,
+                                child: const Icon(
+                                  Icons.reply_outlined,
+                                  size: 18,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          )
+                        else if (onShare != null)
+                          IconButton(
+                            onPressed: onShare,
+                            icon: Transform.flip(
+                              flipX: true,
+                              child: const Icon(
+                                Icons.reply_outlined,
+                                size: 18,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            tooltip: 'Share item',
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.all(4),
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
                           ),
-                          tooltip: 'Share item',
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.all(4),
-                          constraints: const BoxConstraints(
-                            minWidth: 28,
-                            minHeight: 28,
-                          ),
-                        ),
                       ],
                     ),
                   ),

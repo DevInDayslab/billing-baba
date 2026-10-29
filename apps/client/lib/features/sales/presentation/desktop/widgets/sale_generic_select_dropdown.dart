@@ -208,17 +208,24 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
                         ],
                       )
                     : Row(
-                        mainAxisSize: tightBorderlessSuffix
-                            ? MainAxisSize.min
-                            : MainAxisSize.max,
+                        mainAxisSize: MainAxisSize.max,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           if (tightBorderlessSuffix) ...[
-                            Text(
-                              displayText,
-                              style: labelStyle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  displayText,
+                                  style: labelStyle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textHeightBehavior: const TextHeightBehavior(
+                                    applyHeightToFirstAscent: false,
+                                    applyHeightToLastDescent: false,
+                                  ),
+                                ),
+                              ),
                             ),
                             Icon(
                               Icons.keyboard_arrow_down,
@@ -227,9 +234,12 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
                             ),
                           ] else ...[
                             Expanded(
-                              child: AppEllipsisText(
-                                displayText,
-                                style: labelStyle,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: AppEllipsisText(
+                                  displayText,
+                                  style: labelStyle,
+                                ),
                               ),
                             ),
                             Icon(

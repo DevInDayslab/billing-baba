@@ -434,9 +434,25 @@ export class ItemService extends InventoryServiceBase {
           openingQuantity: input.opening_quantity,
           openingCostPerUnit: input.opening_cost_per_unit,
           openingGodownId: input.opening_godown_id,
-          location: input.location,
         },
       );
+    }
+
+    if (input.location) {
+      await this.assertGodownValid(businessId, input.location.godown_id);
+      await this.repository.runTransaction(async (tx) => {
+        await this.repository.upsertLocation(
+          tx,
+          businessId,
+          itemId,
+          {
+            godownId: input.location!.godown_id,
+            rack: input.location!.rack ?? null,
+            shelf: input.location!.shelf ?? null,
+          },
+          userId ?? null,
+        );
+      });
     }
 
     if (input.alternative_item_ids !== undefined) {
@@ -470,11 +486,6 @@ export class ItemService extends InventoryServiceBase {
       openingQuantity?: string;
       openingCostPerUnit?: string;
       openingGodownId?: string;
-      location?: {
-        godown_id: string;
-        rack?: string;
-        shelf?: string;
-      };
     },
   ): Promise<void> {
     const openingQty = parseMoney(input.openingQuantity ?? '0');
@@ -485,31 +496,6 @@ export class ItemService extends InventoryServiceBase {
         opening_quantity: [
           'Opening quantity is not allowed for items without stock tracking',
         ],
-      });
-    }
-
-    if (input.location) {
-      await this.assertGodownValid(businessId, input.location.godown_id);
-      await this.repository.runTransaction(async (tx) => {
-        const hasLocation = await this.repository.hasItemLocation(
-          tx,
-          businessId,
-          itemId,
-          input.location!.godown_id,
-        );
-        if (!hasLocation) {
-          await this.repository.insertLocation(
-            tx,
-            businessId,
-            itemId,
-            {
-              godownId: input.location!.godown_id,
-              rack: input.location!.rack ?? null,
-              shelf: input.location!.shelf ?? null,
-            },
-            userId ?? null,
-          );
-        }
       });
     }
 

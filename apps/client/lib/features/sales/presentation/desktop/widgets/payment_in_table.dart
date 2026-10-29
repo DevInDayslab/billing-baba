@@ -253,7 +253,7 @@ class _PaymentInTableColumns {
     'All Status',
     'Paid',
     'Partial',
-    'Unpaid',
+    'Unused',
   ];
 
   static List<ResizableDataColumn> build({

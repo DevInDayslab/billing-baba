@@ -71,14 +71,14 @@ const partyListAmountCellRightInset = AppSpacing.sm;
 
 const _partyListFilterConfig = ColumnFilter(
   id: 'party_status',
-  title: 'Filter Parties',
+  title: 'Filter parties',
   type: FilterType.singleSelect,
   searchable: false,
   values: [
-    'To Receive',
-    'To Pay',
     'Active',
     'Inactive',
+    'To Pay',
+    'To Receive',
   ],
 );
 
@@ -273,7 +273,7 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
               leading: TableColumnFilterTrigger(
                 config: _partyListFilterConfig,
                 iconOnly: true,
-                iconColor: AppColors.error,
+                alignment: Alignment.centerRight,
                 initialValue: _toSelectFilter(activeFilter),
                 onApply: (result) =>
                     _onFilterSelected(_fromSelectFilter(result)),

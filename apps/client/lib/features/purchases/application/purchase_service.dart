@@ -3,7 +3,11 @@ import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
+import 'package:billing_baba/features/export/utils/paginated_fetch.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
+import 'package:billing_baba/features/parties/data/party_payment_ledger_local_sync.dart';
+import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
+import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/purchases/application/purchase_error_mapper.dart';
 import 'package:billing_baba/features/purchases/data/purchase_bill_command_repository.dart';
 import 'package:billing_baba/features/purchases/data/purchase_local_data_source.dart';
@@ -115,12 +119,18 @@ Future<PurchaseService> purchaseService(Ref ref) async {
   final returnCommandRepo = await ref.watch(
     purchaseReturnCommandRepositoryProvider.future,
   );
+  final db = ref.watch(appDatabaseProvider);
+  final purchaseLocal = PurchaseLocalDataSource(db);
   return PurchaseService(
     repository: PurchaseRepository(
       remote: PurchaseRemoteDataSource(api.dio),
-      local: PurchaseLocalDataSource(ref.watch(appDatabaseProvider)),
+      local: purchaseLocal,
     ),
     partyService: partyService,
+    paymentLedgerSync: PartyPaymentLedgerLocalSync(
+      salesLocal: SalesLocalDataSource(db),
+      purchaseLocal: purchaseLocal,
+    ),
     commandRepository: commandRepo,
     returnCommandRepository: returnCommandRepo,
     syncQueue: ref.watch(syncQueueProvider),
@@ -129,15 +139,22 @@ Future<PurchaseService> purchaseService(Ref ref) async {
 
 class PurchaseService {
   PurchaseService({
-    required this._repository,
-    required this._partyService,
-    this._commandRepository,
-    this._returnCommandRepository,
-    this._syncQueue,
-  });
+    required PurchaseRepository repository,
+    required PartyService partyService,
+    required PartyPaymentLedgerLocalSync paymentLedgerSync,
+    PurchaseBillCommandRepository? commandRepository,
+    PurchaseReturnCommandRepository? returnCommandRepository,
+    SyncQueue? syncQueue,
+  }) : _repository = repository,
+       _partyService = partyService,
+       _paymentLedgerSync = paymentLedgerSync,
+       _commandRepository = commandRepository,
+       _returnCommandRepository = returnCommandRepository,
+       _syncQueue = syncQueue;
 
   final PurchaseRepository _repository;
   final PartyService _partyService;
+  final PartyPaymentLedgerLocalSync _paymentLedgerSync;
   final PurchaseBillCommandRepository? _commandRepository;
   final PurchaseReturnCommandRepository? _returnCommandRepository;
   final SyncQueue? _syncQueue;
@@ -462,6 +479,7 @@ class PurchaseService {
     try {
       final partyNames = await _partyNameMap();
       final response = await _repository.listPayments(query);
+      await _mirrorPaymentsForPartyLedger(response.payments);
       final items = response.payments
           .map(
             (dto) => PurchaseDocumentMapper.toPaymentOutModel(
@@ -1038,6 +1056,7 @@ class PurchaseService {
   Future<PaymentOutModel> createPayment(CreatePaymentRequest request) async {
     try {
       final payment = await _repository.createPayment(request);
+      await _mirrorPaymentsForPartyLedger([payment]);
       final partyNames = await _partyNameMap();
       return PurchaseDocumentMapper.toPaymentOutModel(
         payment,
@@ -1045,6 +1064,40 @@ class PurchaseService {
       );
     } on DioException catch (error) {
       throw mapPurchaseError(error);
+    }
+  }
+
+  Future<void> syncPaidPaymentsForPartyLedger() async {
+    try {
+      await PaginatedFetch.fetchAll<PaymentDto>(
+        fetchPage: (page) async {
+          final response = await _repository.listPayments(
+            PaymentListQuery(
+              page: page,
+              limit: PaginatedFetch.defaultPageSize,
+              direction: 'paid',
+            ),
+          );
+          await _mirrorPaymentsForPartyLedger(response.payments);
+          final totalPages = response.meta.total == 0
+              ? 1
+              : (response.meta.total / PaginatedFetch.defaultPageSize).ceil();
+          return (items: response.payments, totalPages: totalPages);
+        },
+      );
+    } on DioException {
+      // Offline — keep existing local ledger snapshots.
+    }
+  }
+
+  Future<void> _mirrorPaymentsForPartyLedger(List<PaymentDto> payments) async {
+    final businessId = _partyService.activeBusinessId;
+    if (businessId == null || payments.isEmpty) return;
+    for (final payment in payments) {
+      await _paymentLedgerSync.upsertFromPaymentDto(
+        businessId: businessId,
+        payment: payment,
+      );
     }
   }
 

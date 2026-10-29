@@ -159,6 +159,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   final _salePriceController = TextEditingController();
   final _mrpController = TextEditingController();
   final _mrpSaleDiscountController = TextEditingController();
+  final _mrpWholesaleDiscountController = TextEditingController();
   final _salePriceDiscountController = TextEditingController();
   final _wholesalePriceController = TextEditingController();
   final _minWholesaleQtyController = TextEditingController();
@@ -595,6 +596,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier.updateWholesalePrice(wholesale);
         notifier.enableWholesaleSection();
         _wholesalePriceController.text = formatIndianItemPriceInput(wholesale);
+        notifier.syncMrpWholesaleDiscountFromPrices();
+        _syncMrpWholesaleDiscountController();
       }
 
       final localTiers = ref.read(itemTierPricesProvider).value?[item.id];
@@ -708,6 +711,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _salePriceController.dispose();
     _mrpController.dispose();
     _mrpSaleDiscountController.dispose();
+    _mrpWholesaleDiscountController.dispose();
     _salePriceDiscountController.dispose();
     _wholesalePriceController.dispose();
     _minWholesaleQtyController.dispose();
@@ -916,7 +920,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   ) {
     final capacity = RackLocationCapacity.fromShelf(shelf) ?? 0;
     notifier.updateRackCapacity(capacity);
-    _rackCapacityController.text = capacity > 0 ? capacity.toString() : '';
+    _syncRackCapacityController(
+      capacity,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
+    );
     _initialRackCapacity = capacity;
   }
 
@@ -980,15 +988,28 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     }
   }
 
+  void _markRackShelfSyncedLocally({
+    required String rack,
+    required int capacity,
+    String? locationId,
+  }) {
+    if (!mounted) return;
+    setState(() {
+      if (locationId != null) {
+        _rackLocationId = locationId;
+      }
+      _initialRackLocation = rack;
+      _initialRackCapacity = capacity;
+    });
+  }
+
   Future<void> _syncRackShelfAfterSave(
     String itemId,
     AddItemFormState form,
   ) async {
     final rack = form.location.trim();
     final employee = _rackEmployeeController.text.trim();
-    final rackChanged = rack != _initialRackLocation;
     final capacityChanged = form.rackCapacity != _initialRackCapacity;
-    final capacityShelf = RackLocationCapacity.toShelf(form.rackCapacity);
     final hasWork =
         rackShelfHasPendingWork(
       rack: rack,
@@ -1018,35 +1039,28 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       final service = await ref.read(inventoryServiceProvider.future);
       final defaultGodown =
           form.godownId ?? (await service.getDefaultGodown())?.id;
-      if (defaultGodown == null) return;
-
-      var locationId = _rackLocationId;
-      if (locationId == null) {
-        final locations = await service.fetchItemLocations(itemId);
-        final existing = locations
-            .where((location) => location.godownId == defaultGodown)
-            .firstOrNull;
-        if (existing != null) {
-          locationId = existing.id;
-        } else if (rack.isNotEmpty || capacityShelf != null) {
-          final created = await service.createItemLocation(
-            itemId: itemId,
-            godownId: defaultGodown,
-            rack: rack.isEmpty ? null : rack,
-            shelf: capacityShelf,
-            employeeLabel: employee.isEmpty ? null : employee,
-          );
-          locationId = created.id;
-        }
-      } else if (rackChanged || capacityChanged) {
-        await service.updateItemLocation(
-          locationId,
-          rack: rack.isEmpty ? '' : rack,
-          shelf: capacityShelf,
-        );
+      if (defaultGodown == null) {
+        _markRackShelfSyncedLocally(rack: rack, capacity: form.rackCapacity);
+        return;
       }
 
-      if (locationId == null) return;
+      // Rack label and capacity are applied via item create/update (offline-first
+      // sync payload). Direct item-location REST calls fail until the item row
+      // exists on the server.
+      var locationId = _rackLocationId;
+      if (locationId == null &&
+          (_pendingRackPhotoRaw != null || _pendingRackPhoto != null)) {
+        final locations = await service.fetchItemLocations(itemId);
+        locationId = locations
+            .where((location) => location.godownId == defaultGodown)
+            .map((location) => location.id)
+            .firstOrNull;
+      }
+
+      if (locationId == null) {
+        _markRackShelfSyncedLocally(rack: rack, capacity: form.rackCapacity);
+        return;
+      }
 
       if (_pendingRackPhotoRaw != null || _pendingRackPhoto != null) {
         final ({Uint8List bytes, String mimeType}) stamped;
@@ -1082,11 +1096,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       }
 
       if (!mounted) return;
-      setState(() {
-        _rackLocationId = locationId;
-        _initialRackLocation = rack;
-        _initialRackCapacity = form.rackCapacity;
-      });
+      _markRackShelfSyncedLocally(
+        rack: rack,
+        capacity: form.rackCapacity,
+        locationId: locationId,
+      );
       await _refreshRackHistory(locationId);
     } on Object catch (error) {
       if (!mounted) return;
@@ -1274,6 +1288,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _salePriceController.clear();
     _mrpController.clear();
     _mrpSaleDiscountController.clear();
+    _mrpWholesaleDiscountController.clear();
     _salePriceDiscountController.clear();
     _wholesalePriceController.clear();
     _minWholesaleQtyController.clear();
@@ -1335,6 +1350,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
     _syncMinStockController(
       updated.minStock,
+      units,
+      quantityDecimalPlaces: qtyDecimals,
+    );
+    _syncRackCapacityController(
+      updated.rackCapacity,
       units,
       quantityDecimalPlaces: qtyDecimals,
     );
@@ -1413,6 +1433,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       );
       _syncMinStockController(
         currentForm.minStock,
+        units,
+        quantityDecimalPlaces: next,
+      );
+      _syncRackCapacityController(
+        currentForm.rackCapacity,
         units,
         quantityDecimalPlaces: next,
       );
@@ -1735,6 +1760,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _mrpSaleDiscountController.text = _discountText(discount);
   }
 
+  void _syncMrpWholesaleDiscountController() {
+    final discount = ref.read(addItemFormProvider).mrpWholesaleDiscount;
+    _mrpWholesaleDiscountController.text = _discountText(discount);
+  }
+
+  void _syncWholesalePriceController() {
+    final wholesale = ref.read(addItemFormProvider).wholesalePrice;
+    _wholesalePriceController.text = formatIndianItemPriceInput(wholesale);
+  }
+
   Widget _buildMobilePricingSection({
     required AddItemFormState form,
     required AddItemForm notifier,
@@ -1746,6 +1781,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       isService: isService,
       showMrp: visibility.showMrp,
       showMrpSaleDiscount: visibility.showMrpSaleDiscount,
+      showMrpWholesaleDiscount: visibility.showMrpWholesaleDiscount,
       mrpLabel: visibility.mrpLabel,
       showSalePriceDiscount: visibility.showSalePriceDiscount,
       showTaxRate: visibility.showTaxRate,
@@ -1762,6 +1798,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier.updateMrp(value);
         _syncSalePriceController();
         _syncMrpSaleDiscountController();
+        _syncWholesalePriceController();
+        _syncMrpWholesaleDiscountController();
       },
       mrpSaleDiscountController: _mrpSaleDiscountController,
       onMrpSaleDiscountChanged: (value) {
@@ -1772,6 +1810,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onMrpSaleDiscountKindChanged: (kind) {
         notifier.setMrpSaleDiscountKind(kind);
         _syncSalePriceController();
+      },
+      mrpWholesaleDiscountController: _mrpWholesaleDiscountController,
+      onMrpWholesaleDiscountChanged: (value) {
+        notifier.updateMrpWholesaleDiscount(value);
+        _syncWholesalePriceController();
+      },
+      mrpWholesaleDiscountKind: form.mrpWholesaleDiscountKind,
+      onMrpWholesaleDiscountKindChanged: (kind) {
+        notifier.setMrpWholesaleDiscountKind(kind);
+        _syncWholesalePriceController();
       },
       salePriceController: _salePriceController,
       salePriceTaxMode: form.salePriceTaxMode,
@@ -1786,7 +1834,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,
       wholesalePriceController: _wholesalePriceController,
       wholesalePriceTaxMode: form.wholesalePriceTaxMode,
-      onWholesalePriceChanged: notifier.updateWholesalePrice,
+      onWholesalePriceChanged: (value) {
+        notifier.updateWholesalePrice(value);
+        _syncMrpWholesaleDiscountController();
+      },
       onWholesalePriceTaxModeChanged: notifier.setWholesalePriceTaxMode,
       purchasePriceController: _atPriceController,
       purchasePriceTaxMode: form.purchasePriceTaxMode,
@@ -2066,6 +2117,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       isService: isService,
       showMrp: visibility.showMrp,
       showMrpSaleDiscount: visibility.showMrpSaleDiscount,
+      showMrpWholesaleDiscount: visibility.showMrpWholesaleDiscount,
       mrpLabel: visibility.mrpLabel,
       showSalePriceDiscount: visibility.showSalePriceDiscount,
       showTaxRate: visibility.showTaxRate,
@@ -2085,6 +2137,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier.updateMrp(value);
         _syncSalePriceController();
         _syncMrpSaleDiscountController();
+        _syncWholesalePriceController();
+        _syncMrpWholesaleDiscountController();
       },
       mrpSaleDiscountController: _mrpSaleDiscountController,
       onMrpSaleDiscountChanged: (value) {
@@ -2095,6 +2149,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onMrpSaleDiscountKindChanged: (kind) {
         notifier.setMrpSaleDiscountKind(kind);
         _syncSalePriceController();
+      },
+      mrpWholesaleDiscountController: _mrpWholesaleDiscountController,
+      onMrpWholesaleDiscountChanged: (value) {
+        notifier.updateMrpWholesaleDiscount(value);
+        _syncWholesalePriceController();
+      },
+      mrpWholesaleDiscountKind: form.mrpWholesaleDiscountKind,
+      onMrpWholesaleDiscountKindChanged: (kind) {
+        notifier.setMrpWholesaleDiscountKind(kind);
+        _syncWholesalePriceController();
       },
       salePriceController: _salePriceController,
       salePriceTaxMode: form.salePriceTaxMode,
@@ -2109,7 +2173,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,
       wholesalePriceController: _wholesalePriceController,
       wholesalePriceTaxMode: form.wholesalePriceTaxMode,
-      onWholesalePriceChanged: notifier.updateWholesalePrice,
+      onWholesalePriceChanged: (value) {
+        notifier.updateWholesalePrice(value);
+        _syncMrpWholesaleDiscountController();
+      },
       onWholesalePriceTaxModeChanged: notifier.setWholesalePriceTaxMode,
       minWholesaleQtyController: _minWholesaleQtyController,
       onMinWholesaleQtyChanged: notifier.updateMinWholesaleQty,
@@ -2185,13 +2252,44 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required int quantityDecimalPlaces,
   }) {
     final form = ref.read(addItemFormProvider);
-    _minStockController.text = _displayStockQtyText(
+    final plain = _displayStockQtyText(
       baseQty: baseQty,
       displayUnitId: form.minStockUnitId,
       form: form,
       units: units,
       quantityDecimalPlaces: quantityDecimalPlaces,
     );
+    if (plain.isEmpty) {
+      _minStockController.text = '';
+      return;
+    }
+    _minStockController.text =
+        IndianDecimalInputFormatter.formatCleanedDecimal(plain);
+  }
+
+  void _syncRackCapacityController(
+    int baseCapacity,
+    List<InventoryUnit> units, {
+    required int quantityDecimalPlaces,
+  }) {
+    if (baseCapacity <= 0) {
+      _rackCapacityController.text = '';
+      return;
+    }
+    final form = ref.read(addItemFormProvider);
+    final plain = _displayStockQtyText(
+      baseQty: baseCapacity.toDouble(),
+      displayUnitId: form.rackCapacityUnitId,
+      form: form,
+      units: units,
+      quantityDecimalPlaces: 0,
+    );
+    if (plain.isEmpty) {
+      _rackCapacityController.text = '';
+      return;
+    }
+    _rackCapacityController.text =
+        IndianDecimalInputFormatter.formatCleanedDecimal(plain);
   }
 
   String _displayStockQtyText({
@@ -2298,6 +2396,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       minStockUnitId: form.minStockUnitId,
       onOpeningQtyUnitChanged: notifier.setOpeningQtyUnitId,
       onMinStockUnitChanged: notifier.setMinStockUnitId,
+      rackCapacityUnitId: form.rackCapacityUnitId,
+      onRackCapacityUnitChanged: notifier.setRackCapacityUnitId,
       rackLocationId: _rackLocationId,
       rackPhotoUrl: _rackPhotoUrl,
       rackPhotoTakenAt: _rackPhotoTakenAt,

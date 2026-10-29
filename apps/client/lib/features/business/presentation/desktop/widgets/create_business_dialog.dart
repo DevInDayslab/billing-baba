@@ -1150,9 +1150,6 @@ class _CreateBusinessFormContent extends StatelessWidget {
           label: 'Business Type',
           required: true,
           child: BusinessSearchableDropdown(
-            key: ValueKey(
-              'business-type-${selectedBusinessTypes.join('|')}',
-            ),
             hintText: 'Business Type',
             items: businessTypes,
             multiSelect: true,

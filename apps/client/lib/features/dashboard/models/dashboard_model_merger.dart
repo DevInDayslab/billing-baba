@@ -50,20 +50,13 @@ abstract final class DashboardModelMerger {
     DashboardOverviewModel remote,
     DashboardOverviewModel local,
   ) {
+    // Party outstanding is computed locally from Drift (same source as Parties list).
+    // Remote dashboard totals can lag behind payment/party mutations.
     return DashboardOverviewModel(
-      totalReceivable: _preferLocalAmount(
-        remote.totalReceivable,
-        local.totalReceivable,
-      ),
-      receivablePartyCount: _preferLocalCount(
-        remote.receivablePartyCount,
-        local.receivablePartyCount,
-      ),
-      totalPayable: _preferLocalAmount(remote.totalPayable, local.totalPayable),
-      payablePartyCount: _preferLocalCount(
-        remote.payablePartyCount,
-        local.payablePartyCount,
-      ),
+      totalReceivable: local.totalReceivable,
+      receivablePartyCount: local.receivablePartyCount,
+      totalPayable: local.totalPayable,
+      payablePartyCount: local.payablePartyCount,
     );
   }
 

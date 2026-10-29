@@ -278,10 +278,16 @@ class AddItemForm extends Notifier<AddItemFormState> {
         !allowedMinQtyUnits.contains(minStockUnitId)) {
       minStockUnitId = baseUnitId;
     }
+    var rackCapacityUnitId = state.rackCapacityUnitId;
+    if (rackCapacityUnitId != null &&
+        !allowedMinQtyUnits.contains(rackCapacityUnitId)) {
+      rackCapacityUnitId = baseUnitId;
+    }
     if (baseUnitId == null) {
       minWholesaleQtyUnitId = null;
       openingQtyUnitId = null;
       minStockUnitId = null;
+      rackCapacityUnitId = null;
     }
 
     state = state.copyWith(
@@ -290,9 +296,11 @@ class AddItemForm extends Notifier<AddItemFormState> {
       minWholesaleQtyUnitId: minWholesaleQtyUnitId,
       openingQtyUnitId: openingQtyUnitId,
       minStockUnitId: minStockUnitId,
+      rackCapacityUnitId: rackCapacityUnitId,
       clearMinWholesaleQtyUnit: baseUnitId == null,
       clearOpeningQtyUnit: baseUnitId == null,
       clearMinStockUnit: baseUnitId == null,
+      clearRackCapacityUnit: baseUnitId == null,
       baseUnitError: false,
       clearFieldErrors: true,
       isDirty: true,
@@ -356,9 +364,20 @@ class AddItemForm extends Notifier<AddItemFormState> {
   void updateMrp(double value) {
     final mrp = ItemPriceLimits.clamp(value);
     final salePrice = _salePriceFromMrpDiscount(mrp: mrp);
+    final wholesalePrice = _wholesalePriceFromMrpDiscount(mrp: mrp);
     state = state.copyWith(
       mrp: mrp,
       salePrice: salePrice,
+      wholesalePrice: wholesalePrice,
+      wholesaleSectionVisible:
+          state.wholesaleSectionVisible || wholesalePrice > 0,
+      tierPrices: wholesalePrice > 0
+          ? _upsertTierPrice(
+              state.tierPrices,
+              PriceTier.wholesale,
+              wholesalePrice,
+            )
+          : state.tierPrices,
       isDirty: true,
     );
   }
@@ -423,6 +442,55 @@ class AddItemForm extends Notifier<AddItemFormState> {
     );
   }
 
+  void updateMrpWholesaleDiscount(double value) {
+    final wholesalePrice = _wholesalePriceFromMrpDiscount(
+      mrp: state.mrp,
+      discount: value,
+      kind: state.mrpWholesaleDiscountKind,
+    );
+    state = state.copyWith(
+      mrpWholesaleDiscount: value,
+      wholesalePrice: wholesalePrice,
+      wholesaleSectionVisible: true,
+      tierPrices: _upsertTierPrice(
+        state.tierPrices,
+        PriceTier.wholesale,
+        wholesalePrice,
+      ),
+      isDirty: true,
+    );
+  }
+
+  void setMrpWholesaleDiscountKind(PriceDiscountKind kind) {
+    final wholesalePrice = _wholesalePriceFromMrpDiscount(
+      mrp: state.mrp,
+      discount: state.mrpWholesaleDiscount,
+      kind: kind,
+    );
+    state = state.copyWith(
+      mrpWholesaleDiscountKind: kind,
+      wholesalePrice: wholesalePrice,
+      wholesaleSectionVisible: true,
+      tierPrices: _upsertTierPrice(
+        state.tierPrices,
+        PriceTier.wholesale,
+        wholesalePrice,
+      ),
+      isDirty: true,
+    );
+  }
+
+  void syncMrpWholesaleDiscountFromPrices() {
+    if (state.mrp <= 0 || state.wholesalePrice <= 0) return;
+    state = state.copyWith(
+      mrpWholesaleDiscount: ItemPricingDiscount.percentFromMrp(
+        mrp: state.mrp,
+        salePrice: state.wholesalePrice,
+      ),
+      isDirty: true,
+    );
+  }
+
   double _salePriceFromMrpDiscount({
     double? mrp,
     double? discount,
@@ -443,14 +511,41 @@ class AddItemForm extends Notifier<AddItemFormState> {
     );
   }
 
+  double _wholesalePriceFromMrpDiscount({
+    double? mrp,
+    double? discount,
+    PriceDiscountKind? kind,
+  }) {
+    final resolvedMrp = mrp ?? state.mrp;
+    final resolvedDiscount = discount ?? state.mrpWholesaleDiscount;
+    final resolvedKind = kind ?? state.mrpWholesaleDiscountKind;
+    if (resolvedMrp <= 0 || resolvedDiscount <= 0) {
+      return state.wholesalePrice;
+    }
+    return ItemPriceLimits.clamp(
+      ItemPricingDiscount.saleFromMrp(
+        mrp: resolvedMrp,
+        discount: resolvedDiscount,
+        kind: resolvedKind,
+      ),
+    );
+  }
+
   void setSalePriceTaxMode(PriceTaxMode mode) {
     state = state.copyWith(salePriceTaxMode: mode, isDirty: true);
   }
 
   void updateWholesalePrice(double value) {
     final price = ItemPriceLimits.clamp(value);
+    final mrpDiscount = state.mrp > 0
+        ? ItemPricingDiscount.percentFromMrp(
+            mrp: state.mrp,
+            salePrice: price,
+          )
+        : state.mrpWholesaleDiscount;
     state = state.copyWith(
       wholesalePrice: price,
+      mrpWholesaleDiscount: mrpDiscount,
       wholesaleSectionVisible: true,
       tierPrices: _upsertTierPrice(
         state.tierPrices,
@@ -519,6 +614,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void setMinStockUnitId(String unitId) {
     state = state.copyWith(minStockUnitId: unitId, isDirty: true);
+  }
+
+  void setRackCapacityUnitId(String unitId) {
+    state = state.copyWith(rackCapacityUnitId: unitId, isDirty: true);
   }
 
   void updateOpeningQty(double value) {

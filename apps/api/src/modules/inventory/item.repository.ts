@@ -462,6 +462,43 @@ export class ItemRepository {
     });
   }
 
+  async upsertLocation(
+    tx: DbTransaction,
+    businessId: string,
+    itemId: string,
+    location: CreateItemLocationInput,
+    userId?: string | null,
+  ): Promise<void> {
+    const [existing] = await tx
+      .select({ id: itemLocations.id })
+      .from(itemLocations)
+      .where(
+        and(
+          eq(itemLocations.businessId, businessId),
+          eq(itemLocations.itemId, itemId),
+          eq(itemLocations.godownId, location.godownId),
+          eq(itemLocations.isDeleted, false),
+        ),
+      )
+      .limit(1);
+
+    if (existing) {
+      await tx
+        .update(itemLocations)
+        .set({
+          rack: location.rack ?? null,
+          shelf: location.shelf ?? null,
+          updatedBy: userId ?? null,
+          updatedAt: new Date(),
+          syncVersion: sql`${itemLocations.syncVersion} + 1`,
+        })
+        .where(eq(itemLocations.id, existing.id));
+      return;
+    }
+
+    await this.insertLocation(tx, businessId, itemId, location, userId);
+  }
+
   async hasItemLocation(
     tx: DbTransaction,
     businessId: string,

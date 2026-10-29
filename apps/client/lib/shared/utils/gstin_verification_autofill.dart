@@ -89,6 +89,18 @@ abstract final class GstinVerificationAutofill {
     return match?.group(1);
   }
 
+  /// Maps GST portal [taxpayerType] (e.g. Regular, Composition) to party GST type.
+  static String mapTaxpayerTypeToGstType(String taxpayerType) {
+    final normalized = taxpayerType.trim().toLowerCase();
+    if (normalized == 'composition') {
+      return 'Registered Business - Composition';
+    }
+    if (normalized == 'regular') {
+      return 'Registered Business - Regular';
+    }
+    return 'Registered Business - Regular';
+  }
+
   static String? _matchStateName(String raw, Iterable<String> states) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;

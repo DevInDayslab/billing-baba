@@ -11,6 +11,7 @@ import 'package:billing_baba/core/sync/engine/sync_metadata_store.dart';
 import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
+import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
 import 'package:billing_baba/features/inventory/data/brand_local_source.dart';
 import 'package:billing_baba/features/inventory/data/brand_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/category_local_source.dart';
@@ -143,6 +144,8 @@ Future<InventoryService> inventoryService(Ref ref) async {
       remote: remote,
       businessIdReader: businessIdReader,
       deviceIdReader: deviceIdReader,
+      stockLocal: InventoryStockLocalDataSource(db),
+      godowns: GodownLocalSource(db),
     ),
     units: UnitMasterRepository(
       local: UnitLocalSource(db),
@@ -1116,10 +1119,17 @@ class InventoryService {
 
     return itemDtos.map((dto) {
       final stockQty = stockByItem[dto.id];
+      final quantity = stockQty ?? _parseDecimal(dto.quantity);
+      final stockValue = quantity == null
+          ? null
+          : InventoryStockCalculator.resolveStockValue(
+              quantity: quantity,
+              purchasePrice: _parseDecimal(dto.purchasePrice),
+            );
       return ItemMapper.fromListDto(
         dto,
-        quantity: stockQty ?? _parseDecimal(dto.quantity),
-        stockValue: stockQty == null ? null : 0,
+        quantity: quantity,
+        stockValue: stockValue,
         reservedQuantity: _parseDecimal(dto.reservedQuantity),
         availableForSale: _parseDecimal(dto.availableForSale),
       );
@@ -1209,7 +1219,11 @@ class InventoryService {
 
     try {
       final dto = await _repository.createItem(request);
-      return ItemMapper.fromDetailDto(dto);
+      final qty = await _repository.localStockQuantityForItem(dto.id);
+      return ItemMapper.fromDetailDto(
+        dto,
+        quantity: qty > 0 ? qty : _parseDecimal(dto.quantity),
+      );
     } on DioException catch (error) {
       final validation = ApiErrorParser.parseValidation(error);
       if (validation != null) throw validation;
@@ -1291,9 +1305,10 @@ class InventoryService {
 
     try {
       final dto = await _repository.updateItem(itemId, request);
+      final qty = await _repository.localStockQuantityForItem(itemId);
       return ItemMapper.fromDetailDto(
         dto,
-        quantity: _parseDecimal(dto.quantity),
+        quantity: qty > 0 ? qty : _parseDecimal(dto.quantity),
         reservedQuantity: _parseDecimal(dto.reservedQuantity),
         availableForSale: _parseDecimal(dto.availableForSale),
       );
