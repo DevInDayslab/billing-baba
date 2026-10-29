@@ -26,7 +26,7 @@ export type PartyTimelineRow = {
   dueDate: string | null;
   status: string | null;
   direction?: 'received' | 'paid';
-  paymentStatus?: 'Paid' | 'Partial' | 'Unpaid' | null;
+  paymentStatus?: 'Paid' | 'Partial' | 'Unpaid' | 'Unused' | null;
 };
 
 export type PartyTimelineContext = {

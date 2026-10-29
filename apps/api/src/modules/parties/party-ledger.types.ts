@@ -32,7 +32,7 @@ export type PartyLedgerTransactionRecord = {
   credit: string;
   balance_after: string;
   direction?: 'received' | 'paid';
-  payment_status?: 'Paid' | 'Partial' | 'Unpaid' | null;
+  payment_status?: 'Paid' | 'Partial' | 'Unpaid' | 'Unused' | null;
 };
 
 export type PartyLedgerPayload = {

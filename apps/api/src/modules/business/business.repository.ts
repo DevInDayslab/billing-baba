@@ -755,6 +755,7 @@ export class BusinessRepository {
           email: businesses.email,
           stateCode: businesses.stateCode,
           address: businesses.address,
+          createdAt: businesses.createdAt,
         });
 
       if (!business) {
@@ -837,6 +838,7 @@ export class BusinessRepository {
         logo_url: null,
         is_shared: false,
         scheduled_deletion_at: null,
+        created_at: business.createdAt.toISOString(),
       };
     });
   }
