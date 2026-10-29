@@ -64,14 +64,9 @@ abstract final class _SidebarTokens {
   static const plans = Color(0xFFF472B6);
   static const saleScreen = Color(0xFF60A5FA);
 
-  /// Solid fill behind [activeGradient]. Nav tiles paint this directly (no
-  /// Material/InkWell) so selection never picks up the light theme canvas on
-  /// some Windows builds.
+  /// Solid selection fill for nav tiles. Painted with [ColoredBox] (no gradient,
+  /// Material, or InkWell) so Windows never falls back to the light app surface.
   static const activeBackground = Color(0xFF6338E0);
-
-  static const activeGradient = LinearGradient(
-    colors: [activeBackground, Color(0xFF5B4FCF)],
-  );
 
   static const activeGlow = [
     BoxShadow(
@@ -80,6 +75,20 @@ abstract final class _SidebarTokens {
       offset: Offset(0, 2),
     ),
   ];
+
+  /// Isolates sidebar chrome from the light [AppTheme] so InkWell/Material
+  /// children (search field, profile footer) never splash with white overlays.
+  static ThemeData chromeTheme(BuildContext context) {
+    return Theme.of(context).copyWith(
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
+      canvasColor: background,
+      cardColor: background,
+    );
+  }
 }
 
 String _searchShortcutBadge() {
@@ -552,24 +561,27 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           constraints.maxWidth,
         );
 
-        return _SidebarHoverRegion(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildSidebarHeader(
-                collapsed: compactLayout,
-                showCloseButton: showCloseButton,
-                sidebarNotifier: sidebarNotifier,
-              ),
-              Expanded(
-                child: _buildNavList(
-                  currentLocation,
+        return Theme(
+          data: _SidebarTokens.chromeTheme(context),
+          child: _SidebarHoverRegion(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSidebarHeader(
                   collapsed: compactLayout,
-                  permissions: permissions,
+                  showCloseButton: showCloseButton,
+                  sidebarNotifier: sidebarNotifier,
                 ),
-              ),
-              _buildSidebarFooter(collapsed: compactLayout),
-            ],
+                Expanded(
+                  child: _buildNavList(
+                    currentLocation,
+                    collapsed: compactLayout,
+                    permissions: permissions,
+                  ),
+                ),
+                _buildSidebarFooter(collapsed: compactLayout),
+              ],
+            ),
           ),
         );
       },
@@ -721,6 +733,14 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           ? _isCollaborationExpanded
           : false;
 
+      final hasActiveSubRoute = item.subItems.any(
+        (sub) => _isSubItemActive(
+          routePrefix: routePrefix,
+          subRoute: sub.route,
+          currentLocation: currentLocation,
+        ),
+      );
+
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -728,7 +748,8 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           _SidebarExpandableNavTile(
             item: item,
             collapsed: collapsed,
-            isActive: isParentActive,
+            isActive: isParentActive && !hasActiveSubRoute,
+            isSectionActive: isParentActive,
             isExpanded: isExpanded,
             onToggle: () => setState(() {
               if (isSale) {
@@ -1158,25 +1179,16 @@ class _SidebarTileSurfaceState extends State<_SidebarTileSurface> {
               child: Stack(
                 fit: StackFit.passthrough,
                 children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: borderRadius,
-                      color: isActive
-                          ? _SidebarTokens.activeBackground
-                          : null,
-                      gradient:
-                          isActive ? _SidebarTokens.activeGradient : null,
-                    ),
-                    child: content,
-                  ),
+                  if (isActive)
+                    ColoredBox(
+                      color: _SidebarTokens.activeBackground,
+                      child: content,
+                    )
+                  else
+                    content,
                   if (interactionOverlay != null)
                     Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: borderRadius,
-                          color: interactionOverlay,
-                        ),
-                      ),
+                      child: ColoredBox(color: interactionOverlay),
                     ),
                 ],
               ),
@@ -1193,6 +1205,7 @@ class _SidebarExpandableNavTile extends StatelessWidget {
     required this.item,
     required this.collapsed,
     required this.isActive,
+    required this.isSectionActive,
     required this.isExpanded,
     required this.onToggle,
     this.onCollapsedTap,
@@ -1201,14 +1214,16 @@ class _SidebarExpandableNavTile extends StatelessWidget {
   final _NavItem item;
   final bool collapsed;
   final bool isActive;
+  final bool isSectionActive;
   final bool isExpanded;
   final VoidCallback onToggle;
   final VoidCallback? onCollapsedTap;
 
   @override
   Widget build(BuildContext context) {
-    final iconColor = isActive ? _SidebarTokens.textActive : item.iconColor;
-    final labelColor = isActive
+    final iconColor =
+        isSectionActive ? _SidebarTokens.textActive : item.iconColor;
+    final labelColor = isSectionActive
         ? _SidebarTokens.textActive
         : _SidebarTokens.text;
 
@@ -1253,7 +1268,7 @@ class _SidebarExpandableNavTile extends StatelessWidget {
                   duration: const Duration(milliseconds: 200),
                   child: Icon(
                     LucideIcons.chevronDown,
-                    color: isActive
+                    color: isSectionActive
                         ? _SidebarTokens.textActive
                         : _SidebarTokens.text,
                     size: AppIconSize.md,
