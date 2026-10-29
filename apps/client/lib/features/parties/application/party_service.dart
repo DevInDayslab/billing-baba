@@ -97,6 +97,9 @@ class PartyService {
   bool _isShowingCachedData = false;
   bool get isShowingCachedData => _isShowingCachedData;
 
+  /// Active business scope for cross-feature local writes (e.g. payment ledger).
+  String? get activeBusinessId => _businessId;
+
   String? get _businessId {
     final businessId = _businessIdReader().trim();
     return businessId.isEmpty ? null : businessId;
@@ -292,9 +295,6 @@ class PartyService {
   }
 
   Future<void> rememberListFilter(PartyListFilter filter) async {
-    if (filter == PartyListFilter.toReceive || filter == PartyListFilter.toPay) {
-      return;
-    }
     final businessId = _businessId;
     if (businessId == null) return;
     await _cache.saveListFilter(businessId, filter.name);

@@ -14,6 +14,8 @@ class SalesRepository {
   final SalesRemoteDataSource _remote;
   final SalesLocalDataSource? _local;
 
+  SalesLocalDataSource? get local => _local;
+
   Future<PaginatedSalesDocumentsDto> listDocuments(
     SalesDocumentListQuery query,
   ) => _remote.listDocuments(query);

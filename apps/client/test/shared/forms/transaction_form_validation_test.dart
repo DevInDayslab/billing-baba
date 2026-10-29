@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/shared/forms/transaction_form_validation.dart';
 import 'package:billing_baba/shared/forms/transaction_party_link.dart';
@@ -91,6 +92,32 @@ void main() {
           currentPartyId: 'party-1',
         ).clearPartyId,
         isTrue,
+      );
+    });
+
+    test('resolveTransactionParty matches by id then name', () {
+      const party = PartyModel(
+        id: 'party-1',
+        name: 'Saksham',
+        phone: '9654888888',
+      );
+
+      expect(
+        resolveTransactionParty(
+          parties: const [party],
+          partyId: 'party-1',
+          partyName: 'Saksham',
+        ),
+        party,
+      );
+
+      expect(
+        resolveTransactionParty(
+          parties: const [party],
+          partyId: 'stale-id',
+          partyName: 'Saksham',
+        ),
+        party,
       );
     });
   });

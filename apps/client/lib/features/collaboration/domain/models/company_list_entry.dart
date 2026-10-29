@@ -32,6 +32,8 @@ class CompanyListEntry {
     this.address,
     this.logoUrl,
     this.scheduledDeletionAt,
+    this.createdAt,
+    this.salesLastWeek,
   });
 
   final String id;
@@ -54,6 +56,8 @@ class CompanyListEntry {
   final String? address;
   final String? logoUrl;
   final DateTime? scheduledDeletionAt;
+  final DateTime? createdAt;
+  final double? salesLastWeek;
 
   bool get isOwner => relationship.isOwner;
 
@@ -104,6 +108,8 @@ class CompanyListEntry {
     String? logoUrl,
     bool clearLogoUrl = false,
     DateTime? scheduledDeletionAt,
+    DateTime? createdAt,
+    double? salesLastWeek,
   }) {
     return CompanyListEntry(
       id: id ?? this.id,
@@ -126,6 +132,8 @@ class CompanyListEntry {
       address: address ?? this.address,
       logoUrl: clearLogoUrl ? null : (logoUrl ?? this.logoUrl),
       scheduledDeletionAt: scheduledDeletionAt ?? this.scheduledDeletionAt,
+      createdAt: createdAt ?? this.createdAt,
+      salesLastWeek: salesLastWeek ?? this.salesLastWeek,
     );
   }
 
@@ -148,6 +156,8 @@ class CompanyListEntry {
       address: model.address,
       logoUrl: model.logoUrl,
       scheduledDeletionAt: model.scheduledDeletionAt,
+      createdAt: model.createdAt,
+      salesLastWeek: model.salesLastWeek,
     );
   }
 }

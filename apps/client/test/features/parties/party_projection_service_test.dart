@@ -161,4 +161,55 @@ void main() {
       expect(projection.receivable, 0);
     },
   );
+
+  test(
+    'buildOutstandingIndex includes standalone payment in receipts',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+
+      const businessId = 'biz-party-4';
+      const partyId = 'customer-pay';
+
+      await db
+          .into(db.partiesLocal)
+          .insert(
+            PartiesLocalCompanion.insert(
+              id: partyId,
+              businessId: businessId,
+              name: 'Test Pay',
+              openingBalance: const Value('0'),
+              partyType: const Value('customer'),
+              syncVersion: const Value(1),
+              createdAt: DateTime.utc(2026),
+              updatedAt: DateTime.utc(2026),
+            ),
+          );
+
+      await db
+          .into(db.salesDocumentsLocal)
+          .insert(
+            SalesDocumentsLocalCompanion.insert(
+              id: 'pin-1',
+              businessId: businessId,
+              documentType: 'payment_in',
+              status: const Value('finalized'),
+              documentNumber: const Value('PIN1'),
+              documentSeries: 'PIN',
+              partyId: const Value(partyId),
+              totalAmount: const Value('15000'),
+              paidAmount: const Value('15000'),
+              documentDate: '2026-10-29',
+              syncVersion: const Value(1),
+              createdAt: DateTime.utc(2026, 10, 29),
+              updatedAt: DateTime.utc(2026, 10, 29),
+            ),
+          );
+
+      final service = PartyProjectionService(PartyLedgerLocalDataSource(db));
+      final index = await service.buildOutstandingIndex(businessId: businessId);
+
+      expect(index[partyId], -15000);
+    },
+  );
 }

@@ -13,6 +13,7 @@ import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/inventory/data/category_local_source.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
 import 'package:billing_baba/features/inventory/data/godown_sync.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_movement_projector.dart';
@@ -130,6 +131,8 @@ void main() {
         businessIdReader: () =>
             storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
         deviceIdReader: () => '22222222-2222-2222-2222-222222222222',
+        stockLocal: InventoryStockLocalDataSource(db),
+        godowns: GodownLocalSource(db),
       ),
     );
 
@@ -379,6 +382,8 @@ void main() {
         syncQueue: queue1,
         remote: InventoryRemoteDataSource(Dio()),
         businessIdReader: () => 'biz-1',
+        stockLocal: InventoryStockLocalDataSource(db1),
+        godowns: GodownLocalSource(db1),
       ),
     );
 

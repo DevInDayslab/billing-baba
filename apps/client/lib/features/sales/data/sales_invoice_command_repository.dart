@@ -374,9 +374,13 @@ class SalesInvoiceCommandRepository {
   }
 
   Future<List<SalesDocumentDto>> listTaxInvoices() {
+    return listByDocumentType(SalesDocumentType.taxInvoice);
+  }
+
+  Future<List<SalesDocumentDto>> listByDocumentType(SalesDocumentType type) {
     return _local.listByType(
       businessId: _requireBusinessId(),
-      documentType: SalesDocumentType.taxInvoice.apiValue,
+      documentType: type.apiValue,
     );
   }
 

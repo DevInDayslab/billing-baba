@@ -227,7 +227,7 @@ class _HeaderCell extends StatelessWidget {
     if (column.trailing != null) {
       return Row(
         children: [
-          Expanded(child: label),
+          Expanded(child: _sortableTapTarget(column: column, child: label)),
           const SizedBox(width: 4),
           column.trailing!,
         ],
@@ -235,6 +235,19 @@ class _HeaderCell extends StatelessWidget {
     }
 
     if (column.alignEnd) {
+      if (column.leading != null) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            column.leading!,
+            const SizedBox(width: 4),
+            Flexible(
+              child: _sortableTapTarget(column: column, child: label),
+            ),
+          ],
+        );
+      }
+
       if (!column.sortable || column.onSort == null) {
         return label;
       }
@@ -267,8 +280,22 @@ class _HeaderCell extends StatelessWidget {
       ],
     );
 
+    return _sortableTapTarget(
+      column: column,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        widthFactor: 1,
+        child: row,
+      ),
+    );
+  }
+
+  Widget _sortableTapTarget({
+    required InventoryListColumn column,
+    required Widget child,
+  }) {
     if (!column.sortable || column.onSort == null) {
-      return row;
+      return child;
     }
 
     return MouseRegion(
@@ -276,11 +303,7 @@ class _HeaderCell extends StatelessWidget {
       child: GestureDetector(
         onTap: column.onSort,
         behavior: HitTestBehavior.opaque,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          widthFactor: 1,
-          child: row,
-        ),
+        child: child,
       ),
     );
   }

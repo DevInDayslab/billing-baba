@@ -16,16 +16,18 @@ class BillingScaffoldMessengerState extends ScaffoldMessengerState {
     SnackBar snackBar, {
     AnimationStyle? snackBarAnimationStyle,
   }) {
+    final feedback = normalizeBillingFeedbackSnackBar(snackBar);
+
     if (!AppPlatform.current.isDesktop) {
       return super.showSnackBar(
-        snackBar,
+        feedback,
         snackBarAnimationStyle: snackBarAnimationStyle,
       );
     }
 
     hideCurrentSnackBar();
 
-    final controller = _phantomSnackBarController(snackBar);
+    final controller = _phantomSnackBarController(feedback);
     var phantomClosed = false;
     void closePhantom() {
       if (phantomClosed) return;
@@ -35,7 +37,7 @@ class BillingScaffoldMessengerState extends ScaffoldMessengerState {
 
     DesktopAppToast.showFromSnackBar(
       context,
-      snackBar,
+      feedback,
       onClosed: closePhantom,
     );
 

@@ -31,7 +31,7 @@ double _qtyUnitPickerWidth(List<String> unitShortNames) {
   const textStyle = TextStyle(fontSize: 12, height: 1);
   const chevronWidth = 16.0;
   const triggerHorizontalPadding = 4.0; // SaleFieldTrigger borderless
-  const layoutSlop = 4.0; // subpixel / font metric vs TextPainter
+  const layoutSlop = 8.0; // subpixel / font metric vs TextPainter
   var maxLabelWidth = 0.0;
   for (final label in unitShortNames) {
     final painter = TextPainter(
@@ -792,19 +792,36 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
     required List<InventoryUnit> unitOptions,
     required List<InventoryUnit> units,
   }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(child: _buildQtyField()),
-        const SizedBox(width: AppSpacing.sm),
-        _buildUnitPicker(unitOptions: unitOptions, units: units),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = AppSpacing.sm;
+        const minQtyFieldWidth = 56.0;
+        final maxPickerWidth = (constraints.maxWidth - gap - minQtyFieldWidth)
+            .clamp(0.0, double.infinity);
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: _buildQtyField()),
+            const SizedBox(width: gap),
+            Flexible(
+              fit: FlexFit.loose,
+              child: _buildUnitPicker(
+                unitOptions: unitOptions,
+                units: units,
+                maxWidth: maxPickerWidth,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   Widget _buildUnitPicker({
     required List<InventoryUnit> unitOptions,
     required List<InventoryUnit> units,
+    double? maxWidth,
   }) {
     final shortNameOptions = unitOptions
         .map((unit) => unit.shortName)
@@ -827,11 +844,14 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
         shortNameOptions.first;
 
     final pickerWidth = _qtyUnitPickerWidth(shortNameOptions);
+    final width = maxWidth == null
+        ? pickerWidth
+        : pickerWidth.clamp(0.0, maxWidth);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: SizedBox(
-        width: pickerWidth,
+        width: width,
         child: SaleGenericSelectDropdown(
           borderless: true,
           compact: true,

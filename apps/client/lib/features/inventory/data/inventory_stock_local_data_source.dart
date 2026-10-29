@@ -384,6 +384,24 @@ class InventoryStockLocalDataSource {
     return row != null;
   }
 
+  Future<bool> hasNonOpeningMovements({
+    required String businessId,
+    required String itemId,
+  }) async {
+    final row =
+        await (_db.select(_db.inventoryMovementsLocal)
+              ..where(
+                (t) =>
+                    t.businessId.equals(businessId) &
+                    t.itemId.equals(itemId) &
+                    t.isDeleted.equals(false) &
+                    t.movementType.equals('opening').not(),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   Future<InventoryMovementLocalData> recordAdjustment({
     required String movementId,
     required String businessId,

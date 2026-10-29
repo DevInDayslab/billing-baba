@@ -4,6 +4,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_item_list_merge.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_image_gallery_section.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_images_empty_drop_zone.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/widgets/forms/form_field_label.dart';
 import 'package:billing_baba/shared/widgets/forms/form_spacing.dart';
@@ -62,6 +63,7 @@ class AddItemProductImagesSection extends ConsumerWidget {
           ItemImageGallerySection(
             itemId: itemId!,
             label: '',
+            emptyAddLabel: _addLabel,
             seedPrimaryImageUrl: seedPrimaryImageUrl,
             showEmptyAddAction: true,
           )
@@ -96,7 +98,7 @@ class _DraftImagesGallery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (pendingPhotos.isEmpty) {
-      return _EmptyImagesDropZone(
+      return ItemImagesEmptyDropZone(
         label: addLabel,
         onTap: onAddPhotos,
       );
@@ -116,63 +118,6 @@ class _DraftImagesGallery extends StatelessWidget {
         if (pendingPhotos.length < maxImages)
           _AddImageChip(onTap: onAddPhotos),
       ],
-    );
-  }
-}
-
-class _EmptyImagesDropZone extends StatelessWidget {
-  const _EmptyImagesDropZone({
-    required this.label,
-    required this.onTap,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Ink(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: saleFieldBorderColor),
-            color: const Color(0xFFFAFAFA),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                LucideIcons.imagePlus,
-                size: 28,
-                color: AppColors.primary.withValues(alpha: 0.9),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'JPG or PNG · tap to pick and crop',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

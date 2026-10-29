@@ -53,7 +53,7 @@ class _SalePanelDocumentHeaderState extends ConsumerState<SalePanelDocumentHeade
   static const _minInvoiceWidth = 88.0;
   static const _maxInvoiceWidth = 132.0;
   static const _minOrderTypeWidth = 100.0;
-  static const _maxOrderTypeWidth = 136.0;
+  static const _maxOrderTypeWidth = 168.0;
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +117,14 @@ class _SalePanelDocumentHeaderState extends ConsumerState<SalePanelDocumentHeade
             _minOrderTypeWidth,
             _maxOrderTypeWidth,
           );
+          final reservedRight = _dateColumnWidth + _sectionGap;
+          final reservedLeft =
+              showInvoiceField ? invoiceWidth + _sectionGap : 0.0;
+          final flexibleOrderTypeWidth = (totalWidth - reservedLeft - reservedRight)
+              .clamp(_minOrderTypeWidth, double.infinity);
+          final resolvedOrderTypeWidth = flexibleOrderTypeWidth > orderTypeWidth
+              ? flexibleOrderTypeWidth
+              : orderTypeWidth;
 
           final orderTypeField = _HeaderOutlinedField(
             height: _controlHeight,
@@ -171,15 +179,12 @@ class _SalePanelDocumentHeaderState extends ConsumerState<SalePanelDocumentHeade
                 const SizedBox(width: _sectionGap),
               ],
               Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: _DocumentHeaderFieldSlot(
-                    width: orderTypeWidth,
-                    label: 'Order Type',
-                    labelLineHeight: _labelLineHeight,
-                    fieldHeight: _controlHeight,
-                    child: orderTypeField,
-                  ),
+                child: _DocumentHeaderFieldSlot(
+                  width: resolvedOrderTypeWidth,
+                  label: 'Order Type',
+                  labelLineHeight: _labelLineHeight,
+                  fieldHeight: _controlHeight,
+                  child: orderTypeField,
                 ),
               ),
               const SizedBox(width: _sectionGap),

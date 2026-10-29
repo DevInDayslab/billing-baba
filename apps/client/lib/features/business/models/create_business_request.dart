@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/auth/models/auth_session.dart';
+import 'package:billing_baba/features/business/models/business_model.dart';
 
 class CreateBusinessRequest {
   const CreateBusinessRequest({
@@ -75,6 +76,8 @@ class BusinessDetailDto {
     this.isShared = false,
     this.logoUrl,
     this.scheduledDeletionAt,
+    this.createdAt,
+    this.syncStatus = SyncStatus.on,
   });
 
   factory BusinessDetailDto.fromJson(Map<String, dynamic> json) {
@@ -91,6 +94,8 @@ class BusinessDetailDto {
       isShared: json['is_shared'] as bool? ?? false,
       logoUrl: json['logo_url'] as String?,
       scheduledDeletionAt: _parseDate(json['scheduled_deletion_at']),
+      createdAt: _parseDate(json['created_at']),
+      syncStatus: json['sync_status'] == 'off' ? SyncStatus.off : SyncStatus.on,
     );
   }
 
@@ -111,4 +116,6 @@ class BusinessDetailDto {
   final bool isShared;
   final String? logoUrl;
   final DateTime? scheduledDeletionAt;
+  final DateTime? createdAt;
+  final SyncStatus syncStatus;
 }

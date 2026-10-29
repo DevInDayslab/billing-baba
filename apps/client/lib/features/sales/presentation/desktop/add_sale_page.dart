@@ -849,6 +849,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
   final _invoiceDatePickerKey = GlobalKey<SaleSingleDatePickerAnchorState>();
   final _dueDatePickerKey = GlobalKey<SaleSingleDatePickerAnchorState>();
   final _customerPoDatePickerKey = GlobalKey<SaleSingleDatePickerAnchorState>();
+  bool _shippingSameAsBilling = false;
 
   @override
   void initState() {
@@ -960,18 +961,27 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
             hintText: 'Billing address',
             minLines: _addressFieldLines,
             maxLines: _addressFieldLines,
-            onChanged: (value) => notifier.updateAddresses(billing: value),
+            onChanged: (value) {
+              if (_shippingSameAsBilling) {
+                notifier.updateAddresses(billing: value, shipping: value);
+              } else {
+                notifier.updateAddresses(billing: value);
+              }
+            },
           ),
         );
-        final shippingAddressField = _LabeledField(
-          label: 'Shipping Address',
-          child: _SaleTextField(
-            initialValue: form.shippingAddress,
-            hintText: 'Shipping address',
-            minLines: _addressFieldLines,
-            maxLines: _addressFieldLines,
-            onChanged: (value) => notifier.updateAddresses(shipping: value),
-          ),
+        final shippingAddressField = _ShippingAddressField(
+          billingAddress: form.billingAddress,
+          shippingAddress: form.shippingAddress,
+          sameAsBilling: _shippingSameAsBilling,
+          onSameAsBillingChanged: (same) {
+            setState(() => _shippingSameAsBilling = same);
+            if (same) {
+              notifier.updateAddresses(shipping: form.billingAddress);
+            }
+          },
+          onShippingChanged: (value) =>
+              notifier.updateAddresses(shipping: value),
         );
         final eWayBillField = showEWayBill
             ? _LabeledField(
@@ -1729,6 +1739,80 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ShippingAddressField extends StatelessWidget {
+  const _ShippingAddressField({
+    required this.billingAddress,
+    required this.shippingAddress,
+    required this.sameAsBilling,
+    required this.onSameAsBillingChanged,
+    required this.onShippingChanged,
+  });
+
+  final String billingAddress;
+  final String shippingAddress;
+  final bool sameAsBilling;
+  final ValueChanged<bool> onSameAsBillingChanged;
+  final ValueChanged<String> onShippingChanged;
+
+  void _toggleSameAsBilling() {
+    onSameAsBillingChanged(!sameAsBilling);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: Checkbox(
+                value: sameAsBilling,
+                activeColor: AppColors.primary,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                onChanged: (checked) =>
+                    onSameAsBillingChanged(checked ?? false),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: GestureDetector(
+                onTap: _toggleSameAsBilling,
+                behavior: HitTestBehavior.opaque,
+                child: Text(
+                  'Same as billing address',
+                  style: saleFieldLabelStyle.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Shipping Address',
+          style: saleFieldLabelStyle,
+        ),
+        const SizedBox(height: 4),
+        _SaleTextField(
+          initialValue: sameAsBilling ? billingAddress : shippingAddress,
+          hintText: 'Shipping address',
+          minLines: _addressFieldLines,
+          maxLines: _addressFieldLines,
+          readOnly: sameAsBilling,
+          onChanged: onShippingChanged,
+        ),
+      ],
     );
   }
 }

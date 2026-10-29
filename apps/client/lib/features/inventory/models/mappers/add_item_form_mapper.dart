@@ -3,6 +3,7 @@ import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
+import 'package:billing_baba/features/inventory/utils/rack_location_capacity.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_bom_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
@@ -25,12 +26,16 @@ abstract final class AddItemFormMapper {
     final godownId = form.godownId ?? openingGodownId;
     final locationGodownId = form.godownId ?? godownIdForLocation;
 
+    final capacityShelf = RackLocationCapacity.toShelf(form.rackCapacity);
     CreateItemLocationRequest? location;
     if (locationGodownId != null &&
-        (form.location.isNotEmpty || form.minStock > 0)) {
+        (form.location.isNotEmpty ||
+            form.minStock > 0 ||
+            capacityShelf != null)) {
       location = CreateItemLocationRequest(
         godownId: locationGodownId,
         rack: form.location.isNotEmpty ? form.location : null,
+        shelf: capacityShelf,
       );
     }
 
@@ -85,12 +90,16 @@ abstract final class AddItemFormMapper {
     final godownId = form.godownId ?? openingGodownId;
     final locationGodownId = form.godownId ?? godownIdForLocation;
 
+    final capacityShelf = RackLocationCapacity.toShelf(form.rackCapacity);
     CreateItemLocationRequest? location;
     if (locationGodownId != null &&
-        (form.location.isNotEmpty || form.minStock > 0)) {
+        (form.location.isNotEmpty ||
+            form.minStock > 0 ||
+            capacityShelf != null)) {
       location = CreateItemLocationRequest(
         godownId: locationGodownId,
         rack: form.location.isNotEmpty ? form.location : null,
+        shelf: capacityShelf,
       );
     }
 

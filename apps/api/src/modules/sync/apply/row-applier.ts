@@ -4,6 +4,7 @@ import type { Database } from '../../../db/client';
 import { purchaseDocuments } from '../../../db/schema/purchases/tables';
 import { salesDocuments } from '../../../db/schema/sales/tables';
 import { ensureWalkInParty } from '../../../shared/parties/walk-in-party';
+import { AppError } from '../../../shared/errors/app-error';
 import type { RowEntityDef, SyncedRowBase } from './row-entities';
 import {
   afterExpenseRowMutation,
@@ -12,6 +13,7 @@ import {
 import { afterLoanTransactionRowMutation } from '../../bank-accounts/sync-loan-movement';
 import { afterOtherIncomeRowMutation } from '../../bank-accounts/sync-other-income-movement';
 import { getRowEntity, listRowEntities } from './row-entities';
+import { applyItemLocationFromSyncRow, applyItemOpeningStockFromSyncRow } from './sync-item-opening-stock';
 import type { ApplyOutcome, RowMutationInput } from './sync-apply.types';
 
 export type {
@@ -128,6 +130,24 @@ export class RowApplier {
           await afterLoanTransactionRowMutation(this.db, input, input.operation);
         } else {
           await afterLoanTransactionRowMutation(this.db, input, 'update');
+        }
+      }
+      if (input.entityType === 'items') {
+        try {
+          await applyItemLocationFromSyncRow(this.db, input);
+          await applyItemOpeningStockFromSyncRow(this.db, input);
+        } catch (error) {
+          if (error instanceof AppError) {
+            return {
+              status: 'error',
+              result: {
+                mutation_id: input.mutationId,
+                code: error.code,
+                message: error.message,
+              },
+            };
+          }
+          throw error;
         }
       }
     }

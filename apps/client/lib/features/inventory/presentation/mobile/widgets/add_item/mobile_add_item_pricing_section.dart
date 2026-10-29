@@ -22,6 +22,10 @@ class MobileAddItemPricingSection extends StatelessWidget {
     required this.onMrpSaleDiscountChanged,
     required this.mrpSaleDiscountKind,
     required this.onMrpSaleDiscountKindChanged,
+    required this.mrpWholesaleDiscountController,
+    required this.onMrpWholesaleDiscountChanged,
+    required this.mrpWholesaleDiscountKind,
+    required this.onMrpWholesaleDiscountKindChanged,
     required this.salePriceController,
     required this.salePriceTaxMode,
     required this.onSalePriceChanged,
@@ -55,6 +59,7 @@ class MobileAddItemPricingSection extends StatelessWidget {
     this.purchasePriceAmount = 0,
     this.showMrp = true,
     this.showMrpSaleDiscount = true,
+    this.showMrpWholesaleDiscount = false,
     this.mrpLabel = 'MRP',
     this.showSalePriceDiscount = true,
     this.showTaxRate = true,
@@ -67,6 +72,7 @@ class MobileAddItemPricingSection extends StatelessWidget {
   final bool isService;
   final bool showMrp;
   final bool showMrpSaleDiscount;
+  final bool showMrpWholesaleDiscount;
   final String mrpLabel;
   final bool showSalePriceDiscount;
   final bool showTaxRate;
@@ -86,6 +92,10 @@ class MobileAddItemPricingSection extends StatelessWidget {
   final ValueChanged<double> onMrpSaleDiscountChanged;
   final PriceDiscountKind mrpSaleDiscountKind;
   final ValueChanged<PriceDiscountKind> onMrpSaleDiscountKindChanged;
+  final TextEditingController mrpWholesaleDiscountController;
+  final ValueChanged<double> onMrpWholesaleDiscountChanged;
+  final PriceDiscountKind mrpWholesaleDiscountKind;
+  final ValueChanged<PriceDiscountKind> onMrpWholesaleDiscountKindChanged;
   final TextEditingController salePriceController;
   final PriceTaxMode salePriceTaxMode;
   final ValueChanged<double> onSalePriceChanged;
@@ -152,8 +162,8 @@ class MobileAddItemPricingSection extends StatelessWidget {
                     const SizedBox(height: MobileAddItemTheme.fieldSpacing),
                     MobileAddItemField(
                       controller: mrpSaleDiscountController,
-                      label: 'Disc. On MRP For Sale (%)',
-                      hint: 'Disc. On MRP For Sale (%)',
+                      label: 'Disc. On MRP For Sale',
+                      hint: 'Disc. On MRP For Sale',
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -162,6 +172,24 @@ class MobileAddItemPricingSection extends StatelessWidget {
                       suffix: _DiscountTypeChip(
                         kind: mrpSaleDiscountKind,
                         onChanged: onMrpSaleDiscountKindChanged,
+                      ),
+                    ),
+                  ],
+                  if (showMrpWholesaleDiscount) ...[
+                    const SizedBox(height: MobileAddItemTheme.fieldSpacing),
+                    MobileAddItemField(
+                      controller: mrpWholesaleDiscountController,
+                      label: 'Disc. On MRP For Wholesale',
+                      hint: 'Disc. On MRP For Wholesale',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (v) => onMrpWholesaleDiscountChanged(
+                        double.tryParse(v) ?? 0,
+                      ),
+                      suffix: _DiscountTypeChip(
+                        kind: mrpWholesaleDiscountKind,
+                        onChanged: onMrpWholesaleDiscountKindChanged,
                       ),
                     ),
                   ],

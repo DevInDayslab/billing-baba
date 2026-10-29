@@ -288,7 +288,7 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.xs),
         _InvoiceTotalsSummary(
           cartSessionKey: cartSessionKey,
           cart: cart,
@@ -2123,91 +2123,71 @@ class _InvoiceTotalsSummary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _SummaryMetricCell(
-                label: 'Total Items',
-                value: '${cart.totalItems}',
-                textTheme: textTheme,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _SummaryMetricCell(
-                label: 'Sub Total',
-                value: _money.format(cart.subtotal),
-                textTheme: textTheme,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Row(
-          children: [
-            Expanded(
-              child: _SummaryMetricCell(
-                label: 'Discount',
-                value: _money.format(_totalDiscount),
-                textTheme: textTheme,
-                infoAnchor: _canEditTotals
-                    ? _MetricInfoHoverAnchor(
-                        cartSessionKey: cartSessionKey,
-                        kind: _MetricInfoKind.discount,
-                      )
-                    : null,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _SummaryMetricCell(
-                label: 'Tax',
-                value: _money.format(cart.totalTax),
-                textTheme: textTheme,
-                infoAnchor: _canEditTotals
-                    ? _MetricInfoHoverAnchor(
-                        cartSessionKey: cartSessionKey,
-                        kind: _MetricInfoKind.tax,
-                      )
-                    : null,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.sm,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: AppRadius.smBorder,
-            border: Border.all(color: posCardBorder),
-          ),
-          child: Row(
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
               Expanded(
-                child: Text(
-                  'Grand Total',
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: _SummaryMetricCell(
+                  label: 'Total Items',
+                  value: '${cart.totalItems}',
+                  textTheme: textTheme,
                 ),
               ),
-              Text(
-                _money.format(cart.totalPayable),
-                style: textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _SummaryMetricCell(
+                  label: 'Sub Total',
+                  value: _money.format(cart.subtotal),
+                  textTheme: textTheme,
                 ),
               ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: _SummaryMetricCell(
+                  label: 'Discount',
+                  value: _money.format(_totalDiscount),
+                  textTheme: textTheme,
+                  infoAnchor: _canEditTotals
+                      ? _MetricInfoHoverAnchor(
+                          cartSessionKey: cartSessionKey,
+                          kind: _MetricInfoKind.discount,
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _SummaryMetricCell(
+                  label: 'Tax',
+                  value: _money.format(cart.totalTax),
+                  textTheme: textTheme,
+                  infoAnchor: _canEditTotals
+                      ? _MetricInfoHoverAnchor(
+                          cartSessionKey: cartSessionKey,
+                          kind: _MetricInfoKind.tax,
+                        )
+                      : null,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          _SummaryMetricCell(
+            label: 'Grand Total',
+            value: _money.format(cart.totalPayable),
+            textTheme: textTheme,
+            emphasizeValue: true,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2218,59 +2198,104 @@ class _SummaryMetricCell extends StatelessWidget {
     required this.value,
     required this.textTheme,
     this.infoAnchor,
+    this.emphasizeValue = false,
   });
 
   final String label;
   final String value;
   final TextTheme textTheme;
   final Widget? infoAnchor;
+  final bool emphasizeValue;
+
+  static const _fieldFill = AppColors.background;
+  static const _labelInset = 6.0;
+  static const _metricMinHeight = 44.0;
+  static const _grandTotalMinHeight = 40.0;
 
   @override
   Widget build(BuildContext context) {
     final labelStyle = textTheme.labelSmall?.copyWith(
       color: AppColors.textSecondary,
       fontWeight: FontWeight.w500,
+      fontSize: 11,
+      height: 1,
     );
-    final valueStyle = textTheme.bodySmall?.copyWith(
-      color: AppColors.textPrimary,
-      fontWeight: FontWeight.w700,
-    );
+    final valueStyle = emphasizeValue
+        ? textTheme.titleLarge?.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w800,
+            height: 1,
+          )
+        : textTheme.bodySmall?.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            height: 1,
+          );
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: AppRadius.smBorder,
-        border: Border.all(color: posCardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final boxPadding = emphasizeValue
+        ? const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.sm,
+          )
+        : const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.md,
+          );
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          constraints: BoxConstraints(
+            minHeight:
+                emphasizeValue ? _grandTotalMinHeight : _metricMinHeight,
+          ),
+          padding: boxPadding,
+          decoration: BoxDecoration(
+            color: _fieldFill,
+            borderRadius: AppRadius.smBorder,
+            border: Border.all(color: posCardBorder),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  style: labelStyle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Align(
+                  alignment: emphasizeValue
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    style: valueStyle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               if (infoAnchor != null) infoAnchor!,
             ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: valueStyle?.copyWith(fontSize: 13),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        ),
+        Positioned(
+          left: _labelInset,
+          top: -7,
+          child: Container(
+            color: _fieldFill,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              label,
+              style: labelStyle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -19,6 +19,8 @@ class BusinessModel {
     this.role,
     this.logoUrl,
     this.scheduledDeletionAt,
+    this.createdAt,
+    this.salesLastWeek,
   });
 
   final String id;
@@ -35,6 +37,8 @@ class BusinessModel {
   final String? role;
   final String? logoUrl;
   final DateTime? scheduledDeletionAt;
+  final DateTime? createdAt;
+  final double? salesLastWeek;
 
   bool get isOwner => role == 'owner';
 
@@ -55,6 +59,8 @@ class BusinessModel {
     String? role,
     String? logoUrl,
     DateTime? scheduledDeletionAt,
+    DateTime? createdAt,
+    double? salesLastWeek,
   }) {
     return BusinessModel(
       id: id ?? this.id,
@@ -71,6 +77,8 @@ class BusinessModel {
       role: role ?? this.role,
       logoUrl: logoUrl ?? this.logoUrl,
       scheduledDeletionAt: scheduledDeletionAt ?? this.scheduledDeletionAt,
+      createdAt: createdAt ?? this.createdAt,
+      salesLastWeek: salesLastWeek ?? this.salesLastWeek,
     );
   }
 }

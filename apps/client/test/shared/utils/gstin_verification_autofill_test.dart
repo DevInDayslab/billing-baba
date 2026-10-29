@@ -41,5 +41,16 @@ void main() {
         '411001',
       );
     });
+
+    test('mapTaxpayerTypeToGstType maps Regular and Composition', () {
+      expect(
+        GstinVerificationAutofill.mapTaxpayerTypeToGstType('Regular'),
+        'Registered Business - Regular',
+      );
+      expect(
+        GstinVerificationAutofill.mapTaxpayerTypeToGstType(' composition '),
+        'Registered Business - Composition',
+      );
+    });
   });
 }

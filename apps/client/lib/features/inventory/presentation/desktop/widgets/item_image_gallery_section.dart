@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/application/inventory_service.da
 import 'package:billing_baba/features/inventory/application/item_images_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_image_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_image_preview_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_images_empty_drop_zone.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/pending_item_image.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
@@ -27,6 +28,7 @@ class ItemImageGallerySection extends ConsumerStatefulWidget {
     required this.itemId,
     this.label = '',
     this.seedPrimaryImageUrl,
+    this.emptyAddLabel,
     this.showEmptyAddAction = true,
     super.key,
   });
@@ -34,6 +36,8 @@ class ItemImageGallerySection extends ConsumerStatefulWidget {
   final String itemId;
   final String label;
   final String? seedPrimaryImageUrl;
+  /// Label on the empty-state drop zone. Falls back to [label]-derived text.
+  final String? emptyAddLabel;
   final bool showEmptyAddAction;
 
   @override
@@ -370,6 +374,13 @@ class _ItemImageGallerySectionState
     );
   }
 
+  String _emptyAddLabel() {
+    final override = widget.emptyAddLabel?.trim();
+    if (override != null && override.isNotEmpty) return override;
+    if (widget.label.trim().isEmpty) return 'Add Item Image';
+    return 'Add ${widget.label.replaceAll('Images', 'Image')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(itemImagesProvider(widget.itemId), (previous, next) {
@@ -402,23 +413,9 @@ class _ItemImageGallerySectionState
       }
 
       if (imagesAsync.isLoading) {
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: null,
-            icon: const Icon(LucideIcons.imagePlus, size: 16),
-            label: Text(
-              widget.label.trim().isEmpty
-                  ? 'Add Item Image'
-                  : 'Add ${widget.label.replaceAll('Images', 'Image')}',
-            ),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primary.withValues(alpha: 0.55),
-              padding: EdgeInsets.zero,
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-          ),
+        return ItemImagesEmptyDropZone(
+          label: _emptyAddLabel(),
+          enabled: false,
         );
       }
 
@@ -429,23 +426,9 @@ class _ItemImageGallerySectionState
         );
       }
 
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: () => _upload(isPrimary: true),
-          icon: const Icon(LucideIcons.imagePlus, size: 16),
-          label: Text(
-            widget.label.trim().isEmpty
-                ? 'Add Item Image'
-                : 'Add ${widget.label.replaceAll('Images', 'Image')}',
-          ),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.primary,
-            padding: EdgeInsets.zero,
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ),
+      return ItemImagesEmptyDropZone(
+        label: _emptyAddLabel(),
+        onTap: () => unawaited(_upload(isPrimary: true)),
       );
     }
 

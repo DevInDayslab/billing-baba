@@ -38,6 +38,7 @@ List<CompanyListEntry> mergeDirectoryProfileFields(
     final sameDeletion =
         business.scheduledDeletionAt == entry.scheduledDeletionAt;
     final sameSync = business.syncStatus == entry.syncStatus;
+    final sameCreated = business.createdAt == entry.createdAt;
     if (sameName &&
         sameLogo &&
         sameGstin &&
@@ -46,7 +47,8 @@ List<CompanyListEntry> mergeDirectoryProfileFields(
         sameEmail &&
         sameAddress &&
         sameDeletion &&
-        sameSync) {
+        sameSync &&
+        sameCreated) {
       return entry;
     }
 
@@ -71,6 +73,8 @@ List<CompanyListEntry> mergeDirectoryProfileFields(
       address: business.address,
       logoUrl: business.logoUrl,
       scheduledDeletionAt: business.scheduledDeletionAt,
+      createdAt: business.createdAt ?? entry.createdAt,
+      salesLastWeek: entry.salesLastWeek,
     );
   }).toList();
 }

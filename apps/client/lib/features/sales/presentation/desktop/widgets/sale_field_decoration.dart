@@ -34,6 +34,31 @@ const saleFieldLabelStyle = TextStyle(
   color: AppColors.textSecondary,
 );
 
+/// Desktop Material inputs leave extra descent; shift single-line values up slightly.
+const double saleFieldTextCenterNudge = 2.0;
+
+EdgeInsets saleSingleLineFieldPadding({
+  required double fieldHeight,
+  required double fontSize,
+  double nudgeUp = saleFieldTextCenterNudge,
+}) {
+  final gap = (fieldHeight - fontSize).clamp(0.0, fieldHeight);
+  final top = (gap / 2 - nudgeUp).clamp(0.0, gap);
+  final bottom = (gap - top).clamp(0.0, gap);
+  return EdgeInsets.only(top: top, bottom: bottom);
+}
+
+Widget saleFieldNudgeCentered({
+  required Widget child,
+  double nudgeUp = saleFieldTextCenterNudge,
+}) {
+  if (nudgeUp == 0) return child;
+  return Transform.translate(
+    offset: Offset(0, -nudgeUp),
+    child: child,
+  );
+}
+
 double saleFieldControlHeight({required bool compact}) =>
     compact ? saleCompactFieldHeight : saleFieldHeight;
 
@@ -175,63 +200,72 @@ class SaleTextField extends StatelessWidget {
       fontSize: fontSize,
       height: 1,
     );
-    final cursorHeight = fontSize + 2;
-    final strutStyle = StrutStyle(
+    final cursorHeight = fontSize;
+    const textHeightBehavior = TextHeightBehavior(
+      applyHeightToFirstAscent: false,
+      applyHeightToLastDescent: false,
+    );
+    final contentPadding = saleSingleLineFieldPadding(
+      fieldHeight: fieldHeight,
       fontSize: fontSize,
-      height: 1,
-      leading: 0,
-      forceStrutHeight: true,
     );
 
     final inputTheme = Theme.of(context).inputDecorationTheme.copyWith(
       filled: false,
       fillColor: Colors.transparent,
+      contentPadding: EdgeInsets.zero,
+      isDense: true,
     );
 
     final textField = Theme(
-      data: Theme.of(context).copyWith(inputDecorationTheme: inputTheme),
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        readOnly: readOnly,
-        enabled: enabled,
-        textAlign: textAlign,
-        textAlignVertical:
-            textAlignVertical ?? TextAlignVertical.center,
-        textCapitalization: textCapitalization,
-        style: fieldTextStyle,
-        strutStyle: strutStyle,
-        keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
-        maxLength: maxLength,
-        buildCounter: maxLength == null
-            ? null
-            : (
-                context, {
-                required currentLength,
-                required isFocused,
-                maxLength,
-              }) => null,
-        cursorHeight: cursorHeight,
-        scrollPadding: EdgeInsets.zero,
-        decoration: InputDecoration(
-          filled: false,
-          fillColor: Colors.transparent,
-          isDense: true,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          errorBorder: InputBorder.none,
-          focusedErrorBorder: InputBorder.none,
-          disabledBorder: InputBorder.none,
-          contentPadding: EdgeInsets.zero,
-          hintText: hint,
-          hintStyle: hintStyle,
+      data: Theme.of(context).copyWith(
+        inputDecorationTheme: inputTheme,
+        visualDensity: VisualDensity.compact,
+      ),
+      child: DefaultTextHeightBehavior(
+        textHeightBehavior: textHeightBehavior,
+        child: TextField(
+          controller: controller,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          readOnly: readOnly,
+          enabled: enabled,
+          maxLines: 1,
+          textAlign: textAlign,
+          textAlignVertical: TextAlignVertical.center,
+          textCapitalization: textCapitalization,
+          style: fieldTextStyle,
+          keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
+          maxLength: maxLength,
+          buildCounter: maxLength == null
+              ? null
+              : (
+                  context, {
+                  required currentLength,
+                  required isFocused,
+                  maxLength,
+                }) => null,
+          cursorHeight: cursorHeight,
+          scrollPadding: EdgeInsets.zero,
+          decoration: InputDecoration(
+            filled: false,
+            fillColor: Colors.transparent,
+            isDense: true,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            focusedErrorBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
+            contentPadding: contentPadding,
+            hintText: hint,
+            hintStyle: hintStyle,
+          ),
+          onChanged: onChanged,
+          onTap: onTap,
+          onSubmitted: onSubmitted,
         ),
-        onChanged: onChanged,
-        onTap: onTap,
-        onSubmitted: onSubmitted,
       ),
     );
 
@@ -241,19 +275,18 @@ class SaleTextField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (prefix != null) ...[
-            prefix!,
+            SizedBox(
+              height: fieldHeight,
+              child: Center(child: prefix!),
+            ),
             const SizedBox(width: 4),
           ],
-          Expanded(
-            child: SizedBox(
+          Expanded(child: textField),
+          if (suffixIcon != null)
+            SizedBox(
               height: fieldHeight,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: textField,
-              ),
+              child: Center(child: suffixIcon!),
             ),
-          ),
-          ?suffixIcon,
         ],
       ),
     );
@@ -280,7 +313,10 @@ double _verticalPaddingForHeight(
   double fieldHeight, {
   required double fontSize,
 }) {
-  return ((fieldHeight - fontSize) / 2).clamp(0.0, fieldHeight / 2);
+  return saleSingleLineFieldPadding(
+    fieldHeight: fieldHeight,
+    fontSize: fontSize,
+  ).top;
 }
 
 /// Vyapar-style field decoration shared across sale/purchase/party forms.
@@ -292,6 +328,7 @@ InputDecoration buildSaleFieldDecoration({
   String? labelText,
   Widget? suffixIcon,
   Widget? suffix,
+  BoxConstraints? suffixIconConstraints,
   bool hasError = false,
   bool filled = false,
   bool compact = false,
@@ -307,6 +344,18 @@ InputDecoration buildSaleFieldDecoration({
       ? (saleCompactFieldHeight - 12 - 2) / 2
       : _verticalPaddingForHeight(fieldHeight, fontSize: fontSize);
 
+  final singleLinePadding = fixedHeight && labelText == null
+      ? saleSingleLineFieldPadding(fieldHeight: fieldHeight, fontSize: fontSize)
+      : null;
+
+  final resolvedSuffixIconConstraints =
+      suffixIconConstraints ??
+      BoxConstraints(
+        minWidth: fieldHeight - 8,
+        minHeight: fieldHeight - 2,
+        maxHeight: fieldHeight - 2,
+      );
+
   if (borderless) {
     return InputDecoration(
       filled: false,
@@ -317,10 +366,17 @@ InputDecoration buildSaleFieldDecoration({
         fontSize: fontSize,
         height: 1,
       ),
-      contentPadding: EdgeInsets.symmetric(
-        horizontal: compact ? 4 : 12,
-        vertical: compact ? 8 : verticalPadding,
-      ),
+      contentPadding: singleLinePadding != null
+          ? EdgeInsets.fromLTRB(
+              compact ? 4 : 12,
+              singleLinePadding.top,
+              compact ? 4 : 12,
+              singleLinePadding.bottom,
+            )
+          : EdgeInsets.symmetric(
+              horizontal: compact ? 4 : 12,
+              vertical: compact ? 8 : verticalPadding,
+            ),
       isDense: true,
       border: InputBorder.none,
       enabledBorder: InputBorder.none,
@@ -329,11 +385,7 @@ InputDecoration buildSaleFieldDecoration({
       focusedErrorBorder: InputBorder.none,
       suffixIcon: suffixIcon,
       suffix: suffix,
-      suffixIconConstraints: BoxConstraints(
-        minWidth: fieldHeight - 8,
-        minHeight: fieldHeight - 2,
-        maxHeight: fieldHeight - 2,
-      ),
+      suffixIconConstraints: resolvedSuffixIconConstraints,
     );
   }
 
@@ -373,21 +425,26 @@ InputDecoration buildSaleFieldDecoration({
     ),
     contentPadding:
         contentPadding ??
-        EdgeInsets.symmetric(
-          horizontal: compact ? 6 : 12,
-          vertical: useFloatingLabel ? (compact ? 10 : 12) : verticalPadding,
-        ),
+        (singleLinePadding != null && !useFloatingLabel
+            ? EdgeInsets.fromLTRB(
+                compact ? 6 : 12,
+                singleLinePadding.top,
+                compact ? 6 : 12,
+                singleLinePadding.bottom,
+              )
+            : EdgeInsets.symmetric(
+                horizontal: compact ? 6 : 12,
+                vertical: useFloatingLabel
+                    ? (compact ? 10 : 12)
+                    : verticalPadding,
+              )),
     isDense: !useFloatingLabel,
     // Tight height + outlined floating label squeezes the label into the
     // border. Let the decorator size itself when a floating label is used.
     constraints: fixedHeight && !useFloatingLabel
         ? BoxConstraints.tightFor(height: fieldHeight)
         : null,
-    suffixIconConstraints: BoxConstraints(
-      minWidth: fieldHeight - 8,
-      minHeight: fieldHeight - 2,
-      maxHeight: fieldHeight - 2,
-    ),
+    suffixIconConstraints: resolvedSuffixIconConstraints,
     filled: true,
     fillColor: compact
         ? Colors.white
@@ -526,7 +583,7 @@ class SaleFieldTrigger extends StatelessWidget {
             height: fieldHeight,
             child: Align(
               alignment: contentAlignment,
-              child: child,
+              child: saleFieldNudgeCentered(child: child),
             ),
           ),
         ),
@@ -544,7 +601,7 @@ class SaleFieldTrigger extends StatelessWidget {
         alignment: contentAlignment,
         widthFactor: 1,
         heightFactor: 1,
-        child: child,
+        child: saleFieldNudgeCentered(child: child),
       ),
     );
   }

@@ -11,6 +11,7 @@ import 'package:billing_baba/features/inventory/application/barcode_lookup_servi
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
 import 'package:billing_baba/features/inventory/data/category_local_source.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_movement_projector.dart';
@@ -59,6 +60,8 @@ Future<InventoryRepository> inventoryRepository(Ref ref) async {
       businessIdReader: () =>
           storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
       deviceIdReader: () => deviceId,
+      stockLocal: InventoryStockLocalDataSource(db),
+      godowns: GodownLocalSource(db),
     ),
   );
 }

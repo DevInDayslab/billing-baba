@@ -13,6 +13,7 @@ export type BusinessListItem = {
   is_shared: boolean;
   logo_url: string | null;
   scheduled_deletion_at: string | null;
+  created_at: string;
 };
 
 export type BusinessDetail = BusinessListItem;

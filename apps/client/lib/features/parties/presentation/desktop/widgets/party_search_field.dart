@@ -96,9 +96,9 @@ class PartySearchFieldState extends ConsumerState<PartySearchField> {
   void _selectParty(PartyModel party) {
     _lastSelectedPartyId = party.id;
     _removeOverlay();
-    widget.onSelected(party.name);
-    widget.onPartySelected?.call(party);
     widget.onPartySelectedWithId?.call(party.id, party.name);
+    widget.onPartySelected?.call(party);
+    widget.onSelected(party.name);
   }
 
   List<PartyModel> get _filteredParties {

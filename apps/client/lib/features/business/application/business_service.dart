@@ -606,7 +606,7 @@ class BusinessService {
     return BusinessModel(
       id: dto.id,
       name: dto.name,
-      syncStatus: SyncStatus.on,
+      syncStatus: dto.syncStatus,
       isShared: dto.isShared,
       isCurrent: selectedId != null && selectedId == dto.id,
       gstin: dto.gstin,
@@ -617,6 +617,7 @@ class BusinessService {
       role: dto.role,
       logoUrl: dto.logoUrl,
       scheduledDeletionAt: dto.scheduledDeletionAt,
+      createdAt: dto.createdAt,
     );
   }
 
@@ -637,7 +638,19 @@ class BusinessService {
     'is_shared': dto.isShared,
     'logo_url': dto.logoUrl,
     'scheduled_deletion_at': dto.scheduledDeletionAt?.toIso8601String(),
+    'created_at': dto.createdAt?.toIso8601String(),
+    'sync_status': dto.syncStatus == SyncStatus.off ? 'off' : 'on',
   };
+
+  Future<void> updateCachedBusinessSyncStatus(
+    String businessId,
+    SyncStatus status,
+  ) async {
+    await _cache.updateBusinessSyncStatus(
+      businessId,
+      syncOn: status == SyncStatus.on,
+    );
+  }
 
   Future<void> scheduleBusinessDeletion(String businessId) async {
     await _repository.scheduleBusinessDeletion(businessId);
@@ -940,6 +953,23 @@ class BusinessList extends _$BusinessList {
     );
   }
 
+  Future<void> applySyncStatus(String businessId, SyncStatus status) async {
+    final businesses = state.asData?.value;
+    if (businesses != null) {
+      state = AsyncData(
+        businesses
+            .map(
+              (business) => business.id == businessId
+                  ? business.copyWith(syncStatus: status)
+                  : business,
+            )
+            .toList(),
+      );
+    }
+    final service = await ref.read(businessServiceProvider.future);
+    await service.updateCachedBusinessSyncStatus(businessId, status);
+  }
+
   void applyProfileUpdate(BusinessProfileModel profile) {
     final businesses = state.asData?.value;
     if (businesses == null) return;
@@ -963,6 +993,8 @@ class BusinessList extends _$BusinessList {
                     role: business.role,
                     logoUrl: profile.logoUrl,
                     scheduledDeletionAt: business.scheduledDeletionAt,
+                    createdAt: business.createdAt,
+                    salesLastWeek: business.salesLastWeek,
                   )
                 : business,
           )

@@ -13,6 +13,9 @@ abstract final class StorageKeys {
   static const lastOpenedBusinessId = 'last_opened_business_id';
   static const pendingBusinessCreates = 'pending_business_creates';
   static const cachedBusinessProfile = 'cached_business_profile';
+
+  /// Per-business cloud sync preference on the company list (`on` / `off`).
+  static const companyListSyncByBusinessId = 'company_list_sync_by_business_id';
   static const bulkItemsUpdateCalloutDismissed =
       'bulk_items_update_callout_dismissed';
   static const sidebarCollapsed = 'sidebar_collapsed';

@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_side_widget.dart';
 import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
-import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
+import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/models/party_list_filter.dart';
 import 'package:billing_baba/features/reports/application/reports_nav_intent_provider.dart';
 import 'package:billing_baba/features/reports/models/business_status_report_subsection.dart';
@@ -14,7 +14,6 @@ import 'package:billing_baba/features/reports/models/reports_nav_intent.dart';
 import 'package:billing_baba/features/reports/models/transaction_report_subsection.dart';
 import 'package:billing_baba/shared/layout/dashboard_layout.dart'
     show DashboardLayout;
-import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,11 +21,28 @@ import 'package:go_router/go_router.dart';
 /// Dashboard widget → app route mapping (layout lives in [DashboardLayout]).
 abstract final class DashboardNavigation {
   static void openReceivables(BuildContext context, WidgetRef ref) {
-    _openParties(context, ref, PartyListFilter.toReceive);
+    unawaited(_openPartiesWithFilter(context, ref, PartyListFilter.toReceive));
   }
 
   static void openPayables(BuildContext context, WidgetRef ref) {
-    _openParties(context, ref, PartyListFilter.toPay);
+    unawaited(_openPartiesWithFilter(context, ref, PartyListFilter.toPay));
+  }
+
+  static Future<void> _openPartiesWithFilter(
+    BuildContext context,
+    WidgetRef ref,
+    PartyListFilter filter,
+  ) async {
+    ref.read(partyListFilterProvider.notifier).filter = filter;
+    ref.read(partySearchQueryProvider.notifier).query = '';
+    ref.read(partyBackendSearchProvider.notifier).query = '';
+    ref.read(selectedPartyIdProvider.notifier).selected = null;
+    await ref.read(partyListProvider.notifier).refresh(
+      filter: filter,
+      searchQuery: '',
+    );
+    if (!context.mounted) return;
+    context.go(AppRoutes.partyDetails);
   }
 
   static void openTotalSale(BuildContext context, WidgetRef ref) {
@@ -96,23 +112,6 @@ abstract final class DashboardNavigation {
     ref.read(inventoryItemsTabIndexProvider.notifier).tabIndex =
         inventoryProductsTabIndex;
     context.go(AppRoutes.items);
-  }
-
-  static Future<void> _openParties(
-    BuildContext context,
-    WidgetRef ref,
-    PartyListFilter filter,
-  ) async {
-    ref.read(partyListFilterProvider.notifier).filter = filter;
-    ref.read(partySearchQueryProvider.notifier).query = '';
-    ref.read(partyBackendSearchProvider.notifier).query = '';
-    ref.read(selectedPartyIdProvider.notifier).selected = null;
-    await ref.read(partyListProvider.notifier).refresh(
-      filter: filter,
-      searchQuery: '',
-    );
-    if (!context.mounted) return;
-    context.go(AppRoutes.partyDetails);
   }
 
   static void _openReports(

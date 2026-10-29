@@ -444,6 +444,49 @@ class AddSaleForm extends _$AddSaleForm {
     unawaited(_refreshHiddenLedgerBalance(partyId));
   }
 
+  Future<String?> _ensurePartyLinked({required bool requireParty}) async {
+    if (!requireParty &&
+        state.billingName.trim().isEmpty &&
+        (state.partyId == null || state.partyId!.isEmpty)) {
+      return null;
+    }
+
+    var parties = ref.read(partiesListProvider);
+    var resolved = resolveTransactionParty(
+      parties: parties,
+      partyId: state.partyId,
+      partyName: state.billingName,
+    );
+
+    if (resolved == null) {
+      try {
+        parties = await ref.read(partyPickerListProvider.future);
+        resolved = resolveTransactionParty(
+          parties: parties,
+          partyId: state.partyId,
+          partyName: state.billingName,
+        );
+      } on Object {
+        // Best-effort refresh before save.
+      }
+    }
+
+    if (resolved == null) {
+      if (requireParty) {
+        if (state.billingName.trim().isEmpty) return kPartyValidationMessage;
+        return 'Select a valid party from the list.';
+      }
+      return null;
+    }
+
+    if (resolved.id != state.partyId ||
+        resolved.name != state.billingName ||
+        state.partyId == null) {
+      applyPartyDetails(resolved);
+    }
+    return null;
+  }
+
   void applyPartyDetails(PartyModel party) {
     final canViewHiddenLedger = ref.read(canUseHiddenLedgerProvider);
     final loyaltyAvailable = LoyaltyRules.isEligibleParty(party)
@@ -1089,6 +1132,11 @@ class AddSaleForm extends _$AddSaleForm {
 
   Future<String?> saveDraft() async {
     if (state.isSaving) return null;
+    final partyError = await _ensurePartyLinked(requireParty: false);
+    if (partyError != null) {
+      state = state.copyWith(showValidationErrors: true, saveError: partyError);
+      return partyError;
+    }
     if (!validate()) return _validationError();
 
     state = state.copyWith(isSaving: true, clearSaveError: true);
@@ -1145,6 +1193,12 @@ class AddSaleForm extends _$AddSaleForm {
     double hiddenLedgerRecoveryAmount = 0,
   }) async {
     if (state.isSaving) return const AddSaleSaveResult();
+
+    final partyError = await _ensurePartyLinked(requireParty: finalize);
+    if (partyError != null) {
+      state = state.copyWith(showValidationErrors: true, saveError: partyError);
+      return AddSaleSaveResult(error: partyError);
+    }
 
     if (!validate(finalize: finalize)) {
       return AddSaleSaveResult(error: _validationError(finalize: finalize));

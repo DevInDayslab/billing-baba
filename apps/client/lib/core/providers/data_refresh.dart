@@ -207,11 +207,10 @@ typedef MutationRefreshContext = ({
 
 void _refreshPartyContext(Ref ref, MutationRefreshContext? context) {
   final partyId = context?.partyId;
+  invalidatePartyBalances(ref);
   if (partyId != null && partyId.isNotEmpty) {
     invalidatePartyTimeline(ref, partyId);
-    return;
   }
-  invalidatePartyBalances(ref);
 }
 
 /// Refetches the master item list without invalidating first.

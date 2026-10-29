@@ -9,8 +9,11 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/business/models/business_model.dart';
 import 'package:billing_baba/features/business/application/company_list_backup_provider.dart';
 import 'package:billing_baba/features/business/application/company_list_cloud_backup.dart';
+import 'package:billing_baba/features/business/application/company_list_local_stats_provider.dart';
+import 'package:billing_baba/features/business/application/company_list_sync_provider.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card_menu.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/create_business_dialog.dart';
@@ -42,30 +45,29 @@ class DesktopBusinessListPage extends ConsumerStatefulWidget {
 
 /// Preview card id removed — shared companies come from [companyDirectoryProvider].
 
-class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
-    with SingleTickerProviderStateMixin {
+enum _CompanyScopeFilter { all, myCompanies, sharedCompanies }
+
+class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   static const _headerColor = Color(0xFF1A1A2E);
   static const _maxContentWidth = 1040.0;
   static const _supportEmail = 'support@billingbaba.com';
 
-  late final TabController _tabController;
+  _CompanyScopeFilter _scopeFilter = _CompanyScopeFilter.all;
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
-    final selectMyCompaniesTab = ref.read(businessSelectionTransitionProvider);
+    final selectMyCompanies = ref.read(businessSelectionTransitionProvider);
     SwitchCompanyDebugLog.lifecycle(
       'BusinessListPage',
       'initState',
-      'transition=$selectMyCompaniesTab',
+      'transition=$selectMyCompanies',
     );
-    _tabController = TabController(
-      length: 2,
-      vsync: this,
-      initialIndex: selectMyCompaniesTab ? 1 : 0,
-    );
+    if (selectMyCompanies) {
+      _scopeFilter = _CompanyScopeFilter.myCompanies;
+    }
     // Transition overlay is owned by switchToBusinessSelection — do not clear
     // it here when directory first resolves (that caused a companies flash
     // before a second directory reload finished).
@@ -78,7 +80,6 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
   @override
   void dispose() {
     SwitchCompanyDebugLog.lifecycle('BusinessListPage', 'dispose');
-    _tabController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -95,6 +96,59 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
           gstin.contains(query) ||
           owner.contains(query);
     }).toList();
+  }
+
+  List<CompanyListEntry> _applyScopeFilter(List<CompanyListEntry> entries) {
+    return switch (_scopeFilter) {
+      _CompanyScopeFilter.all => entries,
+      _CompanyScopeFilter.myCompanies =>
+        entries.where((entry) => entry.relationship.isOwner).toList(),
+      _CompanyScopeFilter.sharedCompanies =>
+        entries.where((entry) => entry.isSharedTab).toList(),
+    };
+  }
+
+  List<CompanyListEntry> _sortForDisplay(List<CompanyListEntry> entries) {
+    final owned = entries.where((entry) => entry.relationship.isOwner).toList();
+    final shared = entries.where((entry) => entry.isSharedTab).toList();
+    if (_scopeFilter == _CompanyScopeFilter.myCompanies) {
+      return CompanyListEntry.withPendingDeletionLast(owned);
+    }
+    if (_scopeFilter == _CompanyScopeFilter.sharedCompanies) {
+      return shared;
+    }
+    return CompanyListEntry.withPendingDeletionLast([...owned, ...shared]);
+  }
+
+  List<CompanyListEntry> _enrichWithLocalStats(
+    List<CompanyListEntry> entries,
+    Map<String, CompanyListLocalStats> statsById,
+  ) {
+    if (statsById.isEmpty) return entries;
+    return entries.map((entry) {
+      final stats = statsById[entry.id];
+      if (stats == null) return entry;
+      return entry.copyWith(
+        createdAt: entry.createdAt ?? stats.createdAt,
+        salesLastWeek: entry.salesLastWeek ?? stats.salesLastWeek,
+      );
+    }).toList();
+  }
+
+  List<CompanyListEntry> _applySyncOverrides(
+    List<CompanyListEntry> entries,
+    Map<String, SyncStatus> overrides,
+  ) {
+    if (overrides.isEmpty) return entries;
+    return entries.map((entry) {
+      final override = overrides[entry.id];
+      if (override == null) return entry;
+      return entry.copyWith(syncStatus: override);
+    }).toList();
+  }
+
+  Future<void> _toggleCompanySync(CompanyListEntry entry) async {
+    await ref.read(companyListSyncOverridesProvider.notifier).toggle(entry);
   }
 
   Future<void> _openCreateBusiness() async {
@@ -301,9 +355,10 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
   @override
   Widget build(BuildContext context) {
     final directoryAsync = ref.watch(companyDirectoryProvider);
-    final directoryServiceAsync = ref.watch(companyDirectoryServiceProvider);
     final businesses = ref.watch(businessListProvider).asData?.value;
     final phoneNumber = ref.watch(loggedInPhoneProvider);
+    final localStats = ref.watch(companyListLocalStatsProvider).value ?? {};
+    final syncOverrides = ref.watch(companyListSyncOverridesProvider).value ?? {};
 
     SwitchCompanyDebugLog.lifecycle(
       'BusinessListPage',
@@ -323,7 +378,6 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
           onRetry: () => ref.invalidate(companyDirectoryProvider),
         ),
         data: (allEntries) {
-          final directoryService = directoryServiceAsync.value;
           if (allEntries.isEmpty) {
             return Column(
               children: [
@@ -338,19 +392,18 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
             );
           }
 
-          final mergedEntries = mergeDirectoryProfileFields(
-            allEntries,
-            businesses,
-          );
-          final sharedCompanies = _filterEntries(
-            directoryService?.sharedCompanies(mergedEntries) ??
-                mergedEntries.where((e) => e.isSharedTab).toList(),
-          );
-          final myCompanies = CompanyListEntry.withPendingDeletionLast(
-            _filterEntries(
-              directoryService?.ownedCompanies(mergedEntries) ??
-                  mergedEntries.where((e) => e.relationship.isOwner).toList(),
+          final mergedEntries = _applySyncOverrides(
+            _enrichWithLocalStats(
+              mergeDirectoryProfileFields(
+                allEntries,
+                businesses,
+              ),
+              localStats,
             ),
+            syncOverrides,
+          );
+          final visibleEntries = _sortForDisplay(
+            _applyScopeFilter(_filterEntries(mergedEntries)),
           );
 
           return Column(
@@ -358,13 +411,16 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
               _Header(
                 searchController: _searchController,
                 searchFocusNode: _searchFocusNode,
-                tabController: _tabController,
+                scopeFilter: _scopeFilter,
+                onScopeFilterChanged: (filter) =>
+                    setState(() => _scopeFilter = filter),
                 onSearchChanged: () => setState(() {}),
               ),
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: () async {
                     ref.invalidate(companyDirectoryProvider);
+                    ref.invalidate(companyListLocalStatsProvider);
                     await ref.read(companyDirectoryProvider.future);
                   },
                   child: Center(
@@ -372,21 +428,12 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
                       constraints: const BoxConstraints(
                         maxWidth: _maxContentWidth,
                       ),
-                      child: TabBarView(
-                        controller: _tabController,
-                        children: [
-                          _SharedCompaniesTab(
-                            entries: sharedCompanies,
-                            onAction: _handleCardAction,
-                            onOpen: _openCompanyEntry,
-                          ),
-                          _MyCompaniesTab(
-                            entries: myCompanies,
-                            onCreate: _openCreateBusiness,
-                            onAction: _handleCardAction,
-                            onOpen: _openCompanyEntry,
-                          ),
-                        ],
+                      child: _CompanyListBody(
+                        entries: visibleEntries,
+                        onCreate: _openCreateBusiness,
+                        onAction: _handleCardAction,
+                        onOpen: _openCompanyEntry,
+                        onSyncToggle: _toggleCompanySync,
                       ),
                     ),
                   ),
@@ -499,13 +546,15 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.searchController,
     required this.searchFocusNode,
-    required this.tabController,
+    required this.scopeFilter,
+    required this.onScopeFilterChanged,
     required this.onSearchChanged,
   });
 
   final TextEditingController searchController;
   final FocusNode searchFocusNode;
-  final TabController tabController;
+  final _CompanyScopeFilter scopeFilter;
+  final ValueChanged<_CompanyScopeFilter> onScopeFilterChanged;
   final VoidCallback onSearchChanged;
 
   @override
@@ -523,7 +572,7 @@ class _Header extends StatelessWidget {
               AppSpacing.lg,
               AppSpacing.lg,
               AppSpacing.lg,
-              0,
+              AppSpacing.lg,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,26 +660,9 @@ class _Header extends StatelessWidget {
                   },
                 ),
                 const SizedBox(height: AppSpacing.md),
-                TabBar(
-                  controller: tabController,
-                  indicatorColor: Colors.white,
-                  indicatorWeight: 2.5,
-                  labelColor: Colors.white,
-                  unselectedLabelColor: Colors.white.withValues(alpha: 0.55),
-                  labelStyle: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                  unselectedLabelStyle: const TextStyle(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
-                  ),
-                  dividerColor: Colors.white.withValues(alpha: 0.12),
-                  dividerHeight: 1,
-                  tabs: const [
-                    Tab(text: 'Companies Shared with Me'),
-                    Tab(text: 'My Companies'),
-                  ],
+                _CompanyScopeFilterChips(
+                  selected: scopeFilter,
+                  onSelected: onScopeFilterChanged,
                 ),
               ],
             ),
@@ -641,16 +673,106 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _SharedCompaniesTab extends ConsumerWidget {
-  const _SharedCompaniesTab({
+class _CompanyScopeFilterChips extends StatelessWidget {
+  const _CompanyScopeFilterChips({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final _CompanyScopeFilter selected;
+  final ValueChanged<_CompanyScopeFilter> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: [
+        _ScopeChip(
+          label: 'All',
+          isSelected: selected == _CompanyScopeFilter.all,
+          onTap: () => onSelected(_CompanyScopeFilter.all),
+        ),
+        _ScopeChip(
+          label: 'My Companies',
+          isSelected: selected == _CompanyScopeFilter.myCompanies,
+          onTap: () => onSelected(_CompanyScopeFilter.myCompanies),
+        ),
+        _ScopeChip(
+          label: 'Shared Companies',
+          isSelected: selected == _CompanyScopeFilter.sharedCompanies,
+          onTap: () => onSelected(_CompanyScopeFilter.sharedCompanies),
+        ),
+      ],
+    );
+  }
+}
+
+class _ScopeChip extends StatelessWidget {
+  const _ScopeChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.mdBorder,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.1),
+            borderRadius: AppRadius.mdBorder,
+            border: Border.all(
+              color: isSelected
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.22),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected
+                  ? _BusinessListPageState._headerColor
+                  : Colors.white.withValues(alpha: 0.92),
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompanyListBody extends ConsumerWidget {
+  const _CompanyListBody({
     required this.entries,
+    required this.onCreate,
     required this.onAction,
     required this.onOpen,
+    required this.onSyncToggle,
   });
 
   final List<CompanyListEntry> entries;
+  final VoidCallback onCreate;
   final void Function(CompanyListEntry, CompanyCardMenuAction) onAction;
   final Future<void> Function(CompanyListEntry) onOpen;
+  final Future<void> Function(CompanyListEntry) onSyncToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -663,69 +785,23 @@ class _SharedCompaniesTab extends ConsumerWidget {
     if (entries.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
         children: const [
-          SizedBox(height: 120),
+          SizedBox(height: 80),
           Center(
             child: Text(
-              'No shared companies to show',
+              'No companies match your search or filters',
               style: TextStyle(color: AppColors.textSecondary),
             ),
           ),
         ],
       );
     }
-
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.xl,
-      ),
-      itemCount: entries.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) {
-        final entry = entries[index];
-        final isPending = entry.relationship.isPending;
-        final isExpired = entry.relationship.isExpired;
-        return BusinessCard(
-          entry: entry,
-          backupUi: backupByCompany[entry.id],
-          onOpen: () => onOpen(entry),
-          onAccept: isPending && !isExpired
-              ? () => onAction(entry, CompanyCardMenuAction.accept)
-              : null,
-          onReject: isPending
-              ? () => onAction(entry, CompanyCardMenuAction.reject)
-              : null,
-          onMenuAction: (action) => onAction(entry, action),
-        );
-      },
-    );
-  }
-}
-
-class _MyCompaniesTab extends ConsumerWidget {
-  const _MyCompaniesTab({
-    required this.entries,
-    required this.onCreate,
-    required this.onAction,
-    required this.onOpen,
-  });
-
-  final List<CompanyListEntry> entries;
-  final VoidCallback onCreate;
-  final void Function(CompanyListEntry, CompanyCardMenuAction) onAction;
-  final Future<void> Function(CompanyListEntry) onOpen;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final backupByCompany = ref.watch(companyListBackupProvider);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _prefetchBusinessLogos(ref, entries);
-    });
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -754,12 +830,20 @@ class _MyCompaniesTab extends ConsumerWidget {
                 entry: entry,
                 backupUi: backupByCompany[entry.id],
                 onOpen: () => onOpen(entry),
+                onAccept: entry.relationship.isPending &&
+                        !entry.relationship.isExpired
+                    ? () => onAction(entry, CompanyCardMenuAction.accept)
+                    : null,
+                onReject: entry.relationship.isPending
+                    ? () => onAction(entry, CompanyCardMenuAction.reject)
+                    : null,
+                onSyncToggle: () => onSyncToggle(entry),
                 onMenuAction: (action) => onAction(entry, action),
               ),
             ),
           ),
         ),
-        if (entries.isNotEmpty) const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.sm),
         _CreateBusinessCard(onCreate: onCreate),
       ],
     );

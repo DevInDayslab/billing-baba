@@ -5,6 +5,8 @@ import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:billing_baba/features/loyalty/models/loyalty_dto.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
+import 'package:billing_baba/features/parties/data/party_payment_ledger_local_sync.dart';
+import 'package:billing_baba/features/purchases/data/purchase_local_data_source.dart';
 import 'package:billing_baba/features/sales/application/sales_error_mapper.dart';
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
 import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
@@ -21,6 +23,7 @@ import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart'
 import 'package:billing_baba/features/sales/models/sale_invoice_model.dart';
 import 'package:billing_baba/features/sales/models/sales_document_draft_input.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:billing_baba/features/export/utils/paginated_fetch.dart';
 import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:billing_baba/shared/documents/document_line_sync.dart';
@@ -56,12 +59,18 @@ Future<SalesService> salesService(Ref ref) async {
   final returnCommandRepo = await ref.watch(
     salesReturnCommandRepositoryProvider.future,
   );
+  final db = ref.watch(appDatabaseProvider);
+  final salesLocal = SalesLocalDataSource(db);
   return SalesService(
     repository: SalesRepository(
       remote: SalesRemoteDataSource(api.dio),
-      local: SalesLocalDataSource(ref.watch(appDatabaseProvider)),
+      local: salesLocal,
     ),
     partyService: partyService,
+    paymentLedgerSync: PartyPaymentLedgerLocalSync(
+      salesLocal: salesLocal,
+      purchaseLocal: PurchaseLocalDataSource(db),
+    ),
     commandRepository: commandRepo,
     returnCommandRepository: returnCommandRepo,
     syncQueue: ref.watch(syncQueueProvider),
@@ -70,15 +79,22 @@ Future<SalesService> salesService(Ref ref) async {
 
 class SalesService {
   SalesService({
-    required this._repository,
-    required this._partyService,
-    this._commandRepository,
-    this._returnCommandRepository,
-    this._syncQueue,
-  });
+    required SalesRepository repository,
+    required PartyService partyService,
+    required PartyPaymentLedgerLocalSync paymentLedgerSync,
+    SalesInvoiceCommandRepository? commandRepository,
+    SalesReturnCommandRepository? returnCommandRepository,
+    SyncQueue? syncQueue,
+  }) : _repository = repository,
+       _partyService = partyService,
+       _paymentLedgerSync = paymentLedgerSync,
+       _commandRepository = commandRepository,
+       _returnCommandRepository = returnCommandRepository,
+       _syncQueue = syncQueue;
 
   final SalesRepository _repository;
   final PartyService _partyService;
+  final PartyPaymentLedgerLocalSync _paymentLedgerSync;
   final SalesInvoiceCommandRepository? _commandRepository;
   final SalesReturnCommandRepository? _returnCommandRepository;
   final SyncQueue? _syncQueue;
@@ -98,16 +114,20 @@ class SalesService {
     Map<String, String>? partyNames,
     bool remoteOnly = false,
   }) async {
-    final isTaxInvoiceQuery =
-        query.documentType == SalesDocumentType.taxInvoice.apiValue;
+    final queryDocumentType =
+        SalesDocumentType.fromApiValue(query.documentType ?? '');
     final isSalesReturnQuery =
         query.documentType == SalesDocumentType.salesReturn.apiValue;
+    final mergeLocalDocuments = queryDocumentType != null &&
+        _usesLocalSalesDocumentCommands(queryDocumentType);
 
     var localDocs = const <SalesDocumentDto>[];
     if (!remoteOnly) {
-      if (isTaxInvoiceQuery && _commandRepository != null) {
+      if (mergeLocalDocuments && _commandRepository != null) {
         try {
-          localDocs = await _commandRepository.listTaxInvoices();
+          localDocs = await _commandRepository.listByDocumentType(
+            queryDocumentType,
+          );
         } on Object {
           localDocs = const [];
         }
@@ -127,7 +147,7 @@ class SalesService {
 
       final mergedDocs =
           !remoteOnly &&
-              (isTaxInvoiceQuery || isSalesReturnQuery) &&
+              (mergeLocalDocuments || isSalesReturnQuery) &&
               localDocs.isNotEmpty
           ? _mergeLocalSalesDocuments(remoteDocs, localDocs)
           : remoteDocs;
@@ -147,7 +167,7 @@ class SalesService {
 
       final total =
           !remoteOnly &&
-              (isTaxInvoiceQuery || isSalesReturnQuery) &&
+              (mergeLocalDocuments || isSalesReturnQuery) &&
               localDocs.isNotEmpty
           ? items.length
           : response.meta.total;
@@ -175,7 +195,7 @@ class SalesService {
       );
     } on DioException catch (error) {
       if (!remoteOnly &&
-          (isTaxInvoiceQuery || isSalesReturnQuery) &&
+          (mergeLocalDocuments || isSalesReturnQuery) &&
           localDocs.isNotEmpty) {
         final resolvedPartyNames = partyNames ?? await _partyNameMap();
         final sortedDocs = [...localDocs]
@@ -303,6 +323,7 @@ class SalesService {
     try {
       final resolvedPartyNames = partyNames ?? await _partyNameMap();
       final response = await _repository.listPayments(query);
+      await _mirrorPaymentsForPartyLedger(response.payments);
       final items = response.payments
           .map(
             (dto) => SalesDocumentMapper.toPaymentInModel(
@@ -372,15 +393,22 @@ class SalesService {
     );
   }
 
-  bool _usesSalesInvoiceCommands(SalesDocumentType type) =>
-      type == SalesDocumentType.taxInvoice ||
-      type == SalesDocumentType.billOfSupply;
+  bool _usesLocalSalesDocumentCommands(SalesDocumentType type) =>
+      switch (type) {
+        SalesDocumentType.taxInvoice ||
+        SalesDocumentType.billOfSupply ||
+        SalesDocumentType.estimate ||
+        SalesDocumentType.saleOrder ||
+        SalesDocumentType.deliveryChallan ||
+        SalesDocumentType.normalInvoice => true,
+        SalesDocumentType.pos || SalesDocumentType.salesReturn => false,
+      };
 
   Future<SalesDocumentDto> saveDocumentDraft(
     SalesDocumentDraftInput input, {
     required Map<String, String> itemNameToId,
   }) async {
-    if (_usesSalesInvoiceCommands(input.documentType) &&
+    if (_usesLocalSalesDocumentCommands(input.documentType) &&
         _commandRepository != null) {
       return _commandRepository.saveDraft(input, itemNameToId: itemNameToId);
     }
@@ -467,7 +495,7 @@ class SalesService {
       throw const SalesException('Party is required');
     }
 
-    if (_usesSalesInvoiceCommands(input.documentType) &&
+    if (_usesLocalSalesDocumentCommands(input.documentType) &&
         _commandRepository != null) {
       final draft = await _commandRepository.saveDraft(
         input,
@@ -933,6 +961,7 @@ class SalesService {
   Future<PaymentInModel> createPayment(CreatePaymentRequest request) async {
     try {
       final payment = await _repository.createPayment(request);
+      await _mirrorPaymentsForPartyLedger([payment]);
       final partyNames = await _partyNameMap();
       return SalesDocumentMapper.toPaymentInModel(
         payment,
@@ -946,8 +975,47 @@ class SalesService {
   Future<void> deletePayment(String paymentId) async {
     try {
       await _repository.deletePayment(paymentId);
+      await _paymentLedgerSync.softDeletePayment(
+        paymentId: paymentId,
+        direction: 'received',
+      );
     } on DioException catch (error) {
       throw mapSalesError(error);
+    }
+  }
+
+  /// Backfills local Drift rows used by party outstanding projection.
+  Future<void> syncReceivedPaymentsForPartyLedger() async {
+    try {
+      await PaginatedFetch.fetchAll<PaymentDto>(
+        fetchPage: (page) async {
+          final response = await _repository.listPayments(
+            PaymentListQuery(
+              page: page,
+              limit: PaginatedFetch.defaultPageSize,
+              direction: 'received',
+            ),
+          );
+          await _mirrorPaymentsForPartyLedger(response.payments);
+          final totalPages = response.meta.total == 0
+              ? 1
+              : (response.meta.total / PaginatedFetch.defaultPageSize).ceil();
+          return (items: response.payments, totalPages: totalPages);
+        },
+      );
+    } on DioException {
+      // Offline — keep existing local ledger snapshots.
+    }
+  }
+
+  Future<void> _mirrorPaymentsForPartyLedger(List<PaymentDto> payments) async {
+    final businessId = _partyService.activeBusinessId;
+    if (businessId == null || payments.isEmpty) return;
+    for (final payment in payments) {
+      await _paymentLedgerSync.upsertFromPaymentDto(
+        businessId: businessId,
+        payment: payment,
+      );
     }
   }
 

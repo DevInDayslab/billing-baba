@@ -34,6 +34,7 @@ class ItemAddItemVisibility {
   const ItemAddItemVisibility({
     required this.showMrp,
     required this.showMrpSaleDiscount,
+    required this.showMrpWholesaleDiscount,
     required this.mrpLabel,
     required this.showSalePriceDiscount,
     required this.showTaxRate,
@@ -48,6 +49,7 @@ class ItemAddItemVisibility {
 
   final bool showMrp;
   final bool showMrpSaleDiscount;
+  final bool showMrpWholesaleDiscount;
   final String mrpLabel;
   final bool showSalePriceDiscount;
   final bool showTaxRate;
@@ -85,6 +87,10 @@ class ItemAddItemVisibility {
     return ItemAddItemVisibility(
       showMrp: v.mrpEnabled,
       showMrpSaleDiscount: v.mrpEnabled && v.calculateSalePriceFromMrpDisc,
+      showMrpWholesaleDiscount:
+          v.mrpEnabled &&
+          v.calculateSalePriceFromMrpDisc &&
+          settings.wholesalePrice,
       mrpLabel: ItemVyaparLabelCodec.resolve(
         v.mrpLabel,
         ItemVyaparDefaultLabels.mrp,

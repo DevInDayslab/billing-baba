@@ -78,4 +78,17 @@ abstract final class InventoryStockCalculator {
     }
     return null;
   }
+
+  /// Vyapar-style stock value: sum(qty × average cost) from levels, else
+  /// quantity × purchase price (same fallback as local stock summary reports).
+  static double resolveStockValue({
+    required double quantity,
+    double stockValueFromLevels = 0,
+    double? itemStockValue,
+    double? purchasePrice,
+  }) {
+    if (stockValueFromLevels > 0) return stockValueFromLevels;
+    if (itemStockValue != null && itemStockValue > 0) return itemStockValue;
+    return quantity * (purchasePrice ?? 0);
+  }
 }

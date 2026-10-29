@@ -156,6 +156,8 @@ extension PaymentInFiltersStateX on PaymentInFiltersState {
 PaymentInStatus? _statusFromFilterLabel(String label) => switch (label) {
   'Paid' => PaymentInStatus.paid,
   'Partial' => PaymentInStatus.partial,
+  'Unused' => PaymentInStatus.unused,
+  // Legacy label from older desktop builds.
   'Unpaid' => PaymentInStatus.unused,
   _ => null,
 };

@@ -12,7 +12,9 @@ import 'package:billing_baba/core/sync/network/sync_api.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
 import 'package:billing_baba/features/inventory/data/godown_sync.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
+import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
@@ -22,7 +24,7 @@ import 'package:billing_baba/features/parties/data/party_sync.dart';
 import 'package:billing_baba/features/settings/data/business_settings_sync.dart';
 import 'package:billing_baba/features/settings/data/tax_rate_sync.dart';
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -116,6 +118,8 @@ void main() {
       businessIdReader: () =>
           storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
       deviceIdReader: () => '22222222-2222-2222-2222-222222222222',
+      stockLocal: InventoryStockLocalDataSource(db),
+      godowns: GodownLocalSource(db),
     );
 
     final identity = SyncDeviceIdentity(
@@ -347,6 +351,52 @@ void main() {
     expect(lastState.lastResultMessage, contains('pull=1'));
   });
 
+  test(
+    'create with opening stock records local quantity and sync payload',
+    () async {
+      const godownId = '11111111-1111-1111-1111-111111111111';
+      await db
+          .into(db.godownsLocal)
+          .insertOnConflictUpdate(
+            GodownsLocalCompanion.insert(
+              id: godownId,
+              businessId: 'biz-1',
+              name: 'Main',
+              isDefault: const Value(true),
+              syncVersion: const Value(1),
+              createdAt: DateTime.utc(2026),
+              updatedAt: DateTime.utc(2026),
+            ),
+          );
+
+      final created = await repo.create(
+        const CreateItemRequest(
+          name: 'With Opening',
+          baseUnit: 'piece',
+          openingQuantity: '12',
+          openingCostPerUnit: '8',
+          openingGodownId: godownId,
+        ),
+      );
+
+      expect(created.openingStock?.totalQuantity, '12');
+
+      final stockLocal = InventoryStockLocalDataSource(db);
+      final qty = await stockLocal.totalQuantityForItem(
+        businessId: 'biz-1',
+        itemId: created.id,
+      );
+      expect(qty, 12);
+
+      final pending = await queue.listPending();
+      expect(pending, hasLength(1));
+      expect(
+        SyncJob.domainOnly(pending.first.payload)['opening_quantity'],
+        '12',
+      );
+    },
+  );
+
   test('items and pending jobs persist across DB reopen', () async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     final dir = await Directory.systemTemp.createTemp('bb-item-persist-');
@@ -364,6 +414,8 @@ void main() {
       syncQueue: queue1,
       remote: InventoryRemoteDataSource(Dio()),
       businessIdReader: () => 'biz-1',
+      stockLocal: InventoryStockLocalDataSource(db1),
+      godowns: GodownLocalSource(db1),
     );
 
     final created = await repo1.create(

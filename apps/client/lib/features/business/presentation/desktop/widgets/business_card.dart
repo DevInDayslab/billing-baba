@@ -93,6 +93,7 @@ class BusinessCard extends StatefulWidget {
     this.onAccept,
     this.onReject,
     this.onMenuAction,
+    this.onSyncToggle,
     this.backupUi,
     super.key,
   });
@@ -102,6 +103,7 @@ class BusinessCard extends StatefulWidget {
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
   final ValueChanged<CompanyCardMenuAction>? onMenuAction;
+  final VoidCallback? onSyncToggle;
   final CompanyBackupUiState? backupUi;
 
   @override
@@ -113,6 +115,12 @@ class _BusinessCardState extends State<BusinessCard> {
 
   static const _currentBadgeColor = Color(0xFFFF9800);
   static const _borderColor = Color(0xFFE8EAED);
+  static final _createdDateFormat = DateFormat('d MMM yyyy');
+  static final _currencyFormat = NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
+    decimalDigits: 0,
+  );
 
   static String _deletionCountdownLabel(DateTime scheduledDeletionAt) {
     final days = scheduledDeletionAt.difference(DateTime.now()).inDays;
@@ -121,13 +129,29 @@ class _BusinessCardState extends State<BusinessCard> {
     return 'Deletes in $days days';
   }
 
+  static String _ownershipLabel(CompanyListEntry entry) {
+    if (entry.relationship.isOwner) return 'Owned by me';
+    if (entry.relationship.isPending) return 'Shared with me · Pending invite';
+    return 'Shared with me';
+  }
+
+  static String _createdLabel(CompanyListEntry entry) {
+    final createdAt = entry.createdAt;
+    if (createdAt == null) return 'Created: —';
+    return 'Created: ${_createdDateFormat.format(createdAt)}';
+  }
+
+  static String _salesLastWeekLabel(CompanyListEntry entry) {
+    final amount = entry.salesLastWeek;
+    if (amount == null) return 'Sales (last week): —';
+    return 'Sales (last week): ${_currencyFormat.format(amount)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
-    final dateFormat = DateFormat("dd/MM/yyyy 'at' hh:mm a");
     final syncOn = entry.syncStatus == SyncStatus.on;
     final backupUi = widget.backupUi ?? const CompanyBackupUiState.idle();
-    final isSharedTab = entry.isSharedTab;
     final isInvitePending = entry.relationship.isPending;
     final isExpired = entry.relationship.isExpired;
     final isPendingDeletion = entry.isPendingDeletion;
@@ -230,22 +254,39 @@ class _BusinessCardState extends State<BusinessCard> {
                       ],
                     ],
                   ),
-                  if (isSharedTab) ...[
-                    const SizedBox(height: 4),
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      _ownershipLabel(entry),
+                      _createdLabel(entry),
+                      _salesLastWeekLabel(entry),
+                    ].join(' · '),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                  if (!entry.relationship.isOwner &&
+                      (entry.ownerName?.isNotEmpty ?? false)) ...[
+                    const SizedBox(height: 2),
                     Text(
-                      'Shared by ${entry.ownerName ?? 'Business owner'}',
+                      'Shared by ${entry.ownerName}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,
                         fontSize: 12,
                       ),
                     ),
+                  ],
+                  if ((entry.role != null && !entry.relationship.isOwner) ||
+                      isExpired) ...[
                     const SizedBox(height: AppSpacing.sm),
                     Wrap(
                       spacing: AppSpacing.sm,
                       runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (entry.role != null)
+                        if (entry.role != null && !entry.relationship.isOwner)
                           _MetaChip(
                             label: 'Role: ${entry.role!.displayLabel}',
                             color: AppColors.primary,
@@ -261,22 +302,8 @@ class _BusinessCardState extends State<BusinessCard> {
                               alpha: 0.08,
                             ),
                           ),
-                        _SyncStatusChip(syncOn: syncOn, backupUi: backupUi),
                       ],
                     ),
-                  ] else ...[
-                    if (entry.lastSaleAt != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Last sale: ${dateFormat.format(entry.lastSaleAt!)}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.sm),
-                    _SyncStatusChip(syncOn: syncOn, backupUi: backupUi),
                   ],
                 ],
               ),
@@ -299,6 +326,15 @@ class _BusinessCardState extends State<BusinessCard> {
               ),
             ] else if (!isExpired)
               _OpenButton(onPressed: widget.onOpen, isHovered: _isHovered),
+            const SizedBox(width: AppSpacing.sm),
+            _CompanySyncCloudButton(
+              syncOn: syncOn,
+              backupUi: backupUi,
+              onPressed: widget.onSyncToggle,
+              enabled: widget.onSyncToggle != null &&
+                  !(isInvitePending && !isExpired) &&
+                  !isExpired,
+            ),
             const SizedBox(width: AppSpacing.xs),
             BusinessCardMenu(
               entry: entry,
@@ -346,111 +382,76 @@ class _MetaChip extends StatelessWidget {
   }
 }
 
-class _SyncStatusChip extends StatelessWidget {
-  const _SyncStatusChip({
+class _CompanySyncCloudButton extends StatelessWidget {
+  const _CompanySyncCloudButton({
     required this.syncOn,
     required this.backupUi,
+    required this.onPressed,
+    required this.enabled,
   });
 
   final bool syncOn;
   final CompanyBackupUiState backupUi;
+  final VoidCallback? onPressed;
+  final bool enabled;
 
   static const _syncOnColor = Color(0xFF2E7D32);
-  static const _syncingColor = Color(0xFF1565C0);
   static final _timeFormat = DateFormat('h:mm a');
+
+  String get _tooltipMessage {
+    final phase = backupUi.phase;
+    if (phase == CompanyBackupPhase.syncing) return 'Backing up…';
+    if (phase == CompanyBackupPhase.failed) return 'Backup failed · Tap to turn sync on';
+    if (phase == CompanyBackupPhase.succeeded && backupUi.completedAt != null) {
+      final at = _timeFormat.format(backupUi.completedAt!);
+      return 'Backed up · $at';
+    }
+    if (syncOn) return 'Sync on · Tap to turn off';
+    return 'Sync off · Tap to turn on';
+  }
 
   @override
   Widget build(BuildContext context) {
     final phase = backupUi.phase;
+    final isBackingUp = phase == CompanyBackupPhase.syncing;
 
-    if (phase == CompanyBackupPhase.syncing) {
-      return _chip(
-        label: 'Backing up...',
-        color: _syncingColor,
-        background: _syncingColor.withValues(alpha: 0.08),
-        leading: SizedBox(
-          width: 14,
-          height: 14,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: _syncingColor,
-          ),
+    Widget icon;
+    if (isBackingUp) {
+      icon = SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: AppColors.primary,
         ),
       );
-    }
-
-    if (phase == CompanyBackupPhase.failed) {
-      return _chip(
-        label: 'Backup failed',
+    } else if (phase == CompanyBackupPhase.failed) {
+      icon = Icon(
+        Icons.cloud_off_outlined,
+        size: 22,
         color: AppColors.error,
-        background: AppColors.error.withValues(alpha: 0.08),
-        leading: const Icon(
-          Icons.cloud_off_outlined,
-          size: 14,
-          color: AppColors.error,
-        ),
       );
-    }
-
-    if (phase == CompanyBackupPhase.succeeded && backupUi.completedAt != null) {
-      final at = _timeFormat.format(backupUi.completedAt!);
-      return _chip(
-        label: 'Backed up · $at',
+    } else if (syncOn) {
+      icon = Icon(
+        Icons.cloud_done_outlined,
+        size: 22,
         color: _syncOnColor,
-        background: _syncOnColor.withValues(alpha: 0.08),
-        leading: const Icon(
-          Icons.cloud_done_outlined,
-          size: 14,
-          color: _syncOnColor,
-        ),
+      );
+    } else {
+      icon = Icon(
+        Icons.cloud_off_outlined,
+        size: 22,
+        color: AppColors.textSecondary,
       );
     }
 
-    return _chip(
-      label: syncOn ? 'Sync On' : 'Sync Off',
-      color: syncOn ? _syncOnColor : AppColors.textSecondary,
-      background: syncOn
-          ? _syncOnColor.withValues(alpha: 0.08)
-          : Colors.grey.shade100,
-      leading: Icon(
-        syncOn ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
-        size: 14,
-        color: syncOn ? _syncOnColor : AppColors.textSecondary,
-      ),
-    );
-  }
-
-  Widget _chip({
-    required String label,
-    required Color color,
-    required Color background,
-    required Widget leading,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 3,
-      ),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: AppRadius.smBorder,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          leading,
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ],
-      ),
+    return IconButton(
+      tooltip: _tooltipMessage,
+      onPressed: enabled && !isBackingUp ? onPressed : null,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+      visualDensity: VisualDensity.compact,
+      icon: icon,
     );
   }
 }
