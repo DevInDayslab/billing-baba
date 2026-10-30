@@ -178,6 +178,8 @@ Each step is logged. Duplicate signals during shutdown are ignored.
 |---------|-------------|
 | `bun run db:generate` | Generate migration SQL from schema changes |
 | `bun run db:migrate` | Apply migrations to Neon |
+
+**Production (Railway):** after each API deploy that includes new files under `drizzle/migrations/`, run `bun run db:migrate` against the production `DATABASE_URL` (Railway shell or one-off job). Skipping this breaks endpoints that reference new columns — notably `GET /api/v1/business/profile` (needs `account_books_beginning_date`) and sync for `business_settings` (needs `client_preferences`).
 | `bun run db:seed` | Seed development data |
 | `bun run db:studio` | Open Drizzle Studio |
 

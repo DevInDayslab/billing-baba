@@ -470,6 +470,20 @@
       "when": 1789200000000,
       "tag": "0066_business_account_books_beginning_date",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1789300000000,
+      "tag": "0067_business_settings_client_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1789400000000,
+      "tag": "0068_business_account_books_beginning_date_repair",
+      "breakpoints": true
     }
   ]
 }

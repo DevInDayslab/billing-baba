@@ -7,13 +7,8 @@ import 'package:billing_baba/features/business/models/business_profile_model.dar
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Loads business profile for the mobile edit screen with offline fallbacks.
-final mobileBusinessProfileLoaderProvider =
+final FutureProvider<BusinessProfileModel> mobileBusinessProfileLoaderProvider =
     FutureProvider.autoDispose<BusinessProfileModel>((ref) async {
-      final cachedProfile = ref.read(businessProfileProvider).asData?.value;
-      if (cachedProfile != null) {
-        return cachedProfile;
-      }
-
       final service = await ref.read(businessServiceProvider.future);
       final businessId =
           ref.read(sidebarBusinessProvider).id ??
@@ -27,7 +22,9 @@ final mobileBusinessProfileLoaderProvider =
         final auth = ref.read(authProvider);
         if (authHasBusinessScope(auth)) {
           try {
-            final profile = await service.fetchBusinessProfile();
+            final profile = await service.fetchBusinessProfile(
+              forceRefresh: true,
+            );
             ref.read(businessProfileProvider.notifier).replaceWith(profile);
             return profile;
           } on BusinessServerUnavailable {

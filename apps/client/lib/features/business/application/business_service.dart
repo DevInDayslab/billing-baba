@@ -513,11 +513,7 @@ class BusinessService {
         return remote;
       }
 
-      final cached = await _cache.readBusinessProfile();
-      if (cached != null &&
-          (selectedBusinessId == null || cached.id == selectedBusinessId)) {
-        return cached;
-      }
+      // Do not mask server/schema errors with a stale partial profile.
       rethrow;
     }
   }
