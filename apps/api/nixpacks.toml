@@ -1,0 +1,3 @@
+# Nixpacks defaults to Node 18, which was removed from nixpkgs (EOL). Pin a supported major.
+[variables]
+NIXPACKS_NODE_VERSION = "22"

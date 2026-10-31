@@ -24,6 +24,9 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
+  "engines": {
+    "node": "22"
+  },
   "type": "commonjs",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1090.0",
