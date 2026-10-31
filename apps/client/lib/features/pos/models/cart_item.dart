@@ -7,6 +7,7 @@ class CartItem {
     this.discountPercent = 0,
     this.allowInsufficientStock = false,
     this.unitPriceOverride,
+    this.serverLineId,
   });
 
   final PosItem item;
@@ -18,6 +19,9 @@ class CartItem {
 
   /// Per-line sale rate; falls back to [PosItem.price] when null.
   final double? unitPriceOverride;
+
+  /// Existing server line id when editing a saved document.
+  final String? serverLineId;
 
   double get unitPrice => unitPriceOverride ?? item.price;
 
@@ -77,6 +81,8 @@ class CartItem {
     bool? allowInsufficientStock,
     double? unitPriceOverride,
     bool clearUnitPriceOverride = false,
+    String? serverLineId,
+    bool clearServerLineId = false,
   }) {
     return CartItem(
       item: item ?? this.item,
@@ -87,6 +93,8 @@ class CartItem {
       unitPriceOverride: clearUnitPriceOverride
           ? null
           : (unitPriceOverride ?? this.unitPriceOverride),
+      serverLineId:
+          clearServerLineId ? null : (serverLineId ?? this.serverLineId),
     );
   }
 }

@@ -22,6 +22,8 @@ import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/qui
 import 'package:billing_baba/features/other_products/models/other_product_sub_route.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
 import 'package:billing_baba/features/purchases/models/purchase_sub_route.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/models/sale_sub_route.dart';
 import 'package:billing_baba/features/search/application/search_dialog_provider.dart';
 import 'package:billing_baba/features/search/application/search_route_observer.dart';
@@ -437,8 +439,14 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // again here is redundant and pulled session/auth listen churn into shell
     // rebuilds during company open.
     final permissions = ref.watch(permissionServiceProvider);
+    final saleScreenWindowMode = ref.watch(saleScreenWindowModeProvider);
+    final hideShellChrome = AppRoutes.shouldHideShellChrome(
+      currentLocation,
+      saleScreenUsesFullWindow:
+          saleScreenWindowMode == SaleScreenWindowMode.fullScreen,
+    );
 
-    if (AppRoutes.isSaleInvoiceFormRoute(currentLocation)) {
+    if (hideShellChrome) {
       return Scaffold(
         body: _ShellShortcutScope(
           quickCreateEnabled: false,

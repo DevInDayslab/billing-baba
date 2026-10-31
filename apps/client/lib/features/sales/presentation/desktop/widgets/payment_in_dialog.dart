@@ -10,6 +10,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_transaction_features.dart';
+import 'package:billing_baba/features/sales/models/payment_in_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/billing_name_party_search_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_attachments_section.dart';
@@ -34,6 +35,8 @@ const _sectionGap = 16.0;
 /// Shows the Payment-In modal from the Payment-In page filter bar.
 Future<void> showPaymentInDialog(
   BuildContext context, {
+  String? paymentId,
+  PaymentInModel? existingRecord,
   String? initialPartyId,
   String? initialPartyName,
 }) {
@@ -45,6 +48,8 @@ Future<void> showPaymentInDialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: PaymentInDialog(
+        paymentId: paymentId ?? existingRecord?.id,
+        existingRecord: existingRecord,
         initialPartyId: initialPartyId,
         initialPartyName: initialPartyName,
       ),
@@ -55,10 +60,14 @@ Future<void> showPaymentInDialog(
 class PaymentInDialog extends ConsumerStatefulWidget {
   const PaymentInDialog({
     super.key,
+    this.paymentId,
+    this.existingRecord,
     this.initialPartyId,
     this.initialPartyName,
   });
 
+  final String? paymentId;
+  final PaymentInModel? existingRecord;
   final String? initialPartyId;
   final String? initialPartyName;
 
@@ -78,16 +87,42 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final notifier = ref.read(paymentInFormProvider.notifier);
       notifier.reset();
+
+      final existing = widget.existingRecord;
+      final paymentId = widget.paymentId?.trim();
+      if (existing != null) {
+        await notifier.loadForEdit(existing);
+        _savedPaymentId = existing.id;
+        if (mounted) _syncControllersFromForm();
+        return;
+      }
+      if (paymentId != null && paymentId.isNotEmpty) {
+        await notifier.loadForEditById(paymentId);
+        _savedPaymentId = paymentId;
+        if (mounted) _syncControllersFromForm();
+        return;
+      }
+
       if (widget.initialPartyId != null && widget.initialPartyId!.isNotEmpty) {
-        notifier.updateParty(
+        await notifier.updateParty(
           widget.initialPartyName ?? '',
           partyId: widget.initialPartyId,
         );
       }
     });
+  }
+
+  void _syncControllersFromForm() {
+    final form = ref.read(paymentInFormProvider);
+    _receivedController.text = form.receivedAmount > 0
+        ? form.receivedAmount.toStringAsFixed(2)
+        : '';
+    if (form.discount > 0) {
+      _discountController.text = form.discount.toStringAsFixed(2);
+    }
   }
 
   @override
@@ -152,6 +187,7 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
       return;
     }
 
+    final wasEditing = ref.read(paymentInFormProvider).isEditing;
     final paymentId = result.paymentId;
     if (paymentId != null) {
       _savedPaymentId = paymentId;
@@ -169,7 +205,11 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Payment ${payment.receiptNo} saved successfully'),
+        content: Text(
+          wasEditing
+              ? 'Payment ${payment.receiptNo} updated successfully'
+              : 'Payment ${payment.receiptNo} saved successfully',
+        ),
       ),
     );
     Navigator.of(context).pop();
@@ -256,7 +296,7 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
       paymentInDocumentSeries,
     );
     final displayReceiptNo = resolveDocumentNumberDisplay(
-      documentId: null,
+      documentId: form.editingPaymentId,
       currentNumber: form.receiptNo,
       preview: receiptPreview,
       forceAuto: isUnsetDocumentNumber(form.receiptNo),

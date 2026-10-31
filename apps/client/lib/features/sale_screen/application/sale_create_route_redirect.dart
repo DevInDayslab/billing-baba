@@ -19,12 +19,16 @@ SaleScreenOrderType? orderTypeForCreatePath(String matchedLocation) {
   };
 }
 
+/// True when desktop should use the sale screen for sale-side create and edit.
+bool desktopSaleScreenTransactionUiEnabled(Ref ref) {
+  if (!AppPlatform.current.isDesktop) return false;
+  return ref.read(saleTransactionCreateUiProvider) ==
+      SaleTransactionCreateUi.saleScreen;
+}
+
 /// When sale-screen create mode is on (desktop), redirect add routes to `/sale-screen`.
 String? redirectCreatePathToSaleScreen(Ref ref, GoRouterState state) {
-  if (!AppPlatform.current.isDesktop) return null;
-
-  final createUi = ref.read(saleTransactionCreateUiProvider);
-  if (createUi != SaleTransactionCreateUi.saleScreen) return null;
+  if (!desktopSaleScreenTransactionUiEnabled(ref)) return null;
 
   final orderType = orderTypeForCreatePath(state.matchedLocation);
   if (orderType == null) return null;

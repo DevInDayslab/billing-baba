@@ -69,7 +69,7 @@ void main() {
       itemNameToId: {'Widget': 'item-1'},
     );
 
-    expect(draft.documentNumber?.startsWith('LOCAL-'), isTrue);
+    expect(draft.documentNumber, 'INV1');
 
     final pending = await queue.listPending();
     expect(pending.length, 2);
@@ -171,7 +171,7 @@ void main() {
         'paid_amount': '50.0000',
         'payment_mode': 'upi',
         'document_number_remap': {
-          'local_document_number': draft.documentNumber,
+          'local_document_number': 'LOCAL-000001',
           'server_document_number': 'INV-2026-000099',
         },
       },
@@ -210,7 +210,7 @@ void main() {
     final loaded = await repo.getDocument(draft.id);
     expect(loaded?.id, draft.id);
     expect(loaded?.lines.first.quantity, '3.00');
-    expect(loaded?.documentNumber?.startsWith('LOCAL-'), isTrue);
+    expect(loaded?.documentNumber, 'INV1');
   });
 
   test('removed lines enqueue delete mutations on edit', () async {

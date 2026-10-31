@@ -10,7 +10,10 @@ import 'package:billing_baba/features/loyalty/models/loyalty_dto.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/data/party_payment_ledger_local_sync.dart';
 import 'package:billing_baba/features/purchases/data/purchase_local_data_source.dart';
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_error_mapper.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
 import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/data/sales_remote_data_source.dart';
@@ -68,6 +71,7 @@ Future<SalesService> salesService(Ref ref) async {
   final returnCommandRepo = await ref.watch(
     salesReturnCommandRepositoryProvider.future,
   );
+  final transactionSettings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
   final db = ref.watch(appDatabaseProvider);
   final salesLocal = SalesLocalDataSource(db);
   return SalesService(
@@ -82,6 +86,9 @@ Future<SalesService> salesService(Ref ref) async {
     ),
     commandRepository: commandRepo,
     returnCommandRepository: returnCommandRepo,
+    transactionSettingsLoader: () async =>
+        ref.read(saleInvoiceSettingsProvider.future),
+    initialTransactionSettings: transactionSettings,
     syncQueue: ref.watch(syncQueueProvider),
     syncNow: () async {
       final engine = await ref.read(commandAwareSyncEngineProvider.future);
@@ -97,6 +104,8 @@ class SalesService {
     required PartyPaymentLedgerLocalSync paymentLedgerSync,
     SalesInvoiceCommandRepository? commandRepository,
     SalesReturnCommandRepository? returnCommandRepository,
+    Future<SaleInvoiceSettings> Function()? transactionSettingsLoader,
+    SaleInvoiceSettings? initialTransactionSettings,
     SyncQueue? syncQueue,
     SalesSyncNowCallback? syncNow,
   }) : _repository = repository,
@@ -104,6 +113,8 @@ class SalesService {
        _paymentLedgerSync = paymentLedgerSync,
        _commandRepository = commandRepository,
        _returnCommandRepository = returnCommandRepository,
+       _transactionSettingsLoader = transactionSettingsLoader,
+       _transactionSettings = initialTransactionSettings,
        _syncQueue = syncQueue,
        _syncNow = syncNow;
 
@@ -112,6 +123,8 @@ class SalesService {
   final PartyPaymentLedgerLocalSync _paymentLedgerSync;
   final SalesInvoiceCommandRepository? _commandRepository;
   final SalesReturnCommandRepository? _returnCommandRepository;
+  final Future<SaleInvoiceSettings> Function()? _transactionSettingsLoader;
+  SaleInvoiceSettings? _transactionSettings;
   final SyncQueue? _syncQueue;
   final SalesSyncNowCallback? _syncNow;
 
@@ -120,6 +133,22 @@ class SalesService {
   Future<Map<String, String>> _partyNameMap() async {
     final parties = await _partyService.fetchParties();
     return {for (final party in parties) party.id: party.name};
+  }
+
+  Future<SaleInvoiceSettings?> _transactionSettingsForDisplay() async {
+    if (_transactionSettings != null) {
+      return _transactionSettings;
+    }
+    final loader = _transactionSettingsLoader;
+    if (loader == null) {
+      return null;
+    }
+    try {
+      _transactionSettings = await loader();
+      return _transactionSettings;
+    } on Object {
+      return null;
+    }
   }
 
   /// Shared party lookup for batched invoice page fetches.
@@ -158,6 +187,7 @@ class SalesService {
 
     try {
       final resolvedPartyNames = partyNames ?? await _partyNameMap();
+      final transactionSettings = await _transactionSettingsForDisplay();
       final response = await _repository.listDocuments(query);
       final remoteDocs = response.documents;
 
@@ -176,6 +206,7 @@ class SalesService {
                   partyName: dto.partyId != null
                       ? (resolvedPartyNames[dto.partyId] ?? '')
                       : '',
+                  transactionSettings: transactionSettings,
                 ),
               )
               .toList()
@@ -214,6 +245,7 @@ class SalesService {
           (mergeLocalDocuments || isSalesReturnQuery) &&
           localDocs.isNotEmpty) {
         final resolvedPartyNames = partyNames ?? await _partyNameMap();
+        final transactionSettings = await _transactionSettingsForDisplay();
         final sortedDocs = [...localDocs]
           ..sort((a, b) {
             final aDate = DateTimeUtils.parseApiDateTime(a.documentDate);
@@ -227,6 +259,7 @@ class SalesService {
                 partyName: dto.partyId != null
                     ? (resolvedPartyNames[dto.partyId] ?? '')
                     : '',
+                transactionSettings: transactionSettings,
               ),
             )
             .toList();
@@ -642,13 +675,19 @@ class SalesService {
 
     final date = DateTimeUtils.parseApiDateTime(document.documentDate);
     final items = _linesToSaleLineItems(document.lines);
+    final transactionSettings = await _transactionSettingsForDisplay();
 
     return SaleDocumentFormState(
       isFormOpen: true,
       documentId: document.id,
       partyId: document.partyId,
       party: partyName,
-      refNo: document.documentNumber ?? '',
+      refNo: formatStoredDocumentNumberForDisplay(
+        documentNumber: document.documentNumber,
+        documentSeries: document.documentSeries,
+        settings: transactionSettings,
+        fallback: '',
+      ),
       invoiceDate: DateTime(date.year, date.month, date.day),
       invoiceTime: TimeOfDay.fromDateTime(date),
       description: document.notes ?? '',
@@ -1003,6 +1042,23 @@ class SalesService {
     }
   }
 
+  /// Resolves a document from command-sync local stores first, then the API.
+  Future<SalesDocumentDto> getSalesDocument(String documentId) async {
+    SalesDocumentDto? document;
+    final returnRepo = _returnCommandRepository;
+    if (returnRepo != null) {
+      document = await returnRepo.getDocument(documentId);
+    }
+    final commandRepo = _commandRepository;
+    if (document == null && commandRepo != null) {
+      document = await commandRepo.getDocument(documentId);
+    }
+    if (document == null) {
+      return fetchDocument(documentId);
+    }
+    return document;
+  }
+
   /// Updates line quantities on a draft sale by inventory item id.
   Future<SalesDocumentDto> applyLineQuantitiesByItemId(
     SalesDocumentDto document,
@@ -1170,6 +1226,45 @@ class SalesService {
     } on DioException catch (error) {
       throw mapSalesError(error);
     }
+  }
+
+  Future<PaymentInModel> getPayment(String paymentId) async {
+    try {
+      final partyNames = await _partyNameMap();
+      final payment = await _repository.getPayment(paymentId);
+      return SalesDocumentMapper.toPaymentInModel(
+        payment,
+        partyName: partyNames[payment.partyId] ?? '',
+      );
+    } on DioException catch (error) {
+      throw mapSalesError(error);
+    }
+  }
+
+  Future<PaymentInModel> updatePaymentMetadata(
+    String paymentId,
+    UpdatePaymentRequest request,
+  ) async {
+    try {
+      final partyNames = await _partyNameMap();
+      final payment = await _repository.updatePayment(paymentId, request);
+      await _mirrorPaymentsForPartyLedger([payment]);
+      return SalesDocumentMapper.toPaymentInModel(
+        payment,
+        partyName: partyNames[payment.partyId] ?? '',
+      );
+    } on DioException catch (error) {
+      throw mapSalesError(error);
+    }
+  }
+
+  /// Replaces an unallocated payment by voiding the old row and creating a new one.
+  Future<PaymentInModel> replacePayment(
+    String paymentId,
+    CreatePaymentRequest request,
+  ) async {
+    await deletePayment(paymentId);
+    return createPayment(request);
   }
 
   /// Backfills local Drift rows used by party outstanding projection.

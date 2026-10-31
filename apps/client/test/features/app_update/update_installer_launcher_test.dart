@@ -10,8 +10,10 @@ void main() {
       final args = windowsUpdateHelperCmdStartArgs(
         windowsUpdateHelperPowerShellArgs(r'C:\tmp\apply.ps1'),
       );
-      expect(args.take(5), ['/c', 'start', '/min', '', 'powershell.exe']);
+      expect(args.take(4), ['/c', 'start', '', 'powershell.exe']);
       expect(args, contains('-File'));
+      expect(args, contains('Normal'));
+      expect(args, isNot(contains('Hidden')));
       expect(args.last, r'C:\tmp\apply.ps1');
     });
   });
@@ -31,6 +33,13 @@ void main() {
       expect(script, contains('billing_baba.exe'));
       expect(script, contains('explorer.exe'));
       expect(script, contains(windowsBillingBabaUninstallRegistryKey));
+      expect(
+        script,
+        contains(
+          'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\'
+          '$windowsBillingBabaUninstallRegistryKey',
+        ),
+      );
     });
   });
 

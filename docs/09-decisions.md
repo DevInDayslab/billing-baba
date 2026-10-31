@@ -2053,6 +2053,7 @@ Desktop has two ways to create sale-side documents: Vyapar-style full-page forms
 - When `saleScreen` is selected **on desktop only**, GoRouter redirects these create routes to `/sale-screen?orderType=…`: add sale (→ tax invoice), estimate, proforma, sale order, delivery challan, credit note / sale return. Optional `partyId` / `partyName` query params are forwarded from add sale.
 - `SaleScreenPage` reads `orderType` once, bootstraps the active tab cart (`prepareNewDocument` / `setOrderType`), then strips query params via `context.go(/sale-screen)`.
 - Edit, duplicate, view, and mobile create flows stay on classic routes. Mobile keeps classic forms even if the preference is `saleScreen` until mobile counter supports multi-type documents.
+- **2026-10-31 update:** When `transactionCreateUi` is `saleScreen` on desktop, tapping a transaction to edit (sale invoice, estimate, proforma, sale order, delivery challan, credit note) redirects edit routes to `/sale-screen?documentId=…`, hydrates the active tab cart, and saves via sale-screen checkout. With `classicForm`, edit keeps the existing full-page forms. Payment-in, sale FA, and job-work edits always use classic forms.
 
 #### Consequences
 

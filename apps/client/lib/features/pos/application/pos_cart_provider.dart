@@ -457,8 +457,14 @@ class PosCart extends _$PosCart {
         billDiscountFixedAmount: 0,
         clearReturnSourceDocumentId: true,
         clearReturnQtyBySourceLineId: true,
+        clearEditingDocumentId: true,
       ),
     );
+  }
+
+  void applyHydratedState(PosCartState hydrated) {
+    state = hydrated.copyWith(heldBills: state.heldBills);
+    _syncSinglePaymentAmount();
   }
 
   void clearReturnContext() {

@@ -76,7 +76,7 @@ CI fails if manifest and download-base hosts differ (`generate-update-manifest.p
    - `UPDATE_MANIFEST_URL=http://127.0.0.1:8080/version.json`
 2. Lower the build number in `pubspec.yaml` temporarily so the manifest appears newer.
 3. Exercise: optional vs forced update, UAC decline, checksum mismatch (wrong `sha256`), blocked update with items in a POS tab, soft block with pending sync + “Install anyway”.
-4. **Update now** runs Inno silently after the app exits (elevated helper waits for `billing_baba` to close). Rebuild installers with `scripts/update_test/build-test-installers.ps1` after changing `BillingBaba.iss` or launcher behavior. That script runs `flutter clean` once and verifies each `billing_baba.exe` version before Inno packages it (avoids mislabeled `BillingBabaSetup-v1.0.0.exe` containing a newer build).
+4. **Update now** runs Inno silently after the app exits (elevated helper waits for `billing_baba` to close). The helper PowerShell must stay **visible** (`-WindowStyle Normal`) so Windows can show the UAC **Yes** prompt; a hidden helper often never surfaces that dialog. Rebuild installers with `scripts/update_test/build-test-installers.ps1` after changing `BillingBaba.iss` or launcher behavior. That script runs `flutter clean` once and verifies each `billing_baba.exe` version before Inno packages it (avoids mislabeled `BillingBabaSetup-v1.0.0.exe` containing a newer build).
 
 ## Data safety
 

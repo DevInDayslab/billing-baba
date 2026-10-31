@@ -175,18 +175,18 @@ abstract final class AppRoutes {
   static const userProfile = '/my-profile';
   static const accessDenied = '/access-denied';
 
-  /// Sale transaction add/edit/view flows use the full window (no shell sidebar/top bar).
+  /// Classic sale transaction add/edit/view flows use the full window (no shell
+  /// sidebar/top bar). The sale screen route uses [shouldHideShellChrome] so
+  /// work-area mode can keep the app sidebar visible.
   static bool isSaleInvoiceFormRoute(String path) {
     const exactFormRoutes = <String>{
       addSale,
-      saleScreen,
       addEstimate,
       addProforma,
       addSaleOrder,
       addDeliveryChallan,
       addCreditNote,
       addSaleFa,
-      addPaymentIn,
       addJobWork,
     };
     if (exactFormRoutes.contains(path)) return true;
@@ -208,5 +208,17 @@ abstract final class AppRoutes {
       if (path == prefix || path.startsWith('$prefix/')) return true;
     }
     return false;
+  }
+
+  /// Desktop shell chrome (sidebar + top bar) for the current route.
+  ///
+  /// [saleScreenUsesFullWindow] is true when POS / sale screen is in full-screen
+  /// window mode; work-area mode keeps the normal shell on [saleScreen].
+  static bool shouldHideShellChrome(
+    String path, {
+    required bool saleScreenUsesFullWindow,
+  }) {
+    if (path == saleScreen) return saleScreenUsesFullWindow;
+    return isSaleInvoiceFormRoute(path);
   }
 }

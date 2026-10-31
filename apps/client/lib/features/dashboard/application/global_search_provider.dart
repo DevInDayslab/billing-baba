@@ -20,7 +20,7 @@ Future<List<GlobalSearchResult>> globalSearchResults(Ref ref) async {
   if (query.trim().length < 2) return const [];
 
   final service = await ref.watch(globalSearchServiceProvider.future);
-  final partyResults = await service.searchParties(query);
+  final documentResults = await service.searchAll(query);
 
   final engine = ref.watch(inventorySearchEngineProvider);
   final items = ref.watch(inventoryItemListProvider);
@@ -41,5 +41,5 @@ Future<List<GlobalSearchResult>> globalSearchResults(Ref ref) async {
       )
       .toList();
 
-  return [...partyResults, ...itemResults];
+  return [...documentResults, ...itemResults];
 }

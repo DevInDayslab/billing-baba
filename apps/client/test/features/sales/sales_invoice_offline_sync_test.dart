@@ -49,12 +49,22 @@ void main() {
         itemNameToId: const {'Widget': 'item-1'},
       );
 
-      expect(draft.documentNumber, startsWith('LOCAL-'));
+      expect(draft.documentNumber, 'INV1');
       expect(draft.status, 'draft');
 
       await repo.finalize(
         documentId: draft.id,
         localDocumentNumber: draft.documentNumber,
+      );
+
+      final finalizeJob = (await queue.listPending()).firstWhere(
+        (job) =>
+            job.kind == SyncQueueKind.command &&
+            job.payload['command'] == 'finalize_sale',
+      );
+      expect(
+        finalizeJob.payload['local_document_number'],
+        'LOCAL-000001',
       );
 
       final pending = await queue.listPending();
@@ -78,7 +88,7 @@ void main() {
           'document_id': draft.id,
           'status': 'finalized',
           'document_number_remap': {
-            'local_document_number': draft.documentNumber,
+            'local_document_number': 'LOCAL-000001',
             'server_document_number': 'INV-2026-000001',
           },
         },

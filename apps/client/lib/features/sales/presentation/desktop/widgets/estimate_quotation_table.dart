@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/sales/application/estimate_quotation_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_model.dart';
@@ -10,6 +11,7 @@ import 'package:billing_baba/shared/widgets/resizable_data_table.dart';
 import 'package:billing_baba/shared/widgets/table_filters/table_filters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
@@ -115,9 +117,13 @@ class _EstimateTransactionsTableState
           estimate: widget.items[i],
           isOdd: i.isOdd,
           isSelected: widget.items[i].id == selectedId,
-          onTap: () => ref
-              .read(selectedEstimateQuotationIdProvider.notifier)
-              .select(widget.items[i].id),
+          onTap: () {
+            final estimate = widget.items[i];
+            ref
+                .read(selectedEstimateQuotationIdProvider.notifier)
+                .select(estimate.id);
+            context.push('${AppRoutes.editEstimate}/${estimate.id}');
+          },
         ),
     ];
 

@@ -31,6 +31,27 @@ enum SaleTransactionCreateUi {
   }
 }
 
+/// Desktop sale screen / POS window size (Windows, macOS, Linux).
+enum SaleScreenWindowMode {
+  /// Maximized within the monitor work area; OS taskbar/dock stays visible.
+  workArea,
+
+  /// True fullscreen; covers the taskbar.
+  fullScreen;
+
+  String get label => switch (this) {
+    SaleScreenWindowMode.workArea => 'Work area (taskbar visible)',
+    SaleScreenWindowMode.fullScreen => 'Full screen',
+  };
+
+  static SaleScreenWindowMode fromStorage(String? value) {
+    return SaleScreenWindowMode.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => SaleScreenWindowMode.workArea,
+    );
+  }
+}
+
 /// Prefix types shown on Settings → Transaction.
 const transactionSettingsPrefixTypes = <SaleTransactionPrefixType>[
   SaleTransactionPrefixType.sale,
@@ -136,6 +157,7 @@ class SaleInvoiceSettings {
     required this.wholesalePriceToggleOnInvoice,
     required this.billingFormMode,
     required this.transactionCreateUi,
+    required this.saleScreenWindowMode,
     required this.shareTransactionAs,
     required this.passcodeForEditDeleteEnabled,
     required this.passcode,
@@ -186,6 +208,7 @@ class SaleInvoiceSettings {
       wholesalePriceToggleOnInvoice: false,
       billingFormMode: SaleBillingFormMode.fullSale,
       transactionCreateUi: SaleTransactionCreateUi.classicForm,
+      saleScreenWindowMode: SaleScreenWindowMode.workArea,
       shareTransactionAs: SaleInvoiceShareFormat.image,
       passcodeForEditDeleteEnabled: false,
       passcode: '',
@@ -242,6 +265,7 @@ class SaleInvoiceSettings {
   final bool wholesalePriceToggleOnInvoice;
   final SaleBillingFormMode billingFormMode;
   final SaleTransactionCreateUi transactionCreateUi;
+  final SaleScreenWindowMode saleScreenWindowMode;
   final SaleInvoiceShareFormat shareTransactionAs;
   final bool passcodeForEditDeleteEnabled;
   final String passcode;
@@ -301,6 +325,7 @@ class SaleInvoiceSettings {
     bool? wholesalePriceToggleOnInvoice,
     SaleBillingFormMode? billingFormMode,
     SaleTransactionCreateUi? transactionCreateUi,
+    SaleScreenWindowMode? saleScreenWindowMode,
     SaleInvoiceShareFormat? shareTransactionAs,
     bool? passcodeForEditDeleteEnabled,
     String? passcode,
@@ -360,6 +385,8 @@ class SaleInvoiceSettings {
           wholesalePriceToggleOnInvoice ?? this.wholesalePriceToggleOnInvoice,
       billingFormMode: billingFormMode ?? this.billingFormMode,
       transactionCreateUi: transactionCreateUi ?? this.transactionCreateUi,
+      saleScreenWindowMode:
+          saleScreenWindowMode ?? this.saleScreenWindowMode,
       shareTransactionAs: shareTransactionAs ?? this.shareTransactionAs,
       passcodeForEditDeleteEnabled:
           passcodeForEditDeleteEnabled ?? this.passcodeForEditDeleteEnabled,

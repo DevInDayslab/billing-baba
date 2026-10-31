@@ -8,7 +8,6 @@ import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_se
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
-import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/utils/party_outstanding_sync.dart';
 import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
@@ -558,6 +557,8 @@ PaymentInSummaryData paymentInSummary(Ref ref) {
 
 class PaymentInFormState {
   const PaymentInFormState({
+    this.editingPaymentId,
+    this.editingStatus,
     this.partyId,
     this.party = '',
     this.paymentType = 'Cash',
@@ -577,6 +578,8 @@ class PaymentInFormState {
     this.isSaving = false,
   });
 
+  final String? editingPaymentId;
+  final PaymentInStatus? editingStatus;
   final String? partyId;
   final String party;
   final String paymentType;
@@ -594,6 +597,8 @@ class PaymentInFormState {
   final bool showValidationErrors;
   final String? saveError;
   final bool isSaving;
+
+  bool get isEditing => editingPaymentId != null && editingPaymentId!.isNotEmpty;
 
   double get remainingBalance =>
       projectedBalanceAfterPayment > 0 ? projectedBalanceAfterPayment : 0;
@@ -623,6 +628,10 @@ class PaymentInFormState {
   );
 
   PaymentInFormState copyWith({
+    String? editingPaymentId,
+    bool clearEditingPaymentId = false,
+    PaymentInStatus? editingStatus,
+    bool clearEditingStatus = false,
     String? partyId,
     bool clearPartyId = false,
     String? party,
@@ -645,6 +654,12 @@ class PaymentInFormState {
     bool? isSaving,
   }) {
     return PaymentInFormState(
+      editingPaymentId: clearEditingPaymentId
+          ? null
+          : (editingPaymentId ?? this.editingPaymentId),
+      editingStatus: clearEditingStatus
+          ? null
+          : (editingStatus ?? this.editingStatus),
       partyId: clearPartyId ? null : (partyId ?? this.partyId),
       party: party ?? this.party,
       paymentType: paymentType ?? this.paymentType,
@@ -699,6 +714,59 @@ class PaymentInForm extends _$PaymentInForm {
       attachedImages: attachments.images,
       attachedDocuments: attachments.documents,
     );
+  }
+
+  Future<void> loadForEdit(PaymentInModel record) async {
+    final date = record.date.toLocal();
+    state = state.copyWith(
+      editingPaymentId: record.id,
+      editingStatus: record.status,
+      partyId: record.partyId,
+      party: record.partyName,
+      paymentType: record.paymentType,
+      receiptNo: record.receiptNo,
+      date: DateTime(date.year, date.month, date.day),
+      time: TimeOfDay(hour: date.hour, minute: date.minute),
+      receivedAmount: record.receivedAmount,
+      discount: record.discount,
+      description: record.description,
+      showDescriptionField: record.description.trim().isNotEmpty,
+      clearSaveError: true,
+    );
+
+    if (record.partyId != null && record.partyId!.isNotEmpty) {
+      await refreshBalanceDue();
+      final settlement = record.receivedAmount + record.discount;
+      if (settlement > 0) {
+        state = state.copyWith(balanceDue: state.balanceDue + settlement);
+      }
+    }
+
+    await loadPaymentAttachmentsForEdit(record.id);
+  }
+
+  Future<void> loadForEditById(String paymentId) async {
+    final trimmed = paymentId.trim();
+    if (trimmed.isEmpty) return;
+
+    final cached = ref
+        .read(paymentInRecordsProvider)
+        .value
+        ?.items
+        .where((item) => item.id == trimmed)
+        .firstOrNull;
+    if (cached != null) {
+      await loadForEdit(cached);
+      return;
+    }
+
+    try {
+      final service = await ref.read(salesServiceProvider.future);
+      final record = await service.getPayment(trimmed);
+      await loadForEdit(record);
+    } catch (_) {
+      // Leave form empty when the payment cannot be resolved.
+    }
   }
 
   Future<void> updateParty(String name, {String? partyId}) async {
@@ -898,7 +966,7 @@ class PaymentInForm extends _$PaymentInForm {
     );
 
     return PaymentInModel(
-      id: '${DateTime.now().millisecondsSinceEpoch}',
+      id: state.editingPaymentId ?? '${DateTime.now().millisecondsSinceEpoch}',
       receiptNo: state.receiptNo,
       date: dateTime,
       partyName: state.party.trim(),
@@ -973,7 +1041,7 @@ class PaymentInForm extends _$PaymentInForm {
           ? await service.buildFifoAllocations(
               partyId: state.partyId!,
               amount: payment.receivedAmount,
-              hiddenLedgerShortfall: routeToHiddenLedger ? shortfallAmount! : 0,
+              hiddenLedgerShortfall: routeToHiddenLedger ? shortfallAmount : 0,
             )
           : const <PaymentAllocationRequest>[];
       if (routeToHiddenLedger && allocations.isEmpty) {
@@ -988,35 +1056,53 @@ class PaymentInForm extends _$PaymentInForm {
             double.infinity,
           );
 
-      final created = await service.createPayment(
-        CreatePaymentRequest(
-          partyId: state.partyId!,
-          direction: 'received',
-          amount: payment.receivedAmount.toStringAsFixed(4),
-          paymentMode: SalesPaymentModes.toApi(payment.paymentType),
-          paymentDate: payment.date.toUtc().toIso8601String(),
-          referenceNumber: receiptNo,
-          notes: payment.description.trim().isEmpty
-              ? null
-              : payment.description,
-          discountAmount: payment.discount > 0
-              ? payment.discount.toStringAsFixed(4)
-              : null,
-          balanceAfterPayment: payment.discount > 0
-              ? balanceAfterPayment.toStringAsFixed(4)
-              : null,
-          shortPaymentHandling: state.hasShortPayment
-              ? shortPaymentHandling
-              : null,
-          shortfallAmount: routeToHiddenLedger
-              ? shortfallAmount!.toStringAsFixed(4)
-              : null,
-          allocations: allocations,
-          bankAccountId: state.bankAccountId,
-        ),
+      final createRequest = CreatePaymentRequest(
+        partyId: state.partyId!,
+        direction: 'received',
+        amount: payment.receivedAmount.toStringAsFixed(4),
+        paymentMode: SalesPaymentModes.toApi(payment.paymentType),
+        paymentDate: payment.date.toUtc().toIso8601String(),
+        referenceNumber: receiptNo,
+        notes: payment.description.trim().isEmpty
+            ? null
+            : payment.description,
+        discountAmount: payment.discount > 0
+            ? payment.discount.toStringAsFixed(4)
+            : null,
+        balanceAfterPayment: payment.discount > 0
+            ? balanceAfterPayment.toStringAsFixed(4)
+            : null,
+        shortPaymentHandling: state.hasShortPayment
+            ? shortPaymentHandling
+            : null,
+        shortfallAmount: routeToHiddenLedger
+            ? shortfallAmount.toStringAsFixed(4)
+            : null,
+        allocations: allocations,
+        bankAccountId: state.bankAccountId,
       );
 
-      ref.read(paymentInRecordsProvider.notifier).optimisticPrepend(created);
+      final editingId = state.editingPaymentId?.trim();
+      final PaymentInModel saved;
+      if (editingId != null && editingId.isNotEmpty) {
+        if (state.editingStatus == PaymentInStatus.unused) {
+          saved = await service.replacePayment(editingId, createRequest);
+        } else {
+          saved = await service.updatePaymentMetadata(
+            editingId,
+            UpdatePaymentRequest(
+              notes: payment.description.trim().isEmpty
+                  ? null
+                  : payment.description.trim(),
+              referenceNumber: receiptNo,
+            ),
+          );
+        }
+      } else {
+        saved = await service.createPayment(createRequest);
+      }
+
+      ref.read(paymentInRecordsProvider.notifier).optimisticPrepend(saved);
       ref.invalidate(paymentInRecordsProvider);
       ref.invalidate(saleInvoicesProvider);
       if (shortPaymentHandling == 'unrecovered' && state.partyId != null) {
@@ -1033,7 +1119,7 @@ class PaymentInForm extends _$PaymentInForm {
           context: (partyId: payment.partyId, itemIds: const []),
         );
       }
-      final paymentId = created.id;
+      final paymentId = saved.id;
       final synced = await syncTransactionAttachments(
         ref,
         entityType: DocumentAttachmentEntityType.paymentIn.apiValue,

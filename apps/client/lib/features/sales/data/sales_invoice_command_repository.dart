@@ -1,7 +1,9 @@
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/documents/data/local_document_number_service.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/inventory/data/inventory_document_stock_applier.dart';
 import 'package:billing_baba/features/sales/data/sales_document_payload_builder.dart';
 import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
@@ -41,6 +43,7 @@ class SalesInvoiceCommandRepository {
     required this._syncQueue,
     required this._numbering,
     required this._businessIdReader,
+    this._settingsReader,
     this._deviceIdReader,
     this._stockApplier,
   });
@@ -48,6 +51,7 @@ class SalesInvoiceCommandRepository {
   final SalesLocalDataSource _local;
   final SyncQueue _syncQueue;
   final LocalDocumentNumberService _numbering;
+  final Future<SaleInvoiceSettings?> Function()? _settingsReader;
   final String Function() _businessIdReader;
   final String? Function()? _deviceIdReader;
   final InventoryDocumentStockApplier? _stockApplier;
@@ -75,14 +79,20 @@ class SalesInvoiceCommandRepository {
         : existing.lines.map((line) => line.id).toSet();
 
     final requested = input.requestedDocumentNumber?.trim();
-    final documentNumber =
-        existing?.documentNumber ??
-        (requested != null && requested.isNotEmpty
-            ? requested
-            : await _numbering.allocate(
-                businessId: businessId,
-                documentSeries: input.documentSeries,
-              ));
+    String? documentNumber = existing?.documentNumber;
+    if (documentNumber == null) {
+      if (requested != null && requested.isNotEmpty) {
+        documentNumber = requested;
+      } else {
+        final settings = await _settingsReader?.call();
+        documentNumber = await allocateFormattedDocumentNumber(
+          numbering: _numbering,
+          businessId: businessId,
+          documentSeries: input.documentSeries,
+          settings: settings,
+        );
+      }
+    }
 
     final lineTaxOptions = SaleLineTaxOptions(
       calculateTaxBasedOnMrp: input.calculateTaxBasedOnMrp,
@@ -269,8 +279,13 @@ class SalesInvoiceCommandRepository {
       throw StateError('Sales document not found locally');
     }
 
-    final localNumber =
-        localDocumentNumber ?? document.documentNumber ?? 'LOCAL-000001';
+    final settings = await _settingsReader?.call();
+    final localNumber = resolveLocalDocumentNumberForSync(
+      explicit: localDocumentNumber,
+      storedDocumentNumber: document.documentNumber,
+      documentSeries: document.documentSeries,
+      settings: settings,
+    );
     final now = DateTime.now().toUtc();
     final paidAmount = payment?.amount ?? '0';
     final paymentMode = payment?.paymentMode;

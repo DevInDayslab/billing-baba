@@ -1,6 +1,8 @@
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/payment_in_model.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_model.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
 
@@ -11,6 +13,7 @@ class SalesDocumentMapper {
     String firmName = 'Main Firm',
     String fallbackUserName = 'Admin',
     String fallbackGodownName = 'Main Location',
+    SaleInvoiceSettings? transactionSettings,
   }) {
     final amount = double.tryParse(dto.totalAmount) ?? 0;
     final paid = double.tryParse(dto.paidAmount) ?? 0;
@@ -30,7 +33,11 @@ class SalesDocumentMapper {
 
     return SaleInvoiceModel(
       id: dto.id,
-      invoiceNo: dto.documentNumber ?? 'Draft',
+      invoiceNo: formatStoredDocumentNumberForDisplay(
+        documentNumber: dto.documentNumber,
+        documentSeries: dto.documentSeries,
+        settings: transactionSettings,
+      ),
       date: DateTimeUtils.parseApiDateTime(dto.documentDate),
       partyName: partyName,
       partyId: dto.partyId,
@@ -74,6 +81,7 @@ class SalesDocumentMapper {
       totalAmount: settlementTotal > 0 ? settlementTotal : received,
       receivedAmount: received,
       discount: discount,
+      description: dto.notes?.trim() ?? '',
       status: _mapPaymentInStatus(settlementTotal, allocated),
     );
   }

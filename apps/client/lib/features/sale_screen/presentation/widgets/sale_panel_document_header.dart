@@ -54,7 +54,7 @@ class _SalePanelDocumentHeaderState extends ConsumerState<SalePanelDocumentHeade
     final preview = watchDocumentNumberPreview(ref, orderType.documentSeries);
     final isManual = cart.invoiceNumberMode == InvoiceNumberMode.manual;
     final displayNumber = resolveDocumentNumberDisplay(
-      documentId: null,
+      documentId: cart.editingDocumentId,
       currentNumber: cart.invoiceNumber,
       preview: preview,
       forceAuto: !isManual,
@@ -193,6 +193,7 @@ class _SalePanelDocumentHeaderState extends ConsumerState<SalePanelDocumentHeade
             maxMenuHeight: 360,
             useRootOverlay: true,
             onSelected: (label) {
+              if (cart.isEditingExistingDocument) return;
               final selected = SaleScreenOrderType.dropdownOptions
                   .firstWhere((type) => type.label == label);
               if (selected == SaleScreenOrderType.saleReturn &&

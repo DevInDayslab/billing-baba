@@ -38,6 +38,7 @@ SalesDocumentDraftInput mapPosCartToDraftInput({
       ? TimeOfDay.fromDateTime(now)
       : cart.invoiceTime;
   return SalesDocumentDraftInput(
+    documentId: cart.editingDocumentId,
     documentType: resolvedType.documentType,
     documentSeries: resolvedType.documentSeries,
     partyId: partyId ?? cart.partyId,
@@ -93,6 +94,7 @@ SaleLineItem _mapCartItemToSaleLine(
 
   return SaleLineItem(
     id: _uuid.v4(),
+    serverLineId: cartItem.serverLineId,
     itemId: cartItem.item.id,
     itemName: cartItem.item.name,
     qty: cartItem.quantity.toDouble(),

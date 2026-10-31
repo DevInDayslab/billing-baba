@@ -26,6 +26,7 @@ class PosCartState {
     this.invoiceTime,
     this.returnSourceDocumentId,
     this.returnQtyBySourceLineId = const {},
+    this.editingDocumentId,
   });
 
   /// Vyapar-style bill tax label ([GstTaxRateCatalog]).
@@ -55,6 +56,12 @@ class PosCartState {
 
   /// Return qty keyed by source invoice line id.
   final Map<String, int> returnQtyBySourceLineId;
+
+  /// When set, checkout updates this document instead of creating a new one.
+  final String? editingDocumentId;
+
+  bool get isEditingExistingDocument =>
+      editingDocumentId != null && editingDocumentId!.isNotEmpty;
 
   bool get usesBillDiscountFixed => billDiscountFixedAmount > 0;
 
@@ -145,6 +152,8 @@ class PosCartState {
     bool clearReturnSourceDocumentId = false,
     Map<String, int>? returnQtyBySourceLineId,
     bool clearReturnQtyBySourceLineId = false,
+    String? editingDocumentId,
+    bool clearEditingDocumentId = false,
   }) {
     return PosCartState(
       items: items ?? this.items,
@@ -174,6 +183,9 @@ class PosCartState {
       returnQtyBySourceLineId: clearReturnQtyBySourceLineId
           ? const {}
           : (returnQtyBySourceLineId ?? this.returnQtyBySourceLineId),
+      editingDocumentId: clearEditingDocumentId
+          ? null
+          : (editingDocumentId ?? this.editingDocumentId),
     );
   }
 
