@@ -1,14 +1,20 @@
+import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
 
 class CartItem {
-  const CartItem({
+  CartItem({
     required this.item,
     required this.quantity,
     this.discountPercent = 0,
     this.allowInsufficientStock = false,
     this.unitPriceOverride,
     this.serverLineId,
-  });
+    List<String>? additionalInformationFields,
+    String? additionalInformation,
+  }) : additionalInformationFields = normalizeCartLineAdditionalFields(
+         fields: additionalInformationFields,
+         legacySingleLine: additionalInformation,
+       );
 
   final PosItem item;
   final int quantity;
@@ -22,6 +28,13 @@ class CartItem {
 
   /// Existing server line id when editing a saved document.
   final String? serverLineId;
+
+  /// Up to three values printed under the item on the bill.
+  final List<String> additionalInformationFields;
+
+  /// Combined bill text for display and legacy call sites.
+  String get additionalInformation =>
+      cartLineAdditionalInformationForBill(additionalInformationFields);
 
   double get unitPrice => unitPriceOverride ?? item.price;
 
@@ -83,6 +96,7 @@ class CartItem {
     bool clearUnitPriceOverride = false,
     String? serverLineId,
     bool clearServerLineId = false,
+    List<String>? additionalInformationFields,
   }) {
     return CartItem(
       item: item ?? this.item,
@@ -95,6 +109,8 @@ class CartItem {
           : (unitPriceOverride ?? this.unitPriceOverride),
       serverLineId:
           clearServerLineId ? null : (serverLineId ?? this.serverLineId),
+      additionalInformationFields:
+          additionalInformationFields ?? this.additionalInformationFields,
     );
   }
 }

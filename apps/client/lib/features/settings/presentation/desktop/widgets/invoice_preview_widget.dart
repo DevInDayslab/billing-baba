@@ -108,7 +108,7 @@ class InvoicePreviewData {
       items: resolvedSale.items
           .map(
             (item) => InvoicePreviewItem(
-              name: item.name,
+              name: item.printableName,
               qty: item.quantity,
               rate:
                   item.unitPrice ??

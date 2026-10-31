@@ -9,7 +9,7 @@ import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const sampleCart = PosCartState(
+  final sampleCart = PosCartState(
     items: [
       CartItem(
         item: PosItem(

@@ -13,6 +13,7 @@ import 'package:billing_baba/features/pos/application/pos_catalog.dart';
 import 'package:billing_baba/features/pos/application/pos_repository_provider.dart';
 import 'package:billing_baba/features/pos/data/pos_local_data_source.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
+import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
@@ -304,6 +305,22 @@ class PosCart extends _$PosCart {
     }).toList();
     state = state.copyWith(items: updated);
     _syncSinglePaymentAmount();
+  }
+
+  void applyLineAdditionalInformation(
+    Map<String, List<String>> itemIdToFields,
+  ) {
+    if (itemIdToFields.isEmpty) return;
+    final updated = state.items.map((c) {
+      final fields = itemIdToFields[c.item.id];
+      if (fields == null) return c;
+      return c.copyWith(
+        additionalInformationFields: normalizeCartLineAdditionalFields(
+          fields: fields,
+        ),
+      );
+    }).toList();
+    state = state.copyWith(items: updated);
   }
 
   void addPayment(PaymentEntry entry) {
