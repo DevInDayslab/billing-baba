@@ -302,7 +302,7 @@ export class SalesDocumentService extends SalesServiceBase {
         sgstAmount: tax.sgstAmount,
         igstAmount: tax.igstAmount,
         lineTotal: tax.lineTotal,
-        sortOrder: input.sort_order,
+        sortOrder: input.sort_order ?? 0,
         serialNo: input.serial_no ?? null,
         batchNo: input.batch_no ?? null,
         modelNo: input.model_no ?? null,
@@ -350,7 +350,7 @@ export class SalesDocumentService extends SalesServiceBase {
       discount_amount: input.discount_amount ?? existing.discountAmount,
       tax_type: input.tax_type ?? existing.taxType,
       tax_rate: input.tax_rate ?? existing.taxRate,
-      sort_order: input.sort_order,
+      sort_order: input.sort_order ?? existing.sortOrder,
     };
 
     const tax = await this.computeLineTax(businessId, document, merged);
