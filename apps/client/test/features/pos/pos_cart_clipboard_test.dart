@@ -13,14 +13,14 @@ PosItem _item(String id, {int stock = 10}) => PosItem(
 
 void main() {
   test('mergePastedCartLines adds new lines and merges quantities', () {
-    const existing = CartItem(item: PosItem(id: 'a', name: 'a', sku: 'a', price: 1, stock: 10), quantity: 1);
-    const pasted = [
+    final existing = CartItem(item: PosItem(id: 'a', name: 'a', sku: 'a', price: 1, stock: 10), quantity: 1);
+    final pasted = [
       CartItem(item: PosItem(id: 'a', name: 'a', sku: 'a', price: 1, stock: 10), quantity: 2),
       CartItem(item: PosItem(id: 'b', name: 'b', sku: 'b', price: 1, stock: 5), quantity: 1),
     ];
 
     final merged = mergePastedCartLines(
-      current: const [existing],
+      current: [existing],
       pasted: pasted,
       resolveLive: (item) => item,
       canAddQuantity: (_, qty, {required allowInsufficientStock}) =>
@@ -36,7 +36,7 @@ void main() {
 
   test('mergePastedCartLines skips lines over stock', () {
     final merged = mergePastedCartLines(
-      current: const [],
+      current: [],
       pasted: [
         CartItem(item: _item('x', stock: 2), quantity: 5),
       ],

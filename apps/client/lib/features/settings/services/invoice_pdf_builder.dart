@@ -442,7 +442,7 @@ class InvoicePdfBuilder {
         for (final item in invoice.items)
           pw.TableRow(
             children: [
-              _thermalCell(item.name, style(), maxLines: 2),
+              _thermalCell(item.name, style(), maxLines: 4),
               _thermalCell(
                 '${item.qty}',
                 style(),
@@ -559,7 +559,7 @@ class InvoicePdfBuilder {
             children: [
               pw.Padding(
                 padding: const pw.EdgeInsets.all(4),
-                child: pw.Text(item.name, style: style(), maxLines: 2),
+                child: pw.Text(item.name, style: style(), maxLines: 4),
               ),
               pw.Padding(
                 padding: const pw.EdgeInsets.all(4),

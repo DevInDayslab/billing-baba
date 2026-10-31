@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:billing_baba/core/database/database.dart';
+import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/held_bill_storage.dart';
@@ -195,26 +196,33 @@ class PosLocalDataSource {
     return items.map(_cartItemToJson).toList();
   }
 
-  Map<String, dynamic> _cartItemToJson(CartItem item) => {
-    'item': {
-      'id': item.item.id,
-      'name': item.item.name,
-      'sku': item.item.sku,
-      'categoryId': item.item.categoryId,
-      'categoryName': item.item.categoryName,
-      'price': item.item.price,
-      'mrp': item.item.mrp,
-      'stock': item.item.stock,
-      'unit': item.item.unit,
-      'imageUrl': item.item.imageUrl,
-      'hsnCode': item.item.hsnCode,
-    },
-    'quantity': item.quantity,
-    'discountPercent': item.discountPercent,
-    'allowInsufficientStock': item.allowInsufficientStock,
-    if (item.unitPriceOverride != null)
-      'unitPriceOverride': item.unitPriceOverride,
-  };
+  Map<String, dynamic> _cartItemToJson(CartItem item) {
+    final fields = item.additionalInformationFields
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty)
+        .toList();
+    return {
+      'item': {
+        'id': item.item.id,
+        'name': item.item.name,
+        'sku': item.item.sku,
+        'categoryId': item.item.categoryId,
+        'categoryName': item.item.categoryName,
+        'price': item.item.price,
+        'mrp': item.item.mrp,
+        'stock': item.item.stock,
+        'unit': item.item.unit,
+        'imageUrl': item.item.imageUrl,
+        'hsnCode': item.item.hsnCode,
+      },
+      'quantity': item.quantity,
+      'discountPercent': item.discountPercent,
+      'allowInsufficientStock': item.allowInsufficientStock,
+      if (item.unitPriceOverride != null)
+        'unitPriceOverride': item.unitPriceOverride,
+      if (fields.isNotEmpty) 'additionalInformationFields': fields,
+    };
+  }
 
   CartItem _cartItemFromJson(Map<String, dynamic> json) {
     final itemJson = json['item'] as Map<String, dynamic>;
@@ -241,6 +249,19 @@ class PosLocalDataSource {
       discountPercent: (json['discountPercent'] as num?)?.toDouble() ?? 0,
       allowInsufficientStock: json['allowInsufficientStock'] as bool? ?? false,
       unitPriceOverride: (json['unitPriceOverride'] as num?)?.toDouble(),
+      additionalInformationFields: _additionalFieldsFromJson(json),
+    );
+  }
+
+  List<String> _additionalFieldsFromJson(Map<String, dynamic> json) {
+    final rawList = json['additionalInformationFields'];
+    if (rawList is List) {
+      return normalizeCartLineAdditionalFields(
+        fields: rawList.map((e) => e.toString()).toList(),
+      );
+    }
+    return normalizeCartLineAdditionalFields(
+      legacySingleLine: json['additionalInformation'] as String?,
     );
   }
 

@@ -51,7 +51,7 @@ void main() {
   test(
     'POS draft save uses pos document type and omits local session id',
     () async {
-      const cart = PosCartState(
+      final cart = PosCartState(
         items: [
           CartItem(
             item: PosItem(
@@ -91,7 +91,7 @@ void main() {
   );
 
   test('POS finalize enqueues finalize_sale command with payment', () async {
-    const cart = PosCartState(
+    final cart = PosCartState(
       items: [
         CartItem(
           item: PosItem(

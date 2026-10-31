@@ -9,21 +9,25 @@ PosSale posSaleFromSalesDocument(
   String? customerName,
 }) {
   final completedAt = DateTimeUtils.parseApiDateTime(dto.documentDate);
-  final lineItems = dto.lines
-      .map(
-        (line) => PosSaleLineItem(
-          name: line.itemId,
-          quantity: (double.tryParse(line.quantity) ?? 0).floor(),
-          lineTotal: double.tryParse(line.lineTotal) ?? 0,
-          itemId: line.itemId,
-          unit: line.unit,
-          unitPrice: double.tryParse(line.unitPrice),
-          cgstAmount: double.tryParse(line.cgstAmount),
-          sgstAmount: double.tryParse(line.sgstAmount),
-          igstAmount: double.tryParse(line.igstAmount),
-        ),
-      )
-      .toList();
+  final lineItems = <PosSaleLineItem>[];
+  for (final line in dto.lines) {
+    final serial = line.serialNo?.trim();
+    lineItems.add(
+      PosSaleLineItem(
+        name: line.itemId,
+        quantity: (double.tryParse(line.quantity) ?? 0).floor(),
+        lineTotal: double.tryParse(line.lineTotal) ?? 0,
+        itemId: line.itemId,
+        unit: line.unit,
+        unitPrice: double.tryParse(line.unitPrice),
+        additionalInformation:
+            serial != null && serial.isNotEmpty ? serial : null,
+        cgstAmount: double.tryParse(line.cgstAmount),
+        sgstAmount: double.tryParse(line.sgstAmount),
+        igstAmount: double.tryParse(line.igstAmount),
+      ),
+    );
+  }
 
   return PosSale(
     id: dto.id,
@@ -75,6 +79,7 @@ PosSale posSaleFromSalesDocumentWithNames(
           itemId: item.itemId,
           unit: item.unit,
           unitPrice: item.unitPrice,
+          additionalInformation: item.additionalInformation,
           cgstAmount: item.cgstAmount,
           sgstAmount: item.sgstAmount,
           igstAmount: item.igstAmount,

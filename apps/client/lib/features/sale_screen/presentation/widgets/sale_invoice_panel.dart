@@ -19,6 +19,7 @@ import 'package:billing_baba/features/sales/utils/sale_price_input.dart';
 import 'package:billing_baba/features/sale_screen/application/pos_cart_clipboard_handlers.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_invoice_focus_provider.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
+import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_additional_information_dialog.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_alternative_replace_dialog.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_line_discount_dialog.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_price_increment_dialog.dart';
@@ -1202,6 +1203,12 @@ class _SaleInvoiceItemsTableState
           cartSessionKey: widget.cartSessionKey,
           lines: selectedLines,
         );
+      case _InvoiceItemsColumnMenuAction.additionalInformation:
+        await SaleScreenAdditionalInformationDialog.show(
+          context,
+          cartSessionKey: widget.cartSessionKey,
+          lines: selectedLines,
+        );
     }
 
     if (!context.mounted) return;
@@ -1356,6 +1363,7 @@ enum _InvoiceItemsColumnMenuAction {
   alternativeItems,
   priceIncrement,
   lineDiscount,
+  additionalInformation,
 }
 
 class _InvoiceLineSortableHeader extends StatelessWidget {
@@ -1611,6 +1619,11 @@ class _LineHeader extends StatelessWidget {
                         value: _InvoiceItemsColumnMenuAction.lineDiscount,
                         child: Text('Discount per item'),
                       ),
+                      const PopupMenuItem(
+                        value:
+                            _InvoiceItemsColumnMenuAction.additionalInformation,
+                        child: Text('Additional information'),
+                      ),
                     ],
                   )
                 : const SizedBox.shrink(),
@@ -1714,6 +1727,7 @@ class _InvoiceLine extends ConsumerWidget {
     );
     final textTheme = Theme.of(context).textTheme;
     final brandName = line.item.brandName?.trim();
+    final additionalInfo = line.additionalInformation.trim();
     final detail = brandName != null && brandName.isNotEmpty ? brandName : null;
 
     return Padding(
@@ -1754,6 +1768,16 @@ class _InvoiceLine extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.labelSmall?.copyWith(
                             color: AppColors.textSecondary,
+                          ),
+                        ),
+                      if (additionalInfo.isNotEmpty)
+                        Text(
+                          additionalInfo,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       _InvoiceLinePricingHint(line: line),

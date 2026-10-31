@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
@@ -64,6 +65,9 @@ PosCartState hydratePosCartFromSalesDocument({
         unitPriceOverride: unitPriceOverride,
         serverLineId: line.id,
         allowInsufficientStock: true,
+        additionalInformationFields: cartLineAdditionalFieldsFromSerialNo(
+          line.serialNo,
+        ),
       ),
     );
   }

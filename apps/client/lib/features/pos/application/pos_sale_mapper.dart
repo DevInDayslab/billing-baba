@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
@@ -102,6 +103,9 @@ SaleLineItem _mapCartItemToSaleLine(
     pricePerUnit: cartItem.lineDiscountBaseUnitPrice,
     discountPercent: discountPercent,
     mrp: cartItem.item.mrp ?? 0,
+    serialNo: cartLineAdditionalInformationForSerialNo(
+      cartItem.additionalInformationFields,
+    ),
   );
 }
 

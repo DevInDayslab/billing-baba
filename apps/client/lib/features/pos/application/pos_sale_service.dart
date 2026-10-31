@@ -171,6 +171,9 @@ class PosSaleService {
           itemId: cartItem.item.id,
           unit: cartItem.item.unit,
           unitPrice: cartItem.unitPrice,
+          additionalInformation: cartItem.additionalInformation.trim().isEmpty
+              ? null
+              : cartItem.additionalInformation.trim(),
           cgstAmount: double.tryParse(lineDto?.cgstAmount ?? '0'),
           sgstAmount: double.tryParse(lineDto?.sgstAmount ?? '0'),
           igstAmount: double.tryParse(lineDto?.igstAmount ?? '0'),

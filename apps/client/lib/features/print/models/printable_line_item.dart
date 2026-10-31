@@ -14,5 +14,9 @@ class PrintableLineItem {
   String get itemId => line.itemId;
   String get displayName => item?.name ?? line.itemId;
   String? get hsnCode => item?.hsnCode;
-  String? get description => item?.description;
+  String? get description {
+    final serial = line.serialNo?.trim();
+    if (serial != null && serial.isNotEmpty) return serial;
+    return item?.description;
+  }
 }
