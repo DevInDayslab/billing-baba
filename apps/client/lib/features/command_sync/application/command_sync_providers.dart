@@ -13,10 +13,12 @@ import 'package:billing_baba/features/purchases/data/purchase_bill_command_repos
 import 'package:billing_baba/features/purchases/data/purchase_local_data_source.dart';
 import 'package:billing_baba/features/purchases/data/purchase_return_command_repository.dart';
 import 'package:billing_baba/features/purchases/data/purchase_sync_status.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
 import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/data/sales_return_command_repository.dart';
 import 'package:billing_baba/features/sales/data/sales_sync_status.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final localDocumentNumberServiceProvider = Provider<LocalDocumentNumberService>(
@@ -24,6 +26,18 @@ final localDocumentNumberServiceProvider = Provider<LocalDocumentNumberService>(
     return LocalDocumentNumberService(ref.watch(appDatabaseProvider));
   },
 );
+
+Future<SaleInvoiceSettings?> _loadTransactionSettingsForBusiness(
+  Ref ref,
+  String businessId,
+) async {
+  final trimmed = businessId.trim();
+  if (trimmed.isEmpty) {
+    return null;
+  }
+  final repository = await ref.read(saleInvoiceSettingsRepositoryProvider.future);
+  return repository.load(firmId: trimmed);
+}
 
 InventoryDocumentStockApplier _stockApplier(Ref ref) {
   final db = ref.watch(appDatabaseProvider);
@@ -45,6 +59,10 @@ final salesInvoiceCommandRepositoryProvider =
         numbering: ref.watch(localDocumentNumberServiceProvider),
         businessIdReader: () =>
             storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
+        settingsReader: () => _loadTransactionSettingsForBusiness(
+          ref,
+          storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
+        ),
         deviceIdReader: () => storage.read(StorageKeys.syncDeviceId),
         stockApplier: _stockApplier(ref),
       );
@@ -60,6 +78,10 @@ final purchaseBillCommandRepositoryProvider =
         numbering: ref.watch(localDocumentNumberServiceProvider),
         businessIdReader: () =>
             storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
+        settingsReader: () => _loadTransactionSettingsForBusiness(
+          ref,
+          storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
+        ),
         deviceIdReader: () => storage.read(StorageKeys.syncDeviceId),
         stockApplier: _stockApplier(ref),
       );
@@ -75,6 +97,10 @@ final salesReturnCommandRepositoryProvider =
         numbering: ref.watch(localDocumentNumberServiceProvider),
         businessIdReader: () =>
             storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
+        settingsReader: () => _loadTransactionSettingsForBusiness(
+          ref,
+          storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
+        ),
         deviceIdReader: () => storage.read(StorageKeys.syncDeviceId),
         stockApplier: _stockApplier(ref),
       );
@@ -90,6 +116,10 @@ final purchaseReturnCommandRepositoryProvider =
         numbering: ref.watch(localDocumentNumberServiceProvider),
         businessIdReader: () =>
             storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
+        settingsReader: () => _loadTransactionSettingsForBusiness(
+          ref,
+          storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
+        ),
         deviceIdReader: () => storage.read(StorageKeys.syncDeviceId),
         stockApplier: _stockApplier(ref),
       );

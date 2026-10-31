@@ -12,13 +12,15 @@ const windowsBillingBabaUninstallRegistryKey =
 
 /// Relaunch after silent update if the installer did not already start the app.
 String buildWindowsUpdateRelaunchScript() {
+  final uninstallKey = windowsBillingBabaUninstallRegistryKey;
   return r"$ErrorActionPreference = 'Stop'" '\n'
       r"Start-Sleep -Milliseconds 750" '\n'
       r"if (Get-Process -Name billing_baba -ErrorAction SilentlyContinue) { exit 0 }" '\n'
-      r"$uninstallKeyName = '" '$windowsBillingBabaUninstallRegistryKey' r"'" '\n'
       r"$regPaths = @(" '\n'
-      r"  ""HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName""," '\n'
-      r"  ""HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName""" '\n'
+      '  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\'
+      '$uninstallKey",\n'
+      '  "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\'
+      '$uninstallKey"\n'
       r")" '\n'
       r"$launchExe = $null" '\n'
       r"foreach ($regPath in $regPaths) {" '\n'
@@ -55,12 +57,15 @@ typedef WindowsInstallerProcessRunner =
     });
 
 /// PowerShell args for the post-exit elevated installer helper.
+///
+/// Must not use `-WindowStyle Hidden` — elevation from a hidden helper often
+/// fails to show the UAC consent prompt on Windows.
 List<String> windowsUpdateHelperPowerShellArgs(String scriptPath) => [
   '-NoProfile',
   '-ExecutionPolicy',
   'Bypass',
   '-WindowStyle',
-  'Hidden',
+  'Normal',
   '-File',
   scriptPath,
 ];
@@ -70,7 +75,6 @@ List<String> windowsUpdateHelperPowerShellArgs(String scriptPath) => [
 List<String> windowsUpdateHelperCmdStartArgs(List<String> powerShellArgs) => [
   '/c',
   'start',
-  '/min',
   '',
   'powershell.exe',
   ...powerShellArgs,

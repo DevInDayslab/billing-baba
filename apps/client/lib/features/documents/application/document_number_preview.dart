@@ -134,6 +134,82 @@ int? counterFromLocalDocumentNumber(String localToken) {
   return int.tryParse(match.group(1)!);
 }
 
+bool isInternalLocalDocumentNumber(String? value) {
+  final trimmed = value?.trim() ?? '';
+  return trimmed.startsWith('LOCAL-');
+}
+
+String localDocumentNumberFromCounter(int counter) {
+  final safe = counter < 1 ? 1 : counter;
+  return 'LOCAL-${safe.toString().padLeft(6, '0')}';
+}
+
+int? counterFromFormattedDocumentNumber(String formatted, String prefix) {
+  final trimmed = formatted.trim();
+  final trimmedPrefix = prefix.trim();
+  if (trimmedPrefix.isEmpty) {
+    return int.tryParse(trimmed);
+  }
+  if (!trimmed.startsWith(trimmedPrefix)) {
+    return null;
+  }
+  final suffix = trimmed.substring(trimmedPrefix.length);
+  if (suffix.isEmpty) {
+    return null;
+  }
+  return int.tryParse(suffix);
+}
+
+/// Maps stored numbers (including legacy `LOCAL-*` tokens) for UI display.
+String formatStoredDocumentNumberForDisplay({
+  required String? documentNumber,
+  required String documentSeries,
+  SaleInvoiceSettings? settings,
+  String fallback = 'Draft',
+}) {
+  final value = documentNumber?.trim() ?? '';
+  if (value.isEmpty) {
+    return fallback;
+  }
+  if (!isInternalLocalDocumentNumber(value)) {
+    return value;
+  }
+  final counter = counterFromLocalDocumentNumber(value);
+  if (counter == null) {
+    return value;
+  }
+  final prefix = prefixForDocumentSeries(settings, documentSeries);
+  return formatDocumentNumberPreview(prefix: prefix, nextNumber: counter);
+}
+
+/// Resolves the `local_document_number` sent with finalize commands.
+String resolveLocalDocumentNumberForSync({
+  String? explicit,
+  String? storedDocumentNumber,
+  required String documentSeries,
+  SaleInvoiceSettings? settings,
+}) {
+  for (final candidate in [explicit?.trim(), storedDocumentNumber?.trim()]) {
+    if (candidate == null || candidate.isEmpty) {
+      continue;
+    }
+    if (isInternalLocalDocumentNumber(candidate)) {
+      return candidate;
+    }
+  }
+  for (final candidate in [explicit?.trim(), storedDocumentNumber?.trim()]) {
+    if (candidate == null || candidate.isEmpty) {
+      continue;
+    }
+    final prefix = prefixForDocumentSeries(settings, documentSeries);
+    final counter = counterFromFormattedDocumentNumber(candidate, prefix);
+    if (counter != null) {
+      return localDocumentNumberFromCounter(counter);
+    }
+  }
+  return 'LOCAL-000001';
+}
+
 /// Whether a voucher receipt/reference should be allocated from settings + series.
 bool receiptNumberNeedsAutoAllocate(String value) {
   final trimmed = value.trim();

@@ -1,4 +1,4 @@
-import 'package:billing_baba/core/theme/app_theme.dart';
+﻿import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/models/business_model.dart';
@@ -16,12 +16,93 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 typedef _SaleSettingsUpdater = SaleInvoiceSettings Function(SaleInvoiceSettings s);
 
-/// Settings → Transaction (Vyapar-style, three columns).
-class DesktopTransactionSettingsScreen extends ConsumerWidget {
+enum _TransactionSettingsTab {
+  document('Document'),
+  items('Items'),
+  taxTotals('Tax & totals'),
+  billing('Billing & POS'),
+  more('More');
+
+  const _TransactionSettingsTab(this.label);
+
+  final String label;
+}
+
+/// Settings → Transaction (tabbed, same pattern as item settings).
+class DesktopTransactionSettingsScreen extends ConsumerStatefulWidget {
   const DesktopTransactionSettingsScreen({super.key});
 
+  static String firmName(
+    List<BusinessModel> businesses,
+    String selectedId,
+    SaleInvoiceSettings settings,
+  ) {
+    for (final b in businesses) {
+      if (b.id == selectedId) return b.name;
+    }
+    return 'Current firm';
+  }
+
+  static InputDecoration dropdownDecoration() {
+    return InputDecoration(
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderSide: const BorderSide(color: listPanelCardBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderSide: const BorderSide(color: listPanelCardBorder),
+      ),
+      filled: true,
+      fillColor: AppColors.background,
+    );
+  }
+
+  static Future<void> openSettingsDialog(BuildContext context, Widget page) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(AppSpacing.lg),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 640),
+          child: page,
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DesktopTransactionSettingsScreen> createState() =>
+      _DesktopTransactionSettingsScreenState();
+}
+
+class _DesktopTransactionSettingsScreenState
+    extends ConsumerState<DesktopTransactionSettingsScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(
+      length: _TransactionSettingsTab.values.length,
+      vsync: this,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settingsAsync = ref.watch(saleInvoiceSettingsProvider);
 
     return settingsAsync.when(
@@ -46,9 +127,13 @@ class DesktopTransactionSettingsScreen extends ConsumerWidget {
         final businesses = ref.watch(businessListProvider).asData?.value ?? [];
         final currentId = ref.watch(currentBusinessProvider)?.id ?? '';
         final selectedFirmId = settings.selectedFirmId ?? currentId;
-        final firmName = _firmName(businesses, selectedFirmId, settings);
+        final firmName = DesktopTransactionSettingsScreen.firmName(
+          businesses,
+          selectedFirmId,
+          settings,
+        );
 
-        final col1 = Column(
+        final documentTab = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GeneralSettingsSectionCard(
@@ -160,108 +245,108 @@ class DesktopTransactionSettingsScreen extends ConsumerWidget {
           ],
         );
 
-        final col2 = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        final itemsTab = GeneralSettingsSectionCard(
+          title: 'Items Table',
           children: [
-            GeneralSettingsSectionCard(
-              title: 'Items Table',
-              children: [
-                TransactionSettingsCheckboxRow(
-                  label: 'Inclusive/Exclusive Tax on Rate(Price/Unit)',
-                  value: settings.allowInclusiveExclusiveTax,
-                  infoKey: TransactionSettingsInfoKey.inclusiveExclusiveTax,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(allowInclusiveExclusiveTax: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Display Purchase Price of Items',
-                  value: settings.displayPurchasePrice,
-                  infoKey: TransactionSettingsInfoKey.displayPurchasePrice,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(displayPurchasePrice: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Show last 5 Sale Price of Items',
-                  value: settings.showLast5SalePrice,
-                  infoKey: TransactionSettingsInfoKey.showLast5SalePrice,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(showLast5SalePrice: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Show last 5 Purchase Price of Items',
-                  value: settings.showLast5PurchasePrice,
-                  infoKey: TransactionSettingsInfoKey.showLast5PurchasePrice,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(showLast5PurchasePrice: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Free Item Quantity',
-                  value: settings.freeItemQuantity,
-                  infoKey: TransactionSettingsInfoKey.freeItemQuantity,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(freeItemQuantity: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: settings.countColumnLabel,
-                  value: settings.countColumnEnabled,
-                  infoKey: TransactionSettingsInfoKey.count,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(countColumnEnabled: v ?? false),
-                  ),
-                ),
-              ],
+            TransactionSettingsCheckboxRow(
+              label: 'Inclusive/Exclusive Tax on Rate(Price/Unit)',
+              value: settings.allowInclusiveExclusiveTax,
+              infoKey: TransactionSettingsInfoKey.inclusiveExclusiveTax,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(allowInclusiveExclusiveTax: v ?? false),
+              ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            GeneralSettingsSectionCard(
-              title: 'Taxes, Discount & Totals',
-              children: [
-                TransactionSettingsCheckboxRow(
-                  label: 'Transaction wise Tax',
-                  value: settings.transactionWiseTax,
-                  infoKey: TransactionSettingsInfoKey.transactionWiseTax,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(transactionWiseTax: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Transaction wise Discount',
-                  value: settings.transactionWiseDiscount,
-                  infoKey: TransactionSettingsInfoKey.transactionWiseDiscount,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(transactionWiseDiscount: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Round Off Total',
-                  value: settings.roundOffTransactionAmount,
-                  infoKey: TransactionSettingsInfoKey.roundOffTotal,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(roundOffTransactionAmount: v ?? false),
-                  ),
-                ),
-                if (settings.roundOffTransactionAmount)
-                  Padding(
-                    padding: const EdgeInsets.only(left: AppSpacing.xl),
-                    child: _RoundOffControls(
-                      roundOffMode: settings.formExtras.roundOffMode,
-                      roundOffToValue: settings.roundOffToValue,
-                      onModeChanged: (mode) => patch(
-                        (s) => s.copyWith(
-                          formExtras: s.formExtras.copyWith(roundOffMode: mode),
-                        ),
-                      ),
-                      onTargetChanged: (v) =>
-                          patch((s) => s.copyWith(roundOffToValue: v)),
+            TransactionSettingsCheckboxRow(
+              label: 'Display Purchase Price of Items',
+              value: settings.displayPurchasePrice,
+              infoKey: TransactionSettingsInfoKey.displayPurchasePrice,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(displayPurchasePrice: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Show last 5 Sale Price of Items',
+              value: settings.showLast5SalePrice,
+              infoKey: TransactionSettingsInfoKey.showLast5SalePrice,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(showLast5SalePrice: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Show last 5 Purchase Price of Items',
+              value: settings.showLast5PurchasePrice,
+              infoKey: TransactionSettingsInfoKey.showLast5PurchasePrice,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(showLast5PurchasePrice: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Free Item Quantity',
+              value: settings.freeItemQuantity,
+              infoKey: TransactionSettingsInfoKey.freeItemQuantity,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(freeItemQuantity: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: settings.countColumnLabel,
+              value: settings.countColumnEnabled,
+              infoKey: TransactionSettingsInfoKey.count,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(countColumnEnabled: v ?? false),
+              ),
+            ),
+          ],
+        );
+
+        final taxTotalsTab = GeneralSettingsSectionCard(
+          title: 'Taxes, Discount & Totals',
+          children: [
+            TransactionSettingsCheckboxRow(
+              label: 'Transaction wise Tax',
+              value: settings.transactionWiseTax,
+              infoKey: TransactionSettingsInfoKey.transactionWiseTax,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(transactionWiseTax: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Transaction wise Discount',
+              value: settings.transactionWiseDiscount,
+              infoKey: TransactionSettingsInfoKey.transactionWiseDiscount,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(transactionWiseDiscount: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Round Off Total',
+              value: settings.roundOffTransactionAmount,
+              infoKey: TransactionSettingsInfoKey.roundOffTotal,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(roundOffTransactionAmount: v ?? false),
+              ),
+            ),
+            if (settings.roundOffTransactionAmount)
+              Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.xl),
+                child: _RoundOffControls(
+                  roundOffMode: settings.formExtras.roundOffMode,
+                  roundOffToValue: settings.roundOffToValue,
+                  onModeChanged: (mode) => patch(
+                    (s) => s.copyWith(
+                      formExtras: s.formExtras.copyWith(roundOffMode: mode),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
+                  onTargetChanged: (v) =>
+                      patch((s) => s.copyWith(roundOffToValue: v)),
+                ),
+              ),
+          ],
+        );
+
+        final billingTab = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             GeneralSettingsSectionCard(
               title: 'Billing Type',
               children: [
@@ -319,267 +404,277 @@ class DesktopTransactionSettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
-          ],
-        );
-
-        final col3 = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+            const SizedBox(height: AppSpacing.md),
             GeneralSettingsSectionCard(
-              title: 'More Transaction Features',
+              title: 'POS / sale screen window',
               children: [
-                TransactionSettingsCheckboxRow(
-                  label: 'E-way bill no',
-                  value: settings.eWayBillNumberEnabled,
-                  infoKey: TransactionSettingsInfoKey.eWayBillNo,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(eWayBillNumberEnabled: v ?? false),
+                RadioListTile<SaleScreenWindowMode>(
+                  title: Text(SaleScreenWindowMode.workArea.label),
+                  subtitle: const Text(
+                    'Opens maximized above the taskbar so you can switch apps',
                   ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Quick Entry',
-                  value: settings.quickEntry,
-                  infoKey: TransactionSettingsInfoKey.quickEntry,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(quickEntry: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Do not Show Invoice Preview',
-                  value: !settings.enableInvoicePreview,
-                  infoKey: TransactionSettingsInfoKey.doNotShowInvoicePreview,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(enableInvoicePreview: !(v ?? false)),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Repeat Invoices',
-                  value: settings.repeatInvoices,
-                  infoKey: TransactionSettingsInfoKey.repeatInvoices,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(repeatInvoices: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Enable Passcode for transaction edit/delete',
-                  value: settings.passcodeForEditDeleteEnabled,
-                  infoKey: TransactionSettingsInfoKey.passcodeEditDelete,
-                  onChanged: (v) async {
-                    final enabled = v ?? false;
-                    await patch(
-                      (s) => s.copyWith(passcodeForEditDeleteEnabled: enabled),
-                    );
-                    if (enabled && context.mounted) {
-                      await _openSettingsDialog(
-                        context,
-                        const SaleInvoicePasscodeSettingsPage(),
-                      );
-                    }
+                  value: SaleScreenWindowMode.workArea,
+                  groupValue: settings.saleScreenWindowMode,
+                  activeColor: AppColors.primary,
+                  onChanged: (v) {
+                    if (v == null) return;
+                    patch((s) => s.copyWith(saleScreenWindowMode: v));
                   },
                 ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Discount During Payments',
-                  value: settings.discountDuringPayment,
-                  infoKey: TransactionSettingsInfoKey.discountDuringPayments,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(discountDuringPayment: v ?? false),
+                RadioListTile<SaleScreenWindowMode>(
+                  title: Text(SaleScreenWindowMode.fullScreen.label),
+                  subtitle: const Text(
+                    'Covers the whole display, including the taskbar',
                   ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Link Payments to Invoices',
-                  value: settings.linkPaymentsToInvoices,
-                  infoKey: TransactionSettingsInfoKey.linkPaymentsToInvoices,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(linkPaymentsToInvoices: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Due Dates and Payment Terms',
-                  value: settings.dueDatesAndPaymentTerms,
-                  infoKey: TransactionSettingsInfoKey.dueDatesPaymentTerms,
-                  linkLabel: 'Set Payment Terms',
-                  onLinkTap: () => showPaymentTermsEditor(
-                    context: context,
-                    initial: settings.formExtras.paymentTerms,
-                    onSave: (terms) => patch(
-                      (s) => s.copyWith(
-                        formExtras: s.formExtras.copyWith(paymentTerms: terms),
-                      ),
-                    ),
-                  ),
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(dueDatesAndPaymentTerms: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Show Profit while making Sale Invoice',
-                  value: settings.showProfitOnSaleInvoice,
-                  infoKey: TransactionSettingsInfoKey.showProfitOnSaleInvoice,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(showProfitOnSaleInvoice: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: "Show 'Wholesale Price' toggle on Invoice",
-                  value: settings.wholesalePriceToggleOnInvoice,
-                  infoKey: TransactionSettingsInfoKey.wholesalePriceToggle,
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(wholesalePriceToggleOnInvoice: v ?? false),
-                  ),
-                ),
-                TransactionSettingsCheckboxRow(
-                  label: 'Terms and Conditions',
-                  value: settings.termsAndConditionsEnabled,
-                  infoKey: TransactionSettingsInfoKey.termsAndConditions,
-                  linkLabel: 'Set Terms and Conditions',
-                  showLink: settings.termsAndConditionsEnabled,
-                  onLinkTap: () => _openSettingsDialog(
-                    context,
-                    const SaleInvoiceTermsSettingsPage(),
-                  ),
-                  onChanged: (v) => patch(
-                    (s) => s.copyWith(termsAndConditionsEnabled: v ?? false),
-                  ),
-                ),
-                TransactionSettingsLinkButton(
-                  label: 'Additional Fields >',
-                  onTap: () => _openSettingsDialog(
-                    context,
-                    const SaleInvoiceAdditionalFieldsPage(),
-                  ),
-                ),
-                TransactionSettingsLinkButton(
-                  label: 'Transportation Details >',
-                  onTap: () => showTransportationEditor(
-                    context: context,
-                    initial: settings.formExtras.transportFields,
-                    onSave: (fields) => patch(
-                      (s) => s.copyWith(
-                        formExtras: s.formExtras.copyWith(
-                          transportFields: fields,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                TransactionSettingsLinkButton(
-                  label: 'Additional Charges >',
-                  onTap: () => showAdditionalChargesEditor(
-                    context: context,
-                    ref: ref,
-                    enabled: settings.additionalChargesEnabled,
-                    charges: settings.formExtras.additionalCharges,
-                    onSave: (enabled, charges) => patch(
-                      (s) => s.copyWith(
-                        additionalChargesEnabled: enabled,
-                        formExtras: s.formExtras.copyWith(
-                          additionalCharges: charges,
-                        ),
-                      ),
-                    ),
-                  ),
+                  value: SaleScreenWindowMode.fullScreen,
+                  groupValue: settings.saleScreenWindowMode,
+                  activeColor: AppColors.primary,
+                  onChanged: (v) {
+                    if (v == null) return;
+                    patch((s) => s.copyWith(saleScreenWindowMode: v));
+                  },
                 ),
               ],
             ),
           ],
         );
 
+        final moreTab = GeneralSettingsSectionCard(
+          title: 'More Transaction Features',
+          children: [
+            TransactionSettingsCheckboxRow(
+              label: 'E-way bill no',
+              value: settings.eWayBillNumberEnabled,
+              infoKey: TransactionSettingsInfoKey.eWayBillNo,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(eWayBillNumberEnabled: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Quick Entry',
+              value: settings.quickEntry,
+              infoKey: TransactionSettingsInfoKey.quickEntry,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(quickEntry: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Do not Show Invoice Preview',
+              value: !settings.enableInvoicePreview,
+              infoKey: TransactionSettingsInfoKey.doNotShowInvoicePreview,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(enableInvoicePreview: !(v ?? false)),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Repeat Invoices',
+              value: settings.repeatInvoices,
+              infoKey: TransactionSettingsInfoKey.repeatInvoices,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(repeatInvoices: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Enable Passcode for transaction edit/delete',
+              value: settings.passcodeForEditDeleteEnabled,
+              infoKey: TransactionSettingsInfoKey.passcodeEditDelete,
+              onChanged: (v) async {
+                final enabled = v ?? false;
+                await patch(
+                  (s) => s.copyWith(passcodeForEditDeleteEnabled: enabled),
+                );
+                if (enabled && context.mounted) {
+                  await DesktopTransactionSettingsScreen.openSettingsDialog(
+                    context,
+                    const SaleInvoicePasscodeSettingsPage(),
+                  );
+                }
+              },
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Discount During Payments',
+              value: settings.discountDuringPayment,
+              infoKey: TransactionSettingsInfoKey.discountDuringPayments,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(discountDuringPayment: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Link Payments to Invoices',
+              value: settings.linkPaymentsToInvoices,
+              infoKey: TransactionSettingsInfoKey.linkPaymentsToInvoices,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(linkPaymentsToInvoices: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Due Dates and Payment Terms',
+              value: settings.dueDatesAndPaymentTerms,
+              infoKey: TransactionSettingsInfoKey.dueDatesPaymentTerms,
+              linkLabel: 'Set Payment Terms',
+              onLinkTap: () => showPaymentTermsEditor(
+                context: context,
+                initial: settings.formExtras.paymentTerms,
+                onSave: (terms) => patch(
+                  (s) => s.copyWith(
+                    formExtras: s.formExtras.copyWith(paymentTerms: terms),
+                  ),
+                ),
+              ),
+              onChanged: (v) => patch(
+                (s) => s.copyWith(dueDatesAndPaymentTerms: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Show Profit while making Sale Invoice',
+              value: settings.showProfitOnSaleInvoice,
+              infoKey: TransactionSettingsInfoKey.showProfitOnSaleInvoice,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(showProfitOnSaleInvoice: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: "Show 'Wholesale Price' toggle on Invoice",
+              value: settings.wholesalePriceToggleOnInvoice,
+              infoKey: TransactionSettingsInfoKey.wholesalePriceToggle,
+              onChanged: (v) => patch(
+                (s) => s.copyWith(wholesalePriceToggleOnInvoice: v ?? false),
+              ),
+            ),
+            TransactionSettingsCheckboxRow(
+              label: 'Terms and Conditions',
+              value: settings.termsAndConditionsEnabled,
+              infoKey: TransactionSettingsInfoKey.termsAndConditions,
+              linkLabel: 'Set Terms and Conditions',
+              showLink: settings.termsAndConditionsEnabled,
+              onLinkTap: () => DesktopTransactionSettingsScreen.openSettingsDialog(
+                context,
+                const SaleInvoiceTermsSettingsPage(),
+              ),
+              onChanged: (v) => patch(
+                (s) => s.copyWith(termsAndConditionsEnabled: v ?? false),
+              ),
+            ),
+            TransactionSettingsLinkButton(
+              label: 'Additional Fields >',
+              onTap: () => DesktopTransactionSettingsScreen.openSettingsDialog(
+                context,
+                const SaleInvoiceAdditionalFieldsPage(),
+              ),
+            ),
+            TransactionSettingsLinkButton(
+              label: 'Transportation Details >',
+              onTap: () => showTransportationEditor(
+                context: context,
+                initial: settings.formExtras.transportFields,
+                onSave: (fields) => patch(
+                  (s) => s.copyWith(
+                    formExtras: s.formExtras.copyWith(
+                      transportFields: fields,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            TransactionSettingsLinkButton(
+              label: 'Additional Charges >',
+              onTap: () => showAdditionalChargesEditor(
+                context: context,
+                ref: ref,
+                enabled: settings.additionalChargesEnabled,
+                charges: settings.formExtras.additionalCharges,
+                onSave: (enabled, charges) => patch(
+                  (s) => s.copyWith(
+                    additionalChargesEnabled: enabled,
+                    formExtras: s.formExtras.copyWith(
+                      additionalCharges: charges,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+
         return ColoredBox(
           color: AppColors.background,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              const minColumnWidth = 300.0;
-              const columnGap = AppSpacing.md;
-              final viewportW = constraints.maxWidth;
-
-              int columnCountFor(double w) {
-                if (w >= minColumnWidth * 3 + columnGap * 2) return 3;
-                if (w >= minColumnWidth * 2 + columnGap) return 2;
-                return 1;
-              }
-
-              final columns = switch (columnCountFor(viewportW)) {
-                3 => _TransactionSettingsThreeColumnLayout(
-                    columnGap: columnGap,
-                    col1: col1,
-                    col2: col2,
-                    col3: col3,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Material(
+                color: AppColors.surface,
+                child: TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  labelColor: AppColors.primary,
+                  unselectedLabelColor: AppColors.textSecondary,
+                  indicatorColor: AppColors.primary,
+                  indicatorWeight: 3,
+                  dividerColor: listPanelCardBorder,
+                  labelStyle: AppTypography.inter(
+                    fontSize: AppTypography.bodyMediumSize,
+                    fontWeight: FontWeight.w600,
                   ),
-                2 => _TransactionSettingsTwoColumnLayout(
-                    columnGap: columnGap,
-                    col1: col1,
-                    col2: col2,
-                    col3: col3,
+                  unselectedLabelStyle: AppTypography.inter(
+                    fontSize: AppTypography.bodyMediumSize,
+                    fontWeight: FontWeight.w500,
                   ),
-                _ => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      col1,
-                      const SizedBox(height: columnGap),
-                      col2,
-                      const SizedBox(height: columnGap),
-                      col3,
-                    ],
-                  ),
-              };
-
-              return SingleChildScrollView(
-                primary: false,
-                padding: SettingsScrollInsets.scrollPadding(
-                  context,
-                  const EdgeInsets.all(AppSpacing.lg),
+                  tabs: [
+                    for (final tab in _TransactionSettingsTab.values)
+                      Tab(text: tab.label),
+                  ],
                 ),
-                child: columns,
-              );
-            },
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _TransactionSettingsTabPane(
+                      scrollable: true,
+                      child: documentTab,
+                    ),
+                    _TransactionSettingsTabPane(child: itemsTab),
+                    _TransactionSettingsTabPane(child: taxTotalsTab),
+                    _TransactionSettingsTabPane(
+                      scrollable: true,
+                      child: billingTab,
+                    ),
+                    _TransactionSettingsTabPane(
+                      scrollable: true,
+                      child: moreTab,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
+}
 
-  static String _firmName(
-    List<BusinessModel> businesses,
-    String selectedId,
-    SaleInvoiceSettings settings,
-  ) {
-    for (final b in businesses) {
-      if (b.id == selectedId) return b.name;
-    }
-    return 'Current firm';
-  }
+class _TransactionSettingsTabPane extends StatelessWidget {
+  const _TransactionSettingsTabPane({
+    required this.child,
+    this.scrollable = false,
+  });
 
-  static InputDecoration _dropdownDecoration() {
-    return InputDecoration(
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.sm,
+  final Widget child;
+  final bool scrollable;
+
+  @override
+  Widget build(BuildContext context) {
+    final padded = Padding(
+      padding: SettingsScrollInsets.scrollPadding(
+        context,
+        const EdgeInsets.all(AppSpacing.lg),
       ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        borderSide: const BorderSide(color: listPanelCardBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        borderSide: const BorderSide(color: listPanelCardBorder),
-      ),
-      filled: true,
-      fillColor: AppColors.background,
+      child: child,
     );
-  }
-
-  static Future<void> _openSettingsDialog(BuildContext context, Widget page) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.all(AppSpacing.lg),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 640),
-          child: page,
-        ),
-      ),
-    );
+    if (!scrollable) return padded;
+    return SingleChildScrollView(primary: false, child: padded);
   }
 }
 
@@ -608,7 +703,7 @@ class _RoundOffControls extends StatelessWidget {
         DropdownButtonFormField<RoundOffMode>(
           value: roundOffMode,
           isExpanded: true,
-          decoration: DesktopTransactionSettingsScreen._dropdownDecoration(),
+          decoration: DesktopTransactionSettingsScreen.dropdownDecoration(),
           items: [
             for (final mode in RoundOffMode.valuesInOrder)
               DropdownMenuItem(value: mode, child: Text(mode.label)),
@@ -633,7 +728,7 @@ class _RoundOffControls extends StatelessWidget {
                 value: targetValue,
                 isExpanded: true,
                 decoration:
-                    DesktopTransactionSettingsScreen._dropdownDecoration(),
+                    DesktopTransactionSettingsScreen.dropdownDecoration(),
                 items: [
                   for (final n in roundOffTargetValues)
                     DropdownMenuItem(value: n, child: Text('$n')),
@@ -694,7 +789,7 @@ class _TransactionPrefixesCard extends StatelessWidget {
                   value: selectedFirmId.isEmpty ? null : selectedFirmId,
                   isExpanded: true,
                   decoration:
-                      DesktopTransactionSettingsScreen._dropdownDecoration(),
+                      DesktopTransactionSettingsScreen.dropdownDecoration(),
                   items: [
                     for (final b in businesses)
                       DropdownMenuItem(value: b.id, child: Text(b.name)),
@@ -736,67 +831,6 @@ class _TransactionPrefixesCard extends StatelessWidget {
             );
           },
         ),
-      ],
-    );
-  }
-}
-
-class _TransactionSettingsThreeColumnLayout extends StatelessWidget {
-  const _TransactionSettingsThreeColumnLayout({
-    required this.columnGap,
-    required this.col1,
-    required this.col2,
-    required this.col3,
-  });
-
-  final double columnGap;
-  final Widget col1;
-  final Widget col2;
-  final Widget col3;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: col1),
-        SizedBox(width: columnGap),
-        Expanded(child: col2),
-        SizedBox(width: columnGap),
-        Expanded(child: col3),
-      ],
-    );
-  }
-}
-
-class _TransactionSettingsTwoColumnLayout extends StatelessWidget {
-  const _TransactionSettingsTwoColumnLayout({
-    required this.columnGap,
-    required this.col1,
-    required this.col2,
-    required this.col3,
-  });
-
-  final double columnGap;
-  final Widget col1;
-  final Widget col2;
-  final Widget col3;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: col1),
-            SizedBox(width: columnGap),
-            Expanded(child: col2),
-          ],
-        ),
-        SizedBox(height: columnGap),
-        col3,
       ],
     );
   }

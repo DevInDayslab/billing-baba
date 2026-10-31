@@ -53,6 +53,7 @@ import 'package:billing_baba/features/plans_pricing/application/plans_pricing_li
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/mobile_license_info_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_create_route_redirect.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_edit_route_redirect.dart';
 import 'package:billing_baba/features/sale_screen/presentation/sale_screen_entry_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_debit_note_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_expense_page.dart';
@@ -377,6 +378,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editSale}/:invoiceId',
             name: 'editSale',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddSalePage(
               invoiceId: state.pathParameters['invoiceId'],
             ),
@@ -409,6 +412,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editEstimate}/:estimateId',
             name: 'editEstimate',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddEstimatePage(
               estimateId: state.pathParameters['estimateId'],
             ),
@@ -427,6 +432,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editProforma}/:proformaId',
             name: 'editProforma',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddProformaPage(
               proformaId: state.pathParameters['proformaId'],
             ),
@@ -503,6 +510,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editSaleOrder}/:orderId',
             name: 'editSaleOrder',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddSaleOrderPage(
               orderId: state.pathParameters['orderId'],
             ),
@@ -521,6 +530,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editDeliveryChallan}/:challanId',
             name: 'editDeliveryChallan',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddDeliveryChallanPage(
               challanId: state.pathParameters['challanId'],
             ),
@@ -580,6 +591,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editCreditNote}/:creditNoteId',
             name: 'editCreditNote',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddCreditNotePage(
               creditNoteId: state.pathParameters['creditNoteId'],
             ),

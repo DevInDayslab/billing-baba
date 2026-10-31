@@ -30,6 +30,7 @@ enum TransactionSettingsInfoKey {
   wholesalePriceToggle,
   termsAndConditions,
   transactionCreateUi,
+  saleScreenWindowMode,
 }
 
 abstract final class TransactionSettingsInfoCatalog {
@@ -232,6 +233,12 @@ abstract final class TransactionSettingsInfoCatalog {
             'Choose whether new sale documents open on classic full-page forms or the desktop sale screen counter.',
         how:
             'Sale screen mode sends Add Sale, Add Estimate, and similar actions to the unified counter with the document type pre-selected. Edit and mobile flows are unchanged.',
+      ),
+      TransactionSettingsInfoKey.saleScreenWindowMode => _sections(
+        what:
+            'Controls how the desktop POS / sale screen fills the monitor when you open it.',
+        how:
+            'Work area keeps the Windows taskbar visible and the app sidebar so you can switch modules. Full screen hides the sidebar and taskbar for a dedicated counter experience. The window returns to normal when you leave the sale screen.',
       ),
     };
   }

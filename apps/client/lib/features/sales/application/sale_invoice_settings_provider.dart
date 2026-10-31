@@ -36,6 +36,12 @@ final saleTransactionCreateUiProvider = Provider<SaleTransactionCreateUi>((ref) 
   return settings?.transactionCreateUi ?? SaleTransactionCreateUi.classicForm;
 });
 
+/// Desktop POS / sale screen window presentation.
+final saleScreenWindowModeProvider = Provider<SaleScreenWindowMode>((ref) {
+  final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+  return settings?.saleScreenWindowMode ?? SaleScreenWindowMode.workArea;
+});
+
 typedef SaleInvoiceSettingsUpdater =
     SaleInvoiceSettings Function(
       SaleInvoiceSettings settings,

@@ -20,7 +20,6 @@ import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
 import 'package:billing_baba/features/pos/presentation/widgets/pos_stock_limit_dialog.dart';
-import 'package:billing_baba/features/sale_screen/application/sale_screen_create_bootstrap.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_minimized_provider.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_tabs_provider.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
@@ -35,7 +34,6 @@ import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
@@ -54,7 +52,6 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
   String? _categoryId;
   int _highlightIndex = 0;
   bool _isCompleting = false;
-  bool _bootstrapScheduled = false;
 
   bool _onSaleScreenClipboardKey(KeyEvent event) {
     if (!mounted) return false;
@@ -74,44 +71,7 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
       ref.read(saleScreenMinimizedProvider.notifier).clear();
       _restoreUiStateForSession(_cartSessionKey);
       _searchFocus.requestFocus();
-      _scheduleBootstrapFromRoute();
     });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _scheduleBootstrapFromRoute();
-  }
-
-  void _scheduleBootstrapFromRoute() {
-    if (_bootstrapScheduled) return;
-    _bootstrapScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _bootstrapScheduled = false;
-      if (!mounted) return;
-      _applyCreateQueryFromRoute();
-    });
-  }
-
-  void _applyCreateQueryFromRoute() {
-    final params = GoRouterState.of(context).uri.queryParameters;
-    final orderTypeKey = params['orderType'];
-    if (orderTypeKey == null || orderTypeKey.isEmpty) return;
-
-    final orderType = SaleScreenOrderType.fromStorageKey(orderTypeKey);
-    applySaleScreenCreateBootstrap(
-      ref: ref,
-      orderType: orderType,
-      partyId: params['partyId'],
-      partyName: params['partyName'],
-    );
-
-    if (mounted) {
-      context.go(AppRoutes.saleScreen);
-      _restoreUiStateForSession(_cartSessionKey);
-      _searchFocus.requestFocus();
-    }
   }
 
   void _persistUiStateForSession(String sessionKey) {

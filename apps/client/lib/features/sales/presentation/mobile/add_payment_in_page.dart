@@ -64,23 +64,33 @@ class _MobileAddPaymentInPageState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final notifier = ref.read(paymentInFormProvider.notifier);
       notifier.reset();
-      final partyId = widget.initialPartyId?.trim();
-      final partyName = widget.initialPartyName?.trim();
-      if (partyId != null &&
-          partyId.isNotEmpty &&
-          partyName != null &&
-          partyName.isNotEmpty) {
-        notifier.updateParty(partyName, partyId: partyId);
-        unawaited(notifier.refreshBalanceDue());
+      final paymentId = widget.paymentId?.trim();
+      if (paymentId != null && paymentId.isNotEmpty) {
+        await notifier.loadForEditById(paymentId);
+        _savedPaymentId = paymentId;
+      } else {
+        final partyId = widget.initialPartyId?.trim();
+        final partyName = widget.initialPartyName?.trim();
+        if (partyId != null &&
+            partyId.isNotEmpty &&
+            partyName != null &&
+            partyName.isNotEmpty) {
+          notifier.updateParty(partyName, partyId: partyId);
+          unawaited(notifier.refreshBalanceDue());
+        }
       }
+      if (!mounted) return;
       final form = ref.read(paymentInFormProvider);
       _receiptController.text = form.receiptNo;
       _descriptionController.text = form.description;
       if (form.discount > 0) {
         _discountController.text = form.discount.toStringAsFixed(2);
+      }
+      if (form.receivedAmount > 0) {
+        _receivedController.text = form.receivedAmount.toStringAsFixed(2);
       }
     });
   }
