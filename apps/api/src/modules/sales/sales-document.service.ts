@@ -302,7 +302,7 @@ export class SalesDocumentService extends SalesServiceBase {
         sgstAmount: tax.sgstAmount,
         igstAmount: tax.igstAmount,
         lineTotal: tax.lineTotal,
-        sortOrder: input.sort_order,
+        sortOrder: input.sort_order ?? 0,
         serialNo: input.serial_no ?? null,
         batchNo: input.batch_no ?? null,
         modelNo: input.model_no ?? null,
