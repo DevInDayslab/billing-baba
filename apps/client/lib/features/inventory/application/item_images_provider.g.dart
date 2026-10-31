@@ -50,7 +50,7 @@ final class ItemImagesProvider
   }
 }
 
-String _$itemImagesHash() => r'b255ab0e5243e63bdb103fec78c2fff29f063637';
+String _$itemImagesHash() => r'4410e258fe270b754f968dea31c22f758eb942a4';
 
 final class ItemImagesFamily extends $Family
     with

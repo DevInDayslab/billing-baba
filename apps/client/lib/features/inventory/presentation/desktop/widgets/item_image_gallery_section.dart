@@ -9,16 +9,19 @@ import 'package:billing_baba/features/inventory/models/item_image_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_image_preview_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_images_empty_drop_zone.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/pending_item_image.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/reorderable_item_gallery_strip.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/item_gallery_media_utils.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/pick_item_gallery_media.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/shared/media/image_display_context.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/item_image_pick_crop.dart';
-import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/media/prepare_media_upload_bytes.dart';
 import 'package:billing_baba/shared/widgets/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const _maxGalleryImages = 20;
 const _thumbSize = 52.0;
@@ -163,25 +166,34 @@ class _ItemImageGallerySectionState
       return false;
     }
 
-    final picked = await pickMediaImageBytes(context: context);
+    final picked = await pickItemGalleryMediaBytes(context: context);
     if (picked == null) return false;
 
-    final cropOutcome = await cropItemImageBytes(
-      context,
-      imageBytes: picked.bytes,
-    );
-    final cropped = switch (cropOutcome) {
-      ItemImageBytesCropUpdated(:final bytes) => bytes,
-      _ => null,
-    };
-    if (cropped == null) return false;
+    final isVideo = isItemGalleryVideoMime(picked.mimeType);
+    Uint8List uploadBytes = picked.bytes;
+    String uploadMime = picked.mimeType;
+
+    if (!isVideo) {
+      final cropOutcome = await cropItemImageBytes(
+        context,
+        imageBytes: picked.bytes,
+      );
+      final cropped = switch (cropOutcome) {
+        ItemImageBytesCropUpdated(:final bytes) => bytes,
+        _ => null,
+      };
+      if (cropped == null) return false;
+      uploadBytes = cropped;
+      uploadMime = 'image/jpeg';
+    }
 
     final generation = ++_uploadGeneration;
     final localId = 'local-$generation';
     final shouldBePrimary = isPrimary || remote.isEmpty;
     final pending = PendingItemImage(
       localId: localId,
-      bytes: cropped,
+      bytes: uploadBytes,
+      mimeType: uploadMime,
       replacesImageId: replacesImageId,
       isPrimary: shouldBePrimary,
     );
@@ -196,8 +208,8 @@ class _ItemImageGallerySectionState
       _completeUpload(
         localId: localId,
         generation: generation,
-        pickedBytes: cropped,
-        pickedMime: 'image/jpeg',
+        pickedBytes: uploadBytes,
+        pickedMime: uploadMime,
         replacesImageId: replacesImageId,
         isPrimary: shouldBePrimary,
         remote: remote,
@@ -216,10 +228,15 @@ class _ItemImageGallerySectionState
     String? replacesImageId,
   }) async {
     try {
-      final prepared = await prepareMediaUploadBytes(
-        bytes: pickedBytes,
-        mimeType: pickedMime,
-      );
+      final ({Uint8List bytes, String mimeType}) prepared;
+      if (isItemGalleryVideoMime(pickedMime)) {
+        prepared = (bytes: pickedBytes, mimeType: pickedMime);
+      } else {
+        prepared = await prepareMediaUploadBytes(
+          bytes: pickedBytes,
+          mimeType: pickedMime,
+        );
+      }
 
       if (!mounted || generation != _uploadGeneration) return;
 
@@ -360,6 +377,51 @@ class _ItemImageGallerySectionState
     }
   }
 
+  Future<void> _reorderRemote(int oldIndex, int newIndex) async {
+    if (oldIndex == newIndex) return;
+
+    final images = ref.read(itemImagesProvider(widget.itemId)).value ?? [];
+    final remote = List<ItemImageModel>.from(images)
+      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    final replacingIds = _pending
+        .map((p) => p.replacesImageId)
+        .whereType<String>()
+        .toSet();
+    final visibleRemote = remote
+        .where(
+          (img) =>
+              !replacingIds.contains(img.id) && !isSeedItemImageId(img.id),
+        )
+        .toList();
+
+    if (oldIndex < 0 ||
+        newIndex < 0 ||
+        oldIndex >= visibleRemote.length ||
+        newIndex >= visibleRemote.length) {
+      return;
+    }
+
+    ReorderableItemGalleryStrip.reorderList(visibleRemote, oldIndex, newIndex);
+    final orderedIds = visibleRemote.map((image) => image.id).toList();
+    final previous = ref.read(itemImagesProvider(widget.itemId)).value ?? [];
+
+    _imagesNotifier.reorderLocal(orderedIds);
+    _syncPrimaryImageToInventoryList(
+      primaryImageUrl: visibleRemote.first.urlForGrid(),
+    );
+
+    try {
+      final service = await ref.read(inventoryServiceProvider.future);
+      await service.reorderItemImages(widget.itemId, orderedIds);
+    } on Exception catch (error) {
+      _imagesNotifier.applyOptimistic(previous);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not reorder images: $error')),
+      );
+    }
+  }
+
   Future<void> _openPreview(
     List<ItemImageModel> images,
     int index,
@@ -446,26 +508,34 @@ class _ItemImageGallerySectionState
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (var i = 0; i < visibleRemote.length; i++)
+        ReorderableItemGalleryStrip(
+          itemCount: visibleRemote.length,
+          onReorder: _reorderRemote,
+          itemBuilder: (context, index, {required showPrimaryBadge}) =>
               _RemoteThumb(
-                image: visibleRemote[i],
-                onTap: () => _openPreview(visibleRemote, i),
-                onRemove: () => _deleteImage(visibleRemote[i]),
+                key: ValueKey(visibleRemote[index].id),
+                image: visibleRemote[index],
+                isPrimary: showPrimaryBadge,
+                onTap: () => _openPreview(visibleRemote, index),
+                onRemove: () => _deleteImage(visibleRemote[index]),
               ),
-            for (final pending in _pending)
-              _PendingThumb(
-                bytes: pending.bytes,
-                isPrimary: pending.isPrimary,
-                onRemove: () => _discardPending(pending),
-              ),
-            if (remote.length + _pending.length < _maxGalleryImages)
-              _AddChip(onTap: _upload),
-          ],
+          trailing: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final pending in _pending)
+                _PendingThumb(
+                  key: ValueKey(pending.localId),
+                  bytes: pending.bytes,
+                  mimeType: pending.mimeType,
+                  isPrimary: pending.isPrimary,
+                  onRemove: () => _discardPending(pending),
+                ),
+              if (remote.length + _pending.length < _maxGalleryImages)
+                _AddChip(onTap: _upload),
+            ],
+          ),
         ),
       ],
     );
@@ -475,11 +545,14 @@ class _ItemImageGallerySectionState
 class _RemoteThumb extends StatefulWidget {
   const _RemoteThumb({
     required this.image,
+    required this.isPrimary,
     required this.onTap,
     required this.onRemove,
+    super.key,
   });
 
   final ItemImageModel image;
+  final bool isPrimary;
   final VoidCallback onTap;
   final Future<void> Function() onRemove;
 
@@ -492,42 +565,72 @@ class _RemoteThumbState extends State<_RemoteThumb> {
 
   @override
   Widget build(BuildContext context) {
+    final isVideo = itemGalleryModelIsVideo(
+      mimeType: widget.image.mimeType,
+      imageUrl: widget.image.imageUrl,
+    );
+
     return _GalleryThumbFrame(
       hovered: _hovered,
-      isPrimary: widget.image.isPrimary,
+      isPrimary: widget.isPrimary,
+      isVideo: isVideo,
       onHoverChanged: (hovered) => setState(() => _hovered = hovered),
       onTap: widget.onTap,
       onRemove: widget.onRemove,
-      child: ClipRRect(
-        borderRadius: AppRadius.smBorder,
-        child: AppNetworkImage(
-          imageUrl: widget.image.urlForGrid(),
-          sourceMediaAssetId: widget.image.mediaAssetId,
-          displayContext: ImageDisplayContext.galleryThumb,
-          fit: BoxFit.contain,
-          memCacheWidth: (_thumbSize * 2).round(),
-          placeholder: ColoredBox(
-            color: Colors.grey.shade100,
-            child: const SizedBox.shrink(),
-          ),
-          errorWidget: ColoredBox(
-            color: Colors.grey.shade100,
-            child: const Icon(Icons.broken_image_outlined, size: 18),
-          ),
-        ),
-      ),
+      child: isVideo
+          ? _VideoThumbPlaceholder(
+              onOpen: () => unawaited(_openVideoUrl(widget.image.urlForDetail())),
+            )
+          : ClipRRect(
+              borderRadius: AppRadius.smBorder,
+              child: AppNetworkImage(
+                key: ValueKey(widget.image.id),
+                imageUrl: widget.image.urlForGrid(),
+                sourceMediaAssetId: widget.image.mediaAssetId,
+                displayContext: ImageDisplayContext.galleryThumb,
+                width: _thumbSize,
+                height: _thumbSize,
+                memCacheWidth: (_thumbSize * 2).round(),
+                loadWhenVisible: false,
+                fadeInDuration: Duration.zero,
+                placeholder: ColoredBox(
+                  color: Colors.grey.shade100,
+                  child: SizedBox(
+                    width: _thumbSize,
+                    height: _thumbSize,
+                  ),
+                ),
+                errorWidget: ColoredBox(
+                  color: Colors.grey.shade100,
+                  child: SizedBox(
+                    width: _thumbSize,
+                    height: _thumbSize,
+                    child: const Icon(Icons.broken_image_outlined, size: 18),
+                  ),
+                ),
+              ),
+            ),
     );
+  }
+
+  Future<void> _openVideoUrl(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 }
 
 class _PendingThumb extends StatefulWidget {
   const _PendingThumb({
     required this.bytes,
+    required this.mimeType,
     required this.isPrimary,
     required this.onRemove,
+    super.key,
   });
 
   final Uint8List bytes;
+  final String mimeType;
   final bool isPrimary;
   final Future<void> Function() onRemove;
 
@@ -540,19 +643,26 @@ class _PendingThumbState extends State<_PendingThumb> {
 
   @override
   Widget build(BuildContext context) {
+    final isVideo = isItemGalleryVideoMime(widget.mimeType);
+
     return _GalleryThumbFrame(
       hovered: _hovered,
       isPrimary: widget.isPrimary,
+      isVideo: isVideo,
       onHoverChanged: (hovered) => setState(() => _hovered = hovered),
       onRemove: widget.onRemove,
-      child: Image.memory(
-        widget.bytes,
-        fit: BoxFit.contain,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.low,
-        cacheWidth: (_thumbSize * MediaQuery.devicePixelRatioOf(context))
-            .round(),
-      ),
+      child: isVideo
+          ? const _VideoThumbPlaceholder()
+          : Image.memory(
+              widget.bytes,
+              width: _thumbSize,
+              height: _thumbSize,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.low,
+              cacheWidth:
+                  (_thumbSize * MediaQuery.devicePixelRatioOf(context)).round(),
+            ),
     );
   }
 }
@@ -561,6 +671,7 @@ class _GalleryThumbFrame extends StatelessWidget {
   const _GalleryThumbFrame({
     required this.hovered,
     required this.isPrimary,
+    required this.isVideo,
     required this.onHoverChanged,
     required this.onRemove,
     required this.child,
@@ -569,6 +680,7 @@ class _GalleryThumbFrame extends StatelessWidget {
 
   final bool hovered;
   final bool isPrimary;
+  final bool isVideo;
   final ValueChanged<bool> onHoverChanged;
   final Future<void> Function() onRemove;
   final VoidCallback? onTap;
@@ -622,6 +734,23 @@ class _GalleryThumbFrame extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (isVideo)
+                  Positioned(
+                    bottom: 2,
+                    right: 2,
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: const Icon(
+                        LucideIcons.video,
+                        size: 12,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
                 Positioned(
                   top: 0,
                   right: 0,
@@ -659,6 +788,27 @@ class _GalleryThumbFrame extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VideoThumbPlaceholder extends StatelessWidget {
+  const _VideoThumbPlaceholder({this.onOpen});
+
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Colors.grey.shade200,
+      child: Center(
+        child: IconButton(
+          onPressed: onOpen,
+          icon: const Icon(LucideIcons.circlePlay, size: 28),
+          color: AppColors.primary,
+          tooltip: 'Open video',
         ),
       ),
     );

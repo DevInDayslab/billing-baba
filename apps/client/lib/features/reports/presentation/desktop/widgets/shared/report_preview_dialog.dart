@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/export/presentation/desktop/widgets/export_actions.dart';
 import 'package:billing_baba/features/print/application/print_output_service.dart';
@@ -395,8 +396,7 @@ class _ReportPreviewTable extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        return Scrollbar(
-          thumbVisibility: true,
+        return AppScrollbar(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: ConstrainedBox(

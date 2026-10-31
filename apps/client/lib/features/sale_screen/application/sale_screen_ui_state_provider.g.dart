@@ -50,7 +50,7 @@ final class SaleScreenUiStateProvider
   }
 }
 
-String _$saleScreenUiStateHash() => r'3766ab4116f8734a91df4c23f3c84a863de535f5';
+String _$saleScreenUiStateHash() => r'758c9cc42fd60bd0410acd61be634f7f6f636ae8';
 
 /// Per POS-tab product pane state (search, category filter) across minimize/restore.
 

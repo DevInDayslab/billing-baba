@@ -106,7 +106,7 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
           storedLabel: v.serialFieldLabel,
           defaultHint: ItemVyaparDefaultLabels.serial,
           onEnabled: (e) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(serialTrackingEnabled: e)),
+            (s) => s.copyWithVyapar((vy) => vy.withSerialTrackingExclusive(e)),
           ),
           onLabel: (t) => onPatch(
             (s) => s.copyWithVyapar(
@@ -146,7 +146,12 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
           defaultHint: ItemVyaparDefaultLabels.batchNo,
           onToggle: (e) => onPatch(
             (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchNoEnabled: e).withSyncedBatchTrackingEnabled(),
+              (vy) => vy
+                  .copyWith(
+                    batchNoEnabled: e,
+                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
+                  )
+                  .withSyncedBatchTrackingEnabled(),
             ),
           ),
           onLabel: (t) => onPatch(
@@ -169,7 +174,12 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
           formatId: v.batchExpDateFormatId,
           onToggle: (e) => onPatch(
             (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchExpDateEnabled: e).withSyncedBatchTrackingEnabled(),
+              (vy) => vy
+                  .copyWith(
+                    batchExpDateEnabled: e,
+                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
+                  )
+                  .withSyncedBatchTrackingEnabled(),
             ),
           ),
           onLabel: (t) => onPatch(
@@ -195,7 +205,12 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
           formatId: v.batchMfgDateFormatId,
           onToggle: (e) => onPatch(
             (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchMfgDateEnabled: e).withSyncedBatchTrackingEnabled(),
+              (vy) => vy
+                  .copyWith(
+                    batchMfgDateEnabled: e,
+                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
+                  )
+                  .withSyncedBatchTrackingEnabled(),
             ),
           ),
           onLabel: (t) => onPatch(
@@ -220,7 +235,12 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
           defaultHint: ItemVyaparDefaultLabels.modelNo,
           onToggle: (e) => onPatch(
             (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchModelNoEnabled: e).withSyncedBatchTrackingEnabled(),
+              (vy) => vy
+                  .copyWith(
+                    batchModelNoEnabled: e,
+                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
+                  )
+                  .withSyncedBatchTrackingEnabled(),
             ),
           ),
           onLabel: (t) => onPatch(
@@ -242,7 +262,12 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
           defaultHint: ItemVyaparDefaultLabels.size,
           onToggle: (e) => onPatch(
             (s) => s.copyWithVyapar(
-              (vy) => vy.copyWith(batchSizeEnabled: e).withSyncedBatchTrackingEnabled(),
+              (vy) => vy
+                  .copyWith(
+                    batchSizeEnabled: e,
+                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
+                  )
+                  .withSyncedBatchTrackingEnabled(),
             ),
           ),
           onLabel: (t) => onPatch(

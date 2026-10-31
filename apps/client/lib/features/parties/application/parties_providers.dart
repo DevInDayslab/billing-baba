@@ -1,9 +1,7 @@
 import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
-import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
-import 'package:billing_baba/features/purchases/application/purchase_service.dart';
-import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/parties/utils/party_outstanding_sync.dart';
 import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -45,13 +43,7 @@ final partyOutstandingIndexProvider = FutureProvider<Map<String, double>>((
   ref,
 ) async {
   ref.watch(allPartiesListProvider);
-  final salesService = await ref.watch(salesServiceProvider.future);
-  final purchaseService = await ref.watch(purchaseServiceProvider.future);
-  await salesService.syncReceivedPaymentsForPartyLedger();
-  await purchaseService.syncPaidPaymentsForPartyLedger();
-  final service = await ref.watch(partyLedgerServiceProvider.future);
-  final businessId = await ref.watch(partyLedgerBusinessIdProvider.future);
-  return service.fetchOutstandingIndex(businessId: businessId);
+  return fetchSyncedPartyOutstandingIndex(ref);
 });
 
 /// Unfiltered parties for group membership and group-name discovery.

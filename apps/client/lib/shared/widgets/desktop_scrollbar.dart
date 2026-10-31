@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:flutter/material.dart';
 
 /// Wider, always-visible scrollbar for desktop list and grid scrolling.
@@ -18,15 +19,9 @@ class DesktopScrollbar extends StatelessWidget {
     return ScrollbarTheme(
       data: ScrollbarTheme.of(context).copyWith(
         thickness: WidgetStateProperty.all(thickness),
-        radius: const Radius.circular(6),
-        thumbVisibility: WidgetStateProperty.all(true),
-        trackVisibility: WidgetStateProperty.all(false),
-        interactive: true,
       ),
-      child: Scrollbar(
+      child: AppScrollbar(
         controller: controller,
-        thumbVisibility: true,
-        interactive: true,
         child: child,
       ),
     );

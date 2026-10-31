@@ -97,6 +97,8 @@ export const salesLineIdParamSchema = z.object({
   lineId: z.uuid('Invalid line ID'),
 });
 
+const optionalLineText = z.string().trim().max(500).optional().nullable();
+
 export const createSalesLineBodySchema = z.object({
   item_id: z.uuid(),
   quantity: moneyString.refine(
@@ -110,6 +112,12 @@ export const createSalesLineBodySchema = z.object({
   tax_type: z.enum(taxTypeValues).optional().default('none'),
   tax_rate: moneyString.optional().default('0'),
   sort_order: z.number().int().min(0).optional(),
+  serial_no: optionalLineText,
+  batch_no: optionalLineText,
+  model_no: optionalLineText,
+  exp_date: optionalLineText,
+  mfg_date: optionalLineText,
+  size: optionalLineText,
 });
 
 export type CreateSalesLineBody = z.infer<typeof createSalesLineBodySchema>;
@@ -127,6 +135,12 @@ export const updateSalesLineBodySchema = z
     tax_type: z.enum(taxTypeValues).optional(),
     tax_rate: moneyString.optional(),
     sort_order: z.number().int().min(0).optional(),
+    serial_no: optionalLineText,
+    batch_no: optionalLineText,
+    model_no: optionalLineText,
+    exp_date: optionalLineText,
+    mfg_date: optionalLineText,
+    size: optionalLineText,
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one field is required',

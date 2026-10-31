@@ -1,6 +1,7 @@
 import 'package:billing_baba/features/sales/application/sale_transaction_totals_settings.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
 import 'package:billing_baba/shared/documents/transaction_round_off.dart';
 
 class SaleInvoiceTotals {
@@ -36,13 +37,22 @@ SaleInvoiceTotals computeSaleInvoiceTotals({
           taxOption: form.taxOption,
           subtotal: discountedSubtotal,
           items: form.items,
+          lineTaxOptions: settings.lineTaxOptions,
         )
-      : form.items.fold<double>(0, (sum, item) => sum + item.lineTax);
+      : form.items.fold<double>(
+          0,
+          (sum, item) =>
+              sum + saleLineTax(item, options: settings.lineTaxOptions),
+        );
 
   final rawGrandTotal = settings.transactionWiseTax &&
           isBillLevelTaxActive(form.taxOption)
       ? discountedSubtotal + totalTax
-      : form.items.fold<double>(0, (sum, item) => sum + item.amount) -
+      : form.items.fold<double>(
+            0,
+            (sum, item) =>
+                sum + saleLineAmount(item, options: settings.lineTaxOptions),
+          ) -
           transactionDiscountAmount;
 
   final roundEnabled = settings.roundOffTransactionAmount && form.roundOff;

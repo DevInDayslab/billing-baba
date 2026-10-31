@@ -20,6 +20,7 @@ import 'package:billing_baba/features/inventory/data/inventory_movement_projecto
 import 'package:billing_baba/features/inventory/data/inventory_repository.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
@@ -133,6 +134,7 @@ void main() {
         deviceIdReader: () => '22222222-2222-2222-2222-222222222222',
         stockLocal: InventoryStockLocalDataSource(db),
         godowns: GodownLocalSource(db),
+        itemLocations: ItemLocationLocalSource(db),
       ),
     );
 
@@ -384,6 +386,7 @@ void main() {
         businessIdReader: () => 'biz-1',
         stockLocal: InventoryStockLocalDataSource(db1),
         godowns: GodownLocalSource(db1),
+        itemLocations: ItemLocationLocalSource(db1),
       ),
     );
 

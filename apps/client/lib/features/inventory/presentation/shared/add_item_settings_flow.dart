@@ -3,11 +3,9 @@ import 'dart:async';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
-import 'package:billing_baba/features/inventory/models/item_settings_info_catalog.dart';
 import 'package:billing_baba/features/inventory/models/item_vyapar_settings.dart';
 import 'package:billing_baba/features/inventory/utils/item_vyapar_label_codec.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_additional_fields_section.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_desktop_dialogs.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_field_label_decoration.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_rows.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_vyapar_form_widgets.dart';
@@ -305,8 +303,6 @@ class _DesktopMainBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final descriptionLabel = settings.resolvedDescriptionFieldLabel;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -362,41 +358,6 @@ class _DesktopMainBody extends StatelessWidget {
           onChanged: (value) =>
               onPatch((s) => s.copyWith(itemCategory: value ?? false)),
         ),
-        const ItemSettingsDivider(),
-        ItemSettingsVyaparCheckboxRow(
-          label: descriptionLabel,
-          value: settings.descriptionEnabled,
-          infoKey: ItemSettingsInfoKey.description,
-          trailing: settings.descriptionEnabled
-              ? ItemSettingsVyaparLink(
-                  label: 'Change Text',
-                  onTap: () async {
-                    final label = await showEditItemFieldLabelDialog(
-                      context: context,
-                      title: 'Edit Text',
-                      initialValue: settings.vyapar.descriptionFieldLabel,
-                    );
-                    if (label == null || label.isEmpty) return;
-                    await onPatch(
-                      (s) => s.copyWithVyapar(
-                        (vy) => vy.copyWith(descriptionFieldLabel: label),
-                      ),
-                    );
-                  },
-                )
-              : null,
-          onChanged: (value) => onPatch(
-            (s) => s.copyWith(descriptionEnabled: value ?? false),
-          ),
-        ),
-        if (settings.descriptionEnabled) ...[
-          const SizedBox(height: AppSpacing.sm),
-          _DefaultDescriptionField(
-            layout: AddItemSettingsLayout.desktop,
-            initialText: settings.descriptionText,
-            onChanged: (text) => onPatch((s) => s.copyWith(descriptionText: text)),
-          ),
-        ],
         const SizedBox(height: AppSpacing.lg),
       ],
     );
@@ -471,85 +432,9 @@ class _MobileMainBody extends StatelessWidget {
           onChanged: (value) =>
               onPatch((s) => s.copyWith(itemCategory: value ?? false)),
         ),
-        const ItemSettingsMobileDivider(),
-        ItemSettingsMobileCheckboxTile(
-          label: settings.resolvedDescriptionFieldLabel,
-          infoTooltip: 'Show description field when creating items.',
-          value: settings.descriptionEnabled,
-          onChanged: (value) => onPatch(
-            (s) => s.copyWith(descriptionEnabled: value ?? false),
-          ),
-          child: ItemSettingsMobileDescriptionFooter(
-            descriptionText: settings.descriptionText,
-            onEdit: () => _editDescriptionMobile(context, settings, onPatch),
-          ),
-        ),
         const SizedBox(height: AppSpacing.md),
       ],
     );
-  }
-
-  Future<void> _editDescriptionMobile(
-    BuildContext context,
-    ItemSettings settings,
-    Future<void> Function(ItemSettingsUpdater) onPatch,
-  ) async {
-    final controller = TextEditingController(text: settings.descriptionText);
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (editContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: AppSpacing.lg,
-            right: AppSpacing.lg,
-            top: AppSpacing.lg,
-            bottom: MediaQuery.viewInsetsOf(editContext).bottom + AppSpacing.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Default Description',
-                style: Theme.of(editContext).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: controller,
-                maxLines: 4,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: 'Description',
-                  filled: true,
-                  fillColor: AppColors.background,
-                  border: OutlineInputBorder(
-                    borderRadius: AppRadius.mdBorder,
-                    borderSide: const BorderSide(color: Color(0xFFE8EAED)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: () =>
-                    Navigator.of(editContext).pop(controller.text.trim()),
-                child: const Text('Save'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    controller.dispose();
-    if (result == null) return;
-    await onPatch((s) => s.copyWith(descriptionText: result));
   }
 }
 
@@ -592,64 +477,6 @@ class _BarcodeScannerOptions extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _DefaultDescriptionField extends StatefulWidget {
-  const _DefaultDescriptionField({
-    required this.layout,
-    required this.initialText,
-    required this.onChanged,
-  });
-
-  final AddItemSettingsLayout layout;
-  final String initialText;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_DefaultDescriptionField> createState() =>
-      _DefaultDescriptionFieldState();
-}
-
-class _DefaultDescriptionFieldState extends State<_DefaultDescriptionField> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialText);
-  }
-
-  @override
-  void didUpdateWidget(covariant _DefaultDescriptionField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialText != widget.initialText &&
-        _controller.text != widget.initialText) {
-      _controller.text = widget.initialText;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      maxLines: 3,
-      style: AppTypography.inter(fontSize: AppTypography.bodySmallSize),
-      decoration: InputDecoration(
-        hintText: 'Default item description',
-        isDense: true,
-        filled: true,
-        fillColor: AppColors.background,
-        border: OutlineInputBorder(borderRadius: AppRadius.smBorder),
-      ),
-      onChanged: widget.onChanged,
     );
   }
 }

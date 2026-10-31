@@ -4,10 +4,16 @@ import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/application/pos_return_service.dart';
 import 'package:billing_baba/features/pos/application/pos_sale_mapper.dart';
 import 'package:billing_baba/features/pos/application/pos_sale_service.dart';
 import 'package:billing_baba/features/pos/application/pos_session_service.dart';
+import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
+import 'package:billing_baba/features/pos/models/return_item.dart';
+import 'package:billing_baba/features/pos/pos_constants.dart';
+import 'package:billing_baba/features/sale_screen/application/return_source_invoices_provider.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_return_party_resolver.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sales/application/estimate_quotation_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
@@ -15,6 +21,7 @@ import 'package:billing_baba/features/sales/application/sale_invoices_provider.d
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_documents_list_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_service.dart';
+import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -90,6 +97,19 @@ class SaleScreenCheckoutService {
     final itemNameToId = {
       for (final item in cart.items) item.item.name: item.item.id,
     };
+
+    if (orderType == SaleScreenOrderType.saleReturn) {
+      return _completeSaleReturn(
+        cart: cart,
+        businessId: businessId,
+        partyId: resolveReturnCheckoutPartyId(
+          businessId: businessId,
+          cart: cart,
+          sourceDocumentPartyId: null,
+        ),
+        customerName: customerName ?? cart.customerName,
+      );
+    }
 
     if (orderType == SaleScreenOrderType.pos) {
       final useSystemDocumentDateTime =
@@ -167,6 +187,108 @@ class SaleScreenCheckoutService {
     );
   }
 
+  Future<SaleScreenCheckoutResult> _completeSaleReturn({
+    required PosCartState cart,
+    required String businessId,
+    required String? partyId,
+    required String? customerName,
+  }) async {
+    final sourceId = cart.returnSourceDocumentId;
+    if (sourceId == null || sourceId.isEmpty) {
+      throw const SaleScreenCheckoutException(
+        'Select an invoice to return against',
+      );
+    }
+
+    final local = SalesLocalDataSource(ref.read(appDatabaseProvider));
+    var sourceDoc = await local.getDocument(sourceId);
+    sourceDoc ??= await ref.read(
+      returnSourceDocumentProvider(documentId: sourceId).future,
+    );
+    if (sourceDoc == null) {
+      throw const SaleScreenCheckoutException('Original invoice not found');
+    }
+
+    final returnItems = _returnItemsFromCart(cart);
+    if (returnItems.isEmpty) {
+      throw const SaleScreenCheckoutException(
+        'Select at least one item to return',
+      );
+    }
+
+    final resolvedPartyId = resolveReturnCheckoutPartyId(
+      businessId: businessId,
+      cart: cart,
+      sourceDocumentPartyId: sourceDoc.partyId,
+    );
+    final displayCustomer = customerName ?? cart.customerName;
+    final resolvedCustomerName = isWalkInCartCustomerName(displayCustomer)
+        ? PosConstants.walkInCustomerLabel
+        : displayCustomer;
+
+    final godownId =
+        await local.getDocumentGodownId(sourceId) ??
+        await GodownLocalSource(
+          ref.read(appDatabaseProvider),
+        ).getDefaultGodownId(businessId);
+
+    final returnService = await ref.read(posReturnServiceProvider.future);
+    final returnSale = await returnService.processReturnFromDocument(
+      originalDocumentId: sourceDoc.id,
+      originalDocNumber: sourceDoc.documentNumber ?? sourceDoc.id,
+      partyId: resolvedPartyId,
+      customerName: resolvedCustomerName,
+      returnItems: returnItems,
+      payments: cart.payments.isNotEmpty
+          ? cart.payments
+          : [
+              PaymentEntry(
+                mode: PaymentMode.cash,
+                amount: cart.totalPayable,
+              ),
+            ],
+      taxOption: cart.normalizedTaxOption,
+      godownId: godownId,
+    );
+
+    await refreshAfterSaleReturn(
+      ref,
+      context: (
+        partyId: resolvedPartyId,
+        itemIds: cart.items.map((item) => item.item.id).toList(),
+      ),
+    );
+    ref.invalidate(salesDocumentsListProvider(salesReturnListScope()));
+    ref.invalidate(
+      returnSourceInvoicesProvider(
+        partyId: resolvedPartyId,
+        browseDate: null,
+        invoiceSearch: '',
+      ),
+    );
+
+    return SaleScreenCheckoutResult(
+      orderType: SaleScreenOrderType.saleReturn,
+      docNumber: returnSale.docNumber,
+      documentId: returnSale.id,
+      posSale: returnSale,
+    );
+  }
+
+  List<ReturnItem> _returnItemsFromCart(PosCartState cart) {
+    return [
+      for (final item in cart.items)
+        ReturnItem(
+          itemId: item.item.id,
+          name: item.item.name,
+          quantity: item.quantity,
+          unit: item.item.unit,
+          unitPrice: item.unitPrice.toStringAsFixed(4),
+          lineTotal: item.lineTotal,
+        ),
+    ];
+  }
+
   void _validateParty(
     SaleScreenOrderType orderType,
     String? partyId,
@@ -210,9 +332,19 @@ class SaleScreenCheckoutService {
       case SaleScreenOrderType.taxInvoice:
       case SaleScreenOrderType.billOfSupply:
         ref.invalidate(saleInvoicesProvider);
+      case SaleScreenOrderType.saleReturn:
+        ref.invalidate(salesDocumentsListProvider(salesReturnListScope()));
       case SaleScreenOrderType.pos:
       case SaleScreenOrderType.deliveryChallan:
         break;
+    }
+
+    if (orderType == SaleScreenOrderType.saleReturn) {
+      await refreshAfterSaleReturn(
+        ref,
+        context: (partyId: partyId, itemIds: itemIds),
+      );
+      return;
     }
 
     await refreshAfterSaleMutation(

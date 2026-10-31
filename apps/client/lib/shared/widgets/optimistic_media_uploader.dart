@@ -12,6 +12,7 @@ class OptimisticMediaUploader extends ConsumerWidget {
   const OptimisticMediaUploader({
     required this.label,
     required this.onReplace,
+    this.onAdjustCrop,
     this.isUploading = false,
     this.width,
     this.height,
@@ -39,6 +40,7 @@ class OptimisticMediaUploader extends ConsumerWidget {
   /// Kept for API compatibility; progress UI is intentionally not shown.
   final bool isUploading;
   final VoidCallback onReplace;
+  final VoidCallback? onAdjustCrop;
   final VoidCallback? onRemove;
   final String? imageUrl;
   final String? sourceMediaAssetId;
@@ -121,6 +123,8 @@ class OptimisticMediaUploader extends ConsumerWidget {
                     switch (action) {
                       case _MediaMenuAction.replace:
                         onReplace();
+                      case _MediaMenuAction.adjust:
+                        onAdjustCrop?.call();
                       case _MediaMenuAction.remove:
                         onRemove?.call();
                     }
@@ -130,6 +134,11 @@ class OptimisticMediaUploader extends ConsumerWidget {
                       value: _MediaMenuAction.replace,
                       child: Text(replaceLabel),
                     ),
+                    if (_hasOptimistic && onAdjustCrop != null)
+                      const PopupMenuItem(
+                        value: _MediaMenuAction.adjust,
+                        child: Text('Adjust crop'),
+                      ),
                     if (_hasImage && onRemove != null)
                       PopupMenuItem(
                         value: _MediaMenuAction.remove,
@@ -236,4 +245,4 @@ class OptimisticMediaUploader extends ConsumerWidget {
   }
 }
 
-enum _MediaMenuAction { replace, remove }
+enum _MediaMenuAction { replace, adjust, remove }

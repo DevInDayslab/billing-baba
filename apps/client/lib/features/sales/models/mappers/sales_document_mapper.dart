@@ -55,7 +55,9 @@ class SalesDocumentMapper {
     PaymentDto dto, {
     String partyName = '',
   }) {
-    final amount = double.tryParse(dto.amount) ?? 0;
+    final received = double.tryParse(dto.amount) ?? 0;
+    final discount = double.tryParse(dto.discountAmount) ?? 0;
+    final settlementTotal = received + discount;
     final allocated = dto.allocations.fold<double>(
       0,
       (sum, allocation) =>
@@ -69,17 +71,44 @@ class SalesDocumentMapper {
       partyName: partyName,
       partyId: dto.partyId,
       paymentType: SalesPaymentModes.toUi(dto.paymentMode),
-      totalAmount: amount,
-      receivedAmount: allocated > 0 ? allocated : amount,
-      status: _mapPaymentInStatus(amount, allocated),
+      totalAmount: settlementTotal > 0 ? settlementTotal : received,
+      receivedAmount: received,
+      discount: discount,
+      status: _mapPaymentInStatus(settlementTotal, allocated),
     );
   }
 
-  static PaymentInStatus _mapPaymentInStatus(double amount, double allocated) {
+  /// Payment-in rows mirrored into Drift before the API ack returns.
+  static PaymentInModel paymentInFromLocalDocument(
+    SalesDocumentDto dto, {
+    String partyName = '',
+  }) {
+    final received =
+        double.tryParse(dto.paidAmount) ??
+        double.tryParse(dto.totalAmount) ??
+        0;
+
+    return PaymentInModel(
+      id: dto.id,
+      receiptNo: dto.documentNumber ?? dto.id.substring(0, 8),
+      date: DateTimeUtils.parseApiDateTime(dto.documentDate),
+      partyName: partyName,
+      partyId: dto.partyId,
+      paymentType: SalesPaymentModes.toUi(dto.paymentMode ?? 'cash'),
+      totalAmount: received,
+      receivedAmount: received,
+      status: PaymentInStatus.unused,
+    );
+  }
+
+  static PaymentInStatus _mapPaymentInStatus(
+    double settlementTotal,
+    double allocated,
+  ) {
     if (allocated <= 0) {
       return PaymentInStatus.unused;
     }
-    if (allocated >= amount && amount > 0) {
+    if (settlementTotal > 0 && allocated >= settlementTotal) {
       return PaymentInStatus.paid;
     }
     return PaymentInStatus.partial;

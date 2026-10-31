@@ -9,6 +9,8 @@ import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sales_document_draft_input.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:uuid/uuid.dart';
 
@@ -63,9 +65,14 @@ class SalesReturnCommandRepository {
           documentSeries: input.documentSeries,
         );
 
+    final lineTaxOptions = SaleLineTaxOptions(
+      calculateTaxBasedOnMrp: input.calculateTaxBasedOnMrp,
+    );
+
     final totals = computeSalesTotals(
       items: input.items,
       taxOption: input.taxOption,
+      lineTaxOptions: lineTaxOptions,
     );
     final documentDate = apiDocumentDateFromInput(
       documentDate: input.documentDate,
@@ -107,6 +114,7 @@ class SalesReturnCommandRepository {
       final itemId = item.itemId ?? itemNameToId[item.itemName];
       if (itemId == null || itemId.isEmpty) continue;
       final lineId = ensureDocumentLineId(item.serverLineId ?? item.id);
+      final tracking = SaleLineTrackingCodec.localStorageFields(item);
       lineRows.add(
         SalesDocumentLineLocalData(
           id: lineId,
@@ -122,12 +130,18 @@ class SalesReturnCommandRepository {
           ),
           taxType: item.taxPercent > 0 ? 'gst' : 'none',
           taxRate: money(item.taxPercent),
-          cgstAmount: money(item.lineTax / 2),
-          sgstAmount: money(item.lineTax / 2),
+          cgstAmount: money(saleLineTax(item, options: lineTaxOptions) / 2),
+          sgstAmount: money(saleLineTax(item, options: lineTaxOptions) / 2),
           igstAmount: '0',
           cessRate: '0',
           cessAmount: '0',
-          lineTotal: money(item.amount),
+          lineTotal: money(saleLineAmount(item, options: lineTaxOptions)),
+          serialNo: tracking.serialNo,
+          batchNo: tracking.batchNo,
+          modelNo: tracking.modelNo,
+          expDate: tracking.expDate,
+          mfgDate: tracking.mfgDate,
+          size: tracking.size,
           sortOrder: sortOrder++,
           syncVersion: 0,
           isDeleted: false,
@@ -206,6 +220,7 @@ class SalesReturnCommandRepository {
           item: item,
           sortOrder: lineRows.indexWhere((l) => l.id == lineId),
           taxOption: input.taxOption,
+          lineTaxOptions: lineTaxOptions,
         ),
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,

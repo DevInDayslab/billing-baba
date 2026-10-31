@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/sales/models/sale_fa_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
 
 bool isBillLevelTaxActive(String taxOption) => taxOption != 'NONE';
 
@@ -10,24 +11,32 @@ double resolveSaleTotalTax({
   required String taxOption,
   required double subtotal,
   required Iterable<SaleLineItem> items,
+  SaleLineTaxOptions lineTaxOptions = SaleLineTaxOptions.standard,
 }) {
   final billPercent = billTaxPercentFromOption(taxOption);
   if (billPercent > 0) {
     return subtotal * billPercent / 100;
   }
-  return items.fold<double>(0, (sum, item) => sum + item.lineTax);
+  return items.fold<double>(
+    0,
+    (sum, item) => sum + saleLineTax(item, options: lineTaxOptions),
+  );
 }
 
 double resolveSaleRawGrandTotal({
   required String taxOption,
   required double subtotal,
   required Iterable<SaleLineItem> items,
+  SaleLineTaxOptions lineTaxOptions = SaleLineTaxOptions.standard,
 }) {
   final billPercent = billTaxPercentFromOption(taxOption);
   if (billPercent > 0) {
     return subtotal + subtotal * billPercent / 100;
   }
-  return items.fold<double>(0, (sum, item) => sum + item.amount);
+  return items.fold<double>(
+    0,
+    (sum, item) => sum + saleLineAmount(item, options: lineTaxOptions),
+  );
 }
 
 List<SaleLineItem> applyBillTaxOptionToSaleItems(

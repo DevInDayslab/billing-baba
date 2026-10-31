@@ -34,6 +34,9 @@ SaleLineItem applyCatalogItemToLine(
     qty: qty,
     taxPercent: taxPercent,
     unitCost: unitCost,
+    mrp: item.mrp > 0 ? item.mrp : line.mrp,
+    priceIsTaxInclusive:
+        item.salePriceTaxInclusive ?? line.priceIsTaxInclusive,
   );
 }
 

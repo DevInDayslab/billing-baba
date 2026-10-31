@@ -306,6 +306,14 @@ class SalesDocumentSync {
             ),
             lineTotal:
                 _str(payload, 'line_total') ?? existing?.lineTotal ?? '0',
+            serialNo: Value(
+              _str(payload, 'serial_no') ?? existing?.serialNo,
+            ),
+            batchNo: Value(_str(payload, 'batch_no') ?? existing?.batchNo),
+            modelNo: Value(_str(payload, 'model_no') ?? existing?.modelNo),
+            expDate: Value(_str(payload, 'exp_date') ?? existing?.expDate),
+            mfgDate: Value(_str(payload, 'mfg_date') ?? existing?.mfgDate),
+            size: Value(_str(payload, 'size') ?? existing?.size),
             sortOrder: Value(
               (payload?['sort_order'] as num?)?.toInt() ??
                   existing?.sortOrder ??

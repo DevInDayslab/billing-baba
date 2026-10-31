@@ -1,5 +1,6 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/utils/business_type_value.dart';
+import 'package:billing_baba/shared/utils/desktop_text_selection_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -42,7 +43,7 @@ class BusinessFormSectionHeader extends StatelessWidget {
   }
 }
 
-class BusinessFormField extends StatelessWidget {
+class BusinessFormField extends StatefulWidget {
   const BusinessFormField({
     required this.icon,
     required this.label,
@@ -71,22 +72,48 @@ class BusinessFormField extends StatelessWidget {
   final bool readOnly;
 
   @override
+  State<BusinessFormField> createState() => _BusinessFormFieldState();
+}
+
+class _BusinessFormFieldState extends State<BusinessFormField> {
+  late final FocusNode _focusNode;
+  DesktopTextSelectionGuard? _selectionGuard;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode = FocusNode();
+    _selectionGuard = DesktopTextSelectionGuard(
+      controller: widget.controller,
+      focusNode: _focusNode,
+    )..attach();
+  }
+
+  @override
+  void dispose() {
+    _selectionGuard?.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return TextFormField(
-      controller: controller,
-      readOnly: readOnly,
-      style: readOnly
+      controller: widget.controller,
+      focusNode: _focusNode,
+      readOnly: widget.readOnly,
+      style: widget.readOnly
           ? _fieldTextStyle.copyWith(color: AppColors.textSecondary)
           : _fieldTextStyle,
-      validator: (value) => serverError ?? validator?.call(value),
-      keyboardType: keyboardType,
-      textCapitalization: textCapitalization,
-      inputFormatters: inputFormatters,
-      maxLines: maxLines,
+      validator: (value) => widget.serverError ?? widget.validator?.call(value),
+      keyboardType: widget.keyboardType,
+      textCapitalization: widget.textCapitalization,
+      inputFormatters: widget.inputFormatters,
+      maxLines: widget.maxLines,
       decoration: businessFormFieldDecoration(
-        label: label,
-        hint: hint,
-        icon: icon,
+        label: widget.label,
+        hint: widget.hint,
+        icon: widget.icon,
       ),
     );
   }
@@ -279,6 +306,7 @@ const _outlinedFieldErrorBorder = OutlineInputBorder(
 InputDecoration businessOutlinedFieldDecoration({
   String? hint,
   Widget? suffixIcon,
+  EdgeInsets? contentPadding,
 }) {
   return InputDecoration(
     hintText: hint,
@@ -293,10 +321,12 @@ InputDecoration businessOutlinedFieldDecoration({
     ),
     errorBorder: _outlinedFieldErrorBorder,
     focusedErrorBorder: _outlinedFieldErrorBorder,
-    contentPadding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.sm + 4,
-      vertical: AppSpacing.sm + 4,
-    ),
+    contentPadding:
+        contentPadding ??
+        const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm + 4,
+          vertical: AppSpacing.sm + 4,
+        ),
   );
 }
 
@@ -378,7 +408,7 @@ class BusinessLabeledField extends StatelessWidget {
   }
 }
 
-class BusinessOutlinedField extends StatelessWidget {
+class BusinessOutlinedField extends StatefulWidget {
   const BusinessOutlinedField({
     required this.controller,
     required this.hintText,
@@ -394,6 +424,7 @@ class BusinessOutlinedField extends StatelessWidget {
     this.autofocus = false,
     this.readOnly = false,
     this.onChanged,
+    this.contentPadding,
     super.key,
   });
 
@@ -411,25 +442,56 @@ class BusinessOutlinedField extends StatelessWidget {
   final bool autofocus;
   final bool readOnly;
   final ValueChanged<String>? onChanged;
+  final EdgeInsets? contentPadding;
+
+  @override
+  State<BusinessOutlinedField> createState() => _BusinessOutlinedFieldState();
+}
+
+class _BusinessOutlinedFieldState extends State<BusinessOutlinedField> {
+  FocusNode? _ownedFocusNode;
+  DesktopTextSelectionGuard? _selectionGuard;
+
+  FocusNode get _effectiveFocusNode => widget.focusNode ?? _ownedFocusNode!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focusNode == null) {
+      _ownedFocusNode = FocusNode();
+    }
+    _selectionGuard = DesktopTextSelectionGuard(
+      controller: widget.controller,
+      focusNode: _effectiveFocusNode,
+    )..attach();
+  }
+
+  @override
+  void dispose() {
+    _selectionGuard?.dispose();
+    _ownedFocusNode?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return TextFormField(
-      controller: controller,
-      focusNode: focusNode,
-      autofocus: autofocus,
-      readOnly: readOnly,
-      onChanged: onChanged,
-      validator: (value) => serverError ?? validator?.call(value),
-      keyboardType: keyboardType,
-      textCapitalization: textCapitalization,
-      inputFormatters: inputFormatters,
-      minLines: minLines,
-      maxLines: maxLines,
+      controller: widget.controller,
+      focusNode: _effectiveFocusNode,
+      autofocus: widget.autofocus,
+      readOnly: widget.readOnly,
+      onChanged: widget.onChanged,
+      validator: (value) => widget.serverError ?? widget.validator?.call(value),
+      keyboardType: widget.keyboardType,
+      textCapitalization: widget.textCapitalization,
+      inputFormatters: widget.inputFormatters,
+      minLines: widget.minLines,
+      maxLines: widget.maxLines,
       style: const TextStyle(color: Colors.black87),
       decoration: businessOutlinedFieldDecoration(
-        hint: hintText,
-        suffixIcon: suffixIcon,
+        hint: widget.hintText,
+        suffixIcon: widget.suffixIcon,
+        contentPadding: widget.contentPadding,
       ),
     );
   }
@@ -523,12 +585,12 @@ class BusinessSearchableDropdown extends StatelessWidget {
     if (multiSelect) {
       return FormField<List<String>>(
         initialValue: selectedValues,
-        validator: (values) {
+        validator: (_) {
           if (serverError != null) return serverError;
           return validator?.call(
-            values == null || values.isEmpty
+            selectedValues.isEmpty
                 ? null
-                : values.join(kBusinessTypeStorageSeparator),
+                : selectedValues.join(kBusinessTypeStorageSeparator),
           );
         },
         builder: (field) {
@@ -536,7 +598,7 @@ class BusinessSearchableDropdown extends StatelessWidget {
             hintText: hintText,
             items: items,
             multiSelect: true,
-            selectedValues: field.value ?? const [],
+            selectedValues: selectedValues,
             hasError: field.hasError,
             errorText: field.errorText,
             itemLabel: itemLabel,

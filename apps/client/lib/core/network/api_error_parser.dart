@@ -11,7 +11,9 @@ abstract final class ApiErrorParser {
     final code = envelope?['code']?.toString() ?? data['code']?.toString();
     final rawErrors = envelope?['details'] ?? data['errors'];
     final isValidationCode =
-        code == 'VALIDATION_ERROR' || code == 'VALIDATION_FAILED';
+        code == 'VALIDATION_ERROR' ||
+        code == 'VALIDATION_FAILED' ||
+        code == 'STORAGE_VALIDATION_ERROR';
     if (!isValidationCode || rawErrors is! Map) return null;
 
     final fieldErrors = <String, String>{};
@@ -73,6 +75,8 @@ abstract final class ApiErrorParser {
         return message ?? 'Your session expired. Please sign in again.';
       case 'VALIDATION_ERROR':
       case 'VALIDATION_FAILED':
+      case 'STORAGE_VALIDATION_ERROR':
+      case 'STORAGE_UPLOAD_FAILED':
         final detail = firstValidationDetail(error);
         if (detail != null && detail.isNotEmpty) return detail;
         return message ??

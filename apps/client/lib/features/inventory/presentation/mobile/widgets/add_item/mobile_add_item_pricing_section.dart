@@ -1,5 +1,7 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
+import 'package:billing_baba/features/inventory/models/item_settings_info_catalog.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_vyapar_form_widgets.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_field.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_tier_pricing_section.dart';
@@ -60,6 +62,9 @@ class MobileAddItemPricingSection extends StatelessWidget {
     this.showMrp = true,
     this.showMrpSaleDiscount = true,
     this.showMrpWholesaleDiscount = false,
+    this.showCalculateTaxBasedOnMrp = false,
+    this.calculateTaxBasedOnMrp = false,
+    this.onCalculateTaxBasedOnMrpChanged,
     this.mrpLabel = 'MRP',
     this.showSalePriceDiscount = true,
     this.showTaxRate = true,
@@ -73,6 +78,9 @@ class MobileAddItemPricingSection extends StatelessWidget {
   final bool showMrp;
   final bool showMrpSaleDiscount;
   final bool showMrpWholesaleDiscount;
+  final bool showCalculateTaxBasedOnMrp;
+  final bool calculateTaxBasedOnMrp;
+  final ValueChanged<bool>? onCalculateTaxBasedOnMrpChanged;
   final String mrpLabel;
   final bool showSalePriceDiscount;
   final bool showTaxRate;
@@ -191,6 +199,19 @@ class MobileAddItemPricingSection extends StatelessWidget {
                         kind: mrpWholesaleDiscountKind,
                         onChanged: onMrpWholesaleDiscountKindChanged,
                       ),
+                    ),
+                  ],
+                  if (showCalculateTaxBasedOnMrp) ...[
+                    const SizedBox(height: MobileAddItemTheme.fieldSpacing),
+                    ItemSettingsVyaparCheckboxRow(
+                      label: 'Calculate Tax based on MRP',
+                      value: calculateTaxBasedOnMrp,
+                      infoKey: ItemSettingsInfoKey.calculateTaxBasedOnMrp,
+                      onChanged: onCalculateTaxBasedOnMrpChanged == null
+                          ? null
+                          : (value) => onCalculateTaxBasedOnMrpChanged!(
+                              value ?? false,
+                            ),
                     ),
                   ],
                 ],

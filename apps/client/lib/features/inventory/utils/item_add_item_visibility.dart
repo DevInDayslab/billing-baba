@@ -35,12 +35,13 @@ class ItemAddItemVisibility {
     required this.showMrp,
     required this.showMrpSaleDiscount,
     required this.showMrpWholesaleDiscount,
+    required this.showCalculateTaxBasedOnMrp,
     required this.mrpLabel,
     required this.showSalePriceDiscount,
     required this.showTaxRate,
     required this.showAdditionalCess,
     required this.showBatchTrackingSelector,
-    required this.showSerialTrackingStub,
+    required this.showSerialTrackingSelector,
     required this.serialFieldLabel,
     required this.enabledCustomFieldSlots,
     required this.productTabs,
@@ -50,12 +51,13 @@ class ItemAddItemVisibility {
   final bool showMrp;
   final bool showMrpSaleDiscount;
   final bool showMrpWholesaleDiscount;
+  final bool showCalculateTaxBasedOnMrp;
   final String mrpLabel;
   final bool showSalePriceDiscount;
   final bool showTaxRate;
   final bool showAdditionalCess;
   final bool showBatchTrackingSelector;
-  final bool showSerialTrackingStub;
+  final bool showSerialTrackingSelector;
   final String serialFieldLabel;
   final List<int> enabledCustomFieldSlots;
   final List<AddItemTabId> productTabs;
@@ -91,6 +93,7 @@ class ItemAddItemVisibility {
           v.mrpEnabled &&
           v.calculateSalePriceFromMrpDisc &&
           settings.wholesalePrice,
+      showCalculateTaxBasedOnMrp: v.mrpEnabled && settings.itemWiseTax,
       mrpLabel: ItemVyaparLabelCodec.resolve(
         v.mrpLabel,
         ItemVyaparDefaultLabels.mrp,
@@ -99,8 +102,8 @@ class ItemAddItemVisibility {
       showTaxRate: settings.itemWiseTax,
       showAdditionalCess: settings.additionalCess,
       showBatchTrackingSelector:
-          v.hasBatchTrackingFieldsConfigured,
-      showSerialTrackingStub: v.serialTrackingEnabled,
+          v.hasBatchTrackingFieldsConfigured && !v.serialTrackingEnabled,
+      showSerialTrackingSelector: v.serialTrackingEnabled,
       serialFieldLabel: ItemVyaparLabelCodec.resolve(
         v.serialFieldLabel,
         ItemVyaparDefaultLabels.serial,

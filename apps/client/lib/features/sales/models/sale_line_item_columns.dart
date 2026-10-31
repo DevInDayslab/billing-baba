@@ -87,6 +87,8 @@ class SaleLineItemColumnVisibility {
     required bool itemWiseTax,
     required bool itemWiseDiscount,
     required bool allowsTransactionTaxes,
+    required bool serialTrackingEnabled,
+    required bool batchTrackingEnabled,
   }) {
     final next = Set<SaleLineItemColumn>.from(_visible);
     if (itemWiseTax && allowsTransactionTaxes) {
@@ -100,6 +102,16 @@ class SaleLineItemColumnVisibility {
       next.add(SaleLineItemColumn.discount);
     } else {
       next.remove(SaleLineItemColumn.discount);
+    }
+    if (!serialTrackingEnabled) {
+      next.remove(SaleLineItemColumn.serialNo);
+    }
+    if (!batchTrackingEnabled) {
+      next.remove(SaleLineItemColumn.batch);
+      next.remove(SaleLineItemColumn.model);
+      next.remove(SaleLineItemColumn.expDate);
+      next.remove(SaleLineItemColumn.mfgDate);
+      next.remove(SaleLineItemColumn.size);
     }
     return SaleLineItemColumnVisibility(next);
   }

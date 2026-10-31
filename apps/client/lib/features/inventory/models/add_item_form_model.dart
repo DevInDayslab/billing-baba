@@ -219,6 +219,7 @@ class AddItemFormState {
     this.fieldErrors = const {},
     this.isDirty = false,
     this.batchTrackingEnabled = false,
+    this.serialTrackingEnabled = false,
     this.openingStockBatches = const [],
     this.additionalCess = 0,
     this.customFieldValues = AddItemFormState.defaultCustomFieldValues,
@@ -301,6 +302,7 @@ class AddItemFormState {
   final Map<String, String> fieldErrors;
   final bool isDirty;
   final bool batchTrackingEnabled;
+  final bool serialTrackingEnabled;
   final List<OpeningStockBatchRow> openingStockBatches;
   final double additionalCess;
   final List<String> customFieldValues;
@@ -404,6 +406,7 @@ class AddItemFormState {
     bool clearFieldErrors = false,
     bool? isDirty,
     bool? batchTrackingEnabled,
+    bool? serialTrackingEnabled,
     List<OpeningStockBatchRow>? openingStockBatches,
     bool clearOpeningStockBatches = false,
     double? additionalCess,
@@ -483,6 +486,7 @@ class AddItemFormState {
           : (fieldErrors ?? this.fieldErrors),
       isDirty: isDirty ?? this.isDirty,
       batchTrackingEnabled: batchTrackingEnabled ?? this.batchTrackingEnabled,
+      serialTrackingEnabled: serialTrackingEnabled ?? this.serialTrackingEnabled,
       openingStockBatches: clearOpeningStockBatches
           ? const []
           : (openingStockBatches ?? this.openingStockBatches),

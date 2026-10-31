@@ -192,6 +192,9 @@ class _MobileBusinessListPageState
         await _rejectInvite(entry);
       case CompanyCardMenuAction.open:
         break;
+      case CompanyCardMenuAction.markInactive:
+      case CompanyCardMenuAction.markActive:
+        break;
     }
   }
 

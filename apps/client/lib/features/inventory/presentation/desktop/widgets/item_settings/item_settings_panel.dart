@@ -1,6 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
-import 'package:billing_baba/shared/utils/debouncer.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
@@ -26,57 +25,6 @@ class ItemSettingsPanel extends ConsumerStatefulWidget {
 }
 
 class _ItemSettingsPanelState extends ConsumerState<ItemSettingsPanel> {
-  late final TextEditingController _descriptionController;
-  final _descriptionDebouncer = Debouncer();
-
-  static final _descriptionDecoration = InputDecoration(
-    isDense: true,
-    contentPadding: const EdgeInsets.all(AppSpacing.sm),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      borderSide: const BorderSide(color: listPanelCardBorder),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      borderSide: const BorderSide(color: listPanelCardBorder),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-    ),
-    hintText: 'Default item description',
-    hintStyle: AppTypography.inter(
-      color: AppColors.textSecondary,
-      fontSize: AppTypography.bodySmallSize,
-    ),
-    filled: true,
-    fillColor: AppColors.background,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _descriptionController = TextEditingController(
-      text: widget.settings.descriptionText,
-    );
-  }
-
-  @override
-  void didUpdateWidget(ItemSettingsPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.settings.descriptionText != widget.settings.descriptionText &&
-        _descriptionController.text != widget.settings.descriptionText) {
-      _descriptionController.text = widget.settings.descriptionText;
-    }
-  }
-
-  @override
-  void dispose() {
-    _descriptionDebouncer.dispose();
-    _descriptionController.dispose();
-    super.dispose();
-  }
-
   void _update(ItemSettingsUpdater updater) {
     widget.onUpdate(updater);
   }
@@ -393,31 +341,6 @@ class _ItemSettingsPanelState extends ConsumerState<ItemSettingsPanel> {
               infoTooltip: 'Create custom fields for items.',
               onTap: () => _openCustomFields(context, widget.settings),
             ),
-            const ItemSettingsDivider(),
-            ItemSettingsToggleRow(
-              label: 'Description',
-              infoTooltip: 'Show description field when creating items.',
-              value: settings.descriptionEnabled,
-              onChanged: (value) =>
-                  _update((s) => s.copyWith(descriptionEnabled: value)),
-            ),
-            if (settings.descriptionEnabled) ...[
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: _descriptionController,
-                maxLines: 3,
-                style: AppTypography.inter(
-                  fontSize: AppTypography.bodySmallSize,
-                  color: AppColors.textPrimary,
-                ),
-                decoration: _descriptionDecoration,
-                onChanged: (value) {
-                  _descriptionDebouncer.run(() {
-                    _update((s) => s.copyWith(descriptionText: value));
-                  });
-                },
-              ),
-            ],
           ],
         ),
         const SizedBox(height: AppSpacing.md),

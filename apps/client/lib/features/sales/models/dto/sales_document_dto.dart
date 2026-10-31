@@ -16,6 +16,12 @@ class SalesDocumentLineDto {
     required this.lineTotal,
     required this.sortOrder,
     this.marketPrice,
+    this.serialNo,
+    this.batchNo,
+    this.modelNo,
+    this.expDate,
+    this.mfgDate,
+    this.size,
   });
 
   factory SalesDocumentLineDto.fromJson(Map<String, dynamic> json) {
@@ -34,6 +40,12 @@ class SalesDocumentLineDto {
       igstAmount: json['igst_amount'] as String? ?? '0',
       lineTotal: json['line_total'] as String,
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      serialNo: json['serial_no'] as String?,
+      batchNo: json['batch_no'] as String?,
+      modelNo: json['model_no'] as String?,
+      expDate: json['exp_date'] as String?,
+      mfgDate: json['mfg_date'] as String?,
+      size: json['size'] as String?,
     );
   }
 
@@ -51,6 +63,12 @@ class SalesDocumentLineDto {
   final String igstAmount;
   final String lineTotal;
   final int sortOrder;
+  final String? serialNo;
+  final String? batchNo;
+  final String? modelNo;
+  final String? expDate;
+  final String? mfgDate;
+  final String? size;
 }
 
 class SalesDocumentDto {
@@ -233,6 +251,7 @@ class PaymentDto {
     this.referenceNumber,
     this.notes,
     this.shortPaymentHandling,
+    this.discountAmount = '0',
     this.allocations = const [],
   });
 
@@ -243,6 +262,7 @@ class PaymentDto {
       partyId: json['party_id'] as String,
       direction: json['direction'] as String,
       amount: json['amount'] as String,
+      discountAmount: json['discount_amount'] as String? ?? '0',
       paymentMode: json['payment_mode'] as String,
       paymentDate: json['payment_date'] as String,
       referenceNumber: json['reference_number'] as String?,
@@ -268,6 +288,7 @@ class PaymentDto {
   final String? referenceNumber;
   final String? notes;
   final String? shortPaymentHandling;
+  final String discountAmount;
   final String createdAt;
   final String updatedAt;
   final List<PaymentAllocationDto> allocations;

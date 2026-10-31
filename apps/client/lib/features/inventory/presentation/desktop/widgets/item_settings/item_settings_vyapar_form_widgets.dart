@@ -61,40 +61,37 @@ class ItemSettingsVyaparCheckboxRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           ItemSettingsCheckboxLeading(value: value, onChanged: onChanged),
-          Expanded(
-            child: SizedBox(
-              height: ItemSettingsRowMetrics.checkboxRowHeight,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: AppTypography.inter(
-                        fontSize: AppTypography.bodyMediumSize,
-                        height: 1.25,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
+          SizedBox(
+            height: ItemSettingsRowMetrics.checkboxRowHeight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: AppTypography.inter(
+                    fontSize: AppTypography.bodyMediumSize,
+                    height: 1.25,
+                    color: AppColors.textPrimary,
                   ),
-                  if (trailing != null) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    trailing!,
-                  ],
+                ),
+                if (infoKey != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  SettingsInfoHoverIcon(
+                    heading: label,
+                    sections: ItemSettingsInfoCatalog.sectionsFor(infoKey!),
+                  ),
                 ],
-              ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  trailing!,
+                ],
+              ],
             ),
           ),
-          if (infoKey != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: SettingsInfoHoverIcon(
-                heading: label,
-                sections: ItemSettingsInfoCatalog.sectionsFor(infoKey!),
-              ),
-            ),
         ],
       ),
     );

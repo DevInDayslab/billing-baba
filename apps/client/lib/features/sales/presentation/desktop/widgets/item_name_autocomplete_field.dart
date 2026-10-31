@@ -38,6 +38,8 @@ SaleItemOption saleItemOptionFromInventory(
     barcode: item.barcode,
     tierPrices: tierPrices,
     defaultTaxPercent: item.defaultTaxRate ?? 0,
+    mrp: item.mrp ?? 0,
+    salePriceTaxInclusive: item.salePriceTaxInclusive,
     isAlternativeSuggestion: isAlternativeSuggestion,
   );
 }

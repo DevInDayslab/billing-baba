@@ -97,11 +97,14 @@ class BusinessService {
 
     try {
       final remote = await _repository.listBusinesses();
+      final remoteJson = remote.map(_businessToJson).toList();
       if (accountId != null) {
-        await _cache.saveBusinesses(
-          remote.map(_businessToJson).toList(),
-          accountId: accountId,
-        );
+        final previousCached = await _cache.readBusinesses();
+        final merged = _mergeCachedBrandingFields(previousCached, remoteJson);
+        await _cache.saveBusinesses(merged, accountId: accountId);
+        return merged
+            .map((json) => _toModel(BusinessDetailDto.fromJson(json), selectedId))
+            .toList();
       }
       return remote.map((b) => _toModel(b, selectedId)).toList();
     } on DioException {
@@ -129,16 +132,50 @@ class BusinessService {
       final previousCached = await _cache.readBusinesses();
       final remote = await _repository.listBusinesses();
       final remoteJson = remote.map(_businessToJson).toList();
+      final merged = _mergeCachedBrandingFields(previousCached, remoteJson);
       if (accountId != null) {
-        await _cache.saveBusinesses(remoteJson, accountId: accountId);
+        await _cache.saveBusinesses(merged, accountId: accountId);
       }
-      if (!_businessListsJsonEqual(previousCached, remoteJson) &&
-          _ref.mounted) {
+      if (!_businessListsJsonEqual(previousCached, merged) && _ref.mounted) {
         _ref.invalidate(businessListProvider);
       }
     } on DioException {
       // Keep showing cache.
     }
+  }
+
+  /// `/businesses` often omits logos; keep locally known branding on refresh.
+  List<Map<String, dynamic>> _mergeCachedBrandingFields(
+    List<Map<String, dynamic>> previousCached,
+    List<Map<String, dynamic>> remoteJson,
+  ) {
+    if (previousCached.isEmpty) return remoteJson;
+
+    final previousById = {
+      for (final business in previousCached)
+        business['id'] as String: business,
+    };
+
+    return remoteJson.map((remote) {
+      final id = remote['id'];
+      if (id is! String) return remote;
+      final previous = previousById[id];
+      if (previous == null) return remote;
+
+      var merged = remote;
+      for (final field in ['logo_url', 'owner_name', 'phone', 'email', 'address']) {
+        final remoteValue = remote[field];
+        final cachedValue = previous[field];
+        final remoteEmpty = remoteValue == null ||
+            (remoteValue is String && remoteValue.trim().isEmpty);
+        final cachedPresent = cachedValue != null &&
+            (cachedValue is! String || cachedValue.trim().isNotEmpty);
+        if (remoteEmpty && cachedPresent) {
+          merged = {...merged, field: cachedValue};
+        }
+      }
+      return merged;
+    }).toList();
   }
 
   bool _businessListsJsonEqual(

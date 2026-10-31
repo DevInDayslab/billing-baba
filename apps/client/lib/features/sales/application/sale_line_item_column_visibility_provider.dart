@@ -3,6 +3,7 @@ import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
+import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_line_item_columns.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,8 @@ final saleLineItemEffectiveColumnVisibilityProvider =
         itemWiseTax: settings.itemWiseTax,
         itemWiseDiscount: settings.itemWiseDiscount,
         allowsTransactionTaxes: allowsTaxes,
+        serialTrackingEnabled: settings.vyapar.serialTrackingEnabled,
+        batchTrackingEnabled: settings.vyapar.hasBatchTrackingFieldsConfigured,
       );
     });
 

@@ -85,77 +85,6 @@ class _ItemSettingsMobilePanelState
     _update((s) => s.copyWith(itemTypeScope: selected));
   }
 
-  Future<void> _editDescription(ItemSettings settings) async {
-    final controller = TextEditingController(text: settings.descriptionText);
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: AppSpacing.lg,
-            right: AppSpacing.lg,
-            top: AppSpacing.lg,
-            bottom:
-                MediaQuery.viewInsetsOf(sheetContext).bottom + AppSpacing.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Default Description',
-                style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: controller,
-                maxLines: 4,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: 'Description',
-                  filled: true,
-                  fillColor: AppColors.background,
-                  border: OutlineInputBorder(
-                    borderRadius: AppRadius.mdBorder,
-                    borderSide: const BorderSide(color: Color(0xFFE8EAED)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: AppRadius.mdBorder,
-                    borderSide: const BorderSide(color: Color(0xFFE8EAED)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: AppRadius.mdBorder,
-                    borderSide: const BorderSide(
-                      color: AppColors.primary,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: () =>
-                    Navigator.of(sheetContext).pop(controller.text.trim()),
-                child: const Text('Save'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    controller.dispose();
-    if (result == null || !mounted) return;
-    _update((s) => s.copyWith(descriptionText: result));
-  }
-
   Future<void> _pickDefaultUnit(
     ItemSettings settings,
     List<InventoryUnit> units,
@@ -409,19 +338,6 @@ class _ItemSettingsMobilePanelState
                   label: 'Item Custom Fields',
                   infoTooltip: 'Create custom fields for items.',
                   onTap: () => _openCustomFields(settings),
-                ),
-                const ItemSettingsMobileDivider(),
-                ItemSettingsMobileCheckboxTile(
-                  label: 'Description',
-                  infoTooltip: 'Show description field when creating items.',
-                  value: settings.descriptionEnabled,
-                  onChanged: (value) => _update(
-                    (s) => s.copyWith(descriptionEnabled: value ?? false),
-                  ),
-                  child: ItemSettingsMobileDescriptionFooter(
-                    descriptionText: settings.descriptionText,
-                    onEdit: () => _editDescription(settings),
-                  ),
                 ),
               ],
             ),

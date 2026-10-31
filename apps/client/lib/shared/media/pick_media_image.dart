@@ -161,5 +161,10 @@ List<String> _extensionsForMimes(Set<String> mimes) {
     extensions.addAll(['jpg', 'jpeg']);
   }
   if (mimes.contains('image/webp')) extensions.add('webp');
+  if (mimes.contains('video/mp4')) extensions.add('mp4');
+  if (mimes.contains('video/webm')) extensions.add('webm');
+  if (mimes.contains('video/quicktime')) {
+    extensions.addAll(['mov', 'qt']);
+  }
   return extensions;
 }

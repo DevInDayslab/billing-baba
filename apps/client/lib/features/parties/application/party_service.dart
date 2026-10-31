@@ -8,9 +8,9 @@ import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
 import 'package:billing_baba/features/parties/application/party_error_mapper.dart';
-import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/data/party_cache.dart';
 import 'package:billing_baba/features/parties/data/party_local_source.dart';
 import 'package:billing_baba/features/parties/data/party_master_repository.dart';
@@ -24,6 +24,7 @@ import 'package:billing_baba/features/parties/models/party_list_filter.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/models/party_relationship_status.dart';
 import 'package:billing_baba/features/parties/models/party_type_filter.dart';
+import 'package:billing_baba/features/parties/utils/party_outstanding_sync.dart';
 import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:billing_baba/features/parties/utils/party_search_match.dart';
 import 'package:flutter/foundation.dart';
@@ -80,19 +81,27 @@ Future<PartyService> partyService(Ref ref) async {
     cache: PartyCache(storage),
     master: master,
     businessIdReader: businessIdReader,
+    syncNow: () async {
+      final engine = await ref.read(commandAwareSyncEngineProvider.future);
+      await engine.syncNow();
+    },
   );
 }
+
+typedef PartySyncNowCallback = Future<void> Function();
 
 class PartyService {
   PartyService({
     required this._cache,
     required this._master,
     required this._businessIdReader,
-  });
+    PartySyncNowCallback? syncNow,
+  }) : _syncNow = syncNow;
 
   final PartyCache _cache;
   final PartyMasterRepository _master;
   final String Function() _businessIdReader;
+  final PartySyncNowCallback? _syncNow;
 
   bool _isShowingCachedData = false;
   bool get isShowingCachedData => _isShowingCachedData;
@@ -134,6 +143,21 @@ class PartyService {
     final row = await _master.local.getById(partyId);
     final businessId = _resolveBusinessId(row?.businessId);
     return _dtoToModel(businessId, dto);
+  }
+
+  /// Best-effort push when a party may still be local-only. Does not block UI.
+  Future<void> ensurePartyAvailableOnServer(String partyId) async {
+    final row = await _master.local.getById(partyId);
+    if (row == null || row.isDeleted) {
+      throw const PartyException('Party not found');
+    }
+
+    if (await _master.existsOnServer(partyId)) return;
+
+    final sync = _syncNow;
+    if (sync != null) {
+      await sync();
+    }
   }
 
   Future<PartyModel> createParty(AddPartyResult result) async {
@@ -513,11 +537,7 @@ class PartyList extends _$PartyList {
 
     if (filter == PartyListFilter.toReceive ||
         filter == PartyListFilter.toPay) {
-      final ledgerService = await ref.watch(partyLedgerServiceProvider.future);
-      final businessId = await ref.watch(partyLedgerBusinessIdProvider.future);
-      final outstandingIndex = await ledgerService.fetchOutstandingIndex(
-        businessId: businessId,
-      );
+      final outstandingIndex = await fetchSyncedPartyOutstandingIndex(ref);
       return parties.where((party) {
         final balance = projectedPartyBalance(party, outstandingIndex);
         final projected = party.copyWith(balance: balance);
@@ -560,11 +580,7 @@ class PartyList extends _$PartyList {
 
       if (activeFilter == PartyListFilter.toReceive ||
           activeFilter == PartyListFilter.toPay) {
-        final ledgerService = await ref.read(partyLedgerServiceProvider.future);
-        final businessId = await ref.read(partyLedgerBusinessIdProvider.future);
-        final outstandingIndex = await ledgerService.fetchOutstandingIndex(
-          businessId: businessId,
-        );
+        final outstandingIndex = await fetchSyncedPartyOutstandingIndex(ref);
         return parties.where((party) {
           final balance = projectedPartyBalance(party, outstandingIndex);
           final projected = party.copyWith(balance: balance);

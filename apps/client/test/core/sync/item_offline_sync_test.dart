@@ -16,6 +16,7 @@ import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
@@ -120,6 +121,7 @@ void main() {
       deviceIdReader: () => '22222222-2222-2222-2222-222222222222',
       stockLocal: InventoryStockLocalDataSource(db),
       godowns: GodownLocalSource(db),
+      itemLocations: ItemLocationLocalSource(db),
     );
 
     final identity = SyncDeviceIdentity(
@@ -416,6 +418,7 @@ void main() {
       businessIdReader: () => 'biz-1',
       stockLocal: InventoryStockLocalDataSource(db1),
       godowns: GodownLocalSource(db1),
+      itemLocations: ItemLocationLocalSource(db1),
     );
 
     final created = await repo1.create(
@@ -438,5 +441,57 @@ void main() {
 
     await db2.close();
     await dir.delete(recursive: true);
+  });
+
+  test('item update persists rack location locally for edit hydrate', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final queue = SyncQueue(db);
+    final items = ItemLocalSource(db);
+    final locations = ItemLocationLocalSource(db);
+    await db.into(db.godownsLocal).insertOnConflictUpdate(
+      GodownsLocalCompanion.insert(
+        id: 'godown-1',
+        businessId: 'biz-1',
+        name: 'Main',
+        isDefault: const Value(true),
+        syncVersion: const Value(1),
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      ),
+    );
+
+    final repo = ItemMasterRepository(
+      local: items,
+      syncQueue: queue,
+      remote: InventoryRemoteDataSource(Dio()),
+      businessIdReader: () => 'biz-1',
+      deviceIdReader: () => '22222222-2222-2222-2222-222222222222',
+      stockLocal: InventoryStockLocalDataSource(db),
+      godowns: GodownLocalSource(db),
+      itemLocations: locations,
+    );
+
+    final created = await repo.create(
+      const CreateItemRequest(
+        name: 'Rack Item',
+        baseUnit: 'Pcs',
+        location: CreateItemLocationRequest(
+          godownId: 'godown-1',
+          rack: 'A-12',
+        ),
+      ),
+    );
+
+    final detail = await repo.getActive(created.id);
+    expect(detail?.locations, hasLength(1));
+    expect(detail?.locations.first.rack, 'A-12');
+
+    final stored = await locations.listForItem(
+      businessId: 'biz-1',
+      itemId: created.id,
+    );
+    expect(stored.single.rack, 'A-12');
+
+    await db.close();
   });
 }

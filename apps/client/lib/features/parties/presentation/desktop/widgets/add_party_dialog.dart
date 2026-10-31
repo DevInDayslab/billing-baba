@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/routing/app_navigator_key.dart';
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
@@ -464,6 +465,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   };
 
   late final TabController _tabController;
+  late final ScrollController _topFieldsScrollController;
+  late final List<ScrollController> _tabScrollControllers;
   final _partyNameController = TextEditingController();
   final _legalNameController = TextEditingController();
   final _aliasController = TextEditingController();
@@ -573,6 +576,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _topFieldsScrollController = ScrollController();
+    _tabScrollControllers = List.generate(3, (_) => ScrollController());
     _tabController.addListener(_onPartyTabChanged);
     _loyaltyPointsOpeningBalanceController.text = _defaultDecimal;
     final party = widget.partyToEdit;
@@ -1119,6 +1124,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   void dispose() {
     _tabController.removeListener(_onPartyTabChanged);
     _tabController.dispose();
+    _topFieldsScrollController.dispose();
+    for (final controller in _tabScrollControllers) {
+      controller.dispose();
+    }
     _partyNameController.dispose();
     _legalNameController.dispose();
     _aliasController.dispose();
@@ -2223,10 +2232,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                         children: [
                           Expanded(
                             flex: 4,
-                            child: Scrollbar(
-                              thumbVisibility: true,
+                            child: AppScrollbar(
+                              controller: _topFieldsScrollController,
                               child: SingleChildScrollView(
-                                primary: true,
+                                controller: _topFieldsScrollController,
                                 padding: EdgeInsets.fromLTRB(
                                   density.pagePaddingH,
                                   density.pagePaddingTop,
@@ -2246,23 +2255,28 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                           const Divider(height: 1, color: _cardBorder),
                           Expanded(
                             flex: 5,
-                            child: IndexedStack(
-                              index: _tabController.index,
-                              sizing: StackFit.expand,
-                              children: [
-                                _buildPartyTabScrollBody(
-                                  density: density,
-                                  child: _buildGstAddressTab(),
-                                ),
-                                _buildPartyTabScrollBody(
-                                  density: density,
-                                  child: _buildCreditBalanceTab(),
-                                ),
-                                _buildPartyTabScrollBody(
-                                  density: density,
-                                  child: _buildAdditionalFieldsTab(),
-                                ),
-                              ],
+                            child: ClipRect(
+                              child: IndexedStack(
+                                index: _tabController.index,
+                                sizing: StackFit.expand,
+                                children: [
+                                  _buildPartyTabScrollBody(
+                                    density: density,
+                                    scrollController: _tabScrollControllers[0],
+                                    child: _buildGstAddressTab(),
+                                  ),
+                                  _buildPartyTabScrollBody(
+                                    density: density,
+                                    scrollController: _tabScrollControllers[1],
+                                    child: _buildCreditBalanceTab(),
+                                  ),
+                                  _buildPartyTabScrollBody(
+                                    density: density,
+                                    scrollController: _tabScrollControllers[2],
+                                    child: _buildAdditionalFieldsTab(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -2297,11 +2311,13 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   /// content is taller than the pane (unlike nesting scroll views in [TabBarView]).
   Widget _buildPartyTabScrollBody({
     required _PartyDialogDensity density,
+    required ScrollController scrollController,
     required Widget child,
   }) {
-    return Scrollbar(
-      thumbVisibility: true,
+    return AppScrollbar(
+      controller: scrollController,
       child: ListView(
+        controller: scrollController,
         padding: EdgeInsets.all(density.pagePaddingH),
         children: [child],
       ),

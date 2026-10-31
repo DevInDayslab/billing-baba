@@ -1,5 +1,7 @@
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
+import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:drift/drift.dart';
 
 /// Drift-backed local store for sales documents. Does not enqueue SyncJobs.
@@ -43,6 +45,119 @@ class SalesLocalDataSource {
                     t.isDeleted.equals(false),
               )
               ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+            .get();
+
+    final results = <SalesDocumentDto>[];
+    for (final header in headers) {
+      final lines =
+          await (_db.select(_db.salesDocumentLinesLocal)
+                ..where(
+                  (t) =>
+                      t.salesDocumentId.equals(header.id) &
+                      t.isDeleted.equals(false),
+                )
+                ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+              .get();
+      results.add(_toDto(header, lines));
+    }
+    return results;
+  }
+
+  static const returnSourceDocumentTypes = [
+    'pos',
+    'tax_invoice',
+    'bill_of_supply',
+  ];
+
+  Future<List<SalesDocumentDto>> listReturnSourceInvoices({
+    required String businessId,
+    required List<String> partyIds,
+    bool includeWalkInNullParty = false,
+    int limit = 5,
+    DateTime? onDate,
+    String? invoiceQuery,
+  }) async {
+    final ids = partyIds.where((id) => id.trim().isNotEmpty).toSet().toList();
+    if (ids.isEmpty && !includeWalkInNullParty) {
+      return const [];
+    }
+
+    final headers =
+        await (_db.select(_db.salesDocumentsLocal)
+              ..where(
+                (t) {
+                  final Expression<bool> partyMatch;
+                  if (includeWalkInNullParty && ids.isNotEmpty) {
+                    partyMatch = t.partyId.isIn(ids) | t.partyId.isNull();
+                  } else if (includeWalkInNullParty) {
+                    partyMatch = t.partyId.isNull();
+                  } else {
+                    partyMatch = t.partyId.isIn(ids);
+                  }
+                  return t.businessId.equals(businessId) &
+                      partyMatch &
+                      t.status.equals('finalized') &
+                      t.isDeleted.equals(false) &
+                      t.documentType.isIn(returnSourceDocumentTypes);
+                },
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.documentDate)]))
+            .get();
+
+    final trimmedQuery = invoiceQuery?.trim().toLowerCase();
+    final isSearch = trimmedQuery != null && trimmedQuery.isNotEmpty;
+    final effectiveLimit = isSearch ? 20 : limit;
+
+    final filtered = <SalesDocumentLocalData>[];
+    for (final header in headers) {
+      if (onDate != null) {
+        final docDate = DateTimeUtils.parseApiDateTime(header.documentDate);
+        if (docDate.year != onDate.year ||
+            docDate.month != onDate.month ||
+            docDate.day != onDate.day) {
+          continue;
+        }
+      }
+      if (isSearch) {
+        final number = header.documentNumber?.toLowerCase() ?? '';
+        if (!number.contains(trimmedQuery)) continue;
+      }
+      filtered.add(header);
+      if (filtered.length >= effectiveLimit) break;
+    }
+
+    final results = <SalesDocumentDto>[];
+    for (final header in filtered) {
+      final lines =
+          await (_db.select(_db.salesDocumentLinesLocal)
+                ..where(
+                  (t) =>
+                      t.salesDocumentId.equals(header.id) &
+                      t.isDeleted.equals(false),
+                )
+                ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+              .get();
+      results.add(_toDto(header, lines));
+    }
+    return results;
+  }
+
+  Future<List<SalesDocumentDto>> listFinalizedReturnsForSource({
+    required String businessId,
+    required String sourceDocumentId,
+  }) async {
+    final headers =
+        await (_db.select(_db.salesDocumentsLocal)
+              ..where(
+                (t) =>
+                    t.businessId.equals(businessId) &
+                    t.documentType.equals(
+                      SalesDocumentType.salesReturn.apiValue,
+                    ) &
+                    t.status.equals('finalized') &
+                    t.convertedFromId.equals(sourceDocumentId) &
+                    t.isDeleted.equals(false),
+              ))
             .get();
 
     final results = <SalesDocumentDto>[];
@@ -165,6 +280,12 @@ class SalesLocalDataSource {
               sgstAmount: Value(line.sgstAmount),
               igstAmount: Value(line.igstAmount),
               lineTotal: line.lineTotal,
+              serialNo: Value(line.serialNo),
+              batchNo: Value(line.batchNo),
+              modelNo: Value(line.modelNo),
+              expDate: Value(line.expDate),
+              mfgDate: Value(line.mfgDate),
+              size: Value(line.size),
               sortOrder: Value(line.sortOrder),
               syncVersion: Value(line.syncVersion),
               createdAt: line.createdAt.toUtc(),
@@ -266,6 +387,12 @@ class SalesLocalDataSource {
               igstAmount: line.igstAmount,
               lineTotal: line.lineTotal,
               sortOrder: line.sortOrder,
+              serialNo: line.serialNo,
+              batchNo: line.batchNo,
+              modelNo: line.modelNo,
+              expDate: line.expDate,
+              mfgDate: line.mfgDate,
+              size: line.size,
             ),
           )
           .toList(),

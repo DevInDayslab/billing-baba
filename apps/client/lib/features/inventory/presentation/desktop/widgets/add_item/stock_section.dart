@@ -8,6 +8,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_fi
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/constants/item_quantity_limits.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
+import 'package:billing_baba/shared/widgets/forms/form_spacing.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -55,6 +56,10 @@ class StockSection extends StatelessWidget {
     this.onRackEmployeeChanged,
     this.onRackPhotoUploaded,
     this.onRackLocationSynced,
+    this.itemId,
+    this.godownId,
+    this.rackCapacity = 0,
+    this.onServerLocationIdResolved,
     this.decimalInputFormatter,
     required this.quantityDecimalPlaces,
     this.showOpeningBatchButton = false,
@@ -102,12 +107,25 @@ class StockSection extends StatelessWidget {
   final VoidCallback? onRackEmployeeChanged;
   final VoidCallback? onRackPhotoUploaded;
   final ValueChanged<String>? onRackLocationSynced;
+  final String? itemId;
+  final String? godownId;
+  final int rackCapacity;
+  final ValueChanged<String>? onServerLocationIdResolved;
   final TextInputFormatter? decimalInputFormatter;
   final int quantityDecimalPlaces;
   final bool showOpeningBatchButton;
   final VoidCallback? onOpeningBatchTap;
 
   static const EdgeInsets _cardPadding = EdgeInsets.all(12);
+
+  /// Half of each Stock tab section column (span 6 of the 12-col reference).
+  static const double _stockTabInputWidthFactor = 0.5;
+
+  static double get _stockTabInputWidth =>
+      FormSpacing.contentColumnWidth *
+      6 /
+      FormSpacing.columns *
+      _stockTabInputWidthFactor;
 
   static const List<TextInputFormatter> _priceFormatters = [
     indianItemPriceInputFormatter,
@@ -130,10 +148,13 @@ class StockSection extends StatelessWidget {
     required String label,
     required Widget child,
   }) {
-    return AppFormField(
-      label: label,
-      floatingLabel: true,
-      child: child,
+    return SizedBox(
+      width: _stockTabInputWidth,
+      child: AppFormField(
+        label: label,
+        floatingLabel: true,
+        child: child,
+      ),
     );
   }
 
@@ -247,7 +268,7 @@ class StockSection extends StatelessWidget {
       padding: _cardPadding,
       hugWidth: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           _floatingField(
@@ -370,6 +391,7 @@ class StockSection extends StatelessWidget {
       padding: _cardPadding,
       hugWidth: true,
       child: RackShelfSection(
+        stockTabInputWidth: _stockTabInputWidth,
         locationController: locationController,
         employeeController: employeeController,
         onLocationChanged: onLocationChanged,
@@ -389,6 +411,10 @@ class StockSection extends StatelessWidget {
         onEmployeeChanged: onRackEmployeeChanged,
         onRackPhotoUploaded: onRackPhotoUploaded,
         onRackLocationSynced: onRackLocationSynced,
+        itemId: itemId,
+        godownId: godownId,
+        rackCapacity: rackCapacity,
+        onServerLocationIdResolved: onServerLocationIdResolved,
         rackCapacityController: rackCapacityController,
         onRackCapacityChanged: onRackCapacityChanged,
         rackCapacityUnitOptions: stockQtyUnitOptions,
@@ -406,13 +432,34 @@ class StockSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FormGrid(
-      hugWidth: true,
-      rowGap: 12,
-      cells: [
-        FormGridCell(span: 6, child: _buildOpeningStockSection()),
-        FormGridCell(span: 6, child: _buildRackShelfSection()),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stackVertically =
+            constraints.maxWidth < FormSpacing.narrowBreakpoint;
+        if (stackVertically) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildOpeningStockSection(),
+              const SizedBox(height: 12),
+              _buildRackShelfSection(),
+            ],
+          );
+        }
+
+        return SizedBox(
+          width: constraints.maxWidth,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildOpeningStockSection(),
+              const SizedBox(width: FormSpacing.gutter),
+              _buildRackShelfSection(),
+            ],
+          ),
+        );
+      },
     );
   }
 }

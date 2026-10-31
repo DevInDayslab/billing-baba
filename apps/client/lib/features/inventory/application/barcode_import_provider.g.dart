@@ -49,7 +49,7 @@ final class InventoryRepositoryProvider
 }
 
 String _$inventoryRepositoryHash() =>
-    r'660770eaea92a965a0b0f76e221781d15d49f503';
+    r'a53a913e1d5fe6cce130bccc5513778e2b918cef';
 
 @ProviderFor(barcodeLookupService)
 final barcodeLookupServiceProvider = BarcodeLookupServiceProvider._();

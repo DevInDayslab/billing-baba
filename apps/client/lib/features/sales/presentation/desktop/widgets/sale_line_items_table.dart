@@ -5,6 +5,8 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/out
 import 'package:billing_baba/features/sales/application/add_sale_form_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_tax_options_provider.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
 import 'package:billing_baba/features/sales/application/sale_transaction_features.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_line_item_columns.dart';
@@ -509,6 +511,7 @@ class _LineItemRow extends ConsumerWidget {
       addSaleFormProvider(sessionKey: sessionKey).notifier,
     );
     final showBarcodeScan = isBarcodeScanningEnabled(ref);
+    final lineTaxOptions = ref.watch(saleLineTaxOptionsProvider);
 
     void focusBarcodeScanner() {
       DocumentBarcodeKeyboardScope.maybeOf(context)?.requestScannerFocus();
@@ -958,7 +961,9 @@ class _LineItemRow extends ConsumerWidget {
                   visibility: visibility,
                   width: widths.taxAmount,
                   child: Text(
-                    SaleLineItemsTable._amountFormat.format(item.lineTax),
+                    SaleLineItemsTable._amountFormat.format(
+                      saleLineTax(item, options: lineTaxOptions),
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: item.taxPercent > 0
@@ -972,7 +977,9 @@ class _LineItemRow extends ConsumerWidget {
                   width: widths.amount,
                   alignment: Alignment.centerRight,
                   child: Text(
-                    SaleLineItemsTable._amountFormat.format(item.amount),
+                    SaleLineItemsTable._amountFormat.format(
+                      saleLineAmount(item, options: lineTaxOptions),
+                    ),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,

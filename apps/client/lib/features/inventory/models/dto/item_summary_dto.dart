@@ -61,6 +61,7 @@ abstract class ItemImageDto with _$ItemImageDto {
     @JsonKey(name: 'thumbnail_url') String? thumbnailUrl,
     @JsonKey(name: 'medium_url') String? mediumUrl,
     @JsonKey(name: 'media_asset_id') String? mediaAssetId,
+    @JsonKey(name: 'mime_type') String? mimeType,
   }) = _ItemImageDto;
 
   factory ItemImageDto.fromJson(Map<String, dynamic> json) =>

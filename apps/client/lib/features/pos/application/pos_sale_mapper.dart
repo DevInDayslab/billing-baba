@@ -27,6 +27,7 @@ SalesDocumentDraftInput mapPosCartToDraftInput({
   String? notes,
   SaleScreenOrderType? orderType,
   bool useSystemDocumentDateTime = false,
+  bool calculateTaxBasedOnMrp = false,
 }) {
   final resolvedType = orderType ?? cart.orderType;
   final now = DateTime.now();
@@ -50,6 +51,7 @@ SalesDocumentDraftInput mapPosCartToDraftInput({
     ),
     taxOption: _posTaxOptionForCart(cart),
     posSessionId: resolvedType == SaleScreenOrderType.pos ? posSessionId : null,
+    calculateTaxBasedOnMrp: calculateTaxBasedOnMrp,
   );
 }
 

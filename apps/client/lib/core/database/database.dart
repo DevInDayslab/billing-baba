@@ -15,6 +15,7 @@ import 'package:billing_baba/core/database/tables/inventory_stock_tables.dart';
 import 'package:billing_baba/core/database/tables/item_alternatives_table.dart';
 import 'package:billing_baba/core/database/tables/item_bom_costs_table.dart';
 import 'package:billing_baba/core/database/tables/item_bom_materials_table.dart';
+import 'package:billing_baba/core/database/tables/item_locations_table.dart';
 import 'package:billing_baba/core/database/tables/item_suppliers_table.dart';
 import 'package:billing_baba/core/database/tables/item_tier_prices_table.dart';
 import 'package:billing_baba/core/database/tables/items_table.dart';
@@ -57,6 +58,7 @@ part 'database.g.dart';
     ItemBomMaterialsLocal,
     ItemBomCostsLocal,
     ItemTierPricesLocal,
+    ItemLocationsLocal,
     UnitDefinitionsLocal,
     UnitConversionsLocal,
     TaxRatesLocal,
@@ -90,7 +92,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   /// Drift schema version — keep in sync with [schemaVersion].
-  static const currentSchemaVersion = 36;
+  static const currentSchemaVersion = 38;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -419,6 +421,45 @@ class AppDatabase extends _$AppDatabase {
           m,
           businessSettingsLocal,
           businessSettingsLocal.clientPreferences,
+        );
+      }
+      if (from < 37) {
+        await m.createTable(itemLocationsLocal);
+        await m.database.customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_item_locations_local_business_item '
+          'ON item_locations_local (business_id, item_id)',
+        );
+      }
+      if (from < 38) {
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.serialNo,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.batchNo,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.modelNo,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.expDate,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.mfgDate,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.size,
         );
       }
     },

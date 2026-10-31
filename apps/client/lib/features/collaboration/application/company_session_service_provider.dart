@@ -11,7 +11,9 @@ final companySessionServiceProvider = FutureProvider<CompanySessionService>((
 
 /// Resolves [CompanySessionService] without waiting on [companySessionServiceProvider].
 Future<CompanySessionService> readCompanySessionService(Ref ref) async {
-  final businessService = await ref.read(businessServiceProvider.future);
+  // Must watch so Switch Company invalidates stale [BusinessService] instances
+  // whose provider Ref was disposed (openCompany would fail on readActiveBusinessId).
+  final businessService = await ref.watch(businessServiceProvider.future);
   // Prefer read over watch: collaborationRepository rebuilds on every auth /
   // companySession change, which disposed this provider mid-openCompany and
   // aborted warm-up with a disposed Ref.

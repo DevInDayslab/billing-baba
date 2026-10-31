@@ -12,7 +12,7 @@ const _fieldBorderRadius = 6.0;
 const _cardBorder = Color(0xFFE0E0E0);
 const double kBusinessSignaturePreviewHeight = 96;
 
-enum _SignatureMenuAction { replace, remove }
+enum _SignatureMenuAction { replace, adjust, remove }
 
 class BusinessSignatureUploadField extends StatelessWidget {
   const BusinessSignatureUploadField({
@@ -20,6 +20,7 @@ class BusinessSignatureUploadField extends StatelessWidget {
     this.imageUrl,
     required this.onPick,
     this.onClear,
+    this.onAdjustCrop,
     super.key,
   });
 
@@ -27,6 +28,7 @@ class BusinessSignatureUploadField extends StatelessWidget {
   final String? imageUrl;
   final VoidCallback onPick;
   final VoidCallback? onClear;
+  final VoidCallback? onAdjustCrop;
 
   bool get _hasPreview =>
       previewBytes != null ||
@@ -83,6 +85,8 @@ class BusinessSignatureUploadField extends StatelessWidget {
                                 switch (action) {
                                   case _SignatureMenuAction.replace:
                                     onPick();
+                                  case _SignatureMenuAction.adjust:
+                                    onAdjustCrop?.call();
                                   case _SignatureMenuAction.remove:
                                     onClear?.call();
                                 }
@@ -92,6 +96,11 @@ class BusinessSignatureUploadField extends StatelessWidget {
                                   value: _SignatureMenuAction.replace,
                                   child: Text('Replace signature'),
                                 ),
+                                if (previewBytes != null && onAdjustCrop != null)
+                                  const PopupMenuItem(
+                                    value: _SignatureMenuAction.adjust,
+                                    child: Text('Adjust crop'),
+                                  ),
                                 if (onClear != null)
                                   const PopupMenuItem(
                                     value: _SignatureMenuAction.remove,

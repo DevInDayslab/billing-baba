@@ -1175,6 +1175,7 @@ export class ItemRepository {
           .update(itemImages)
           .set({
             sortOrder: index,
+            isPrimary: index === 0,
             updatedAt: new Date(),
             syncVersion: sql`${itemImages.syncVersion} + 1`,
           })
@@ -1187,9 +1188,37 @@ export class ItemRepository {
             ),
           );
       }
+
+      if (imageIds.length > 0) {
+        await tx
+          .update(itemImages)
+          .set({ isPrimary: false, updatedAt: new Date() })
+          .where(
+            and(
+              eq(itemImages.businessId, businessId),
+              eq(itemImages.itemId, itemId),
+              eq(itemImages.isDeleted, false),
+              notInArray(itemImages.id, imageIds.filter(Boolean)),
+            ),
+          );
+      }
     });
 
-    return this.listImages(businessId, itemId);
+    const images = await this.listImages(businessId, itemId);
+    const primary = images.find((image) => image.is_primary);
+    if (primary?.image_url) {
+      await this.db
+        .update(items)
+        .set({
+          primaryImageUrl: primary.image_url,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(eq(items.businessId, businessId), eq(items.id, itemId)),
+        );
+    }
+
+    return images;
   }
 
   async getTierPrices(

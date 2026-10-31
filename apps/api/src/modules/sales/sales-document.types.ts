@@ -36,6 +36,12 @@ export type SalesDocumentLineRecord = {
   cess_amount: string;
   line_total: string;
   sort_order: number;
+  serial_no?: string | null;
+  batch_no?: string | null;
+  model_no?: string | null;
+  exp_date?: string | null;
+  mfg_date?: string | null;
+  size?: string | null;
 };
 
 export type SalesDocumentRecord = {
@@ -140,7 +146,13 @@ export type SalesLineInsertValues = {
   cessRate?: string;
   cessAmount?: string;
   lineTotal: string;
-  sortOrder?: number;
+  sortOrder: number;
+  serialNo?: string | null;
+  batchNo?: string | null;
+  modelNo?: string | null;
+  expDate?: string | null;
+  mfgDate?: string | null;
+  size?: string | null;
   createdBy?: string | null;
   updatedBy?: string | null;
 };
@@ -159,6 +171,12 @@ export type SalesLineUpdateValues = {
   igstAmount?: string;
   lineTotal?: string;
   sortOrder?: number;
+  serialNo?: string | null;
+  batchNo?: string | null;
+  modelNo?: string | null;
+  expDate?: string | null;
+  mfgDate?: string | null;
+  size?: string | null;
   updatedBy?: string | null;
 };
 

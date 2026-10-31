@@ -16,6 +16,10 @@ abstract final class StorageKeys {
 
   /// Per-business cloud sync preference on the company list (`on` / `off`).
   static const companyListSyncByBusinessId = 'company_list_sync_by_business_id';
+
+  /// Business ids the user marked inactive on the company list.
+  static const companyListInactiveBusinessIds =
+      'company_list_inactive_business_ids';
   static const bulkItemsUpdateCalloutDismissed =
       'bulk_items_update_callout_dismissed';
   static const sidebarCollapsed = 'sidebar_collapsed';

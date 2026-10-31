@@ -11,6 +11,7 @@ import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_item_
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
 import 'package:billing_baba/features/pos/presentation/widgets/pos_product_detail_dialog.dart';
+import 'package:billing_baba/features/sale_screen/application/pos_cart_clipboard_shortcuts.dart';
 import 'package:billing_baba/shared/widgets/desktop_scrollbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -111,6 +112,8 @@ class SaleProductPane extends ConsumerWidget {
     required this.onCategoryChanged,
     required this.onItemSelected,
     this.onAddedToCart,
+    this.onCopyBillItems,
+    this.onPasteBillItems,
     super.key,
   });
 
@@ -127,6 +130,8 @@ class SaleProductPane extends ConsumerWidget {
   final ValueChanged<String?> onCategoryChanged;
   final ValueChanged<PosItem> onItemSelected;
   final VoidCallback? onAddedToCart;
+  final VoidCallback? onCopyBillItems;
+  final VoidCallback? onPasteBillItems;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -157,6 +162,8 @@ class SaleProductPane extends ConsumerWidget {
             onMoveHighlight: onMoveHighlight,
             onSubmitted: onSubmitSearch,
             onClear: onClearQuery,
+            onCopyBillItems: onCopyBillItems,
+            onPasteBillItems: onPasteBillItems,
           ),
           const SizedBox(height: AppSpacing.md),
           _CategoryStrip(
@@ -278,6 +285,8 @@ class _SaleSearchBar extends StatelessWidget {
     required this.onMoveHighlight,
     required this.onSubmitted,
     required this.onClear,
+    this.onCopyBillItems,
+    this.onPasteBillItems,
   });
 
   final TextEditingController controller;
@@ -286,6 +295,8 @@ class _SaleSearchBar extends StatelessWidget {
   final ValueChanged<int> onMoveHighlight;
   final VoidCallback onSubmitted;
   final VoidCallback onClear;
+  final VoidCallback? onCopyBillItems;
+  final VoidCallback? onPasteBillItems;
 
   @override
   Widget build(BuildContext context) {
@@ -296,6 +307,8 @@ class _SaleSearchBar extends StatelessWidget {
       onMoveHighlight: onMoveHighlight,
       onSubmitted: onSubmitted,
       onClear: onClear,
+      onCopyBillItems: onCopyBillItems,
+      onPasteBillItems: onPasteBillItems,
       autofocus: true,
     );
   }
@@ -310,6 +323,8 @@ class SaleProductSearchField extends StatelessWidget {
     required this.onMoveHighlight,
     required this.onSubmitted,
     required this.onClear,
+    this.onCopyBillItems,
+    this.onPasteBillItems,
     this.autofocus = false,
     this.compact = false,
     this.trailing,
@@ -321,6 +336,8 @@ class SaleProductSearchField extends StatelessWidget {
   final ValueChanged<int> onMoveHighlight;
   final VoidCallback onSubmitted;
   final VoidCallback onClear;
+  final VoidCallback? onCopyBillItems;
+  final VoidCallback? onPasteBillItems;
   final bool autofocus;
   final bool compact;
   final Widget? trailing;
@@ -337,6 +354,17 @@ class SaleProductSearchField extends StatelessWidget {
     final field = Focus(
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final onCopy = onCopyBillItems;
+        final onPaste = onPasteBillItems;
+        if (onCopy != null && onPaste != null) {
+          if (handlePosCartClipboardKeyEvent(
+            event,
+            onCopyBillItems: onCopy,
+            onPasteBillItems: onPaste,
+          )) {
+            return KeyEventResult.handled;
+          }
+        }
         if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
           onMoveHighlight(1);
           return KeyEventResult.handled;
@@ -570,131 +598,140 @@ class _SaleProductCardState extends ConsumerState<_SaleProductCard> {
                 width: widget.highlighted ? 2 : 1,
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ClipRRect(
-                          borderRadius: AppRadius.mdBorder,
-                          child: ColoredBox(
-                            color: AppColors.iconBackground,
-                            child: PosItemThumbnail(item: item),
-                          ),
-                        ),
-                        if (widget.rank != null)
-                          Positioned(
-                            left: AppSpacing.sm,
-                            top: AppSpacing.sm,
-                            child: _Badge(
-                              label: '#${widget.rank}',
-                              background: AppColors.primary,
-                              foreground: Colors.white,
-                            ),
-                          ),
-                        if (_hovered)
-                          Positioned(
-                            top: AppSpacing.xs,
-                            right: AppSpacing.xs,
-                            child: _SaleProductDetailButton(
-                              onTap: () => _openDetail(context),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Column(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        item.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      if (brand != null && brand.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          brand,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.labelMedium?.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.xs),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _Badge(
-                          label: inStock ? 'In Stock' : 'Out of Stock',
-                          background: inStock
-                              ? AppColors.successSoft
-                              : AppColors.dangerSoft,
-                          foreground:
-                              inStock ? AppColors.success : AppColors.danger,
+                      Expanded(
+                        flex: 3,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ClipRRect(
+                              borderRadius: AppRadius.mdBorder,
+                              child: ColoredBox(
+                                color: AppColors.iconBackground,
+                                child: PosItemThumbnail(item: item),
+                              ),
+                            ),
+                            if (widget.rank != null)
+                              Positioned(
+                                left: AppSpacing.sm,
+                                top: AppSpacing.sm,
+                                child: _Badge(
+                                  label: '#${widget.rank}',
+                                  background: AppColors.primary,
+                                  foreground: Colors.white,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
-                      Row(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (hasMrp) ...[
+                          Text(
+                            item.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          if (brand != null && brand.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.xxs),
                             Text(
-                              _currency.format(mrp),
-                              style: textTheme.labelSmall?.copyWith(
-                                color: AppColors.textSecondary,
-                                decoration: TextDecoration.lineThrough,
+                              brand,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelMedium?.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.xs),
                           ],
-                          Flexible(
-                            child: Text(
-                              _currency.format(selling),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                              ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _Badge(
+                              label: inStock ? 'In Stock' : 'Out of Stock',
+                              background: inStock
+                                  ? AppColors.successSoft
+                                  : AppColors.dangerSoft,
+                              foreground: inStock
+                                  ? AppColors.success
+                                  : AppColors.danger,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              qtyFooter,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: AppColors.textSecondary,
+                          const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            children: [
+                              if (hasMrp) ...[
+                                Text(
+                                  _currency.format(mrp),
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  _currency.format(selling),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                          _SaleProductInfoButton(
-                            tooltip: _saleProductInfoTooltip(item, locations),
-                            onTap: () => _openDetail(context),
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  qtyFooter,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              _SaleProductInfoButton(
+                                tooltip: _saleProductInfoTooltip(
+                                  item,
+                                  locations,
+                                ),
+                                onTap: () => _openDetail(context),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                if (_hovered)
+                  Positioned(
+                    top: AppSpacing.xs,
+                    right: AppSpacing.xs,
+                    child: _SaleProductDetailButton(
+                      onTap: () => _openDetail(context),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -744,19 +781,21 @@ class _SaleProductDetailButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface.withValues(alpha: 0.92),
-      elevation: 1,
-      shadowColor: Colors.black26,
+      color: Colors.black.withValues(alpha: 0.62),
+      elevation: 2,
+      shadowColor: Colors.black45,
       borderRadius: AppRadius.smBorder,
       child: InkWell(
         borderRadius: AppRadius.smBorder,
         onTap: onTap,
+        splashColor: Colors.white24,
+        highlightColor: Colors.white12,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xxs),
           child: Icon(
             LucideIcons.arrowUpRight,
-            size: 14,
-            color: AppColors.textSecondary,
+            size: 20,
+            color: Colors.white,
           ),
         ),
       ),

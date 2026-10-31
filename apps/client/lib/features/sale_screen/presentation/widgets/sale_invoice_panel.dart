@@ -12,10 +12,13 @@ import 'package:billing_baba/features/inventory/application/inventory_items_prov
 import 'package:billing_baba/features/inventory/application/inventory_search_engine.dart';
 import 'package:billing_baba/features/inventory/application/inventory_search_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/pos/application/pos_cart_clipboard.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/sales/utils/sale_price_input.dart';
+import 'package:billing_baba/features/sale_screen/application/pos_cart_clipboard_handlers.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_invoice_focus_provider.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_alternative_replace_dialog.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_line_discount_dialog.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_price_increment_dialog.dart';
@@ -30,6 +33,8 @@ import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_pane
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_share_bill_dialog.dart';
+import 'package:billing_baba/rui/rui.dart';
+import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:billing_baba/shared/widgets/desktop_scrollbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -175,34 +180,24 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
     _itemsTableKey.currentState?.openBillLineSearch();
   }
 
-  Future<void> _copyBillItemsToClipboard(PosCartState cart) async {
-    if (cart.items.isEmpty) return;
-
-    final text = cart.items
-        .map(
-          (line) =>
-              '${line.item.name}: ${_money.format(line.effectiveUnitPrice)}',
-        )
-        .join('\n');
-
-    await Clipboard.setData(ClipboardData(text: text));
+  void _copyBillItems(PosCartState cart) {
+    if (!copyPosCartBillItems(
+      ref: ref,
+      sessionKey: widget.cartSessionKey,
+    )) {
+      return;
+    }
     if (!mounted) return;
+    showPosCartCopySnackBar(context, cart.items.length);
+  }
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Copied to clipboard'),
-        content: const Text(
-          'Item names and prices from this bill were copied to the clipboard.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
+  void _pasteBillItems() {
+    final result = pastePosCartBillItems(
+      ref: ref,
+      sessionKey: widget.cartSessionKey,
     );
+    if (result == null || !mounted) return;
+    showPosCartPasteSnackBar(context, result);
   }
 
   @override
@@ -212,68 +207,99 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
     final heldBills = cart.heldBills;
     final parties = ref.watch(partyPickerListProvider);
     final textTheme = Theme.of(context).textTheme;
+    final canPasteBillItems =
+        !cart.orderType.isSaleReturnMode &&
+        ref.watch(posCartClipboardProvider).isNotEmpty;
+    final isReturnMode = cart.orderType == SaleScreenOrderType.saleReturn;
 
-    final invoiceHeader = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SalePanelDocumentHeader(
-          cartSessionKey: cartSessionKey,
-          invoiceDatePickerKey: _invoiceDatePickerKey,
-        ),
-        if (heldBills.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _InvoiceHeldBillsChip(
-                count: heldBills.length,
-                onTap: () => HoldBillsPanel.show(
-                  context,
-                  cartSessionKey: cartSessionKey,
+    final invoiceHeader = RuiOutlinedSurface(
+      padding: RuiMetrics.headerInset,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SalePanelDocumentHeader(
+            cartSessionKey: cartSessionKey,
+            invoiceDatePickerKey: _invoiceDatePickerKey,
+          ),
+          if (heldBills.isNotEmpty && !isReturnMode)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _InvoiceHeldBillsChip(
+                  count: heldBills.length,
+                  onTap: () => HoldBillsPanel.show(
+                    context,
+                    cartSessionKey: cartSessionKey,
+                  ),
                 ),
               ),
             ),
+          const SizedBox(height: AppSpacing.sm),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const estimatedActionsWidth = 280.0;
+              final customerWidth = (constraints.maxWidth -
+                      estimatedActionsWidth -
+                      RuiMetrics.headerFieldGap)
+                  .clamp(160.0, double.infinity);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: customerWidth,
+                    child: _CustomerMenu(
+                      parties: parties,
+                      selectedName: cart.customerName,
+                      onSelected: (name, partyId) {
+                        ref
+                            .read(
+                              posCartProvider(sessionKey: cartSessionKey)
+                                  .notifier,
+                            )
+                            .setCustomerName(name, partyId: partyId);
+                      },
+                    ),
+                  ),
+                  const Spacer(),
+                  const SizedBox(width: RuiMetrics.headerFieldGap),
+                  _InvoiceHeaderQuickActions(
+                    billActionsEnabled:
+                        cart.items.isNotEmpty && !isReturnMode,
+                    canPasteBillItems: canPasteBillItems,
+                    showHold: !isReturnMode,
+                    onBillLineSearch: _openBillLineSearch,
+                    onCopyBillItems: () => _copyBillItems(cart),
+                    onPasteBillItems: _pasteBillItems,
+                    onHold: widget.onHold,
+                    onClear: widget.onClear,
+                    onShare: () => SaleScreenShareBillDialog.show(
+                      context,
+                      cartSessionKey: cartSessionKey,
+                    ),
+                    onPrint: widget.onPrint,
+                  ),
+                ],
+              );
+            },
           ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: _CustomerMenu(
-                parties: parties,
-                selectedName: cart.customerName,
-                onSelected: (name, partyId) {
-                  ref
-                      .read(
-                        posCartProvider(sessionKey: cartSessionKey).notifier,
-                      )
-                      .setCustomerName(name, partyId: partyId);
-                },
-              ),
+          parties.maybeWhen(
+            data: (list) => SaleInvoicePartyLedgerChips(
+              parties: list,
+              customerName: cart.customerName,
             ),
-            const SizedBox(width: AppSpacing.xs),
-            _InvoiceHeaderQuickActions(
-              enabled: cart.items.isNotEmpty,
-              onBillLineSearch: _openBillLineSearch,
-              onCopyBillItems: () => unawaited(_copyBillItemsToClipboard(cart)),
-              onHold: widget.onHold,
-              onClear: widget.onClear,
-              onShare: () => SaleScreenShareBillDialog.show(
-                context,
-                cartSessionKey: cartSessionKey,
-              ),
-              onPrint: widget.onPrint,
-            ),
-          ],
-        ),
-        parties.maybeWhen(
-          data: (list) => SaleInvoicePartyLedgerChips(
-            parties: list,
-            customerName: cart.customerName,
+            orElse: () => const SizedBox.shrink(),
           ),
-          orElse: () => const SizedBox.shrink(),
-        ),
+        ],
+      ),
+    );
+
+    final invoiceHeaderBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        invoiceHeader,
         const SizedBox(height: AppSpacing.sm),
       ],
     );
@@ -282,6 +308,7 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
       key: _itemsTableKey,
       cartSessionKey: cartSessionKey,
       textTheme: textTheme,
+      isReturnMode: isReturnMode,
     );
 
     final invoiceFooter = Column(
@@ -342,7 +369,7 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            invoiceHeader,
+            invoiceHeaderBlock,
             Expanded(child: invoiceLines),
             invoiceFooter,
           ],
@@ -354,19 +381,25 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
 
 class _InvoiceHeaderQuickActions extends StatelessWidget {
   const _InvoiceHeaderQuickActions({
-    required this.enabled,
+    required this.billActionsEnabled,
+    required this.canPasteBillItems,
     required this.onBillLineSearch,
     required this.onCopyBillItems,
+    required this.onPasteBillItems,
     required this.onHold,
+    required this.showHold,
     required this.onClear,
     required this.onShare,
     required this.onPrint,
   });
 
-  final bool enabled;
+  final bool billActionsEnabled;
+  final bool canPasteBillItems;
   final VoidCallback onBillLineSearch;
   final VoidCallback onCopyBillItems;
+  final VoidCallback onPasteBillItems;
   final VoidCallback onHold;
+  final bool showHold;
   final VoidCallback onClear;
   final VoidCallback onShare;
   final VoidCallback onPrint;
@@ -376,86 +409,50 @@ class _InvoiceHeaderQuickActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _InvoiceHeaderIconAction(
+        RuiIconButton(
           tooltip: 'Search items in bill',
           icon: Icons.search,
-          onPressed: enabled ? onBillLineSearch : null,
+          onPressed: billActionsEnabled ? onBillLineSearch : null,
         ),
         const SizedBox(width: AppSpacing.xs),
-        _InvoiceHeaderIconAction(
-          tooltip: 'Copy item names and prices',
+        RuiIconButton(
+          tooltip: 'Paste bill items (Ctrl+V)',
+          icon: Icons.content_paste_outlined,
+          onPressed: canPasteBillItems ? onPasteBillItems : null,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        RuiIconButton(
+          tooltip: 'Copy bill items (Ctrl+C)',
           icon: Icons.content_copy_outlined,
-          onPressed: enabled ? onCopyBillItems : null,
+          onPressed: billActionsEnabled ? onCopyBillItems : null,
         ),
+        if (showHold) ...[
+          const SizedBox(width: AppSpacing.xs),
+          RuiIconButton(
+            tooltip: 'Hold',
+            icon: Icons.pause_circle_outline,
+            onPressed: billActionsEnabled ? onHold : null,
+          ),
+        ],
         const SizedBox(width: AppSpacing.xs),
-        _InvoiceHeaderIconAction(
-          tooltip: 'Hold',
-          icon: Icons.pause_circle_outline,
-          onPressed: enabled ? onHold : null,
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        _InvoiceHeaderIconAction(
+        RuiIconButton(
           tooltip: 'Clear',
           icon: Icons.delete_outline,
-          onPressed: enabled ? onClear : null,
+          onPressed: billActionsEnabled ? onClear : null,
         ),
         const SizedBox(width: AppSpacing.xs),
-        _InvoiceHeaderIconAction(
+        RuiIconButton(
           tooltip: 'Share bill',
           icon: Icons.share_outlined,
-          onPressed: enabled ? onShare : null,
+          onPressed: billActionsEnabled ? onShare : null,
         ),
         const SizedBox(width: AppSpacing.xs),
-        _InvoiceHeaderIconAction(
+        RuiIconButton(
           tooltip: 'Print',
           icon: Icons.print_outlined,
-          onPressed: enabled ? onPrint : null,
+          onPressed: billActionsEnabled ? onPrint : null,
         ),
       ],
-    );
-  }
-}
-
-class _InvoiceHeaderIconAction extends StatelessWidget {
-  const _InvoiceHeaderIconAction({
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-
-    return Tooltip(
-      message: tooltip,
-      waitDuration: const Duration(milliseconds: 400),
-      child: IconButton(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 20),
-        visualDensity: VisualDensity.compact,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-        style: IconButton.styleFrom(
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ).copyWith(
-          foregroundColor: WidgetStateProperty.resolveWith((states) {
-            if (!enabled) {
-              return AppColors.textSecondary.withValues(alpha: 0.35);
-            }
-            if (states.contains(WidgetState.hovered) ||
-                states.contains(WidgetState.focused) ||
-                states.contains(WidgetState.pressed)) {
-              return AppColors.primary;
-            }
-            return AppColors.textSecondary;
-          }),
-        ),
-      ),
     );
   }
 }
@@ -534,7 +531,6 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
   final _link = LayerLink();
   final _fieldKey = GlobalKey();
   OverlayEntry? _overlay;
-  double? _trackedWidth;
 
   @override
   void dispose() {
@@ -546,15 +542,22 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
   void _close() {
     _overlay?.remove();
     _overlay = null;
-    _trackedWidth = null;
     if (mounted) setState(() {});
   }
 
   void _open() {
     if (_overlay != null) return;
-    _overlay = OverlayEntry(builder: (overlayContext) => _buildOverlay());
-    Overlay.of(context).insert(_overlay!);
+    _overlay = OverlayEntry(builder: (_) => _buildOverlay());
+    Overlay.of(context, rootOverlay: true).insert(_overlay!);
     setState(() {});
+  }
+
+  void _scheduleOverlayRebuild() {
+    if (_overlay == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _overlay == null) return;
+      _overlay?.markNeedsBuild();
+    });
   }
 
   void _toggle() {
@@ -614,7 +617,7 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
 
     return (
       width: box.size.width,
-      maxHeight: available > 0 ? available : 0,
+      maxHeight: available.clamp(0.0, 420.0),
       openAbove: openAbove,
     );
   }
@@ -671,73 +674,84 @@ class _CustomerMenuState extends ConsumerState<_CustomerMenu> {
   @override
   Widget build(BuildContext context) {
     ref.listen(partyPickerListProvider, (_, _) {
-      _overlay?.markNeedsBuild();
+      _scheduleOverlayRebuild();
     });
 
-    final label = isWalkInCartCustomerName(widget.selectedName)
+    final baseLabel = isWalkInCartCustomerName(widget.selectedName)
         ? PosConstants.walkInCustomerLabel
         : widget.selectedName!.trim();
     final isOpen = _overlay != null;
     final selectedParty = _resolveSelectedParty();
+    final outstanding = selectedParty != null
+        ? PartyModel.displayOutstanding(selectedParty.balance)
+        : null;
+    final nameStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: AppColors.textPrimary,
+    );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (_overlay != null && _trackedWidth != constraints.maxWidth) {
-          final width = constraints.maxWidth;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted || _overlay == null || _trackedWidth == width) return;
-            _trackedWidth = width;
-            _overlay?.markNeedsBuild();
-          });
-        }
-        return CompositedTransformTarget(
-          link: _link,
-          child: InkWell(
-            key: _fieldKey,
-            onTap: _toggle,
-            borderRadius: AppRadius.mdBorder,
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: 'Customer',
-                floatingLabelBehavior: FloatingLabelBehavior.always,
-                labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-                prefixIcon: const Icon(Icons.person_outline),
-                suffixIcon: isOpen
-                    ? IconButton(
-                        tooltip: 'Close',
-                        onPressed: _close,
-                        icon: const Icon(Icons.close),
-                      )
-                    : const Icon(Icons.expand_more),
-                border: OutlineInputBorder(borderRadius: AppRadius.mdBorder),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: AppRadius.mdBorder,
-                  borderSide: const BorderSide(color: posCardBorder),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (selectedParty != null)
-                    PartyRelationshipStatusSelector(party: selectedParty),
-                ],
-              ),
+    return CompositedTransformTarget(
+      link: _link,
+      child: InkWell(
+        key: _fieldKey,
+        onTap: _toggle,
+        borderRadius: BorderRadius.circular(RuiMetrics.fieldRadius),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: 'Customer',
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            filled: true,
+            fillColor: AppColors.surface,
+            labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: AppColors.textSecondary,
+              fontSize: 12,
             ),
+            prefixIcon: const Icon(Icons.person_outline, size: 20),
+            suffixIcon: isOpen
+                ? IconButton(
+                    tooltip: 'Close',
+                    onPressed: _close,
+                    icon: const Icon(Icons.close),
+                  )
+                : const Icon(Icons.expand_more),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(RuiMetrics.fieldRadius),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(RuiMetrics.fieldRadius),
+              borderSide: const BorderSide(color: RuiMetrics.borderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(RuiMetrics.fieldRadius),
+              borderSide: const BorderSide(color: AppColors.primary),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            isDense: true,
           ),
-        );
-      },
+          child: Row(
+            children: [
+              Expanded(
+                child: AppEllipsisText(
+                  baseLabel,
+                  style: nameStyle,
+                  maxLines: 1,
+                ),
+              ),
+              if (outstanding != null)
+                Text(
+                  ' ($outstanding)',
+                  style: nameStyle,
+                  maxLines: 1,
+                ),
+              if (selectedParty != null)
+                PartyRelationshipStatusSelector(party: selectedParty),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1022,11 +1036,13 @@ class _SaleInvoiceItemsTable extends ConsumerStatefulWidget {
   const _SaleInvoiceItemsTable({
     required this.cartSessionKey,
     required this.textTheme,
+    required this.isReturnMode,
     super.key,
   });
 
   final String cartSessionKey;
   final TextTheme textTheme;
+  final bool isReturnMode;
 
   @override
   ConsumerState<_SaleInvoiceItemsTable> createState() =>
@@ -1248,7 +1264,7 @@ class _SaleInvoiceItemsTableState
         ],
         Expanded(
           child: !hasItems
-              ? const _SaleInvoiceEmptyState()
+              ? _SaleInvoiceEmptyState(isReturnMode: widget.isReturnMode)
               : DesktopScrollbar(
                   controller: _itemsScrollController,
                   child: ListView.separated(
@@ -1278,7 +1294,9 @@ class _SaleInvoiceItemsTableState
 }
 
 class _SaleInvoiceEmptyState extends StatelessWidget {
-  const _SaleInvoiceEmptyState();
+  const _SaleInvoiceEmptyState({required this.isReturnMode});
+
+  final bool isReturnMode;
 
   @override
   Widget build(BuildContext context) {
@@ -1301,14 +1319,16 @@ class _SaleInvoiceEmptyState extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                LucideIcons.shoppingBasket,
+                isReturnMode ? LucideIcons.rotateCcw : LucideIcons.shoppingBasket,
                 size: 32,
                 color: AppColors.primary.withValues(alpha: 0.55),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Add products from the catalog',
+              isReturnMode
+                  ? 'No return lines yet'
+                  : 'Add products from the catalog',
               style: textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
@@ -1317,7 +1337,9 @@ class _SaleInvoiceEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Select items on the left to add them to the bill.',
+              isReturnMode
+                  ? 'Tap products under an invoice on the left to add them here.'
+                  : 'Select items on the left to add them to the bill.',
               style: textTheme.bodySmall?.copyWith(
                 color: AppColors.textSecondary,
               ),

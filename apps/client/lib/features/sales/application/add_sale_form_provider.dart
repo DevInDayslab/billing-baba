@@ -4,6 +4,8 @@ import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/loyalty/application/loyalty_service.dart';
 import 'package:billing_baba/features/loyalty/loyalty_points_calculator.dart';
 import 'package:billing_baba/features/loyalty/models/loyalty_dto.dart';
@@ -923,7 +925,7 @@ class AddSaleForm extends _$AddSaleForm {
       catalogItem,
       partyPriceTier: _effectivePriceTier(),
       fallbackTaxPercent: fallback,
-    ).copyWith(mrp: catalogItem.salePrice);
+    ).copyWith(mrp: catalogItem.mrp);
     if (applied.taxPercent > 0) {
       unawaited(rememberInvoiceLineTax(ref, applied.taxPercent));
     }
@@ -1143,10 +1145,14 @@ class AddSaleForm extends _$AddSaleForm {
     try {
       final service = await ref.read(salesServiceProvider.future);
       final isGstFormal = ref.read(gstFormalDocumentProvider);
+      final calculateTaxOnMrp =
+          ref.read(itemSettingsProvider).value?.calculateTaxBasedOnMrp ??
+          ItemSettings.defaults().calculateTaxBasedOnMrp;
       final document = await service.saveDraft(
         state,
         itemNameToId: _itemNameToId(),
         isGstFormal: isGstFormal,
+        calculateTaxBasedOnMrp: calculateTaxOnMrp,
       );
       final synced = await syncTransactionAttachments(
         ref,
@@ -1293,9 +1299,13 @@ class AddSaleForm extends _$AddSaleForm {
           documentId: result.document.id,
         );
       } else {
+        final calculateTaxOnMrp =
+            ref.read(itemSettingsProvider).value?.calculateTaxBasedOnMrp ??
+            ItemSettings.defaults().calculateTaxBasedOnMrp;
         final document = await service.saveDraft(
           state,
           itemNameToId: _itemNameToId(),
+          calculateTaxBasedOnMrp: calculateTaxOnMrp,
         );
         final synced = await syncTransactionAttachments(
           ref,

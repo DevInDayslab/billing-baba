@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_opening_stock_local_applier.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.dart';
@@ -29,11 +30,13 @@ class ItemMasterRepository {
     required this._businessIdReader,
     required InventoryStockLocalDataSource stockLocal,
     required GodownLocalSource godowns,
+    required ItemLocationLocalSource itemLocations,
     this._deviceIdReader,
   }) : _openingStock = ItemOpeningStockLocalApplier(
          stockLocal: stockLocal,
          godowns: godowns,
-       );
+       ),
+       _itemLocations = itemLocations;
 
   final ItemLocalSource _local;
   final SyncQueue _syncQueue;
@@ -41,11 +44,14 @@ class ItemMasterRepository {
   final String Function() _businessIdReader;
   final String? Function()? _deviceIdReader;
   final ItemOpeningStockLocalApplier _openingStock;
+  final ItemLocationLocalSource _itemLocations;
 
   /// One in-flight hydrate per business so list/watch/warm do not stampede.
   static final Map<String, Future<void>> _hydrateInFlight = {};
 
   ItemLocalSource get local => _local;
+
+  ItemLocationLocalSource get itemLocations => _itemLocations;
 
   String _requireBusinessId() {
     final id = _businessIdReader().trim();
@@ -172,20 +178,39 @@ class ItemMasterRepository {
     final businessId = _requireBusinessId();
     final local = await _local.getActiveDetail(id);
     if (local != null) {
-      return _openingStock.enrichDetail(businessId: businessId, detail: local);
+      return _enrichDetail(businessId, local);
     }
     try {
       final remote = await _remote.getItem(id);
       await _local.upsertFromDetailDto(businessId, remote);
+      if (remote.locations.isNotEmpty) {
+        await _itemLocations.upsertFromDetailSummaries(
+          businessId: businessId,
+          itemId: id,
+          summaries: remote.locations,
+          at: DateTime.now().toUtc(),
+        );
+      }
       final localDetail = await _local.getActiveDetail(id);
       if (localDetail == null) return remote;
-      return _openingStock.enrichDetail(
-        businessId: businessId,
-        detail: localDetail,
-      );
+      return _enrichDetail(businessId, localDetail);
     } on Object {
       return null;
     }
+  }
+
+  Future<ItemDetailDto> _enrichDetail(
+    String businessId,
+    ItemDetailDto detail,
+  ) async {
+    final withOpening = await _openingStock.enrichDetail(
+      businessId: businessId,
+      detail: detail,
+    );
+    return _itemLocations.enrichDetail(
+      businessId: businessId,
+      detail: withOpening,
+    );
   }
 
   Future<ItemDetailDto> create(CreateItemRequest request) async {
@@ -229,6 +254,15 @@ class ItemMasterRepository {
       at: now,
       deviceId: _deviceIdReader?.call(),
     );
+    if (request.location != null) {
+      await _itemLocations.upsertFromRequest(
+        businessId: businessId,
+        itemId: id,
+        location: request.location!,
+        at: now,
+        deviceId: _deviceIdReader?.call(),
+      );
+    }
 
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
@@ -243,7 +277,7 @@ class ItemMasterRepository {
       clientUpdatedAt: now,
     );
     final detail = (await _local.getActiveDetail(id))!;
-    return _openingStock.enrichDetail(businessId: businessId, detail: detail);
+    return _enrichDetail(businessId, detail);
   }
 
   Future<ItemDetailDto> update(String id, UpdateItemRequest request) async {
@@ -293,6 +327,15 @@ class ItemMasterRepository {
       at: now,
       deviceId: _deviceIdReader?.call(),
     );
+    if (request.location != null) {
+      await _itemLocations.upsertFromRequest(
+        businessId: businessId,
+        itemId: id,
+        location: request.location!,
+        at: now,
+        deviceId: _deviceIdReader?.call(),
+      );
+    }
 
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
@@ -308,7 +351,7 @@ class ItemMasterRepository {
       clientUpdatedAt: now,
     );
     final detail = (await _local.getActiveDetail(id))!;
-    return _openingStock.enrichDetail(businessId: businessId, detail: detail);
+    return _enrichDetail(businessId, detail);
   }
 
   Future<void> softDelete(String id) async {

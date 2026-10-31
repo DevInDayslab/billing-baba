@@ -17,6 +17,7 @@ import 'package:billing_baba/features/inventory/data/inventory_movement_projecto
 import 'package:billing_baba/features/inventory/data/inventory_repository.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/models/requests/category_requests.dart';
@@ -325,6 +326,7 @@ Future<_DeviceHarness> _openDevice({
       deviceIdReader: () => deviceId,
       stockLocal: InventoryStockLocalDataSource(db),
       godowns: GodownLocalSource(db),
+      itemLocations: ItemLocationLocalSource(db),
     ),
   );
   final partyRepo = PartyMasterRepository(
@@ -342,6 +344,7 @@ Future<_DeviceHarness> _openDevice({
     deviceIdReader: () => deviceId,
     stockLocal: InventoryStockLocalDataSource(db),
     godowns: GodownLocalSource(db),
+    itemLocations: ItemLocationLocalSource(db),
   );
 
   final metadata = SyncMetadataStore(storage);

@@ -53,6 +53,12 @@ type LineRow = {
   cessAmount: string;
   lineTotal: string;
   sortOrder: number;
+  serialNo?: string | null;
+  batchNo?: string | null;
+  modelNo?: string | null;
+  expDate?: string | null;
+  mfgDate?: string | null;
+  size?: string | null;
 };
 
 export function toSalesDocumentLineRecord(
@@ -75,6 +81,12 @@ export function toSalesDocumentLineRecord(
     cess_amount: row.cessAmount ?? '0',
     line_total: row.lineTotal,
     sort_order: row.sortOrder,
+    serial_no: row.serialNo ?? null,
+    batch_no: row.batchNo ?? null,
+    model_no: row.modelNo ?? null,
+    exp_date: row.expDate ?? null,
+    mfg_date: row.mfgDate ?? null,
+    size: row.size ?? null,
   };
 }
 

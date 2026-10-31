@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/pos/application/pos_sale_mapper.dart';
 import 'package:billing_baba/features/pos/application/pos_session_service.dart';
@@ -30,6 +32,9 @@ Future<PosSaleService> posSaleService(Ref ref) async {
     localDataSource: localDataSource,
     commandRepository: commandRepository,
     godownLocal: godownLocal,
+    calculateTaxBasedOnMrp: () =>
+        ref.read(itemSettingsProvider).value?.calculateTaxBasedOnMrp ??
+        ItemSettings.defaults().calculateTaxBasedOnMrp,
   );
 }
 
@@ -39,12 +44,14 @@ class PosSaleService {
     required this._localDataSource,
     required this._commandRepository,
     required this._godownLocal,
+    required this._calculateTaxBasedOnMrp,
   });
 
   final PosSessionService _sessionService;
   final PosLocalDataSource _localDataSource;
   final SalesInvoiceCommandRepository _commandRepository;
   final GodownLocalSource _godownLocal;
+  final bool Function() _calculateTaxBasedOnMrp;
 
   Future<PosSale> completeSale({
     required String businessId,
@@ -71,6 +78,7 @@ class PosSaleService {
       partyId: partyId ?? cart.partyId,
       notes: notes,
       useSystemDocumentDateTime: useSystemDocumentDateTime,
+      calculateTaxBasedOnMrp: _calculateTaxBasedOnMrp(),
     );
     final itemNameToId = {
       for (final item in cart.items) item.item.name: item.item.id,

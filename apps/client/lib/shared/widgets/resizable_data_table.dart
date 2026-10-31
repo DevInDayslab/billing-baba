@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:flutter/gestures.dart';
@@ -464,10 +465,8 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
           return table;
         }
 
-        return Scrollbar(
+        return AppScrollbar(
           controller: _horizontalScrollController,
-          thumbVisibility: true,
-          interactive: true,
           notificationPredicate: (notification) => notification.depth == 0,
           child: SingleChildScrollView(
             controller: _horizontalScrollController,
@@ -527,8 +526,7 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
         ? rowsColumn
         : SizedBox(
             height: bodyMaxHeight,
-            child: Scrollbar(
-              thumbVisibility: true,
+            child: AppScrollbar(
               child: SingleChildScrollView(
                 child: rowsColumn,
               ),

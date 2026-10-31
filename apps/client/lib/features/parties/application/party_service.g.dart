@@ -46,7 +46,7 @@ final class PartyServiceProvider
   }
 }
 
-String _$partyServiceHash() => r'00eabf815a9334f2ac7278961a69ddd40fd05af9';
+String _$partyServiceHash() => r'd15e85d6f063d0a49e1d7f730ecb0066ae297440';
 
 @ProviderFor(PartyList)
 final partyListProvider = PartyListProvider._();
@@ -72,7 +72,7 @@ final class PartyListProvider
   PartyList create() => PartyList();
 }
 
-String _$partyListHash() => r'7e8bd750adcd4aeea16fc52967f2571c9ea5a34a';
+String _$partyListHash() => r'2aebb4380f4fff1b4b10fb6d206eb0affa6a8d0c';
 
 abstract class _$PartyList extends $AsyncNotifier<List<PartyModel>> {
   FutureOr<List<PartyModel>> build();

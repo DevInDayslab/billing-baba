@@ -3,9 +3,10 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_service.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
+import 'package:billing_baba/shared/widgets/desktop_scrollbar.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -39,6 +40,7 @@ class SaleScreenGstSellingRateDialog extends ConsumerStatefulWidget {
     return showDialog<SaleScreenGstSellingRateDialogResult>(
       context: context,
       barrierDismissible: false,
+      barrierColor: Colors.black54,
       builder: (context) => SaleScreenGstSellingRateDialog(lines: lines),
     ).then((value) => value ?? SaleScreenGstSellingRateDialogResult.cancelled);
   }
@@ -52,6 +54,7 @@ class _SaleScreenGstSellingRateDialogState
     extends ConsumerState<SaleScreenGstSellingRateDialog> {
   late final Map<String, TextEditingController> _controllers;
   late final Map<String, FocusNode> _focusNodes;
+  final _listController = ScrollController();
   bool _isSaving = false;
   String? _errorMessage;
 
@@ -73,6 +76,7 @@ class _SaleScreenGstSellingRateDialogState
 
   @override
   void dispose() {
+    _listController.dispose();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -126,23 +130,38 @@ class _SaleScreenGstSellingRateDialogState
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      backgroundColor: AppColors.surface,
+      elevation: 8,
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xl,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.lgBorder),
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 560),
+        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 12, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.md,
+              ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF3E0),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
                     child: const Icon(
                       LucideIcons.receipt,
@@ -150,18 +169,34 @@ class _SaleScreenGstSellingRateDialogState
                       color: Color(0xFFF57C00),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'GST selling rate required',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'GST selling rate required',
+                          style: textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Some items have purchase price without tax. Enter a '
+                          'GST-inclusive selling rate for each item below, or '
+                          'proceed without updating.',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Close',
                     onPressed: _isSaving
                         ? null
                         : () => Navigator.of(context).pop(
@@ -172,64 +207,122 @@ class _SaleScreenGstSellingRateDialogState
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                'Some items have purchase price without tax. Add a GST-inclusive '
-                'selling rate on the item, or proceed without updating.',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: AppColors.textSecondary,
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Text(
+                      'Item',
+                      style: saleFieldLabelStyle.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    flex: 4,
+                    child: Text(
+                      'GST selling rate (incl. tax)',
+                      style: saleFieldLabelStyle.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: DesktopScrollbar(
+                controller: _listController,
+                child: ListView.separated(
+                  controller: _listController,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  shrinkWrap: true,
+                  itemCount: widget.lines.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (context, index) {
+                    final line = widget.lines[index];
+                    final controller = _controllers[line.item.id]!;
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFAFAFA),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        border: Border.all(color: saleFieldBorderColor),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: Text(
+                                line.item.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: saleFieldTextStyle.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              flex: 4,
+                              child: TextField(
+                                controller: controller,
+                                focusNode: _focusNodes[line.item.id],
+                                style: saleFieldTextStyle,
+                                decoration: buildSaleFieldDecoration(
+                                  hint: line.item.price > 0
+                                      ? _currency.format(line.item.price)
+                                      : 'Enter rate',
+                                  compact: true,
+                                  filled: true,
+                                ),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                inputFormatters: const [
+                                  indianItemPriceInputFormatter,
+                                ],
+                                enabled: !_isSaving,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                shrinkWrap: true,
-                itemCount: widget.lines.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final line = widget.lines[index];
-                  final controller = _controllers[line.item.id]!;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        line.item.name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      TextField(
-                        controller: controller,
-                        focusNode: _focusNodes[line.item.id],
-                        decoration: InputDecoration(
-                          labelText: 'GST selling rate (incl. tax)',
-                          hintText: _currency.format(line.item.price),
-                          isDense: true,
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: const [
-                          indianItemPriceInputFormatter,
-                        ],
-                        enabled: !_isSaving,
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
             if (_errorMessage != null) ...[
-              const SizedBox(height: 8),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xs,
+                  AppSpacing.lg,
+                  0,
+                ),
                 child: Text(
                   _errorMessage!,
                   style: const TextStyle(
@@ -239,9 +332,9 @@ class _SaleScreenGstSellingRateDialogState
                 ),
               ),
             ],
-            const SizedBox(height: 16),
+            const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              padding: const EdgeInsets.all(AppSpacing.lg),
               child: Row(
                 children: [
                   TextButton(
