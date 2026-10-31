@@ -14,8 +14,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 const _hiddenAccent = Color(0xFF7C3AED);
 const _hiddenBg = Color(0xFFF3E8FF);
-const _outstandingAccent = Color(0xFFC62828);
-const _outstandingBg = Color(0xFFFFEBEE);
 
 final _currency = NumberFormat.currency(
   locale: 'en_IN',
@@ -23,7 +21,7 @@ final _currency = NumberFormat.currency(
   decimalDigits: 2,
 );
 
-/// Compact Hidden Ledger + Outstanding row below the POS customer field.
+/// Compact Hidden Ledger row below the POS customer field when applicable.
 class SaleInvoicePartyLedgerChips extends ConsumerWidget {
   const SaleInvoicePartyLedgerChips({
     required this.parties,
@@ -53,43 +51,24 @@ class SaleInvoicePartyLedgerChips extends ConsumerWidget {
         party.unrecoveredAmount;
 
     final showHidden = canViewHiddenLedger && hiddenBalance > 0;
-    final outstandingLabel = PartyModel.displayOutstanding(party.balance);
+    if (!showHidden) {
+      return const SizedBox.shrink();
+    }
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: Row(
         children: [
-          if (showHidden) ...[
-            Expanded(
-              child: _CompactLedgerChip(
-                label: 'Hidden Ledger',
-                amount: _currency.format(hiddenBalance),
-                tooltip:
-                    'Seller-only balance — not shown on customer bills or statements.',
-                icon: LucideIcons.book,
-                accent: _hiddenAccent,
-                background: _hiddenBg,
-                onTap: () => context.go(AppRoutes.partyHiddenLedger),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
           Expanded(
             child: _CompactLedgerChip(
-              label: 'Outstanding',
-              amount: outstandingLabel,
-              tooltip: 'Current party balance (receivable or payable).',
-              icon: LucideIcons.wallet,
-              accent: _outstandingAccent,
-              background: _outstandingBg,
-              emphasized: true,
-              showChevron: true,
-              onTap: () => context.go(
-                Uri(
-                  path: AppRoutes.partyDetails,
-                  queryParameters: {'partyId': party.id},
-                ).toString(),
-              ),
+              label: 'Hidden Ledger',
+              amount: _currency.format(hiddenBalance),
+              tooltip:
+                  'Seller-only balance — not shown on customer bills or statements.',
+              icon: LucideIcons.book,
+              accent: _hiddenAccent,
+              background: _hiddenBg,
+              onTap: () => context.go(AppRoutes.partyHiddenLedger),
             ),
           ),
         ],
@@ -118,8 +97,6 @@ class _CompactLedgerChip extends StatelessWidget {
     required this.accent,
     required this.background,
     required this.onTap,
-    this.emphasized = false,
-    this.showChevron = false,
   });
 
   final String label;
@@ -129,20 +106,18 @@ class _CompactLedgerChip extends StatelessWidget {
   final Color accent;
   final Color background;
   final VoidCallback onTap;
-  final bool emphasized;
-  final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
     final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-      fontSize: emphasized ? 11 : 10,
-      fontWeight: emphasized ? FontWeight.w600 : FontWeight.w500,
-      color: emphasized ? accent : AppColors.textSecondary,
+      fontSize: 10,
+      fontWeight: FontWeight.w500,
+      color: AppColors.textSecondary,
       height: 1.2,
     );
     final amountStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
       fontSize: 12,
-      fontWeight: emphasized ? FontWeight.w800 : FontWeight.w700,
+      fontWeight: FontWeight.w700,
       color: accent,
       height: 1.2,
     );
@@ -192,12 +167,6 @@ class _CompactLedgerChip extends StatelessWidget {
                   style: amountStyle,
                 ),
               ),
-              if (showChevron)
-                Icon(
-                  Icons.chevron_right,
-                  size: 14,
-                  color: AppColors.textSecondary.withValues(alpha: 0.7),
-                ),
             ],
           ),
         ),

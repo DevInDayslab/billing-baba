@@ -44,8 +44,8 @@ class ItemBatchTrackingSelector extends StatelessWidget {
               ItemSettingsInfoKey.batchTracking,
             ),
           ),
-          const Spacer(),
-          if (enabled)
+          if (enabled) ...[
+            const SizedBox(width: 8),
             TextButton(
               onPressed: onClearTracking,
               style: TextButton.styleFrom(
@@ -59,6 +59,7 @@ class ItemBatchTrackingSelector extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
+          ],
         ],
       ),
     );

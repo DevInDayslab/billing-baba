@@ -309,7 +309,7 @@ class SaleOrderFormNotifier extends _$SaleOrderFormNotifier {
       ref,
       line,
       catalogItem,
-    )).copyWith(mrp: catalogItem.salePrice);
+    )).copyWith(mrp: catalogItem.mrp);
     final targetIndex = resolveSaleLineIndex(
       state.items,
       fallbackIndex: index,

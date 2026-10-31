@@ -637,10 +637,46 @@ class AddItemForm extends Notifier<AddItemFormState> {
       );
       return;
     }
-    state = state.copyWith(batchTrackingEnabled: true, isDirty: true);
+    state = state.copyWith(
+      batchTrackingEnabled: true,
+      serialTrackingEnabled: false,
+      isDirty: true,
+    );
   }
 
   void clearBatchTracking() => setBatchTrackingEnabled(false);
+
+  void setSerialTrackingEnabled(bool enabled) {
+    if (!enabled) {
+      state = state.copyWith(serialTrackingEnabled: false, isDirty: true);
+      return;
+    }
+    state = state.copyWith(
+      serialTrackingEnabled: true,
+      batchTrackingEnabled: false,
+      clearOpeningStockBatches: true,
+      openingQty: 0,
+      isDirty: true,
+    );
+  }
+
+  void clearSerialTracking() => setSerialTrackingEnabled(false);
+
+  void hydrateInventoryTracking({
+    required bool batchTrackingEnabled,
+    required bool serialTrackingEnabled,
+    required List<OpeningStockBatchRow> openingStockBatches,
+  }) {
+    state = state.copyWith(
+      batchTrackingEnabled: batchTrackingEnabled,
+      serialTrackingEnabled: serialTrackingEnabled,
+      openingStockBatches: openingStockBatches,
+      openingQty: openingStockBatches.isNotEmpty
+          ? OpeningStockBatchRow.totalQty(openingStockBatches)
+          : state.openingQty,
+      isDirty: false,
+    );
+  }
 
   void setOpeningStockBatches(List<OpeningStockBatchRow> rows) {
     final total = OpeningStockBatchRow.totalQty(rows);

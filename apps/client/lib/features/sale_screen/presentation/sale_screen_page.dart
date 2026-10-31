@@ -9,6 +9,8 @@ import 'package:billing_baba/features/sale_screen/application/sale_screen_gst_se
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_gst_selling_rate_dialog.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
+import 'package:billing_baba/features/sale_screen/application/pos_cart_clipboard_handlers.dart';
+import 'package:billing_baba/features/sale_screen/application/pos_cart_clipboard_shortcuts.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_checkout_service.dart';
 import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:billing_baba/features/pos/application/pos_items_provider.dart';
@@ -18,11 +20,14 @@ import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
 import 'package:billing_baba/features/pos/presentation/widgets/pos_stock_limit_dialog.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_screen_create_bootstrap.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_minimized_provider.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_tabs_provider.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_ui_state_provider.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_invoice_panel.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_product_pane.dart';
+import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_return_source_pane.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_screen_tabs_bar.dart';
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
 import 'package:billing_baba/shared/utils/output_error_mapper.dart';
@@ -30,6 +35,7 @@ import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
@@ -48,16 +54,64 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
   String? _categoryId;
   int _highlightIndex = 0;
   bool _isCompleting = false;
+  bool _bootstrapScheduled = false;
+
+  bool _onSaleScreenClipboardKey(KeyEvent event) {
+    if (!mounted) return false;
+    return handlePosCartClipboardKeyEvent(
+      event,
+      onCopyBillItems: _copyBillItemsShortcut,
+      onPasteBillItems: _pasteBillItemsShortcut,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_onSaleScreenClipboardKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(saleScreenMinimizedProvider.notifier).clear();
       _restoreUiStateForSession(_cartSessionKey);
       _searchFocus.requestFocus();
+      _scheduleBootstrapFromRoute();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scheduleBootstrapFromRoute();
+  }
+
+  void _scheduleBootstrapFromRoute() {
+    if (_bootstrapScheduled) return;
+    _bootstrapScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bootstrapScheduled = false;
+      if (!mounted) return;
+      _applyCreateQueryFromRoute();
+    });
+  }
+
+  void _applyCreateQueryFromRoute() {
+    final params = GoRouterState.of(context).uri.queryParameters;
+    final orderTypeKey = params['orderType'];
+    if (orderTypeKey == null || orderTypeKey.isEmpty) return;
+
+    final orderType = SaleScreenOrderType.fromStorageKey(orderTypeKey);
+    applySaleScreenCreateBootstrap(
+      ref: ref,
+      orderType: orderType,
+      partyId: params['partyId'],
+      partyName: params['partyName'],
+    );
+
+    if (mounted) {
+      context.go(AppRoutes.saleScreen);
+      _restoreUiStateForSession(_cartSessionKey);
+      _searchFocus.requestFocus();
+    }
   }
 
   void _persistUiStateForSession(String sessionKey) {
@@ -83,6 +137,7 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onSaleScreenClipboardKey);
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -213,8 +268,27 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
   void _clearBill(String sessionKey) {
     final notifier = ref.read(posCartProvider(sessionKey: sessionKey).notifier);
     notifier.clearCart();
+    notifier.clearReturnContext();
     notifier.setCustomerName(null);
+    ref.read(saleScreenUiStateProvider.notifier).patch(
+      sessionKey,
+      (ui) => ui.copyWith(clearSelectedReturnInvoiceId: true),
+    );
     _searchFocus.requestFocus();
+  }
+
+  void _copyBillItemsShortcut() {
+    final sessionKey = _cartSessionKey;
+    final cart = ref.read(posCartProvider(sessionKey: sessionKey));
+    if (!copyPosCartBillItems(ref: ref, sessionKey: sessionKey)) return;
+    showPosCartCopySnackBar(context, cart.items.length);
+  }
+
+  void _pasteBillItemsShortcut() {
+    final sessionKey = _cartSessionKey;
+    final result = pastePosCartBillItems(ref: ref, sessionKey: sessionKey);
+    if (result == null) return;
+    showPosCartPasteSnackBar(context, result);
   }
 
   Future<void> _printBill(String sessionKey) async {
@@ -243,6 +317,10 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
   }
 
   Future<bool> _confirmGstSellingRatesIfNeeded(String sessionKey) async {
+    final cart = ref.read(posCartProvider(sessionKey: sessionKey));
+    if (cart.orderType == SaleScreenOrderType.saleReturn) {
+      return true;
+    }
     while (mounted) {
       final cart = ref.read(posCartProvider(sessionKey: sessionKey));
       final inventory = ref.read(inventoryItemListProvider);
@@ -304,6 +382,10 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
       }
       cartNotifier.clearCart();
       cartNotifier.setCustomerName(null);
+      ref.read(saleScreenUiStateProvider.notifier).patch(
+        sessionKey,
+        (ui) => ui.copyWith(clearSelectedReturnInvoiceId: true),
+      );
       _showMessage(result.successMessage);
     } on SaleScreenCheckoutException catch (error) {
       if (!mounted) return;
@@ -393,6 +475,10 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
           const SingleActivator(LogicalKeyboardKey.f2): () {
             unawaited(_payAndComplete(sessionKey));
           },
+          ...buildPosCartClipboardShortcutBindings(
+            onCopyBillItems: _copyBillItemsShortcut,
+            onPasteBillItems: _pasteBillItemsShortcut,
+          ),
         },
         child: Focus(
           autofocus: true,
@@ -427,7 +513,14 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
                           final contentHeight = constraints.maxHeight;
                           final stackInvoice =
                               contentWidth < PosBreakpoints.tablet;
-                          final catalog = SaleProductPane(
+                          final cart = ref.watch(posCartProvider(sessionKey: sessionKey));
+                          final isReturnMode =
+                              cart.orderType == SaleScreenOrderType.saleReturn;
+                          final catalog = isReturnMode
+                              ? SaleReturnSourcePane(
+                                  cartSessionKey: sessionKey,
+                                )
+                              : SaleProductPane(
                             query: _query,
                             categoryId: _categoryId,
                             highlightIndex: _highlightIndex,
@@ -447,6 +540,8 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
                             },
                             onItemSelected: _addItem,
                             onAddedToCart: _refocusSearchAfterAdd,
+                            onCopyBillItems: _copyBillItemsShortcut,
+                            onPasteBillItems: _pasteBillItemsShortcut,
                           );
                           final invoice = SaleInvoicePanel(
                             cartSessionKey: sessionKey,

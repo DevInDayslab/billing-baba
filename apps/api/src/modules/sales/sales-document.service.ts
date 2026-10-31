@@ -303,6 +303,12 @@ export class SalesDocumentService extends SalesServiceBase {
         igstAmount: tax.igstAmount,
         lineTotal: tax.lineTotal,
         sortOrder: input.sort_order,
+        serialNo: input.serial_no ?? null,
+        batchNo: input.batch_no ?? null,
+        modelNo: input.model_no ?? null,
+        expDate: input.exp_date ?? null,
+        mfgDate: input.mfg_date ?? null,
+        size: input.size ?? null,
         createdBy: userId ?? null,
         updatedBy: userId ?? null,
       });
@@ -365,6 +371,12 @@ export class SalesDocumentService extends SalesServiceBase {
         igstAmount: tax.igstAmount,
         lineTotal: tax.lineTotal,
         sortOrder: merged.sort_order,
+        serialNo: input.serial_no,
+        batchNo: input.batch_no,
+        modelNo: input.model_no,
+        expDate: input.exp_date,
+        mfgDate: input.mfg_date,
+        size: input.size,
         updatedBy: userId ?? null,
       });
 

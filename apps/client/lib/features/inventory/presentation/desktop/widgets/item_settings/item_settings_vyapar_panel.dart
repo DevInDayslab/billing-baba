@@ -413,7 +413,6 @@ class _ItemSettingsPricingTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final v = settings.vyapar;
     return GeneralSettingsSectionCard(
       title: 'Pricing & tax',
       children: [
@@ -423,32 +422,6 @@ class _ItemSettingsPricingTab extends StatelessWidget {
           infoKey: ItemSettingsInfoKey.partyWiseItemRate,
           onChanged: settings.enableItem
               ? (val) => onPatch((s) => s.copyWith(partyWiseItemRate: val ?? false))
-              : null,
-        ),
-        ItemSettingsVyaparCheckboxRow(
-          label: v.descriptionFieldLabel,
-          value: settings.descriptionEnabled,
-          infoKey: ItemSettingsInfoKey.description,
-          trailing: settings.descriptionEnabled
-              ? ItemSettingsVyaparLink(
-                  label: 'Change Text',
-                  onTap: () async {
-                    final label = await showEditItemFieldLabelDialog(
-                      context: context,
-                      title: 'Edit Text',
-                      initialValue: v.descriptionFieldLabel,
-                    );
-                    if (label == null || label.isEmpty) return;
-                    await onPatch(
-                      (s) => s.copyWithVyapar(
-                        (vy) => vy.copyWith(descriptionFieldLabel: label),
-                      ),
-                    );
-                  },
-                )
-              : null,
-          onChanged: settings.enableItem
-              ? (val) => onPatch((s) => s.copyWith(descriptionEnabled: val ?? false))
               : null,
         ),
         ItemSettingsVyaparCheckboxRow(

@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
@@ -17,21 +18,13 @@ class DesktopBidirectionalScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(
-        dragDevices: {
-          ...ScrollConfiguration.of(context).dragDevices,
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.trackpad,
-        },
-      ),
-      child: Scrollbar(
-        thumbVisibility: true,
+      behavior: const _DesktopBidirectionalScrollBehavior(),
+      child: AppScrollbar(
         child: SingleChildScrollView(
           primary: primary,
           padding: padding,
           scrollDirection: Axis.vertical,
-          child: Scrollbar(
-            thumbVisibility: true,
+          child: AppScrollbar(
             notificationPredicate: (notification) => notification.depth == 1,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -42,4 +35,16 @@ class DesktopBidirectionalScroll extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DesktopBidirectionalScrollBehavior
+    extends SuppressPlatformScrollbarScrollBehavior {
+  const _DesktopBidirectionalScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    ...super.dragDevices,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+  };
 }

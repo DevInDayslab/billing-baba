@@ -1,10 +1,10 @@
-import 'dart:typed_data';
-
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_item_list_merge.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/models/pending_gallery_media.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_image_gallery_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_images_empty_drop_zone.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/reorderable_item_gallery_strip.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/widgets/forms/form_field_label.dart';
 import 'package:billing_baba/shared/widgets/forms/form_spacing.dart';
@@ -22,6 +22,7 @@ class AddItemProductImagesSection extends ConsumerWidget {
     required this.pendingPhotos,
     required this.onAddPhotos,
     required this.onPendingPhotoTap,
+    required this.onReorderPendingPhoto,
     this.itemId,
     this.seedPrimaryImageUrl,
     super.key,
@@ -30,15 +31,17 @@ class AddItemProductImagesSection extends ConsumerWidget {
   final ItemType itemType;
   final String? itemId;
   final String? seedPrimaryImageUrl;
-  final List<Uint8List> pendingPhotos;
+  final List<PendingGalleryMedia> pendingPhotos;
   final VoidCallback onAddPhotos;
   final ValueChanged<int> onPendingPhotoTap;
+  final void Function(int oldIndex, int newIndex) onReorderPendingPhoto;
 
   bool get _isProduct => itemType == ItemType.product;
 
   String get _title => _isProduct ? 'Product Images' : 'Service Images';
 
-  String get _addLabel => _isProduct ? 'Add product images' : 'Add service images';
+  String get _addLabel =>
+      _isProduct ? 'Add product images' : 'Add service images';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,7 +54,7 @@ class AddItemProductImagesSection extends ConsumerWidget {
         FormFieldLabel(label: _title),
         const SizedBox(height: FormSpacing.label),
         Text(
-          'Up to $_maxImages images. The first image is used as the primary photo.',
+          'Up to $_maxImages files. Drag thumbnails to reorder — the first is the primary photo. Images and videos (MP4, WebM, MOV) are supported.',
           style: TextStyle(
             fontSize: 12,
             height: 1.35,
@@ -72,6 +75,7 @@ class AddItemProductImagesSection extends ConsumerWidget {
             pendingPhotos: pendingPhotos,
             onAddPhotos: onAddPhotos,
             onPendingPhotoTap: onPendingPhotoTap,
+            onReorderPendingPhoto: onReorderPendingPhoto,
             addLabel: _addLabel,
             maxImages: _maxImages,
           ),
@@ -85,13 +89,15 @@ class _DraftImagesGallery extends StatelessWidget {
     required this.pendingPhotos,
     required this.onAddPhotos,
     required this.onPendingPhotoTap,
+    required this.onReorderPendingPhoto,
     required this.addLabel,
     required this.maxImages,
   });
 
-  final List<Uint8List> pendingPhotos;
+  final List<PendingGalleryMedia> pendingPhotos;
   final VoidCallback onAddPhotos;
   final ValueChanged<int> onPendingPhotoTap;
+  final void Function(int oldIndex, int newIndex) onReorderPendingPhoto;
   final String addLabel;
   final int maxImages;
 
@@ -104,37 +110,36 @@ class _DraftImagesGallery extends StatelessWidget {
       );
     }
 
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (var i = 0; i < pendingPhotos.length; i++)
-          _DraftThumb(
-            bytes: pendingPhotos[i],
-            isPrimary: i == 0,
-            onTap: () => onPendingPhotoTap(i),
-          ),
-        if (pendingPhotos.length < maxImages)
-          _AddImageChip(onTap: onAddPhotos),
-      ],
+    return ReorderableItemGalleryStrip(
+      itemCount: pendingPhotos.length,
+      onReorder: onReorderPendingPhoto,
+      itemBuilder: (context, index, {required showPrimaryBadge}) => _DraftThumb(
+        media: pendingPhotos[index],
+        isPrimary: showPrimaryBadge,
+        onTap: () => onPendingPhotoTap(index),
+      ),
+      trailing: pendingPhotos.length < maxImages
+          ? _AddImageChip(onTap: onAddPhotos)
+          : null,
     );
   }
 }
 
 class _DraftThumb extends StatelessWidget {
   const _DraftThumb({
-    required this.bytes,
+    required this.media,
     required this.isPrimary,
     required this.onTap,
   });
 
-  final Uint8List bytes;
+  final PendingGalleryMedia media;
   final bool isPrimary;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isVideo = media.isVideo;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -152,12 +157,20 @@ class _DraftThumb extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: AppRadius.smBorder,
-                child: Image.memory(
-                  bytes,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  filterQuality: FilterQuality.low,
-                ),
+                child: isVideo
+                    ? ColoredBox(
+                        color: Colors.grey.shade200,
+                        child: const Icon(
+                          LucideIcons.video,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    : Image.memory(
+                        media.bytes,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        filterQuality: FilterQuality.low,
+                      ),
               ),
               if (isPrimary)
                 Positioned(

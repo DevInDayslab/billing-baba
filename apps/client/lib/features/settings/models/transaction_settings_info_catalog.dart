@@ -29,6 +29,7 @@ enum TransactionSettingsInfoKey {
   showProfitOnSaleInvoice,
   wholesalePriceToggle,
   termsAndConditions,
+  transactionCreateUi,
 }
 
 abstract final class TransactionSettingsInfoCatalog {
@@ -225,6 +226,12 @@ abstract final class TransactionSettingsInfoCatalog {
             'Enables you to print Terms and Conditions on Sale Invoices, Delivery Challan, Sale Order, Estimate/Quotation, Purchase and Purchase Order.',
         how:
             'On enabling Terms and Conditions, you will be able to set transaction-specific Terms and Conditions. It will appear in the invoices and you will also be able to customise them for each transaction.',
+      ),
+      TransactionSettingsInfoKey.transactionCreateUi => _sections(
+        what:
+            'Choose whether new sale documents open on classic full-page forms or the desktop sale screen counter.',
+        how:
+            'Sale screen mode sends Add Sale, Add Estimate, and similar actions to the unified counter with the document type pre-selected. Edit and mobile flows are unchanged.',
       ),
     };
   }

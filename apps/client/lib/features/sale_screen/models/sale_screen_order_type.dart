@@ -11,7 +11,8 @@ enum SaleScreenOrderType {
   estimate,
   proforma,
   saleOrder,
-  deliveryChallan;
+  deliveryChallan,
+  saleReturn;
 
   String get label => switch (this) {
     SaleScreenOrderType.pos => 'POS',
@@ -21,6 +22,7 @@ enum SaleScreenOrderType {
     SaleScreenOrderType.proforma => 'Proforma Invoice',
     SaleScreenOrderType.saleOrder => 'Sale Order',
     SaleScreenOrderType.deliveryChallan => 'Delivery Challan',
+    SaleScreenOrderType.saleReturn => 'Sale Return / Credit Note',
   };
 
   IconData get menuIcon => switch (this) {
@@ -31,6 +33,7 @@ enum SaleScreenOrderType {
     SaleScreenOrderType.proforma => LucideIcons.fileBadge,
     SaleScreenOrderType.saleOrder => LucideIcons.shoppingBag,
     SaleScreenOrderType.deliveryChallan => LucideIcons.truck,
+    SaleScreenOrderType.saleReturn => LucideIcons.rotateCcw,
   };
 
   String get documentNumberLabel => switch (this) {
@@ -41,6 +44,7 @@ enum SaleScreenOrderType {
     SaleScreenOrderType.proforma => 'Proforma No.',
     SaleScreenOrderType.saleOrder => 'Order No.',
     SaleScreenOrderType.deliveryChallan => 'Challan No.',
+    SaleScreenOrderType.saleReturn => 'Return No.',
   };
 
   SalesDocumentType get documentType => switch (this) {
@@ -51,6 +55,7 @@ enum SaleScreenOrderType {
     SaleScreenOrderType.proforma => SalesDocumentType.estimate,
     SaleScreenOrderType.saleOrder => SalesDocumentType.saleOrder,
     SaleScreenOrderType.deliveryChallan => SalesDocumentType.deliveryChallan,
+    SaleScreenOrderType.saleReturn => SalesDocumentType.salesReturn,
   };
 
   String get documentSeries => switch (this) {
@@ -61,22 +66,29 @@ enum SaleScreenOrderType {
     SaleScreenOrderType.proforma => SalesConstants.proformaSeries,
     SaleScreenOrderType.saleOrder => SalesConstants.saleOrderSeries,
     SaleScreenOrderType.deliveryChallan => SalesConstants.challanSeries,
+    SaleScreenOrderType.saleReturn => SalesConstants.posReturnSeries,
   };
 
   bool get requiresPayment => switch (this) {
     SaleScreenOrderType.pos => true,
     SaleScreenOrderType.taxInvoice => true,
     SaleScreenOrderType.billOfSupply => true,
+    SaleScreenOrderType.saleReturn => true,
     _ => false,
   };
 
-  bool get allowsWalkInParty => this == SaleScreenOrderType.pos;
+  bool get allowsWalkInParty =>
+      this == SaleScreenOrderType.pos || this == SaleScreenOrderType.saleReturn;
 
   bool get usesCommandSyncFinalize => requiresPayment;
 
-  String get primaryActionLabel => requiresPayment
-      ? 'Pay & Complete (F2)'
-      : 'Save & Finalize (F2)';
+  bool get isSaleReturnMode => this == SaleScreenOrderType.saleReturn;
+
+  String get primaryActionLabel => switch (this) {
+    SaleScreenOrderType.saleReturn => 'Refund & Complete (F2)',
+    _ when requiresPayment => 'Pay & Complete (F2)',
+    _ => 'Save & Finalize (F2)',
+  };
 
   String successMessage(String docNumber) => switch (this) {
     SaleScreenOrderType.pos => 'Sale $docNumber completed',
@@ -87,6 +99,7 @@ enum SaleScreenOrderType {
     SaleScreenOrderType.saleOrder => 'Sale order $docNumber saved',
     SaleScreenOrderType.deliveryChallan =>
       'Delivery challan $docNumber saved',
+    SaleScreenOrderType.saleReturn => 'Sale return $docNumber completed',
   };
 
   String? get partyRequiredMessage => allowsWalkInParty
@@ -98,6 +111,7 @@ enum SaleScreenOrderType {
     SaleScreenOrderType.proforma => proformaListScope(),
     SaleScreenOrderType.saleOrder => saleOrderListScope(),
     SaleScreenOrderType.deliveryChallan => deliveryChallanListScope(),
+    SaleScreenOrderType.saleReturn => salesReturnListScope(),
     SaleScreenOrderType.taxInvoice ||
     SaleScreenOrderType.billOfSupply ||
     SaleScreenOrderType.pos => null,

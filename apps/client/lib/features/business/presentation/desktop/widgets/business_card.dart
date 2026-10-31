@@ -95,6 +95,7 @@ class BusinessCard extends StatefulWidget {
     this.onMenuAction,
     this.onSyncToggle,
     this.backupUi,
+    this.menuListing = CompanyCardMenuListing.activeTabs,
     super.key,
   });
 
@@ -105,6 +106,7 @@ class BusinessCard extends StatefulWidget {
   final ValueChanged<CompanyCardMenuAction>? onMenuAction;
   final VoidCallback? onSyncToggle;
   final CompanyBackupUiState? backupUi;
+  final CompanyCardMenuListing menuListing;
 
   @override
   State<BusinessCard> createState() => _BusinessCardState();
@@ -339,6 +341,7 @@ class _BusinessCardState extends State<BusinessCard> {
             BusinessCardMenu(
               entry: entry,
               onAction: widget.onMenuAction,
+              listing: widget.menuListing,
             ),
           ],
         ),

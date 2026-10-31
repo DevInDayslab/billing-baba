@@ -227,59 +227,6 @@ class ItemSettingsMobileRadioGroup<T> extends StatelessWidget {
   }
 }
 
-class ItemSettingsMobileDescriptionFooter extends StatelessWidget {
-  const ItemSettingsMobileDescriptionFooter({
-    required this.descriptionText,
-    required this.onEdit,
-    super.key,
-  });
-
-  final String descriptionText;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final preview = descriptionText.trim().isEmpty
-        ? 'Description'
-        : descriptionText.trim();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.md,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              preview,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          GestureDetector(
-            onTap: onEdit,
-            child: Text(
-              'Edit',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class ItemSettingsMobileNavTile extends StatelessWidget {
   const ItemSettingsMobileNavTile({
     required this.label,

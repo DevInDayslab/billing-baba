@@ -52,6 +52,14 @@ void main() {
     expect(input.documentSeries, SalesConstants.proformaSeries);
   });
 
+  test('maps sale return type to sales_return with POS-RET series', () {
+    final input = mapPosCartToDraftInput(
+      cart: sampleCart.copyWith(orderType: SaleScreenOrderType.saleReturn),
+    );
+    expect(input.documentType, SalesDocumentType.salesReturn);
+    expect(input.documentSeries, SalesConstants.posReturnSeries);
+  });
+
   test('held bill meta round-trip', () {
     final bill = HeldBill(
       id: 'h1',

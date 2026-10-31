@@ -16,6 +16,7 @@ import 'package:billing_baba/features/inventory/data/inventory_movement_list_res
 import 'package:billing_baba/features/inventory/data/inventory_movement_projector.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/stock_adjustment_command_repository.dart';
 import 'package:billing_baba/features/inventory/data/unit_conversion_master_repository.dart';
@@ -37,6 +38,7 @@ import 'package:billing_baba/features/inventory/models/dto/stock_level_dto.dart'
 import 'package:billing_baba/features/inventory/models/dto/unit_conversion_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/unit_dto.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/models/item_location_model.dart';
 import 'package:billing_baba/features/inventory/models/requests/brand_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/category_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/godown_requests.dart';
@@ -626,6 +628,20 @@ class InventoryRepository {
     await alternatives.removeAllReferencingItem(itemId);
   }
 
+  ItemLocationLocalSource get itemLocations => _items.itemLocations;
+
+  Future<ItemLocationModel?> getLocalItemLocationForGodown({
+    required String itemId,
+    required String godownId,
+  }) async {
+    final businessId = _requireBusinessId();
+    return _items.itemLocations.findForGodown(
+      businessId: businessId,
+      itemId: itemId,
+      godownId: godownId,
+    );
+  }
+
   Future<ItemDetailDto> createItem(CreateItemRequest request) =>
       _items.create(request);
 
@@ -673,16 +689,97 @@ class InventoryRepository {
     int limit = 100,
     String? itemId,
     String? godownId,
-  }) => _remote.listItemLocations(
-    page: page,
-    limit: limit,
-    itemId: itemId,
-    godownId: godownId,
-  );
+  }) async {
+    final businessId = _requireBusinessId();
+    final trimmedItemId = itemId?.trim();
+    if (trimmedItemId == null || trimmedItemId.isEmpty) {
+      return _remote.listItemLocations(
+        page: page,
+        limit: limit,
+        itemId: itemId,
+        godownId: godownId,
+      );
+    }
+
+    final localSource = _items.itemLocations;
+    List<ItemLocationDto> localDtos = [];
+    try {
+      final localModels = await localSource.listForItem(
+        businessId: businessId,
+        itemId: trimmedItemId,
+      );
+      localDtos = localModels.map(localSource.toDto).toList();
+    } on Object {
+      localDtos = const [];
+    }
+
+    try {
+      final remote = await _remote.listItemLocations(
+        page: page,
+        limit: limit,
+        itemId: trimmedItemId,
+        godownId: godownId,
+      );
+      await localSource.mergeFromRemoteDtos(
+        businessId: businessId,
+        remote: remote.locations,
+      );
+      final merged = await localSource.listForItem(
+        businessId: businessId,
+        itemId: trimmedItemId,
+      );
+      final dtos = merged.map(localSource.toDto).toList();
+      return PaginatedItemLocationsDto(
+        locations: dtos,
+        meta: PaginationMetaDto(
+          page: page,
+          limit: limit,
+          total: dtos.length,
+        ),
+      );
+    } on Object {
+      if (localDtos.isNotEmpty) {
+        return PaginatedItemLocationsDto(
+          locations: localDtos,
+          meta: PaginationMetaDto(
+            page: page,
+            limit: limit,
+            total: localDtos.length,
+          ),
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// Fetches item locations from the API and merges into local cache.
+  /// Does not fall back to local-only rows (those ids are not valid for REST).
+  Future<List<ItemLocationDto>> refreshItemLocationsFromRemote(
+    String itemId,
+  ) async {
+    final businessId = _requireBusinessId();
+    final remote = await _remote.listItemLocations(
+      page: 1,
+      limit: 100,
+      itemId: itemId,
+    );
+    await _items.itemLocations.mergeFromRemoteDtos(
+      businessId: businessId,
+      remote: remote.locations,
+    );
+    return remote.locations;
+  }
 
   Future<ItemLocationDto> createItemLocation(
     CreateItemLocationRecordRequest request,
-  ) => _remote.createItemLocation(request);
+  ) async {
+    final dto = await _remote.createItemLocation(request);
+    await _items.itemLocations.mergeFromRemoteDtos(
+      businessId: _requireBusinessId(),
+      remote: [dto],
+    );
+    return dto;
+  }
 
   Future<ItemLocationDto> updateItemLocation(
     String id,

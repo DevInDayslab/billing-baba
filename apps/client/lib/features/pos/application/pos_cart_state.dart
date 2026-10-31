@@ -24,6 +24,8 @@ class PosCartState {
     this.invoiceNumberMode = InvoiceNumberMode.auto,
     this.documentDate,
     this.invoiceTime,
+    this.returnSourceDocumentId,
+    this.returnQtyBySourceLineId = const {},
   });
 
   /// Vyapar-style bill tax label ([GstTaxRateCatalog]).
@@ -47,6 +49,12 @@ class PosCartState {
   final InvoiceNumberMode invoiceNumberMode;
   final DateTime? documentDate;
   final TimeOfDay? invoiceTime;
+
+  /// Original sale document id when [orderType] is sale return.
+  final String? returnSourceDocumentId;
+
+  /// Return qty keyed by source invoice line id.
+  final Map<String, int> returnQtyBySourceLineId;
 
   bool get usesBillDiscountFixed => billDiscountFixedAmount > 0;
 
@@ -133,6 +141,10 @@ class PosCartState {
     bool clearDocumentDate = false,
     TimeOfDay? invoiceTime,
     bool clearInvoiceTime = false,
+    String? returnSourceDocumentId,
+    bool clearReturnSourceDocumentId = false,
+    Map<String, int>? returnQtyBySourceLineId,
+    bool clearReturnQtyBySourceLineId = false,
   }) {
     return PosCartState(
       items: items ?? this.items,
@@ -156,6 +168,21 @@ class PosCartState {
           : (documentDate ?? this.documentDate),
       invoiceTime:
           clearInvoiceTime ? null : (invoiceTime ?? this.invoiceTime),
+      returnSourceDocumentId: clearReturnSourceDocumentId
+          ? null
+          : (returnSourceDocumentId ?? this.returnSourceDocumentId),
+      returnQtyBySourceLineId: clearReturnQtyBySourceLineId
+          ? const {}
+          : (returnQtyBySourceLineId ?? this.returnQtyBySourceLineId),
+    );
+  }
+
+  PosCartState clearedReturnContext() {
+    return copyWith(
+      clearReturnSourceDocumentId: true,
+      clearReturnQtyBySourceLineId: true,
+      items: const [],
+      payments: const [],
     );
   }
 

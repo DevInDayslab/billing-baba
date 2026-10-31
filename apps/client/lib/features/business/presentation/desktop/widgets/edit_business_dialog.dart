@@ -21,6 +21,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dr
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
+import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
@@ -554,16 +555,13 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
     required int Function() nextGeneration,
     required int Function() currentGeneration,
     required void Function(String? url) patchProfileMedia,
+    required Future<BusinessBrandingImagePickResult?> Function() pick,
   }) async {
     final repo = _brandingRepository;
     if (repo == null) return;
 
-    final picked = await pickAndPrepareMediaImage(
-      context: context,
-      allowedMimes: allowedMimes,
-      maxBytes: maxBytes,
-    );
-    if (picked == null) return;
+    final picked = await pick();
+    if (picked == null || !mounted) return;
 
     final generation = nextGeneration();
     final previousUrl = currentUrl();
@@ -657,6 +655,35 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
     return _uploadBranding(
       allowedMimes: _logoMimes,
       maxBytes: 2 * 1024 * 1024,
+      pick: () => pickAndPrepareBusinessBrandingImage(
+        context: context,
+        allowedMimes: _logoMimes,
+        maxBytes: 2 * 1024 * 1024,
+      ),
+      upload: (repo, bytes, mime) =>
+          repo.uploadLogo(bytes: bytes, mimeType: mime),
+      setUploading: (v) => _uploadingLogo = v,
+      setUrl: (url) => _logoUrl = url,
+      setOptimisticBytes: (bytes) => _logoOptimisticBytes = bytes,
+      currentUrl: () => _logoUrl,
+      nextGeneration: () => ++_logoUploadGeneration,
+      currentGeneration: () => _logoUploadGeneration,
+      patchProfileMedia: (url) => _patchProfileMedia(logoUrl: url),
+    );
+  }
+
+  Future<void> _adjustLogoCrop() {
+    final source = _logoOptimisticBytes;
+    if (source == null) return Future.value();
+    return _uploadBranding(
+      allowedMimes: _logoMimes,
+      maxBytes: 2 * 1024 * 1024,
+      pick: () => recropBusinessBrandingImage(
+        context: context,
+        sourceBytes: source,
+        maxBytes: 2 * 1024 * 1024,
+        allowedOutputMimes: _logoMimes,
+      ),
       upload: (repo, bytes, mime) =>
           repo.uploadLogo(bytes: bytes, mimeType: mime),
       setUploading: (v) => _uploadingLogo = v,
@@ -687,6 +714,35 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
     return _uploadBranding(
       allowedMimes: _pngOnly,
       maxBytes: 1024 * 1024,
+      pick: () => pickAndPrepareBusinessBrandingImage(
+        context: context,
+        allowedMimes: _pngOnly,
+        maxBytes: 1024 * 1024,
+      ),
+      upload: (repo, bytes, mime) =>
+          repo.uploadSignature(bytes: bytes, mimeType: mime),
+      setUploading: (_) {},
+      setUrl: (url) => _signatureUrl = url,
+      setOptimisticBytes: (bytes) => _signatureOptimisticBytes = bytes,
+      currentUrl: () => _signatureUrl,
+      nextGeneration: () => ++_signatureUploadGeneration,
+      currentGeneration: () => _signatureUploadGeneration,
+      patchProfileMedia: (url) => _patchProfileMedia(signatureUrl: url),
+    );
+  }
+
+  Future<void> _adjustSignatureCrop() {
+    final source = _signatureOptimisticBytes;
+    if (source == null) return Future.value();
+    return _uploadBranding(
+      allowedMimes: _pngOnly,
+      maxBytes: 1024 * 1024,
+      pick: () => recropBusinessBrandingImage(
+        context: context,
+        sourceBytes: source,
+        maxBytes: 1024 * 1024,
+        allowedOutputMimes: _pngOnly,
+      ),
       upload: (repo, bytes, mime) =>
           repo.uploadSignature(bytes: bytes, mimeType: mime),
       setUploading: (_) {},
@@ -880,6 +936,7 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
         diameter: _logoSize,
       ),
       onReplace: _uploadLogo,
+      onAdjustCrop: _logoOptimisticBytes != null ? _adjustLogoCrop : null,
       onRemove: (_logoUrl != null && _logoUrl!.trim().isNotEmpty) ||
               _logoOptimisticBytes != null
           ? _deleteLogo
@@ -926,6 +983,9 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       signaturePreviewBytes: _signatureOptimisticBytes,
       signatureImageUrl: _signatureUrl,
       onPickSignature: _uploadSignature,
+      onAdjustSignature: _signatureOptimisticBytes != null
+          ? _adjustSignatureCrop
+          : null,
       onClearSignature:
           (_signatureUrl != null && _signatureUrl!.trim().isNotEmpty) ||
               _signatureOptimisticBytes != null
@@ -1015,6 +1075,7 @@ class _EditBusinessFormContent extends StatelessWidget {
     required this.onCancel,
     required this.onSubmit,
     this.onClearSignature,
+    this.onAdjustSignature,
   });
 
   final GlobalKey<FormState> formKey;
@@ -1048,6 +1109,7 @@ class _EditBusinessFormContent extends StatelessWidget {
   final Uint8List? signaturePreviewBytes;
   final String? signatureImageUrl;
   final VoidCallback onPickSignature;
+  final VoidCallback? onAdjustSignature;
   final VoidCallback? onClearSignature;
   final VoidCallback? onCancel;
   final VoidCallback onSubmit;
@@ -1449,6 +1511,7 @@ class _EditBusinessFormContent extends StatelessWidget {
           imageUrl: signatureImageUrl,
           onPick: onPickSignature,
           onClear: onClearSignature,
+          onAdjustCrop: onAdjustSignature,
         ),
       ],
     );

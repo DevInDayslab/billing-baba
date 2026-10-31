@@ -7,22 +7,40 @@ class SaleScreenTabUiState {
     this.searchText = '',
     this.categoryId,
     this.highlightIndex = 0,
+    this.selectedReturnInvoiceId,
+    this.returnBrowseDate,
+    this.returnInvoiceSearch = '',
   });
 
   final String searchText;
   final String? categoryId;
   final int highlightIndex;
+  final String? selectedReturnInvoiceId;
+  final DateTime? returnBrowseDate;
+  final String returnInvoiceSearch;
 
   SaleScreenTabUiState copyWith({
     String? searchText,
     String? categoryId,
     int? highlightIndex,
     bool clearCategoryId = false,
+    String? selectedReturnInvoiceId,
+    bool clearSelectedReturnInvoiceId = false,
+    DateTime? returnBrowseDate,
+    bool clearReturnBrowseDate = false,
+    String? returnInvoiceSearch,
   }) {
     return SaleScreenTabUiState(
       searchText: searchText ?? this.searchText,
       categoryId: clearCategoryId ? null : (categoryId ?? this.categoryId),
       highlightIndex: highlightIndex ?? this.highlightIndex,
+      selectedReturnInvoiceId: clearSelectedReturnInvoiceId
+          ? null
+          : (selectedReturnInvoiceId ?? this.selectedReturnInvoiceId),
+      returnBrowseDate: clearReturnBrowseDate
+          ? null
+          : (returnBrowseDate ?? this.returnBrowseDate),
+      returnInvoiceSearch: returnInvoiceSearch ?? this.returnInvoiceSearch,
     );
   }
 }
@@ -38,6 +56,11 @@ class SaleScreenUiState extends _$SaleScreenUiState {
 
   void save(String sessionKey, SaleScreenTabUiState ui) {
     state = {...state, sessionKey: ui};
+  }
+
+  void patch(String sessionKey, SaleScreenTabUiState Function(SaleScreenTabUiState) update) {
+    final current = uiFor(sessionKey);
+    state = {...state, sessionKey: update(current)};
   }
 
   void clearAll() => state = const {};

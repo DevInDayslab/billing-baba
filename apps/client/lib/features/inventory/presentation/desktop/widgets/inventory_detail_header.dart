@@ -98,7 +98,8 @@ class InventoryDetailHeader extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (onShareChannelSelected != null)
+                        if (onShareChannelSelected != null) ...[
+                          const SizedBox(width: AppSpacing.sm),
                           Tooltip(
                             message: 'Share item',
                             child: ShareMenuButton(
@@ -113,8 +114,9 @@ class InventoryDetailHeader extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          )
-                        else if (onShare != null)
+                          ),
+                        ] else if (onShare != null) ...[
+                          const SizedBox(width: AppSpacing.sm),
                           IconButton(
                             onPressed: onShare,
                             icon: Transform.flip(
@@ -133,6 +135,7 @@ class InventoryDetailHeader extends StatelessWidget {
                               minHeight: 28,
                             ),
                           ),
+                        ],
                       ],
                     ),
                   ),

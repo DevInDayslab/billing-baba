@@ -13,6 +13,24 @@ enum SaleBillingFormMode {
   }
 }
 
+/// Where new sale documents open on desktop (classic form vs unified counter).
+enum SaleTransactionCreateUi {
+  classicForm,
+  saleScreen;
+
+  String get label => switch (this) {
+    SaleTransactionCreateUi.classicForm => 'Classic form',
+    SaleTransactionCreateUi.saleScreen => 'Sale screen (counter)',
+  };
+
+  static SaleTransactionCreateUi fromStorage(String? value) {
+    return SaleTransactionCreateUi.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => SaleTransactionCreateUi.classicForm,
+    );
+  }
+}
+
 /// Prefix types shown on Settings → Transaction.
 const transactionSettingsPrefixTypes = <SaleTransactionPrefixType>[
   SaleTransactionPrefixType.sale,
@@ -117,6 +135,7 @@ class SaleInvoiceSettings {
     required this.repeatInvoices,
     required this.wholesalePriceToggleOnInvoice,
     required this.billingFormMode,
+    required this.transactionCreateUi,
     required this.shareTransactionAs,
     required this.passcodeForEditDeleteEnabled,
     required this.passcode,
@@ -166,6 +185,7 @@ class SaleInvoiceSettings {
       repeatInvoices: false,
       wholesalePriceToggleOnInvoice: false,
       billingFormMode: SaleBillingFormMode.fullSale,
+      transactionCreateUi: SaleTransactionCreateUi.classicForm,
       shareTransactionAs: SaleInvoiceShareFormat.image,
       passcodeForEditDeleteEnabled: false,
       passcode: '',
@@ -221,6 +241,7 @@ class SaleInvoiceSettings {
   final bool repeatInvoices;
   final bool wholesalePriceToggleOnInvoice;
   final SaleBillingFormMode billingFormMode;
+  final SaleTransactionCreateUi transactionCreateUi;
   final SaleInvoiceShareFormat shareTransactionAs;
   final bool passcodeForEditDeleteEnabled;
   final String passcode;
@@ -279,6 +300,7 @@ class SaleInvoiceSettings {
     bool? repeatInvoices,
     bool? wholesalePriceToggleOnInvoice,
     SaleBillingFormMode? billingFormMode,
+    SaleTransactionCreateUi? transactionCreateUi,
     SaleInvoiceShareFormat? shareTransactionAs,
     bool? passcodeForEditDeleteEnabled,
     String? passcode,
@@ -337,6 +359,7 @@ class SaleInvoiceSettings {
       wholesalePriceToggleOnInvoice:
           wholesalePriceToggleOnInvoice ?? this.wholesalePriceToggleOnInvoice,
       billingFormMode: billingFormMode ?? this.billingFormMode,
+      transactionCreateUi: transactionCreateUi ?? this.transactionCreateUi,
       shareTransactionAs: shareTransactionAs ?? this.shareTransactionAs,
       passcodeForEditDeleteEnabled:
           passcodeForEditDeleteEnabled ?? this.passcodeForEditDeleteEnabled,

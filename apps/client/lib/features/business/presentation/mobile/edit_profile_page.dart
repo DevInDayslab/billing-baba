@@ -21,7 +21,7 @@ import 'package:billing_baba/features/business/utils/business_type_value.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
-import 'package:billing_baba/shared/media/pick_media_image.dart';
+import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/shared/widgets/app_error.dart';
@@ -208,16 +208,13 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     required int Function() nextGeneration,
     required int Function() currentGeneration,
     required void Function(String? url) patchProfileMedia,
+    required Future<BusinessBrandingImagePickResult?> Function() pick,
   }) async {
     final repo = _brandingRepository;
     if (repo == null) return;
 
-    final picked = await pickAndPrepareMediaImage(
-      context: context,
-      allowedMimes: allowedMimes,
-      maxBytes: maxBytes,
-    );
-    if (picked == null) return;
+    final picked = await pick();
+    if (picked == null || !mounted) return;
 
     final generation = nextGeneration();
     final previousUrl = currentUrl();
@@ -315,6 +312,35 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     return _uploadBranding(
       allowedMimes: _logoMimes,
       maxBytes: 2 * 1024 * 1024,
+      pick: () => pickAndPrepareBusinessBrandingImage(
+        context: context,
+        allowedMimes: _logoMimes,
+        maxBytes: 2 * 1024 * 1024,
+      ),
+      upload: (repo, bytes, mime) =>
+          repo.uploadLogo(bytes: bytes, mimeType: mime),
+      setUploading: (v) => _uploadingLogo = v,
+      setUrl: (url) => _logoUrl = url,
+      setOptimisticBytes: (bytes) => _logoOptimisticBytes = bytes,
+      currentUrl: () => _logoUrl,
+      nextGeneration: () => ++_logoUploadGeneration,
+      currentGeneration: () => _logoUploadGeneration,
+      patchProfileMedia: _patchLogoOnProfile,
+    );
+  }
+
+  Future<void> _adjustLogoCrop() {
+    final source = _logoOptimisticBytes;
+    if (source == null) return Future.value();
+    return _uploadBranding(
+      allowedMimes: _logoMimes,
+      maxBytes: 2 * 1024 * 1024,
+      pick: () => recropBusinessBrandingImage(
+        context: context,
+        sourceBytes: source,
+        maxBytes: 2 * 1024 * 1024,
+        allowedOutputMimes: _logoMimes,
+      ),
       upload: (repo, bytes, mime) =>
           repo.uploadLogo(bytes: bytes, mimeType: mime),
       setUploading: (v) => _uploadingLogo = v,
@@ -345,6 +371,35 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     return _uploadBranding(
       allowedMimes: _pngOnly,
       maxBytes: 1024 * 1024,
+      pick: () => pickAndPrepareBusinessBrandingImage(
+        context: context,
+        allowedMimes: _pngOnly,
+        maxBytes: 1024 * 1024,
+      ),
+      upload: (repo, bytes, mime) =>
+          repo.uploadSignature(bytes: bytes, mimeType: mime),
+      setUploading: (v) => _uploadingSignature = v,
+      setUrl: (url) => _signatureUrl = url,
+      setOptimisticBytes: (bytes) => _signatureOptimisticBytes = bytes,
+      currentUrl: () => _signatureUrl,
+      nextGeneration: () => ++_signatureUploadGeneration,
+      currentGeneration: () => _signatureUploadGeneration,
+      patchProfileMedia: _patchSignatureOnProfile,
+    );
+  }
+
+  Future<void> _adjustSignatureCrop() {
+    final source = _signatureOptimisticBytes;
+    if (source == null) return Future.value();
+    return _uploadBranding(
+      allowedMimes: _pngOnly,
+      maxBytes: 1024 * 1024,
+      pick: () => recropBusinessBrandingImage(
+        context: context,
+        sourceBytes: source,
+        maxBytes: 1024 * 1024,
+        allowedOutputMimes: _pngOnly,
+      ),
       upload: (repo, bytes, mime) =>
           repo.uploadSignature(bytes: bytes, mimeType: mime),
       setUploading: (v) => _uploadingSignature = v,
@@ -585,6 +640,9 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
               diameter: _logoSize,
             ),
             onReplace: () => unawaited(_uploadLogo()),
+            onAdjustCrop: _logoOptimisticBytes != null
+                ? () => unawaited(_adjustLogoCrop())
+                : null,
             onRemove:
                 (_logoUrl != null && _logoUrl!.trim().isNotEmpty) ||
                     _logoOptimisticBytes != null
@@ -728,6 +786,9 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
               removeLabel: 'Remove signature',
               emptyLabel: 'Sign',
               onReplace: () => unawaited(_uploadSignature()),
+              onAdjustCrop: _signatureOptimisticBytes != null
+                  ? () => unawaited(_adjustSignatureCrop())
+                  : null,
               onRemove:
                   (_signatureUrl != null && _signatureUrl!.trim().isNotEmpty) ||
                       _signatureOptimisticBytes != null

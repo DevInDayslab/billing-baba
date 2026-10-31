@@ -19,6 +19,7 @@ export type ItemImageRecord = {
   medium_url?: string | null;
   sort_order: number;
   is_primary: boolean;
+  mime_type?: string | null;
   created_at: string;
   updated_at: string;
 };

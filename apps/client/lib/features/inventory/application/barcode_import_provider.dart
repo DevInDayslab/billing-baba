@@ -18,6 +18,7 @@ import 'package:billing_baba/features/inventory/data/inventory_movement_projecto
 import 'package:billing_baba/features/inventory/data/inventory_repository.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/mappers/category_mapper.dart';
@@ -62,6 +63,7 @@ Future<InventoryRepository> inventoryRepository(Ref ref) async {
       deviceIdReader: () => deviceId,
       stockLocal: InventoryStockLocalDataSource(db),
       godowns: GodownLocalSource(db),
+      itemLocations: ItemLocationLocalSource(db),
     ),
   );
 }

@@ -34,6 +34,20 @@ extension ItemVyaparBatchTracking on ItemVyaparExtension {
     return copyWith(batchTrackingEnabled: hasBatchTrackingFieldsConfigured);
   }
 
+  /// Vyapar allows serial **or** batch tracking — not both at business settings level.
+  ItemVyaparExtension withSerialTrackingExclusive(bool enabled) {
+    if (!enabled) return copyWith(serialTrackingEnabled: false);
+    return copyWith(
+      serialTrackingEnabled: true,
+      batchNoEnabled: false,
+      batchExpDateEnabled: false,
+      batchMfgDateEnabled: false,
+      batchModelNoEnabled: false,
+      batchSizeEnabled: false,
+      batchTrackingEnabled: false,
+    );
+  }
+
   List<ItemBatchTrackingColumn> openingStockBatchColumns() {
     final columns = <ItemBatchTrackingColumn>[];
     if (batchNoEnabled) {

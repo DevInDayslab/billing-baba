@@ -7,6 +7,7 @@ class ItemImageModel {
     this.thumbnailUrl,
     this.mediumUrl,
     this.mediaAssetId,
+    this.mimeType,
   });
 
   final String id;
@@ -14,6 +15,7 @@ class ItemImageModel {
   final String? thumbnailUrl;
   final String? mediumUrl;
   final String? mediaAssetId;
+  final String? mimeType;
   final int sortOrder;
   final bool isPrimary;
 
@@ -27,6 +29,7 @@ class ItemImageModel {
     String? thumbnailUrl,
     String? mediumUrl,
     String? mediaAssetId,
+    String? mimeType,
     int? sortOrder,
     bool? isPrimary,
   }) {
@@ -36,6 +39,7 @@ class ItemImageModel {
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       mediumUrl: mediumUrl ?? this.mediumUrl,
       mediaAssetId: mediaAssetId ?? this.mediaAssetId,
+      mimeType: mimeType ?? this.mimeType,
       sortOrder: sortOrder ?? this.sortOrder,
       isPrimary: isPrimary ?? this.isPrimary,
     );

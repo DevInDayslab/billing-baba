@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
@@ -24,6 +25,7 @@ import 'package:billing_baba/features/inventory/models/brand_model.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_summary_dto.dart';
 import 'package:billing_baba/features/inventory/models/item_image_model.dart';
+import 'package:billing_baba/features/inventory/models/pending_gallery_media.dart';
 import 'package:billing_baba/features/inventory/models/item_location_history_model.dart';
 import 'package:billing_baba/features/inventory/models/item_location_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
@@ -31,17 +33,23 @@ import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_product_images_section.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/desktop_add_item_image_editor_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/reorderable_item_gallery_strip.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternatives_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/general_information_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/manufacturing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/online_store_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/product_description_section.dart';
+import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_opening_stock_batches_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/item_batch_tracking_selector.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/item_serial_tracking_selector.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/stock_section.dart';
 import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
+import 'package:billing_baba/features/inventory/utils/item_inventory_tracking_codec.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
+import 'package:billing_baba/shared/widgets/animated_tab_content_switcher.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/suppliers_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/tier_pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_side_panel.dart';
@@ -62,7 +70,9 @@ import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_tab_bar.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_tier_pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/item_custom_fields_section.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/item_gallery_media_utils.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/item_image_pick_crop.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/pick_item_gallery_media.dart';
 import 'package:billing_baba/features/inventory/utils/item_add_item_visibility.dart';
 import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
@@ -89,6 +99,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
+const _upperSectionCollapseDuration = Duration(milliseconds: 250);
+const _upperSectionCollapseCurve = Curves.easeInOut;
+/// Tab row + underline indicator + divider (TabBar divider disabled).
+const _desktopPinnedTabBarExtent = 44.0;
 const _tabActiveColor = Color(0xFFD32F2F);
 const _mobileAddItemHeaderHeight = 84.0;
 
@@ -177,15 +191,17 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     (_) => TextEditingController(),
   );
   String? _tabLayoutSignature;
+  int _tabSlideDirection = 1;
   final Map<String, TextEditingController> _rawMaterialControllers = {};
   final Map<String, TextEditingController> _additionalCostControllers = {};
   final Map<String, TextEditingController> _tierPriceControllers = {};
   final _primaryImageUrlController = TextEditingController();
-  final List<Uint8List> _pendingItemPhotos = [];
+  final List<PendingGalleryMedia> _pendingItemPhotos = [];
   final _mobileFormScrollController = ScrollController();
   bool _isSaving = false;
   bool _allowPop = false;
   bool _isClosing = false;
+  bool _formDetailsExpanded = true;
   String? _rackLocationId;
   String? _rackPhotoUrl;
   DateTime? _rackLastUpdatedAt;
@@ -340,27 +356,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             .setInitialType(widget.initialType);
         _ensureDefaultBaseUnit();
         unawaited(_applyDefaultItemTaxRate());
-        unawaited(_applyItemSettingsDefaults());
       }
     });
-  }
-
-  Future<void> _applyItemSettingsDefaults() async {
-    if (widget.editItem != null) return;
-    try {
-      final settings = await ref.read(itemSettingsProvider.future);
-      if (!mounted) return;
-      if (settings.descriptionEnabled &&
-          settings.descriptionText.trim().isNotEmpty &&
-          _descriptionController.text.trim().isEmpty) {
-        _descriptionController.text = settings.descriptionText;
-        ref
-            .read(addItemFormProvider.notifier)
-            .updateDescription(settings.descriptionText);
-      }
-    } on Object {
-      // Non-blocking default; user can enter description manually.
-    }
   }
 
   Future<void> _applyDefaultItemTaxRate() async {
@@ -553,6 +550,30 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier.setSalePriceTaxMode(saleTaxMode);
       }
 
+      final batchMode = ItemInventoryTrackingCodec.batchModeFrom(
+        detailDto.customFields,
+      );
+      final serialMode = ItemInventoryTrackingCodec.serialModeFrom(
+        detailDto.customFields,
+      );
+      final openingBatches = ItemInventoryTrackingCodec.openingBatchesFrom(
+        detailDto.customFields,
+      );
+      if (batchMode || serialMode || openingBatches.isNotEmpty) {
+        notifier.hydrateInventoryTracking(
+          batchTrackingEnabled: batchMode,
+          serialTrackingEnabled: serialMode,
+          openingStockBatches: openingBatches,
+        );
+        if (openingBatches.isNotEmpty) {
+          _syncOpeningQtyController(
+            OpeningStockBatchRow.totalQty(openingBatches),
+            ref.read(unitsProvider),
+            quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
+          );
+        }
+      }
+
       // Prefer detail opening summary; do not fall back to current quantity —
       // that value is stock on hand, not opening, and re-saving it fails once
       // other inventory movements exist.
@@ -682,7 +703,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     ref.read(inventoryItemsTabIndexProvider.notifier).selectForItemType(type);
     _ensureDefaultBaseUnit();
 
-    setState(() => _tabController = newController);
+    setState(() {
+      _tabController = newController;
+      _tabSlideDirection = 0;
+    });
 
     // Dispose after rebuild so TabBar stops using the old controller.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -691,9 +715,39 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   void _onTabChanged() {
-    if (!_tabController.indexIsChanging) {
-      ref.read(addItemFormProvider.notifier).setActiveTab(_tabController.index);
-    }
+    final newIndex = _tabController.index;
+    final currentTab = ref.read(addItemFormProvider).activeTab;
+    if (newIndex == currentTab) return;
+
+    setState(() {
+      _tabSlideDirection = newIndex > currentTab ? 1 : -1;
+      _formDetailsExpanded = false;
+    });
+    ref.read(addItemFormProvider.notifier).setActiveTab(newIndex);
+  }
+
+  void _toggleUpperSectionExpanded() {
+    setState(() => _formDetailsExpanded = !_formDetailsExpanded);
+  }
+
+  Future<void> _patchCalculateTaxBasedOnMrp(bool value) async {
+    await ref.read(itemSettingsProvider.notifier).patch(
+      (settings) => settings.copyWith(calculateTaxBasedOnMrp: value),
+      silent: true,
+    );
+  }
+
+  Widget _buildAnimatedTabPanel({
+    required AddItemFormState form,
+    required ItemSettings itemSettings,
+    required Widget child,
+  }) {
+    final tabId = _tabIdAt(itemSettings, form.itemType, form.activeTab);
+    return AnimatedTabContentSwitcher(
+      tabKey: '${form.itemType.name}-${tabId.name}',
+      slideDirection: _tabSlideDirection,
+      child: child,
+    );
   }
 
   @override
@@ -887,6 +941,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   void _revealFieldErrors() {
+    if (!_formDetailsExpanded) {
+      setState(() => _formDetailsExpanded = true);
+    }
     if (_isMobileFullPage && _mobileFormScrollController.hasClients) {
       unawaited(
         _mobileFormScrollController.animateTo(
@@ -965,6 +1022,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       notifier.updateLocation(rackFromApi);
       _locationController.text = rackFromApi;
       _initialRackLocation = rackFromApi;
+    } else if (_locationController.text.trim().isEmpty) {
+      final rackFromForm = ref.read(addItemFormProvider).location.trim();
+      if (rackFromForm.isNotEmpty) {
+        _locationController.text = rackFromForm;
+        _initialRackLocation = rackFromForm;
+      }
     }
     _applyRackCapacityFromShelf(notifier, firstLocation.shelf);
     setState(() {
@@ -1045,24 +1108,41 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       }
 
       // Rack label and capacity are applied via item create/update (offline-first
-      // sync payload). Direct item-location REST calls fail until the item row
-      // exists on the server.
-      var locationId = _rackLocationId;
+      // sync payload). Ensure a server location row before rack photo/history REST.
+      final shelfCapacity = form.rackCapacity;
+      ItemLocationModel? resolvedLocation;
+      try {
+        resolvedLocation = await service.ensureServerItemLocationForGodown(
+          itemId: itemId,
+          godownId: defaultGodown,
+          rack: rack,
+          rackCapacity: shelfCapacity,
+        );
+      } on InventoryOfflineException {
+        resolvedLocation = null;
+      } on Object {
+        resolvedLocation = null;
+      }
+      var locationId = resolvedLocation?.id ?? _rackLocationId;
+
       if (locationId == null &&
           (_pendingRackPhotoRaw != null || _pendingRackPhoto != null)) {
-        final locations = await service.fetchItemLocations(itemId);
-        locationId = locations
-            .where((location) => location.godownId == defaultGodown)
-            .map((location) => location.id)
-            .firstOrNull;
-      }
-
-      if (locationId == null) {
-        _markRackShelfSyncedLocally(rack: rack, capacity: form.rackCapacity);
+        if (!mounted) return;
+        showOverlaySnackBar(
+          context,
+          message:
+              'Item saved. Rack photo will upload after sync — reopen the item '
+              'and add the photo again if needed.',
+        );
+        _markRackShelfSyncedLocally(
+          rack: rack,
+          capacity: form.rackCapacity,
+        );
         return;
       }
 
       if (_pendingRackPhotoRaw != null || _pendingRackPhoto != null) {
+        if (locationId == null) return;
         final ({Uint8List bytes, String mimeType}) stamped;
         if (_pendingRackPhotoRaw != null) {
           stamped = await stampRackPhoto(
@@ -1077,6 +1157,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         final prepared = await prepareMediaUploadBytes(
           bytes: stamped.bytes,
           mimeType: stamped.mimeType,
+          maxBytes: 2 * 1024 * 1024,
         );
         final upload = await service.uploadRackPhoto(
           locationId: locationId,
@@ -1086,6 +1167,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         );
         if (mounted) {
           setState(() {
+            _rackLocationId = locationId;
             _rackPhotoUrl = upload.url;
             _rackPhotoTakenAt = upload.takenAt ?? DateTime.now();
             _pendingRackPhoto = null;
@@ -1093,15 +1175,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             _rackEmployeeController.clear();
           });
         }
+        if (!mounted) return;
+        await _refreshRackHistory(locationId);
       }
 
       if (!mounted) return;
       _markRackShelfSyncedLocally(
         rack: rack,
         capacity: form.rackCapacity,
-        locationId: locationId,
+        locationId: resolvedLocation?.id ?? locationId,
       );
-      await _refreshRackHistory(locationId);
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1121,10 +1204,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     try {
       final service = await ref.read(inventoryServiceProvider.future);
       for (var i = 0; i < _pendingItemPhotos.length; i++) {
-        final prepared = await prepareMediaUploadBytes(
-          bytes: _pendingItemPhotos[i],
-          mimeType: 'image/jpeg',
-        );
+        final pending = _pendingItemPhotos[i];
+        final ({Uint8List bytes, String mimeType}) prepared;
+        if (isItemGalleryVideoMime(pending.mimeType)) {
+          prepared = (bytes: pending.bytes, mimeType: pending.mimeType);
+        } else {
+          prepared = await prepareMediaUploadBytes(
+            bytes: pending.bytes,
+            mimeType: pending.mimeType,
+          );
+        }
         final isPrimary = !hasPrimary && i == 0;
         await service.uploadItemImage(
           itemId,
@@ -1152,14 +1241,19 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return remoteCount + _pendingItemPhotos.length;
   }
 
-  Future<void> _ingestItemPhoto(Uint8List bytes) async {
+  Future<void> _ingestItemPhoto(PendingGalleryMedia media) async {
     final itemId = widget.editItem?.id;
     if (itemId != null && isServerBackedInventoryItemId(itemId)) {
       try {
-        final prepared = await prepareMediaUploadBytes(
-          bytes: bytes,
-          mimeType: 'image/jpeg',
-        );
+        final ({Uint8List bytes, String mimeType}) prepared;
+        if (isItemGalleryVideoMime(media.mimeType)) {
+          prepared = (bytes: media.bytes, mimeType: media.mimeType);
+        } else {
+          prepared = await prepareMediaUploadBytes(
+            bytes: media.bytes,
+            mimeType: media.mimeType,
+          );
+        }
         final remote = ref.read(itemImagesProvider(itemId)).value ?? [];
         final isPrimary = remote.isEmpty;
         final service = await ref.read(inventoryServiceProvider.future);
@@ -1188,14 +1282,52 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       return;
     }
 
-    setState(() => _pendingItemPhotos.add(bytes));
+    setState(() => _pendingItemPhotos.add(media));
+  }
+
+  void _reorderPendingItemPhoto(int oldIndex, int newIndex) {
+    if (oldIndex == newIndex) return;
+    setState(() {
+      ReorderableItemGalleryStrip.reorderList(
+        _pendingItemPhotos,
+        oldIndex,
+        newIndex,
+      );
+    });
   }
 
   Future<void> _addItemPhoto() async {
     if (_totalItemPhotoCount() >= 20) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 20 images allowed')),
+        const SnackBar(content: Text('Maximum 20 gallery files allowed')),
       );
+      return;
+    }
+
+    if (AppPlatform.current.isDesktop) {
+      final picked = await pickItemGalleryMediaBytes(context: context);
+      if (!mounted || picked == null) return;
+
+      if (isItemGalleryVideoMime(picked.mimeType)) {
+        await _ingestItemPhoto(
+          PendingGalleryMedia(bytes: picked.bytes, mimeType: picked.mimeType),
+        );
+        return;
+      }
+
+      final result = await showDesktopAddItemImageEditorDialog(
+        context,
+        initialBytes: picked.bytes,
+        maxNewImages: 20 - _totalItemPhotoCount(),
+      );
+      if (result is ItemImageEditorSaved) {
+        for (final bytes in result.images) {
+          if (_totalItemPhotoCount() >= 20) break;
+          await _ingestItemPhoto(
+            PendingGalleryMedia(bytes: bytes, mimeType: 'image/jpeg'),
+          );
+        }
+      }
       return;
     }
 
@@ -1207,12 +1339,18 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
     for (final bytes in images) {
       if (_totalItemPhotoCount() >= 20) break;
-      await _ingestItemPhoto(bytes);
+      await _ingestItemPhoto(
+        PendingGalleryMedia(bytes: bytes, mimeType: 'image/jpeg'),
+      );
     }
   }
 
   Future<void> _openPendingPhoto(int index) async {
-    final bytes = _pendingItemPhotos[index];
+    final media = _pendingItemPhotos[index];
+    if (isItemGalleryVideoMime(media.mimeType)) {
+      return;
+    }
+    final bytes = media.bytes;
     if (AppPlatform.current.isDesktop) {
       final outcome = await cropItemImageBytes(context, imageBytes: bytes);
       if (!mounted || outcome == null) return;
@@ -1220,7 +1358,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         case ItemImageBytesCropRemoved():
           setState(() => _pendingItemPhotos.removeAt(index));
         case ItemImageBytesCropUpdated(:final bytes):
-          setState(() => _pendingItemPhotos[index] = bytes);
+          setState(
+            () => _pendingItemPhotos[index] = PendingGalleryMedia(
+              bytes: bytes,
+              mimeType: 'image/jpeg',
+            ),
+          );
       }
       return;
     }
@@ -1234,7 +1377,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       case MobileItemImagePreviewDeleted():
         setState(() => _pendingItemPhotos.removeAt(index));
       case MobileItemImagePreviewUpdated(:final bytes):
-        setState(() => _pendingItemPhotos[index] = bytes);
+        setState(
+          () => _pendingItemPhotos[index] = PendingGalleryMedia(
+            bytes: bytes,
+            mimeType: 'image/jpeg',
+          ),
+        );
     }
   }
 
@@ -1420,6 +1568,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           quantityDecimalPlaces: settings.quantityDecimalPlaces,
         );
       }
+      if (!settings.vyapar.serialTrackingEnabled && form.serialTrackingEnabled) {
+        notifier.clearSerialTracking();
+      }
     });
 
     ref.listen<int>(itemQuantityDecimalPlacesProvider, (previous, next) {
@@ -1561,96 +1712,176 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       );
     }
 
-    return Scrollbar(
-      thumbVisibility: true,
-      child: SingleChildScrollView(
+    return AppScrollbar(
+      child: CustomScrollView(
         primary: true,
-        padding: const EdgeInsets.fromLTRB(
-          FormSpacing.page,
-          FormSpacing.section,
-          FormSpacing.page,
-          FormSpacing.section,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              FormSpacing.page,
+              FormSpacing.section,
+              FormSpacing.page,
+              0,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GeneralInformationSection(
+                    itemType: form.itemType,
+                    itemNameController: _itemNameController,
+                    shortNameController: _shortNameController,
+                    searchKeywordsController: _searchKeywordsController,
+                    hsnController: _hsnController,
+                    itemCodeController: _itemCodeController,
+                    itemNameError: form.itemNameError,
+                    baseUnitError: form.baseUnitError,
+                    onItemNameChanged: (_) => notifier.noteItemNameEdited(),
+                    onShortNameChanged: notifier.updateShortName,
+                    onSearchKeywordsChanged: notifier.updateSearchKeywords,
+                    onHsnChanged: notifier.updateHsn,
+                    onItemCodeChanged: notifier.updateItemCode,
+                    onAssignCode: () {
+                      notifier.assignCode();
+                      _itemCodeController.text = ref
+                          .read(addItemFormProvider)
+                          .itemCode;
+                    },
+                    selectedCategoryId: form.categoryId,
+                    selectedCategory: selectedCategory,
+                    categories: categories,
+                    onCategorySelected: notifier.setCategory,
+                    selectedBrandId: form.brandId,
+                    selectedBrand: selectedBrand,
+                    brands: brands,
+                    onBrandSelected: notifier.setBrand,
+                    unitLabel: _displayUnitLabel(),
+                    onSelectUnit: _openUnitPicker,
+                    detailsExpanded: _formDetailsExpanded,
+                    showCategory: itemSettings.itemCategory,
+                    showHsnSacCode: itemSettings.hsnSacCode,
+                    onScanBarcode: showBarcodeScan ? _scanBarcode : null,
+                  ),
+                  AnimatedSize(
+                    duration: _upperSectionCollapseDuration,
+                    curve: _upperSectionCollapseCurve,
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.hardEdge,
+                    child: _formDetailsExpanded
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (form.itemType == ItemType.product &&
+                                  visibility.showBatchTrackingSelector &&
+                                  !form.serialTrackingEnabled) ...[
+                                const SizedBox(height: FormSpacing.section),
+                                ItemBatchTrackingSelector(
+                                  enabled: form.batchTrackingEnabled,
+                                  onEnabledChanged:
+                                      notifier.setBatchTrackingEnabled,
+                                  onClearTracking: () {
+                                    notifier.clearBatchTracking();
+                                    _syncOpeningQtyController(
+                                      0,
+                                      ref.read(unitsProvider),
+                                      quantityDecimalPlaces:
+                                          itemSettings.quantityDecimalPlaces,
+                                    );
+                                  },
+                                ),
+                              ],
+                              if (form.itemType == ItemType.product &&
+                                  visibility.showSerialTrackingSelector &&
+                                  !form.batchTrackingEnabled) ...[
+                                const SizedBox(height: FormSpacing.section),
+                                ItemSerialTrackingSelector(
+                                  enabled: form.serialTrackingEnabled,
+                                  label: visibility.serialFieldLabel,
+                                  onEnabledChanged:
+                                      notifier.setSerialTrackingEnabled,
+                                  onClearTracking: notifier.clearSerialTracking,
+                                ),
+                              ],
+                              ItemCustomFieldsSection(
+                                settings: itemSettings,
+                                controllerFor: _customFieldController,
+                                onChanged: notifier.updateCustomFieldValue,
+                              ),
+                              const SizedBox(height: 18),
+                            ],
+                          )
+                        : const SizedBox(width: double.infinity),
+                  ),
+                  _buildUpperSectionCollapseHandle(),
+                ],
+              ),
+            ),
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _AddItemPinnedTabBarDelegate(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: FormSpacing.page),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: 43,
+                      child: _buildTabBar(form, itemSettings),
+                    ),
+                    const Divider(height: 1, color: _cardBorder),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              FormSpacing.page,
+              FormSpacing.section,
+              FormSpacing.page,
+              FormSpacing.section,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: _buildAnimatedTabPanel(
+                form: form,
+                itemSettings: itemSettings,
+                child: _buildActiveTabContent(
+                  form,
+                  notifier,
+                  itemSettings,
+                  selectedCategory,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpperSectionCollapseHandle() {
+    return Center(
+      child: IconButton(
+        onPressed: _toggleUpperSectionExpanded,
+        icon: AnimatedRotation(
+          turns: _formDetailsExpanded ? 0.5 : 0,
+          duration: _upperSectionCollapseDuration,
+          curve: _upperSectionCollapseCurve,
+          child: const Icon(
+            Icons.expand_more,
+            color: AppColors.textSecondary,
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GeneralInformationSection(
-              itemType: form.itemType,
-              itemNameController: _itemNameController,
-              shortNameController: _shortNameController,
-              searchKeywordsController: _searchKeywordsController,
-              hsnController: _hsnController,
-              itemCodeController: _itemCodeController,
-              descriptionController: _descriptionController,
-              itemNameError: form.itemNameError,
-              baseUnitError: form.baseUnitError,
-              onItemNameChanged: (_) => notifier.noteItemNameEdited(),
-              onShortNameChanged: notifier.updateShortName,
-              onSearchKeywordsChanged: notifier.updateSearchKeywords,
-              onHsnChanged: notifier.updateHsn,
-              onItemCodeChanged: notifier.updateItemCode,
-              onDescriptionChanged: notifier.updateDescription,
-              onAssignCode: () {
-                notifier.assignCode();
-                _itemCodeController.text = ref
-                    .read(addItemFormProvider)
-                    .itemCode;
-              },
-              selectedCategoryId: form.categoryId,
-              selectedCategory: selectedCategory,
-              categories: categories,
-              onCategorySelected: notifier.setCategory,
-              selectedBrandId: form.brandId,
-              selectedBrand: selectedBrand,
-              brands: brands,
-              onBrandSelected: notifier.setBrand,
-              unitLabel: _displayUnitLabel(),
-              onSelectUnit: _openUnitPicker,
-              showCategory: itemSettings.itemCategory,
-              showDescription: itemSettings.descriptionEnabled,
-              showHsnSacCode: itemSettings.hsnSacCode,
-              descriptionFieldLabel: itemSettings.resolvedDescriptionFieldLabel,
-              onScanBarcode: showBarcodeScan ? _scanBarcode : null,
-            ),
-            if (form.itemType == ItemType.product &&
-                visibility.showBatchTrackingSelector) ...[
-              const SizedBox(height: FormSpacing.section),
-              ItemBatchTrackingSelector(
-                enabled: form.batchTrackingEnabled,
-                onEnabledChanged: notifier.setBatchTrackingEnabled,
-                onClearTracking: () {
-                  notifier.clearBatchTracking();
-                  _syncOpeningQtyController(
-                    0,
-                    ref.read(unitsProvider),
-                    quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
-                  );
-                },
-              ),
-            ],
-            ItemCustomFieldsSection(
-              settings: itemSettings,
-              controllerFor: _customFieldController,
-              onChanged: notifier.updateCustomFieldValue,
-            ),
-            const SizedBox(height: 18),
-            _buildTabBar(form, itemSettings),
-            const Divider(height: 1, color: _cardBorder),
-            const SizedBox(height: FormSpacing.section),
-            KeyedSubtree(
-              key: ValueKey(
-                'add-item-tab-${form.itemType.name}-${form.activeTab}',
-              ),
-              child: _buildActiveTabContent(
-                form,
-                notifier,
-                itemSettings,
-                selectedCategory,
-              ),
-            ),
-          ],
-        ),
+        tooltip: _formDetailsExpanded
+            ? 'Collapse item details'
+            : 'Expand item details',
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 36, height: 28),
       ),
     );
   }
@@ -1674,7 +1905,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MobileAddItemImageStrip(
-          pendingPhotos: _pendingItemPhotos,
+          pendingPhotos: _pendingItemPhotos.map((media) => media.bytes).toList(),
           onAddPhoto: () => unawaited(_addItemPhoto()),
           onTapPendingPhoto: (index) => unawaited(_openPendingPhoto(index)),
           itemId: widget.editItem?.id,
@@ -1687,13 +1918,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           itemType: form.itemType,
           itemNameController: _itemNameController,
           itemCodeController: _itemCodeController,
-          descriptionController: _descriptionController,
           hsnController: _hsnController,
           itemNameError: form.itemNameError,
           baseUnitError: form.baseUnitError,
           onItemNameChanged: (_) => notifier.noteItemNameEdited(),
           onItemCodeChanged: notifier.updateItemCode,
-          onDescriptionChanged: notifier.updateDescription,
           onHsnChanged: notifier.updateHsn,
           onAssignCode: () {
             notifier.assignCode();
@@ -1711,9 +1940,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           onAddManufacturingDetails: _openManufacturingSheet,
           onScanBarcode: showBarcodeScan ? _scanBarcode : null,
           showCategory: itemSettings.itemCategory,
-          showDescription: itemSettings.descriptionEnabled,
           showHsnSacCode: itemSettings.hsnSacCode,
-          descriptionFieldLabel: itemSettings.resolvedDescriptionFieldLabel,
           showManufacturing:
               form.itemType == ItemType.product && itemSettings.manufacturing,
           selectedAlternativeItemIds: form.alternativeItemIds,
@@ -1730,14 +1957,17 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           tabs: _mobileTabLabels(itemSettings, form.itemType),
           activeIndex: form.activeTab,
           onTabSelected: (index) {
+            if (index == form.activeTab) return;
+            setState(() {
+              _tabSlideDirection = index > form.activeTab ? 1 : -1;
+            });
             _tabController.index = index;
             notifier.setActiveTab(index);
           },
         ),
-        KeyedSubtree(
-          key: ValueKey(
-            'mobile-add-item-tab-${form.itemType.name}-${form.activeTab}',
-          ),
+        _buildAnimatedTabPanel(
+          form: form,
+          itemSettings: itemSettings,
           child: _buildMobileTabContent(form, notifier, itemSettings),
         ),
       ],
@@ -1782,6 +2012,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       showMrp: visibility.showMrp,
       showMrpSaleDiscount: visibility.showMrpSaleDiscount,
       showMrpWholesaleDiscount: visibility.showMrpWholesaleDiscount,
+      showCalculateTaxBasedOnMrp: visibility.showCalculateTaxBasedOnMrp,
+      calculateTaxBasedOnMrp: itemSettings.calculateTaxBasedOnMrp,
+      onCalculateTaxBasedOnMrpChanged: visibility.showCalculateTaxBasedOnMrp
+          ? (value) => unawaited(_patchCalculateTaxBasedOnMrp(value))
+          : null,
       mrpLabel: visibility.mrpLabel,
       showSalePriceDiscount: visibility.showSalePriceDiscount,
       showTaxRate: visibility.showTaxRate,
@@ -2118,6 +2353,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       showMrp: visibility.showMrp,
       showMrpSaleDiscount: visibility.showMrpSaleDiscount,
       showMrpWholesaleDiscount: visibility.showMrpWholesaleDiscount,
+      showCalculateTaxBasedOnMrp: visibility.showCalculateTaxBasedOnMrp,
+      calculateTaxBasedOnMrp: itemSettings.calculateTaxBasedOnMrp,
+      onCalculateTaxBasedOnMrpChanged: visibility.showCalculateTaxBasedOnMrp
+          ? (value) => unawaited(_patchCalculateTaxBasedOnMrp(value))
+          : null,
       mrpLabel: visibility.mrpLabel,
       showSalePriceDiscount: visibility.showSalePriceDiscount,
       showTaxRate: visibility.showTaxRate,
@@ -2372,7 +2612,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             secondaryUnitId: form.secondaryUnitId,
           );
 
-    final visibility = itemSettings.addItemVisibility;
     final stockSection = StockSection(
       openingQtyController: _openingQtyController,
       openingPriceController: _atPriceController,
@@ -2436,6 +2675,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onRackLocationSynced: (rack) {
         setState(() => _initialRackLocation = rack);
       },
+      itemId: widget.editItem?.id,
+      godownId: form.godownId,
+      rackCapacity: form.rackCapacity,
+      onServerLocationIdResolved: (id) => setState(() => _rackLocationId = id),
       quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
       showOpeningBatchButton:
           form.batchTrackingEnabled &&
@@ -2450,25 +2693,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       ),
     );
 
-    if (!visibility.showSerialTrackingStub) return stockSection;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: FormSpacing.section),
-          child: Text(
-            '${visibility.serialFieldLabel}: serial numbers are recorded on '
-            'stock transactions (purchase, adjustment, sale).',
-            style: AppTypography.inter(
-              fontSize: AppTypography.bodySmallSize,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ),
-        stockSection,
-      ],
-    );
+    return stockSection;
   }
 
   Widget _buildProductDescriptionTab(
@@ -2485,6 +2710,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         pendingPhotos: _pendingItemPhotos,
         onAddPhotos: () => unawaited(_addItemPhoto()),
         onPendingPhotoTap: (index) => unawaited(_openPendingPhoto(index)),
+        onReorderPendingPhoto: _reorderPendingItemPhoto,
       ),
     );
   }
@@ -2599,6 +2825,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       controller: _tabController,
       isScrollable: true,
       tabAlignment: TabAlignment.start,
+      dividerHeight: 0,
+      dividerColor: Colors.transparent,
       labelPadding: const EdgeInsets.symmetric(horizontal: 16),
       labelColor: _tabActiveColor,
       unselectedLabelColor: AppColors.textSecondary,
@@ -2697,6 +2925,35 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
 
     return footer;
+  }
+}
+
+class _AddItemPinnedTabBarDelegate extends SliverPersistentHeaderDelegate {
+  _AddItemPinnedTabBarDelegate({required this.child});
+
+  final Widget child;
+
+  @override
+  double get minExtent => _desktopPinnedTabBarExtent;
+
+  @override
+  double get maxExtent => _desktopPinnedTabBarExtent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(
+      color: AppColors.surface,
+      child: SizedBox(height: maxExtent, child: child),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _AddItemPinnedTabBarDelegate oldDelegate) {
+    return child != oldDelegate.child;
   }
 }
 

@@ -2001,3 +2001,66 @@ Vyapar-style item settings define up to six optional custom field slots per busi
 
 - Normalized `item_custom_field_values` table — rejected for MVP (six slots, JSON matches Vyapar export patterns and sync row payload simplicity).
 - UI-only custom fields without persistence — rejected (data loss on save/sync).
+
+---
+
+## ADR-047: Local `item_locations_local` for rack/shelf UI
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-10-30 |
+| **Status** | Accepted |
+
+#### Context
+
+Rack name, capacity (`shelf`), and rack photos are stored in `item_locations` on the server. The client previously embedded location changes only in the **items** sync payload and reloaded Stock tab data exclusively via live `GET /item-locations`. Local item detail rows had no locations, so reopening Add/Edit Item showed an empty Rack & Shelf section even after a successful save/sync.
+
+#### Decision
+
+- Add Drift table `item_locations_local` (schema v37), keyed by location id, indexed by `(business_id, item_id)`.
+- On item create/update (local-first), upsert the location row from the form payload immediately.
+- Enrich local `ItemDetailDto` with locations for edit hydrate without requiring network.
+- `getItemLocations`: read local first; merge remote pages when online and reconcile ids by `(item_id, godown_id)`.
+- Rack photo upload updates local `photo_url` / `photo_taken_at` after successful REST upload.
+
+#### Consequences
+
+- Rack/shelf fields survive app restart and offline edit; photos still require network for upload but display from local cache once uploaded.
+- Server remains authoritative; pull/merge refreshes ids and media URLs after sync.
+
+#### Alternatives Considered
+
+- REST-only reload — rejected (broken offline-first UX, race before sync creates server row).
+- Full row-sync entity for `item_locations` on client — deferred; embedded item payload + local mirror covers Add Item flow.
+
+---
+
+## ADR-048: Sale document create UI preference (classic form vs sale screen)
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-10-31 |
+| **Status** | Accepted |
+
+#### Context
+
+Desktop has two ways to create sale-side documents: Vyapar-style full-page forms (`/sale/add`, `/sale/add-estimate`, …) and the unified keyboard-first sale screen (`/sale-screen`) with a per-tab document-type dropdown (`SaleScreenOrderType`). Users wanted Add actions from list pages and shortcuts to open the counter with the correct type pre-selected, without removing classic forms.
+
+#### Decision
+
+- Add `SaleTransactionCreateUi` on `SaleInvoiceSettings` (`transactionCreateUi`: `classicForm` | `saleScreen`, default `classicForm`), synced via existing sale-invoice client preferences JSON.
+- Settings → Transaction exposes a radio control **Create new sale documents using**.
+- When `saleScreen` is selected **on desktop only**, GoRouter redirects these create routes to `/sale-screen?orderType=…`: add sale (→ tax invoice), estimate, proforma, sale order, delivery challan, credit note / sale return. Optional `partyId` / `partyName` query params are forwarded from add sale.
+- `SaleScreenPage` reads `orderType` once, bootstraps the active tab cart (`prepareNewDocument` / `setOrderType`), then strips query params via `context.go(/sale-screen)`.
+- Edit, duplicate, view, and mobile create flows stay on classic routes. Mobile keeps classic forms even if the preference is `saleScreen` until mobile counter supports multi-type documents.
+
+#### Consequences
+
+- One setting toggles all desktop Add entry points without editing each list FAB.
+- POS sidebar navigation to `/sale-screen` without query remains POS-default.
+- Bill of supply has no dedicated add route; users select it on the sale-screen dropdown only.
+
+#### Alternatives Considered
+
+- Remove classic forms when sale screen is enabled — rejected (user requirement to keep generic screens).
+- Mobile redirect to `/sale-screen` — rejected for now (`MobilePosPage` has no document-type dropdown).

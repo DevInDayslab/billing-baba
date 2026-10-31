@@ -13,13 +13,18 @@ Future<({Uint8List bytes, String mimeType})> prepareMediaUploadBytes({
   int maxSide = 1280,
   int skipBelowBytes = 350 * 1024,
   int jpegQuality = 88,
+  int? maxBytes,
 }) async {
   final preferJpeg =
       mimeType.toLowerCase().contains('jpeg') ||
       mimeType.toLowerCase().contains('jpg');
 
   if (bytes.lengthInBytes <= skipBelowBytes && !preferJpeg) {
-    return (bytes: bytes, mimeType: mimeType);
+    return _enforceMaxBytes(
+      bytes: bytes,
+      mimeType: mimeType,
+      maxBytes: maxBytes,
+    );
   }
 
   try {
@@ -39,11 +44,21 @@ Future<({Uint8List bytes, String mimeType})> prepareMediaUploadBytes({
             img.encodeJpg(decoded, quality: jpegQuality),
           );
           if (jpg.lengthInBytes <= bytes.lengthInBytes) {
-            return (bytes: jpg, mimeType: 'image/jpeg');
+            return _enforceMaxBytes(
+              bytes: jpg,
+              mimeType: 'image/jpeg',
+              maxBytes: maxBytes,
+              decoded: decoded,
+              jpegQuality: jpegQuality,
+            );
           }
         }
       }
-      return (bytes: bytes, mimeType: preferJpeg ? 'image/jpeg' : mimeType);
+      return _enforceMaxBytes(
+        bytes: bytes,
+        mimeType: preferJpeg ? 'image/jpeg' : mimeType,
+        maxBytes: maxBytes,
+      );
     }
 
     final targetWidth = width >= height ? maxSide : null;
@@ -59,13 +74,21 @@ Future<({Uint8List bytes, String mimeType})> prepareMediaUploadBytes({
     image.dispose();
 
     if (pngEncoded == null) {
-      return (bytes: bytes, mimeType: mimeType);
+      return _enforceMaxBytes(
+        bytes: bytes,
+        mimeType: mimeType,
+        maxBytes: maxBytes,
+      );
     }
 
     final pngBytes = pngEncoded.buffer.asUint8List();
     final decoded = img.decodeImage(pngBytes);
     if (decoded == null) {
-      return (bytes: bytes, mimeType: mimeType);
+      return _enforceMaxBytes(
+        bytes: bytes,
+        mimeType: mimeType,
+        maxBytes: maxBytes,
+      );
     }
 
     if (preferJpeg) {
@@ -74,16 +97,85 @@ Future<({Uint8List bytes, String mimeType})> prepareMediaUploadBytes({
       );
       if (jpg.lengthInBytes >= bytes.lengthInBytes &&
           bytes.lengthInBytes <= skipBelowBytes) {
-        return (bytes: bytes, mimeType: 'image/jpeg');
+        return _enforceMaxBytes(
+          bytes: bytes,
+          mimeType: 'image/jpeg',
+          maxBytes: maxBytes,
+          decoded: decoded,
+          jpegQuality: jpegQuality,
+        );
       }
-      return (bytes: jpg, mimeType: 'image/jpeg');
+      return _enforceMaxBytes(
+        bytes: jpg,
+        mimeType: 'image/jpeg',
+        maxBytes: maxBytes,
+        decoded: decoded,
+        jpegQuality: jpegQuality,
+      );
     }
 
     if (pngBytes.lengthInBytes >= bytes.lengthInBytes) {
-      return (bytes: bytes, mimeType: mimeType);
+      return _enforceMaxBytes(
+        bytes: bytes,
+        mimeType: mimeType,
+        maxBytes: maxBytes,
+        decoded: decoded,
+        jpegQuality: jpegQuality,
+      );
     }
-    return (bytes: pngBytes, mimeType: 'image/png');
+    return _enforceMaxBytes(
+      bytes: pngBytes,
+      mimeType: 'image/png',
+      maxBytes: maxBytes,
+      decoded: decoded,
+      jpegQuality: jpegQuality,
+    );
   } on Object {
-    return (bytes: bytes, mimeType: preferJpeg ? 'image/jpeg' : mimeType);
+    final fallbackMime = preferJpeg ? 'image/jpeg' : mimeType;
+    return _enforceMaxBytes(
+      bytes: bytes,
+      mimeType: fallbackMime,
+      maxBytes: maxBytes,
+    );
   }
+}
+
+({Uint8List bytes, String mimeType}) _enforceMaxBytes({
+  required Uint8List bytes,
+  required String mimeType,
+  int? maxBytes,
+  img.Image? decoded,
+  int jpegQuality = 88,
+}) {
+  if (maxBytes == null || bytes.lengthInBytes <= maxBytes) {
+    return (bytes: bytes, mimeType: mimeType);
+  }
+
+  img.Image? image = decoded ?? img.decodeImage(bytes);
+  if (image == null) {
+    return (bytes: bytes, mimeType: mimeType);
+  }
+
+  var quality = jpegQuality;
+  while (quality >= 40) {
+    final jpg = Uint8List.fromList(img.encodeJpg(image, quality: quality));
+    if (jpg.lengthInBytes <= maxBytes) {
+      return (bytes: jpg, mimeType: 'image/jpeg');
+    }
+    quality -= 12;
+  }
+
+  var width = image.width;
+  var height = image.height;
+  while (width > 480 && height > 480) {
+    width = (width * 0.85).round();
+    height = (height * 0.85).round();
+    final resized = img.copyResize(image, width: width, height: height);
+    final jpg = Uint8List.fromList(img.encodeJpg(resized, quality: 72));
+    if (jpg.lengthInBytes <= maxBytes) {
+      return (bytes: jpg, mimeType: 'image/jpeg');
+    }
+  }
+
+  return (bytes: bytes, mimeType: mimeType);
 }

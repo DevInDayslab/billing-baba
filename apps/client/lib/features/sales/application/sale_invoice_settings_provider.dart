@@ -30,6 +30,12 @@ final saleEditTransactionDateAndTimeEnabledProvider = Provider<bool>((ref) {
   return settings?.editTransactionDateAndTimeEnabled ?? false;
 });
 
+/// Desktop: new sale documents open on the unified counter when enabled.
+final saleTransactionCreateUiProvider = Provider<SaleTransactionCreateUi>((ref) {
+  final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+  return settings?.transactionCreateUi ?? SaleTransactionCreateUi.classicForm;
+});
+
 typedef SaleInvoiceSettingsUpdater =
     SaleInvoiceSettings Function(
       SaleInvoiceSettings settings,

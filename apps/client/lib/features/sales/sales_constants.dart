@@ -4,6 +4,7 @@ abstract final class SalesConstants {
   static const saleOrderSeries = 'SO';
   static const challanSeries = 'DC';
   static const creditNoteSeries = 'CN';
+  static const posReturnSeries = 'POS-RET';
   static const proformaSeries = 'PI';
   static const posSeries = 'POS';
 }

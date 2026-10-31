@@ -3,7 +3,11 @@ import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/features/dashboard/models/quick_create_action.dart';
 import 'package:billing_baba/features/purchases/presentation/desktop/widgets/payment_out_dialog.dart';
 import 'package:billing_baba/features/sales/application/sale_document_form_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_document_model.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_create_route_redirect.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/payment_in_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +37,14 @@ void executeQuickCreate(
         showPaymentOutDialog(context);
       }
     case QuickCreateActionType.proformaForm:
+      final createUi = ref.read(saleTransactionCreateUiProvider);
+      if (AppPlatform.current.isDesktop &&
+          createUi == SaleTransactionCreateUi.saleScreen) {
+        context.go(
+          saleScreenLocationForOrderType(SaleScreenOrderType.proforma),
+        );
+        break;
+      }
       context.go(AppRoutes.saleProformaInvoice);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref

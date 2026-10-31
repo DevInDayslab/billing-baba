@@ -122,9 +122,7 @@ class MobileBusinessSelectionNotifier
     BusinessSelectionRetryGuard.reset();
     try {
       BusinessOpenDebugLog.step('mobile-ui', 'calling openCompany');
-      final sessionService = await ref.read(
-        companySessionServiceProvider.future,
-      );
+      final sessionService = await readCompanySessionService(ref);
       await sessionService.openCompany(entry);
       BusinessOpenDebugLog.step('mobile-ui', 'openCompany returned');
 

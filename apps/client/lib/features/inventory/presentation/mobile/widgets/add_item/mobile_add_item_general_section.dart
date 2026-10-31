@@ -26,13 +26,11 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
     required this.itemType,
     required this.itemNameController,
     required this.itemCodeController,
-    required this.descriptionController,
     required this.hsnController,
     required this.itemNameError,
     required this.baseUnitError,
     required this.onItemNameChanged,
     required this.onItemCodeChanged,
-    required this.onDescriptionChanged,
     required this.onHsnChanged,
     required this.onAssignCode,
     required this.onSelectUnit,
@@ -47,9 +45,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
     required this.onAddManufacturingDetails,
     this.onScanBarcode,
     this.showCategory = true,
-    this.showDescription = true,
     this.showHsnSacCode = true,
-    this.descriptionFieldLabel = 'Description',
     this.showManufacturing = false,
     this.selectedAlternativeItemIds = const [],
     this.excludeAlternativeItemId,
@@ -61,13 +57,11 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
   final ItemType itemType;
   final TextEditingController itemNameController;
   final TextEditingController itemCodeController;
-  final TextEditingController descriptionController;
   final TextEditingController hsnController;
   final bool itemNameError;
   final bool baseUnitError;
   final ValueChanged<String> onItemNameChanged;
   final ValueChanged<String> onItemCodeChanged;
-  final ValueChanged<String> onDescriptionChanged;
   final ValueChanged<String> onHsnChanged;
   final VoidCallback onAssignCode;
   final VoidCallback onSelectUnit;
@@ -82,9 +76,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
   final VoidCallback onAddManufacturingDetails;
   final VoidCallback? onScanBarcode;
   final bool showCategory;
-  final bool showDescription;
   final bool showHsnSacCode;
-  final String descriptionFieldLabel;
   final bool showManufacturing;
   final List<String> selectedAlternativeItemIds;
   final String? excludeAlternativeItemId;
@@ -203,16 +195,6 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
                 selectedItemIds: selectedAlternativeItemIds,
                 excludeItemId: excludeAlternativeItemId,
                 onChanged: onAlternativeItemIdsChanged!,
-              ),
-            ],
-            if (showDescription) ...[
-              const SizedBox(height: MobileAddItemTheme.fieldSpacing),
-              MobileAddItemField(
-                controller: descriptionController,
-                label: descriptionFieldLabel,
-                hint: descriptionFieldLabel,
-                maxLines: 3,
-                onChanged: onDescriptionChanged,
               ),
             ],
             if (showHsnSacCode) ...[

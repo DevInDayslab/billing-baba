@@ -12,21 +12,27 @@ enum CompanyCardMenuAction {
   edit,
   accept,
   reject,
+  markInactive,
+  markActive,
 }
 
 enum BusinessCardMenuVariant { full, mobile }
+
+enum CompanyCardMenuListing { activeTabs, inactiveTab }
 
 class BusinessCardMenu extends StatelessWidget {
   const BusinessCardMenu({
     required this.entry,
     required this.onAction,
     this.variant = BusinessCardMenuVariant.full,
+    this.listing = CompanyCardMenuListing.activeTabs,
     super.key,
   });
 
   final CompanyListEntry entry;
   final ValueChanged<CompanyCardMenuAction>? onAction;
   final BusinessCardMenuVariant variant;
+  final CompanyCardMenuListing listing;
 
   @override
   Widget build(BuildContext context) {
@@ -73,31 +79,7 @@ class BusinessCardMenu extends StatelessWidget {
     }
 
     return switch (entry.relationship) {
-      CompanyRelationship.owner => [
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.edit,
-          child: _MenuRow(icon: Icons.edit_outlined, label: 'Edit Company'),
-        ),
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.manageUsers,
-          child: _MenuRow(
-            icon: Icons.people_outline,
-            label: 'Manage Users',
-          ),
-        ),
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.backup,
-          child: _MenuRow(icon: Icons.backup_outlined, label: 'Backup'),
-        ),
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.delete,
-          child: _MenuRow(
-            icon: Icons.delete_outline_rounded,
-            label: 'Delete Company',
-            destructive: true,
-          ),
-        ),
-      ],
+      CompanyRelationship.owner => _ownerMenuItems(includeBackup: true),
       CompanyRelationship.secondaryAdmin => [
         const PopupMenuItem(
           value: CompanyCardMenuAction.manageUsers,
@@ -131,27 +113,7 @@ class BusinessCardMenu extends StatelessWidget {
 
   List<PopupMenuEntry<CompanyCardMenuAction>> _mobileMenuItems() {
     return switch (entry.relationship) {
-      CompanyRelationship.owner => [
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.edit,
-          child: _MenuRow(icon: Icons.edit_outlined, label: 'Edit Company'),
-        ),
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.manageUsers,
-          child: _MenuRow(
-            icon: Icons.people_outline,
-            label: 'Manage Users',
-          ),
-        ),
-        const PopupMenuItem(
-          value: CompanyCardMenuAction.delete,
-          child: _MenuRow(
-            icon: Icons.delete_outline_rounded,
-            label: 'Delete Company',
-            destructive: true,
-          ),
-        ),
-      ],
+      CompanyRelationship.owner => _ownerMenuItems(includeBackup: false),
       CompanyRelationship.secondaryAdmin || CompanyRelationship.member =>
         const [],
       CompanyRelationship.pendingInvite => [
@@ -173,6 +135,75 @@ class BusinessCardMenu extends StatelessWidget {
       ],
       CompanyRelationship.expiredInvite => const [],
     };
+  }
+
+  List<PopupMenuEntry<CompanyCardMenuAction>> _ownerMenuItems({
+    required bool includeBackup,
+  }) {
+    return [
+      ..._inactiveStatusMenuItems(),
+      const PopupMenuItem(
+        value: CompanyCardMenuAction.edit,
+        child: _MenuRow(icon: Icons.edit_outlined, label: 'Edit Company'),
+      ),
+      const PopupMenuItem(
+        value: CompanyCardMenuAction.manageUsers,
+        child: _MenuRow(
+          icon: Icons.people_outline,
+          label: 'Manage Users',
+        ),
+      ),
+      if (includeBackup)
+        const PopupMenuItem(
+          value: CompanyCardMenuAction.backup,
+          child: _MenuRow(icon: Icons.backup_outlined, label: 'Backup'),
+        ),
+      const PopupMenuItem(
+        value: CompanyCardMenuAction.delete,
+        child: _MenuRow(
+          icon: Icons.delete_outline_rounded,
+          label: 'Delete Company',
+          destructive: true,
+        ),
+      ),
+    ];
+  }
+
+  List<PopupMenuEntry<CompanyCardMenuAction>> _inactiveStatusMenuItems() {
+    if (listing == CompanyCardMenuListing.inactiveTab) {
+      if (entry.isMarkedInactive) {
+        return const [
+          PopupMenuItem(
+            value: CompanyCardMenuAction.markActive,
+            child: _MenuRow(
+              icon: Icons.play_circle_outline,
+              label: 'Mark as active',
+            ),
+          ),
+          PopupMenuDivider(),
+        ];
+      }
+      return const [
+        PopupMenuItem(
+          value: CompanyCardMenuAction.markInactive,
+          child: _MenuRow(
+            icon: Icons.pause_circle_outline,
+            label: 'Mark as inactive',
+          ),
+        ),
+        PopupMenuDivider(),
+      ];
+    }
+
+    return const [
+      PopupMenuItem(
+        value: CompanyCardMenuAction.markInactive,
+        child: _MenuRow(
+          icon: Icons.pause_circle_outline,
+          label: 'Mark as inactive',
+        ),
+      ),
+    ];
   }
 }
 

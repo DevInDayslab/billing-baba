@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -25,10 +26,11 @@ import 'package:billing_baba/features/sales/models/sale_sub_route.dart';
 import 'package:billing_baba/features/search/application/search_dialog_provider.dart';
 import 'package:billing_baba/features/search/application/search_route_observer.dart';
 import 'package:billing_baba/features/search/application/search_shortcuts_handler.dart';
+import 'package:billing_baba/features/search/presentation/desktop/search_dialog.dart';
+import 'package:billing_baba/features/search/presentation/desktop/widgets/sidebar_search_field.dart';
 import 'package:billing_baba/features/tasks/application/task_completion_undo_redo_provider.dart';
 import 'package:billing_baba/features/tasks/presentation/task_undo_redo_snackbar.dart';
 import 'package:billing_baba/features/tasks/presentation/task_undo_redo_shortcuts.dart';
-import 'package:billing_baba/features/search/presentation/desktop/search_dialog.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/utilities/models/utilities_sub_route.dart';
 import 'package:billing_baba/shared/image/image_startup_warmup.dart';
@@ -563,25 +565,23 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
         return Theme(
           data: _SidebarTokens.chromeTheme(context),
-          child: _SidebarHoverRegion(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildSidebarHeader(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildSidebarHeader(
+                collapsed: compactLayout,
+                showCloseButton: showCloseButton,
+                sidebarNotifier: sidebarNotifier,
+              ),
+              Expanded(
+                child: _buildNavList(
+                  currentLocation,
                   collapsed: compactLayout,
-                  showCloseButton: showCloseButton,
-                  sidebarNotifier: sidebarNotifier,
+                  permissions: permissions,
                 ),
-                Expanded(
-                  child: _buildNavList(
-                    currentLocation,
-                    collapsed: compactLayout,
-                    permissions: permissions,
-                  ),
-                ),
-                _buildSidebarFooter(collapsed: compactLayout),
-              ],
-            ),
+              ),
+              _buildSidebarFooter(collapsed: compactLayout),
+            ],
           ),
         );
       },
@@ -633,49 +633,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                     ),
                   ),
                 Expanded(
-                  child: Material(
-                    color: _SidebarTokens.searchField,
-                    borderRadius: AppRadius.searchBorder,
-                    child: InkWell(
-                      onTap: () =>
-                          ref.read(searchDialogProvider.notifier).open(context),
-                      borderRadius: AppRadius.searchBorder,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              LucideIcons.search,
-                              color: _SidebarTokens.textMuted,
-                              size: AppIconSize.sm,
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                _searchShortcutBadge(),
-                                style: const TextStyle(
-                                  color: _SidebarTokens.textActive,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: SidebarSearchField(
+                    fieldColor: _SidebarTokens.searchField,
+                    iconColor: _SidebarTokens.textMuted,
+                    labelColor: _SidebarTokens.textMuted,
+                    shortcutBadgeLabel: _searchShortcutBadge(),
+                    shortcutBadgeTextColor: _SidebarTokens.textActive,
                   ),
                 ),
               ],
@@ -923,53 +886,6 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   }
 }
 
-/// Tracks pointer hover anywhere on the sidebar panel (nav scrollbar visibility).
-class _SidebarHoverScope extends InheritedWidget {
-  const _SidebarHoverScope({
-    required this.isHovered,
-    required super.child,
-  });
-
-  final bool isHovered;
-
-  static bool isHoveredOf(BuildContext context) {
-    return context
-            .dependOnInheritedWidgetOfExactType<_SidebarHoverScope>()
-            ?.isHovered ??
-        false;
-  }
-
-  @override
-  bool updateShouldNotify(_SidebarHoverScope oldWidget) {
-    return isHovered != oldWidget.isHovered;
-  }
-}
-
-class _SidebarHoverRegion extends StatefulWidget {
-  const _SidebarHoverRegion({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_SidebarHoverRegion> createState() => _SidebarHoverRegionState();
-}
-
-class _SidebarHoverRegionState extends State<_SidebarHoverRegion> {
-  var _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: _SidebarHoverScope(
-        isHovered: _isHovered,
-        child: widget.child,
-      ),
-    );
-  }
-}
-
 class _SidebarNavScroll extends StatefulWidget {
   const _SidebarNavScroll({required this.child});
 
@@ -979,20 +895,13 @@ class _SidebarNavScroll extends StatefulWidget {
   State<_SidebarNavScroll> createState() => _SidebarNavScrollState();
 }
 
-/// Suppresses the platform scrollbar on the sidebar nav; we paint our own on hover.
-class _SidebarNavScrollBehavior extends MaterialScrollBehavior {
-  @override
-  Widget buildScrollbar(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) {
-    return child;
-  }
+/// Suppresses the platform scrollbar on the sidebar nav; we paint our own.
+class _SidebarNavScrollBehavior extends SuppressPlatformScrollbarScrollBehavior {
+  const _SidebarNavScrollBehavior();
 }
 
 class _SidebarNavScrollState extends State<_SidebarNavScroll> {
-  static const _thicknessHovered = 10.0;
+  static const _thickness = 10.0;
 
   /// Ignore sub-pixel layout noise that would show a scrollbar with nothing to scroll.
   static const _scrollExtentEpsilon = 1.0;
@@ -1030,9 +939,6 @@ class _SidebarNavScrollState extends State<_SidebarNavScroll> {
 
   @override
   Widget build(BuildContext context) {
-    final hovered = _SidebarHoverScope.isHoveredOf(context);
-    final showScrollbar = hovered && _hasOverflow;
-
     final scrollView = NotificationListener<ScrollMetricsNotification>(
       onNotification: (_) {
         _syncOverflowState();
@@ -1048,27 +954,37 @@ class _SidebarNavScrollState extends State<_SidebarNavScroll> {
       ),
     );
 
+    if (!_hasOverflow) {
+      return ScrollConfiguration(
+        behavior: const _SidebarNavScrollBehavior(),
+        child: scrollView,
+      );
+    }
+
     return ScrollConfiguration(
-      behavior: _SidebarNavScrollBehavior(),
-      child: showScrollbar
-          ? ScrollbarTheme(
-              data: ScrollbarThemeData(
-                thickness: WidgetStateProperty.all(_thicknessHovered),
-                radius: const Radius.circular(6),
-                thumbColor: WidgetStateProperty.all(const Color(0x8FFFFFFF)),
-                trackColor: WidgetStateProperty.all(const Color(0x14FFFFFF)),
-                thumbVisibility: WidgetStateProperty.all(true),
-                trackVisibility: WidgetStateProperty.all(true),
-                interactive: true,
-              ),
-              child: Scrollbar(
-                controller: _scrollController,
-                thumbVisibility: true,
-                trackVisibility: true,
-                child: scrollView,
-              ),
-            )
-          : scrollView,
+      behavior: const _SidebarNavScrollBehavior(),
+      child: ScrollbarTheme(
+        data: ScrollbarThemeData(
+          thickness: WidgetStateProperty.all(_thickness),
+          radius: const Radius.circular(6),
+          thumbColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.dragged)) {
+              return AppColors.sidebarScrollbarThumbDragged;
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return AppColors.sidebarScrollbarThumbHovered;
+            }
+            return AppColors.sidebarScrollbarThumb;
+          }),
+          thumbVisibility: WidgetStateProperty.all(true),
+          trackVisibility: WidgetStateProperty.all(false),
+          interactive: true,
+        ),
+        child: AppScrollbar(
+          controller: _scrollController,
+          child: scrollView,
+        ),
+      ),
     );
   }
 }

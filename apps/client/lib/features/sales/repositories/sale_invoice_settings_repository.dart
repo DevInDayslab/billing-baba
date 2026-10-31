@@ -71,6 +71,7 @@ class SaleInvoiceSettingsRepository {
       'repeatInvoices': settings.repeatInvoices,
       'wholesalePriceToggleOnInvoice': settings.wholesalePriceToggleOnInvoice,
       'billingFormMode': settings.billingFormMode.name,
+      'transactionCreateUi': settings.transactionCreateUi.name,
       'shareTransactionAs': settings.shareTransactionAs.name,
       'passcodeForEditDeleteEnabled': settings.passcodeForEditDeleteEnabled,
       'passcode': settings.passcode,
@@ -180,6 +181,9 @@ class SaleInvoiceSettingsRepository {
           defaults.wholesalePriceToggleOnInvoice,
       billingFormMode: SaleBillingFormMode.fromStorage(
         json['billingFormMode'] as String?,
+      ),
+      transactionCreateUi: SaleTransactionCreateUi.fromStorage(
+        json['transactionCreateUi'] as String?,
       ),
       shareTransactionAs: SaleInvoiceShareFormat.fromStorage(
         json['shareTransactionAs'] as String?,

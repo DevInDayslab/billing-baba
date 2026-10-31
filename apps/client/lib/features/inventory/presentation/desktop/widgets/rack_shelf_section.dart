@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/application/inventory_service.dart';
 import 'package:billing_baba/features/inventory/models/item_location_history_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
@@ -124,6 +125,10 @@ class RackShelfSection extends ConsumerStatefulWidget {
     this.onEmployeeChanged,
     this.onRackPhotoUploaded,
     this.onRackLocationSynced,
+    this.itemId,
+    this.godownId,
+    this.rackCapacity = 0,
+    this.onServerLocationIdResolved,
     this.rackCapacityController,
     this.onRackCapacityChanged,
     this.rackCapacityUnitOptions = const [],
@@ -135,8 +140,12 @@ class RackShelfSection extends ConsumerStatefulWidget {
     this.onRackCapacityDisplayChanged,
     this.rackCapacityInputFormatter,
     this.formatRackCapacityDisplay,
+    this.stockTabInputWidth,
     super.key,
   });
+
+  /// When set (Add Item → Stock tab), text fields use this width so section cards hug content.
+  final double? stockTabInputWidth;
 
   final TextEditingController locationController;
   final TextEditingController employeeController;
@@ -157,6 +166,10 @@ class RackShelfSection extends ConsumerStatefulWidget {
   final VoidCallback? onEmployeeChanged;
   final VoidCallback? onRackPhotoUploaded;
   final ValueChanged<String>? onRackLocationSynced;
+  final String? itemId;
+  final String? godownId;
+  final int rackCapacity;
+  final ValueChanged<String>? onServerLocationIdResolved;
   final TextEditingController? rackCapacityController;
   final ValueChanged<int>? onRackCapacityChanged;
   final List<InventoryUnit> rackCapacityUnitOptions;
@@ -175,6 +188,12 @@ class RackShelfSection extends ConsumerStatefulWidget {
 }
 
 class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
+  Widget _stockTabInput(Widget child) {
+    final width = widget.stockTabInputWidth;
+    if (width == null) return child;
+    return SizedBox(width: width, child: child);
+  }
+
   bool _isUploading = false;
   String? _photoUrl;
   bool _sectionExpanded = false;
@@ -684,26 +703,28 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
         )
         .toList();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Expanded(
-              child: Text(
-                'Add rack photo',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
+            const Text(
+              'Add rack photo',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
               ),
             ),
-            if (_isUploading)
+            if (_isUploading) ...[
+              const SizedBox(width: AppSpacing.sm),
               const SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
+            ],
           ],
         ),
         const SizedBox(height: 2),
@@ -816,25 +837,61 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
       final prepared = await prepareMediaUploadBytes(
         bytes: stamped.bytes,
         mimeType: stamped.mimeType,
+        maxBytes: _rackPhotoMaxBytes,
       );
+
+      if (prepared.bytes.length > _rackPhotoMaxBytes) {
+        if (mounted) {
+          showOverlaySnackBar(
+            context,
+            message: 'Image must be 2 MB or smaller after compression.',
+          );
+        }
+        return;
+      }
 
       if (!mounted) return;
       widget.onPendingPhotoChanged?.call(prepared.bytes);
       setState(() {});
 
-      final locationId = widget.locationId;
-      if (locationId == null) {
-        return;
-      }
-
+      final itemId = widget.itemId?.trim();
+      final godownRaw = widget.godownId?.trim();
+      final godownId =
+          godownRaw == null || godownRaw.isEmpty ? null : godownRaw;
+      String? locationId = widget.locationId;
       final rack = widget.locationController.text.trim();
       final service = await ref.read(inventoryServiceProvider.future);
-      if (rack != widget.initialRackLocation) {
-        await service.updateItemLocation(
-          locationId,
-          rack: rack.isEmpty ? '' : rack,
+      if (itemId != null && itemId.isNotEmpty) {
+        final ensured = await service.ensureServerItemLocationForGodown(
+          itemId: itemId,
+          godownId: godownId,
+          rack: rack,
+          rackCapacity: widget.rackCapacity,
         );
-        widget.onRackLocationSynced?.call(rack);
+        if (ensured == null) {
+          if (mounted) {
+            showOverlaySnackBar(
+              context,
+              message:
+                  'Rack location is not on the server yet. Save the item, sync, '
+                  'then add the photo again.',
+            );
+          }
+          return;
+        }
+        locationId = ensured.id;
+        widget.onServerLocationIdResolved?.call(ensured.id);
+      }
+      if (locationId == null) {
+        if (mounted) {
+          showOverlaySnackBar(
+            context,
+            message:
+                'Rack location is not on the server yet. Save the item, sync, '
+                'then add the photo again.',
+          );
+        }
+        return;
       }
 
       final previousUrl = _photoUrl;
@@ -865,10 +922,13 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
               newCacheKey: buildImageCacheKey(fallbackUrl: upload.url),
             ),
       );
-    } on Exception catch (error) {
+    } on Object catch (error) {
       if (mounted) {
         widget.onPendingPhotoChanged?.call(null);
-        showOverlaySnackBar(context, message: 'Upload failed: $error');
+        showOverlaySnackBar(
+          context,
+          message: 'Upload failed: ${InventoryErrorMapper.messageFor(error)}',
+        );
       }
     } finally {
       if (mounted) setState(() => _isUploading = false);
@@ -995,35 +1055,38 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
   }
 
   Widget _buildEmployeeField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppFormField(
-          label: 'Employee name or ID *',
-          floatingLabel: true,
-          child: TextField(
-            controller: widget.employeeController,
-            style: saleFieldTextStyle,
-            decoration: buildFormControlDecoration(
-              labelText: 'Employee name or ID *',
-              hasError: widget.employeeError != null,
+    return _stockTabInput(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppFormField(
+            label: 'Employee name or ID *',
+            floatingLabel: true,
+            child: TextField(
+              controller: widget.employeeController,
+              style: saleFieldTextStyle,
+              decoration: buildFormControlDecoration(
+                labelText: 'Employee name or ID *',
+                hasError: widget.employeeError != null,
+              ),
+              onTap: _activateSection,
+              onChanged: (_) {
+                widget.onEmployeeChanged?.call();
+                _scheduleStampPreviewRefresh();
+                setState(() {});
+              },
             ),
-            onTap: _activateSection,
-            onChanged: (_) {
-              widget.onEmployeeChanged?.call();
-              _scheduleStampPreviewRefresh();
-              setState(() {});
-            },
           ),
-        ),
-        if (widget.employeeError != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            widget.employeeError!,
-            style: const TextStyle(fontSize: 12, color: AppColors.error),
-          ),
+          if (widget.employeeError != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              widget.employeeError!,
+              style: const TextStyle(fontSize: 12, color: AppColors.error),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -1040,27 +1103,29 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
           maxAmount: ItemQuantityLimits.maxQuantity,
         );
 
-    return AppFormField(
-      label: 'Rack Capacity',
-      floatingLabel: true,
-      child: TextField(
-        controller: controller,
-        style: saleFieldTextStyle,
-        decoration: buildFormControlDecoration(
-          labelText: 'Rack Capacity',
-          suffix: ItemQtyUnitSuffix(
-            unitOptions: widget.rackCapacityUnitOptions,
-            selectedUnitId: widget.rackCapacityUnitId,
-            fallbackBaseUnitId: widget.baseUnitId,
-            onUnitSelected: (unitId) =>
-                widget.onRackCapacityUnitSelected?.call(unitId),
+    return _stockTabInput(
+      AppFormField(
+        label: 'Rack Capacity',
+        floatingLabel: true,
+        child: TextField(
+          controller: controller,
+          style: saleFieldTextStyle,
+          decoration: buildFormControlDecoration(
+            labelText: 'Rack Capacity',
+            suffix: ItemQtyUnitSuffix(
+              unitOptions: widget.rackCapacityUnitOptions,
+              selectedUnitId: widget.rackCapacityUnitId,
+              fallbackBaseUnitId: widget.baseUnitId,
+              onUnitSelected: (unitId) =>
+                  widget.onRackCapacityUnitSelected?.call(unitId),
+            ),
           ),
-        ),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [formatter],
-        onChanged: (value) => widget.onRackCapacityDisplayChanged?.call(
-          value,
-          widget.rackCapacityUnitId,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [formatter],
+          onChanged: (value) => widget.onRackCapacityDisplayChanged?.call(
+            value,
+            widget.rackCapacityUnitId,
+          ),
         ),
       ),
     );
@@ -1074,33 +1139,39 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
         _hasActiveRackPhoto() ||
         widget.history.isNotEmpty;
 
+    final columnAlign = widget.stockTabInputWidth != null
+        ? CrossAxisAlignment.start
+        : CrossAxisAlignment.stretch;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: columnAlign,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppFormField(
-          label: 'Rack *',
-          floatingLabel: true,
-          child: TextField(
-            controller: widget.locationController,
-            focusNode: _focusNode,
-            style: saleFieldTextStyle,
-            decoration: buildFormControlDecoration(
-              labelText: 'Rack *',
-              suffix: _rackSuffixActions(),
+        _stockTabInput(
+          AppFormField(
+            label: 'Rack *',
+            floatingLabel: true,
+            child: TextField(
+              controller: widget.locationController,
+              focusNode: _focusNode,
+              style: saleFieldTextStyle,
+              decoration: buildFormControlDecoration(
+                labelText: 'Rack *',
+                suffix: _rackSuffixActions(),
+              ),
+              onTap: _activateSection,
+              onChanged: (value) {
+                if (value.trim() != widget.initialRackLocation) {
+                  setState(() {
+                    _logEmployee = true;
+                    _sectionExpanded = true;
+                  });
+                }
+                widget.onLocationChanged(value);
+                _scheduleStampPreviewRefresh();
+                setState(() {});
+              },
             ),
-            onTap: _activateSection,
-            onChanged: (value) {
-              if (value.trim() != widget.initialRackLocation) {
-                setState(() {
-                  _logEmployee = true;
-                  _sectionExpanded = true;
-                });
-              }
-              widget.onLocationChanged(value);
-              _scheduleStampPreviewRefresh();
-              setState(() {});
-            },
           ),
         ),
         if (showEmployee) ...[

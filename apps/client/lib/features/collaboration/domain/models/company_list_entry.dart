@@ -34,6 +34,7 @@ class CompanyListEntry {
     this.scheduledDeletionAt,
     this.createdAt,
     this.salesLastWeek,
+    this.isMarkedInactive = false,
   });
 
   final String id;
@@ -58,10 +59,14 @@ class CompanyListEntry {
   final DateTime? scheduledDeletionAt;
   final DateTime? createdAt;
   final double? salesLastWeek;
+  final bool isMarkedInactive;
 
   bool get isOwner => relationship.isOwner;
 
   bool get isPendingDeletion => scheduledDeletionAt != null;
+
+  /// Shown under the Inactive Companies tab (user-inactive or scheduled delete).
+  bool get isInactiveListingEntry => isMarkedInactive || isPendingDeletion;
 
   /// Keeps relative order within each group; moves scheduled-deletion rows last.
   static List<CompanyListEntry> withPendingDeletionLast(
@@ -110,6 +115,7 @@ class CompanyListEntry {
     DateTime? scheduledDeletionAt,
     DateTime? createdAt,
     double? salesLastWeek,
+    bool? isMarkedInactive,
   }) {
     return CompanyListEntry(
       id: id ?? this.id,
@@ -134,6 +140,7 @@ class CompanyListEntry {
       scheduledDeletionAt: scheduledDeletionAt ?? this.scheduledDeletionAt,
       createdAt: createdAt ?? this.createdAt,
       salesLastWeek: salesLastWeek ?? this.salesLastWeek,
+      isMarkedInactive: isMarkedInactive ?? this.isMarkedInactive,
     );
   }
 

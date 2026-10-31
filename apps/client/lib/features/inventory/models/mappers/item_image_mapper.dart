@@ -12,6 +12,7 @@ abstract final class ItemImageMapper {
       mediaAssetId: dto.mediaAssetId,
       sortOrder: dto.sortOrder,
       isPrimary: dto.isPrimary,
+      mimeType: dto.mimeType,
     );
   }
 
@@ -24,6 +25,7 @@ abstract final class ItemImageMapper {
       mediaAssetId: result['media_asset_id'] as String?,
       sortOrder: (result['sort_order'] as num?)?.toInt() ?? 0,
       isPrimary: result['is_primary'] as bool? ?? false,
+      mimeType: result['mime_type'] as String?,
     );
   }
 }

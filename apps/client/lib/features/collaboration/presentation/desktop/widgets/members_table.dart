@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/collaboration/application/collaboration_error_mapper.dart';
 import 'package:billing_baba/features/collaboration/application/collaboration_service_types.dart';
@@ -83,9 +84,8 @@ class _MembersTableState extends State<MembersTable> {
               horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
             ),
-            child: Scrollbar(
+            child: AppScrollbar(
               controller: _verticalScrollController,
-              thumbVisibility: true,
               child: SingleChildScrollView(
                 controller: _verticalScrollController,
                 child: ResizableDataTable(

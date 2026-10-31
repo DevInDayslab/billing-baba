@@ -57,6 +57,24 @@ DayPeriod? _saleTimePeriodSuffix(String compactUpper) {
   return null;
 }
 
+/// Opens the Material time picker in digital (input) mode for hour/minute entry.
+Future<TimeOfDay?> showSaleDigitalTimePicker(
+  BuildContext context, {
+  required TimeOfDay initialTime,
+}) {
+  return showTimePicker(
+    context: context,
+    initialTime: initialTime,
+    initialEntryMode: TimePickerEntryMode.input,
+    builder: (context, child) {
+      return MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
+        child: child ?? const SizedBox.shrink(),
+      );
+    },
+  );
+}
+
 List<TimeOfDay> buildSaleTimeOptions({int intervalMinutes = 1}) {
   assert(intervalMinutes > 0 && 60 % intervalMinutes == 0);
 
@@ -85,6 +103,9 @@ class SaleTimeDropdown extends StatefulWidget {
     this.hasError = false,
     this.compact = false,
     this.allowTyping = false,
+    this.showTrailingClockIcon = true,
+    this.useDigitalTimePicker = false,
+    this.valueTextStyle,
     super.key,
   });
 
@@ -96,6 +117,12 @@ class SaleTimeDropdown extends StatefulWidget {
   final bool hasError;
   final bool compact;
   final bool allowTyping;
+  /// When false, only the surrounding row icon should indicate time (e.g. POS header).
+  final bool showTrailingClockIcon;
+  /// Opens [showSaleDigitalTimePicker] instead of the scrollable hour list.
+  final bool useDigitalTimePicker;
+  /// When set (e.g. POS header), paints the value like the adjacent date label.
+  final TextStyle? valueTextStyle;
 
   @override
   State<SaleTimeDropdown> createState() => SaleTimeDropdownState();
@@ -235,6 +262,91 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
     super.dispose();
   }
 
+  Widget _buildTriggerRow(String displayText, {required bool isPlaceholder}) {
+    return Row(
+      children: [
+        Expanded(
+          child: widget.allowTyping
+              ? SizedBox(
+                  height: (widget.compact ? 13.0 : 14.0) + 4,
+                  child: TextField(
+                    controller: _textController,
+                    focusNode: _focusNode,
+                    style: TextStyle(
+                      fontSize: widget.compact ? 13 : 14,
+                      height: 1,
+                      color: AppColors.textPrimary,
+                    ),
+                    strutStyle: StrutStyle(
+                      fontSize: widget.compact ? 13 : 14,
+                      height: 1,
+                      forceStrutHeight: true,
+                      leading: 0,
+                    ),
+                    cursorHeight: widget.compact ? 13 : 14,
+                    cursorColor: AppColors.primary,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _commitTypedTime(),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      hintText: widget.placeholder,
+                      hintStyle: TextStyle(
+                        fontSize: widget.compact ? 13 : 14,
+                        height: 1,
+                        color: Colors.grey.shade400,
+                      ),
+                    ),
+                  ),
+                )
+              : Text(
+                  displayText,
+                  style: widget.useDigitalTimePicker && widget.compact
+                      ? const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          height: 1,
+                          color: AppColors.textSecondary,
+                        )
+                      : TextStyle(
+                          fontSize: widget.compact ? 13 : 14,
+                          height: 1,
+                          color: isPlaceholder
+                              ? Colors.grey.shade400
+                              : AppColors.textPrimary,
+                        ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+        ),
+        if (widget.showTrailingClockIcon)
+          GestureDetector(
+            onTap: _toggleMenu,
+            behavior: HitTestBehavior.opaque,
+            child: Icon(
+              Icons.access_time,
+              size: widget.compact ? 15 : 16,
+              color: AppColors.textSecondary,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _openDigitalTimePicker() async {
+    final picked = await showSaleDigitalTimePicker(
+      context,
+      initialTime: widget.value ?? TimeOfDay.now(),
+    );
+    if (picked != null) {
+      widget.onSelected(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayText = formatSaleTime(
@@ -246,6 +358,40 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
       _referenceTime,
       intervalMinutes: widget.intervalMinutes,
     );
+
+    if (widget.useDigitalTimePicker && widget.valueTextStyle != null) {
+      final style = widget.valueTextStyle!;
+      return GestureDetector(
+        onTap: _openDigitalTimePicker,
+        behavior: HitTestBehavior.opaque,
+        child: Text(
+          displayText,
+          style: isPlaceholder
+              ? style.copyWith(color: Colors.grey.shade400)
+              : style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    if (widget.useDigitalTimePicker) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          return SaleFieldTrigger(
+            onTap: _openDigitalTimePicker,
+            hasError: widget.hasError,
+            compact: widget.compact,
+            borderless: widget.compact,
+            height: widget.compact ? 26 : null,
+            child: _buildTriggerRow(
+              displayText,
+              isPlaceholder: isPlaceholder,
+            ),
+          );
+        },
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -327,68 +473,9 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
               },
               hasError: widget.hasError,
               compact: widget.compact,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: widget.allowTyping
-                        ? SizedBox(
-                            height: (widget.compact ? 13.0 : 14.0) + 4,
-                            child: TextField(
-                              controller: _textController,
-                              focusNode: _focusNode,
-                              style: TextStyle(
-                                fontSize: widget.compact ? 13 : 14,
-                                height: 1,
-                                color: AppColors.textPrimary,
-                              ),
-                              strutStyle: StrutStyle(
-                                fontSize: widget.compact ? 13 : 14,
-                                height: 1,
-                                forceStrutHeight: true,
-                                leading: 0,
-                              ),
-                              cursorHeight: widget.compact ? 13 : 14,
-                              cursorColor: AppColors.primary,
-                              textInputAction: TextInputAction.done,
-                              onChanged: (_) => setState(() {}),
-                              onSubmitted: (_) => _commitTypedTime(),
-                              decoration: InputDecoration(
-                                isDense: true,
-                                isCollapsed: true,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                contentPadding: EdgeInsets.zero,
-                                hintText: widget.placeholder,
-                                hintStyle: TextStyle(
-                                  fontSize: widget.compact ? 13 : 14,
-                                  height: 1,
-                                  color: Colors.grey.shade400,
-                                ),
-                              ),
-                            ),
-                          )
-                        : Text(
-                            displayText,
-                            style: TextStyle(
-                              fontSize: widget.compact ? 13 : 14,
-                              color: isPlaceholder
-                                  ? Colors.grey.shade400
-                                  : AppColors.textPrimary,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                  ),
-                  GestureDetector(
-                    onTap: _toggleMenu,
-                    behavior: HitTestBehavior.opaque,
-                    child: Icon(
-                      Icons.access_time,
-                      size: widget.compact ? 15 : 16,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
+              child: _buildTriggerRow(
+                displayText,
+                isPlaceholder: isPlaceholder,
               ),
             );
           },

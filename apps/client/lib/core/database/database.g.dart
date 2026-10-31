@@ -15331,6 +15331,817 @@ class ItemTierPricesLocalCompanion
   }
 }
 
+class $ItemLocationsLocalTable extends ItemLocationsLocal
+    with TableInfo<$ItemLocationsLocalTable, ItemLocationTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ItemLocationsLocalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _businessIdMeta = const VerificationMeta(
+    'businessId',
+  );
+  @override
+  late final GeneratedColumn<String> businessId = GeneratedColumn<String>(
+    'business_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  @override
+  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _godownIdMeta = const VerificationMeta(
+    'godownId',
+  );
+  @override
+  late final GeneratedColumn<String> godownId = GeneratedColumn<String>(
+    'godown_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rackMeta = const VerificationMeta('rack');
+  @override
+  late final GeneratedColumn<String> rack = GeneratedColumn<String>(
+    'rack',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _shelfMeta = const VerificationMeta('shelf');
+  @override
+  late final GeneratedColumn<String> shelf = GeneratedColumn<String>(
+    'shelf',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _photoUrlMeta = const VerificationMeta(
+    'photoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> photoUrl = GeneratedColumn<String>(
+    'photo_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _photoTakenAtMeta = const VerificationMeta(
+    'photoTakenAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> photoTakenAt = GeneratedColumn<DateTime>(
+    'photo_taken_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncVersionMeta = const VerificationMeta(
+    'syncVersion',
+  );
+  @override
+  late final GeneratedColumn<int> syncVersion = GeneratedColumn<int>(
+    'sync_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
+    'isDeleted',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+    'is_deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    businessId,
+    itemId,
+    godownId,
+    rack,
+    shelf,
+    photoUrl,
+    photoTakenAt,
+    syncVersion,
+    isDeleted,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    deviceId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'item_locations_local';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ItemLocationTableData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('business_id')) {
+      context.handle(
+        _businessIdMeta,
+        businessId.isAcceptableOrUnknown(data['business_id']!, _businessIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_businessIdMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('godown_id')) {
+      context.handle(
+        _godownIdMeta,
+        godownId.isAcceptableOrUnknown(data['godown_id']!, _godownIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_godownIdMeta);
+    }
+    if (data.containsKey('rack')) {
+      context.handle(
+        _rackMeta,
+        rack.isAcceptableOrUnknown(data['rack']!, _rackMeta),
+      );
+    }
+    if (data.containsKey('shelf')) {
+      context.handle(
+        _shelfMeta,
+        shelf.isAcceptableOrUnknown(data['shelf']!, _shelfMeta),
+      );
+    }
+    if (data.containsKey('photo_url')) {
+      context.handle(
+        _photoUrlMeta,
+        photoUrl.isAcceptableOrUnknown(data['photo_url']!, _photoUrlMeta),
+      );
+    }
+    if (data.containsKey('photo_taken_at')) {
+      context.handle(
+        _photoTakenAtMeta,
+        photoTakenAt.isAcceptableOrUnknown(
+          data['photo_taken_at']!,
+          _photoTakenAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sync_version')) {
+      context.handle(
+        _syncVersionMeta,
+        syncVersion.isAcceptableOrUnknown(
+          data['sync_version']!,
+          _syncVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(
+        _isDeletedMeta,
+        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ItemLocationTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ItemLocationTableData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      businessId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}business_id'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_id'],
+      )!,
+      godownId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}godown_id'],
+      )!,
+      rack: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rack'],
+      ),
+      shelf: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shelf'],
+      ),
+      photoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_url'],
+      ),
+      photoTakenAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}photo_taken_at'],
+      ),
+      syncVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sync_version'],
+      )!,
+      isDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deleted'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      ),
+    );
+  }
+
+  @override
+  $ItemLocationsLocalTable createAlias(String alias) {
+    return $ItemLocationsLocalTable(attachedDatabase, alias);
+  }
+}
+
+class ItemLocationTableData extends DataClass
+    implements Insertable<ItemLocationTableData> {
+  final String id;
+  final String businessId;
+  final String itemId;
+  final String godownId;
+  final String? rack;
+  final String? shelf;
+  final String? photoUrl;
+  final DateTime? photoTakenAt;
+  final int syncVersion;
+  final bool isDeleted;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  final String? deviceId;
+  const ItemLocationTableData({
+    required this.id,
+    required this.businessId,
+    required this.itemId,
+    required this.godownId,
+    this.rack,
+    this.shelf,
+    this.photoUrl,
+    this.photoTakenAt,
+    required this.syncVersion,
+    required this.isDeleted,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
+    this.deviceId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['business_id'] = Variable<String>(businessId);
+    map['item_id'] = Variable<String>(itemId);
+    map['godown_id'] = Variable<String>(godownId);
+    if (!nullToAbsent || rack != null) {
+      map['rack'] = Variable<String>(rack);
+    }
+    if (!nullToAbsent || shelf != null) {
+      map['shelf'] = Variable<String>(shelf);
+    }
+    if (!nullToAbsent || photoUrl != null) {
+      map['photo_url'] = Variable<String>(photoUrl);
+    }
+    if (!nullToAbsent || photoTakenAt != null) {
+      map['photo_taken_at'] = Variable<DateTime>(photoTakenAt);
+    }
+    map['sync_version'] = Variable<int>(syncVersion);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    if (!nullToAbsent || deviceId != null) {
+      map['device_id'] = Variable<String>(deviceId);
+    }
+    return map;
+  }
+
+  ItemLocationsLocalCompanion toCompanion(bool nullToAbsent) {
+    return ItemLocationsLocalCompanion(
+      id: Value(id),
+      businessId: Value(businessId),
+      itemId: Value(itemId),
+      godownId: Value(godownId),
+      rack: rack == null && nullToAbsent ? const Value.absent() : Value(rack),
+      shelf: shelf == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shelf),
+      photoUrl: photoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoUrl),
+      photoTakenAt: photoTakenAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoTakenAt),
+      syncVersion: Value(syncVersion),
+      isDeleted: Value(isDeleted),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      deviceId: deviceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deviceId),
+    );
+  }
+
+  factory ItemLocationTableData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ItemLocationTableData(
+      id: serializer.fromJson<String>(json['id']),
+      businessId: serializer.fromJson<String>(json['businessId']),
+      itemId: serializer.fromJson<String>(json['itemId']),
+      godownId: serializer.fromJson<String>(json['godownId']),
+      rack: serializer.fromJson<String?>(json['rack']),
+      shelf: serializer.fromJson<String?>(json['shelf']),
+      photoUrl: serializer.fromJson<String?>(json['photoUrl']),
+      photoTakenAt: serializer.fromJson<DateTime?>(json['photoTakenAt']),
+      syncVersion: serializer.fromJson<int>(json['syncVersion']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      deviceId: serializer.fromJson<String?>(json['deviceId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'businessId': serializer.toJson<String>(businessId),
+      'itemId': serializer.toJson<String>(itemId),
+      'godownId': serializer.toJson<String>(godownId),
+      'rack': serializer.toJson<String?>(rack),
+      'shelf': serializer.toJson<String?>(shelf),
+      'photoUrl': serializer.toJson<String?>(photoUrl),
+      'photoTakenAt': serializer.toJson<DateTime?>(photoTakenAt),
+      'syncVersion': serializer.toJson<int>(syncVersion),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'deviceId': serializer.toJson<String?>(deviceId),
+    };
+  }
+
+  ItemLocationTableData copyWith({
+    String? id,
+    String? businessId,
+    String? itemId,
+    String? godownId,
+    Value<String?> rack = const Value.absent(),
+    Value<String?> shelf = const Value.absent(),
+    Value<String?> photoUrl = const Value.absent(),
+    Value<DateTime?> photoTakenAt = const Value.absent(),
+    int? syncVersion,
+    bool? isDeleted,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+    Value<String?> deviceId = const Value.absent(),
+  }) => ItemLocationTableData(
+    id: id ?? this.id,
+    businessId: businessId ?? this.businessId,
+    itemId: itemId ?? this.itemId,
+    godownId: godownId ?? this.godownId,
+    rack: rack.present ? rack.value : this.rack,
+    shelf: shelf.present ? shelf.value : this.shelf,
+    photoUrl: photoUrl.present ? photoUrl.value : this.photoUrl,
+    photoTakenAt: photoTakenAt.present ? photoTakenAt.value : this.photoTakenAt,
+    syncVersion: syncVersion ?? this.syncVersion,
+    isDeleted: isDeleted ?? this.isDeleted,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    deviceId: deviceId.present ? deviceId.value : this.deviceId,
+  );
+  ItemLocationTableData copyWithCompanion(ItemLocationsLocalCompanion data) {
+    return ItemLocationTableData(
+      id: data.id.present ? data.id.value : this.id,
+      businessId: data.businessId.present
+          ? data.businessId.value
+          : this.businessId,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      godownId: data.godownId.present ? data.godownId.value : this.godownId,
+      rack: data.rack.present ? data.rack.value : this.rack,
+      shelf: data.shelf.present ? data.shelf.value : this.shelf,
+      photoUrl: data.photoUrl.present ? data.photoUrl.value : this.photoUrl,
+      photoTakenAt: data.photoTakenAt.present
+          ? data.photoTakenAt.value
+          : this.photoTakenAt,
+      syncVersion: data.syncVersion.present
+          ? data.syncVersion.value
+          : this.syncVersion,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ItemLocationTableData(')
+          ..write('id: $id, ')
+          ..write('businessId: $businessId, ')
+          ..write('itemId: $itemId, ')
+          ..write('godownId: $godownId, ')
+          ..write('rack: $rack, ')
+          ..write('shelf: $shelf, ')
+          ..write('photoUrl: $photoUrl, ')
+          ..write('photoTakenAt: $photoTakenAt, ')
+          ..write('syncVersion: $syncVersion, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('deviceId: $deviceId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    businessId,
+    itemId,
+    godownId,
+    rack,
+    shelf,
+    photoUrl,
+    photoTakenAt,
+    syncVersion,
+    isDeleted,
+    createdAt,
+    updatedAt,
+    deletedAt,
+    deviceId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ItemLocationTableData &&
+          other.id == this.id &&
+          other.businessId == this.businessId &&
+          other.itemId == this.itemId &&
+          other.godownId == this.godownId &&
+          other.rack == this.rack &&
+          other.shelf == this.shelf &&
+          other.photoUrl == this.photoUrl &&
+          other.photoTakenAt == this.photoTakenAt &&
+          other.syncVersion == this.syncVersion &&
+          other.isDeleted == this.isDeleted &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.deviceId == this.deviceId);
+}
+
+class ItemLocationsLocalCompanion
+    extends UpdateCompanion<ItemLocationTableData> {
+  final Value<String> id;
+  final Value<String> businessId;
+  final Value<String> itemId;
+  final Value<String> godownId;
+  final Value<String?> rack;
+  final Value<String?> shelf;
+  final Value<String?> photoUrl;
+  final Value<DateTime?> photoTakenAt;
+  final Value<int> syncVersion;
+  final Value<bool> isDeleted;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<String?> deviceId;
+  final Value<int> rowid;
+  const ItemLocationsLocalCompanion({
+    this.id = const Value.absent(),
+    this.businessId = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.godownId = const Value.absent(),
+    this.rack = const Value.absent(),
+    this.shelf = const Value.absent(),
+    this.photoUrl = const Value.absent(),
+    this.photoTakenAt = const Value.absent(),
+    this.syncVersion = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ItemLocationsLocalCompanion.insert({
+    required String id,
+    required String businessId,
+    required String itemId,
+    required String godownId,
+    this.rack = const Value.absent(),
+    this.shelf = const Value.absent(),
+    this.photoUrl = const Value.absent(),
+    this.photoTakenAt = const Value.absent(),
+    this.syncVersion = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       businessId = Value(businessId),
+       itemId = Value(itemId),
+       godownId = Value(godownId),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<ItemLocationTableData> custom({
+    Expression<String>? id,
+    Expression<String>? businessId,
+    Expression<String>? itemId,
+    Expression<String>? godownId,
+    Expression<String>? rack,
+    Expression<String>? shelf,
+    Expression<String>? photoUrl,
+    Expression<DateTime>? photoTakenAt,
+    Expression<int>? syncVersion,
+    Expression<bool>? isDeleted,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<String>? deviceId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (businessId != null) 'business_id': businessId,
+      if (itemId != null) 'item_id': itemId,
+      if (godownId != null) 'godown_id': godownId,
+      if (rack != null) 'rack': rack,
+      if (shelf != null) 'shelf': shelf,
+      if (photoUrl != null) 'photo_url': photoUrl,
+      if (photoTakenAt != null) 'photo_taken_at': photoTakenAt,
+      if (syncVersion != null) 'sync_version': syncVersion,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (deviceId != null) 'device_id': deviceId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ItemLocationsLocalCompanion copyWith({
+    Value<String>? id,
+    Value<String>? businessId,
+    Value<String>? itemId,
+    Value<String>? godownId,
+    Value<String?>? rack,
+    Value<String?>? shelf,
+    Value<String?>? photoUrl,
+    Value<DateTime?>? photoTakenAt,
+    Value<int>? syncVersion,
+    Value<bool>? isDeleted,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<String?>? deviceId,
+    Value<int>? rowid,
+  }) {
+    return ItemLocationsLocalCompanion(
+      id: id ?? this.id,
+      businessId: businessId ?? this.businessId,
+      itemId: itemId ?? this.itemId,
+      godownId: godownId ?? this.godownId,
+      rack: rack ?? this.rack,
+      shelf: shelf ?? this.shelf,
+      photoUrl: photoUrl ?? this.photoUrl,
+      photoTakenAt: photoTakenAt ?? this.photoTakenAt,
+      syncVersion: syncVersion ?? this.syncVersion,
+      isDeleted: isDeleted ?? this.isDeleted,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      deviceId: deviceId ?? this.deviceId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (businessId.present) {
+      map['business_id'] = Variable<String>(businessId.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<String>(itemId.value);
+    }
+    if (godownId.present) {
+      map['godown_id'] = Variable<String>(godownId.value);
+    }
+    if (rack.present) {
+      map['rack'] = Variable<String>(rack.value);
+    }
+    if (shelf.present) {
+      map['shelf'] = Variable<String>(shelf.value);
+    }
+    if (photoUrl.present) {
+      map['photo_url'] = Variable<String>(photoUrl.value);
+    }
+    if (photoTakenAt.present) {
+      map['photo_taken_at'] = Variable<DateTime>(photoTakenAt.value);
+    }
+    if (syncVersion.present) {
+      map['sync_version'] = Variable<int>(syncVersion.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ItemLocationsLocalCompanion(')
+          ..write('id: $id, ')
+          ..write('businessId: $businessId, ')
+          ..write('itemId: $itemId, ')
+          ..write('godownId: $godownId, ')
+          ..write('rack: $rack, ')
+          ..write('shelf: $shelf, ')
+          ..write('photoUrl: $photoUrl, ')
+          ..write('photoTakenAt: $photoTakenAt, ')
+          ..write('syncVersion: $syncVersion, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $UnitDefinitionsLocalTable extends UnitDefinitionsLocal
     with TableInfo<$UnitDefinitionsLocalTable, UnitDefinitionTableData> {
   @override
@@ -22278,6 +23089,70 @@ class $SalesDocumentLinesLocalTable extends SalesDocumentLinesLocal
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _serialNoMeta = const VerificationMeta(
+    'serialNo',
+  );
+  @override
+  late final GeneratedColumn<String> serialNo = GeneratedColumn<String>(
+    'serial_no',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _batchNoMeta = const VerificationMeta(
+    'batchNo',
+  );
+  @override
+  late final GeneratedColumn<String> batchNo = GeneratedColumn<String>(
+    'batch_no',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modelNoMeta = const VerificationMeta(
+    'modelNo',
+  );
+  @override
+  late final GeneratedColumn<String> modelNo = GeneratedColumn<String>(
+    'model_no',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expDateMeta = const VerificationMeta(
+    'expDate',
+  );
+  @override
+  late final GeneratedColumn<String> expDate = GeneratedColumn<String>(
+    'exp_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mfgDateMeta = const VerificationMeta(
+    'mfgDate',
+  );
+  @override
+  late final GeneratedColumn<String> mfgDate = GeneratedColumn<String>(
+    'mfg_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sizeMeta = const VerificationMeta('size');
+  @override
+  late final GeneratedColumn<String> size = GeneratedColumn<String>(
+    'size',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _sortOrderMeta = const VerificationMeta(
     'sortOrder',
   );
@@ -22380,6 +23255,12 @@ class $SalesDocumentLinesLocalTable extends SalesDocumentLinesLocal
     cessRate,
     cessAmount,
     lineTotal,
+    serialNo,
+    batchNo,
+    modelNo,
+    expDate,
+    mfgDate,
+    size,
     sortOrder,
     syncVersion,
     isDeleted,
@@ -22524,6 +23405,42 @@ class $SalesDocumentLinesLocalTable extends SalesDocumentLinesLocal
     } else if (isInserting) {
       context.missing(_lineTotalMeta);
     }
+    if (data.containsKey('serial_no')) {
+      context.handle(
+        _serialNoMeta,
+        serialNo.isAcceptableOrUnknown(data['serial_no']!, _serialNoMeta),
+      );
+    }
+    if (data.containsKey('batch_no')) {
+      context.handle(
+        _batchNoMeta,
+        batchNo.isAcceptableOrUnknown(data['batch_no']!, _batchNoMeta),
+      );
+    }
+    if (data.containsKey('model_no')) {
+      context.handle(
+        _modelNoMeta,
+        modelNo.isAcceptableOrUnknown(data['model_no']!, _modelNoMeta),
+      );
+    }
+    if (data.containsKey('exp_date')) {
+      context.handle(
+        _expDateMeta,
+        expDate.isAcceptableOrUnknown(data['exp_date']!, _expDateMeta),
+      );
+    }
+    if (data.containsKey('mfg_date')) {
+      context.handle(
+        _mfgDateMeta,
+        mfgDate.isAcceptableOrUnknown(data['mfg_date']!, _mfgDateMeta),
+      );
+    }
+    if (data.containsKey('size')) {
+      context.handle(
+        _sizeMeta,
+        size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
+      );
+    }
     if (data.containsKey('sort_order')) {
       context.handle(
         _sortOrderMeta,
@@ -22653,6 +23570,30 @@ class $SalesDocumentLinesLocalTable extends SalesDocumentLinesLocal
         DriftSqlType.string,
         data['${effectivePrefix}line_total'],
       )!,
+      serialNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}serial_no'],
+      ),
+      batchNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}batch_no'],
+      ),
+      modelNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model_no'],
+      ),
+      expDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exp_date'],
+      ),
+      mfgDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mfg_date'],
+      ),
+      size: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}size'],
+      ),
       sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
@@ -22709,6 +23650,12 @@ class SalesDocumentLineLocalData extends DataClass
   final String cessRate;
   final String cessAmount;
   final String lineTotal;
+  final String? serialNo;
+  final String? batchNo;
+  final String? modelNo;
+  final String? expDate;
+  final String? mfgDate;
+  final String? size;
   final int sortOrder;
   final int syncVersion;
   final bool isDeleted;
@@ -22734,6 +23681,12 @@ class SalesDocumentLineLocalData extends DataClass
     required this.cessRate,
     required this.cessAmount,
     required this.lineTotal,
+    this.serialNo,
+    this.batchNo,
+    this.modelNo,
+    this.expDate,
+    this.mfgDate,
+    this.size,
     required this.sortOrder,
     required this.syncVersion,
     required this.isDeleted,
@@ -22764,6 +23717,24 @@ class SalesDocumentLineLocalData extends DataClass
     map['cess_rate'] = Variable<String>(cessRate);
     map['cess_amount'] = Variable<String>(cessAmount);
     map['line_total'] = Variable<String>(lineTotal);
+    if (!nullToAbsent || serialNo != null) {
+      map['serial_no'] = Variable<String>(serialNo);
+    }
+    if (!nullToAbsent || batchNo != null) {
+      map['batch_no'] = Variable<String>(batchNo);
+    }
+    if (!nullToAbsent || modelNo != null) {
+      map['model_no'] = Variable<String>(modelNo);
+    }
+    if (!nullToAbsent || expDate != null) {
+      map['exp_date'] = Variable<String>(expDate);
+    }
+    if (!nullToAbsent || mfgDate != null) {
+      map['mfg_date'] = Variable<String>(mfgDate);
+    }
+    if (!nullToAbsent || size != null) {
+      map['size'] = Variable<String>(size);
+    }
     map['sort_order'] = Variable<int>(sortOrder);
     map['sync_version'] = Variable<int>(syncVersion);
     map['is_deleted'] = Variable<bool>(isDeleted);
@@ -22799,6 +23770,22 @@ class SalesDocumentLineLocalData extends DataClass
       cessRate: Value(cessRate),
       cessAmount: Value(cessAmount),
       lineTotal: Value(lineTotal),
+      serialNo: serialNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serialNo),
+      batchNo: batchNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchNo),
+      modelNo: modelNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(modelNo),
+      expDate: expDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expDate),
+      mfgDate: mfgDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mfgDate),
+      size: size == null && nullToAbsent ? const Value.absent() : Value(size),
       sortOrder: Value(sortOrder),
       syncVersion: Value(syncVersion),
       isDeleted: Value(isDeleted),
@@ -22836,6 +23823,12 @@ class SalesDocumentLineLocalData extends DataClass
       cessRate: serializer.fromJson<String>(json['cessRate']),
       cessAmount: serializer.fromJson<String>(json['cessAmount']),
       lineTotal: serializer.fromJson<String>(json['lineTotal']),
+      serialNo: serializer.fromJson<String?>(json['serialNo']),
+      batchNo: serializer.fromJson<String?>(json['batchNo']),
+      modelNo: serializer.fromJson<String?>(json['modelNo']),
+      expDate: serializer.fromJson<String?>(json['expDate']),
+      mfgDate: serializer.fromJson<String?>(json['mfgDate']),
+      size: serializer.fromJson<String?>(json['size']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       syncVersion: serializer.fromJson<int>(json['syncVersion']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
@@ -22866,6 +23859,12 @@ class SalesDocumentLineLocalData extends DataClass
       'cessRate': serializer.toJson<String>(cessRate),
       'cessAmount': serializer.toJson<String>(cessAmount),
       'lineTotal': serializer.toJson<String>(lineTotal),
+      'serialNo': serializer.toJson<String?>(serialNo),
+      'batchNo': serializer.toJson<String?>(batchNo),
+      'modelNo': serializer.toJson<String?>(modelNo),
+      'expDate': serializer.toJson<String?>(expDate),
+      'mfgDate': serializer.toJson<String?>(mfgDate),
+      'size': serializer.toJson<String?>(size),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'syncVersion': serializer.toJson<int>(syncVersion),
       'isDeleted': serializer.toJson<bool>(isDeleted),
@@ -22894,6 +23893,12 @@ class SalesDocumentLineLocalData extends DataClass
     String? cessRate,
     String? cessAmount,
     String? lineTotal,
+    Value<String?> serialNo = const Value.absent(),
+    Value<String?> batchNo = const Value.absent(),
+    Value<String?> modelNo = const Value.absent(),
+    Value<String?> expDate = const Value.absent(),
+    Value<String?> mfgDate = const Value.absent(),
+    Value<String?> size = const Value.absent(),
     int? sortOrder,
     int? syncVersion,
     bool? isDeleted,
@@ -22919,6 +23924,12 @@ class SalesDocumentLineLocalData extends DataClass
     cessRate: cessRate ?? this.cessRate,
     cessAmount: cessAmount ?? this.cessAmount,
     lineTotal: lineTotal ?? this.lineTotal,
+    serialNo: serialNo.present ? serialNo.value : this.serialNo,
+    batchNo: batchNo.present ? batchNo.value : this.batchNo,
+    modelNo: modelNo.present ? modelNo.value : this.modelNo,
+    expDate: expDate.present ? expDate.value : this.expDate,
+    mfgDate: mfgDate.present ? mfgDate.value : this.mfgDate,
+    size: size.present ? size.value : this.size,
     sortOrder: sortOrder ?? this.sortOrder,
     syncVersion: syncVersion ?? this.syncVersion,
     isDeleted: isDeleted ?? this.isDeleted,
@@ -22964,6 +23975,12 @@ class SalesDocumentLineLocalData extends DataClass
           ? data.cessAmount.value
           : this.cessAmount,
       lineTotal: data.lineTotal.present ? data.lineTotal.value : this.lineTotal,
+      serialNo: data.serialNo.present ? data.serialNo.value : this.serialNo,
+      batchNo: data.batchNo.present ? data.batchNo.value : this.batchNo,
+      modelNo: data.modelNo.present ? data.modelNo.value : this.modelNo,
+      expDate: data.expDate.present ? data.expDate.value : this.expDate,
+      mfgDate: data.mfgDate.present ? data.mfgDate.value : this.mfgDate,
+      size: data.size.present ? data.size.value : this.size,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       syncVersion: data.syncVersion.present
           ? data.syncVersion.value
@@ -22996,6 +24013,12 @@ class SalesDocumentLineLocalData extends DataClass
           ..write('cessRate: $cessRate, ')
           ..write('cessAmount: $cessAmount, ')
           ..write('lineTotal: $lineTotal, ')
+          ..write('serialNo: $serialNo, ')
+          ..write('batchNo: $batchNo, ')
+          ..write('modelNo: $modelNo, ')
+          ..write('expDate: $expDate, ')
+          ..write('mfgDate: $mfgDate, ')
+          ..write('size: $size, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
@@ -23026,6 +24049,12 @@ class SalesDocumentLineLocalData extends DataClass
     cessRate,
     cessAmount,
     lineTotal,
+    serialNo,
+    batchNo,
+    modelNo,
+    expDate,
+    mfgDate,
+    size,
     sortOrder,
     syncVersion,
     isDeleted,
@@ -23055,6 +24084,12 @@ class SalesDocumentLineLocalData extends DataClass
           other.cessRate == this.cessRate &&
           other.cessAmount == this.cessAmount &&
           other.lineTotal == this.lineTotal &&
+          other.serialNo == this.serialNo &&
+          other.batchNo == this.batchNo &&
+          other.modelNo == this.modelNo &&
+          other.expDate == this.expDate &&
+          other.mfgDate == this.mfgDate &&
+          other.size == this.size &&
           other.sortOrder == this.sortOrder &&
           other.syncVersion == this.syncVersion &&
           other.isDeleted == this.isDeleted &&
@@ -23083,6 +24118,12 @@ class SalesDocumentLinesLocalCompanion
   final Value<String> cessRate;
   final Value<String> cessAmount;
   final Value<String> lineTotal;
+  final Value<String?> serialNo;
+  final Value<String?> batchNo;
+  final Value<String?> modelNo;
+  final Value<String?> expDate;
+  final Value<String?> mfgDate;
+  final Value<String?> size;
   final Value<int> sortOrder;
   final Value<int> syncVersion;
   final Value<bool> isDeleted;
@@ -23109,6 +24150,12 @@ class SalesDocumentLinesLocalCompanion
     this.cessRate = const Value.absent(),
     this.cessAmount = const Value.absent(),
     this.lineTotal = const Value.absent(),
+    this.serialNo = const Value.absent(),
+    this.batchNo = const Value.absent(),
+    this.modelNo = const Value.absent(),
+    this.expDate = const Value.absent(),
+    this.mfgDate = const Value.absent(),
+    this.size = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -23136,6 +24183,12 @@ class SalesDocumentLinesLocalCompanion
     this.cessRate = const Value.absent(),
     this.cessAmount = const Value.absent(),
     required String lineTotal,
+    this.serialNo = const Value.absent(),
+    this.batchNo = const Value.absent(),
+    this.modelNo = const Value.absent(),
+    this.expDate = const Value.absent(),
+    this.mfgDate = const Value.absent(),
+    this.size = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -23172,6 +24225,12 @@ class SalesDocumentLinesLocalCompanion
     Expression<String>? cessRate,
     Expression<String>? cessAmount,
     Expression<String>? lineTotal,
+    Expression<String>? serialNo,
+    Expression<String>? batchNo,
+    Expression<String>? modelNo,
+    Expression<String>? expDate,
+    Expression<String>? mfgDate,
+    Expression<String>? size,
     Expression<int>? sortOrder,
     Expression<int>? syncVersion,
     Expression<bool>? isDeleted,
@@ -23199,6 +24258,12 @@ class SalesDocumentLinesLocalCompanion
       if (cessRate != null) 'cess_rate': cessRate,
       if (cessAmount != null) 'cess_amount': cessAmount,
       if (lineTotal != null) 'line_total': lineTotal,
+      if (serialNo != null) 'serial_no': serialNo,
+      if (batchNo != null) 'batch_no': batchNo,
+      if (modelNo != null) 'model_no': modelNo,
+      if (expDate != null) 'exp_date': expDate,
+      if (mfgDate != null) 'mfg_date': mfgDate,
+      if (size != null) 'size': size,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (syncVersion != null) 'sync_version': syncVersion,
       if (isDeleted != null) 'is_deleted': isDeleted,
@@ -23228,6 +24293,12 @@ class SalesDocumentLinesLocalCompanion
     Value<String>? cessRate,
     Value<String>? cessAmount,
     Value<String>? lineTotal,
+    Value<String?>? serialNo,
+    Value<String?>? batchNo,
+    Value<String?>? modelNo,
+    Value<String?>? expDate,
+    Value<String?>? mfgDate,
+    Value<String?>? size,
     Value<int>? sortOrder,
     Value<int>? syncVersion,
     Value<bool>? isDeleted,
@@ -23255,6 +24326,12 @@ class SalesDocumentLinesLocalCompanion
       cessRate: cessRate ?? this.cessRate,
       cessAmount: cessAmount ?? this.cessAmount,
       lineTotal: lineTotal ?? this.lineTotal,
+      serialNo: serialNo ?? this.serialNo,
+      batchNo: batchNo ?? this.batchNo,
+      modelNo: modelNo ?? this.modelNo,
+      expDate: expDate ?? this.expDate,
+      mfgDate: mfgDate ?? this.mfgDate,
+      size: size ?? this.size,
       sortOrder: sortOrder ?? this.sortOrder,
       syncVersion: syncVersion ?? this.syncVersion,
       isDeleted: isDeleted ?? this.isDeleted,
@@ -23320,6 +24397,24 @@ class SalesDocumentLinesLocalCompanion
     if (lineTotal.present) {
       map['line_total'] = Variable<String>(lineTotal.value);
     }
+    if (serialNo.present) {
+      map['serial_no'] = Variable<String>(serialNo.value);
+    }
+    if (batchNo.present) {
+      map['batch_no'] = Variable<String>(batchNo.value);
+    }
+    if (modelNo.present) {
+      map['model_no'] = Variable<String>(modelNo.value);
+    }
+    if (expDate.present) {
+      map['exp_date'] = Variable<String>(expDate.value);
+    }
+    if (mfgDate.present) {
+      map['mfg_date'] = Variable<String>(mfgDate.value);
+    }
+    if (size.present) {
+      map['size'] = Variable<String>(size.value);
+    }
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
@@ -23367,6 +24462,12 @@ class SalesDocumentLinesLocalCompanion
           ..write('cessRate: $cessRate, ')
           ..write('cessAmount: $cessAmount, ')
           ..write('lineTotal: $lineTotal, ')
+          ..write('serialNo: $serialNo, ')
+          ..write('batchNo: $batchNo, ')
+          ..write('modelNo: $modelNo, ')
+          ..write('expDate: $expDate, ')
+          ..write('mfgDate: $mfgDate, ')
+          ..write('size: $size, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
@@ -41616,6 +42717,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ItemBomCostsLocalTable(this);
   late final $ItemTierPricesLocalTable itemTierPricesLocal =
       $ItemTierPricesLocalTable(this);
+  late final $ItemLocationsLocalTable itemLocationsLocal =
+      $ItemLocationsLocalTable(this);
   late final $UnitDefinitionsLocalTable unitDefinitionsLocal =
       $UnitDefinitionsLocalTable(this);
   late final $UnitConversionsLocalTable unitConversionsLocal =
@@ -41728,6 +42831,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     itemBomMaterialsLocal,
     itemBomCostsLocal,
     itemTierPricesLocal,
+    itemLocationsLocal,
     unitDefinitionsLocal,
     unitConversionsLocal,
     taxRatesLocal,
@@ -49204,6 +50308,396 @@ typedef $$ItemTierPricesLocalTableProcessedTableManager =
       ItemTierPriceTableData,
       PrefetchHooks Function()
     >;
+typedef $$ItemLocationsLocalTableCreateCompanionBuilder =
+    ItemLocationsLocalCompanion Function({
+      required String id,
+      required String businessId,
+      required String itemId,
+      required String godownId,
+      Value<String?> rack,
+      Value<String?> shelf,
+      Value<String?> photoUrl,
+      Value<DateTime?> photoTakenAt,
+      Value<int> syncVersion,
+      Value<bool> isDeleted,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String?> deviceId,
+      Value<int> rowid,
+    });
+typedef $$ItemLocationsLocalTableUpdateCompanionBuilder =
+    ItemLocationsLocalCompanion Function({
+      Value<String> id,
+      Value<String> businessId,
+      Value<String> itemId,
+      Value<String> godownId,
+      Value<String?> rack,
+      Value<String?> shelf,
+      Value<String?> photoUrl,
+      Value<DateTime?> photoTakenAt,
+      Value<int> syncVersion,
+      Value<bool> isDeleted,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<String?> deviceId,
+      Value<int> rowid,
+    });
+
+class $$ItemLocationsLocalTableFilterComposer
+    extends Composer<_$AppDatabase, $ItemLocationsLocalTable> {
+  $$ItemLocationsLocalTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get businessId => $composableBuilder(
+    column: $table.businessId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get godownId => $composableBuilder(
+    column: $table.godownId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rack => $composableBuilder(
+    column: $table.rack,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shelf => $composableBuilder(
+    column: $table.shelf,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoUrl => $composableBuilder(
+    column: $table.photoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get photoTakenAt => $composableBuilder(
+    column: $table.photoTakenAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncVersion => $composableBuilder(
+    column: $table.syncVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ItemLocationsLocalTableOrderingComposer
+    extends Composer<_$AppDatabase, $ItemLocationsLocalTable> {
+  $$ItemLocationsLocalTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get businessId => $composableBuilder(
+    column: $table.businessId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemId => $composableBuilder(
+    column: $table.itemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get godownId => $composableBuilder(
+    column: $table.godownId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rack => $composableBuilder(
+    column: $table.rack,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shelf => $composableBuilder(
+    column: $table.shelf,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photoUrl => $composableBuilder(
+    column: $table.photoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get photoTakenAt => $composableBuilder(
+    column: $table.photoTakenAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncVersion => $composableBuilder(
+    column: $table.syncVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ItemLocationsLocalTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ItemLocationsLocalTable> {
+  $$ItemLocationsLocalTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get businessId => $composableBuilder(
+    column: $table.businessId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get itemId =>
+      $composableBuilder(column: $table.itemId, builder: (column) => column);
+
+  GeneratedColumn<String> get godownId =>
+      $composableBuilder(column: $table.godownId, builder: (column) => column);
+
+  GeneratedColumn<String> get rack =>
+      $composableBuilder(column: $table.rack, builder: (column) => column);
+
+  GeneratedColumn<String> get shelf =>
+      $composableBuilder(column: $table.shelf, builder: (column) => column);
+
+  GeneratedColumn<String> get photoUrl =>
+      $composableBuilder(column: $table.photoUrl, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get photoTakenAt => $composableBuilder(
+    column: $table.photoTakenAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get syncVersion => $composableBuilder(
+    column: $table.syncVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+}
+
+class $$ItemLocationsLocalTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ItemLocationsLocalTable,
+          ItemLocationTableData,
+          $$ItemLocationsLocalTableFilterComposer,
+          $$ItemLocationsLocalTableOrderingComposer,
+          $$ItemLocationsLocalTableAnnotationComposer,
+          $$ItemLocationsLocalTableCreateCompanionBuilder,
+          $$ItemLocationsLocalTableUpdateCompanionBuilder,
+          (
+            ItemLocationTableData,
+            BaseReferences<
+              _$AppDatabase,
+              $ItemLocationsLocalTable,
+              ItemLocationTableData
+            >,
+          ),
+          ItemLocationTableData,
+          PrefetchHooks Function()
+        > {
+  $$ItemLocationsLocalTableTableManager(
+    _$AppDatabase db,
+    $ItemLocationsLocalTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ItemLocationsLocalTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ItemLocationsLocalTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ItemLocationsLocalTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> businessId = const Value.absent(),
+                Value<String> itemId = const Value.absent(),
+                Value<String> godownId = const Value.absent(),
+                Value<String?> rack = const Value.absent(),
+                Value<String?> shelf = const Value.absent(),
+                Value<String?> photoUrl = const Value.absent(),
+                Value<DateTime?> photoTakenAt = const Value.absent(),
+                Value<int> syncVersion = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> deviceId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ItemLocationsLocalCompanion(
+                id: id,
+                businessId: businessId,
+                itemId: itemId,
+                godownId: godownId,
+                rack: rack,
+                shelf: shelf,
+                photoUrl: photoUrl,
+                photoTakenAt: photoTakenAt,
+                syncVersion: syncVersion,
+                isDeleted: isDeleted,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                deviceId: deviceId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String businessId,
+                required String itemId,
+                required String godownId,
+                Value<String?> rack = const Value.absent(),
+                Value<String?> shelf = const Value.absent(),
+                Value<String?> photoUrl = const Value.absent(),
+                Value<DateTime?> photoTakenAt = const Value.absent(),
+                Value<int> syncVersion = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<String?> deviceId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ItemLocationsLocalCompanion.insert(
+                id: id,
+                businessId: businessId,
+                itemId: itemId,
+                godownId: godownId,
+                rack: rack,
+                shelf: shelf,
+                photoUrl: photoUrl,
+                photoTakenAt: photoTakenAt,
+                syncVersion: syncVersion,
+                isDeleted: isDeleted,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                deviceId: deviceId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ItemLocationsLocalTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ItemLocationsLocalTable,
+      ItemLocationTableData,
+      $$ItemLocationsLocalTableFilterComposer,
+      $$ItemLocationsLocalTableOrderingComposer,
+      $$ItemLocationsLocalTableAnnotationComposer,
+      $$ItemLocationsLocalTableCreateCompanionBuilder,
+      $$ItemLocationsLocalTableUpdateCompanionBuilder,
+      (
+        ItemLocationTableData,
+        BaseReferences<
+          _$AppDatabase,
+          $ItemLocationsLocalTable,
+          ItemLocationTableData
+        >,
+      ),
+      ItemLocationTableData,
+      PrefetchHooks Function()
+    >;
 typedef $$UnitDefinitionsLocalTableCreateCompanionBuilder =
     UnitDefinitionsLocalCompanion Function({
       required String id,
@@ -52338,6 +53832,12 @@ typedef $$SalesDocumentLinesLocalTableCreateCompanionBuilder =
       Value<String> cessRate,
       Value<String> cessAmount,
       required String lineTotal,
+      Value<String?> serialNo,
+      Value<String?> batchNo,
+      Value<String?> modelNo,
+      Value<String?> expDate,
+      Value<String?> mfgDate,
+      Value<String?> size,
       Value<int> sortOrder,
       Value<int> syncVersion,
       Value<bool> isDeleted,
@@ -52366,6 +53866,12 @@ typedef $$SalesDocumentLinesLocalTableUpdateCompanionBuilder =
       Value<String> cessRate,
       Value<String> cessAmount,
       Value<String> lineTotal,
+      Value<String?> serialNo,
+      Value<String?> batchNo,
+      Value<String?> modelNo,
+      Value<String?> expDate,
+      Value<String?> mfgDate,
+      Value<String?> size,
       Value<int> sortOrder,
       Value<int> syncVersion,
       Value<bool> isDeleted,
@@ -52467,6 +53973,36 @@ class $$SalesDocumentLinesLocalTableFilterComposer
 
   ColumnFilters<String> get lineTotal => $composableBuilder(
     column: $table.lineTotal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get serialNo => $composableBuilder(
+    column: $table.serialNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get batchNo => $composableBuilder(
+    column: $table.batchNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get modelNo => $composableBuilder(
+    column: $table.modelNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get expDate => $composableBuilder(
+    column: $table.expDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mfgDate => $composableBuilder(
+    column: $table.mfgDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get size => $composableBuilder(
+    column: $table.size,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -52600,6 +54136,36 @@ class $$SalesDocumentLinesLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get serialNo => $composableBuilder(
+    column: $table.serialNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get batchNo => $composableBuilder(
+    column: $table.batchNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get modelNo => $composableBuilder(
+    column: $table.modelNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expDate => $composableBuilder(
+    column: $table.expDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mfgDate => $composableBuilder(
+    column: $table.mfgDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
@@ -52712,6 +54278,24 @@ class $$SalesDocumentLinesLocalTableAnnotationComposer
   GeneratedColumn<String> get lineTotal =>
       $composableBuilder(column: $table.lineTotal, builder: (column) => column);
 
+  GeneratedColumn<String> get serialNo =>
+      $composableBuilder(column: $table.serialNo, builder: (column) => column);
+
+  GeneratedColumn<String> get batchNo =>
+      $composableBuilder(column: $table.batchNo, builder: (column) => column);
+
+  GeneratedColumn<String> get modelNo =>
+      $composableBuilder(column: $table.modelNo, builder: (column) => column);
+
+  GeneratedColumn<String> get expDate =>
+      $composableBuilder(column: $table.expDate, builder: (column) => column);
+
+  GeneratedColumn<String> get mfgDate =>
+      $composableBuilder(column: $table.mfgDate, builder: (column) => column);
+
+  GeneratedColumn<String> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => column);
+
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
@@ -52799,6 +54383,12 @@ class $$SalesDocumentLinesLocalTableTableManager
                 Value<String> cessRate = const Value.absent(),
                 Value<String> cessAmount = const Value.absent(),
                 Value<String> lineTotal = const Value.absent(),
+                Value<String?> serialNo = const Value.absent(),
+                Value<String?> batchNo = const Value.absent(),
+                Value<String?> modelNo = const Value.absent(),
+                Value<String?> expDate = const Value.absent(),
+                Value<String?> mfgDate = const Value.absent(),
+                Value<String?> size = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -52825,6 +54415,12 @@ class $$SalesDocumentLinesLocalTableTableManager
                 cessRate: cessRate,
                 cessAmount: cessAmount,
                 lineTotal: lineTotal,
+                serialNo: serialNo,
+                batchNo: batchNo,
+                modelNo: modelNo,
+                expDate: expDate,
+                mfgDate: mfgDate,
+                size: size,
                 sortOrder: sortOrder,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
@@ -52853,6 +54449,12 @@ class $$SalesDocumentLinesLocalTableTableManager
                 Value<String> cessRate = const Value.absent(),
                 Value<String> cessAmount = const Value.absent(),
                 required String lineTotal,
+                Value<String?> serialNo = const Value.absent(),
+                Value<String?> batchNo = const Value.absent(),
+                Value<String?> modelNo = const Value.absent(),
+                Value<String?> expDate = const Value.absent(),
+                Value<String?> mfgDate = const Value.absent(),
+                Value<String?> size = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -52879,6 +54481,12 @@ class $$SalesDocumentLinesLocalTableTableManager
                 cessRate: cessRate,
                 cessAmount: cessAmount,
                 lineTotal: lineTotal,
+                serialNo: serialNo,
+                batchNo: batchNo,
+                modelNo: modelNo,
+                expDate: expDate,
+                mfgDate: mfgDate,
+                size: size,
                 sortOrder: sortOrder,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
@@ -61458,6 +63066,8 @@ class $AppDatabaseManager {
       $$ItemBomCostsLocalTableTableManager(_db, _db.itemBomCostsLocal);
   $$ItemTierPricesLocalTableTableManager get itemTierPricesLocal =>
       $$ItemTierPricesLocalTableTableManager(_db, _db.itemTierPricesLocal);
+  $$ItemLocationsLocalTableTableManager get itemLocationsLocal =>
+      $$ItemLocationsLocalTableTableManager(_db, _db.itemLocationsLocal);
   $$UnitDefinitionsLocalTableTableManager get unitDefinitionsLocal =>
       $$UnitDefinitionsLocalTableTableManager(_db, _db.unitDefinitionsLocal);
   $$UnitConversionsLocalTableTableManager get unitConversionsLocal =>

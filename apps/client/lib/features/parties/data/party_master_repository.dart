@@ -9,6 +9,7 @@ import 'package:billing_baba/features/parties/models/party_list_query.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -65,6 +66,17 @@ class PartyMasterRepository {
       return remote;
     } on Object {
       return null;
+    }
+  }
+
+  /// Whether the party row exists on the API (required before payment-in/out).
+  Future<bool> existsOnServer(String partyId) async {
+    try {
+      await _remote.getParty(partyId);
+      return true;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return false;
+      rethrow;
     }
   }
 

@@ -15,11 +15,13 @@ import 'package:billing_baba/features/parties/application/gstin_verification_ser
 import 'package:billing_baba/features/parties/models/gstin_verification_response.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/gstin_verification_dialogs.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
+import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/gstin_validator.dart';
 import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
+import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,7 +29,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 const double _compactBreakpoint = 860;
-const double _dialogWideWidth = 1080;
+const double _dialogWideWidth = 1120;
 const _cardBorder = Color(0xFFE0E0E0);
 const double _logoSize = 120;
 const double _mediaColumnWidth = 180;
@@ -128,6 +130,7 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
   Uint8List? _upiQrPreviewBytes;
   String? _upiQrMimeType;
   var _prefilled = false;
+  Map<String, dynamic>? _initialFormJson;
   var _isVerifyingGstin = false;
   String? _verifiedGstin;
   GstinVerificationResponse? _lastVerificationResponse;
@@ -162,6 +165,39 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
     final phone = auth.session?.user.phone ?? auth.phone;
     if (phone.length >= 10) {
       _phoneController.text = phone.substring(phone.length - 10);
+    }
+    _initialFormJson = _buildInput().toRequest().toJson();
+  }
+
+  bool get _isDirty {
+    final initial = _initialFormJson;
+    if (initial == null) return false;
+
+    final current = _buildInput().toRequest().toJson();
+    if (current.toString() != initial.toString()) return true;
+
+    if (_logoPreviewBytes != null) return true;
+    if (_signaturePreviewBytes != null) return true;
+    if (_upiQrPreviewBytes != null) return true;
+
+    return false;
+  }
+
+  Future<void> _requestClose() async {
+    final formState = ref.read(createBusinessFormProvider);
+    if (formState.isSubmitting) return;
+
+    if (!_isDirty) {
+      if (mounted) Navigator.of(context).pop(false);
+      return;
+    }
+
+    final discard = await showCloseFormDialog(
+      context,
+      title: 'Discard business details?',
+    );
+    if (discard && mounted) {
+      Navigator.of(context).pop(false);
     }
   }
 
@@ -384,7 +420,22 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
   }
 
   Future<void> _pickLogo() async {
-    final picked = await pickAndPrepareMediaImage(context: context);
+    final picked = await pickAndPrepareBusinessBrandingImage(context: context);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _logoBytes = picked.bytes;
+      _logoPreviewBytes = picked.previewBytes;
+      _logoMimeType = picked.mimeType;
+    });
+  }
+
+  Future<void> _recropLogo() async {
+    final source = _logoPreviewBytes;
+    if (source == null) return;
+    final picked = await recropBusinessBrandingImage(
+      context: context,
+      sourceBytes: source,
+    );
     if (picked == null || !mounted) return;
     setState(() {
       _logoBytes = picked.bytes;
@@ -394,7 +445,22 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
   }
 
   Future<void> _pickSignature() async {
-    final picked = await pickAndPrepareMediaImage(context: context);
+    final picked = await pickAndPrepareBusinessBrandingImage(context: context);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _signatureBytes = picked.bytes;
+      _signaturePreviewBytes = picked.previewBytes;
+      _signatureMimeType = picked.mimeType;
+    });
+  }
+
+  Future<void> _recropSignature() async {
+    final source = _signaturePreviewBytes;
+    if (source == null) return;
+    final picked = await recropBusinessBrandingImage(
+      context: context,
+      sourceBytes: source,
+    );
     if (picked == null || !mounted) return;
     setState(() {
       _signatureBytes = picked.bytes;
@@ -411,6 +477,14 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
     });
   }
 
+  void _clearUpiQr() {
+    setState(() {
+      _upiQrBytes = null;
+      _upiQrPreviewBytes = null;
+      _upiQrMimeType = null;
+    });
+  }
+
   bool get _hasPaymentDetails {
     final bank = CreateBusinessBankDetails(
       displayName: _bankDisplayNameController.text,
@@ -424,6 +498,7 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
   }
 
   Future<void> _openPaymentDetailsDialog() async {
+    final formState = ref.read(createBusinessFormProvider);
     final saved = await showBusinessPaymentDetailsDialog(
       context,
       displayNameController: _bankDisplayNameController,
@@ -431,10 +506,8 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       accountNumberController: _accountNumberController,
       ifscController: _ifscController,
       upiIdController: _upiIdController,
-      ifscServerError: ref
-          .read(createBusinessFormProvider)
-          .errorFor('bank_ifsc'),
-      upiIdServerError: ref.read(createBusinessFormProvider).errorFor('upi_id'),
+      ifscServerError: formState.errorFor('bank_ifsc'),
+      upiIdServerError: formState.errorFor('upi_id'),
       initialUpiQrPreviewBytes: _upiQrPreviewBytes,
       onPickUpiQr: () async {
         final picked = await pickAndPrepareMediaImage(context: context);
@@ -444,11 +517,7 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
         _upiQrMimeType = picked.mimeType;
         return picked.previewBytes;
       },
-      onClearUpiQr: () {
-        _upiQrBytes = null;
-        _upiQrPreviewBytes = null;
-        _upiQrMimeType = null;
-      },
+      onClearUpiQr: _clearUpiQr,
     );
     if (saved == true && mounted) {
       setState(() {});
@@ -555,12 +624,61 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        avatar,
+        Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            avatar,
+            if (_logoPreviewBytes != null)
+              Positioned(
+                right: -4,
+                top: -4,
+                child: PopupMenuButton<_CreateLogoMenuAction>(
+                  tooltip: 'Edit logo',
+                  offset: const Offset(0, 8),
+                  onSelected: (action) {
+                    switch (action) {
+                      case _CreateLogoMenuAction.replace:
+                        unawaited(_pickLogo());
+                      case _CreateLogoMenuAction.adjust:
+                        unawaited(_recropLogo());
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: _CreateLogoMenuAction.replace,
+                      child: Text('Replace logo'),
+                    ),
+                    PopupMenuItem(
+                      value: _CreateLogoMenuAction.adjust,
+                      child: Text('Adjust crop'),
+                    ),
+                  ],
+                  child: Material(
+                    color: AppColors.surface,
+                    shape: CircleBorder(side: BorderSide(color: _cardBorder)),
+                    elevation: 1,
+                    child: const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: Icon(
+                        Icons.edit_outlined,
+                        size: 14,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: AppSpacing.md),
         OutlinedButton.icon(
           onPressed: _pickLogo,
           icon: const Icon(LucideIcons.upload, size: 16),
-          label: const Text('Upload Logo'),
+          label: Text(
+            _logoPreviewBytes != null ? 'Replace Logo' : 'Upload Logo',
+          ),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.primary,
             side: const BorderSide(color: AppColors.primary),
@@ -633,63 +751,70 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       },
       signaturePreviewBytes: _signaturePreviewBytes,
       onPickSignature: _pickSignature,
+      onAdjustSignature:
+          _signaturePreviewBytes != null ? _recropSignature : null,
       hasPaymentDetails: _hasPaymentDetails,
       onOpenPaymentDetails: _openPaymentDetailsDialog,
-      onCancel: formState.isSubmitting
-          ? null
-          : () => Navigator.of(context).pop(false),
+      onCancel: formState.isSubmitting ? null : _requestClose,
       onSubmit: _submit,
       gstinClientError: _gstinClientError,
       onClearSignature:
           _signaturePreviewBytes != null ? _clearSignature : null,
     );
 
-    if (widget.isDialog) {
-      return Material(
-        color: Colors.transparent,
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth: widget.maxWidth,
-            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: AppShadows.elevated,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: SingleChildScrollView(child: content),
+    final shell = widget.isDialog
+        ? Material(
+            color: Colors.transparent,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: widget.maxWidth,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.9,
               ),
-              if (formState.isSubmitting || formState.submitSucceeded)
-                _CreateBusinessSubmitOverlay(formState: formState),
-            ],
-          ),
-        ),
-      );
-    }
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: AppShadows.elevated,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: SingleChildScrollView(child: content),
+                  ),
+                  if (formState.isSubmitting || formState.submitSucceeded)
+                    _CreateBusinessSubmitOverlay(formState: formState),
+                ],
+              ),
+            ),
+          )
+        : Container(
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: EdgeInsets.only(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              top: AppSpacing.lg,
+              bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+            ),
+            child: Stack(
+              children: [
+                SingleChildScrollView(child: content),
+                if (formState.isSubmitting || formState.submitSucceeded)
+                  _CreateBusinessSubmitOverlay(formState: formState),
+              ],
+            ),
+          );
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.only(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        top: AppSpacing.lg,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
-      ),
-      child: Stack(
-        children: [
-          SingleChildScrollView(child: content),
-          if (formState.isSubmitting || formState.submitSucceeded)
-            _CreateBusinessSubmitOverlay(formState: formState),
-        ],
-      ),
+    return PopScope(
+      canPop: !formState.isSubmitting && !_isDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        unawaited(_requestClose());
+      },
+      child: shell,
     );
   }
 }
@@ -817,6 +942,7 @@ class _CreateBusinessFormContent extends StatelessWidget {
     required this.onSubmit,
     this.gstinClientError,
     this.onClearSignature,
+    this.onAdjustSignature,
   });
 
   final GlobalKey<FormState> formKey;
@@ -849,6 +975,7 @@ class _CreateBusinessFormContent extends StatelessWidget {
   final ValueChanged<String?> onCurrencyChanged;
   final Uint8List? signaturePreviewBytes;
   final VoidCallback onPickSignature;
+  final VoidCallback? onAdjustSignature;
   final VoidCallback? onClearSignature;
   final bool hasPaymentDetails;
   final VoidCallback onOpenPaymentDetails;
@@ -1259,9 +1386,11 @@ class _CreateBusinessFormContent extends StatelessWidget {
           previewBytes: signaturePreviewBytes,
           onPick: onPickSignature,
           onClear: onClearSignature,
+          onAdjustCrop: onAdjustSignature,
         ),
       ],
     );
   }
 }
 
+enum _CreateLogoMenuAction { replace, adjust }

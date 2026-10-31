@@ -6,7 +6,9 @@ import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_categories_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/pos/application/pos_return_cart_sync.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/application/pos_cart_clipboard.dart';
 import 'package:billing_baba/features/pos/application/pos_catalog.dart';
 import 'package:billing_baba/features/pos/application/pos_repository_provider.dart';
 import 'package:billing_baba/features/pos/data/pos_local_data_source.dart';
@@ -19,6 +21,7 @@ import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
+import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -452,8 +455,76 @@ class PosCart extends _$PosCart {
         payments: [],
         billDiscountPercent: 0,
         billDiscountFixedAmount: 0,
+        clearReturnSourceDocumentId: true,
+        clearReturnQtyBySourceLineId: true,
       ),
     );
+  }
+
+  void clearReturnContext() {
+    state = state.clearedReturnContext();
+    _syncSinglePaymentAmount();
+  }
+
+  void selectReturnSourceDocument(SalesDocumentDto document) {
+    state = state.copyWith(
+      returnSourceDocumentId: document.id,
+      clearReturnQtyBySourceLineId: true,
+      items: const [],
+      payments: const [],
+      taxOption: inferReturnTaxOption(document),
+    );
+    _syncSinglePaymentAmount();
+  }
+
+  void updateReturnLineQuantity({
+    required SalesDocumentDto sourceDocument,
+    required String sourceLineId,
+    required int quantity,
+    required Map<String, PosItem> itemsById,
+  }) {
+    if (state.returnSourceDocumentId != sourceDocument.id) {
+      selectReturnSourceDocument(sourceDocument);
+    }
+    final updatedQtys = Map<String, int>.from(state.returnQtyBySourceLineId);
+    if (quantity <= 0) {
+      updatedQtys.remove(sourceLineId);
+    } else {
+      updatedQtys[sourceLineId] = quantity;
+    }
+    final cartItems = buildReturnCartItems(
+      sourceDocument: sourceDocument,
+      qtyBySourceLineId: updatedQtys,
+      itemsById: itemsById,
+    );
+    state = state.copyWith(
+      returnSourceDocumentId: sourceDocument.id,
+      returnQtyBySourceLineId: updatedQtys,
+      items: cartItems,
+      taxOption: inferReturnTaxOption(sourceDocument),
+    );
+    _syncSinglePaymentAmount();
+  }
+
+  PosCartPasteResult pasteCartLines(List<CartItem> pasted) {
+    if (pasted.isEmpty) {
+      return const PosCartPasteResult(
+        pastedLineCount: 0,
+        skippedLineCount: 0,
+      );
+    }
+
+    final merged = mergePastedCartLines(
+      current: state.items,
+      pasted: pasted,
+      resolveLive: resolveLiveItem,
+      canAddQuantity: _canAddQuantity,
+    );
+    if (merged.result.pastedLineCount > 0) {
+      state = state.copyWith(items: merged.items);
+      _syncSinglePaymentAmount();
+    }
+    return merged.result;
   }
 
   void updateInvoiceDate(DateTime date) {
@@ -501,33 +572,44 @@ class PosCart extends _$PosCart {
 
   void setCustomerName(String? name, {String? partyId}) {
     final walkIn = name == null || isWalkInCartCustomerName(name);
+    final partyChanged = partyId != null && partyId != state.partyId;
     state = state.copyWith(
       customerName: walkIn ? null : name,
       clearCustomerName: walkIn,
       partyId: walkIn ? null : partyId,
       clearPartyId: walkIn || partyId == null,
+      clearReturnSourceDocumentId: partyChanged || walkIn,
+      clearReturnQtyBySourceLineId: partyChanged || walkIn,
+      items: partyChanged || walkIn ? const [] : null,
+      payments: partyChanged || walkIn ? const [] : null,
     );
+    if (partyChanged || walkIn) {
+      _syncSinglePaymentAmount();
+    }
   }
 
-  /// Returns false when the type disallows walk-in and no party is linked.
-  bool setOrderType(SaleScreenOrderType orderType) {
-    if (!orderType.allowsWalkInParty) {
-      final hasParty =
-          state.partyId != null && state.partyId!.trim().isNotEmpty;
-      final hasNamedCustomer =
-          state.customerName != null &&
-          state.customerName!.trim().isNotEmpty &&
-          !isWalkInCartCustomerName(state.customerName);
-      if (!hasParty && !hasNamedCustomer) {
-        return false;
-      }
-    }
-    state = state.copyWith(
-      orderType: orderType,
-      invoiceNumber: 'Auto',
-      invoiceNumberMode: InvoiceNumberMode.auto,
+  /// Clears line items and applies [orderType] for navigation-driven new documents.
+  void prepareNewDocument(SaleScreenOrderType orderType) {
+    clearCart();
+    setOrderType(orderType);
+  }
+
+  /// Switches document kind; party is validated at checkout, not here.
+  void setOrderType(SaleScreenOrderType orderType) {
+    final previousType = state.orderType;
+    final enteringReturn = orderType == SaleScreenOrderType.saleReturn;
+    final leavingReturn = previousType == SaleScreenOrderType.saleReturn;
+    state = _freshDocumentHeaderFields(
+      state.copyWith(
+        orderType: orderType,
+        invoiceNumber: 'Auto',
+        invoiceNumberMode: InvoiceNumberMode.auto,
+        clearReturnSourceDocumentId: enteringReturn || leavingReturn,
+        clearReturnQtyBySourceLineId: enteringReturn || leavingReturn,
+        items: enteringReturn || leavingReturn ? const [] : null,
+        payments: enteringReturn || leavingReturn ? const [] : null,
+      ),
     );
-    return true;
   }
 
   Future<PosSale> completeSale({bool clearCartOnSuccess = true}) async {

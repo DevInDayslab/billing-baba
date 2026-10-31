@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/shared/utils/desktop_text_selection_guard.dart';
 import 'package:billing_baba/shared/widgets/forms/form_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -133,7 +134,7 @@ class SaleFieldChrome extends StatelessWidget {
 }
 
 /// Single-line text field that matches [SaleFieldTrigger] height exactly.
-class SaleTextField extends StatelessWidget {
+class SaleTextField extends StatefulWidget {
   const SaleTextField({
     required this.controller,
     this.hint,
@@ -186,12 +187,41 @@ class SaleTextField extends StatelessWidget {
   final double? controlHeight;
 
   @override
+  State<SaleTextField> createState() => _SaleTextFieldState();
+}
+
+class _SaleTextFieldState extends State<SaleTextField> {
+  FocusNode? _ownedFocusNode;
+  DesktopTextSelectionGuard? _selectionGuard;
+
+  FocusNode get _effectiveFocusNode => widget.focusNode ?? _ownedFocusNode!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focusNode == null) {
+      _ownedFocusNode = FocusNode();
+    }
+    _selectionGuard = DesktopTextSelectionGuard(
+      controller: widget.controller,
+      focusNode: _effectiveFocusNode,
+    )..attach();
+  }
+
+  @override
+  void dispose() {
+    _selectionGuard?.dispose();
+    _ownedFocusNode?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final fieldHeight =
-        controlHeight ?? saleFieldControlHeight(compact: compact);
+        widget.controlHeight ?? saleFieldControlHeight(compact: widget.compact);
     final fontSize =
-        style?.fontSize ?? (compact ? 12.0 : 14.0);
-    final fieldTextStyle = (style ?? saleFieldTextStyle).copyWith(
+        widget.style?.fontSize ?? (widget.compact ? 12.0 : 14.0);
+    final fieldTextStyle = (widget.style ?? saleFieldTextStyle).copyWith(
       fontSize: fontSize,
       height: 1,
     );
@@ -225,20 +255,20 @@ class SaleTextField extends StatelessWidget {
       child: DefaultTextHeightBehavior(
         textHeightBehavior: textHeightBehavior,
         child: TextField(
-          controller: controller,
-          focusNode: focusNode,
-          autofocus: autofocus,
-          readOnly: readOnly,
-          enabled: enabled,
+          controller: widget.controller,
+          focusNode: _effectiveFocusNode,
+          autofocus: widget.autofocus,
+          readOnly: widget.readOnly,
+          enabled: widget.enabled,
           maxLines: 1,
-          textAlign: textAlign,
+          textAlign: widget.textAlign,
           textAlignVertical: TextAlignVertical.center,
-          textCapitalization: textCapitalization,
+          textCapitalization: widget.textCapitalization,
           style: fieldTextStyle,
-          keyboardType: keyboardType,
-          inputFormatters: inputFormatters,
-          maxLength: maxLength,
-          buildCounter: maxLength == null
+          keyboardType: widget.keyboardType,
+          inputFormatters: widget.inputFormatters,
+          maxLength: widget.maxLength,
+          buildCounter: widget.maxLength == null
               ? null
               : (
                   context, {
@@ -259,12 +289,12 @@ class SaleTextField extends StatelessWidget {
             focusedErrorBorder: InputBorder.none,
             disabledBorder: InputBorder.none,
             contentPadding: contentPadding,
-            hintText: hint,
+            hintText: widget.hint,
             hintStyle: hintStyle,
           ),
-          onChanged: onChanged,
-          onTap: onTap,
-          onSubmitted: onSubmitted,
+          onChanged: widget.onChanged,
+          onTap: widget.onTap,
+          onSubmitted: widget.onSubmitted,
         ),
       ),
     );
@@ -274,24 +304,24 @@ class SaleTextField extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          if (prefix != null) ...[
+          if (widget.prefix != null) ...[
             SizedBox(
               height: fieldHeight,
-              child: Center(child: prefix!),
+              child: Center(child: widget.prefix!),
             ),
             const SizedBox(width: 4),
           ],
           Expanded(child: textField),
-          if (suffixIcon != null)
+          if (widget.suffixIcon != null)
             SizedBox(
               height: fieldHeight,
-              child: Center(child: suffixIcon!),
+              child: Center(child: widget.suffixIcon!),
             ),
         ],
       ),
     );
 
-    if (borderless) {
+    if (widget.borderless) {
       return SizedBox(
         height: fieldHeight,
         width: double.infinity,
@@ -300,10 +330,10 @@ class SaleTextField extends StatelessWidget {
     }
 
     return SaleFieldChrome(
-      hasError: hasError,
-      compact: compact,
-      filled: filled,
-      height: controlHeight,
+      hasError: widget.hasError,
+      compact: widget.compact,
+      filled: widget.filled,
+      height: widget.controlHeight,
       child: content,
     );
   }

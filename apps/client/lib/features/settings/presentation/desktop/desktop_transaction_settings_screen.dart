@@ -287,6 +287,38 @@ class DesktopTransactionSettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+            const SizedBox(height: AppSpacing.md),
+            GeneralSettingsSectionCard(
+              title: 'Create new sale documents using',
+              children: [
+                RadioListTile<SaleTransactionCreateUi>(
+                  title: Text(SaleTransactionCreateUi.classicForm.label),
+                  subtitle: const Text(
+                    'Full-page sale, estimate, proforma, and related forms',
+                  ),
+                  value: SaleTransactionCreateUi.classicForm,
+                  groupValue: settings.transactionCreateUi,
+                  activeColor: AppColors.primary,
+                  onChanged: (v) {
+                    if (v == null) return;
+                    patch((s) => s.copyWith(transactionCreateUi: v));
+                  },
+                ),
+                RadioListTile<SaleTransactionCreateUi>(
+                  title: Text(SaleTransactionCreateUi.saleScreen.label),
+                  subtitle: const Text(
+                    'Desktop counter with catalog and cart (Add opens sale screen)',
+                  ),
+                  value: SaleTransactionCreateUi.saleScreen,
+                  groupValue: settings.transactionCreateUi,
+                  activeColor: AppColors.primary,
+                  onChanged: (v) {
+                    if (v == null) return;
+                    patch((s) => s.copyWith(transactionCreateUi: v));
+                  },
+                ),
+              ],
+            ),
           ],
         );
 

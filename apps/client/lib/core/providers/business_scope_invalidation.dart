@@ -10,6 +10,7 @@ import 'package:billing_baba/features/business/models/business_profile_model.dar
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
+import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:billing_baba/features/crm/application/contacts_provider.dart';
@@ -217,7 +218,9 @@ void invalidateAllBusinessScopedProvidersOn(
     ..invalidate(commandAwareSyncEngineProvider);
 
   if (includeBusinessService) {
-    container.invalidate(businessServiceProvider);
+    container
+      ..invalidate(businessServiceProvider)
+      ..invalidate(companySessionServiceProvider);
   }
 
   container

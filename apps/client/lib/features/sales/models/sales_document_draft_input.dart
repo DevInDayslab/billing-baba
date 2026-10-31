@@ -19,6 +19,7 @@ class SalesDocumentDraftInput {
     this.taxOption = 'NONE',
     this.posSessionId,
     this.requestedDocumentNumber,
+    this.calculateTaxBasedOnMrp = false,
   });
 
   final String? documentId;
@@ -35,4 +36,5 @@ class SalesDocumentDraftInput {
   final String taxOption;
   final String? posSessionId;
   final String? requestedDocumentNumber;
+  final bool calculateTaxBasedOnMrp;
 }

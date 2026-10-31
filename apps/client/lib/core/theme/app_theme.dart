@@ -206,6 +206,22 @@ abstract final class AppTheme {
         color: AppColors.divider,
         thickness: 1,
       ),
+      scrollbarTheme: ScrollbarThemeData(
+        thumbVisibility: WidgetStateProperty.all(true),
+        trackVisibility: WidgetStateProperty.all(false),
+        thickness: WidgetStateProperty.all(10),
+        radius: const Radius.circular(6),
+        interactive: true,
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.dragged)) {
+            return AppColors.scrollbarThumbDragged;
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return AppColors.scrollbarThumbHovered;
+          }
+          return AppColors.scrollbarThumb;
+        }),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,

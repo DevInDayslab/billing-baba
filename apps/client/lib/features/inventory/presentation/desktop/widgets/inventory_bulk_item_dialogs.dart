@@ -12,6 +12,8 @@ import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/bulk_update_items_grid_panel.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_header.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_search_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
@@ -26,8 +28,17 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 const _dialogWidth = 920.0;
 const _dialogHeight = 600.0;
-const _catalogStatusDialogWidth = 760.0;
-const _catalogStatusDialogHeight = 520.0;
+const _catalogStatusDialogMinWidth = 768.0;
+const _catalogStatusDialogMaxWidth = 944.0;
+const _catalogStatusDialogMinHeight = 620.0;
+const _catalogStatusDialogMaxHeight = 760.0;
+const _catalogStatusDialogMargin = 48.0;
+const _catalogStatusCheckboxWidth = 44.0;
+const _catalogStatusQuantityColumnWidth = 112.0;
+const _catalogStatusQuantityColumnTrailingPadding = 14.0;
+const _catalogStatusQtySoldGapWidth = 64.0;
+const _catalogStatusSoldColumnWidth = 252.0;
+const _catalogStatusDialogWidthScaleCompact = 0.8;
 const _sidebarWidth = 280.0;
 
 const _bulkItemNameFontSize = 13.0;
@@ -40,17 +51,10 @@ Future<void> showBulkInactiveItemsDialog(
   BuildContext context, {
   required ItemType itemType,
 }) {
-  return showDialog<void>(
-    context: context,
-    builder: (context) => _BulkCatalogStatusDialog(
-      title: 'Bulk Inactive',
-      description:
-          'Selected items will be marked inactive and hidden from billing flows.',
-      itemType: itemType,
-      active: false,
-      itemFilter: (item) => !isCatalogInactiveItem(item),
-      emptyMessage: 'No active items to update',
-    ),
+  return _showBulkCatalogStatusItemsDialog(
+    context,
+    itemType: itemType,
+    markActive: false,
   );
 }
 
@@ -58,15 +62,33 @@ Future<void> showBulkActiveItemsDialog(
   BuildContext context, {
   required ItemType itemType,
 }) {
+  return _showBulkCatalogStatusItemsDialog(
+    context,
+    itemType: itemType,
+    markActive: true,
+  );
+}
+
+Future<void> _showBulkCatalogStatusItemsDialog(
+  BuildContext context, {
+  required ItemType itemType,
+  required bool markActive,
+}) {
   return showDialog<void>(
     context: context,
     builder: (context) => _BulkCatalogStatusDialog(
-      title: 'Bulk Active',
-      description: 'Selected items will be marked active again.',
+      title: markActive ? 'Bulk Active' : 'Bulk Inactive',
+      description: markActive
+          ? 'Selected items will be marked active again.'
+          : 'Selected items will be marked inactive and hidden from billing flows.',
       itemType: itemType,
-      active: true,
-      itemFilter: isCatalogInactiveItem,
-      emptyMessage: 'No inactive items to update',
+      active: markActive,
+      itemFilter: markActive
+          ? isCatalogInactiveItem
+          : (item) => !isCatalogInactiveItem(item),
+      emptyMessage: markActive
+          ? 'No inactive items to update'
+          : 'No active items to update',
     ),
   );
 }
@@ -377,7 +399,7 @@ class _BulkCatalogStatusDialogState
           ? 'Showing only inactive items'
           : 'Showing only active items',
       primaryLabel: widget.active ? 'Mark as Active' : 'Mark as Inactive',
-      destructivePrimary: !widget.active,
+      destructivePrimary: true,
       isSaving: _isSaving,
       onPrimary: selected.isEmpty ? null : () => _apply(selected),
     );
@@ -459,6 +481,7 @@ class _BulkAssignCodeDialogState extends ConsumerState<_BulkAssignCodeDialog> {
       primaryLabel: 'Assign Code',
       destructivePrimary: true,
       isSaving: _isSaving,
+      dialogWidthScale: _catalogStatusDialogWidthScaleCompact,
       onPrimary: selected.isEmpty ? null : () => _apply(selected),
     );
   }
@@ -477,7 +500,8 @@ class _BulkAssignUnitsDialog extends ConsumerStatefulWidget {
 class _BulkAssignUnitsDialogState
     extends ConsumerState<_BulkAssignUnitsDialog> {
   final _selectedIds = <String>{};
-  String? _unitId;
+  String? _baseUnitId;
+  String? _secondaryUnitId;
   var _isSaving = false;
 
   List<InventoryItem> _eligibleItems(List<InventoryItem> all) {
@@ -488,15 +512,16 @@ class _BulkAssignUnitsDialogState
   Future<void> _apply(List<InventoryItem> selected) async {
     final units =
         ref.read(inventoryUnitsProvider).value ?? const <InventoryUnit>[];
-    final unit = units.where((u) => u.id == _unitId).firstOrNull;
-    if (unit == null || selected.isEmpty || _isSaving) return;
+    final baseUnit = units.where((u) => u.id == _baseUnitId).firstOrNull;
+    if (baseUnit == null || selected.isEmpty || _isSaving) return;
 
     setState(() => _isSaving = true);
     final error = await ref
         .read(inventoryItemsProvider.notifier)
-        .bulkAssignBaseUnit(
+        .bulkAssignUnits(
           items: selected,
-          baseUnitShortName: unit.shortName,
+          baseUnitShortName: baseUnit.shortName,
+          secondaryUnitId: _secondaryUnitId,
         );
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -507,10 +532,15 @@ class _BulkAssignUnitsDialogState
       return;
     }
     Navigator.of(context).pop();
+    final secondaryUnit =
+        units.where((u) => u.id == _secondaryUnitId).firstOrNull;
+    final secondaryLabel = secondaryUnit == null
+        ? ''
+        : ' with secondary unit "${secondaryUnit.shortName}"';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Unit "${unit.shortName}" assigned to ${selected.length} item(s).',
+          'Units updated on ${selected.length} item(s)$secondaryLabel.',
         ),
       ),
     );
@@ -523,10 +553,8 @@ class _BulkAssignUnitsDialogState
     final eligible = _eligibleItems(ref.watch(inventoryItemListProvider));
     final selected = eligible.where((i) => _selectedIds.contains(i.id));
 
-    return _BulkDialogShell(
+    return _BulkCatalogStatusTableShell(
       title: 'Assign Units',
-      description: 'Set the same base unit on all selected items.',
-      heroIcon: LucideIcons.ruler,
       items: eligible,
       emptyMessage: 'No items available',
       selectedIds: _selectedIds,
@@ -535,37 +563,72 @@ class _BulkAssignUnitsDialogState
           ..clear()
           ..addAll(ids);
       }),
-      primaryLabel: 'Assign unit',
-      primaryIcon: LucideIcons.ruler,
-      showQuantityBadge: widget.itemType == ItemType.product,
+      showQuantityColumn: widget.itemType == ItemType.product,
+      showSoldColumn: false,
+      dialogWidthScale: _catalogStatusDialogWidthScaleCompact,
+      infoBannerText: 'Select items and assign base and secondary units',
+      primaryLabel: 'Assign units',
+      destructivePrimary: true,
       isSaving: _isSaving,
-      onPrimary: _unitId == null ? null : () => _apply(selected.toList()),
-      header: _BulkBaseUnitDropdown(
-        unitId: _unitId,
-        units: units,
-        onChanged: (value) => setState(() => _unitId = value),
+      onPrimary: _baseUnitId == null || selected.isEmpty
+          ? null
+          : () => _apply(selected.toList()),
+      header: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _BulkUnitDropdown(
+              label: 'Base unit',
+              unitId: _baseUnitId,
+              units: units,
+              onChanged: (value) => setState(() {
+                _baseUnitId = value;
+                if (_secondaryUnitId == value) {
+                  _secondaryUnitId = null;
+                }
+              }),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: _BulkUnitDropdown(
+              label: 'Secondary unit',
+              unitId: _secondaryUnitId,
+              units: units,
+              excludeUnitId: _baseUnitId,
+              allowNone: true,
+              onChanged: (value) => setState(() => _secondaryUnitId = value),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _BulkBaseUnitDropdown extends StatefulWidget {
-  const _BulkBaseUnitDropdown({
+class _BulkUnitDropdown extends StatefulWidget {
+  const _BulkUnitDropdown({
+    required this.label,
     required this.unitId,
     required this.units,
     required this.onChanged,
+    this.excludeUnitId,
+    this.allowNone = false,
   });
 
+  final String label;
   final String? unitId;
   final List<InventoryUnit> units;
   final ValueChanged<String?> onChanged;
+  final String? excludeUnitId;
+  final bool allowNone;
 
   @override
-  State<_BulkBaseUnitDropdown> createState() => _BulkBaseUnitDropdownState();
+  State<_BulkUnitDropdown> createState() => _BulkUnitDropdownState();
 }
 
-class _BulkBaseUnitDropdownState extends State<_BulkBaseUnitDropdown> {
-  static const _triggerWidth = 280.0;
+class _BulkUnitDropdownState extends State<_BulkUnitDropdown> {
+  static const _defaultTriggerWidth = 280.0;
   static const _triggerHeight = 40.0;
   static const _itemHeight = 40.0;
   static const _maxMenuHeight = 220.0;
@@ -578,11 +641,17 @@ class _BulkBaseUnitDropdownState extends State<_BulkBaseUnitDropdown> {
     color: AppColors.textPrimary,
   );
 
+  List<InventoryUnit> get _selectableUnits {
+    final excluded = widget.excludeUnitId;
+    if (excluded == null) return widget.units;
+    return widget.units.where((unit) => unit.id != excluded).toList();
+  }
+
   InventoryUnit? get _selectedUnit =>
       widget.units.where((unit) => unit.id == widget.unitId).firstOrNull;
 
   void _toggleMenu() {
-    if (widget.units.isEmpty) return;
+    if (_selectableUnits.isEmpty && !widget.allowNone) return;
     setState(() {
       if (_menuController.isOpen) {
         _menuController.close();
@@ -595,21 +664,24 @@ class _BulkBaseUnitDropdownState extends State<_BulkBaseUnitDropdown> {
   @override
   Widget build(BuildContext context) {
     final selected = _selectedUnit;
-    final menuHeight = math.min(
-      widget.units.length * _itemHeight,
-      _maxMenuHeight,
-    );
+    final selectableUnits = _selectableUnits;
+    final menuItemCount = selectableUnits.length + (widget.allowNone ? 1 : 0);
+    final menuHeight = math.min(menuItemCount * _itemHeight, _maxMenuHeight);
+    final placeholder = widget.allowNone ? 'None' : 'Select unit';
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SizedBox(
-        width: _triggerWidth,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final triggerWidth =
+            constraints.maxWidth.isFinite && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : _defaultTriggerWidth;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Base unit',
+              widget.label,
               style: AppTypography.inter(
                 fontSize: AppTypography.bodySmallSize,
                 fontWeight: FontWeight.w500,
@@ -638,17 +710,17 @@ class _BulkBaseUnitDropdownState extends State<_BulkBaseUnitDropdown> {
                   ),
                 ),
                 padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-                minimumSize: WidgetStatePropertyAll(Size(_triggerWidth, 0)),
+                minimumSize: WidgetStatePropertyAll(Size(triggerWidth, 0)),
                 maximumSize: WidgetStatePropertyAll(
-                  Size(_triggerWidth, _maxMenuHeight),
+                  Size(triggerWidth, _maxMenuHeight),
                 ),
               ),
               menuChildren: [
-                if (widget.units.isEmpty)
-                  const SizedBox(
-                    width: _triggerWidth,
+                if (menuItemCount == 0)
+                  SizedBox(
+                    width: triggerWidth,
                     height: _itemHeight,
-                    child: Center(
+                    child: const Center(
                       child: Text(
                         'No units available',
                         style: TextStyle(
@@ -660,14 +732,47 @@ class _BulkBaseUnitDropdownState extends State<_BulkBaseUnitDropdown> {
                   )
                 else
                   SizedBox(
-                    width: _triggerWidth,
+                    width: triggerWidth,
                     height: menuHeight,
                     child: ListView.builder(
                       padding: EdgeInsets.zero,
                       itemExtent: _itemHeight,
-                      itemCount: widget.units.length,
+                      itemCount: menuItemCount,
                       itemBuilder: (context, index) {
-                        final unit = widget.units[index];
+                        if (widget.allowNone && index == 0) {
+                          final isSelected = widget.unitId == null;
+                          return Material(
+                            color: isSelected
+                                ? listPanelSelectedRowColor
+                                : Colors.transparent,
+                            child: InkWell(
+                              onTap: () {
+                                widget.onChanged(null);
+                                setState(_menuController.close);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'None',
+                                    style: _valueTextStyle.copyWith(
+                                      color: AppColors.textSecondary,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        final unitIndex = widget.allowNone ? index - 1 : index;
+                        final unit = selectableUnits[unitIndex];
                         final isSelected = unit.id == widget.unitId;
                         return Material(
                           color: isSelected
@@ -729,7 +834,7 @@ class _BulkBaseUnitDropdownState extends State<_BulkBaseUnitDropdown> {
                           children: [
                             Expanded(
                               child: Text(
-                                selected?.fullName ?? 'Select unit',
+                                selected?.fullName ?? placeholder,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: selected == null
@@ -755,14 +860,14 @@ class _BulkBaseUnitDropdownState extends State<_BulkBaseUnitDropdown> {
               },
             ),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-/// Item picker and field form used by the items-tab dialog and Utilities.
-class BulkUpdateItemsPanel extends ConsumerStatefulWidget {
+/// Vyapar-style tabbed bulk update grid (dialog or embedded).
+class BulkUpdateItemsPanel extends StatelessWidget {
   const BulkUpdateItemsPanel({
     required this.itemType,
     this.embedded = false,
@@ -770,245 +875,13 @@ class BulkUpdateItemsPanel extends ConsumerStatefulWidget {
   });
 
   final ItemType itemType;
-
-  /// Fills the parent instead of opening as a dialog.
   final bool embedded;
 
   @override
-  ConsumerState<BulkUpdateItemsPanel> createState() =>
-      _BulkUpdateItemsPanelState();
-}
-
-class _BulkUpdateItemsPanelState extends ConsumerState<BulkUpdateItemsPanel> {
-  final _selectedIds = <String>{};
-  final _salePriceController = TextEditingController();
-  final _purchasePriceController = TextEditingController();
-  final _mrpController = TextEditingController();
-  final _hsnController = TextEditingController();
-  String? _categoryId;
-  var _clearCategory = false;
-  var _categoryTouched = false;
-  var _isSaving = false;
-  var _resetToken = 0;
-
-  @override
-  void dispose() {
-    _salePriceController.dispose();
-    _purchasePriceController.dispose();
-    _mrpController.dispose();
-    _hsnController.dispose();
-    super.dispose();
-  }
-
-  List<InventoryItem> _eligibleItems(List<InventoryItem> all) {
-    return all.where((item) => item.type == widget.itemType).toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-  }
-
-  BulkItemUpdatePayload _buildPayload() {
-    final sale = _salePriceController.text.trim();
-    final purchase = _purchasePriceController.text.trim();
-    final mrp = _mrpController.text.trim();
-    final hsn = _hsnController.text.trim();
-
-    return BulkItemUpdatePayload(
-      salePrice: sale.isEmpty ? null : sale,
-      purchasePrice: purchase.isEmpty ? null : purchase,
-      mrp: mrp.isEmpty ? null : mrp,
-      categoryId: _categoryTouched && !_clearCategory ? _categoryId : null,
-      clearCategory: _categoryTouched && _clearCategory,
-      hsnCode: hsn.isEmpty ? null : hsn,
-    );
-  }
-
-  void _resetForm() {
-    _salePriceController.clear();
-    _purchasePriceController.clear();
-    _mrpController.clear();
-    _hsnController.clear();
-    setState(() {
-      _selectedIds.clear();
-      _categoryId = null;
-      _clearCategory = false;
-      _categoryTouched = false;
-      _resetToken++;
-    });
-  }
-
-  Future<void> _apply(List<InventoryItem> selected) async {
-    final payload = _buildPayload();
-    if (selected.isEmpty || !payload.hasChanges || _isSaving) {
-      if (!mounted || _isSaving) return;
-      final message = selected.isEmpty
-          ? 'Select at least one item.'
-          : 'Enter at least one field to update.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-      return;
-    }
-
-    final categories =
-        ref.read(inventoryCategoriesProvider).value ??
-        const <InventoryCategory>[];
-    final confirmed = await showBulkUpdateConfirmation(
-      context,
-      items: selected,
-      payload: payload,
-      categories: categories,
-    );
-    if (!confirmed || !mounted) return;
-
-    setState(() => _isSaving = true);
-    final error = await ref
-        .read(inventoryItemsProvider.notifier)
-        .bulkUpdateItems(
-          items: selected,
-          payload: payload,
-        );
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-    if (error != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
-      return;
-    }
-    final updatedCount = selected.length;
-    if (widget.embedded) {
-      _resetForm();
-    } else {
-      Navigator.of(context).pop();
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Updated $updatedCount item(s).')),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final categories =
-        ref.watch(inventoryCategoriesProvider).value ??
-        const <InventoryCategory>[];
-    final eligible = _eligibleItems(ref.watch(inventoryItemListProvider));
-    final selected = eligible.where((i) => _selectedIds.contains(i.id));
-
-    return _BulkDialogShell(
-      title: 'Bulk Update Items',
-      description:
-          'Choose items and fill only the fields you want to overwrite.',
-      heroIcon: LucideIcons.pencil,
-      items: eligible,
-      emptyMessage: 'No items available',
-      selectedIds: _selectedIds,
-      onSelectionChanged: (ids) => setState(() {
-        _selectedIds
-          ..clear()
-          ..addAll(ids);
-      }),
-      primaryLabel: 'Update items',
-      primaryIcon: LucideIcons.pencil,
-      showQuantityBadge: widget.itemType == ItemType.product,
-      isSaving: _isSaving,
-      embedded: widget.embedded,
-      resetToken: _resetToken,
-      onCancel: widget.embedded ? _resetForm : null,
-      onPrimary: () => _apply(selected.toList()),
-      footer: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _BulkMoneyField(
-            label: 'Sale price',
-            controller: _salePriceController,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _BulkMoneyField(
-            label: 'Purchase price',
-            controller: _purchasePriceController,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _BulkMoneyField(label: 'MRP', controller: _mrpController),
-          const SizedBox(height: AppSpacing.sm),
-          TextField(
-            controller: _hsnController,
-            decoration: const InputDecoration(
-              labelText: 'HSN / SAC code',
-              isDense: true,
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          DropdownButtonFormField<String>(
-            value: _clearCategory
-                ? '__clear__'
-                : (_categoryId ?? '__no_change__'),
-            decoration: const InputDecoration(
-              labelText: 'Category',
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-            items: [
-              const DropdownMenuItem(
-                value: '__no_change__',
-                child: Text('No change'),
-              ),
-              const DropdownMenuItem(
-                value: '__clear__',
-                child: Text('Remove category'),
-              ),
-              const DropdownMenuItem(
-                value: uncategorizedCategoryId,
-                child: Text('Uncategorized'),
-              ),
-              for (final category in categories)
-                DropdownMenuItem(
-                  value: category.id,
-                  child: Text(category.name),
-                ),
-            ],
-            onChanged: (value) {
-              setState(() {
-                if (value == '__no_change__' || value == null) {
-                  _categoryTouched = false;
-                  _clearCategory = false;
-                  _categoryId = null;
-                } else if (value == '__clear__') {
-                  _categoryTouched = true;
-                  _clearCategory = true;
-                  _categoryId = null;
-                } else {
-                  _categoryTouched = true;
-                  _clearCategory = false;
-                  _categoryId = value;
-                }
-              });
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BulkMoneyField extends StatelessWidget {
-  const _BulkMoneyField({required this.label, required this.controller});
-
-  final String label;
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-      ],
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        border: const OutlineInputBorder(),
-      ),
+    return BulkUpdateItemsGridPanel(
+      itemType: itemType,
+      embedded: embedded,
     );
   }
 }
@@ -1110,6 +983,13 @@ class _BulkQuantityBadge extends StatelessWidget {
 
 enum _CatalogStatusSortField { name, quantity, soldLast90Days }
 
+bool _catalogStatusQuantityColumnAlignEnd({
+  required bool showQuantityColumn,
+  required bool showSoldColumn,
+}) {
+  return showQuantityColumn && showSoldColumn;
+}
+
 class _BulkCatalogStatusTableShell extends ConsumerStatefulWidget {
   const _BulkCatalogStatusTableShell({
     required this.title,
@@ -1119,6 +999,8 @@ class _BulkCatalogStatusTableShell extends ConsumerStatefulWidget {
     required this.onSelectionChanged,
     required this.showQuantityColumn,
     this.showSoldColumn = false,
+    this.dialogWidthScale = 1,
+    this.header,
     required this.infoBannerText,
     required this.primaryLabel,
     required this.destructivePrimary,
@@ -1133,6 +1015,8 @@ class _BulkCatalogStatusTableShell extends ConsumerStatefulWidget {
   final ValueChanged<Set<String>> onSelectionChanged;
   final bool showQuantityColumn;
   final bool showSoldColumn;
+  final double dialogWidthScale;
+  final Widget? header;
   final String infoBannerText;
   final String primaryLabel;
   final bool destructivePrimary;
@@ -1235,22 +1119,36 @@ class _BulkCatalogStatusTableShellState
         : null;
     final soldMap = soldAsync?.asData?.value;
 
+    final media = MediaQuery.sizeOf(context);
+    final dialogWidth =
+        (media.width - _catalogStatusDialogMargin * 2).clamp(
+          _catalogStatusDialogMinWidth * widget.dialogWidthScale,
+          _catalogStatusDialogMaxWidth * widget.dialogWidthScale,
+        );
+    final dialogHeight = (media.height - _catalogStatusDialogMargin * 2).clamp(
+      _catalogStatusDialogMinHeight,
+      _catalogStatusDialogMaxHeight,
+    );
+
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: _catalogStatusDialogMargin,
+        vertical: 32,
+      ),
       child: ClipRRect(
         borderRadius: AppRadius.lgBorder,
         child: SizedBox(
-          width: _catalogStatusDialogWidth,
-          height: _catalogStatusDialogHeight,
+          width: dialogWidth,
+          height: dialogHeight,
           child: Material(
             color: AppColors.surface,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
                 AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.lg,
+                AppSpacing.xl,
+                AppSpacing.xl,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1278,6 +1176,10 @@ class _BulkCatalogStatusTableShellState
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
+                  if (widget.header != null) ...[
+                    widget.header!,
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   InventorySearchField(
                     hint: 'Search items',
                     initialValue: _searchQuery,
@@ -1501,22 +1403,67 @@ class _CatalogStatusTableHeader extends StatelessWidget {
   final VoidCallback onSortQuantity;
   final VoidCallback onSortSold;
 
+  List<int> get _flexValues => [
+    0,
+    inventoryListPrimaryColumnFlex,
+    if (showQuantityColumn) 0,
+    if (showQuantityColumn && showSoldColumn) 0,
+    if (showSoldColumn) 0,
+  ];
+
+  List<double?> get _fixedWidths => [
+    _catalogStatusCheckboxWidth,
+    null,
+    if (showQuantityColumn) _catalogStatusQuantityColumnWidth,
+    if (showQuantityColumn && showSoldColumn) _catalogStatusQtySoldGapWidth,
+    if (showSoldColumn) _catalogStatusSoldColumnWidth,
+  ];
+
+  List<bool> get _alignEnds {
+    final quantityAlignEnd = _catalogStatusQuantityColumnAlignEnd(
+      showQuantityColumn: showQuantityColumn,
+      showSoldColumn: showSoldColumn,
+    );
+    return [
+      false,
+      false,
+      if (showQuantityColumn) quantityAlignEnd,
+      if (showQuantityColumn && showSoldColumn) false,
+      if (showSoldColumn) true,
+    ];
+  }
+
+  bool get _quantityHeaderAlignEnd => _catalogStatusQuantityColumnAlignEnd(
+    showQuantityColumn: showQuantityColumn,
+    showSoldColumn: showSoldColumn,
+  );
+
+  EdgeInsets get _quantityColumnTrailingPadding =>
+      _quantityHeaderAlignEnd
+      ? EdgeInsets.zero
+      : const EdgeInsets.only(
+          right: _catalogStatusQuantityColumnTrailingPadding,
+        );
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: const Color(0xFFF5F5F5),
         border: Border.all(color: inventoryCardBorder),
       ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 40,
-            child: Checkbox(
+      child: SizedBox(
+        height: inventoryListHeaderHeight,
+        child: InventoryListRowLayout(
+          flexValues: _flexValues,
+          fixedWidths: _fixedWidths,
+          alignEnds: _alignEnds,
+          showColumnSeparators: false,
+          trailing: const SizedBox.shrink(),
+          cellVerticalPadding: const EdgeInsets.symmetric(vertical: 10),
+          children: [
+            Checkbox(
               value: allSelected && hasItems,
               tristate: true,
               onChanged: hasItems ? (_) => onSelectAll() : null,
@@ -1524,39 +1471,34 @@ class _CatalogStatusTableHeader extends StatelessWidget {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               activeColor: inventoryTabActiveColor,
             ),
-          ),
-          Expanded(
-            flex: 3,
-            child: _CatalogStatusSortableHeaderCell(
+            _CatalogStatusSortableHeaderCell(
               label: 'Item Name',
               isActive: sortField == _CatalogStatusSortField.name,
               ascending: sortAscending,
               onTap: onSortName,
             ),
-          ),
-          if (showQuantityColumn)
-            SizedBox(
-              width: showSoldColumn ? 88 : 100,
-              child: _CatalogStatusSortableHeaderCell(
-                label: 'Quantity',
-                isActive: sortField == _CatalogStatusSortField.quantity,
-                ascending: sortAscending,
-                onTap: onSortQuantity,
-                alignment: Alignment.centerRight,
+            if (showQuantityColumn)
+              Padding(
+                padding: _quantityColumnTrailingPadding,
+                child: _CatalogStatusSortableHeaderCell(
+                  label: 'Quantity',
+                  isActive: sortField == _CatalogStatusSortField.quantity,
+                  ascending: sortAscending,
+                  onTap: onSortQuantity,
+                  alignEnd: _quantityHeaderAlignEnd,
+                ),
               ),
-            ),
-          if (showSoldColumn)
-            SizedBox(
-              width: 168,
-              child: _CatalogStatusSortableHeaderCell(
+            if (showQuantityColumn && showSoldColumn) const SizedBox.shrink(),
+            if (showSoldColumn)
+              _CatalogStatusSortableHeaderCell(
                 label: 'Quantity Sold in Last 90 Days',
                 isActive: sortField == _CatalogStatusSortField.soldLast90Days,
                 ascending: sortAscending,
                 onTap: onSortSold,
-                alignment: Alignment.centerRight,
+                alignEnd: true,
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1568,42 +1510,42 @@ class _CatalogStatusSortableHeaderCell extends StatelessWidget {
     required this.isActive,
     required this.ascending,
     required this.onTap,
-    this.alignment = Alignment.centerLeft,
+    this.alignEnd = false,
   });
 
   final String label;
   final bool isActive;
   final bool ascending;
   final VoidCallback onTap;
-  final Alignment alignment;
+  final bool alignEnd;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      child: Align(
-        alignment: alignment,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: InventoryStyles.listHeaderStyle,
-              ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment:
+            alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              textAlign: alignEnd ? TextAlign.right : TextAlign.left,
+              overflow: TextOverflow.ellipsis,
+              style: InventoryStyles.listHeaderStyle,
             ),
-            const SizedBox(width: 4),
-            Icon(
-              isActive
-                  ? (ascending ? Icons.arrow_upward : Icons.arrow_downward)
-                  : Icons.swap_vert,
-              size: 14,
-              color: Colors.grey.shade500,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            isActive
+                ? (ascending ? Icons.arrow_upward : Icons.arrow_downward)
+                : Icons.swap_vert,
+            size: 14,
+            color: Colors.grey.shade500,
+          ),
+        ],
       ),
     );
   }
@@ -1630,6 +1572,15 @@ class _CatalogStatusItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final quantityAlignEnd = _catalogStatusQuantityColumnAlignEnd(
+      showQuantityColumn: showQuantityColumn,
+      showSoldColumn: showSoldColumn,
+    );
+    final quantityTrailingPadding = quantityAlignEnd
+        ? EdgeInsets.zero
+        : const EdgeInsets.only(
+            right: _catalogStatusQuantityColumnTrailingPadding,
+          );
     final quantityColor = listQuantityColor(
       quantity,
       reorderLevel: item.reorderLevel,
@@ -1640,28 +1591,47 @@ class _CatalogStatusItemRow extends StatelessWidget {
       child: InkWell(
         onTap: onToggle,
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: 10,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: inventoryCardBorder)),
           ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 40,
-                child: Checkbox(
+          child: SizedBox(
+            height: 44,
+            child: InventoryListRowLayout(
+              flexValues: [
+                0,
+                inventoryListPrimaryColumnFlex,
+                if (showQuantityColumn) 0,
+                if (showQuantityColumn && showSoldColumn) 0,
+                if (showSoldColumn) 0,
+              ],
+              fixedWidths: [
+                _catalogStatusCheckboxWidth,
+                null,
+                if (showQuantityColumn) _catalogStatusQuantityColumnWidth,
+                if (showQuantityColumn && showSoldColumn)
+                  _catalogStatusQtySoldGapWidth,
+                if (showSoldColumn) _catalogStatusSoldColumnWidth,
+              ],
+              alignEnds: [
+                false,
+                false,
+                if (showQuantityColumn) quantityAlignEnd,
+                if (showQuantityColumn && showSoldColumn) false,
+                if (showSoldColumn) true,
+              ],
+              showColumnSeparators: false,
+              trailing: const SizedBox.shrink(),
+              cellVerticalPadding: const EdgeInsets.symmetric(vertical: 10),
+              children: [
+                Checkbox(
                   value: isSelected,
                   onChanged: (_) => onToggle(),
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   activeColor: inventoryTabActiveColor,
                 ),
-              ),
-              Expanded(
-                flex: 3,
-                child: Text(
+                Text(
                   item.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1670,31 +1640,35 @@ class _CatalogStatusItemRow extends StatelessWidget {
                     color: AppColors.textPrimary,
                   ),
                 ),
-              ),
-              if (showQuantityColumn)
-                SizedBox(
-                  width: showSoldColumn ? 88 : 100,
-                  child: Text(
-                    formatQuantityValue(quantity),
-                    textAlign: TextAlign.right,
-                    style: TextStyle(fontSize: 13, color: quantityColor),
+                if (showQuantityColumn)
+                  Padding(
+                    padding: quantityTrailingPadding,
+                    child: Text(
+                      formatQuantityValue(quantity),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign:
+                          quantityAlignEnd ? TextAlign.right : TextAlign.left,
+                      style: TextStyle(fontSize: 13, color: quantityColor),
+                    ),
                   ),
-                ),
-              if (showSoldColumn)
-                SizedBox(
-                  width: 168,
-                  child: Text(
+                if (showQuantityColumn && showSoldColumn)
+                  const SizedBox.shrink(),
+                if (showSoldColumn)
+                  Text(
                     soldLast90Days == null
                         ? '—'
                         : formatQuantityValue(soldLast90Days!),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -164,7 +164,10 @@ class InventoryListRowLayout extends StatelessWidget {
               index: i,
               child: _wrapColumnChild(
                 index: i,
-                child: children[i],
+                child: Align(
+                  alignment: _cellAlignment(i),
+                  child: children[i],
+                ),
               ),
             ),
           ],

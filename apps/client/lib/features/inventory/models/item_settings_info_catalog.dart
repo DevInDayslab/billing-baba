@@ -12,7 +12,6 @@ enum ItemSettingsInfoKey {
   defaultUnit,
   itemCategory,
   partyWiseItemRate,
-  description,
   itemWiseTax,
   itemWiseDiscount,
   updateSalePriceFromTxn,
@@ -84,9 +83,6 @@ abstract final class ItemSettingsInfoCatalog {
             'Vyapar can remember different sale and purchase prices of same item for different parties. This setting will show you last sale/purchase price of any item to selected party in transaction forms.',
         why:
             'If you want to sell items at different prices to different parties, you can turn this on. Vyapar will show you the last Sale/Purchase price of item to the party selected in transaction forms.',
-      ),
-      ItemSettingsInfoKey.description => _whatOnly(
-        'Enables you to add description for an item.',
       ),
       ItemSettingsInfoKey.itemWiseTax => _sections(
         what:

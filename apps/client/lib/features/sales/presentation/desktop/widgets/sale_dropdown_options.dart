@@ -115,6 +115,8 @@ class SaleItemOption {
     this.tierPrices = const {},
     this.defaultTaxPercent = 0,
     this.isAlternativeSuggestion = false,
+    this.mrp = 0,
+    this.salePriceTaxInclusive,
   });
 
   final String id;
@@ -131,6 +133,8 @@ class SaleItemOption {
   final Map<String, double> tierPrices;
   final double defaultTaxPercent;
   final bool isAlternativeSuggestion;
+  final double mrp;
+  final bool? salePriceTaxInclusive;
 
   bool matchesSearchQuery(String query) {
     return InventorySearchEngine.matchesFields(

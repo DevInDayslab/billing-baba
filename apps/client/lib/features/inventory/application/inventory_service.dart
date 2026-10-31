@@ -30,6 +30,7 @@ import 'package:billing_baba/features/inventory/data/item_bom_cost_local_source.
 import 'package:billing_baba/features/inventory/data/item_bom_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_bom_material_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_media_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_supplier_local_source.dart';
@@ -44,6 +45,7 @@ import 'package:billing_baba/features/inventory/inventory_constants.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/brand_model.dart';
+import 'package:billing_baba/features/inventory/models/bulk_item_row_draft.dart';
 import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/dto/category_dto.dart';
@@ -65,6 +67,7 @@ import 'package:billing_baba/features/inventory/models/mappers/item_bom_mapper.d
 import 'package:billing_baba/features/inventory/models/mappers/item_image_mapper.dart';
 import 'package:billing_baba/features/inventory/models/mappers/item_location_history_mapper.dart';
 import 'package:billing_baba/features/inventory/models/mappers/item_location_mapper.dart';
+import 'package:billing_baba/features/inventory/utils/rack_location_capacity.dart';
 import 'package:billing_baba/features/inventory/models/mappers/item_mapper.dart';
 import 'package:billing_baba/features/inventory/models/mappers/item_supplier_mapper.dart';
 import 'package:billing_baba/features/inventory/models/mappers/movement_mapper.dart';
@@ -146,6 +149,7 @@ Future<InventoryService> inventoryService(Ref ref) async {
       deviceIdReader: deviceIdReader,
       stockLocal: InventoryStockLocalDataSource(db),
       godowns: GodownLocalSource(db),
+      itemLocations: ItemLocationLocalSource(db),
     ),
     units: UnitMasterRepository(
       local: UnitLocalSource(db),
@@ -807,10 +811,13 @@ class InventoryService {
       final takenAt = takenRaw == null
           ? null
           : DateTime.tryParse(takenRaw)?.toLocal();
+      await _repository.itemLocations.patchPhoto(
+        locationId: locationId,
+        photoUrl: url,
+        photoTakenAt: takenAt,
+      );
       return (url: url, takenAt: takenAt);
     } on DioException catch (error) {
-      final validation = ApiErrorParser.parseValidation(error);
-      if (validation != null) rethrow;
       InventoryErrorMapper.mapAndThrow(error);
     }
   }
@@ -891,6 +898,98 @@ class InventoryService {
     }
   }
 
+  Future<ItemLocationModel?> findItemLocationForGodown({
+    required String itemId,
+    required String godownId,
+  }) async {
+    final local = await _repository.getLocalItemLocationForGodown(
+      itemId: itemId,
+      godownId: godownId,
+    );
+    if (local != null) return local;
+    try {
+      final locations = await fetchItemLocations(itemId);
+      return locations
+          .where((location) => location.godownId == godownId)
+          .firstOrNull;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Ensures a server-side `item_locations` row exists and returns it.
+  /// Local-only ids must not be used for rack photo/history REST calls.
+  Future<ItemLocationModel?> ensureServerItemLocationForGodown({
+    required String itemId,
+    String? godownId,
+    String? rack,
+    int? rackCapacity,
+  }) async {
+    final resolvedGodown = godownId ?? (await getDefaultGodown())?.id;
+    if (resolvedGodown == null || resolvedGodown.isEmpty) return null;
+
+    final shelf = RackLocationCapacity.toShelf(rackCapacity ?? 0);
+    final rackValue = rack?.trim();
+    final rackPayload =
+        rackValue == null || rackValue.isEmpty ? null : rackValue;
+
+    try {
+      final remote = await _repository.refreshItemLocationsFromRemote(itemId);
+      var existing = remote
+          .where((dto) => dto.godownId == resolvedGodown)
+          .map(ItemLocationMapper.fromDto)
+          .firstOrNull;
+      if (existing == null && remote.isNotEmpty) {
+        // Godown id may differ locally until godown sync remaps; use the
+        // sole location row when unambiguous.
+        if (remote.length == 1) {
+          existing = ItemLocationMapper.fromDto(remote.first);
+        }
+      }
+      if (existing != null) {
+        final rackChanged =
+            rackPayload != null && (existing.rack?.trim() ?? '') != rackPayload;
+        final shelfChanged =
+            shelf != null && (existing.shelf?.trim() ?? '') != shelf;
+        if (rackChanged || shelfChanged) {
+          try {
+            return await updateItemLocation(
+              existing.id,
+              rack: rackPayload,
+              shelf: shelf,
+            );
+          } on Object {
+            return existing;
+          }
+        }
+        return existing;
+      }
+    } on InventoryOfflineException {
+      return null;
+    } on DioException catch (error) {
+      InventoryErrorMapper.mapAndThrow(error);
+    }
+
+    try {
+      return await createItemLocation(
+        itemId: itemId,
+        godownId: resolvedGodown,
+        rack: rackPayload,
+        shelf: shelf,
+      );
+    } on InventoryException {
+      try {
+        final remote = await _repository.refreshItemLocationsFromRemote(itemId);
+        return remote
+            .where((dto) => dto.godownId == resolvedGodown)
+            .map(ItemLocationMapper.fromDto)
+            .firstOrNull;
+      } on Object {
+        return null;
+      }
+    }
+  }
+
   static const rackLocationHistoryLimit = 5;
 
   Future<List<ItemLocationHistoryModel>> fetchItemLocationHistory(
@@ -948,10 +1047,13 @@ class InventoryService {
           employeeLabel: employeeLabel,
         ),
       );
+      await _repository.itemLocations.patchRackShelf(
+        locationId: id,
+        rack: rack,
+        shelf: shelf,
+      );
       return ItemLocationMapper.fromDto(dto);
     } on DioException catch (error) {
-      final validation = ApiErrorParser.parseValidation(error);
-      if (validation != null) rethrow;
       InventoryErrorMapper.mapAndThrow(error);
     }
   }
@@ -1405,6 +1507,43 @@ class InventoryService {
             hsnCode: payload.hsnCode,
           ),
         );
+      }
+    } on DioException catch (error) {
+      InventoryErrorMapper.mapAndThrow(error);
+    }
+  }
+
+  Future<void> bulkUpdateItemRows({
+    required List<BulkItemRowDraft> drafts,
+  }) async {
+    if (drafts.isEmpty) return;
+
+    final defaultGodown = await getDefaultGodown();
+    final defaultGodownId = defaultGodown?.id;
+
+    try {
+      for (final draft in drafts) {
+        if (!draft.hasAnyChanges) continue;
+
+        Map<String, String>? existingCustomFields;
+        if (draft.pricingTaxModesChanged) {
+          final detail = await fetchItemDetailDto(draft.itemId);
+          existingCustomFields = ItemPricingTaxCodec.decodeAllStringFields(
+            detail.customFields,
+          );
+        }
+
+        final apiCategoryId = draft.categoryId == null
+            ? null
+            : CategoryMapper.toApiCategoryId(draft.categoryId);
+
+        final request = draft.buildUpdateRequest(
+          apiCategoryId: apiCategoryId,
+          defaultGodownId: defaultGodownId,
+          existingCustomFields: existingCustomFields,
+        );
+        if (request == null) continue;
+        await _repository.updateItem(draft.itemId, request);
       }
     } on DioException catch (error) {
       InventoryErrorMapper.mapAndThrow(error);
