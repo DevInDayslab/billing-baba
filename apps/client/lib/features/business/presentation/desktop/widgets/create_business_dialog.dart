@@ -17,6 +17,7 @@ import 'package:billing_baba/features/parties/presentation/widgets/gstin_verific
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
+import 'package:billing_baba/shared/utils/gstin_auto_verification.dart';
 import 'package:billing_baba/shared/utils/gstin_validator.dart';
 import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
@@ -221,6 +222,7 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       final response = await service.verify(gstin);
       await hideGstinVerificationLoadingDialog();
       if (!mounted) return;
+      if (!gstinFieldMatchesVerified(gstin, _gstinController.text)) return;
 
       setState(() {
         _verifiedGstin = gstin;
@@ -282,6 +284,14 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
         }
       });
     }
+
+    scheduleGstinAutoVerificationIfNeeded(
+      state: this,
+      rawGstin: value,
+      verifiedGstin: _verifiedGstin,
+      isVerifying: _isVerifyingGstin,
+      verify: _verifyGstin,
+    );
   }
 
   Widget _buildGstinSuffixIcon() {
@@ -486,15 +496,17 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
   }
 
   bool get _hasPaymentDetails {
-    final bank = CreateBusinessBankDetails(
-      displayName: _bankDisplayNameController.text,
-      bankName: _bankNameController.text,
-      accountNumber: _accountNumberController.text,
-      ifsc: _ifscController.text,
+    return hasBusinessPaymentDetails(
+      bank: CreateBusinessBankDetails(
+        displayName: _bankDisplayNameController.text,
+        bankName: _bankNameController.text,
+        accountNumber: _accountNumberController.text,
+        ifsc: _ifscController.text,
+      ),
+      upiId: _upiIdController.text,
+      upiQrPreviewBytes: _upiQrPreviewBytes,
+      pendingUpiQrBytes: _upiQrBytes,
     );
-    return bank.hasAny ||
-        _upiIdController.text.trim().isNotEmpty ||
-        _upiQrPreviewBytes != null;
   }
 
   Future<void> _openPaymentDetailsDialog() async {
@@ -519,9 +531,7 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       },
       onClearUpiQr: _clearUpiQr,
     );
-    if (saved == true && mounted) {
-      setState(() {});
-    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _submit() async {

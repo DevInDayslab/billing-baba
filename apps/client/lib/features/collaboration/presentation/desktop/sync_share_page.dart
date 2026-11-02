@@ -91,7 +91,9 @@ class _SyncSharePageState extends ConsumerState<DesktopSyncSharePage> {
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
-            const CollaborationMembersSection(),
+            const Expanded(
+              child: CollaborationMembersSection(),
+            ),
           ],
         ),
       ),

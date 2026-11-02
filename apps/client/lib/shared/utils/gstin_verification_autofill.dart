@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/parties/models/gstin_verification_response.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 
 /// Maps GST verification payloads into create-business / profile form values.
@@ -89,14 +90,26 @@ abstract final class GstinVerificationAutofill {
     return match?.group(1);
   }
 
+  /// Party GST type from verified GSTIN details (Regular, Composition, etc.).
+  static String gstTypeForVerifiedDetails(GstinDetails data) {
+    final taxpayerType = data.taxpayerType.trim();
+    if (taxpayerType.isNotEmpty) {
+      return mapTaxpayerTypeToGstType(taxpayerType);
+    }
+    return 'Registered Business - Regular';
+  }
+
   /// Maps GST portal [taxpayerType] (e.g. Regular, Composition) to party GST type.
   static String mapTaxpayerTypeToGstType(String taxpayerType) {
     final normalized = taxpayerType.trim().toLowerCase();
-    if (normalized == 'composition') {
+    if (normalized.contains('composition')) {
       return 'Registered Business - Composition';
     }
-    if (normalized == 'regular') {
-      return 'Registered Business - Regular';
+    if (normalized.contains('sez')) {
+      return 'SEZ';
+    }
+    if (normalized.contains('overseas')) {
+      return 'Overseas';
     }
     return 'Registered Business - Regular';
   }

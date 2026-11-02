@@ -966,8 +966,8 @@ class InventoryService {
       }
     } on InventoryOfflineException {
       return null;
-    } on DioException catch (error) {
-      InventoryErrorMapper.mapAndThrow(error);
+    } on DioException {
+      // Location list may fail transiently; still attempt create below.
     }
 
     try {

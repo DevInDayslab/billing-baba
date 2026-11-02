@@ -159,6 +159,7 @@ class CompactNumberFieldState extends State<CompactNumberField> {
       compact: true,
       controlHeight: widget.fieldHeight,
       borderless: widget.borderless || !widget.useFieldBox,
+      restoreSelectionOnFocusGain: false,
       keyboardType: widget.integerOnly
           ? SaleQuantityInput.integerKeyboardType
           : SalePriceInput.keyboardType,

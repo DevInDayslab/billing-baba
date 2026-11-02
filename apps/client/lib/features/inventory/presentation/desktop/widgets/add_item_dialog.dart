@@ -19,6 +19,7 @@ import 'package:billing_baba/features/inventory/application/item_bom_provider.da
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/application/item_suppliers_provider.dart';
 import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
+import 'package:billing_baba/features/inventory/application/rack_shelf_employee_provider.dart';
 import 'package:billing_baba/features/inventory/application/rack_stock_image_warmup.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/brand_model.dart';
@@ -49,7 +50,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add
 import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
 import 'package:billing_baba/features/inventory/utils/item_inventory_tracking_codec.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
-import 'package:billing_baba/shared/widgets/animated_tab_content_switcher.dart';
+import 'package:billing_baba/shared/widgets/maintained_tab_switcher.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/suppliers_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/tier_pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_side_panel.dart';
@@ -202,6 +203,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   bool _allowPop = false;
   bool _isClosing = false;
   bool _formDetailsExpanded = true;
+  /// Set after first successful save in Add Item flow when the dialog stays open.
+  String? _savedItemId;
   String? _rackLocationId;
   String? _rackPhotoUrl;
   DateTime? _rackLastUpdatedAt;
@@ -213,6 +216,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   int _initialRackCapacity = 0;
   String? _rackEmployeeError;
   double _initialOpeningQty = 0;
+
+  String? get _rackShelfItemId => widget.editItem?.id ?? _savedItemId;
 
   String get _closeFormTitle =>
       widget.editItem != null ? 'Close Item' : 'Close Add Item';
@@ -334,6 +339,22 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return units.where((unit) => unit.id == form.baseUnitId).firstOrNull;
   }
 
+  void _applyDefaultRackEmployeeIfEmpty() {
+    final defaultLabel = ref.read(rackShelfDefaultEmployeeLabelProvider);
+    if (defaultLabel == null || defaultLabel.isEmpty) return;
+    if (_rackEmployeeController.text.trim().isNotEmpty) return;
+    _rackEmployeeController.text = defaultLabel;
+  }
+
+  void _resetRackEmployeeToDefault() {
+    final defaultLabel = ref.read(rackShelfDefaultEmployeeLabelProvider);
+    if (defaultLabel == null || defaultLabel.isEmpty) {
+      _rackEmployeeController.clear();
+      return;
+    }
+    _rackEmployeeController.text = defaultLabel;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -355,6 +376,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             .read(addItemFormProvider.notifier)
             .setInitialType(widget.initialType);
         _ensureDefaultBaseUnit();
+        _applyDefaultRackEmployeeIfEmpty();
         unawaited(_applyDefaultItemTaxRate());
       }
     });
@@ -681,6 +703,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     } on Object {
       // BOM cache is best-effort.
     }
+
+    if (mounted) {
+      _applyDefaultRackEmployeeIfEmpty();
+      setState(() {});
+    }
   }
 
   void _handleItemTypeChange(ItemType type) {
@@ -719,6 +746,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     final currentTab = ref.read(addItemFormProvider).activeTab;
     if (newIndex == currentTab) return;
 
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _tabSlideDirection = newIndex > currentTab ? 1 : -1;
       _formDetailsExpanded = false;
@@ -737,16 +765,37 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
-  Widget _buildAnimatedTabPanel({
+  Widget _buildMaintainedTabPanel({
     required AddItemFormState form,
+    required AddItemForm notifier,
     required ItemSettings itemSettings,
-    required Widget child,
+    String? selectedCategory,
+    required bool mobile,
   }) {
-    final tabId = _tabIdAt(itemSettings, form.itemType, form.activeTab);
-    return AnimatedTabContentSwitcher(
-      tabKey: '${form.itemType.name}-${tabId.name}',
-      slideDirection: _tabSlideDirection,
-      child: child,
+    final tabs = _visibleTabs(itemSettings, form.itemType);
+    if (tabs.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final activeIndex = form.activeTab.clamp(0, tabs.length - 1);
+    return MaintainedTabSwitcher(
+      activeIndex: activeIndex,
+      children: [
+        for (final tabId in tabs)
+          mobile
+              ? _buildMobileTabContent(
+                  form,
+                  notifier,
+                  itemSettings,
+                  tabId: tabId,
+                )
+              : _buildActiveTabContent(
+                  form,
+                  notifier,
+                  itemSettings,
+                  selectedCategory,
+                  tabId: tabId,
+                ),
+      ],
     );
   }
 
@@ -899,8 +948,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       if (!mounted) return;
 
       if (savedItem != null) {
-        await _syncRackShelfAfterSave(savedItem.id, form);
-        await _uploadPendingPhotosIfNeeded(savedItem.id);
+        final savedId = savedItem.id;
+        setState(() => _savedItemId = savedId);
+        await _syncRackShelfAfterSave(savedId, form);
+        await _uploadPendingPhotosIfNeeded(savedId);
       }
 
       if (!mounted) return;
@@ -1172,7 +1223,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             _rackPhotoTakenAt = upload.takenAt ?? DateTime.now();
             _pendingRackPhoto = null;
             _pendingRackPhotoRaw = null;
-            _rackEmployeeController.clear();
+            _resetRackEmployeeToDefault();
           });
         }
         if (!mounted) return;
@@ -1445,11 +1496,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _minStockController.clear();
     _locationController.clear();
     _rackCapacityController.clear();
-    _rackEmployeeController.clear();
+    _resetRackEmployeeToDefault();
     _pendingRackPhoto = null;
     _pendingRackPhotoRaw = null;
     _rackEmployeeError = null;
     _rackLocationId = null;
+    _savedItemId = null;
     _rackPhotoUrl = null;
     _rackLastUpdatedAt = null;
     _rackPhotoTakenAt = null;
@@ -1523,6 +1575,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(rackShelfDefaultEmployeeLabelProvider, (previous, next) {
+      if (next == null || next.isEmpty) return;
+      if (_rackEmployeeController.text.trim().isNotEmpty) return;
+      setState(() => _rackEmployeeController.text = next);
+    });
+
     ref.listen(inventoryUnitsProvider, (previous, next) {
       next.whenData((_) => _ensureDefaultBaseUnit());
     });
@@ -1846,15 +1904,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
               FormSpacing.section,
             ),
             sliver: SliverToBoxAdapter(
-              child: _buildAnimatedTabPanel(
+              child: _buildMaintainedTabPanel(
                 form: form,
+                notifier: notifier,
                 itemSettings: itemSettings,
-                child: _buildActiveTabContent(
-                  form,
-                  notifier,
-                  itemSettings,
-                  selectedCategory,
-                ),
+                selectedCategory: selectedCategory,
+                mobile: false,
               ),
             ),
           ),
@@ -1958,6 +2013,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           activeIndex: form.activeTab,
           onTabSelected: (index) {
             if (index == form.activeTab) return;
+            FocusManager.instance.primaryFocus?.unfocus();
             setState(() {
               _tabSlideDirection = index > form.activeTab ? 1 : -1;
             });
@@ -1965,10 +2021,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             notifier.setActiveTab(index);
           },
         ),
-        _buildAnimatedTabPanel(
+        _buildMaintainedTabPanel(
           form: form,
+          notifier: notifier,
           itemSettings: itemSettings,
-          child: _buildMobileTabContent(form, notifier, itemSettings),
+          selectedCategory: null,
+          mobile: true,
         ),
       ],
     );
@@ -2102,9 +2160,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   Widget _buildMobileTabContent(
     AddItemFormState form,
     AddItemForm notifier,
-    ItemSettings itemSettings,
-  ) {
-    final tabId = _tabIdAt(itemSettings, form.itemType, form.activeTab);
+    ItemSettings itemSettings, {
+    required AddItemTabId tabId,
+  }) {
     final godowns = ref.watch(inventoryGodownsProvider).value ?? const [];
     return switch (tabId) {
       AddItemTabId.pricing => _buildMobilePricingSection(
@@ -2298,13 +2356,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     AddItemFormState form,
     AddItemForm notifier,
     ItemSettings itemSettings,
-    String? selectedCategory,
-  ) {
-    if (_isMobileFullPage) {
-      return _buildMobileTabContent(form, notifier, itemSettings);
-    }
-
-    final tabId = _tabIdAt(itemSettings, form.itemType, form.activeTab);
+    String? selectedCategory, {
+    required AddItemTabId tabId,
+  }) {
     return switch (tabId) {
       AddItemTabId.pricing => _buildPricingTab(
         form,
@@ -2668,14 +2722,14 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       },
       onRackPhotoUploaded: () {
         setState(() {
-          _rackEmployeeController.clear();
+          _resetRackEmployeeToDefault();
           _initialRackLocation = _locationController.text.trim();
         });
       },
       onRackLocationSynced: (rack) {
         setState(() => _initialRackLocation = rack);
       },
-      itemId: widget.editItem?.id,
+      itemId: _rackShelfItemId,
       godownId: form.godownId,
       rackCapacity: form.rackCapacity,
       onServerLocationIdResolved: (id) => setState(() => _rackLocationId = id),

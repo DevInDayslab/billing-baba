@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/business/models/create_business_input.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_form_fields.dart';
 import 'package:billing_baba/shared/media/image_display_context.dart';
 import 'package:billing_baba/shared/utils/validate_ifsc.dart';
@@ -19,6 +20,32 @@ const _paymentDialogFieldPadding = EdgeInsets.symmetric(
   horizontal: AppSpacing.sm + 4,
   vertical: AppSpacing.md,
 );
+
+/// Whether the business already has UPI and/or bank payment info (form or saved).
+bool hasBusinessPaymentDetails({
+  CreateBusinessBankDetails bank = const CreateBusinessBankDetails(),
+  String upiId = '',
+  String? profileUpiId,
+  String? upiQrUrl,
+  String? profileUpiQrUrl,
+  Uint8List? upiQrPreviewBytes,
+  Uint8List? pendingUpiQrBytes,
+  bool upiQrMarkedForRemoval = false,
+}) {
+  if (bank.hasAny) return true;
+
+  final effectiveUpiId = upiId.trim().isNotEmpty
+      ? upiId.trim()
+      : (profileUpiId?.trim() ?? '');
+  if (effectiveUpiId.isNotEmpty) return true;
+
+  if (upiQrPreviewBytes != null || pendingUpiQrBytes != null) return true;
+
+  if (upiQrMarkedForRemoval) return false;
+
+  final effectiveQrUrl = (upiQrUrl ?? profileUpiQrUrl)?.trim() ?? '';
+  return effectiveQrUrl.isNotEmpty;
+}
 
 class BusinessPaymentDetailsButton extends StatelessWidget {
   const BusinessPaymentDetailsButton({

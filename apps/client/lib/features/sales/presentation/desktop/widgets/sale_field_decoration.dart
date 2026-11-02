@@ -159,6 +159,7 @@ class SaleTextField extends StatefulWidget {
     this.style,
     this.borderless = false,
     this.controlHeight,
+    this.restoreSelectionOnFocusGain = true,
     super.key,
   });
 
@@ -185,6 +186,7 @@ class SaleTextField extends StatefulWidget {
   final TextStyle? style;
   final bool borderless;
   final double? controlHeight;
+  final bool restoreSelectionOnFocusGain;
 
   @override
   State<SaleTextField> createState() => _SaleTextFieldState();
@@ -205,6 +207,7 @@ class _SaleTextFieldState extends State<SaleTextField> {
     _selectionGuard = DesktopTextSelectionGuard(
       controller: widget.controller,
       focusNode: _effectiveFocusNode,
+      restoreOnFocusGain: widget.restoreSelectionOnFocusGain,
     )..attach();
   }
 

@@ -6,36 +6,6 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
-/// Inno uninstall registry key (must match [Setup] AppId in BillingBaba.iss).
-const windowsBillingBabaUninstallRegistryKey =
-    '{A3F8C2E1-9B4D-4F6A-8C1E-2D5E7F9A0B3C}_is1';
-
-/// Relaunch after silent update if the installer did not already start the app.
-String buildWindowsUpdateRelaunchScript() {
-  final uninstallKey = windowsBillingBabaUninstallRegistryKey;
-  return r"$ErrorActionPreference = 'Stop'" '\n'
-      r"Start-Sleep -Milliseconds 750" '\n'
-      r"if (Get-Process -Name billing_baba -ErrorAction SilentlyContinue) { exit 0 }" '\n'
-      r"$regPaths = @(" '\n'
-      '  "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\'
-      '$uninstallKey",\n'
-      '  "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\'
-      '$uninstallKey"\n'
-      r")" '\n'
-      r"$launchExe = $null" '\n'
-      r"foreach ($regPath in $regPaths) {" '\n'
-      r"  $props = Get-ItemProperty -Path $regPath -ErrorAction SilentlyContinue" '\n'
-      r"  if ($null -eq $props -or -not $props.InstallLocation) { continue }" '\n'
-      r"  $candidate = Join-Path $props.InstallLocation.TrimEnd('\') 'billing_baba.exe'" '\n'
-      r"  if (Test-Path -LiteralPath $candidate) {" '\n'
-      r"    $launchExe = $candidate" '\n'
-      r"    break" '\n'
-      r"  }" '\n'
-      r"}" '\n'
-      r"if ($null -eq $launchExe) { exit 0 }" '\n'
-      r"Start-Process -FilePath 'explorer.exe' -ArgumentList $launchExe";
-}
-
 /// PowerShell script: wait for the app to exit, then run the installer elevated.
 String buildWindowsUpdateApplyScript(String installerPath) {
   final escaped = installerPath.replaceAll("'", "''");
@@ -45,8 +15,7 @@ String buildWindowsUpdateApplyScript(String installerPath) {
       r"}" '\n'
       "Start-Process -FilePath '$escaped' "
       r"-ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' "
-      r"-Verb RunAs -Wait" '\n'
-      '${buildWindowsUpdateRelaunchScript()}';
+      r"-Verb RunAs -Wait";
 }
 
 typedef WindowsInstallerProcessRunner =
