@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/platform/desktop_menu_actions.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
@@ -8,6 +9,7 @@ import 'package:billing_baba/features/dashboard/application/shell_sidebar_provid
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/global_search_field.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/quick_create_menu.dart';
+import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/sync_toolbar_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -81,9 +83,16 @@ class _TopBarActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final showMacSyncToolbar = AppPlatform.current.isMacOS;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (showMacSyncToolbar) ...[
+          const SyncNowToolbarButton(),
+          const CloudSyncToolbarButton(),
+          const SizedBox(width: AppSpacing.sm),
+        ],
         if (showQuickButtons) ...[
           _QuickActionButton(
             label: 'Add Sale',

@@ -167,7 +167,13 @@ class MediaUploadClient {
 
   static String _storagePutFailureMessage(DioException error, String host) {
     final status = error.response?.statusCode;
+    final responseBody = _responseBodyText(error);
     if (status == 403) {
+      if (responseBody.contains('SignatureDoesNotMatch')) {
+        return 'Storage rejected the upload signature (403 on $host). '
+            'On Railway, re-link billing-baba-api S3_* variables to '
+            'billing-baba-storage-bucket credentials (ACCESS_KEY_ID / SECRET_ACCESS_KEY).';
+      }
       return 'Storage refused the upload (403 on $host). '
           'On the API, confirm S3_PUBLIC_ENDPOINT matches your bucket host, '
           'credentials can write to the bucket, and S3_PUBLIC_BASE_URL is set if required.';
@@ -183,6 +189,13 @@ class MediaUploadClient {
       return 'Storage upload failed (PUT to $host): $brief';
     }
     return 'Storage upload failed (PUT to $host). Please try again.';
+  }
+
+  static String _responseBodyText(DioException error) {
+    final data = error.response?.data;
+    if (data == null) return '';
+    if (data is String) return data;
+    return data.toString();
   }
 }
 
