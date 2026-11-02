@@ -195,6 +195,17 @@ class BusinessCardMenu extends StatelessWidget {
       ];
     }
 
+    if (entry.isMarkedInactive) {
+      return const [
+        PopupMenuItem(
+          value: CompanyCardMenuAction.markActive,
+          child: _MenuRow(
+            icon: Icons.play_circle_outline,
+            label: 'Mark as active',
+          ),
+        ),
+      ];
+    }
     return const [
       PopupMenuItem(
         value: CompanyCardMenuAction.markInactive,

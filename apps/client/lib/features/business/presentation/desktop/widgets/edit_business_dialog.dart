@@ -485,18 +485,21 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
   }
 
   bool get _hasPaymentDetails {
-    final bank = CreateBusinessBankDetails(
-      displayName: _bankDisplayNameController.text,
-      bankName: _bankNameController.text,
-      accountNumber: _accountNumberController.text,
-      ifsc: _ifscController.text,
+    return hasBusinessPaymentDetails(
+      bank: CreateBusinessBankDetails(
+        displayName: _bankDisplayNameController.text,
+        bankName: _bankNameController.text,
+        accountNumber: _accountNumberController.text,
+        ifsc: _ifscController.text,
+      ),
+      upiId: _upiIdController.text,
+      profileUpiId: widget.profile.upiId,
+      upiQrUrl: _upiQrUrl,
+      profileUpiQrUrl: widget.profile.upiQrUrl,
+      upiQrPreviewBytes: _upiQrPreviewBytes,
+      pendingUpiQrBytes: _pendingUpiQrBytes,
+      upiQrMarkedForRemoval: _upiQrMarkedForRemoval,
     );
-    return bank.hasAny ||
-        _upiIdController.text.trim().isNotEmpty ||
-        _upiQrPreviewBytes != null ||
-        (_upiQrUrl != null &&
-            _upiQrUrl!.trim().isNotEmpty &&
-            !_upiQrMarkedForRemoval);
   }
 
   BusinessProfileModel _currentProfileSnapshot() {
@@ -870,11 +873,12 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
         _upiQrMarkedForRemoval = true;
       },
     );
-    if (saved == true && mounted) {
+    if (!mounted) return;
+    if (saved == true) {
       await _persistBankDetails();
       await _syncPaymentMedia();
-      setState(() {});
     }
+    setState(() {});
   }
 
   Future<void> _submit() async {

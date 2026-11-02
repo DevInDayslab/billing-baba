@@ -2,13 +2,17 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/collaboration/application/members_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/application/inventory_service.dart';
+import 'package:billing_baba/features/inventory/application/rack_shelf_employee_provider.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
 import 'package:billing_baba/features/inventory/models/item_location_history_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/widgets/item_qty_unit_suffix.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/constants/item_quantity_limits.dart';
+import 'package:billing_baba/shared/utils/desktop_text_selection_guard.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart'
@@ -38,6 +42,10 @@ const int _rackPhotoMaxBytes = 2 * 1024 * 1024;
 const int _maxRackLocationHistory = 5;
 const double _rackListThumbSize = 100;
 const double _rackSuffixIconSize = 32;
+const _rackFormTextHeightBehavior = TextHeightBehavior(
+  applyHeightToFirstAscent: false,
+  applyHeightToLastDescent: false,
+);
 const double _rackPhotoDetailDialogWidth = 440.0;
 const double _rackPhotoDetailImageHeight = 320.0;
 
@@ -203,6 +211,7 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
   DateTime? _previewStampedAt;
   String? _historyRefreshForLocationId;
   final _focusNode = FocusNode();
+  DesktopTextSelectionGuard? _rackSelectionGuard;
 
   void _requestHistoryRefreshIfNeeded() {
     final locationId = widget.locationId;
@@ -234,11 +243,22 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
         widget.pendingPhotoBytes != null ||
         widget.history.isNotEmpty;
     _focusNode.addListener(_onFocusChange);
+    _rackSelectionGuard = DesktopTextSelectionGuard(
+      controller: widget.locationController,
+      focusNode: _focusNode,
+    )..attach();
     if (widget.history.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _requestHistoryRefreshIfNeeded();
       });
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final defaultLabel = ref.read(rackShelfDefaultEmployeeLabelProvider);
+      if (defaultLabel == null || defaultLabel.isEmpty) return;
+      if (widget.employeeController.text.trim().isNotEmpty) return;
+      _setEmployeeLabel(defaultLabel);
+    });
   }
 
   @override
@@ -268,6 +288,7 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
   @override
   void dispose() {
     _stampRefreshDebounce?.cancel();
+    _rackSelectionGuard?.dispose();
     _focusNode
       ..removeListener(_onFocusChange)
       ..dispose();
@@ -833,6 +854,42 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     ({Uint8List bytes, String mimeType}) picked,
   ) async {
     try {
+      final itemId = widget.itemId?.trim();
+      final godownRaw = widget.godownId?.trim();
+      final godownId =
+          godownRaw == null || godownRaw.isEmpty ? null : godownRaw;
+      final rack = widget.locationController.text.trim();
+      final service = await ref.read(inventoryServiceProvider.future);
+
+      if (itemId == null || itemId.isEmpty) {
+        if (mounted) {
+          showOverlaySnackBar(
+            context,
+            message: 'Save the item before uploading a rack photo.',
+          );
+        }
+        return;
+      }
+
+      final ensured = await service.ensureServerItemLocationForGodown(
+        itemId: itemId,
+        godownId: godownId,
+        rack: rack,
+        rackCapacity: widget.rackCapacity,
+      );
+      if (ensured == null) {
+        if (mounted) {
+          showOverlaySnackBar(
+            context,
+            message:
+                'Rack location is not on the server yet. Save the item, sync, '
+                'then add the photo again.',
+          );
+        }
+        return;
+      }
+      widget.onServerLocationIdResolved?.call(ensured.id);
+
       final stamped = await _stampBytes(picked.bytes);
       final prepared = await prepareMediaUploadBytes(
         bytes: stamped.bytes,
@@ -854,50 +911,10 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
       widget.onPendingPhotoChanged?.call(prepared.bytes);
       setState(() {});
 
-      final itemId = widget.itemId?.trim();
-      final godownRaw = widget.godownId?.trim();
-      final godownId =
-          godownRaw == null || godownRaw.isEmpty ? null : godownRaw;
-      String? locationId = widget.locationId;
-      final rack = widget.locationController.text.trim();
-      final service = await ref.read(inventoryServiceProvider.future);
-      if (itemId != null && itemId.isNotEmpty) {
-        final ensured = await service.ensureServerItemLocationForGodown(
-          itemId: itemId,
-          godownId: godownId,
-          rack: rack,
-          rackCapacity: widget.rackCapacity,
-        );
-        if (ensured == null) {
-          if (mounted) {
-            showOverlaySnackBar(
-              context,
-              message:
-                  'Rack location is not on the server yet. Save the item, sync, '
-                  'then add the photo again.',
-            );
-          }
-          return;
-        }
-        locationId = ensured.id;
-        widget.onServerLocationIdResolved?.call(ensured.id);
-      }
-      if (locationId == null) {
-        if (mounted) {
-          showOverlaySnackBar(
-            context,
-            message:
-                'Rack location is not on the server yet. Save the item, sync, '
-                'then add the photo again.',
-          );
-        }
-        return;
-      }
-
       final previousUrl = _photoUrl;
       final employee = widget.employeeController.text.trim();
       final upload = await service.uploadRackPhoto(
-        locationId: locationId,
+        locationId: ensured.id,
         bytes: prepared.bytes,
         mimeType: prepared.mimeType,
         employeeLabel: employee.isEmpty ? null : employee,
@@ -1011,13 +1028,22 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     required String tooltip,
     required IconData icon,
     VoidCallback? onPressed,
+    Color? iconColor,
   }) {
+    final color = onPressed == null
+        ? AppColors.textSecondary.withValues(alpha: 0.45)
+        : (iconColor ?? AppColors.textSecondary);
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Icon(icon, size: 18),
-      padding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        foregroundColor: color,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icon, size: 18, color: color),
       constraints: const BoxConstraints(
         minWidth: _rackSuffixIconSize,
         minHeight: _rackSuffixIconSize,
@@ -1035,6 +1061,7 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
         _compactSuffixIcon(
           tooltip: _isUploading ? 'Uploading…' : 'Upload rack photo',
           icon: LucideIcons.camera,
+          iconColor: saleFieldFocusColor,
           onPressed: _isUploading ? null : () => unawaited(_onCameraPressed()),
         ),
         if (_canViewRackPhotoDetails())
@@ -1054,30 +1081,106 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
         widget.employeeController.text.trim().isNotEmpty;
   }
 
+  void _setEmployeeLabel(String label) {
+    if (widget.employeeController.text == label) return;
+    widget.employeeController.text = label;
+    if (label.trim().isNotEmpty) {
+      _logEmployee = true;
+      _sectionExpanded = true;
+    }
+    widget.onEmployeeChanged?.call();
+    _scheduleStampPreviewRefresh();
+    setState(() {});
+  }
+
+  Widget _buildEmployeeTextField({required bool readOnly}) {
+    return AppFormField(
+      label: 'Employee name or ID *',
+      floatingLabel: true,
+      child: TextField(
+        controller: widget.employeeController,
+        readOnly: readOnly,
+        enableInteractiveSelection: true,
+        style: saleFieldTextStyle,
+        decoration: buildFormControlDecoration(
+          labelText: 'Employee name or ID *',
+          hasError: widget.employeeError != null,
+        ),
+        onTap: _activateSection,
+        onChanged: readOnly
+            ? null
+            : (_) {
+                widget.onEmployeeChanged?.call();
+                _scheduleStampPreviewRefresh();
+                setState(() {});
+              },
+      ),
+    );
+  }
+
+  Widget _buildEmployeeStaffDropdown(List<String> options) {
+    final current = widget.employeeController.text.trim();
+    final dropdownValue = options.contains(current)
+        ? current
+        : (options.isNotEmpty ? options.first : '');
+
+    return AppFormField(
+      label: 'Employee name or ID *',
+      floatingLabel: true,
+      child: SaleGenericSelectDropdown(
+        value: dropdownValue,
+        hintText: 'Select employee',
+        options: options,
+        hasError: widget.employeeError != null,
+        useRootOverlay: false,
+        onSelected: (selected) {
+          _activateSection();
+          _setEmployeeLabel(selected);
+        },
+      ),
+    );
+  }
+
   Widget _buildEmployeeField() {
+    final canPickStaff = ref.watch(rackShelfCanPickStaffProvider);
+
+    Widget field;
+    if (canPickStaff) {
+      final optionsAsync = ref.watch(rackShelfStaffEmployeeLabelsProvider);
+      field = optionsAsync.when(
+        loading: () => _buildEmployeeTextField(readOnly: true),
+        error: (error, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildEmployeeTextField(readOnly: false),
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => ref.invalidate(membersProvider),
+                child: const Text('Retry loading staff'),
+              ),
+            ),
+          ],
+        ),
+        data: (options) {
+          if (options.length > 1) {
+            return _buildEmployeeStaffDropdown(options);
+          }
+          return _buildEmployeeTextField(readOnly: false);
+        },
+      );
+    } else {
+      field = _buildEmployeeTextField(readOnly: true);
+    }
+
     return _stockTabInput(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppFormField(
-            label: 'Employee name or ID *',
-            floatingLabel: true,
-            child: TextField(
-              controller: widget.employeeController,
-              style: saleFieldTextStyle,
-              decoration: buildFormControlDecoration(
-                labelText: 'Employee name or ID *',
-                hasError: widget.employeeError != null,
-              ),
-              onTap: _activateSection,
-              onChanged: (_) {
-                widget.onEmployeeChanged?.call();
-                _scheduleStampPreviewRefresh();
-                setState(() {});
-              },
-            ),
-          ),
+          field,
           if (widget.employeeError != null) ...[
             const SizedBox(height: 4),
             Text(
@@ -1133,6 +1236,12 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(rackShelfDefaultEmployeeLabelProvider, (previous, next) {
+      if (next == null || next.isEmpty) return;
+      if (widget.employeeController.text.trim().isNotEmpty) return;
+      _setEmployeeLabel(next);
+    });
+
     final showEmployee =
         widget.locationId != null ||
         _sectionExpanded ||
@@ -1151,26 +1260,37 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
           AppFormField(
             label: 'Rack *',
             floatingLabel: true,
-            child: TextField(
-              controller: widget.locationController,
-              focusNode: _focusNode,
-              style: saleFieldTextStyle,
-              decoration: buildFormControlDecoration(
-                labelText: 'Rack *',
-                suffix: _rackSuffixActions(),
+            child: DefaultTextHeightBehavior(
+              textHeightBehavior: _rackFormTextHeightBehavior,
+              child: TextField(
+                controller: widget.locationController,
+                focusNode: _focusNode,
+                style: saleFieldTextStyle,
+                textAlignVertical: TextAlignVertical.center,
+                cursorHeight: saleFieldTextStyle.fontSize,
+                strutStyle: StrutStyle(
+                  fontSize: saleFieldTextStyle.fontSize ?? 14,
+                  height: 1,
+                  forceStrutHeight: true,
+                  leading: 0,
+                ),
+                decoration: buildFormControlDecoration(
+                  labelText: 'Rack *',
+                  suffix: _rackSuffixActions(),
+                ),
+                onTap: _activateSection,
+                onChanged: (value) {
+                  if (value.trim() != widget.initialRackLocation) {
+                    setState(() {
+                      _logEmployee = true;
+                      _sectionExpanded = true;
+                    });
+                  }
+                  widget.onLocationChanged(value);
+                  _scheduleStampPreviewRefresh();
+                  setState(() {});
+                },
               ),
-              onTap: _activateSection,
-              onChanged: (value) {
-                if (value.trim() != widget.initialRackLocation) {
-                  setState(() {
-                    _logEmployee = true;
-                    _sectionExpanded = true;
-                  });
-                }
-                widget.onLocationChanged(value);
-                _scheduleStampPreviewRefresh();
-                setState(() {});
-              },
             ),
           ),
         ),

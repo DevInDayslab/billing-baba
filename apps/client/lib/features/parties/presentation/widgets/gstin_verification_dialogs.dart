@@ -155,6 +155,14 @@ Future<bool?> showGstinVerificationConfirmationDialog(
                     ),
                   ],
                 ),
+                const SizedBox(height: AppSpacing.md),
+                const Text(
+                  'These details were found. Do you want to use them or not?',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.xxl),
                 _GstinDetailRow(label: 'GSTIN', value: data.gstin),
                 _GstinDetailRow(label: 'Legal Name', value: data.legalName),
@@ -188,14 +196,14 @@ Future<bool?> showGstinVerificationConfirmationDialog(
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => Navigator.of(dialogContext).pop(false),
-                        child: const Text('Cancel'),
+                        child: const Text('Not Now'),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: FilledButton(
                         onPressed: () => Navigator.of(dialogContext).pop(true),
-                        child: const Text('Use Details'),
+                        child: const Text('Use Now'),
                       ),
                     ),
                   ],

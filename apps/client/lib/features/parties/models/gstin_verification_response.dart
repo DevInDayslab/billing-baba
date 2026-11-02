@@ -53,7 +53,8 @@ class GstinDetails {
       tradeName: json['trade_name'] as String? ?? '',
       status: json['status'] as String? ?? '',
       constitution: json['constitution'] as String? ?? '',
-      taxpayerType: json['taxpayer_type'] as String? ?? '',
+      taxpayerType:
+          (json['taxpayer_type'] ?? json['taxpayerType']) as String? ?? '',
       registrationDate: json['registration_date'] as String? ?? '',
       state: json['state'] as String? ?? '',
       pan: json['pan'] as String? ?? '',

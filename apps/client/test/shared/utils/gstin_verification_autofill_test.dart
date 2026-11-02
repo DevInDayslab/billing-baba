@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/parties/models/gstin_verification_response.dart';
 import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +51,31 @@ void main() {
       expect(
         GstinVerificationAutofill.mapTaxpayerTypeToGstType(' composition '),
         'Registered Business - Composition',
+      );
+      expect(
+        GstinVerificationAutofill.mapTaxpayerTypeToGstType('Regular Taxpayer'),
+        'Registered Business - Regular',
+      );
+    });
+
+    test('gstTypeForVerifiedDetails defaults to Regular when taxpayer type missing',
+        () {
+      const details = GstinDetails(
+        gstin: '27AABCU9603R1ZN',
+        legalName: 'Test Co',
+        tradeName: '',
+        status: 'Active',
+        constitution: '',
+        taxpayerType: '',
+        registrationDate: '',
+        state: 'Maharashtra',
+        pan: '',
+        address: '',
+        natureOfBusiness: [],
+      );
+      expect(
+        GstinVerificationAutofill.gstTypeForVerifiedDetails(details),
+        'Registered Business - Regular',
       );
     });
   });

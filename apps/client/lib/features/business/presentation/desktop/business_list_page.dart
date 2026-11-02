@@ -98,19 +98,14 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
 
   List<CompanyListEntry> _applyScopeFilter(List<CompanyListEntry> entries) {
     return switch (_scopeFilter) {
+      _CompanyScopeFilter.all => entries,
       _CompanyScopeFilter.inactiveCompanies =>
         entries.where((entry) => entry.isInactiveListingEntry).toList(),
-      _CompanyScopeFilter.all =>
-        entries.where((entry) => !entry.isInactiveListingEntry).toList(),
       _CompanyScopeFilter.myCompanies => entries
-          .where(
-            (entry) =>
-                entry.relationship.isOwner && !entry.isInactiveListingEntry,
-          )
+          .where((entry) => entry.relationship.isOwner)
           .toList(),
-      _CompanyScopeFilter.sharedCompanies => entries
-          .where((entry) => entry.isSharedTab && !entry.isInactiveListingEntry)
-          .toList(),
+      _CompanyScopeFilter.sharedCompanies =>
+        entries.where((entry) => entry.isSharedTab).toList(),
     };
   }
 
@@ -144,7 +139,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
     if (_scopeFilter == _CompanyScopeFilter.sharedCompanies) {
       return shared;
     }
-    return [...owned, ...shared];
+    return CompanyListEntry.withPendingDeletionLast([...owned, ...shared]);
   }
 
   List<CompanyListEntry> _enrichWithLocalStats(
@@ -483,7 +478,6 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
                       ),
                       child: _CompanyListBody(
                         entries: visibleEntries,
-                        scopeFilter: _scopeFilter,
                         onAction: _handleCardAction,
                         onOpen: _openCompanyEntry,
                         onSyncToggle: _toggleCompanySync,
@@ -850,22 +844,21 @@ class _ScopeChip extends StatelessWidget {
 class _CompanyListBody extends ConsumerWidget {
   const _CompanyListBody({
     required this.entries,
-    required this.scopeFilter,
     required this.onAction,
     required this.onOpen,
     required this.onSyncToggle,
   });
 
   final List<CompanyListEntry> entries;
-  final _CompanyScopeFilter scopeFilter;
   final void Function(CompanyListEntry, CompanyCardMenuAction) onAction;
   final Future<void> Function(CompanyListEntry) onOpen;
   final Future<void> Function(CompanyListEntry) onSyncToggle;
 
-  CompanyCardMenuListing get _menuListing =>
-      scopeFilter == _CompanyScopeFilter.inactiveCompanies
-      ? CompanyCardMenuListing.inactiveTab
-      : CompanyCardMenuListing.activeTabs;
+  static CompanyCardMenuListing _menuListingFor(CompanyListEntry entry) {
+    return entry.isInactiveListingEntry
+        ? CompanyCardMenuListing.inactiveTab
+        : CompanyCardMenuListing.activeTabs;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -921,7 +914,7 @@ class _CompanyListBody extends ConsumerWidget {
               isPendingDeletion: entry.isPendingDeletion,
               child: BusinessCard(
                 entry: entry,
-                menuListing: _menuListing,
+                menuListing: _menuListingFor(entry),
                 backupUi: backupByCompany[entry.id],
                 onOpen: () => onOpen(entry),
                 onAccept: entry.relationship.isPending &&

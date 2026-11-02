@@ -177,9 +177,27 @@ abstract final class InventoryErrorMapper {
       throw InventoryException(message);
     }
 
+    final transport = error.message?.trim();
+    if (transport != null &&
+        transport.isNotEmpty &&
+        !_looksTechnicalTransportMessage(transport)) {
+      throw InventoryException(transport);
+    }
+
     throw const InventoryException(
       'Unable to complete the request. Please try again.',
     );
+  }
+
+  static bool _looksTechnicalTransportMessage(String value) {
+    final lower = value.toLowerCase();
+    return lower.contains('dioexception') ||
+        lower.contains('socketexception') ||
+        lower.contains('connection refused') ||
+        lower.contains('failed host lookup') ||
+        lower.contains('os error') ||
+        lower.contains('validatestatus') ||
+        lower.contains('status code of 403 has the following meaning');
   }
 
   static bool isOfflineError(DioException error) => _isOffline(error);

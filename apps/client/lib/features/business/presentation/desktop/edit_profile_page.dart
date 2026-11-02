@@ -2,19 +2,24 @@ import 'dart:async';
 
 import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/bank_accounts/application/bank_account_providers.dart';
+import 'package:billing_baba/features/bank_accounts/models/bank_account_models.dart';
 import 'package:billing_baba/features/business/application/business_profile_controller.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/data/business_branding_repository.dart';
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
+import 'package:billing_baba/features/business/models/create_business_input.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_form_fields.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/business_payment_details_dialog.dart';
 import 'package:billing_baba/features/business/utils/business_category_value.dart';
 import 'package:billing_baba/features/business/utils/business_type_value.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
+import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/shared/widgets/optimistic_media_uploader.dart';
@@ -92,6 +97,10 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
   final _addressController = TextEditingController();
   final _pincodeController = TextEditingController();
   final _upiIdController = TextEditingController();
+  final _bankDisplayNameController = TextEditingController();
+  final _bankNameController = TextEditingController();
+  final _accountNumberController = TextEditingController();
+  final _ifscController = TextEditingController();
   final _accountBooksBeginningDatePickerKey =
       GlobalKey<SaleSingleDatePickerAnchorState>();
 
@@ -105,8 +114,14 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
 
   String? _logoUrl;
   String? _signatureUrl;
+  String? _upiQrUrl;
   Uint8List? _logoOptimisticBytes;
   Uint8List? _signatureOptimisticBytes;
+  Uint8List? _upiQrPreviewBytes;
+  Uint8List? _pendingUpiQrBytes;
+  String? _pendingUpiQrMimeType;
+  var _upiQrMarkedForRemoval = false;
+  String? _bankAccountId;
 
   bool _uploadingLogo = false;
   bool _uploadingSignature = false;
@@ -115,10 +130,25 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
 
   BusinessBrandingRepository? _brandingRepository;
 
+  List<TextEditingController> get _paymentDetailControllers => [
+    _upiIdController,
+    _bankDisplayNameController,
+    _bankNameController,
+    _accountNumberController,
+    _ifscController,
+  ];
+
+  void _onPaymentFieldsChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _businessNameController.addListener(() => setState(() {}));
+    for (final controller in _paymentDetailControllers) {
+      controller.addListener(_onPaymentFieldsChanged);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final profile = ref.read(businessProfileProvider).asData?.value;
       if (profile != null && mounted) {
@@ -132,10 +162,45 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     final api = await ref.read(apiClientProvider.future);
     if (!mounted) return;
     setState(() => _brandingRepository = BusinessBrandingRepository(api.dio));
+    await _loadBankAccount();
+  }
+
+  Future<void> _loadBankAccount() async {
+    try {
+      await ref.read(bankAccountsHydrationProvider.future);
+      final accounts = await ref.read(bankAccountsStreamProvider.future);
+      final bankAccounts = accounts
+          .where((account) => !account.isCash && account.isActive)
+          .toList();
+      if (bankAccounts.isEmpty) return;
+
+      BankAccountDto? selected;
+      for (final account in bankAccounts) {
+        if (account.isDefault) {
+          selected = account;
+          break;
+        }
+      }
+      selected ??= bankAccounts.first;
+
+      if (!mounted) return;
+      setState(() {
+        _bankAccountId = selected!.id;
+        _bankDisplayNameController.text = selected.displayName;
+        _bankNameController.text = selected.bankName ?? '';
+        _accountNumberController.text = selected.accountNumber ?? '';
+        _ifscController.text = selected.ifsc ?? '';
+      });
+    } on Object {
+      // Bank details are optional; keep empty fields on load failure.
+    }
   }
 
   @override
   void dispose() {
+    for (final controller in _paymentDetailControllers) {
+      controller.removeListener(_onPaymentFieldsChanged);
+    }
     _businessNameController.dispose();
     _phoneController.dispose();
     _gstinController.dispose();
@@ -143,6 +208,10 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     _addressController.dispose();
     _pincodeController.dispose();
     _upiIdController.dispose();
+    _bankDisplayNameController.dispose();
+    _bankNameController.dispose();
+    _accountNumberController.dispose();
+    _ifscController.dispose();
     super.dispose();
   }
 
@@ -171,8 +240,13 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     _hydratedProfileId = profile.id;
     _logoUrl = profile.logoUrl;
     _signatureUrl = profile.signatureUrl;
+    _upiQrUrl = profile.upiQrUrl;
     _logoOptimisticBytes = null;
     _signatureOptimisticBytes = null;
+    _upiQrPreviewBytes = null;
+    _pendingUpiQrBytes = null;
+    _pendingUpiQrMimeType = null;
+    _upiQrMarkedForRemoval = false;
   }
 
   Future<void> _refreshProfile({bool syncFormFields = false}) async {
@@ -329,6 +403,143 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
               ? current.copyWith(clearSignatureUrl: true)
               : current.copyWith(signatureUrl: url),
         );
+  }
+
+  void _patchUpiQrOnProfile({String? upiQrUrl, bool clearUpiQr = false}) {
+    final current = ref.read(businessProfileProvider).asData?.value;
+    if (current == null) return;
+    final updated = clearUpiQr
+        ? current.copyWith(clearUpiQrUrl: true)
+        : current.copyWith(upiQrUrl: upiQrUrl);
+    ref.read(businessProfileProvider.notifier).replaceWith(updated);
+    unawaited(propagateBusinessProfileListUpdate(ref, updated));
+  }
+
+  bool _hasPaymentDetails([BusinessProfileModel? profile]) {
+    return hasBusinessPaymentDetails(
+      bank: CreateBusinessBankDetails(
+        displayName: _bankDisplayNameController.text,
+        bankName: _bankNameController.text,
+        accountNumber: _accountNumberController.text,
+        ifsc: _ifscController.text,
+      ),
+      upiId: _upiIdController.text,
+      profileUpiId: profile?.upiId,
+      upiQrUrl: _upiQrUrl,
+      profileUpiQrUrl: profile?.upiQrUrl,
+      upiQrPreviewBytes: _upiQrPreviewBytes,
+      pendingUpiQrBytes: _pendingUpiQrBytes,
+      upiQrMarkedForRemoval: _upiQrMarkedForRemoval,
+    );
+  }
+
+  Future<void> _persistBankDetails() async {
+    final bank = CreateBusinessBankDetails(
+      displayName: _bankDisplayNameController.text,
+      bankName: _bankNameController.text,
+      accountNumber: _accountNumberController.text,
+      ifsc: _ifscController.text,
+    );
+    final body = bank.toCreateBankBody(
+      fallbackDisplayName: _businessNameController.text,
+    );
+    if (body == null) return;
+
+    try {
+      final remote = await ref.read(bankAccountRemoteProvider.future);
+      if (_bankAccountId != null) {
+        await remote.updateBank(_bankAccountId!, body);
+      } else {
+        final created = await remote.createBank(body);
+        _bankAccountId = created.id;
+      }
+    } on Exception catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save bank details: $e')),
+      );
+    }
+  }
+
+  Future<void> _syncPaymentMedia() async {
+    final repo = _brandingRepository;
+    if (repo == null) return;
+
+    if (_upiQrMarkedForRemoval) {
+      try {
+        await repo.deleteUpiQr();
+        setState(() {
+          _upiQrUrl = null;
+          _upiQrPreviewBytes = null;
+          _upiQrMarkedForRemoval = false;
+        });
+        _patchUpiQrOnProfile(clearUpiQr: true);
+      } on Exception catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not remove UPI QR: $e')),
+        );
+      }
+      return;
+    }
+
+    if (_pendingUpiQrBytes == null || _pendingUpiQrMimeType == null) return;
+
+    try {
+      final result = await repo.uploadUpiQr(
+        bytes: _pendingUpiQrBytes!,
+        mimeType: _pendingUpiQrMimeType!,
+      );
+      final newUrl = result['url'] as String?;
+      if (!mounted) return;
+      setState(() {
+        _upiQrUrl = newUrl;
+        _upiQrPreviewBytes = null;
+        _pendingUpiQrBytes = null;
+        _pendingUpiQrMimeType = null;
+      });
+      _patchUpiQrOnProfile(upiQrUrl: newUrl);
+    } on Exception catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not upload UPI QR: $e')),
+      );
+    }
+  }
+
+  Future<void> _openPaymentDetailsDialog() async {
+    final formState = ref.read(editBusinessProfileFormProvider);
+    final saved = await showBusinessPaymentDetailsDialog(
+      context,
+      displayNameController: _bankDisplayNameController,
+      bankNameController: _bankNameController,
+      accountNumberController: _accountNumberController,
+      ifscController: _ifscController,
+      upiIdController: _upiIdController,
+      upiIdServerError: formState.errorFor('upi_id'),
+      initialUpiQrPreviewBytes: _upiQrPreviewBytes,
+      initialUpiQrImageUrl: _upiQrMarkedForRemoval ? null : _upiQrUrl,
+      onPickUpiQr: () async {
+        final picked = await pickAndPrepareMediaImage(context: context);
+        if (picked == null) return null;
+        _pendingUpiQrBytes = picked.bytes;
+        _pendingUpiQrMimeType = picked.mimeType;
+        _upiQrMarkedForRemoval = false;
+        return picked.previewBytes;
+      },
+      onClearUpiQr: () {
+        _pendingUpiQrBytes = null;
+        _pendingUpiQrMimeType = null;
+        _upiQrPreviewBytes = null;
+        _upiQrMarkedForRemoval = true;
+      },
+    );
+    if (!mounted) return;
+    if (saved == true) {
+      await _persistBankDetails();
+      await _syncPaymentMedia();
+    }
+    setState(() {});
   }
 
   Future<void> _uploadLogo() {
@@ -638,7 +849,10 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     );
   }
 
-  Widget _buildMoreDetailsColumn(EditBusinessProfileFormState formState) {
+  Widget _buildMoreDetailsColumn(
+    EditBusinessProfileFormState formState,
+    BusinessProfileModel profile,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -699,17 +913,9 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        _LabeledField(
-          label: 'UPI ID',
-          errorText: formState.errorFor('upi_id'),
-          child: _OutlinedField(
-            controller: _upiIdController,
-            hintText: 'merchant@upi',
-            inputFormatters: [
-              LengthLimitingTextInputFormatter(100),
-              FilteringTextInputFormatter.allow(RegExp(r'[\w.\-@]')),
-            ],
-          ),
+        BusinessPaymentDetailsButton(
+          hasPaymentDetails: _hasPaymentDetails(profile),
+          onPressed: () => unawaited(_openPaymentDetailsDialog()),
         ),
       ],
     );
@@ -842,7 +1048,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
                           final details = _buildBusinessDetailsColumn(
                             formState,
                           );
-                          final more = _buildMoreDetailsColumn(formState);
+                          final more = _buildMoreDetailsColumn(formState, profile);
 
                           if (stacked) {
                             return Column(

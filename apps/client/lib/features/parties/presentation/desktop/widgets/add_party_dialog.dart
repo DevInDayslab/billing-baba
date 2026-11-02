@@ -43,6 +43,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_in
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/constants/item_price_limits.dart';
 import 'package:billing_baba/shared/utils/clear_zero_decimal_on_focus.dart';
+import 'package:billing_baba/shared/utils/gstin_auto_verification.dart';
 import 'package:billing_baba/shared/utils/gstin_validator.dart';
 import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
@@ -1503,6 +1504,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       final response = await service.verify(gstin);
       await hideGstinVerificationLoadingDialog();
       if (!mounted) return;
+      if (!gstinFieldMatchesVerified(gstin, _gstinController.text)) return;
 
       setState(() {
         _verifiedGstin = gstin;
@@ -1564,6 +1566,14 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         }
       });
     }
+
+    scheduleGstinAutoVerificationIfNeeded(
+      state: this,
+      rawGstin: value,
+      verifiedGstin: _verifiedGstin,
+      isVerifying: _isVerifyingGstin,
+      verify: _verifyGstin,
+    );
   }
 
   Widget _buildGstinSuffixIcon() {
@@ -1629,11 +1639,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         _savedBillingState = data.state;
       }
 
-      if (data.taxpayerType.trim().isNotEmpty) {
-        _gstType = GstinVerificationAutofill.mapTaxpayerTypeToGstType(
-          data.taxpayerType,
-        );
-      }
+      _gstType = GstinVerificationAutofill.gstTypeForVerifiedDetails(data);
     });
   }
 
