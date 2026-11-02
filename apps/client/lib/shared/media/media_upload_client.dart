@@ -90,34 +90,55 @@ class MediaUploadClient {
     }
 
     try {
-      await _rawDio.put<void>(
-        uploadUrl,
-        data: bytes,
-        options: Options(
-          headers: headers,
-          followRedirects: false,
-          sendTimeout: const Duration(seconds: 60),
-          receiveTimeout: const Duration(seconds: 60),
-        ),
+      await _putToStorage(
+        uploadUrl: uploadUrl,
+        bytes: bytes,
+        headers: headers,
+        uploadHost: uploadHost,
       );
-      if (kDebugMode) {
-        debugPrint('[MediaUpload] PUT ok host=$uploadHost');
-      }
     } on DioException catch (error) {
-      if (kDebugMode) {
-        debugPrint(
-          '[MediaUpload] PUT failed host=$uploadHost '
-          'type=${error.type} status=${error.response?.statusCode} '
-          'msg=${error.message}',
+      final status = error.response?.statusCode;
+      final retriable =
+          status == 403 ||
+          status == 408 ||
+          status == 429 ||
+          (status != null && status >= 500);
+      if (retriable) {
+        if (kDebugMode) {
+          debugPrint('[MediaUpload] PUT retry after status=$status');
+        }
+        try {
+          await _putToStorage(
+            uploadUrl: uploadUrl,
+            bytes: bytes,
+            headers: headers,
+            uploadHost: uploadHost,
+          );
+        } on DioException catch (retryError) {
+          throw DioException(
+            requestOptions: retryError.requestOptions,
+            response: retryError.response,
+            type: retryError.type,
+            error: retryError.error,
+            message: _storagePutFailureMessage(retryError, uploadHost),
+          );
+        }
+      } else {
+        if (kDebugMode) {
+          debugPrint(
+            '[MediaUpload] PUT failed host=$uploadHost '
+            'type=${error.type} status=$status '
+            'msg=${error.message}',
+          );
+        }
+        throw DioException(
+          requestOptions: error.requestOptions,
+          response: error.response,
+          type: error.type,
+          error: error.error,
+          message: _storagePutFailureMessage(error, uploadHost),
         );
       }
-      throw DioException(
-        requestOptions: error.requestOptions,
-        response: error.response,
-        type: error.type,
-        error: error.error,
-        message: _storagePutFailureMessage(error, uploadHost),
-      );
     }
 
     try {
@@ -154,6 +175,38 @@ class MediaUploadClient {
         error: error.error,
         message: 'Upload complete failed: ${error.message ?? error.type.name}',
       );
+    }
+  }
+
+  Future<void> _putToStorage({
+    required String uploadUrl,
+    required Uint8List bytes,
+    required Map<String, String> headers,
+    required String uploadHost,
+  }) async {
+    try {
+      await _rawDio.put<void>(
+        uploadUrl,
+        data: bytes,
+        options: Options(
+          headers: headers,
+          followRedirects: false,
+          sendTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
+      if (kDebugMode) {
+        debugPrint('[MediaUpload] PUT ok host=$uploadHost');
+      }
+    } on DioException catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[MediaUpload] PUT failed host=$uploadHost '
+          'type=${error.type} status=${error.response?.statusCode} '
+          'msg=${error.message}',
+        );
+      }
+      rethrow;
     }
   }
 

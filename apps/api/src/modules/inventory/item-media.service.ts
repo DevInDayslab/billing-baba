@@ -154,9 +154,25 @@ export class ItemMediaService extends InventoryServiceBase {
     );
 
     const existingCount = await this.items.countImages(businessId, itemId);
-    const isPrimary = options.isPrimary ?? existingCount === 0;
-    const sortOrder =
+    let isPrimary = options.isPrimary ?? existingCount === 0;
+    let sortOrder =
       options.sortOrder ?? (existingCount > 0 ? existingCount : 0);
+
+    if (options.replacesImageId) {
+      const replaced = await this.items.findImageById(
+        businessId,
+        itemId,
+        options.replacesImageId,
+      );
+      if (replaced) {
+        if (options.isPrimary === undefined && replaced.isPrimary) {
+          isPrimary = true;
+        }
+        if (options.sortOrder === undefined) {
+          sortOrder = replaced.sortOrder;
+        }
+      }
+    }
 
     const image = await this.items.addImage(businessId, itemId, {
       imageUrl: url,

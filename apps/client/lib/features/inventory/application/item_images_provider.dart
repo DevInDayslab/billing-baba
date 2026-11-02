@@ -147,6 +147,13 @@ ItemImageModel _preserveStableGalleryUrls(
 bool _sameGalleryAsset(ItemImageModel a, ItemImageModel b) {
   final aAsset = a.mediaAssetId?.trim();
   final bAsset = b.mediaAssetId?.trim();
+  if (aAsset != null &&
+      bAsset != null &&
+      aAsset.isNotEmpty &&
+      bAsset.isNotEmpty &&
+      aAsset != bAsset) {
+    return false;
+  }
   if (aAsset != null && aAsset.isNotEmpty && aAsset == bAsset) {
     return true;
   }

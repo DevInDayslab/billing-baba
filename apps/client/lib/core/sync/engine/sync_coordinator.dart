@@ -1,9 +1,8 @@
 import 'dart:convert';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
-import 'package:billing_baba/core/network/api_error_parser.dart';
-import 'package:flutter/foundation.dart';
 import 'package:billing_baba/core/logging/logging_service.dart';
+import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
 import 'package:billing_baba/core/sync/engine/device_identity.dart';
 import 'package:billing_baba/core/sync/engine/sync_metadata_store.dart';
@@ -13,6 +12,7 @@ import 'package:billing_baba/core/sync/models/sync_result.dart';
 import 'package:billing_baba/core/sync/models/sync_state.dart';
 import 'package:billing_baba/core/sync/network/sync_api.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
+import 'package:billing_baba/features/bank_accounts/data/bank_account_sync.dart';
 import 'package:billing_baba/features/crm/data/crm_sync.dart';
 import 'package:billing_baba/features/inventory/data/brand_sync.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
@@ -20,24 +20,24 @@ import 'package:billing_baba/features/inventory/data/godown_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_alternative_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_bom_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_supplier_sync.dart';
-import 'package:billing_baba/features/inventory/data/item_tier_price_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
+import 'package:billing_baba/features/inventory/data/item_tier_price_sync.dart';
 import 'package:billing_baba/features/inventory/data/stock_level_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_conversion_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
-import 'package:billing_baba/features/parties/data/party_sync.dart';
 import 'package:billing_baba/features/loans/data/loan_sync.dart';
 import 'package:billing_baba/features/other_income/data/other_income_sync.dart';
+import 'package:billing_baba/features/parties/data/party_sync.dart';
 import 'package:billing_baba/features/purchases/data/expense_sync.dart';
 import 'package:billing_baba/features/purchases/data/purchase_document_sync.dart';
 import 'package:billing_baba/features/sales/data/sales_document_sync.dart';
 import 'package:billing_baba/features/settings/data/business_settings_sync.dart';
-import 'package:billing_baba/features/bank_accounts/data/bank_account_sync.dart';
 import 'package:billing_baba/features/settings/data/tax_rate_sync.dart';
 import 'package:billing_baba/features/settings/data/withholding_tax_sync.dart';
 import 'package:billing_baba/features/tasks/data/todo_sync.dart';
 import 'package:billing_baba/shared/utils/jwt_utils.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 typedef SyncStateEmitter =
@@ -259,6 +259,8 @@ class SyncCoordinator {
       type == todosEntityType;
 
   bool _busy = false;
+
+  bool get isBusy => _busy;
   int _lastMaxPushMutations = 100;
 
   int get lastMaxPushMutations => _lastMaxPushMutations;
@@ -269,7 +271,11 @@ class SyncCoordinator {
     required SyncStateEmitter emit,
   }) async {
     if (_busy) {
-      return SyncResult.noop(message: 'Sync already in progress');
+      return SyncResult(
+        success: true,
+        completedAt: DateTime.now().toUtc(),
+        message: 'Sync already in progress',
+      );
     }
     _busy = true;
 
@@ -311,6 +317,7 @@ class SyncCoordinator {
       emit(
         (s) => s.copyWith(
           lifecycle: SyncLifecycleState.syncing,
+          lastResultMessage: 'Synchronizing…',
           clearError: true,
         ),
       );
@@ -428,6 +435,7 @@ class SyncCoordinator {
           .toList();
 
       if (rowJobs.isNotEmpty) {
+        emit((s) => s.copyWith(lastResultMessage: 'Uploading local changes…'));
         try {
           for (
             var offset = 0;
@@ -472,6 +480,7 @@ class SyncCoordinator {
         }
       }
 
+      emit((s) => s.copyWith(lastResultMessage: 'Downloading updates…'));
       try {
         final downloaded = await _pullAll(
           businessId: businessId,

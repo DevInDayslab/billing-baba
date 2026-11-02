@@ -10,7 +10,7 @@ typedef SyncScheduleCallback = void Function(SyncScheduleTrigger trigger);
 const Duration kDefaultSyncInterval = Duration(minutes: 5);
 
 /// Foreground poll so another device's sale/purchase appears without hot reload.
-const Duration kForegroundSyncInterval = Duration(seconds: 30);
+const Duration kForegroundSyncInterval = Duration(seconds: 60);
 
 enum SyncScheduleTrigger {
   appStartup,

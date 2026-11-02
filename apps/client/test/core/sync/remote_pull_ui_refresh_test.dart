@@ -107,7 +107,7 @@ void main() {
     });
 
     test('live foreground interval is 30 seconds', () {
-      expect(kForegroundSyncInterval, const Duration(seconds: 30));
+      expect(kForegroundSyncInterval, const Duration(seconds: 60));
       final scheduler = SyncScheduler(
         periodicInterval: kForegroundSyncInterval,
       );
