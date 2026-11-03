@@ -16,6 +16,7 @@ import type {
   MeResponse,
 } from './auth.types';
 import {
+  phoneLookupVariants,
   resolveIndianTenDigitMobile,
   toAccountPhone,
   verifyMsg91WidgetAccessToken,
