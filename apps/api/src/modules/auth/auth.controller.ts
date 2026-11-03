@@ -9,9 +9,11 @@ import {
   loginBodySchema,
   logoutBodySchema,
   refreshBodySchema,
+  updateAccountContactBodySchema,
 } from './auth.schema';
 import { AuthService } from './auth.service';
 import type {
+  AccountProfileResponse,
   AuthSessionResponse,
   JwtAccessPayload,
   MeResponse,
@@ -136,6 +138,29 @@ export function createAuthController(config: AppConfig) {
       const service = new AuthService(request.server, config);
       const data = await service.getMe(payload);
       return sendData(reply, data);
+    },
+
+    updateAccountContact: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<AccountProfileResponse>> => {
+      try {
+        const payload = request.user as JwtAccessPayload;
+        const body = updateAccountContactBodySchema.parse(request.body);
+        const service = new AuthService(request.server, config);
+        const data = await service.updateAccountContact(payload, body);
+        return sendData(reply, data);
+      } catch (error) {
+        if (error instanceof ZodError) {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            'Invalid request body',
+            400,
+            formatZodError(error),
+          );
+        }
+        throw error;
+      }
     },
 
     devLogin: async (

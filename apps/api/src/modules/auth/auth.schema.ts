@@ -40,7 +40,15 @@ export const logoutBodySchema = z.object({
   refresh_token: z.string().min(1, 'refresh_token is required'),
 });
 
+export const updateAccountContactBodySchema = z.object({
+  email: z.string().trim().email('Invalid email address'),
+  phone: phoneSchema,
+});
+
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type DeviceTrustLoginBody = z.infer<typeof deviceTrustLoginBodySchema>;
 export type RefreshBody = z.infer<typeof refreshBodySchema>;
 export type LogoutBody = z.infer<typeof logoutBodySchema>;
+export type UpdateAccountContactBody = z.infer<
+  typeof updateAccountContactBodySchema
+>;

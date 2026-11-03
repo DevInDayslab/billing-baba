@@ -142,6 +142,13 @@ const envSchema = z.object({
     if (value === '' || value === undefined) return 3600;
     return Number(value);
   }, z.number().int().positive().default(3600)),
+  ENFORCE_ACCOUNT_LICENSE: z.preprocess((value) => {
+    if (value === '' || value === undefined) return undefined;
+    if (typeof value === 'string') {
+      return value.toLowerCase() === 'true';
+    }
+    return Boolean(value);
+  }, z.boolean().optional()),
 });
 
 export type AppConfig = {
@@ -187,6 +194,7 @@ export type AppConfig = {
   storageMaxFileBytes: number;
   storageUploadUrlTtlSeconds: number;
   storageDownloadUrlTtlSeconds: number;
+  enforceAccountLicense: boolean;
 };
 
 function assertTwilioConfig(env: z.infer<typeof envSchema>): void {
@@ -301,5 +309,6 @@ export function loadAppConfig(): AppConfig {
     storageMaxFileBytes: env.STORAGE_MAX_FILE_BYTES,
     storageUploadUrlTtlSeconds: env.STORAGE_UPLOAD_URL_TTL_SECONDS,
     storageDownloadUrlTtlSeconds: env.STORAGE_DOWNLOAD_URL_TTL_SECONDS,
+    enforceAccountLicense: env.ENFORCE_ACCOUNT_LICENSE ?? true,
   };
 }

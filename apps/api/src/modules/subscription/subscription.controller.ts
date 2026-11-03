@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import type { AppConfig } from '../../config/app_config';
 import { AppError } from '../../shared/errors/app-error';
 import { sendData } from '../../shared/http/response';
+import { authenticate } from '../../middleware/auth.middleware';
 import {
   createOrderBodySchema,
   verifyPaymentBodySchema,
@@ -21,14 +22,12 @@ function formatZodError(error: ZodError): Record<string, string[]> {
   return errors;
 }
 
-function requireAuthContext(request: FastifyRequest): {
-  businessId: string;
-} {
-  const businessId = request.businessId;
-  if (!businessId) {
-    throw new AppError('UNAUTHORIZED', 'Business not found in token', 401);
+function requireAccountId(request: FastifyRequest): string {
+  const accountId = request.accountId;
+  if (!accountId) {
+    throw new AppError('UNAUTHORIZED', 'Account not found in token', 401);
   }
-  return { businessId };
+  return accountId;
 }
 
 export function createSubscriptionController(config: AppConfig) {
@@ -40,30 +39,39 @@ export function createSubscriptionController(config: AppConfig) {
       return sendData(reply, plans);
     },
 
+    getAccountEntitlements: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const accountId = requireAccountId(request);
+      const entitlements = await service.getAccountEntitlements(accountId);
+      return sendData(reply, entitlements);
+    },
+
     getCurrent: async (request: FastifyRequest, reply: FastifyReply) => {
-      const { businessId } = requireAuthContext(request);
-      const current = await service.getCurrent(businessId);
+      const accountId = requireAccountId(request);
+      const current = await service.getCurrent(accountId);
       return sendData(reply, current);
     },
 
     getHistory: async (request: FastifyRequest, reply: FastifyReply) => {
-      const { businessId } = requireAuthContext(request);
-      const history = await service.getHistory(businessId);
+      const accountId = requireAccountId(request);
+      const history = await service.getHistory(accountId);
       return sendData(reply, history);
     },
 
     refresh: async (request: FastifyRequest, reply: FastifyReply) => {
-      const { businessId } = requireAuthContext(request);
-      const current = await service.getCurrent(businessId);
+      const accountId = requireAccountId(request);
+      const current = await service.getCurrent(accountId);
       return sendData(reply, current);
     },
 
     createOrder: async (request: FastifyRequest, reply: FastifyReply) => {
       try {
-        const { businessId } = requireAuthContext(request);
+        const accountId = requireAccountId(request);
         const body = createOrderBodySchema.parse(request.body);
         const result = await service.createOrder(
-          { businessId, plan: body.plan },
+          { accountId, planId: body.planId },
           request.log,
         );
         return sendData(reply, result, 201);
@@ -82,11 +90,11 @@ export function createSubscriptionController(config: AppConfig) {
 
     verify: async (request: FastifyRequest, reply: FastifyReply) => {
       try {
-        const { businessId } = requireAuthContext(request);
+        const accountId = requireAccountId(request);
         const body = verifyPaymentBodySchema.parse(request.body);
         const result = await service.verifyPayment(
           {
-            businessId,
+            accountId,
             paymentUuid: body.paymentUuid,
             razorpayOrderId: body.razorpayOrderId,
             razorpayPaymentId: body.razorpayPaymentId,
@@ -130,3 +138,13 @@ export function createSubscriptionController(config: AppConfig) {
     },
   };
 }
+
+export function createPublicSubscriptionRoutes(config: AppConfig) {
+  const controller = createSubscriptionController(config);
+  return {
+    getPlans: controller.getPlans,
+    webhook: controller.webhook,
+  };
+}
+
+export { authenticate };

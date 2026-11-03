@@ -2,6 +2,7 @@ import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -21,6 +22,7 @@ class TransactionLifecycleService {
     required String entityType,
     required String entityId,
   }) async {
+    assertLicensedMutation();
     final businessId = _ref.read(currentBusinessProvider)?.id;
     if (businessId == null) return;
 

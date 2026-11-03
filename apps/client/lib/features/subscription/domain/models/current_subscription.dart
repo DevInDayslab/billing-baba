@@ -17,9 +17,23 @@ abstract class CurrentSubscription with _$CurrentSubscription {
   }) = _CurrentSubscription;
   const CurrentSubscription._();
 
-  bool get hasActivePlan =>
-      planType != SubscriptionPlanType.none &&
-      status == SubscriptionStatus.active;
+  bool get hasActivePlan {
+    if (planType == SubscriptionPlanType.none) return false;
+    if (status == SubscriptionStatus.expired ||
+        status == SubscriptionStatus.cancelled) {
+      return false;
+    }
+    if (planType == SubscriptionPlanType.pro) {
+      final expiry = expiresAt ?? renewalDate;
+      if (expiry == null) return false;
+      return expiry.isAfter(DateTime.now());
+    }
+    final expiry = expiresAt ?? renewalDate;
+    if (expiry != null && !expiry.isAfter(DateTime.now())) {
+      return false;
+    }
+    return status == SubscriptionStatus.active;
+  }
 
   bool get isActiveGold =>
       hasActivePlan && planType == SubscriptionPlanType.gold;

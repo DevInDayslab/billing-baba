@@ -1,6 +1,6 @@
 import type { PurchasablePlan } from './subscription.constants';
 
-export type SubscriptionPlanCode = 'no_plan' | 'gold' | 'platinum';
+export type SubscriptionPlanCode = 'no_plan' | 'gold' | 'platinum' | 'pro';
 
 export type SubscriptionStatusCode =
   | 'active'
@@ -9,6 +9,7 @@ export type SubscriptionStatusCode =
   | 'cancelled';
 
 export type PlanCatalogItem = {
+  id: string;
   plan: SubscriptionPlanCode;
   name: string;
   price: string;
@@ -24,6 +25,19 @@ export type CurrentSubscriptionResponse = {
   remainingDays: number | null;
   purchaseDate: string | null;
   renewalDate: string | null;
+  licensed: boolean;
+};
+
+export type AccountEntitlementsResponse = {
+  licensed: boolean;
+  plan: SubscriptionPlanCode;
+  planName: string;
+  status: SubscriptionStatusCode;
+  expiresAt: string | null;
+  remainingDays: number | null;
+  gstCompanyLimit: number;
+  gstCompanyCount: number;
+  maxGstCompaniesReached: boolean;
 };
 
 export type SubscriptionHistoryItem = {
@@ -48,12 +62,12 @@ export type CreateOrderResponse = {
 };
 
 export type CreateOrderInput = {
-  businessId: string;
-  plan: PurchasablePlan;
+  accountId: string;
+  planId: string;
 };
 
 export type VerifyPaymentInput = {
-  businessId: string;
+  accountId: string;
   paymentUuid: string;
   razorpayOrderId: string;
   razorpayPaymentId: string;
@@ -65,3 +79,5 @@ export type VerifyPaymentResponse = {
   plan: SubscriptionPlanCode;
   expiresAt: string;
 };
+
+export type PurchasablePlanCode = PurchasablePlan;

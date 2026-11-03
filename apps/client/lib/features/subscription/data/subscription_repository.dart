@@ -31,8 +31,8 @@ class SubscriptionRepository {
     return items.map(_mapHistory).toList();
   }
 
-  Future<CreateOrderResult> createOrder(SubscriptionPlanType planType) {
-    return _api.createOrder(planType);
+  Future<CreateOrderResult> createOrder({required String planId}) {
+    return _api.createOrder(planId: planId);
   }
 
   Future<VerifyPaymentResult> verifyPayment({
@@ -55,7 +55,7 @@ class SubscriptionRepository {
     final amount = double.tryParse(dto.price) ?? 0;
 
     return SubscriptionPlan(
-      id: planType.name,
+      id: dto.id.isNotEmpty ? dto.id : planType.name,
       planType: planType,
       title: dto.name,
       description: metadata.description,

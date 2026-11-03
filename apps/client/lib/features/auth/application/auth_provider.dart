@@ -29,6 +29,7 @@ import 'package:billing_baba/features/business/models/business_model.dart'
     as business;
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_relationship.dart';
@@ -356,6 +357,17 @@ class Auth extends _$Auth {
       clearMsg91Token: true,
       backendLoginCompleted: true,
     );
+    unawaited(_applyEntitlementsAfterLogin(session));
+  }
+
+  Future<void> _applyEntitlementsAfterLogin(AuthSession session) async {
+    final entitlements =
+        await ref.read(accountEntitlementsProvider.notifier).refresh();
+    if (!entitlements.licensed) {
+      _setAuthStatus(AuthStatus.authenticated);
+    } else {
+      _setAuthStatus(_statusForSession(session));
+    }
   }
 
   Future<void> _completeMockOtpLogin() async {
@@ -579,7 +591,7 @@ class Auth extends _$Auth {
         return;
       }
 
-      _setAuthStatus(nextStatus);
+      await _applyEntitlementsAfterLogin(session);
       if (AuthService.isOfflineDevSession(session)) {
         // Bootstrap must not wipe a restored session — failures are best-effort.
         try {
@@ -1349,6 +1361,11 @@ class Auth extends _$Auth {
       );
       _setAuthStatus(_statusForSession(updated));
       state = state.copyWith(session: updated);
+      if (me.entitlements != null) {
+        unawaited(
+          ref.read(accountEntitlementsProvider.notifier).refresh(),
+        );
+      }
     } on DioException {
       // Keep existing session on network failure.
     }

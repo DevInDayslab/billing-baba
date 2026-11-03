@@ -101,4 +101,4 @@ final class GlobalSearchResultsProvider
 }
 
 String _$globalSearchResultsHash() =>
-    r'39b160ef11475faf31fcd96a86d93bd6016854d4';
+    r'bfe0026c13bf353d287b923ecbbcb99607502b9b';

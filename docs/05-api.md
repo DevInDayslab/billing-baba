@@ -894,5 +894,6 @@ WebSocket auth: JWT in connection handshake. Reconnect with exponential backoff.
 |-------|----------|
 | Entity schemas | [04-database.md](04-database.md) |
 | Sync architecture | [01-architecture.md](01-architecture.md) |
+| Account licensing & subscription API | [09-decisions.md](09-decisions.md) ADR-042 |
 | Technology ADRs | [09-decisions.md](09-decisions.md) |
 | Coding standards | [06-coding-standards.md](06-coding-standards.md) |

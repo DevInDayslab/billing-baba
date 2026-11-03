@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import {
+  accounts,
   businesses,
   subscriptionHistory,
   subscriptionPayments,
@@ -18,12 +19,30 @@ export type DbExecutor = Database;
 export class SubscriptionRepository {
   constructor(private readonly db: DbExecutor) {}
 
-  async getActivePlans() {
+  async getPurchasablePlans() {
     return this.db
       .select()
       .from(subscriptionPlans)
-      .where(eq(subscriptionPlans.isActive, true))
-      .orderBy(subscriptionPlans.plan);
+      .where(
+        and(
+          eq(subscriptionPlans.isActive, true),
+          eq(subscriptionPlans.plan, 'pro'),
+        ),
+      )
+      .orderBy(subscriptionPlans.durationDays);
+  }
+
+  async getActivePlans() {
+    return this.getPurchasablePlans();
+  }
+
+  async getPlanById(planId: string) {
+    const [row] = await this.db
+      .select()
+      .from(subscriptionPlans)
+      .where(eq(subscriptionPlans.id, planId))
+      .limit(1);
+    return row ?? null;
   }
 
   async getPlanByCode(plan: SubscriptionPlanCode) {
@@ -31,6 +50,15 @@ export class SubscriptionRepository {
       .select()
       .from(subscriptionPlans)
       .where(eq(subscriptionPlans.plan, plan))
+      .limit(1);
+    return row ?? null;
+  }
+
+  async getAccountById(accountId: string) {
+    const [row] = await this.db
+      .select()
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
       .limit(1);
     return row ?? null;
   }
@@ -44,9 +72,9 @@ export class SubscriptionRepository {
     return row ?? null;
   }
 
-  async getBusinessOwnerName(businessId: string) {
+  async getBusinessOwnerAccountId(businessId: string) {
     const [owner] = await this.db
-      .select({ name: users.name })
+      .select({ accountId: users.accountId })
       .from(users)
       .where(
         and(
@@ -56,7 +84,43 @@ export class SubscriptionRepository {
         ),
       )
       .limit(1);
-    return owner?.name?.trim() ?? null;
+    return owner?.accountId ?? null;
+  }
+
+  async countGstCompaniesForOwner(accountId: string, excludeBusinessId?: string) {
+    const conditions = [
+      eq(users.accountId, accountId),
+      eq(users.role, 'owner'),
+      eq(users.isDeleted, false),
+      eq(businesses.isDeleted, false),
+      isNotNull(businesses.gstin),
+      sql`trim(${businesses.gstin}) <> ''`,
+    ];
+    if (excludeBusinessId) {
+      conditions.push(sql`${businesses.id} <> ${excludeBusinessId}`);
+    }
+
+    const [row] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(businesses)
+      .innerJoin(users, eq(users.businessId, businesses.id))
+      .where(and(...conditions));
+    return row?.count ?? 0;
+  }
+
+  async getActiveSubscriptionForAccount(accountId: string) {
+    const [row] = await this.db
+      .select()
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.accountId, accountId),
+          eq(subscriptions.status, 'active'),
+        ),
+      )
+      .orderBy(desc(subscriptions.createdAt))
+      .limit(1);
+    return row ?? null;
   }
 
   async getActiveSubscription(businessId: string) {
@@ -75,15 +139,19 @@ export class SubscriptionRepository {
   }
 
   async createSubscription(input: {
-    businessId: string;
+    accountId: string;
+    businessId?: string | null;
     plan: SubscriptionPlanCode;
+    planCatalogId: string;
     status: SubscriptionStatusCode;
   }) {
     const [row] = await this.db
       .insert(subscriptions)
       .values({
-        businessId: input.businessId,
+        accountId: input.accountId,
+        businessId: input.businessId ?? null,
         plan: input.plan,
+        planCatalogId: input.planCatalogId,
         status: input.status,
       })
       .returning();
@@ -91,9 +159,11 @@ export class SubscriptionRepository {
   }
 
   async createPayment(input: {
-    businessId: string;
+    accountId: string;
+    businessId?: string | null;
     subscriptionId: string;
     plan: SubscriptionPlanCode;
+    planCatalogId: string;
     amount: string;
     currency: string;
     razorpayOrderId: string;
@@ -101,9 +171,11 @@ export class SubscriptionRepository {
     const [row] = await this.db
       .insert(subscriptionPayments)
       .values({
-        businessId: input.businessId,
+        accountId: input.accountId,
+        businessId: input.businessId ?? null,
         subscriptionId: input.subscriptionId,
         plan: input.plan,
+        planCatalogId: input.planCatalogId,
         amount: input.amount,
         currency: input.currency,
         razorpayOrderId: input.razorpayOrderId,
@@ -192,6 +264,33 @@ export class SubscriptionRepository {
     return row ?? null;
   }
 
+  async expireActiveSubscriptionsForAccount(
+    accountId: string,
+    excludeSubscriptionId?: string,
+  ) {
+    const rows = await this.db
+      .select()
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.accountId, accountId),
+          eq(subscriptions.status, 'active'),
+        ),
+      );
+
+    const expired: typeof rows = [];
+    for (const row of rows) {
+      if (excludeSubscriptionId && row.id === excludeSubscriptionId) {
+        continue;
+      }
+      const updated = await this.expireSubscription(row.id);
+      if (updated) {
+        expired.push(updated);
+      }
+    }
+    return expired;
+  }
+
   async expireActiveSubscriptionsForBusiness(
     businessId: string,
     excludeSubscriptionId?: string,
@@ -219,6 +318,52 @@ export class SubscriptionRepository {
     return expired;
   }
 
+  async updateAccountPlan(input: {
+    accountId: string;
+    currentPlan: SubscriptionPlanCode;
+    planStatus: SubscriptionStatusCode;
+    planExpiresAt: Date | null;
+  }) {
+    const [row] = await this.db
+      .update(accounts)
+      .set({
+        currentPlan: input.currentPlan,
+        planStatus: input.planStatus,
+        planExpiresAt: input.planExpiresAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(accounts.id, input.accountId))
+      .returning();
+    return row ?? null;
+  }
+
+  async syncOwnedBusinessPlansFromAccount(input: {
+    accountId: string;
+    currentPlan: SubscriptionPlanCode;
+    planStatus: SubscriptionStatusCode;
+    planExpiresAt: Date | null;
+  }) {
+    const ownedBusinesses = await this.db
+      .select({ businessId: users.businessId })
+      .from(users)
+      .where(
+        and(
+          eq(users.accountId, input.accountId),
+          eq(users.role, 'owner'),
+          eq(users.isDeleted, false),
+        ),
+      );
+
+    for (const row of ownedBusinesses) {
+      await this.updateBusinessPlan({
+        businessId: row.businessId,
+        currentPlan: input.currentPlan,
+        planStatus: input.planStatus,
+        planExpiresAt: input.planExpiresAt,
+      });
+    }
+  }
+
   async updateBusinessPlan(input: {
     businessId: string;
     currentPlan: SubscriptionPlanCode;
@@ -239,7 +384,8 @@ export class SubscriptionRepository {
   }
 
   async insertHistory(input: {
-    businessId: string;
+    accountId: string;
+    businessId?: string | null;
     oldPlan: SubscriptionPlanCode;
     newPlan: SubscriptionPlanCode;
     event: string;
@@ -248,7 +394,8 @@ export class SubscriptionRepository {
     const [row] = await this.db
       .insert(subscriptionHistory)
       .values({
-        businessId: input.businessId,
+        accountId: input.accountId,
+        businessId: input.businessId ?? null,
         oldPlan: input.oldPlan,
         newPlan: input.newPlan,
         event: input.event,
@@ -258,15 +405,20 @@ export class SubscriptionRepository {
     return row;
   }
 
+  async getHistoryForAccount(accountId: string) {
+    return this.db
+      .select()
+      .from(subscriptionHistory)
+      .where(eq(subscriptionHistory.accountId, accountId))
+      .orderBy(asc(subscriptionHistory.createdAt));
+  }
+
   async getHistory(businessId: string) {
-    return (
-      this.db
-        .select()
-        .from(subscriptionHistory)
-        .where(eq(subscriptionHistory.businessId, businessId))
-        // Phase 1 requirement: return chronological history (oldest -> newest).
-        .orderBy(asc(subscriptionHistory.createdAt))
-    );
+    return this.db
+      .select()
+      .from(subscriptionHistory)
+      .where(eq(subscriptionHistory.businessId, businessId))
+      .orderBy(asc(subscriptionHistory.createdAt));
   }
 
   async findExpiredActiveSubscriptions(now: Date) {
@@ -279,5 +431,19 @@ export class SubscriptionRepository {
           lt(subscriptions.expiresAt, now),
         ),
       );
+  }
+
+  async listOwnedBusinessIds(accountId: string) {
+    const rows = await this.db
+      .select({ businessId: users.businessId })
+      .from(users)
+      .where(
+        and(
+          eq(users.accountId, accountId),
+          eq(users.role, 'owner'),
+          eq(users.isDeleted, false),
+        ),
+      );
+    return rows.map((row) => row.businessId);
   }
 }

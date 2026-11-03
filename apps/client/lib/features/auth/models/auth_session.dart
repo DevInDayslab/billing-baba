@@ -1,10 +1,18 @@
 import 'package:billing_baba/features/auth/models/account_profile.dart';
 import 'package:billing_baba/features/auth/models/auth_user.dart';
 import 'package:billing_baba/features/auth/models/business_summary.dart';
+import 'package:billing_baba/features/licensing/domain/account_entitlements.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'auth_session.freezed.dart';
 part 'auth_session.g.dart';
+
+AccountEntitlements? _entitlementsFromJson(Object? json) {
+  if (json is! Map<String, dynamic>) return null;
+  return AccountEntitlements.fromJson(json);
+}
+
+Object? _entitlementsToJson(AccountEntitlements? value) => value;
 
 @freezed
 abstract class AuthSession with _$AuthSession {
@@ -29,6 +37,8 @@ abstract class MeResponse with _$MeResponse {
     required List<BusinessSummary> businesses,
     required AccountProfile profile,
     @JsonKey(name: 'selected_business') BusinessSummary? selectedBusiness,
+    @JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson)
+    AccountEntitlements? entitlements,
   }) = _MeResponse;
 
   factory MeResponse.fromJson(Map<String, dynamic> json) =>

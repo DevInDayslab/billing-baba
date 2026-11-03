@@ -9,6 +9,7 @@ import 'package:billing_baba/features/tasks/data/todo_repository.dart';
 import 'package:billing_baba/features/tasks/models/task_category.dart';
 import 'package:billing_baba/features/tasks/models/task_model.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _todosEntity = 'todos';
@@ -40,6 +41,7 @@ class TodoMasterRepository {
   }
 
   Future<List<TaskModel>> listActive() async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await migrateFromLegacyStorageIfNeeded();
     await _hydrateIfEmpty(businessId);
@@ -52,6 +54,7 @@ class TodoMasterRepository {
     TaskCategory? category,
     DateTime? reminderAt,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -89,6 +92,7 @@ class TodoMasterRepository {
   }
 
   Future<TaskModel> createFromTask(TaskModel task) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
 
@@ -127,6 +131,7 @@ class TodoMasterRepository {
   }
 
   Future<TaskModel> update(TaskModel task) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(task.id);
     if (existing == null || existing.isDeleted) {
@@ -170,6 +175,7 @@ class TodoMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
@@ -194,6 +200,7 @@ class TodoMasterRepository {
   }
 
   Future<void> migrateFromLegacyStorageIfNeeded() async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final migratedKey = StorageKeys.dashboardTasksMigratedFor(businessId);
     if (_storage.read(migratedKey) == 'true') return;

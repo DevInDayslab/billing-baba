@@ -13,6 +13,7 @@ class ReviewOrderSummaryInput {
     required this.licenseType,
     required this.deviceLimit,
     required this.durationLabel,
+    this.catalogPlanId,
   });
 
   final SubscriptionPlanType planType;
@@ -24,8 +25,11 @@ class ReviewOrderSummaryInput {
   final String licenseType;
   final int deviceLimit;
   final String durationLabel;
+  final String? catalogPlanId;
 
-  String get platformDurationLabel => '${platform.label} • ${duration.label}';
+  String get platformDurationLabel => catalogPlanId != null
+      ? durationLabel
+      : '${platform.label} • ${duration.label}';
 
   double get discountAmount =>
       originalPrice > discountedPrice ? originalPrice - discountedPrice : 0;

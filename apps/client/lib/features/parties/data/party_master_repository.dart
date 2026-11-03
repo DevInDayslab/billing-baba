@@ -7,6 +7,7 @@ import 'package:billing_baba/features/parties/models/create_party_request.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/models/party_list_query.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:dio/dio.dart';
@@ -81,6 +82,7 @@ class PartyMasterRepository {
   }
 
   Future<PartyDto> create(CreatePartyRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -158,6 +160,7 @@ class PartyMasterRepository {
   }
 
   Future<PartyDto> update(String id, UpdatePartyRequest request) async {
+    assertLicensedMutation();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
       throw StateError('Party not found locally');
@@ -218,6 +221,7 @@ class PartyMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
     final businessId = _requireBusinessId(rowBusinessId: existing.businessId);

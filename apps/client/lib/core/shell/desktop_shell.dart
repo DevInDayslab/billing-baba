@@ -13,6 +13,8 @@ import 'package:billing_baba/features/collaboration/application/navigation_permi
 import 'package:billing_baba/features/collaboration/application/permission_service.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/collaboration/models/collaboration_sub_route.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/presentation/preview_mode_banner.dart';
 import 'package:billing_baba/features/dashboard/application/quick_create_executor.dart';
 import 'package:billing_baba/features/dashboard/application/quick_create_menu_provider.dart';
 import 'package:billing_baba/features/dashboard/application/shell_sidebar_provider.dart';
@@ -439,6 +441,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // again here is redundant and pulled session/auth listen churn into shell
     // rebuilds during company open.
     final permissions = ref.watch(permissionServiceProvider);
+    final isPreviewMode = ref.watch(isDemoExperienceProvider);
     final saleScreenWindowMode = ref.watch(saleScreenWindowModeProvider);
     final hideShellChrome = AppRoutes.shouldHideShellChrome(
       currentLocation,
@@ -485,6 +488,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   children: [
                     if (showTopBar)
                       AppTopBar(showMenuButton: useOverlaySidebar),
+                    if (isPreviewMode) const PreviewModeBanner(),
                     Expanded(child: _ScaledShellContent(child: widget.child)),
                   ],
                 ),

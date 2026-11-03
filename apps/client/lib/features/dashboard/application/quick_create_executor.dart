@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/features/dashboard/models/quick_create_action.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/application/license_action_guard.dart';
 import 'package:billing_baba/features/purchases/presentation/desktop/widgets/payment_out_dialog.dart';
 import 'package:billing_baba/features/sales/application/sale_document_form_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
@@ -19,6 +23,11 @@ void executeQuickCreate(
   WidgetRef ref,
   QuickCreateAction action,
 ) {
+  if (ref.read(isDemoExperienceProvider)) {
+    unawaited(LicenseActionGuard(ref).ensureLicensed(context));
+    return;
+  }
+
   switch (action.type) {
     case QuickCreateActionType.routePush:
       context.push(action.route!);

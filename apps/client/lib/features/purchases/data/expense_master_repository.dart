@@ -6,6 +6,7 @@ import 'package:billing_baba/features/purchases/data/expense_remote_data_source.
 import 'package:billing_baba/features/purchases/models/dto/expense_dto.dart';
 import 'package:billing_baba/features/purchases/models/requests/purchase_requests.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _expensesEntity = 'expenses';
@@ -70,6 +71,7 @@ class ExpenseMasterRepository {
   }
 
   Future<PaginatedExpensesDto> listExpenses(ExpenseListQuery query) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listExpenses(
@@ -99,6 +101,7 @@ class ExpenseMasterRepository {
   }
 
   Future<ExpenseDto> createExpense(CreateExpenseRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -137,6 +140,7 @@ class ExpenseMasterRepository {
     String id,
     UpdateExpenseRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getExpense(id);
     if (existing == null) {
@@ -175,6 +179,7 @@ class ExpenseMasterRepository {
   }
 
   Future<void> deleteExpense(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     await _local.softDeleteExpense(id, now);
@@ -193,6 +198,7 @@ class ExpenseMasterRepository {
     int page = 1,
     int limit = 100,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listCategories(businessId);
@@ -217,6 +223,7 @@ class ExpenseMasterRepository {
   Future<ExpenseCategoryDto> createCategory(
     CreateExpenseCategoryRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -247,6 +254,7 @@ class ExpenseMasterRepository {
     String id,
     UpdateExpenseCategoryRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getCategory(id);
     if (existing == null) {
@@ -281,6 +289,7 @@ class ExpenseMasterRepository {
     int page = 1,
     int limit = 100,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listExpenseItems(businessId);
@@ -305,6 +314,7 @@ class ExpenseMasterRepository {
   Future<ExpenseItemDto> createExpenseItem(
     CreateExpenseItemRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -337,6 +347,7 @@ class ExpenseMasterRepository {
     String id,
     UpdateExpenseItemRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getExpenseItem(id);
     if (existing == null) {
@@ -370,6 +381,7 @@ class ExpenseMasterRepository {
   }
 
   Future<void> deleteExpenseItem(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     await _local.softDeleteExpenseItem(id, now);
@@ -385,6 +397,7 @@ class ExpenseMasterRepository {
   }
 
   Future<void> deleteCategory(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     await _local.softDeleteCategory(id, now);

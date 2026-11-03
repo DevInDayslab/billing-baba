@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { accounts } from '../identity/tables';
 import { businesses } from '../business/tables';
 import { money, timestamptz, uuidPrimaryKey } from '../columns';
 import {
@@ -29,17 +30,22 @@ export const subscriptionPlans = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
-  (table) => [uniqueIndex('uq_subscription_plans_plan').on(table.plan)],
+  (table) => [
+    uniqueIndex('uq_subscription_plans_plan_duration').on(
+      table.plan,
+      table.durationDays,
+    ),
+  ],
 );
 
 export const subscriptions = pgTable(
   'subscriptions',
   {
     id: uuidPrimaryKey(),
-    businessId: uuid('business_id')
-      .notNull()
-      .references(() => businesses.id),
+    accountId: uuid('account_id').references(() => accounts.id),
+    businessId: uuid('business_id').references(() => businesses.id),
     plan: subscriptionPlanEnum('plan').notNull(),
+    planCatalogId: uuid('plan_catalog_id').references(() => subscriptionPlans.id),
     status: subscriptionStatusEnum('status').notNull().default('pending'),
     startsAt: timestamptz('starts_at'),
     expiresAt: timestamptz('expires_at'),
@@ -51,6 +57,10 @@ export const subscriptions = pgTable(
       table.businessId,
       table.status,
     ),
+    index('idx_subscriptions_account_status').on(
+      table.accountId,
+      table.status,
+    ),
     index('idx_subscriptions_expires_at').on(table.expiresAt),
   ],
 );
@@ -59,11 +69,11 @@ export const subscriptionPayments = pgTable(
   'subscription_payments',
   {
     id: uuidPrimaryKey(),
-    businessId: uuid('business_id')
-      .notNull()
-      .references(() => businesses.id),
+    accountId: uuid('account_id').references(() => accounts.id),
+    businessId: uuid('business_id').references(() => businesses.id),
     subscriptionId: uuid('subscription_id').references(() => subscriptions.id),
     plan: subscriptionPlanEnum('plan').notNull(),
+    planCatalogId: uuid('plan_catalog_id').references(() => subscriptionPlans.id),
     amount: money('amount').notNull(),
     currency: text('currency').notNull().default('INR'),
     razorpayOrderId: text('razorpay_order_id').notNull(),
@@ -82,6 +92,7 @@ export const subscriptionPayments = pgTable(
       .on(table.razorpayPaymentId)
       .where(sql`${table.razorpayPaymentId} IS NOT NULL`),
     index('idx_subscription_payments_business_id').on(table.businessId),
+    index('idx_subscription_payments_account_id').on(table.accountId),
   ],
 );
 
@@ -89,9 +100,8 @@ export const subscriptionHistory = pgTable(
   'subscription_history',
   {
     id: uuidPrimaryKey(),
-    businessId: uuid('business_id')
-      .notNull()
-      .references(() => businesses.id),
+    accountId: uuid('account_id').references(() => accounts.id),
+    businessId: uuid('business_id').references(() => businesses.id),
     oldPlan: subscriptionPlanEnum('old_plan').notNull(),
     newPlan: subscriptionPlanEnum('new_plan').notNull(),
     event: text('event').notNull(),
@@ -101,6 +111,10 @@ export const subscriptionHistory = pgTable(
   (table) => [
     index('idx_subscription_history_business_id').on(
       table.businessId,
+      table.createdAt,
+    ),
+    index('idx_subscription_history_account_id').on(
+      table.accountId,
       table.createdAt,
     ),
   ],

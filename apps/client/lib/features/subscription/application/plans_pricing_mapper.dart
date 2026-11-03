@@ -7,26 +7,64 @@ import 'package:billing_baba/features/subscription/domain/subscription_plan_meta
 class PlansPricingViewData {
   const PlansPricingViewData({
     required this.plans,
+    required this.catalogPlans,
     required this.comparisonFeatures,
   });
 
   final List<PricingPlan> plans;
+  final List<SubscriptionPlan> catalogPlans;
   final List<PlanFeature> comparisonFeatures;
+
+  /// API catalog is Billing Baba Pro tiers (multiple durations), not Gold/Platinum.
+  bool get isProCatalog =>
+      catalogPlans.isNotEmpty &&
+      catalogPlans.every((plan) => plan.planType == SubscriptionPlanType.pro);
 }
 
 class PlansPricingMapper {
   const PlansPricingMapper._();
 
+  static String billingPeriodLabel(SubscriptionPlan plan) {
+    final parts = plan.title.split(' — ');
+    if (parts.length > 1) {
+      return parts.last.trim();
+    }
+    return switch (plan.durationDays) {
+      >= 365 => '1 Year',
+      >= 180 => '6 Months',
+      >= 90 => '3 Months',
+      >= 30 => '1 Month',
+      _ => '${plan.durationDays} days',
+    };
+  }
+
   static PlansPricingViewData build({
     required List<SubscriptionPlan> plans,
     required CurrentSubscription current,
   }) {
-    final pricingPlans = plans
+    final sortedCatalog = [...plans]
+      ..sort((a, b) => a.durationDays.compareTo(b.durationDays));
+
+    final isProCatalog = sortedCatalog.isNotEmpty &&
+        sortedCatalog.every(
+          (plan) => plan.planType == SubscriptionPlanType.pro,
+        );
+
+    if (isProCatalog) {
+      return PlansPricingViewData(
+        plans: const [],
+        catalogPlans: sortedCatalog,
+        comparisonFeatures: subscriptionComparisonFeatures,
+      );
+    }
+
+    final pricingPlans = sortedCatalog
         .map((plan) => _toPricingPlan(plan, current))
         .toList();
 
     return PlansPricingViewData(
       plans: pricingPlans,
+      catalogPlans: sortedCatalog,
       comparisonFeatures: subscriptionComparisonFeatures,
     );
   }
@@ -77,6 +115,10 @@ class PlansPricingMapper {
             : current.isActiveGold
             ? 'Upgrade to Platinum'
             : 'Get Vyapar Platinum',
+      SubscriptionPlanType.pro =>
+        current.planType == SubscriptionPlanType.pro && current.hasActivePlan
+            ? 'Renew Pro'
+            : 'Subscribe Now',
       SubscriptionPlanType.none => 'Buy Now',
     };
   }

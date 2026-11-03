@@ -356,6 +356,7 @@ export const subscriptionPlanEnum = pgEnum('subscription_plan', [
   'no_plan',
   'gold',
   'platinum',
+  'pro',
 ]);
 
 export const subscriptionStatusEnum = pgEnum('subscription_status', [

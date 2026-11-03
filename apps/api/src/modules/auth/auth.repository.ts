@@ -444,4 +444,37 @@ export class AuthRepository {
       })
       .where(eq(accounts.id, accountId));
   }
+
+  async updateAccountContact(input: {
+    accountId: string;
+    email: string;
+    phone: string;
+  }): Promise<AccountRecord> {
+    const [row] = await this.db
+      .update(accounts)
+      .set({
+        email: input.email,
+        phone: input.phone,
+        updatedAt: new Date(),
+      })
+      .where(eq(accounts.id, input.accountId))
+      .returning({
+        id: accounts.id,
+        phone: accounts.phone,
+        name: accounts.name,
+        email: accounts.email,
+        avatarUrl: accounts.avatarUrl,
+        avatarMediaAssetId: accounts.avatarMediaAssetId,
+        timezone: accounts.timezone,
+        language: accounts.language,
+        createdAt: accounts.createdAt,
+        updatedAt: accounts.updatedAt,
+      });
+
+    if (!row) {
+      throw new Error('Failed to update account contact');
+    }
+
+    return row;
+  }
 }

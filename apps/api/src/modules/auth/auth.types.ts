@@ -71,6 +71,19 @@ export type MeResponse = {
   businesses: BusinessSummaryResponse[];
   selected_business: BusinessSummaryResponse | null;
   profile: AccountProfileResponse;
+  entitlements: AccountEntitlementsResponse;
+};
+
+export type AccountEntitlementsResponse = {
+  licensed: boolean;
+  plan: string;
+  planName: string;
+  status: string;
+  expiresAt: string | null;
+  remainingDays: number | null;
+  gstCompanyLimit: number;
+  gstCompanyCount: number;
+  maxGstCompaniesReached: boolean;
 };
 
 export type Msg91VerifyResponse = {

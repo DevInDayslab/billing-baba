@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/payment_pending_dialog.dart';
 import 'package:billing_baba/features/subscription/application/create_order_provider.dart';
 import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
@@ -6,6 +8,7 @@ import 'package:billing_baba/features/subscription/application/purchase_history_
 import 'package:billing_baba/features/subscription/application/subscription_checkout_busy_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
 import 'package:billing_baba/features/subscription/application/subscription_plans_provider.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_service_provider.dart';
 import 'package:billing_baba/features/subscription/domain/models/create_order_result.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
@@ -130,6 +133,7 @@ class SubscriptionCheckoutFlow {
       ..invalidate(purchaseHistoryStateProvider)
       ..invalidate(subscriptionPlansProvider)
       ..invalidate(plansPricingViewProvider);
+    unawaited(ref.read(accountEntitlementsProvider.notifier).refresh());
   }
 
   static void _showErrorSnackBar(BuildContext context, String message) {

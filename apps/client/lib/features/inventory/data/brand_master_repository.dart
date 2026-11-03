@@ -6,6 +6,7 @@ import 'package:billing_baba/features/inventory/models/dto/brand_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.dart';
 import 'package:billing_baba/features/inventory/models/requests/brand_requests.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _brandsEntity = 'brands';
@@ -34,6 +35,7 @@ class BrandMasterRepository {
   }
 
   Future<PaginatedBrandsDto> list(BrandListQuery query) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listActive(businessId, searchQuery: query.q);
@@ -65,6 +67,7 @@ class BrandMasterRepository {
   }
 
   Future<BrandDto> create(CreateBrandRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -97,6 +100,7 @@ class BrandMasterRepository {
   }
 
   Future<BrandDto> update(String id, UpdateBrandRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
@@ -134,6 +138,7 @@ class BrandMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
