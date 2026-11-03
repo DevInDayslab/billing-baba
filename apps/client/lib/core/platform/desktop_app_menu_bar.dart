@@ -160,7 +160,7 @@ class _DesktopAppMenuBarState extends ConsumerState<DesktopAppMenuBar> {
           canBusiness: canBusiness,
           canLogout: canLogout,
         ),
-        // Native menu cannot host custom widgets; keep support under it.
+        // Native menu cannot host custom widgets; sync controls live in [AppTopBar].
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

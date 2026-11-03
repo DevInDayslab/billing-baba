@@ -57,6 +57,10 @@ class ManualSyncVisualStateNotifier extends Notifier<ManualSyncVisualState> {
       final engine = await ref.read(commandAwareSyncEngineProvider.future);
       final startedAt = DateTime.now();
       final result = await engine.syncNow();
+      if (result.message == 'Sync already in progress') {
+        state = ManualSyncVisualState.idle;
+        return;
+      }
       final duration = DateTime.now().difference(startedAt);
 
       if (result.success) {
@@ -280,8 +284,11 @@ SyncCloudVisualState _resolveCloudState({
 }
 
 String _operationLabel(String? message) {
-  if (message == null || message.isEmpty) return 'Synchronizing';
-  if (message.toLowerCase().contains('push')) return 'Uploading...';
-  if (message.toLowerCase().contains('pull')) return 'Downloading...';
+  if (message == null || message.isEmpty) return 'Synchronizing…';
+  final lower = message.toLowerCase();
+  if (lower.startsWith('sync complete')) return 'Finishing…';
+  if (lower.contains('downloading')) return 'Downloading…';
+  if (lower.contains('uploading local')) return 'Uploading…';
+  if (lower.contains('synchronizing')) return 'Synchronizing…';
   return message;
 }

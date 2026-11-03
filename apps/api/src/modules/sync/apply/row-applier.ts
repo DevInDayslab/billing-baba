@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gt, or } from 'drizzle-orm';
+import { and, asc, eq, gt, or, type SQL } from 'drizzle-orm';
 import type { Database } from '../../../db/client';
 import { purchaseDocuments } from '../../../db/schema/purchases/tables';
 import { salesDocuments } from '../../../db/schema/sales/tables';
@@ -168,17 +168,33 @@ export class RowApplier {
     });
 
     const perEntityLimit = input.limit + 1;
-    const collected: PullChange[] = [];
 
-    for (const definition of definitions) {
-      const rows = await this.listSince(
-        definition,
-        input.businessId,
-        input.cursorUpdatedAt,
-        input.cursorId,
-        perEntityLimit,
-      );
-      for (const row of rows) {
+    const hasChanges = await this.anyChangesSince(
+      definitions,
+      input.businessId,
+      input.cursorUpdatedAt,
+      input.cursorId,
+    );
+    if (!hasChanges) {
+      return { changes: [], hasMore: false };
+    }
+
+    const rowsByDefinition = await Promise.all(
+      definitions.map((definition) =>
+        this.listSince(
+          definition,
+          input.businessId,
+          input.cursorUpdatedAt,
+          input.cursorId,
+          perEntityLimit,
+        ),
+      ),
+    );
+
+    const collected: PullChange[] = [];
+    for (let i = 0; i < definitions.length; i++) {
+      const definition = definitions[i]!;
+      for (const row of rowsByDefinition[i]!) {
         collected.push(this.toPullChange(definition, row));
       }
     }
@@ -415,6 +431,67 @@ export class RowApplier {
     return row ?? null;
   }
 
+  private cursorCondition(
+    definition: RowEntityDef,
+    businessId: string,
+    cursorUpdatedAt: Date,
+    cursorId: string,
+  ): SQL {
+    return and(
+      eq(definition.businessId, businessId),
+      or(
+        gt(definition.updatedAt, cursorUpdatedAt),
+        and(
+          eq(definition.updatedAt, cursorUpdatedAt),
+          gt(definition.id, cursorId),
+        ),
+      ),
+    )!;
+  }
+
+  /** Parallel id-only probes — empty pulls skip heavy row selects. */
+  private async anyChangesSince(
+    definitions: RowEntityDef[],
+    businessId: string,
+    cursorUpdatedAt: Date,
+    cursorId: string,
+  ): Promise<boolean> {
+    if (definitions.length === 0) return false;
+
+    const flags = await Promise.all(
+      definitions.map((definition) =>
+        this.hasRowSince(
+          definition,
+          businessId,
+          cursorUpdatedAt,
+          cursorId,
+        ),
+      ),
+    );
+    return flags.some(Boolean);
+  }
+
+  private async hasRowSince(
+    definition: RowEntityDef,
+    businessId: string,
+    cursorUpdatedAt: Date,
+    cursorId: string,
+  ): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: definition.id })
+      .from(definition.table)
+      .where(
+        this.cursorCondition(
+          definition,
+          businessId,
+          cursorUpdatedAt,
+          cursorId,
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
+
   private async listSince(
     definition: RowEntityDef,
     businessId: string,
@@ -426,15 +503,11 @@ export class RowApplier {
       .select()
       .from(definition.table)
       .where(
-        and(
-          eq(definition.businessId, businessId),
-          or(
-            gt(definition.updatedAt, cursorUpdatedAt),
-            and(
-              eq(definition.updatedAt, cursorUpdatedAt),
-              gt(definition.id, cursorId),
-            ),
-          ),
+        this.cursorCondition(
+          definition,
+          businessId,
+          cursorUpdatedAt,
+          cursorId,
         ),
       )
       .orderBy(asc(definition.updatedAt), asc(definition.id))

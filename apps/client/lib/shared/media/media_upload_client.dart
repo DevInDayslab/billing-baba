@@ -90,34 +90,55 @@ class MediaUploadClient {
     }
 
     try {
-      await _rawDio.put<void>(
-        uploadUrl,
-        data: bytes,
-        options: Options(
-          headers: headers,
-          followRedirects: false,
-          sendTimeout: const Duration(seconds: 60),
-          receiveTimeout: const Duration(seconds: 60),
-        ),
+      await _putToStorage(
+        uploadUrl: uploadUrl,
+        bytes: bytes,
+        headers: headers,
+        uploadHost: uploadHost,
       );
-      if (kDebugMode) {
-        debugPrint('[MediaUpload] PUT ok host=$uploadHost');
-      }
     } on DioException catch (error) {
-      if (kDebugMode) {
-        debugPrint(
-          '[MediaUpload] PUT failed host=$uploadHost '
-          'type=${error.type} status=${error.response?.statusCode} '
-          'msg=${error.message}',
+      final status = error.response?.statusCode;
+      final retriable =
+          status == 403 ||
+          status == 408 ||
+          status == 429 ||
+          (status != null && status >= 500);
+      if (retriable) {
+        if (kDebugMode) {
+          debugPrint('[MediaUpload] PUT retry after status=$status');
+        }
+        try {
+          await _putToStorage(
+            uploadUrl: uploadUrl,
+            bytes: bytes,
+            headers: headers,
+            uploadHost: uploadHost,
+          );
+        } on DioException catch (retryError) {
+          throw DioException(
+            requestOptions: retryError.requestOptions,
+            response: retryError.response,
+            type: retryError.type,
+            error: retryError.error,
+            message: _storagePutFailureMessage(retryError, uploadHost),
+          );
+        }
+      } else {
+        if (kDebugMode) {
+          debugPrint(
+            '[MediaUpload] PUT failed host=$uploadHost '
+            'type=${error.type} status=$status '
+            'msg=${error.message}',
+          );
+        }
+        throw DioException(
+          requestOptions: error.requestOptions,
+          response: error.response,
+          type: error.type,
+          error: error.error,
+          message: _storagePutFailureMessage(error, uploadHost),
         );
       }
-      throw DioException(
-        requestOptions: error.requestOptions,
-        response: error.response,
-        type: error.type,
-        error: error.error,
-        message: _storagePutFailureMessage(error, uploadHost),
-      );
     }
 
     try {
@@ -157,6 +178,38 @@ class MediaUploadClient {
     }
   }
 
+  Future<void> _putToStorage({
+    required String uploadUrl,
+    required Uint8List bytes,
+    required Map<String, String> headers,
+    required String uploadHost,
+  }) async {
+    try {
+      await _rawDio.put<void>(
+        uploadUrl,
+        data: bytes,
+        options: Options(
+          headers: headers,
+          followRedirects: false,
+          sendTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 60),
+        ),
+      );
+      if (kDebugMode) {
+        debugPrint('[MediaUpload] PUT ok host=$uploadHost');
+      }
+    } on DioException catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[MediaUpload] PUT failed host=$uploadHost '
+          'type=${error.type} status=${error.response?.statusCode} '
+          'msg=${error.message}',
+        );
+      }
+      rethrow;
+    }
+  }
+
   static String _hostOf(String url) {
     try {
       return Uri.parse(url).host;
@@ -167,7 +220,13 @@ class MediaUploadClient {
 
   static String _storagePutFailureMessage(DioException error, String host) {
     final status = error.response?.statusCode;
+    final responseBody = _responseBodyText(error);
     if (status == 403) {
+      if (responseBody.contains('SignatureDoesNotMatch')) {
+        return 'Storage rejected the upload signature (403 on $host). '
+            'On Railway, re-link billing-baba-api S3_* variables to '
+            'billing-baba-storage-bucket credentials (ACCESS_KEY_ID / SECRET_ACCESS_KEY).';
+      }
       return 'Storage refused the upload (403 on $host). '
           'On the API, confirm S3_PUBLIC_ENDPOINT matches your bucket host, '
           'credentials can write to the bucket, and S3_PUBLIC_BASE_URL is set if required.';
@@ -183,6 +242,13 @@ class MediaUploadClient {
       return 'Storage upload failed (PUT to $host): $brief';
     }
     return 'Storage upload failed (PUT to $host). Please try again.';
+  }
+
+  static String _responseBodyText(DioException error) {
+    final data = error.response?.data;
+    if (data == null) return '';
+    if (data is String) return data;
+    return data.toString();
   }
 }
 

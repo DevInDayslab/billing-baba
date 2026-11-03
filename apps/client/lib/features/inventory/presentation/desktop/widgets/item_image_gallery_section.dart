@@ -11,11 +11,11 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/ite
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/pending_item_image.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/reorderable_item_gallery_strip.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/item_gallery_media_utils.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/item_image_pick_crop.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/pick_item_gallery_media.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/shared/media/image_display_context.dart';
-import 'package:billing_baba/features/inventory/presentation/shared/item_image_pick_crop.dart';
 import 'package:billing_baba/shared/media/prepare_media_upload_bytes.dart';
 import 'package:billing_baba/shared/widgets/app_network_image.dart';
 import 'package:flutter/material.dart';
@@ -170,8 +170,8 @@ class _ItemImageGallerySectionState
     if (picked == null) return false;
 
     final isVideo = isItemGalleryVideoMime(picked.mimeType);
-    Uint8List uploadBytes = picked.bytes;
-    String uploadMime = picked.mimeType;
+    var uploadBytes = picked.bytes;
+    var uploadMime = picked.mimeType;
 
     if (!isVideo) {
       final cropOutcome = await cropItemImageBytes(
@@ -189,7 +189,11 @@ class _ItemImageGallerySectionState
 
     final generation = ++_uploadGeneration;
     final localId = 'local-$generation';
-    final shouldBePrimary = isPrimary || remote.isEmpty;
+    final replacingImage = replacesImageId == null
+        ? null
+        : remote.where((img) => img.id == replacesImageId).firstOrNull;
+    final shouldBePrimary =
+        isPrimary || remote.isEmpty || (replacingImage?.isPrimary ?? false);
     final pending = PendingItemImage(
       localId: localId,
       bytes: uploadBytes,
@@ -241,12 +245,16 @@ class _ItemImageGallerySectionState
       if (!mounted || generation != _uploadGeneration) return;
 
       final service = await ref.read(inventoryServiceProvider.future);
+      final serverReplacesImageId =
+          replacesImageId != null && !isSeedItemImageId(replacesImageId)
+          ? replacesImageId
+          : null;
       final uploaded = await service.uploadItemImage(
         widget.itemId,
         bytes: prepared.bytes,
         mimeType: prepared.mimeType,
         isPrimary: isPrimary,
-        replacesImageId: replacesImageId,
+        replacesImageId: serverReplacesImageId,
       );
 
       if (replacesImageId != null) {
@@ -256,11 +264,13 @@ class _ItemImageGallerySectionState
         if (oldImage != null) {
           unawaited(_invalidateGalleryImage(oldImage));
         }
+        _imagesNotifier.removeLocal(replacesImageId);
       }
 
       if (!mounted || generation != _uploadGeneration) return;
 
       _imagesNotifier.upsert(uploaded);
+      unawaited(_invalidateGalleryImage(uploaded));
       setState(() {
         _pending.removeWhere((p) => p.localId == localId);
       });
@@ -431,7 +441,10 @@ class _ItemImageGallerySectionState
       images: images,
       initialIndex: index,
       onSetPrimary: _setPrimary,
-      onReplace: (image) => _upload(replacesImageId: image.id),
+      onReplace: (image) => _upload(
+        replacesImageId: image.id,
+        isPrimary: image.isPrimary,
+      ),
       onDelete: _deleteImage,
     );
   }
@@ -592,20 +605,19 @@ class _RemoteThumbState extends State<_RemoteThumb> {
                 height: _thumbSize,
                 memCacheWidth: (_thumbSize * 2).round(),
                 loadWhenVisible: false,
-                fadeInDuration: Duration.zero,
                 placeholder: ColoredBox(
                   color: Colors.grey.shade100,
-                  child: SizedBox(
+                  child: const SizedBox(
                     width: _thumbSize,
                     height: _thumbSize,
                   ),
                 ),
                 errorWidget: ColoredBox(
                   color: Colors.grey.shade100,
-                  child: SizedBox(
+                  child: const SizedBox(
                     width: _thumbSize,
                     height: _thumbSize,
-                    child: const Icon(Icons.broken_image_outlined, size: 18),
+                    child: Icon(Icons.broken_image_outlined, size: 18),
                   ),
                 ),
               ),

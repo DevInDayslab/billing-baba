@@ -11,6 +11,9 @@ import 'package:billing_baba/core/sync/models/sync_state.dart';
 ///
 /// Orchestration lives in [SyncCoordinator]. Triggers:
 /// app startup, connectivity restored, manual refresh, periodic timer.
+/// Minimum gap between automatic sync passes (production pull can take several seconds).
+const Duration kMinAutoSyncInterval = Duration(seconds: 120);
+
 class SyncEngine {
   SyncEngine({
     required ConnectivityMonitor connectivityMonitor,
@@ -28,6 +31,7 @@ class SyncEngine {
   bool _initialized = false;
   bool _running = false;
   bool _autoSyncEnabled = false;
+  DateTime? _lastAutoSyncStartedAt;
 
   SyncState get state => _state;
   Stream<SyncState> get stateChanges => _stateController.stream;
@@ -124,6 +128,20 @@ class SyncEngine {
     );
     if (!_autoSyncEnabled) return;
     if (_state.connectivity == SyncConnectivityStatus.offline) return;
+
+    if (trigger == SyncScheduleTrigger.manualRefresh) {
+      unawaited(syncNow());
+      return;
+    }
+
+    if (_coordinator.isBusy) return;
+
+    final now = DateTime.now();
+    final last = _lastAutoSyncStartedAt;
+    if (last != null && now.difference(last) < kMinAutoSyncInterval) {
+      return;
+    }
+    _lastAutoSyncStartedAt = now;
     unawaited(syncNow());
   }
 
