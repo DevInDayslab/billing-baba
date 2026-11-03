@@ -34,6 +34,23 @@ class PlanCatalogItemDto {
   final bool isActive;
 }
 
+class CancelSubscriptionResultDto {
+  const CancelSubscriptionResultDto({
+    required this.expiresAt,
+    required this.status,
+  });
+
+  factory CancelSubscriptionResultDto.fromJson(Map<String, dynamic> json) {
+    return CancelSubscriptionResultDto(
+      expiresAt: json['expiresAt'] as String?,
+      status: json['status'] as String? ?? 'cancelled',
+    );
+  }
+
+  final String? expiresAt;
+  final String status;
+}
+
 class CurrentSubscriptionDto {
   const CurrentSubscriptionDto({
     required this.plan,
@@ -166,6 +183,15 @@ class SubscriptionApi {
         ),
         expiresAt: DateTime.parse(data['expiresAt'] as String).toLocal(),
       );
+    });
+  }
+
+  Future<CancelSubscriptionResultDto> cancelSubscription() async {
+    return _run(() async {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.subscriptionCancel,
+      );
+      return CancelSubscriptionResultDto.fromJson(_readData(response));
     });
   }
 

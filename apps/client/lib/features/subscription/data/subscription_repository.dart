@@ -49,6 +49,10 @@ class SubscriptionRepository {
     );
   }
 
+  Future<void> cancelSubscription() async {
+    await _api.cancelSubscription();
+  }
+
   SubscriptionPlan _mapPlan(PlanCatalogItemDto dto) {
     final planType = SubscriptionPlanType.fromApi(dto.plan);
     final metadata = metadataFor(planType);

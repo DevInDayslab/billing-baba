@@ -39,5 +39,6 @@ export const createSubscriptionRoutes = (
     app.post('/create-order', { preHandler: authOnly }, controller.createOrder);
     app.post('/verify', { preHandler: authOnly }, controller.verify);
     app.post('/refresh', { preHandler: authOnly }, controller.refresh);
+    app.post('/cancel', { preHandler: authOnly }, controller.cancel);
   };
 };

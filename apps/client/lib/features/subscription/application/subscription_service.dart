@@ -34,4 +34,6 @@ class SubscriptionService {
       razorpaySignature: razorpaySignature,
     );
   }
+
+  Future<void> cancelSubscription() => _repository.cancelSubscription();
 }

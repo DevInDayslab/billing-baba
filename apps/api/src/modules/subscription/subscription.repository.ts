@@ -264,6 +264,44 @@ export class SubscriptionRepository {
     return row ?? null;
   }
 
+  async cancelSubscription(subscriptionId: string) {
+    const [row] = await this.db
+      .update(subscriptions)
+      .set({
+        status: 'cancelled',
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(subscriptions.id, subscriptionId),
+          eq(subscriptions.status, 'active'),
+        ),
+      )
+      .returning();
+    return row ?? null;
+  }
+
+  async cancelActiveSubscriptionsForAccount(accountId: string) {
+    const rows = await this.db
+      .select()
+      .from(subscriptions)
+      .where(
+        and(
+          eq(subscriptions.accountId, accountId),
+          eq(subscriptions.status, 'active'),
+        ),
+      );
+
+    const cancelled: typeof rows = [];
+    for (const row of rows) {
+      const updated = await this.cancelSubscription(row.id);
+      if (updated) {
+        cancelled.push(updated);
+      }
+    }
+    return cancelled;
+  }
+
   async expireActiveSubscriptionsForAccount(
     accountId: string,
     excludeSubscriptionId?: string,

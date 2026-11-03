@@ -66,6 +66,15 @@ export function createSubscriptionController(config: AppConfig) {
       return sendData(reply, current);
     },
 
+    cancel: async (request: FastifyRequest, reply: FastifyReply) => {
+      const accountId = requireAccountId(request);
+      const result = await service.cancelSubscription(
+        accountId,
+        request.role,
+      );
+      return sendData(reply, result);
+    },
+
     createOrder: async (request: FastifyRequest, reply: FastifyReply) => {
       try {
         const accountId = requireAccountId(request);
