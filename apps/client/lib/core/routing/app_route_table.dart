@@ -19,6 +19,7 @@ import 'package:billing_baba/features/collaboration/application/permission_servi
 import 'package:billing_baba/features/collaboration/domain/models/company_session.dart';
 import 'package:billing_baba/features/collaboration/guards/access_denied_page.dart';
 import 'package:billing_baba/features/collaboration/guards/permission_guard.dart';
+import 'package:billing_baba/features/licensing/guards/license_route_guard.dart';
 import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
@@ -109,6 +110,7 @@ import 'package:billing_baba/features/recycle_bin/presentation/recycle_bin_page.
 import 'package:billing_baba/features/utilities/presentation/import_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_parties_page.dart';
 import 'package:flutter/material.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -201,6 +203,8 @@ GoRouter createAppRouter({
           }
         case AuthStatus.authenticated:
           if (onLogin || onOtp) return AppRoutes.home;
+          final licenseRedirect = LicenseRouteGuard.redirect(ref, location);
+          if (licenseRedirect != null) return licenseRedirect;
           final permission = ref.read(permissionServiceProvider);
           final permissionRedirect = PermissionGuard.redirect(
             location,
@@ -1021,6 +1025,7 @@ class RouterRefreshListenable extends ChangeNotifier {
       ..listen<CompanySession?>(companySessionProvider, (_, _) {
         notifyListeners();
       })
-      ..listen(partySettingsProvider, (_, _) => notifyListeners());
+      ..listen(partySettingsProvider, (_, _) => notifyListeners())
+      ..listen(accountEntitlementsProvider, (_, _) => notifyListeners());
   }
 }

@@ -14,6 +14,8 @@ import 'package:billing_baba/features/subscription/application/subscription_chec
 import 'package:billing_baba/features/subscription/application/subscription_checkout_session_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
 import 'package:billing_baba/features/subscription/application/subscription_plan_type_resolver.dart';
+import 'package:billing_baba/features/subscription/domain/models/subscription_plan.dart';
+import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
 import 'package:billing_baba/features/subscription/domain/subscription_plan_metadata.dart';
 import 'package:billing_baba/features/subscription/presentation/desktop/review_order_summary_input.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
@@ -157,8 +159,43 @@ class _PlansPricingBody extends ConsumerWidget {
     return 'Get $tierLabel';
   }
 
+  void _openProReviewOrder(
+    BuildContext context,
+    WidgetRef ref,
+    SubscriptionPlan plan,
+  ) {
+    final metadata = metadataFor(SubscriptionPlanType.pro);
+    ref
+        .read(subscriptionCheckoutSessionProvider.notifier)
+        .startSession(
+          SubscriptionCheckoutSession(
+            input: ReviewOrderSummaryInput(
+              planType: SubscriptionPlanType.pro,
+              planName: SubscriptionPlanType.pro.displayName,
+              platform: PlanPlatform.desktopMobile,
+              duration: PlanDuration.oneYear,
+              discountedPrice: plan.amount,
+              originalPrice: plan.amount,
+              licenseType: metadata.licenseType,
+              deviceLimit: metadata.deviceLimit,
+              durationLabel: PlansPricingMapper.billingPeriodLabel(plan),
+              catalogPlanId: plan.id,
+            ),
+          ),
+        );
+
+    unawaited(context.push(AppRoutes.subscriptionReview));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (viewData.isProCatalog) {
+      return _ProCatalogPlansPricingBody(
+        viewData: viewData,
+        onSubscribe: (plan) => _openProReviewOrder(context, ref, plan),
+      );
+    }
+
     final selection = ref.watch(mobilePlansSelectionProvider);
     final plans = viewData.plans;
     final selectedPlan = plans.firstWhere(
@@ -238,6 +275,93 @@ class _PlansPricingBody extends ConsumerWidget {
             selection.platform,
             selection.duration,
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProCatalogPlansPricingBody extends StatefulWidget {
+  const _ProCatalogPlansPricingBody({
+    required this.viewData,
+    required this.onSubscribe,
+  });
+
+  final PlansPricingViewData viewData;
+  final ValueChanged<SubscriptionPlan> onSubscribe;
+
+  @override
+  State<_ProCatalogPlansPricingBody> createState() =>
+      _ProCatalogPlansPricingBodyState();
+}
+
+class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody> {
+  static final _priceFormat = NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
+    decimalDigits: 0,
+  );
+
+  late SubscriptionPlan _selectedPlan = widget.viewData.catalogPlans.first;
+
+  @override
+  Widget build(BuildContext context) {
+    final metadata = metadataFor(SubscriptionPlanType.pro);
+    final periodLabel = PlansPricingMapper.billingPeriodLabel(_selectedPlan);
+
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            children: [
+              Text(
+                metadata.description,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              for (final plan in widget.viewData.catalogPlans)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.lgBorder,
+                      side: BorderSide(
+                        color: plan.id == _selectedPlan.id
+                            ? AppColors.primary
+                            : Colors.grey.shade300,
+                      ),
+                    ),
+                    tileColor: AppColors.surface,
+                    leading: Radio<String>(
+                      value: plan.id,
+                      groupValue: _selectedPlan.id,
+                      onChanged: (_) => setState(() => _selectedPlan = plan),
+                    ),
+                    title: Text(
+                      PlansPricingMapper.billingPeriodLabel(plan),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(_priceFormat.format(plan.amount)),
+                    onTap: () => setState(() => _selectedPlan = plan),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        _StickyPlanCta(
+          label: 'Subscribe Now',
+          subtitle:
+              '${SubscriptionPlanType.pro.displayName} · $periodLabel · ${_priceFormat.format(_selectedPlan.amount)}',
+          onPressed: () => widget.onSubscribe(_selectedPlan),
         ),
       ],
     );

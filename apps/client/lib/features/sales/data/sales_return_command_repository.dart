@@ -15,6 +15,7 @@ import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _salesDocumentsEntity = 'sales_documents';
@@ -52,6 +53,7 @@ class SalesReturnCommandRepository {
     SalesDocumentDraftInput input, {
     required Map<String, String> itemNameToId,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final documentId = input.documentId ?? _uuid.v4();
@@ -244,6 +246,7 @@ class SalesReturnCommandRepository {
     String? godownId,
     FinalizeSalePaymentCommand? payment,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final document = await _local.getDocument(documentId);
     if (document == null) {
@@ -320,6 +323,7 @@ class SalesReturnCommandRepository {
   }
 
   Future<void> deleteDraft(String documentId) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final document = await _local.getDocument(documentId);
     if (document == null) {

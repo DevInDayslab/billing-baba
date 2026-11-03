@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 
 class PlanCatalogItemDto {
   const PlanCatalogItemDto({
+    required this.id,
     required this.plan,
     required this.name,
     required this.price,
@@ -16,6 +17,7 @@ class PlanCatalogItemDto {
 
   factory PlanCatalogItemDto.fromJson(Map<String, dynamic> json) {
     return PlanCatalogItemDto(
+      id: json['id'] as String? ?? '',
       plan: json['plan'] as String? ?? 'no_plan',
       name: json['name'] as String? ?? '',
       price: json['price'] as String? ?? '0',
@@ -24,6 +26,7 @@ class PlanCatalogItemDto {
     );
   }
 
+  final String id;
   final String plan;
   final String name;
   final String price;
@@ -129,11 +132,11 @@ class SubscriptionApi {
     });
   }
 
-  Future<CreateOrderResult> createOrder(SubscriptionPlanType planType) async {
+  Future<CreateOrderResult> createOrder({required String planId}) async {
     return _run(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         ApiEndpoints.subscriptionCreateOrder,
-        data: {'plan': planType.apiValue},
+        data: {'planId': planId},
       );
       return CreateOrderResult.fromJson(_readData(response));
     });

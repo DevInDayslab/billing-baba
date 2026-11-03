@@ -1026,7 +1026,7 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
 
   Widget _compactSuffixIcon({
     required String tooltip,
-    required IconData icon,
+    required Widget icon,
     VoidCallback? onPressed,
     Color? iconColor,
   }) {
@@ -1043,7 +1043,7 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      icon: Icon(icon, size: 18, color: color),
+      icon: icon,
       constraints: const BoxConstraints(
         minWidth: _rackSuffixIconSize,
         minHeight: _rackSuffixIconSize,
@@ -1053,25 +1053,35 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     );
   }
 
-
   Widget _rackSuffixActions() {
+    final infoIconColor = _isUploading
+        ? AppColors.textSecondary.withValues(alpha: 0.45)
+        : AppColors.textSecondary.withValues(alpha: 0.85);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         _compactSuffixIcon(
           tooltip: _isUploading ? 'Uploading…' : 'Upload rack photo',
-          icon: LucideIcons.camera,
+          icon: Icon(
+            LucideIcons.camera,
+            size: 18,
+            color: _isUploading
+                ? AppColors.textSecondary.withValues(alpha: 0.45)
+                : saleFieldFocusColor,
+          ),
           iconColor: saleFieldFocusColor,
           onPressed: _isUploading ? null : () => unawaited(_onCameraPressed()),
         ),
-        if (_canViewRackPhotoDetails())
+        if (_canViewRackPhotoDetails()) ...[
+          const SizedBox(width: AppSpacing.sm),
           _compactSuffixIcon(
             tooltip: 'View rack photo details',
-            icon: LucideIcons.eye,
+            icon: Icon(Icons.info_outline, size: 16, color: infoIconColor),
             onPressed: _isUploading
                 ? null
                 : () => unawaited(_openLatestRackPhotoDetails()),
           ),
+        ],
       ],
     );
   }
@@ -1277,6 +1287,12 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
                 decoration: buildFormControlDecoration(
                   labelText: 'Rack *',
                   suffix: _rackSuffixActions(),
+                  contentPadding: const EdgeInsets.fromLTRB(
+                    12,
+                    10,
+                    8,
+                    14,
+                  ),
                 ),
                 onTap: _activateSection,
                 onChanged: (value) {

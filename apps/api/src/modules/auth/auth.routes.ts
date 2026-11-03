@@ -14,6 +14,7 @@ export function createAuthRoutes(config: AppConfig): FastifyPluginAsync {
     app.post('/refresh', controller.refresh);
     app.post('/logout', { preHandler: authenticate }, controller.logout);
     app.get('/me', { preHandler: authenticate }, controller.me);
+    app.patch('/me/contact', { preHandler: authenticate }, controller.updateAccountContact);
     app.post(
       '/me/avatar',
       { preHandler: authenticate },

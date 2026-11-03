@@ -3,6 +3,7 @@ import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/crm/data/sources/deal_local_source.dart';
 import 'package:billing_baba/features/crm/data/sources/deal_remote_source.dart';
 import 'package:billing_baba/features/crm/domain/models/deal.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 class DealRepository {
   DealRepository({
@@ -30,6 +31,7 @@ class DealRepository {
       _local.getDealById(businessId, dealId);
 
   Future<Deal> saveDeal(Deal deal, {required String operation}) async {
+    assertLicensedMutation();
     await _local.upsertDeal(deal);
     await _enqueue(
       businessId: deal.businessId,

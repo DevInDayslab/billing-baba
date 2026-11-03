@@ -4,6 +4,7 @@ import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/settings/data/business_settings_local_source.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _settingsEntity = 'business_settings';
@@ -42,6 +43,7 @@ class BusinessSettingsMasterRepository {
   Future<BusinessSettingsDto> upsert(
     UpdateBusinessSettingsRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getByBusinessId(businessId);
     final now = DateTime.now().toUtc();
@@ -187,6 +189,7 @@ class BusinessSettingsMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;

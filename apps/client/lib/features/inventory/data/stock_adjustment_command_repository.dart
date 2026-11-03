@@ -2,6 +2,7 @@ import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/models/requests/movement_requests.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:uuid/uuid.dart';
 
 const _uuid = Uuid();
@@ -21,6 +22,7 @@ class StockAdjustmentCommandRepository {
   final String? Function()? _deviceIdReader;
 
   Future<void> applyAdjustment(CreateMovementRequest request) async {
+    assertLicensedMutation();
     final businessId = _businessIdReader().trim();
     if (businessId.isEmpty) {
       throw StateError('No business selected for stock adjustment');

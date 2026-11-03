@@ -53,8 +53,9 @@ Future<SubscriptionPaymentHostResult?> showRazorpayDesktopCheckout(
         planType: planType,
         orderErrorMessage: orderErrorMessage,
         onResult: (result) {
-          if (Navigator.of(dialogContext).canPop()) {
-            Navigator.of(dialogContext).pop();
+          final navigator = Navigator.of(dialogContext, rootNavigator: true);
+          if (navigator.canPop()) {
+            navigator.pop();
           }
           if (!completer.isCompleted) {
             completer.complete(result);
@@ -125,6 +126,48 @@ String _checkoutHtml(Map<String, dynamic> options) {
 <body>
   <div id="loading"><div class="spinner"></div><div>Loading payment...</div></div>
   <script>
+    function postPaymentBridge(payload) {
+      var json = JSON.stringify(payload);
+      try {
+        if (
+          window.flutter_inappwebview &&
+          window.flutter_inappwebview.callHandler
+        ) {
+          window.flutter_inappwebview.callHandler('PaymentBridge', json);
+          return;
+        }
+      } catch (e) {}
+      try {
+        if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage) {
+          window.chrome.webview.postMessage(json);
+          return;
+        }
+      } catch (e2) {}
+      var event = payload && payload.event ? payload.event : 'payment_failed';
+      if (event === 'payment_success') {
+        var params = 'razorpay_payment_id=' +
+          encodeURIComponent(payload.razorpay_payment_id || '');
+        if (payload.razorpay_order_id) {
+          params += '&razorpay_order_id=' +
+            encodeURIComponent(payload.razorpay_order_id);
+        }
+        if (payload.razorpay_signature) {
+          params += '&razorpay_signature=' +
+            encodeURIComponent(payload.razorpay_signature);
+        }
+        window.location.href = 'razorpay://success?' + params;
+      } else if (event === 'payment_cancelled') {
+        window.location.href = 'razorpay://dismiss';
+      } else {
+        var code = payload && payload.code ? payload.code : 'UNKNOWN_ERROR';
+        var description = payload && payload.description
+          ? payload.description
+          : 'Payment failed';
+        window.location.href = 'razorpay://error?code=' +
+          encodeURIComponent(code) + '&description=' + encodeURIComponent(description);
+      }
+    }
+
     (function forceDesktopEnvironment() {
       try {
         Object.defineProperty(navigator, 'maxTouchPoints', {
@@ -157,8 +200,11 @@ String _checkoutHtml(Map<String, dynamic> options) {
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.onload = function () { setTimeout(initPayment, 100); };
     script.onerror = function () {
-      window.location.href = 'razorpay://error?code=SCRIPT_LOAD_ERROR&description=' +
-        encodeURIComponent('Failed to load Razorpay');
+      postPaymentBridge({
+        event: 'payment_failed',
+        code: 'SCRIPT_LOAD_ERROR',
+        description: 'Failed to load Razorpay',
+      });
     };
     document.head.appendChild(script);
 
@@ -170,30 +216,35 @@ String _checkoutHtml(Map<String, dynamic> options) {
         options.modal.backdropclose = false;
         options.modal.escape = false;
         options.handler = function (response) {
-          var params = 'razorpay_payment_id=' + encodeURIComponent(response.razorpay_payment_id || '');
-          if (response.razorpay_order_id) {
-            params += '&razorpay_order_id=' + encodeURIComponent(response.razorpay_order_id);
-          }
-          if (response.razorpay_signature) {
-            params += '&razorpay_signature=' + encodeURIComponent(response.razorpay_signature);
-          }
-          window.location.href = 'razorpay://success?' + params;
+          postPaymentBridge({
+            event: 'payment_success',
+            razorpay_payment_id: response.razorpay_payment_id || '',
+            razorpay_order_id: response.razorpay_order_id || '',
+            razorpay_signature: response.razorpay_signature || '',
+          });
         };
         options.modal.ondismiss = function () {
-          window.location.href = 'razorpay://dismiss';
+          postPaymentBridge({ event: 'payment_cancelled' });
         };
         var rzp = new Razorpay(options);
+        window.__bbRazorpayInstance = rzp;
         rzp.on('payment.failed', function (response) {
           var error = response.error || {};
-          var params = 'code=' + encodeURIComponent(error.code || 'UNKNOWN_ERROR');
-          params += '&description=' + encodeURIComponent(error.description || 'Payment failed');
-          window.location.href = 'razorpay://error?' + params;
+          postPaymentBridge({
+            event: 'payment_failed',
+            code: error.code || 'UNKNOWN_ERROR',
+            description: error.description || 'Payment failed',
+          });
         });
         document.getElementById('loading').style.display = 'none';
+        postPaymentBridge({ event: 'payment_started' });
         rzp.open();
       } catch (error) {
-        window.location.href = 'razorpay://error?code=INIT_ERROR&description=' +
-          encodeURIComponent(error.message);
+        postPaymentBridge({
+          event: 'payment_failed',
+          code: 'INIT_ERROR',
+          description: error.message || String(error),
+        });
       }
     }
   </script>
@@ -235,6 +286,8 @@ class _RazorpayDesktopCheckoutDialogState
   var _isStuck = false;
   Timer? _stuckTimer;
   final FocusNode _focusNode = FocusNode();
+  InAppWebViewController? _checkoutController;
+  NavigatorState? _bankPopupNavigator;
 
   /// Captured once so MediaQuery / window resize rebuilds do not recreate
   /// the WKWebView (which was thrashing memory and freezing checkout).
@@ -331,6 +384,8 @@ class _RazorpayDesktopCheckoutDialogState
   }
 
   void _cancelCheckout() {
+    unawaited(_closeEmbeddedRazorpayModal());
+    _closeBankPopupIfOpen();
     _emitResult(
       SubscriptionPaymentHostResult(
         order: _order,
@@ -339,10 +394,124 @@ class _RazorpayDesktopCheckoutDialogState
     );
   }
 
+  Future<void> _closeEmbeddedRazorpayModal() async {
+    final controller = _checkoutController;
+    if (controller == null) return;
+    try {
+      await controller.evaluateJavascript(
+        source: '''
+          try {
+            if (window.__bbRazorpayInstance && window.__bbRazorpayInstance.close) {
+              window.__bbRazorpayInstance.close();
+            }
+          } catch (e) {}
+        ''',
+      );
+    } on Object catch (error) {
+      debugPrint('[checkout] close razorpay: $error');
+    }
+  }
+
+  void _closeBankPopupIfOpen() {
+    final popupNav = _bankPopupNavigator;
+    if (popupNav != null && popupNav.mounted && popupNav.canPop()) {
+      popupNav.pop();
+    }
+    _bankPopupNavigator = null;
+  }
+
+  void _handleBridgeMessage(Object? raw) {
+    if (_resultSent) return;
+    final order = _order;
+    if (order == null) return;
+
+    Map<String, dynamic>? payload;
+    if (raw is String) {
+      try {
+        payload = jsonDecode(raw) as Map<String, dynamic>;
+      } on Object {
+        debugPrint('[checkout] invalid bridge payload: $raw');
+        return;
+      }
+    } else if (raw is Map) {
+      payload = Map<String, dynamic>.from(raw);
+    } else {
+      return;
+    }
+
+    final event = payload['event'] as String? ?? '';
+    switch (event) {
+      case 'payment_started':
+        return;
+      case 'payment_cancelled':
+        _closeBankPopupIfOpen();
+        _emitResult(
+          SubscriptionPaymentHostResult(
+            order: order,
+            payment: const PaymentBridgeCancelled(),
+          ),
+        );
+      case 'payment_success':
+        final paymentId = payload['razorpay_payment_id'] as String? ?? '';
+        final orderId = payload['razorpay_order_id'] as String? ?? '';
+        final signature = payload['razorpay_signature'] as String? ?? '';
+        if (paymentId.isEmpty || orderId.isEmpty || signature.isEmpty) {
+          _emitResult(
+            SubscriptionPaymentHostResult(
+              order: order,
+              payment: const PaymentBridgeFailed(
+                'Incomplete payment response from Razorpay.',
+              ),
+            ),
+          );
+          return;
+        }
+        _emitResult(
+          SubscriptionPaymentHostResult(
+            order: order,
+            payment: PaymentBridgeSuccess(
+              razorpayPaymentId: paymentId,
+              razorpayOrderId: orderId,
+              razorpaySignature: signature,
+            ),
+          ),
+        );
+      case 'payment_failed':
+        _emitResult(
+          SubscriptionPaymentHostResult(
+            order: order,
+            payment: PaymentBridgeFailed(
+              payload['description'] as String? ?? 'Payment failed.',
+            ),
+          ),
+        );
+      default:
+        debugPrint('[checkout] unknown bridge event: $event');
+    }
+  }
+
+  void _registerCheckoutController(InAppWebViewController controller) {
+    _checkoutController = controller;
+    controller.addJavaScriptHandler(
+      handlerName: 'PaymentBridge',
+      callback: (args) {
+        _handleBridgeMessage(args.isNotEmpty ? args.first : null);
+        return null;
+      },
+    );
+  }
+
+  void _tryHandleRazorpaySchemeUrl(String? url) {
+    if (url == null || !url.startsWith('razorpay://')) return;
+    _handleCustomSchemeUrl(url);
+  }
+
   void _emitResult(SubscriptionPaymentHostResult? result) {
     if (_resultSent) return;
     _resultSent = true;
     _stuckTimer?.cancel();
+    _closeBankPopupIfOpen();
+    unawaited(_closeEmbeddedRazorpayModal());
     widget.onResult(result);
   }
 
@@ -442,13 +611,13 @@ class _RazorpayDesktopCheckoutDialogState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // SizedBox(
-                      //   height: _checkoutChromeHeight,
-                      //   child: _CheckoutHostChrome(
-                      //     isStuck: _isStuck,
-                      //     onCancel: _cancelCheckout,
-                      //   ),
-                      // ),
+                      SizedBox(
+                        height: _checkoutChromeHeight,
+                        child: _CheckoutHostChrome(
+                          isStuck: _isStuck,
+                          onCancel: _cancelCheckout,
+                        ),
+                      ),
                       if (_isStuck) const _CheckoutStuckBanner(),
                       Expanded(
                         child: _isResolvingOrder
@@ -461,48 +630,47 @@ class _RazorpayDesktopCheckoutDialogState
               ),
             ),
           ),
-          // Extra escape hatch above the dialog — never overlaps WKWebView.
-          // Positioned(
-          //   top: 12,
-          //   right: 12,
-          //   child: Material(
-          //     elevation: 6,
-          //     color: AppColors.surface,
-          //     borderRadius: BorderRadius.circular(24),
-          //     child: InkWell(
-          //       borderRadius: BorderRadius.circular(24),
-          //       onTap: _cancelCheckout,
-          //       child: Padding(
-          //         padding: const EdgeInsets.symmetric(
-          //           horizontal: AppSpacing.md,
-          //           vertical: AppSpacing.sm,
-          //         ),
-          //         child: Row(
-          //           mainAxisSize: MainAxisSize.min,
-          //           children: [
-          //             Icon(
-          //               Icons.close,
-          //               size: AppIconSize.md,
-          //               color: _isStuck
-          //                   ? AppColors.error
-          //                   : AppColors.textSecondary,
-          //             ),
-          //             const SizedBox(width: AppSpacing.xs),
-          //             Text(
-          //               'Cancel payment',
-          //               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          //                 color: _isStuck
-          //                     ? AppColors.error
-          //                     : AppColors.textPrimary,
-          //                 fontWeight: FontWeight.w600,
-          //               ),
-          //             ),
-          //           ],
-          //         ),
-          //       ),
-          //     ),
-          //   ),
-          // ),
+          Positioned(
+            top: 12,
+            right: 12,
+            child: Material(
+              elevation: 6,
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(24),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: _cancelCheckout,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.close,
+                        size: AppIconSize.md,
+                        color: _isStuck
+                            ? AppColors.error
+                            : AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        'Cancel payment',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: _isStuck
+                              ? AppColors.error
+                              : AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -517,6 +685,10 @@ class _RazorpayDesktopCheckoutDialogState
 
     return InAppWebView(
       key: ValueKey(order.paymentUuid),
+      onWebViewCreated: _registerCheckoutController,
+      onLoadStart: (controller, url) {
+        _tryHandleRazorpaySchemeUrl(url?.toString());
+      },
       initialData: InAppWebViewInitialData(
         data: html,
         encoding: 'utf-8',
@@ -526,7 +698,7 @@ class _RazorpayDesktopCheckoutDialogState
       shouldOverrideUrlLoading: (controller, navigationAction) async {
         final url = navigationAction.request.url.toString();
         if (url.startsWith('razorpay://')) {
-          _handleCustomSchemeUrl(url);
+          _tryHandleRazorpaySchemeUrl(url);
           return NavigationActionPolicy.CANCEL;
         }
         return NavigationActionPolicy.ALLOW;
@@ -553,6 +725,7 @@ class _RazorpayDesktopCheckoutDialogState
             context: context,
             barrierDismissible: false,
             builder: (popupContext) {
+              _bankPopupNavigator = Navigator.of(popupContext);
               return Dialog(
                 backgroundColor: Colors.transparent,
                 insetPadding: const EdgeInsets.all(16),
@@ -575,6 +748,7 @@ class _RazorpayDesktopCheckoutDialogState
                         children: [
                           _BankPopupChrome(
                             onClose: () {
+                              _bankPopupNavigator = null;
                               Navigator.of(popupContext).pop();
                             },
                           ),
@@ -586,6 +760,7 @@ class _RazorpayDesktopCheckoutDialogState
                                 transparentBackground: true,
                               ),
                               onCloseWindow: (_) {
+                                _bankPopupNavigator = null;
                                 if (Navigator.of(popupContext).canPop()) {
                                   Navigator.of(popupContext).pop();
                                 }

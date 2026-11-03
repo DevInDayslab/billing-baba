@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -362,6 +363,7 @@ class SyncQueue {
     String? mutationId,
     String? commandId,
   }) async {
+    assertLicensedMutation();
     final id = _uuid.v4();
     final job = SyncJob(
       id: id,

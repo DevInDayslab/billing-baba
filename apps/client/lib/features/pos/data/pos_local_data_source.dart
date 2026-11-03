@@ -7,6 +7,7 @@ import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/held_bill_storage.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -24,6 +25,7 @@ class PosLocalDataSource {
     required List<SalesDocumentLineDto> lineDtos,
     required List<PaymentEntry> payments,
   }) {
+    assertLicensedMutation();
     return _db.transaction(() async {
       final createdAt = DateTime.tryParse(dto.createdAt) ?? DateTime.now();
       final totalAmount = double.tryParse(dto.subtotal) ?? 0;
@@ -141,6 +143,7 @@ class PosLocalDataSource {
   }
 
   Future<void> saveHeldBill(String businessId, HeldBill bill) async {
+    assertLicensedMutation();
     await _db
         .into(_db.heldBillsLocal)
         .insertOnConflictUpdate(
@@ -168,6 +171,7 @@ class PosLocalDataSource {
   }
 
   Future<void> deleteHeldBill(String businessId, String id) async {
+    assertLicensedMutation();
     await (_db.delete(_db.heldBillsLocal)..where(
           (row) => row.id.equals(id) & row.businessId.equals(businessId),
         ))

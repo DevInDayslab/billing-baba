@@ -450,6 +450,22 @@ subscriptionPlanMetadataRegistry = {
     ),
     originalPriceMultiplier: 52999 / 20129.56,
   ),
+  SubscriptionPlanType.pro: SubscriptionPlanMetadata(
+    description: 'Full access to Billing Baba — billing, inventory, POS, and sync.',
+    durationLabel: 'Flexible',
+    deviceLimit: 99,
+    licenseType: 'Full access',
+    cardFeatures: subscriptionFeaturesByPlatform,
+    priceMultipliers: _priceMultipliersForPlan(
+      baseOneYearDesktopMobile: 9000,
+      threeYearDesktopMobile: 9000,
+      threeYearDesktop: 9000,
+      threeYearMobile: 9000,
+      oneYearMobile: 1000,
+    ),
+    originalPriceMultiplier: 1,
+    isPopular: true,
+  ),
 };
 
 SubscriptionPlanMetadata metadataFor(SubscriptionPlanType planType) {

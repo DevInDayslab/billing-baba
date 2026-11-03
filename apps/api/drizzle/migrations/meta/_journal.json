@@ -491,6 +491,27 @@
       "when": 1789500000000,
       "tag": "0069_sales_document_line_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1789600000000,
+      "tag": "0070_account_subscriptions_enum",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1789700000000,
+      "tag": "0071_account_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1789800000000,
+      "tag": "0072_pro_plan_seed",
+      "breakpoints": true
     }
   ]
 }

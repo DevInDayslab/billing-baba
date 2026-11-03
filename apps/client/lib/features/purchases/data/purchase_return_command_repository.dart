@@ -13,6 +13,7 @@ import 'package:billing_baba/features/purchases/models/purchase_document_draft_i
 import 'package:billing_baba/features/purchases/purchase_constants.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _purchaseDocumentsEntity = 'purchase_documents';
@@ -50,6 +51,7 @@ class PurchaseReturnCommandRepository {
     PurchaseDocumentDraftInput input, {
     required Map<String, String> itemNameToId,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final documentId = input.documentId ?? _uuid.v4();
@@ -228,6 +230,7 @@ class PurchaseReturnCommandRepository {
     String? godownId,
     FinalizePurchasePaymentCommand? payment,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final document = await _local.getDocument(documentId);
     if (document == null) {
@@ -306,6 +309,7 @@ class PurchaseReturnCommandRepository {
   }
 
   Future<void> deleteDraft(String documentId) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final document = await _local.getDocument(documentId);
     if (document == null) {

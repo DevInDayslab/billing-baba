@@ -165,11 +165,11 @@ export class ItemMediaService extends InventoryServiceBase {
         options.replacesImageId,
       );
       if (replaced) {
-        if (options.isPrimary === undefined && replaced.isPrimary) {
+        if (options.isPrimary === undefined && replaced.is_primary) {
           isPrimary = true;
         }
         if (options.sortOrder === undefined) {
-          sortOrder = replaced.sortOrder;
+          sortOrder = replaced.sort_order;
         }
       }
     }

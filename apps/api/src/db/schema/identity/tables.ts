@@ -11,7 +11,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { businesses } from '../business/tables';
 import { syncedBusinessColumns, timestamptz, uuidPrimaryKey } from '../columns';
-import { attendanceStatusEnum, userRoleEnum } from '../enums';
+import {
+  attendanceStatusEnum,
+  subscriptionPlanEnum,
+  subscriptionStatusEnum,
+  userRoleEnum,
+} from '../enums';
 
 const businessId = () =>
   syncedBusinessColumns.businessId.notNull().references(() => businesses.id);
@@ -28,6 +33,13 @@ export const accounts = pgTable(
     avatarMediaAssetId: uuid('avatar_media_asset_id'),
     timezone: text('timezone').notNull().default('Asia/Kolkata'),
     language: text('language').notNull().default('en'),
+    currentPlan: subscriptionPlanEnum('current_plan')
+      .notNull()
+      .default('no_plan'),
+    planStatus: subscriptionStatusEnum('plan_status')
+      .notNull()
+      .default('active'),
+    planExpiresAt: timestamptz('plan_expires_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },

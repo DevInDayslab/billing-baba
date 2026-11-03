@@ -1412,6 +1412,34 @@ Billing Baba needs cloud-backed plan purchase and storage for Gold and Platinum 
 
 ---
 
+## ADR-042: Account-Level Licensing and Preview Mode
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-11-03 |
+| **Status** | Accepted |
+
+#### Context
+
+Billing Baba needs a single **Pro** subscription per **account**, server-enforced licensing, a local **preview** experience for unlicensed users, Razorpay for 1/3/6/12 month tiers, and at most **two GST-registered companies** per licensed account.
+
+#### Decision
+
+- Authoritative plan state on **`accounts`**; mirror to owned **`businesses`** when the account plan changes.
+- Multiple **`subscription_plans`** rows for `pro` × `{30,90,180,365}` days; checkout uses **`planId`**.
+- Subscription **`create-order` / `verify`** use **`account_id`** from JWT.
+- **`GET /auth/me`** includes **`entitlements`**; **`GET /subscription/account/entitlements`** also available.
+- **`ENFORCE_ACCOUNT_LICENSE`** (default on in production) blocks sync and mutating APIs with **`403 LICENSE_REQUIRED`** when the owner account has no active plan.
+- GST cap enforced when setting **`gstin`** on create/update profile.
+- Collaborators use the **owner account** license; business profile/commerce writes require **owner** role.
+
+#### Consequences
+
+- Legacy business subscriptions migrate to account (longest active expiry wins).
+- Client preview mode seeds local demo data, disables sync, and shows upgrade paywall on save actions.
+
+---
+
 ## ADR-039: Client Checkout Rebuild — Clean WebView, No DOM Hacks
 
 | Field | Value |

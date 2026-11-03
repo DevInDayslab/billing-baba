@@ -320,7 +320,7 @@ $AuthUserCopyWith<$Res> get user {
 /// @nodoc
 mixin _$MeResponse {
 
- AuthUser get user; List<BusinessSummary> get businesses; AccountProfile get profile;@JsonKey(name: 'selected_business') BusinessSummary? get selectedBusiness;
+ AuthUser get user; List<BusinessSummary> get businesses; AccountProfile get profile;@JsonKey(name: 'selected_business') BusinessSummary? get selectedBusiness;@JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson) AccountEntitlements? get entitlements;
 /// Create a copy of MeResponse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -333,16 +333,16 @@ $MeResponseCopyWith<MeResponse> get copyWith => _$MeResponseCopyWithImpl<MeRespo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MeResponse&&(identical(other.user, user) || other.user == user)&&const DeepCollectionEquality().equals(other.businesses, businesses)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.selectedBusiness, selectedBusiness) || other.selectedBusiness == selectedBusiness));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MeResponse&&(identical(other.user, user) || other.user == user)&&const DeepCollectionEquality().equals(other.businesses, businesses)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.selectedBusiness, selectedBusiness) || other.selectedBusiness == selectedBusiness)&&(identical(other.entitlements, entitlements) || other.entitlements == entitlements));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,user,const DeepCollectionEquality().hash(businesses),profile,selectedBusiness);
+int get hashCode => Object.hash(runtimeType,user,const DeepCollectionEquality().hash(businesses),profile,selectedBusiness,entitlements);
 
 @override
 String toString() {
-  return 'MeResponse(user: $user, businesses: $businesses, profile: $profile, selectedBusiness: $selectedBusiness)';
+  return 'MeResponse(user: $user, businesses: $businesses, profile: $profile, selectedBusiness: $selectedBusiness, entitlements: $entitlements)';
 }
 
 
@@ -353,7 +353,7 @@ abstract mixin class $MeResponseCopyWith<$Res>  {
   factory $MeResponseCopyWith(MeResponse value, $Res Function(MeResponse) _then) = _$MeResponseCopyWithImpl;
 @useResult
 $Res call({
- AuthUser user, List<BusinessSummary> businesses, AccountProfile profile,@JsonKey(name: 'selected_business') BusinessSummary? selectedBusiness
+ AuthUser user, List<BusinessSummary> businesses, AccountProfile profile,@JsonKey(name: 'selected_business') BusinessSummary? selectedBusiness,@JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson) AccountEntitlements? entitlements
 });
 
 
@@ -370,13 +370,14 @@ class _$MeResponseCopyWithImpl<$Res>
 
 /// Create a copy of MeResponse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? user = null,Object? businesses = null,Object? profile = null,Object? selectedBusiness = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? user = null,Object? businesses = null,Object? profile = null,Object? selectedBusiness = freezed,Object? entitlements = freezed,}) {
   return _then(_self.copyWith(
 user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as AuthUser,businesses: null == businesses ? _self.businesses : businesses // ignore: cast_nullable_to_non_nullable
 as List<BusinessSummary>,profile: null == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
 as AccountProfile,selectedBusiness: freezed == selectedBusiness ? _self.selectedBusiness : selectedBusiness // ignore: cast_nullable_to_non_nullable
-as BusinessSummary?,
+as BusinessSummary?,entitlements: freezed == entitlements ? _self.entitlements : entitlements // ignore: cast_nullable_to_non_nullable
+as AccountEntitlements?,
   ));
 }
 /// Create a copy of MeResponse
@@ -491,10 +492,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AuthUser user,  List<BusinessSummary> businesses,  AccountProfile profile, @JsonKey(name: 'selected_business')  BusinessSummary? selectedBusiness)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( AuthUser user,  List<BusinessSummary> businesses,  AccountProfile profile, @JsonKey(name: 'selected_business')  BusinessSummary? selectedBusiness, @JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson)  AccountEntitlements? entitlements)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MeResponse() when $default != null:
-return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness);case _:
+return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness,_that.entitlements);case _:
   return orElse();
 
 }
@@ -512,10 +513,10 @@ return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AuthUser user,  List<BusinessSummary> businesses,  AccountProfile profile, @JsonKey(name: 'selected_business')  BusinessSummary? selectedBusiness)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( AuthUser user,  List<BusinessSummary> businesses,  AccountProfile profile, @JsonKey(name: 'selected_business')  BusinessSummary? selectedBusiness, @JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson)  AccountEntitlements? entitlements)  $default,) {final _that = this;
 switch (_that) {
 case _MeResponse():
-return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness);case _:
+return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness,_that.entitlements);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -532,10 +533,10 @@ return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AuthUser user,  List<BusinessSummary> businesses,  AccountProfile profile, @JsonKey(name: 'selected_business')  BusinessSummary? selectedBusiness)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( AuthUser user,  List<BusinessSummary> businesses,  AccountProfile profile, @JsonKey(name: 'selected_business')  BusinessSummary? selectedBusiness, @JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson)  AccountEntitlements? entitlements)?  $default,) {final _that = this;
 switch (_that) {
 case _MeResponse() when $default != null:
-return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness);case _:
+return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness,_that.entitlements);case _:
   return null;
 
 }
@@ -547,7 +548,7 @@ return $default(_that.user,_that.businesses,_that.profile,_that.selectedBusiness
 @JsonSerializable()
 
 class _MeResponse implements MeResponse {
-  const _MeResponse({required this.user, required final  List<BusinessSummary> businesses, required this.profile, @JsonKey(name: 'selected_business') this.selectedBusiness}): _businesses = businesses;
+  const _MeResponse({required this.user, required final  List<BusinessSummary> businesses, required this.profile, @JsonKey(name: 'selected_business') this.selectedBusiness, @JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson) this.entitlements}): _businesses = businesses;
   factory _MeResponse.fromJson(Map<String, dynamic> json) => _$MeResponseFromJson(json);
 
 @override final  AuthUser user;
@@ -560,6 +561,7 @@ class _MeResponse implements MeResponse {
 
 @override final  AccountProfile profile;
 @override@JsonKey(name: 'selected_business') final  BusinessSummary? selectedBusiness;
+@override@JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson) final  AccountEntitlements? entitlements;
 
 /// Create a copy of MeResponse
 /// with the given fields replaced by the non-null parameter values.
@@ -574,16 +576,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MeResponse&&(identical(other.user, user) || other.user == user)&&const DeepCollectionEquality().equals(other._businesses, _businesses)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.selectedBusiness, selectedBusiness) || other.selectedBusiness == selectedBusiness));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MeResponse&&(identical(other.user, user) || other.user == user)&&const DeepCollectionEquality().equals(other._businesses, _businesses)&&(identical(other.profile, profile) || other.profile == profile)&&(identical(other.selectedBusiness, selectedBusiness) || other.selectedBusiness == selectedBusiness)&&(identical(other.entitlements, entitlements) || other.entitlements == entitlements));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,user,const DeepCollectionEquality().hash(_businesses),profile,selectedBusiness);
+int get hashCode => Object.hash(runtimeType,user,const DeepCollectionEquality().hash(_businesses),profile,selectedBusiness,entitlements);
 
 @override
 String toString() {
-  return 'MeResponse(user: $user, businesses: $businesses, profile: $profile, selectedBusiness: $selectedBusiness)';
+  return 'MeResponse(user: $user, businesses: $businesses, profile: $profile, selectedBusiness: $selectedBusiness, entitlements: $entitlements)';
 }
 
 
@@ -594,7 +596,7 @@ abstract mixin class _$MeResponseCopyWith<$Res> implements $MeResponseCopyWith<$
   factory _$MeResponseCopyWith(_MeResponse value, $Res Function(_MeResponse) _then) = __$MeResponseCopyWithImpl;
 @override @useResult
 $Res call({
- AuthUser user, List<BusinessSummary> businesses, AccountProfile profile,@JsonKey(name: 'selected_business') BusinessSummary? selectedBusiness
+ AuthUser user, List<BusinessSummary> businesses, AccountProfile profile,@JsonKey(name: 'selected_business') BusinessSummary? selectedBusiness,@JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson) AccountEntitlements? entitlements
 });
 
 
@@ -611,13 +613,14 @@ class __$MeResponseCopyWithImpl<$Res>
 
 /// Create a copy of MeResponse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? user = null,Object? businesses = null,Object? profile = null,Object? selectedBusiness = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? user = null,Object? businesses = null,Object? profile = null,Object? selectedBusiness = freezed,Object? entitlements = freezed,}) {
   return _then(_MeResponse(
 user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as AuthUser,businesses: null == businesses ? _self._businesses : businesses // ignore: cast_nullable_to_non_nullable
 as List<BusinessSummary>,profile: null == profile ? _self.profile : profile // ignore: cast_nullable_to_non_nullable
 as AccountProfile,selectedBusiness: freezed == selectedBusiness ? _self.selectedBusiness : selectedBusiness // ignore: cast_nullable_to_non_nullable
-as BusinessSummary?,
+as BusinessSummary?,entitlements: freezed == entitlements ? _self.entitlements : entitlements // ignore: cast_nullable_to_non_nullable
+as AccountEntitlements?,
   ));
 }
 

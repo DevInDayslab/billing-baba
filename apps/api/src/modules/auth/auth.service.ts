@@ -4,6 +4,7 @@ import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
 import { AppError } from '../../shared/errors/app-error';
 import { AccountAvatarService } from '../business/business-branding.service';
+import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { AuthRepository } from './auth.repository';
 import type {
   AccountProfileResponse,
@@ -509,6 +510,10 @@ export class AuthService {
       }
     }
 
+    const entitlements = await AccountEntitlementService.fromGlobalDb().getAccountEntitlements(
+      payload.account_id,
+    );
+
     return {
       user,
       businesses,
@@ -524,6 +529,30 @@ export class AuthService {
           accountRow.avatarUrl,
         ),
       },
+      entitlements,
+    };
+  }
+
+  async updateAccountContact(
+    payload: JwtAccessPayload,
+    input: { email: string; phone: string },
+  ): Promise<AccountProfileResponse> {
+    const accountRow = await this.repository.updateAccountContact({
+      accountId: payload.account_id,
+      email: input.email.trim(),
+      phone: input.phone.trim(),
+    });
+
+    return {
+      ...buildProfileResponse(accountRow),
+      avatar_url: await new AccountAvatarService({
+        config: this.config,
+        authRepository: this.repository,
+      }).resolveAvatarUrl(
+        accountRow.id,
+        accountRow.avatarMediaAssetId,
+        accountRow.avatarUrl,
+      ),
     };
   }
 }

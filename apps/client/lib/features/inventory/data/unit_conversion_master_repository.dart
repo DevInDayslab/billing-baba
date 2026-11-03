@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.d
 import 'package:billing_baba/features/inventory/models/dto/unit_conversion_dto.dart';
 import 'package:billing_baba/features/inventory/models/requests/unit_requests.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _unitConversionsEntity = 'unit_conversions';
@@ -58,6 +59,7 @@ class UnitConversionMasterRepository {
   }
 
   Future<List<UnitConversionDto>> listForFromUnit(String fromUnitId) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     return _local.listForFromUnit(
       businessId: businessId,
@@ -67,6 +69,7 @@ class UnitConversionMasterRepository {
   }
 
   Future<PaginatedUnitConversionsDto> list(UnitConversionListQuery query) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final all = await _local.listFiltered(
       businessId: businessId,
@@ -89,6 +92,7 @@ class UnitConversionMasterRepository {
   }
 
   Future<UnitConversionDto> create(CreateUnitConversionRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final fromUnitId = request.fromUnitId.trim();
     final toUnitId = request.toUnitId.trim();
@@ -150,6 +154,7 @@ class UnitConversionMasterRepository {
     String id,
     UpdateUnitConversionRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
@@ -210,6 +215,7 @@ class UnitConversionMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
@@ -229,6 +235,7 @@ class UnitConversionMasterRepository {
 
   /// Best-effort pull when local store is empty (multi-device).
   Future<void> hydrateFromRemoteIfEmpty() async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final sample = await _local.listFiltered(
       businessId: businessId,

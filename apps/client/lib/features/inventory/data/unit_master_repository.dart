@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.d
 import 'package:billing_baba/features/inventory/models/dto/unit_dto.dart';
 import 'package:billing_baba/features/inventory/models/requests/unit_requests.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _unitsEntity = 'unit_definitions';
@@ -38,6 +39,7 @@ class UnitMasterRepository {
   }
 
   Future<PaginatedUnitsDto> list(UnitListQuery query) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listActive(
@@ -73,6 +75,7 @@ class UnitMasterRepository {
   }
 
   Future<UnitDetailDto> create(CreateUnitRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -112,6 +115,7 @@ class UnitMasterRepository {
   }
 
   Future<UnitDetailDto> update(String id, UpdateUnitRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
@@ -158,6 +162,7 @@ class UnitMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;

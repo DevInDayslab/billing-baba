@@ -48,7 +48,7 @@ final class CreateOrderControllerProvider
 }
 
 String _$createOrderControllerHash() =>
-    r'98b95ffc6d96b1f99b8ee5810065cad542fb9cca';
+    r'028f4e5b838d8651192ff22ee7afbf6341c2e80a';
 
 abstract class _$CreateOrderController
     extends $Notifier<AsyncValue<CreateOrderResult?>> {

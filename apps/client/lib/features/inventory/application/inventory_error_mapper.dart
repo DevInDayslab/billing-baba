@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
+import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
 import 'package:dio/dio.dart';
 
 class InventoryOfflineException implements Exception {
@@ -83,6 +84,7 @@ abstract final class InventoryErrorMapper {
 
   /// Context-specific messages when saving an inventory item fails.
   static String messageForSaveItem(Object error) {
+    if (error is LicenseRequiredException) return error.message;
     if (error is ApiValidationException) {
       return validationMessage(error);
     }
