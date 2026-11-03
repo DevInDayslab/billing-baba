@@ -16,6 +16,10 @@ import 'package:billing_baba/features/parties/models/gstin_verification_response
 import 'package:billing_baba/features/parties/presentation/widgets/gstin_verification_dialogs.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/gst_company_limit.dart';
+import 'package:billing_baba/features/licensing/presentation/license_required_ui.dart';
+import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/gstin_auto_verification.dart';
 import 'package:billing_baba/shared/utils/gstin_validator.dart';
@@ -545,6 +549,11 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) return;
 
+    if (ref.read(isDemoExperienceProvider)) {
+      await showSubscriptionRequiredDialog(context, ref: ref);
+      return;
+    }
+
     final created = await ref
         .read(createBusinessFormProvider.notifier)
         .submit(
@@ -714,6 +723,13 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
   @override
   Widget build(BuildContext context) {
     final formState = ref.watch(createBusinessFormProvider);
+    final entitlements = ref.watch(accountEntitlementsProvider);
+    final ownedBusinesses = ref.watch(authProvider).session?.businesses;
+    final gstLimit = GstCompanyLimit.resolveLimit(entitlements);
+    final gstFieldLocked = GstCompanyLimit.isLimitReached(
+      entitlements: entitlements,
+      ownedBusinesses: ownedBusinesses,
+    );
 
     ref.listen<CreateBusinessFormState>(createBusinessFormProvider, (
       prev,
@@ -722,8 +738,14 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       if (next.showErrorDialog &&
           (prev == null || !prev.showErrorDialog) &&
           next.generalError != null) {
-        _showCreateErrorDialog(next.generalError!);
-        ref.read(createBusinessFormProvider.notifier).acknowledgeErrorDialog();
+        final message = next.generalError!;
+        if (isSubscriptionRequiredMessage(message)) {
+          ref.read(createBusinessFormProvider.notifier).clearErrors();
+          unawaited(showSubscriptionRequiredDialog(context, ref: ref));
+        } else {
+          _showCreateErrorDialog(message);
+          ref.read(createBusinessFormProvider.notifier).acknowledgeErrorDialog();
+        }
       }
     });
 
@@ -770,6 +792,10 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       gstinClientError: _gstinClientError,
       onClearSignature:
           _signaturePreviewBytes != null ? _clearSignature : null,
+      gstinReadOnly: gstFieldLocked,
+      gstCompanyLimitHint: gstFieldLocked
+          ? GstCompanyLimit.fieldBlockedHint(gstLimit)
+          : null,
     );
 
     final shell = widget.isDialog
@@ -953,6 +979,8 @@ class _CreateBusinessFormContent extends StatelessWidget {
     this.gstinClientError,
     this.onClearSignature,
     this.onAdjustSignature,
+    this.gstinReadOnly = false,
+    this.gstCompanyLimitHint,
   });
 
   final GlobalKey<FormState> formKey;
@@ -991,6 +1019,8 @@ class _CreateBusinessFormContent extends StatelessWidget {
   final VoidCallback onOpenPaymentDetails;
   final VoidCallback? onCancel;
   final VoidCallback onSubmit;
+  final bool gstinReadOnly;
+  final String? gstCompanyLimitHint;
 
   @override
   Widget build(BuildContext context) {
@@ -1214,13 +1244,24 @@ class _CreateBusinessFormContent extends StatelessWidget {
             controller: gstinController,
             focusNode: gstinFocusNode,
             hintText: '15-character GSTIN',
-            suffixIcon: gstinSuffixIcon,
-            onChanged: onGstinChanged,
+            suffixIcon: gstinReadOnly ? null : gstinSuffixIcon,
+            onChanged: gstinReadOnly ? null : onGstinChanged,
+            readOnly: gstinReadOnly,
             serverError: gstinClientError ?? formState.errorFor('gstin'),
             inputFormatters: gstinInputFormatters,
-            validator: Validators.gstin,
+            validator: gstinReadOnly ? (_) => null : Validators.gstin,
           ),
         ),
+        if (gstCompanyLimitHint != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            gstCompanyLimitHint!,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         BusinessLabeledField(
           label: 'Email',

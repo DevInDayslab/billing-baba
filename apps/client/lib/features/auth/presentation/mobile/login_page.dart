@@ -26,7 +26,18 @@ class _MobileLoginPageState extends ConsumerState<MobileLoginPage> {
   final _phoneFocus = FocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    _phoneController.addListener(_onPhoneChanged);
+  }
+
+  void _onPhoneChanged() {
+    ref.read(authProvider.notifier).clearLoginError();
+  }
+
+  @override
   void dispose() {
+    _phoneController.removeListener(_onPhoneChanged);
     _phoneController.dispose();
     _phoneFocus.dispose();
     super.dispose();

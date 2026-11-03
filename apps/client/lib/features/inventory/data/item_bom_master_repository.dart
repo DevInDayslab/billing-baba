@@ -72,7 +72,6 @@ class ItemBomMasterRepository {
   }
 
   Future<ItemBomDto> getForItem(String itemId) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateItemIfEmpty(businessId, itemId);
     final materials = await _materialsLocal.listActiveForItem(

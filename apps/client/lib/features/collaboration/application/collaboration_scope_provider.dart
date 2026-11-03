@@ -1,16 +1,14 @@
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
-import 'package:billing_baba/features/business/models/business_model.dart'
-    as business;
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
+import 'package:billing_baba/features/collaboration/application/company_session_seeder.dart';
 import 'package:billing_baba/features/collaboration/application/members_provider.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/collaboration/application/sync_share_live_sync_service.dart';
 import 'package:billing_baba/features/collaboration/application/sync_share_refresh_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_relationship.dart';
-import 'package:billing_baba/features/collaboration/domain/models/company_session.dart';
 import 'package:billing_baba/features/collaboration/domain/role_permission_registry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -81,11 +79,11 @@ void _guardSharedCompanySession(
   if (stillAccessible) return;
 
   ref.read(companySessionProvider.notifier).clear();
-  _seedOwnerSession(ref);
+  _seedSessionFromProfile(ref, entries);
   ref.invalidate(permissionServiceProvider);
 }
 
-void _seedOwnerSession(Ref ref) {
+void _seedSessionFromProfile(Ref ref, List<CompanyListEntry> directory) {
   if (ref.read(companySessionProvider) != null) return;
 
   final auth = ref.read(authProvider);
@@ -95,26 +93,17 @@ void _seedOwnerSession(Ref ref) {
   final profile = ref.read(businessProfileProvider).value;
   if (profile == null) return;
 
-  final user = auth.session!.user;
-  ref
-      .read(companySessionProvider.notifier)
-      .setSession(
-        CompanySession.owner(
-          entry: CompanyListEntry(
-            id: profile.id,
-            name: profile.name,
-            relationship: CompanyRelationship.owner,
-            syncStatus: business.SyncStatus.on,
-            source: CompanyListSource.apiOwned,
-            gstin: profile.gstin,
-            phone: profile.phone,
-            email: profile.email,
-            address: profile.address,
-            logoUrl: profile.logoUrl,
-          ),
-          userId: user.id,
-          userName: user.name ?? 'User',
-          userPhone: user.phone,
-        ),
-      );
+  final authSession = auth.session!;
+  final user = authSession.user;
+  final built = CompanySessionSeeder.buildSessionFromAuth(
+    session: authSession,
+    userId: user.id,
+    userName: user.name ?? 'User',
+    userPhone: user.phone,
+    directory: directory,
+    profile: profile,
+  );
+  if (built != null) {
+    ref.read(companySessionProvider.notifier).setSession(built);
+  }
 }

@@ -6,6 +6,9 @@ import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/routing/app_navigator_key.dart';
 import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
+import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
 import 'package:billing_baba/features/parties/application/device_contact_import_service.dart';
@@ -1848,6 +1851,11 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     if (_isSaving) return;
     if (!_validate()) return;
 
+    if (ref.read(isDemoExperienceProvider)) {
+      await showSubscriptionRequiredDialog(context, ref: ref);
+      return;
+    }
+
     final result = _buildResult();
 
     if (_isEditMode) {
@@ -1949,6 +1957,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         message: 'Business not selected. Please select a business first.',
         isError: true,
       );
+    } on LicenseRequiredException {
+      if (!mounted) return;
+      await showSubscriptionRequiredDialog(context, ref: ref);
     } on Object catch (error, stackTrace) {
       debugPrint('[PartyUpdate] dialog catch: $error\n$stackTrace');
       if (!mounted) return;
@@ -2043,6 +2054,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         message: 'Business not selected. Please select a business first.',
         isError: true,
       );
+    } on LicenseRequiredException {
+      if (!mounted) return;
+      await showSubscriptionRequiredDialog(context, ref: ref);
     } on Object catch (_) {
       if (!mounted) return;
       _showSaveFeedback(

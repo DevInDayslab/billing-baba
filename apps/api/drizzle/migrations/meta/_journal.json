@@ -512,6 +512,20 @@
       "when": 1789800000000,
       "tag": "0072_pro_plan_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1789900000000,
+      "tag": "0073_cancelled_accounts_to_no_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1790000000000,
+      "tag": "0074_fix_legacy_account_phone_dedup",
+      "breakpoints": true
     }
   ]
 }

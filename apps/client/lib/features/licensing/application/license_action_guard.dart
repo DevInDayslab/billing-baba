@@ -1,5 +1,5 @@
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
-import 'package:billing_baba/features/licensing/presentation/upgrade_plan_sheet.dart';
+import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,7 +15,7 @@ class LicenseActionGuard {
     if (isLicensed) {
       return true;
     }
-    await showUpgradePlanSheet(context, _ref);
+    await showSubscriptionRequiredDialog(context, ref: _ref);
     final refreshed = await _ref
         .read(accountEntitlementsProvider.notifier)
         .refresh();

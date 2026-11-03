@@ -46,7 +46,6 @@ class ItemAlternativeMasterRepository {
   }
 
   Future<List<ItemAlternativeDto>> listForItem(String itemId) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateItemIfEmpty(businessId, itemId);
     final rows = await _local.listActiveRowsForItem(businessId, itemId);
@@ -54,7 +53,6 @@ class ItemAlternativeMasterRepository {
   }
 
   Future<Map<String, List<String>>> groupedAlternativeItemIds() async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     return _local.groupedAlternativeItemIds(businessId);
   }

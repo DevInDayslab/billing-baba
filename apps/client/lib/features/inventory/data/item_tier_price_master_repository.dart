@@ -42,7 +42,6 @@ class ItemTierPriceMasterRepository {
   }
 
   Future<List<ItemTierPriceDto>> listForItem(String itemId) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await migrateFromLegacyStorageIfNeeded();
     await _hydrateItemIfEmpty(businessId, itemId);
@@ -50,7 +49,6 @@ class ItemTierPriceMasterRepository {
   }
 
   Future<Map<String, Map<String, double>>> groupedByItemId() async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await migrateFromLegacyStorageIfNeeded();
     return _local.groupedByItemId(businessId);

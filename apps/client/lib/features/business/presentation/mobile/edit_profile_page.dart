@@ -5,6 +5,7 @@ import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/bank_accounts/application/bank_account_providers.dart';
 import 'package:billing_baba/features/bank_accounts/models/bank_account_models.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_controller.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -26,6 +27,8 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/gst_company_limit.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
@@ -104,6 +107,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
   String? _businessCategory;
   String? _state;
   String? _hydratedProfileId;
+  String? _profileGstinAtLoad;
   String? _profileSeed;
   DateTime _accountBooksBeginningDate = DateTime.now();
 
@@ -218,6 +222,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     _phoneController.text =
         Validators.normalizeIndianPhone(profile.phone) ?? '';
     _gstinController.text = profile.gstin ?? '';
+    _profileGstinAtLoad = profile.gstin;
     _emailController.text = profile.email ?? '';
     _addressController.text = profile.address ?? '';
     _pincodeController.text =
@@ -688,7 +693,7 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
 
     final updated = await ref
         .read(editBusinessProfileFormProvider.notifier)
-        .submit(input);
+        .submit(input, existingGstin: _profileGstinAtLoad);
 
     if (!mounted) return;
 
@@ -721,6 +726,18 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(mobileBusinessProfileLoaderProvider);
     final formState = ref.watch(editBusinessProfileFormProvider);
+    final entitlements = ref.watch(accountEntitlementsProvider);
+    final ownedBusinesses = ref.watch(authProvider).session?.businesses;
+    final gstLimit = GstCompanyLimit.resolveLimit(entitlements);
+    final gstFieldLocked =
+        GstCompanyLimit.isLimitReached(
+          entitlements: entitlements,
+          ownedBusinesses: ownedBusinesses,
+        ) &&
+        (_profileGstinAtLoad == null || _profileGstinAtLoad!.trim().isEmpty);
+    final gstLimitHint = gstFieldLocked
+        ? GstCompanyLimit.fieldBlockedHint(gstLimit)
+        : null;
 
     ref.listen<AsyncValue<BusinessProfileModel>>(
       mobileBusinessProfileLoaderProvider,
@@ -810,7 +827,11 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
                         0,
                       ),
                       child: _activeTab == MobileBusinessProfileTab.basicDetails
-                          ? _buildBasicDetailsTab(formState)
+                          ? _buildBasicDetailsTab(
+                              formState,
+                              gstFieldLocked: gstFieldLocked,
+                              gstLimitHint: gstLimitHint,
+                            )
                           : _buildBusinessDetailsTab(formState, profile),
                     ),
                   ],
@@ -828,7 +849,11 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
     );
   }
 
-  Widget _buildBasicDetailsTab(EditBusinessProfileFormState formState) {
+  Widget _buildBasicDetailsTab(
+    EditBusinessProfileFormState formState, {
+    required bool gstFieldLocked,
+    String? gstLimitHint,
+  }) {
     final displayName = _businessNameController.text.trim().isEmpty
         ? 'Business'
         : _businessNameController.text.trim();
@@ -880,26 +905,20 @@ class _MobileEditProfilePageState extends ConsumerState<MobileEditProfilePage> {
         MobileBusinessProfileLabeledField(
           label: 'GSTIN',
           controller: _gstinController,
+          readOnly: gstFieldLocked,
           onChanged: () => setState(() {}),
           errorText: formState.errorFor('gstin'),
           inputFormatters: gstinInputFormatters,
-          // suffix: Row(
-          //   mainAxisSize: MainAxisSize.min,
-          //   children: [
-          //     Text(
-          //       'Show on card',
-          //       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          //         color: AppColors.textSecondary,
-          //       ),
-          //     ),
-          //     Switch(
-          //       value: _showGstinOnCard,
-          //       onChanged: (value) => setState(() => _showGstinOnCard = value),
-          //       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          //     ),
-          //   ],
-          // ),
         ),
+        if (gstLimitHint != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            gstLimitHint,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         MobileBusinessProfileLabeledField(
           label: 'Phone Number 1',

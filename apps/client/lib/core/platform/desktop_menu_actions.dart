@@ -11,6 +11,7 @@ import 'package:billing_baba/features/app_update/application/update_controller.d
 import 'package:billing_baba/features/app_update/application/update_state.dart';
 import 'package:billing_baba/features/app_update/presentation/update_dialog.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
 import 'package:billing_baba/features/settings/models/settings_tab.dart';
 import 'package:flutter/foundation.dart';
@@ -63,6 +64,11 @@ abstract final class DesktopMenuActions {
   }
 
   static Future<void> switchBusiness(WidgetRef ref) async {
+    final session = ref.read(authProvider).session;
+    if (!AccountCompanyAccess.showCompanySwitcher(session)) {
+      SwitchCompanyDebugLog.action('DesktopMenu.switchBusiness blocked');
+      return;
+    }
     SwitchCompanyDebugLog.action('DesktopMenu.switchBusiness');
     await switchToBusinessSelection(
       ref,

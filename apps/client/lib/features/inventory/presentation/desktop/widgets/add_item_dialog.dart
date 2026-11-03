@@ -9,6 +9,10 @@ import 'package:billing_baba/features/business/application/commerce_settings_pro
 import 'package:billing_baba/features/inventory/application/add_item_form_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_brands_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
+import 'package:billing_baba/features/licensing/presentation/license_required_ui.dart';
+import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:billing_baba/features/inventory/application/inventory_godowns_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_item_list_merge.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
@@ -887,6 +891,15 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       return;
     }
 
+    if (ref.read(isDemoExperienceProvider)) {
+      await showSubscriptionRequiredDialog(
+        context,
+        ref: ref,
+        closeHostRouteOnNavigate: widget.fullPage,
+      );
+      return;
+    }
+
     setState(() {
       _rackEmployeeError = null;
       _isSaving = true;
@@ -976,9 +989,20 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         return;
       }
       _showSaveError(InventoryErrorMapper.validationMessage(error));
+    } on LicenseRequiredException {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      await showSubscriptionRequiredDialog(
+        context,
+        ref: ref,
+        closeHostRouteOnNavigate: widget.fullPage,
+      );
     } on InventoryException catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
+      if (await presentSubscriptionRequiredForError(context, error, ref: ref)) {
+        return;
+      }
       if (notifier.applyExceptionMessage(error.message)) {
         _revealFieldErrors();
         return;
@@ -987,6 +1011,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
+      if (await presentSubscriptionRequiredForError(context, error, ref: ref)) {
+        return;
+      }
       _showSaveError(InventoryErrorMapper.messageForSaveItem(error));
     }
   }

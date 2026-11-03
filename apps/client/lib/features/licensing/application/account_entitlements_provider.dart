@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/database/app_database_provider.dart';
-import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/licensing/data/demo_business_seed_service.dart';
 import 'package:billing_baba/features/licensing/domain/account_entitlements.dart';
@@ -64,12 +63,9 @@ class PreviewSessionService {
   final Ref _ref;
 
   Future<void> enterPreviewMode() async {
-    SyncPauseGate.instance.pause();
     final db = _ref.read(appDatabaseProvider);
     await DemoBusinessSeedService(db).ensureSeeded();
   }
 
-  Future<void> exitPreviewMode() async {
-    SyncPauseGate.instance.resume();
-  }
+  Future<void> exitPreviewMode() async {}
 }

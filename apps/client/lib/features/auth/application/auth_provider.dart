@@ -30,6 +30,8 @@ import 'package:billing_baba/features/business/models/business_model.dart'
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access.dart';
+import 'package:billing_baba/features/collaboration/application/collaborator_company_open.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_relationship.dart';
@@ -361,13 +363,55 @@ class Auth extends _$Auth {
   }
 
   Future<void> _applyEntitlementsAfterLogin(AuthSession session) async {
-    final entitlements =
-        await ref.read(accountEntitlementsProvider.notifier).refresh();
-    if (!entitlements.licensed) {
-      _setAuthStatus(AuthStatus.authenticated);
-    } else {
-      _setAuthStatus(_statusForSession(session));
+    try {
+      final entitlements =
+          await ref.read(accountEntitlementsProvider.notifier).refresh();
+      if (!ref.mounted) return;
+
+      // Entitlements load async (often unawaited from OTP login). The user may
+      // have opened a company meanwhile — do not downgrade scoped auth.
+      if (state.status == AuthStatus.authenticated &&
+          authHasBusinessScope(state)) {
+        return;
+      }
+
+      final sessionForStatus = state.session ?? session;
+      if (!entitlements.licensed) {
+        _setAuthStatus(AuthStatus.authenticated);
+      } else {
+        _setAuthStatus(_statusForSession(sessionForStatus));
+      }
+      if (state.status == AuthStatus.authenticated) {
+        // Do not block splash/auto-login; failures are retried from bootstrap.
+        unawaited(
+          ensureCollaboratorCompanyOpened(ref).catchError((Object e, StackTrace st) {
+            LoggingService.instance.error(
+              'Collaborator company open after login failed',
+              e,
+              st,
+            );
+          }),
+        );
+      }
+    } on Object catch (e, st) {
+      LoggingService.instance.error('_applyEntitlementsAfterLogin failed', e, st);
+      if (state.status == AuthStatus.authenticated &&
+          authHasBusinessScope(state)) {
+        return;
+      }
+      _setAuthStatus(_statusForSession(state.session ?? session));
+      state = state.copyWith(
+        session: session,
+        phone: session.user.phone,
+        backendLoginCompleted: true,
+      );
     }
+  }
+
+  /// Clears a stale banner left from auto-login or a prior Continue attempt.
+  void clearLoginError() {
+    if (state.error == null && state.networkError == null) return;
+    state = state.copyWith(clearError: true, clearNetworkError: true);
   }
 
   Future<void> _completeMockOtpLogin() async {
@@ -1116,24 +1160,26 @@ class Auth extends _$Auth {
     ref.read(companySessionProvider.notifier).setSession(companySession);
   }
 
-  Future<void> selectBusiness(String businessId) {
-    // If a prior connectivity failure blocked selection but we are still on the
-    // company picker (unscoped), clear the guard so Open can scope the JWT.
-    if (BusinessSelectionRetryGuard.isBlocked(businessId) &&
-        state.status != AuthStatus.authenticated) {
-      BusinessSelectionRetryGuard.reset();
+  Future<void> selectBusiness(String businessId) async {
+    // Clear a stuck guard when Open must re-scope (picker or switching company).
+    if (BusinessSelectionRetryGuard.isBlocked(businessId)) {
+      if (state.status != AuthStatus.authenticated) {
+        BusinessSelectionRetryGuard.reset();
+      } else if (!await _isJwtScopedToBusiness(businessId)) {
+        BusinessSelectionRetryGuard.reset();
+      }
     }
 
     if (BusinessSelectionRetryGuard.isBlocked(businessId)) {
       BusinessSelectionRetryGuard.logBlockedOnce('selectBusiness', businessId);
-      return Future<void>.value();
+      return;
     }
 
     final operation = _businessSelectionChain
         .catchError((_) {})
         .then((_) => _selectBusinessInternal(businessId));
     _businessSelectionChain = operation;
-    return operation;
+    await operation;
   }
 
   Future<void> _selectBusinessInternal(String businessId) async {
@@ -1261,6 +1307,13 @@ class Auth extends _$Auth {
   }
 
   Future<void> enterBusinessSelection() async {
+    if (!AccountCompanyAccess.showCompanySwitcher(state.session)) {
+      SwitchCompanyDebugLog.action(
+        'enterBusinessSelection blocked (member-only single company)',
+      );
+      return;
+    }
+
     final refreshToken = state.session?.refreshToken;
     if (refreshToken == null) return;
 
@@ -1479,6 +1532,9 @@ class Auth extends _$Auth {
   }
 
   String _messageFromError(Object error) {
+    if (error is TimeoutException) {
+      return 'The server took too long to respond. Check that the API is running and try again.';
+    }
     if (error is OtpException) {
       return error.isNetwork
           ? 'Please check your internet connection.'

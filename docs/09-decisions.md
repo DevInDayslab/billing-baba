@@ -900,6 +900,15 @@ Phase 1 authentication uses phone OTP via MSG91 on the Flutter client. The backe
 
 **References:** [05-api.md](05-api.md#authentication-apis), [01-architecture.md](01-architecture.md#authentication-flow)
 
+### Collaborator login and company lock (client)
+
+Invited users (`users.role` = `staff` on the API JWT) receive Vyapar-style collaboration roles (`biller`, etc.) from `company_members`, not from the access token. The Flutter client:
+
+- Seeds `CompanySession.shared` from the company directory (not owner bootstrap) when the scoped membership is non-owner.
+- Auto-runs the company `openCompany` pipeline after login when the account has a single shared membership.
+- Hides **Switch Company** / **Manage Companies** when the account has no owned businesses and only one membership; still allows the company picker when multiple shared memberships exist.
+- Blocks navigation to the business list while authenticated and locked to one shared company.
+
 ---
 
 ## ADR-019: Sale Order Document Type

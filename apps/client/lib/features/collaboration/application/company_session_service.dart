@@ -265,13 +265,19 @@ class CompanySessionService {
           'scopeCompany',
           'cleared stuck retry guard — will scope JWT',
         );
-      } else {
+      } else if (await _businessService.isJwtScopedToBusiness(businessId)) {
         seedBusinessProfilePreview(_ref, entry: entry);
         BusinessOpenDebugLog.step(
           'scopeCompany',
-          'offline — seeded preview, skip JWT refresh',
+          'JWT already scoped — seeded preview, skip refresh',
         );
         return;
+      } else {
+        BusinessSelectionRetryGuard.reset();
+        BusinessOpenDebugLog.step(
+          'scopeCompany',
+          'cleared retry guard — JWT not scoped to target',
+        );
       }
     }
 

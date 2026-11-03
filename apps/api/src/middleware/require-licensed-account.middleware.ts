@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../config/app_config';
 import { AppError } from '../shared/errors/app-error';
 import { AccountEntitlementService } from '../shared/entitlements/account-entitlement.service';
+import { isLicenseExemptRequest } from '../plugins/license-enforcement.plugin';
 
 export function createRequireLicensedAccount(config: AppConfig) {
   return async function requireLicensedAccount(
@@ -9,6 +10,10 @@ export function createRequireLicensedAccount(config: AppConfig) {
     _reply: FastifyReply,
   ): Promise<void> {
     if (!config.enforceAccountLicense) {
+      return;
+    }
+
+    if (isLicenseExemptRequest(request.method, request.url)) {
       return;
     }
 

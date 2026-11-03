@@ -24,7 +24,9 @@ import 'package:billing_baba/features/business/presentation/desktop/widgets/mark
 import 'package:billing_baba/features/business/presentation/desktop/widgets/restore_business_dialog.dart';
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
@@ -174,6 +176,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   }
 
   Future<void> _openCreateBusiness() async {
+    await ref.read(accountEntitlementsProvider.notifier).refresh();
     final created = await showCreateBusinessModal(context);
     if (!mounted || created != true) return;
 
@@ -327,7 +330,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
 
       final auth = container.read(authProvider);
       final session = container.read(companySessionProvider);
-      if (auth.status != AuthStatus.authenticated || session == null) {
+      if (session == null || !authHasBusinessScope(auth)) {
         throw const BusinessSelectionFailed(
           'Could not open company. Please try again.',
         );
@@ -403,6 +406,8 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
     final localStats = ref.watch(companyListLocalStatsProvider).value ?? {};
     final syncOverrides = ref.watch(companyListSyncOverridesProvider).value ?? {};
     final inactiveIds = ref.watch(companyListInactiveProvider).value ?? {};
+    final canCreateBusiness =
+        ref.watch(accountCompanyAccessProvider).canCreateBusiness;
 
     SwitchCompanyDebugLog.lifecycle(
       'BusinessListPage',
@@ -426,7 +431,10 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
             return Column(
               children: [
                 Expanded(
-                  child: _EmptyBusinessState(onCreate: _openCreateBusiness),
+                  child: _EmptyBusinessState(
+                    onCreate: _openCreateBusiness,
+                    showCreateButton: canCreateBusiness,
+                  ),
                 ),
                 _BottomBar(
                   phoneNumber: phoneNumber,
@@ -463,6 +471,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
                     setState(() => _scopeFilter = filter),
                 onSearchChanged: () => setState(() {}),
                 onCreate: _openCreateBusiness,
+                showCreateButton: canCreateBusiness,
               ),
               Expanded(
                 child: RefreshIndicator(
@@ -499,9 +508,13 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
 }
 
 class _EmptyBusinessState extends StatelessWidget {
-  const _EmptyBusinessState({required this.onCreate});
+  const _EmptyBusinessState({
+    required this.onCreate,
+    required this.showCreateButton,
+  });
 
   final VoidCallback onCreate;
+  final bool showCreateButton;
 
   @override
   Widget build(BuildContext context) {
@@ -537,24 +550,28 @@ class _EmptyBusinessState extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Create your first business to start billing.',
+                showCreateButton
+                    ? 'Create your first business to start billing.'
+                    : 'Accept your invitation below to join a company.',
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color: AppColors.textSecondary,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: AppSpacing.xl),
-              FilledButton(
-                onPressed: onCreate,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  minimumSize: const Size(220, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppRadius.mdBorder,
+              if (showCreateButton) ...[
+                const SizedBox(height: AppSpacing.xl),
+                FilledButton(
+                  onPressed: onCreate,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    minimumSize: const Size(220, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.mdBorder,
+                    ),
                   ),
+                  child: const Text('Create Business'),
                 ),
-                child: const Text('Create Business'),
-              ),
+              ],
             ],
           ),
         ),
@@ -597,6 +614,7 @@ class _Header extends StatelessWidget {
     required this.onScopeFilterChanged,
     required this.onSearchChanged,
     required this.onCreate,
+    required this.showCreateButton,
   });
 
   final TextEditingController searchController;
@@ -605,6 +623,7 @@ class _Header extends StatelessWidget {
   final ValueChanged<_CompanyScopeFilter> onScopeFilterChanged;
   final VoidCallback onSearchChanged;
   final VoidCallback onCreate;
+  final bool showCreateButton;
 
   @override
   Widget build(BuildContext context) {
@@ -653,26 +672,28 @@ class _Header extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    FilledButton.icon(
-                      onPressed: onCreate,
-                      icon: const Icon(Icons.add, size: 18, color: Colors.white),
-                      label: const Text(
-                        'Create Business',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.error,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm + 2,
+                    if (showCreateButton) ...[
+                      const SizedBox(width: AppSpacing.md),
+                      FilledButton.icon(
+                        onPressed: onCreate,
+                        icon: const Icon(Icons.add, size: 18, color: Colors.white),
+                        label: const Text(
+                          'Create Business',
+                          style: TextStyle(color: Colors.white),
                         ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppRadius.mdBorder,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.error,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.sm + 2,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.mdBorder,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),

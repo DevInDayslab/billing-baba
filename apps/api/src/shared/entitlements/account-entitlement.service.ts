@@ -29,10 +29,9 @@ function isLicensedPlan(
   if (plan === 'no_plan') {
     return false;
   }
-  if (status === 'expired' || status === 'pending') {
+  if (status === 'expired' || status === 'cancelled' || status === 'pending') {
     return false;
   }
-  // Cancelled subscriptions keep access until plan_expires_at (no refund).
   // Pro is always term-based; missing expiry must not grant access.
   if (plan === 'pro') {
     if (!expiresAt) {

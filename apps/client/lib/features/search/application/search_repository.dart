@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/navigation_permission_registry.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
@@ -30,11 +31,14 @@ class SearchRepository {
     final general =
         _ref.read(generalSettingsProvider).value ?? GeneralSettings.defaults();
     final hiddenLedgerEnabled = _ref.read(partyHiddenLedgerEnabledProvider);
+    final showCompanySwitcher =
+        _ref.read(accountCompanyAccessProvider).showCompanySwitcher;
     final pages = SearchMatcher.filter(
       items: SearchRegistry.visiblePages(
         permissions,
         generalSettings: general,
         hiddenLedgerEnabled: hiddenLedgerEnabled,
+        showCompanySwitcher: showCompanySwitcher,
       ),
       query: query,
     );

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
@@ -41,9 +42,20 @@ class TodoMasterRepository {
   }
 
   Future<List<TaskModel>> listActive() async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
+
+    final localFirst = await _local.listActive(businessId);
+    if (localFirst.isNotEmpty) {
+      return localFirst;
+    }
+
     await migrateFromLegacyStorageIfNeeded();
+
+    final afterMigrate = await _local.listActive(businessId);
+    if (afterMigrate.isNotEmpty) {
+      return afterMigrate;
+    }
+
     await _hydrateIfEmpty(businessId);
     return _local.listActive(businessId);
   }
@@ -200,7 +212,6 @@ class TodoMasterRepository {
   }
 
   Future<void> migrateFromLegacyStorageIfNeeded() async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final migratedKey = StorageKeys.dashboardTasksMigratedFor(businessId);
     if (_storage.read(migratedKey) == 'true') return;
@@ -244,15 +255,17 @@ class TodoMasterRepository {
             updatedAt: task.updatedAt.toUtc(),
             deviceId: _deviceIdReader?.call(),
           );
-          await _syncQueue.enqueueRowMutation(
-            businessId: businessId,
-            deviceId: _deviceIdReader?.call(),
-            entityType: _todosEntity,
-            entityId: task.id,
-            operation: SyncQueueOperation.create,
-            payload: _domainPayloadFromTask(task),
-            clientUpdatedAt: now,
-          );
+          if (LicenseMutationGate.instance.isLicensed) {
+            await _syncQueue.enqueueRowMutation(
+              businessId: businessId,
+              deviceId: _deviceIdReader?.call(),
+              entityType: _todosEntity,
+              entityId: task.id,
+              operation: SyncQueueOperation.create,
+              payload: _domainPayloadFromTask(task),
+              clientUpdatedAt: now,
+            );
+          }
         }
       }
     } on Object {
@@ -266,7 +279,9 @@ class TodoMasterRepository {
   Future<void> _hydrateIfEmpty(String businessId) async {
     if (await _local.countActive(businessId) > 0) return;
     try {
-      final remote = await _remote.listTodos();
+      final remote = await _remote
+          .listTodos()
+          .timeout(const Duration(seconds: 20), onTimeout: () => const []);
       for (final dto in remote) {
         await _local.upsertRow(
           id: dto.id,

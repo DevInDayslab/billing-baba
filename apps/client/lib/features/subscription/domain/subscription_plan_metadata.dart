@@ -84,7 +84,7 @@ const _desktopCardFeatures = [
   ),
   PlanFeature(
     name: 'Create multiple companies',
-    goldValue: '5 companies',
+    goldValue: 'Unlimited (2 with GST)',
     platinumValue: 'unlimited',
   ),
   PlanFeature(
@@ -227,7 +227,7 @@ const _mobileCardFeatures = [
   ),
   PlanFeature(
     name: 'Create multiple companies',
-    goldValue: '5 companies',
+    goldValue: 'Unlimited (2 with GST)',
     platinumValue: 'unlimited',
   ),
   PlanFeature(
@@ -356,7 +356,7 @@ const List<PlanFeature> subscriptionComparisonFeatures = [
   ),
   PlanFeature(
     name: 'Create multiple companies',
-    goldValue: '5 companies',
+    goldValue: 'Unlimited (2 with GST)',
     platinumValue: 'unlimited',
   ),
   PlanFeature(

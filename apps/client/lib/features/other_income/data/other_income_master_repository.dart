@@ -71,7 +71,6 @@ class OtherIncomeMasterRepository {
   }
 
   Future<PaginatedOtherIncomesDto> listOtherIncomes(OtherIncomeListQuery query) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listOtherIncomes(
@@ -198,7 +197,6 @@ class OtherIncomeMasterRepository {
     int page = 1,
     int limit = 100,
   }) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listCategories(businessId);
@@ -289,7 +287,6 @@ class OtherIncomeMasterRepository {
     int page = 1,
     int limit = 100,
   }) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listIncomeItems(businessId);

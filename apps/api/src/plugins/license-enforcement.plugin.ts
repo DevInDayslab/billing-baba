@@ -12,12 +12,52 @@ const EXEMPT_PREFIXES = [
 
 const EXEMPT_EXACT = new Set([
   '/businesses',
+  '/business/profile',
   '/collaboration/companies/shared',
   '/collaboration/companies/invitations',
 ]);
 
+/** POST routes that only register devices or return pull cursors — no business writes. */
+const READ_ONLY_WRITE_PATHS = new Set(['/sync/bootstrap', '/sync/devices']);
+
+function normalizeRoutePath(prefix: string | undefined, url: string): string {
+  const pathOnly = url.split('?')[0] ?? url;
+  const normalizedUrl = pathOnly.startsWith('/') ? pathOnly : `/${pathOnly}`;
+  if (!prefix) {
+    return normalizedUrl;
+  }
+  const normalizedPrefix = prefix.endsWith('/')
+    ? prefix.slice(0, -1)
+    : prefix;
+  if (normalizedUrl === '/') {
+    return normalizedPrefix;
+  }
+  return `${normalizedPrefix}${normalizedUrl}`;
+}
+
+function normalizeHttpPathForLicenseCheck(urlPath: string): string {
+  const path = urlPath.split('?')[0] ?? '';
+  const markers = ['/api/v1', '/api'];
+  for (const marker of markers) {
+    if (path.startsWith(marker)) {
+      const relative = path.slice(marker.length);
+      return relative.length > 0 ? relative : '/';
+    }
+  }
+  return path;
+}
+
 function isLicenseExempt(relativePath: string, method: string): boolean {
   if (method === 'OPTIONS') {
+    return true;
+  }
+
+  // Unlicensed accounts may read cloud data (GET/HEAD); mutations stay gated.
+  if (method === 'GET' || method === 'HEAD') {
+    return true;
+  }
+
+  if (READ_ONLY_WRITE_PATHS.has(relativePath)) {
     return true;
   }
 
@@ -41,6 +81,15 @@ function isLicenseExempt(relativePath: string, method: string): boolean {
   }
 
   return false;
+}
+
+/** Request-time check (uses full URL path; reliable when onRoute prefix is missing). */
+export function isLicenseExemptRequest(
+  method: string,
+  requestUrl: string,
+): boolean {
+  const relative = normalizeHttpPathForLicenseCheck(requestUrl);
+  return isLicenseExempt(relative, method.toUpperCase());
 }
 
 function routeUsesAuthenticate(preHandler: unknown): boolean {
@@ -67,7 +116,10 @@ export function registerLicenseEnforcementHook(
     }
 
     const url = (routeOptions.url as string | undefined) ?? '';
-    const path = url.split('?')[0] ?? url;
+    const path = normalizeRoutePath(
+      routeOptions.prefix as string | undefined,
+      url,
+    );
     const method = (
       (routeOptions.method as string | undefined) ?? 'GET'
     ).toUpperCase();

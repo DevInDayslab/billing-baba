@@ -106,7 +106,6 @@ class InventoryRepository {
   }
 
   Future<PaginatedCategoriesDto> getCategories(CategoryListQuery query) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateCategoriesIfEmpty(businessId);
     final all = await _local.categories.listActive(
@@ -639,7 +638,6 @@ class InventoryRepository {
     required String itemId,
     required String godownId,
   }) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     return _items.itemLocations.findForGodown(
       businessId: businessId,
@@ -696,7 +694,6 @@ class InventoryRepository {
     String? itemId,
     String? godownId,
   }) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final trimmedItemId = itemId?.trim();
     if (trimmedItemId == null || trimmedItemId.isEmpty) {
@@ -764,7 +761,6 @@ class InventoryRepository {
   Future<List<ItemLocationDto>> refreshItemLocationsFromRemote(
     String itemId,
   ) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final remote = await _remote.listItemLocations(
       page: 1,
@@ -805,7 +801,6 @@ class InventoryRepository {
   Future<PaginatedStockLevelsDto> getStockLevels(
     StockLevelListQuery query,
   ) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     if (query.itemId != null && query.itemId!.isNotEmpty) {
       final rows = await _stockLocal.listStockLevelRowsForItem(
@@ -839,7 +834,6 @@ class InventoryRepository {
   Future<StockLevelDto> getStockLevel(String id) => _remote.getStockLevel(id);
 
   Future<List<StockLevelDto>> listLocalStockLevelsForItem(String itemId) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final rows = await _stockLocal.listStockLevelRowsForItem(
       businessId: businessId,
@@ -849,7 +843,6 @@ class InventoryRepository {
   }
 
   Future<Map<String, double>> localStockQuantitiesByItem() async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     if (_metadata?.stockLevelsReconciledAtFor(businessId) != null) {
       await _stockLocal.removeLiteralDefaultGodownRows(businessId: businessId);
@@ -901,7 +894,6 @@ class InventoryRepository {
   }
 
   Future<List<MovementDto>> listLocalMovementsForItem(String itemId) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final stored = await _stockLocal.listMovementsForItem(
       businessId: businessId,
@@ -930,7 +922,6 @@ class InventoryRepository {
   }
 
   Future<double> localStockQuantityForItem(String itemId) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     var qty = await _stockLocal.totalQuantityForItem(
       businessId: businessId,

@@ -17,6 +17,7 @@ class MobileBusinessProfileLabeledField extends StatelessWidget {
     this.suffix,
     this.onChanged,
     this.inputFormatters,
+    this.readOnly = false,
   });
 
   final String label;
@@ -30,6 +31,7 @@ class MobileBusinessProfileLabeledField extends StatelessWidget {
   final Widget? suffix;
   final VoidCallback? onChanged;
   final List<TextInputFormatter>? inputFormatters;
+  final bool readOnly;
 
   static const _borderColor = Color(0xFFD7DCE3);
 
@@ -46,6 +48,7 @@ class MobileBusinessProfileLabeledField extends StatelessWidget {
           children: [
             TextField(
               controller: controller,
+              readOnly: readOnly,
               onChanged: onChanged == null ? null : (_) => onChanged!(),
               keyboardType: keyboardType,
               minLines: minLines,

@@ -146,8 +146,18 @@ export class BusinessService {
     accountId: string,
     input: UpdateBusinessProfileBody,
   ): Promise<BusinessProfile> {
+    const existing = await this.repository.getProfile(businessId, accountId);
+    if (!existing) {
+      throw new AppError(
+        'BUSINESS_NOT_FOUND',
+        'Business not found or you do not have access',
+        404,
+      );
+    }
+
     const gstin = input.gstin?.trim();
-    if (gstin) {
+    const hadGstin = Boolean(existing.gstin?.trim());
+    if (gstin && !hadGstin) {
       await AccountEntitlementService.fromGlobalDb().assertCanAddGstCompany(
         accountId,
         businessId,

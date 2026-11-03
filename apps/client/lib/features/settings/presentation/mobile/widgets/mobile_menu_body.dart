@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/mobile_menu_catalog.dart';
@@ -18,6 +19,8 @@ class MobileMenuBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final permissions = ref.watch(permissionServiceProvider);
+    final showCompanySwitcher =
+        ref.watch(accountCompanyAccessProvider).showCompanySwitcher;
     final enableOtherIncome =
         ref.watch(generalSettingsProvider).value?.enableOtherIncome ?? true;
     final expandedSectionId = ref.watch(mobileMenuExpandedSectionProvider);
@@ -28,6 +31,7 @@ class MobileMenuBody extends ConsumerWidget {
         section,
         permissions,
         enableOtherIncome: enableOtherIncome,
+        showCompanySwitcher: showCompanySwitcher,
       );
       if (items.isEmpty) continue;
 

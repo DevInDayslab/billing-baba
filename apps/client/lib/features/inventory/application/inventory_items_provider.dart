@@ -16,6 +16,7 @@ import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/paginated_inventory_items.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -305,6 +306,8 @@ class InventoryItems extends _$InventoryItems {
       );
     } on ApiValidationException {
       rethrow;
+    } on LicenseRequiredException {
+      rethrow;
     } on InventoryException {
       rethrow;
     } on InventoryOfflineException {
@@ -369,6 +372,8 @@ class InventoryItems extends _$InventoryItems {
       await refresh();
       return item;
     } on ApiValidationException {
+      rethrow;
+    } on LicenseRequiredException {
       rethrow;
     } on InventoryException {
       rethrow;

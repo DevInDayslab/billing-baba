@@ -6,6 +6,7 @@ import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
@@ -13,8 +14,6 @@ import 'package:billing_baba/features/collaboration/application/navigation_permi
 import 'package:billing_baba/features/collaboration/application/permission_service.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/collaboration/models/collaboration_sub_route.dart';
-import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
-import 'package:billing_baba/features/licensing/presentation/preview_mode_banner.dart';
 import 'package:billing_baba/features/dashboard/application/quick_create_executor.dart';
 import 'package:billing_baba/features/dashboard/application/quick_create_menu_provider.dart';
 import 'package:billing_baba/features/dashboard/application/shell_sidebar_provider.dart';
@@ -441,7 +440,6 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // again here is redundant and pulled session/auth listen churn into shell
     // rebuilds during company open.
     final permissions = ref.watch(permissionServiceProvider);
-    final isPreviewMode = ref.watch(isDemoExperienceProvider);
     final saleScreenWindowMode = ref.watch(saleScreenWindowModeProvider);
     final hideShellChrome = AppRoutes.shouldHideShellChrome(
       currentLocation,
@@ -488,7 +486,6 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   children: [
                     if (showTopBar)
                       AppTopBar(showMenuButton: useOverlaySidebar),
-                    if (isPreviewMode) const PreviewModeBanner(),
                     Expanded(child: _ScaledShellContent(child: widget.child)),
                   ],
                 ),
@@ -870,12 +867,15 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
   Widget _buildSidebarFooter({required bool collapsed}) {
     final sidebarBusiness = ref.watch(sidebarBusinessProvider);
+    final showSwitchCompany =
+        ref.watch(accountCompanyAccessProvider).showCompanySwitcher;
 
     return _SidebarProfileFooter(
       collapsed: collapsed,
       companyName: sidebarBusiness.name,
       avatarSeed: sidebarBusiness.seed,
       logoUrl: sidebarBusiness.logoUrl,
+      showSwitchCompany: showSwitchCompany,
       onExpand: _expandSidebarIfCollapsed,
       onEditProfile: () => _navigateTo(AppRoutes.editProfile),
       onSwitchCompany: () async {
@@ -1330,6 +1330,7 @@ class _SidebarProfileFooter extends StatefulWidget {
     required this.onEditProfile,
     required this.onSwitchCompany,
     required this.onLogout,
+    required this.showSwitchCompany,
     this.logoUrl,
   });
 
@@ -1337,6 +1338,7 @@ class _SidebarProfileFooter extends StatefulWidget {
   final String companyName;
   final String avatarSeed;
   final String? logoUrl;
+  final bool showSwitchCompany;
   final VoidCallback onExpand;
   final VoidCallback onEditProfile;
   final VoidCallback onSwitchCompany;
@@ -1387,6 +1389,7 @@ class _SidebarProfileFooterState extends State<_SidebarProfileFooter> {
             offset: const Offset(AppSpacing.sm, -AppSpacing.xs),
             child: _ProfileMenuCard(
               companyName: widget.companyName,
+              showSwitchCompany: widget.showSwitchCompany,
               onEditProfile: () {
                 _removeMenu();
                 widget.onEditProfile();
@@ -1505,12 +1508,14 @@ class _ProfileMenuCard extends StatelessWidget {
     required this.onEditProfile,
     required this.onSwitchCompany,
     required this.onLogout,
+    required this.showSwitchCompany,
   });
 
   final String companyName;
   final VoidCallback onEditProfile;
   final VoidCallback onSwitchCompany;
   final Future<void> Function() onLogout;
+  final bool showSwitchCompany;
 
   @override
   Widget build(BuildContext context) {
@@ -1561,11 +1566,13 @@ class _ProfileMenuCard extends StatelessWidget {
               label: 'Edit Profile',
               onTap: onEditProfile,
             ),
-            _ProfileMenuItem(
-              icon: Icons.autorenew,
-              label: 'Switch Company',
-              onTap: onSwitchCompany,
-            ),
+            if (showSwitchCompany) ...[
+              _ProfileMenuItem(
+                icon: Icons.autorenew,
+                label: 'Switch Company',
+                onTap: onSwitchCompany,
+              ),
+            ],
             const Divider(height: 1, color: Color(0xFFE0E0E0)),
             _ProfileMenuItem(
               icon: Icons.logout,

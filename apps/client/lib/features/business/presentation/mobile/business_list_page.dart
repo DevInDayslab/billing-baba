@@ -17,7 +17,9 @@ import 'package:billing_baba/features/business/presentation/desktop/widgets/rest
 import 'package:billing_baba/features/business/presentation/mobile/application/business_selection_controller.dart';
 import 'package:billing_baba/features/business/presentation/mobile/widgets/business_selection_tile.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
 import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/manage_company_users_dialog.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
@@ -65,6 +67,7 @@ class _MobileBusinessListPageState
   }
 
   Future<void> _onCreateBusiness() async {
+    await ref.read(accountEntitlementsProvider.notifier).refresh();
     final created = await showCreateBusinessModal(context);
     if (!mounted || created != true) return;
 
@@ -247,6 +250,8 @@ class _MobileBusinessListPageState
     final businesses = ref.watch(businessListProvider).asData?.value;
     final selection = ref.watch(mobileBusinessSelectionProvider);
     final phoneNumber = ref.watch(loggedInPhoneProvider);
+    final canCreateBusiness =
+        ref.watch(accountCompanyAccessProvider).canCreateBusiness;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -254,11 +259,12 @@ class _MobileBusinessListPageState
         title: const Text('Select Business'),
         centerTitle: false,
         actions: [
-          IconButton(
-            tooltip: 'Create business',
-            onPressed: _onCreateBusiness,
-            icon: const Icon(LucideIcons.building2),
-          ),
+          if (canCreateBusiness)
+            IconButton(
+              tooltip: 'Create business',
+              onPressed: _onCreateBusiness,
+              icon: const Icon(LucideIcons.building2),
+            ),
         ],
       ),
       body: directoryAsync.when(
@@ -269,7 +275,10 @@ class _MobileBusinessListPageState
         ),
         data: (allEntries) {
           if (allEntries.isEmpty) {
-            return _EmptyState(onCreate: _onCreateBusiness);
+            return _EmptyState(
+              onCreate: _onCreateBusiness,
+              showCreateButton: canCreateBusiness,
+            );
           }
 
           final mergedEntries = mergeDirectoryProfileFields(
@@ -374,6 +383,7 @@ class _MobileBusinessListPageState
                 isLoading: selection.isOpening,
                 onContinue: () => _onContinue(allEntries),
                 onCreate: _onCreateBusiness,
+                showCreateButton: canCreateBusiness,
                 onLogout: () async {
                   await ref.read(authProvider.notifier).logout();
                   ref.read(mobileBusinessSelectionProvider.notifier).reset();
@@ -410,16 +420,24 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onCreate});
+  const _EmptyState({
+    required this.onCreate,
+    required this.showCreateButton,
+  });
 
   final VoidCallback onCreate;
+  final bool showCreateButton;
 
   @override
   Widget build(BuildContext context) {
     return AppEmpty(
       title: 'No Business Found',
-      message: 'Create your first business to start billing.',
-      action: AppButton(label: 'Create Business', onPressed: onCreate),
+      message: showCreateButton
+          ? 'Create your first business to start billing.'
+          : 'Accept your invitation below to join a company.',
+      action: showCreateButton
+          ? AppButton(label: 'Create Business', onPressed: onCreate)
+          : null,
     );
   }
 }
@@ -431,6 +449,7 @@ class _BottomBar extends StatelessWidget {
     required this.isLoading,
     required this.onContinue,
     required this.onCreate,
+    required this.showCreateButton,
     required this.onLogout,
   });
 
@@ -439,6 +458,7 @@ class _BottomBar extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onContinue;
   final VoidCallback onCreate;
+  final bool showCreateButton;
   final VoidCallback onLogout;
 
   @override
@@ -479,16 +499,18 @@ class _BottomBar extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  TextButton(
-                    onPressed: onCreate,
-                    child: const Text('Create new business'),
-                  ),
-                  Text(
-                    '·',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                  if (showCreateButton) ...[
+                    TextButton(
+                      onPressed: onCreate,
+                      child: const Text('Create new business'),
                     ),
-                  ),
+                    Text(
+                      '·',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                   TextButton(
                     onPressed: onLogout,
                     style: TextButton.styleFrom(

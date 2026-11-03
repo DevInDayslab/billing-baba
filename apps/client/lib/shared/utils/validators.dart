@@ -205,11 +205,12 @@ abstract final class Validators {
     return null;
   }
 
-  /// Strips non-digits and caps length at 10 for phone inputs.
+  /// Strips non-digits and returns a 10-digit Indian mobile for display/input.
   static String sanitizePhoneInput(String value) {
-    final digits = value.replaceAll(RegExp(r'\D'), '');
-    if (digits.length <= 10) return digits;
-    return digits.substring(0, 10);
+    if (value.trim().isEmpty) return '';
+    final normalized = normalizeIndianPhone(value);
+    if (normalized != null) return normalized;
+    return value.replaceAll(RegExp(r'\D'), '');
   }
 
   /// Returns a 10-digit Indian mobile number when possible.

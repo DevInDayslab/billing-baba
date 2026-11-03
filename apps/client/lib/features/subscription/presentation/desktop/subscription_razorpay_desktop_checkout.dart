@@ -580,9 +580,8 @@ class _RazorpayDesktopCheckoutDialogState
       return const SizedBox.shrink();
     }
 
-    // Stack cancel OUTSIDE the WebView's native frame. On macOS, WKWebView
-    // platform views steal hits from overlapping Flutter widgets — so Cancel
-    // must live in a region that does not contain the platform view.
+    // Cancel lives in [_CheckoutHostChrome] above the WebView. On macOS,
+    // WKWebView platform views steal hits from overlapping Flutter widgets.
     return Focus(
       focusNode: _focusNode,
       autofocus: true,
@@ -594,84 +593,38 @@ class _RazorpayDesktopCheckoutDialogState
         }
         return KeyEventResult.ignored;
       },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Center(
-            child: Material(
-              color: Colors.transparent,
-              elevation: 8,
-              borderRadius: BorderRadius.circular(8),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                width: _dialogWidth,
-                height: _dialogHeight,
-                child: ColoredBox(
-                  color: AppColors.surface,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: _checkoutChromeHeight,
-                        child: _CheckoutHostChrome(
-                          isStuck: _isStuck,
-                          onCancel: _cancelCheckout,
-                        ),
-                      ),
-                      if (_isStuck) const _CheckoutStuckBanner(),
-                      Expanded(
-                        child: _isResolvingOrder
-                            ? const Center(child: CircularProgressIndicator())
-                            : _buildCheckoutWebView(),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 12,
-            right: 12,
-            child: Material(
-              elevation: 6,
+      child: Center(
+        child: Material(
+          color: Colors.transparent,
+          elevation: 8,
+          borderRadius: BorderRadius.circular(8),
+          clipBehavior: Clip.antiAlias,
+          child: SizedBox(
+            width: _dialogWidth,
+            height: _dialogHeight,
+            child: ColoredBox(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: _cancelCheckout,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: _checkoutChromeHeight,
+                    child: _CheckoutHostChrome(
+                      isStuck: _isStuck,
+                      onCancel: _cancelCheckout,
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.close,
-                        size: AppIconSize.md,
-                        color: _isStuck
-                            ? AppColors.error
-                            : AppColors.textSecondary,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        'Cancel payment',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: _isStuck
-                              ? AppColors.error
-                              : AppColors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                  if (_isStuck) const _CheckoutStuckBanner(),
+                  Expanded(
+                    child: _isResolvingOrder
+                        ? const Center(child: CircularProgressIndicator())
+                        : _buildCheckoutWebView(),
                   ),
-                ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

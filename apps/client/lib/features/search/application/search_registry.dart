@@ -538,12 +538,16 @@ abstract final class SearchRegistry {
     PermissionService permissions, {
     GeneralSettings? generalSettings,
     bool hiddenLedgerEnabled = true,
+    bool showCompanySwitcher = true,
   }) {
     final general = generalSettings ?? GeneralSettings.defaults();
     return pages
         .where((item) {
           final route = item.route;
           if (route == null) return true;
+          if (route == AppRoutes.businessList && !showCompanySwitcher) {
+            return false;
+          }
           if (!NavigationPermissionRegistry.isVisible(
             route,
             permissions,
