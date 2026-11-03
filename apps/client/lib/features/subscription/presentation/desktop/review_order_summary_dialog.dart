@@ -154,6 +154,12 @@ class _ReviewOrderSummaryDialogState
     final userPhone = auth.session?.user.phone ?? auth.phone;
     _phoneController.text = Validators.sanitizePhoneInput(userPhone);
 
+    final business = ref.read(businessProfileProvider).value;
+    final businessEmail = business?.email?.trim();
+    if (businessEmail != null && businessEmail.isNotEmpty) {
+      _emailController.text = businessEmail;
+    }
+
     unawaited(_hydrateContactFromCache());
   }
 
@@ -161,14 +167,27 @@ class _ReviewOrderSummaryDialogState
     try {
       final service = await ref.read(businessServiceProvider.future);
       final cached = await service.readCachedProfile();
-      if (!mounted || cached == null) return;
+      if (!mounted) return;
 
-      final email = cached.email?.trim();
-      if (email != null && email.isNotEmpty) {
-        _emailController.text = email;
+      if (_emailController.text.trim().isEmpty) {
+        final accountEmail = cached?.email?.trim();
+        if (accountEmail != null && accountEmail.isNotEmpty) {
+          _emailController.text = accountEmail;
+        }
       }
 
-      final cachedPhone = cached.phone.trim();
+      final businessProfile = await service.readCachedBusinessProfile();
+      if (!mounted) return;
+
+      if (_emailController.text.trim().isEmpty) {
+        final businessEmail = businessProfile?.email?.trim();
+        if (businessEmail != null && businessEmail.isNotEmpty) {
+          _emailController.text = businessEmail;
+        }
+      }
+
+      final cachedPhone =
+          (businessProfile?.phone ?? cached?.phone ?? '').trim();
       if (cachedPhone.isNotEmpty) {
         _phoneController.text = Validators.sanitizePhoneInput(cachedPhone);
       }

@@ -38,10 +38,14 @@ abstract final class MobileMenuCatalog {
     MobileMenuSection section,
     PermissionService permissions, {
     bool enableOtherIncome = true,
+    bool showCompanySwitcher = true,
   }) {
     var items = itemsForSection(section);
     if (!enableOtherIncome) {
       items = items.where((item) => item.id != 'other-income').toList();
+    }
+    if (!showCompanySwitcher) {
+      items = items.where((item) => item.id != 'manage-companies').toList();
     }
     if (section == MobileMenuSection.utilities &&
         SearchRegistryVisibility.hideUtilities) {

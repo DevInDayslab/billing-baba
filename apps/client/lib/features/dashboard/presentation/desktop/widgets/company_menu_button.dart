@@ -4,6 +4,7 @@ import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
@@ -40,6 +41,8 @@ class _CompanyMenuButtonState extends ConsumerState<CompanyMenuButton> {
 
   void _showMenu() {
     final business = ref.read(sidebarBusinessProvider);
+    final showSwitchCompany =
+        ref.read(accountCompanyAccessProvider).showCompanySwitcher;
     final overlay = Overlay.of(context);
     _menuOverlay = OverlayEntry(
       builder: (overlayContext) => Stack(
@@ -57,6 +60,7 @@ class _CompanyMenuButtonState extends ConsumerState<CompanyMenuButton> {
             offset: const Offset(0, AppSpacing.xs),
             child: CompanyProfileMenuCard(
               companyName: business.name,
+              showSwitchCompany: showSwitchCompany,
               onEditProfile: () {
                 _removeMenu();
                 context.go(AppRoutes.editProfile);
@@ -186,6 +190,7 @@ class CompanyProfileMenuCard extends StatelessWidget {
     required this.onMyProfile,
     required this.onSwitchCompany,
     required this.onLogout,
+    required this.showSwitchCompany,
     super.key,
   });
 
@@ -194,6 +199,7 @@ class CompanyProfileMenuCard extends StatelessWidget {
   final VoidCallback onMyProfile;
   final VoidCallback onSwitchCompany;
   final VoidCallback onLogout;
+  final bool showSwitchCompany;
 
   @override
   Widget build(BuildContext context) {
@@ -249,11 +255,12 @@ class CompanyProfileMenuCard extends StatelessWidget {
               label: 'My Profile',
               onTap: onMyProfile,
             ),
-            _CompanyMenuItem(
-              icon: Icons.autorenew,
-              label: 'Switch Company',
-              onTap: onSwitchCompany,
-            ),
+            if (showSwitchCompany)
+              _CompanyMenuItem(
+                icon: Icons.autorenew,
+                label: 'Switch Company',
+                onTap: onSwitchCompany,
+              ),
             const Divider(height: 1, color: Color(0xFFE0E0E0)),
             _CompanyMenuItem(
               icon: Icons.logout,

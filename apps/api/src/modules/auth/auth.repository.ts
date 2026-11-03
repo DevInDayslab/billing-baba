@@ -1,4 +1,8 @@
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, exists, gt, isNull, sql } from 'drizzle-orm';
+import {
+  phoneLookupVariants,
+  toAccountPhone,
+} from './msg91-widget.service';
 import type { Database } from '../../db/client';
 import { businesses } from '../../db/schema/business/tables';
 import {
@@ -42,6 +46,100 @@ export class AuthRepository {
       .limit(1);
 
     return row ?? null;
+  }
+
+  private accountSelectFields() {
+    return {
+      id: accounts.id,
+      phone: accounts.phone,
+      name: accounts.name,
+      email: accounts.email,
+      avatarUrl: accounts.avatarUrl,
+      avatarMediaAssetId: accounts.avatarMediaAssetId,
+      timezone: accounts.timezone,
+      language: accounts.language,
+      createdAt: accounts.createdAt,
+      updatedAt: accounts.updatedAt,
+    };
+  }
+
+  async findAccountForLoginMobile(
+    tenDigit: string,
+  ): Promise<AccountRecord | null> {
+    const canonical = toAccountPhone(tenDigit);
+    const variants = Array.from(
+      new Set([...phoneLookupVariants(tenDigit), canonical]),
+    );
+    for (const variant of variants) {
+      const found = await this.findAccountByPhone(variant);
+      if (found) return found;
+    }
+
+    const legacyRows = await this.db
+      .select(this.accountSelectFields())
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.name, tenDigit),
+          exists(
+            this.db
+              .select({ one: sql`1` })
+              .from(users)
+              .where(
+                and(
+                  eq(users.accountId, accounts.id),
+                  eq(users.isDeleted, false),
+                ),
+              ),
+          ),
+        ),
+      )
+      .limit(2);
+
+    if (legacyRows.length === 1) {
+      return legacyRows[0] ?? null;
+    }
+
+    return null;
+  }
+
+  async removeEmptyAccountWithPhone(phone: string): Promise<void> {
+    const emptyAccounts = await this.db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.phone, phone),
+          sql`not exists (select 1 from ${users} u where u.account_id = ${accounts.id})`,
+        ),
+      );
+
+    for (const row of emptyAccounts) {
+      await this.db
+        .delete(refreshTokens)
+        .where(eq(refreshTokens.accountId, row.id));
+      await this.db
+        .delete(deviceTrustTokens)
+        .where(eq(deviceTrustTokens.accountId, row.id));
+      await this.db.delete(accounts).where(eq(accounts.id, row.id));
+    }
+  }
+
+  async updateAccountPhone(
+    accountId: string,
+    phone: string,
+  ): Promise<AccountRecord> {
+    const [row] = await this.db
+      .update(accounts)
+      .set({ phone, updatedAt: new Date() })
+      .where(eq(accounts.id, accountId))
+      .returning(this.accountSelectFields());
+
+    if (!row) {
+      throw new Error('Failed to update account phone');
+    }
+
+    return row;
   }
 
   async createAccount(phone: string, name?: string): Promise<AccountRecord> {

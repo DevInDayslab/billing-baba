@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:billing_baba/core/network/api_error_parser.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/core/providers/api_client_provider.dart';
@@ -12,6 +13,7 @@ import 'package:billing_baba/features/business/models/business_model.dart';
 import 'package:billing_baba/features/business/models/create_business_input.dart';
 import 'package:billing_baba/features/business/utils/create_business_error_messages.dart';
 import 'package:billing_baba/features/business/utils/create_business_validator.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -117,7 +119,13 @@ class CreateBusinessForm extends _$CreateBusinessForm {
   }) async {
     if (state.isSubmitting) return null;
 
-    final clientErrors = CreateBusinessValidator.validate(input);
+    final entitlements = ref.read(accountEntitlementsProvider);
+    final ownedBusinesses = ref.read(authProvider).session?.businesses;
+    final clientErrors = CreateBusinessValidator.validate(
+      input,
+      entitlements: entitlements,
+      ownedBusinesses: ownedBusinesses,
+    );
     if (clientErrors.isNotEmpty) {
       state = state.copyWith(
         fieldErrors: clientErrors,
@@ -212,6 +220,9 @@ class CreateBusinessForm extends _$CreateBusinessForm {
         submitStage: '${created.name} is ready to use.',
         submitSucceeded: true,
       );
+      if (input.toRequest().gstin?.trim().isNotEmpty == true) {
+        await ref.read(accountEntitlementsProvider.notifier).refresh();
+      }
       return created;
     } on ApiValidationException catch (e) {
       state = state.copyWith(

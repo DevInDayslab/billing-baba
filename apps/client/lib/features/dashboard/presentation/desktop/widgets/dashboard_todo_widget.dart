@@ -7,6 +7,7 @@ import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/das
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_task_tile.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_todo_filters.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
+import 'package:billing_baba/features/licensing/application/license_action_guard.dart';
 import 'package:billing_baba/features/tasks/application/tasks_provider.dart';
 import 'package:billing_baba/features/tasks/models/task_model.dart';
 import 'package:billing_baba/features/tasks/presentation/desktop/widgets/task_editor_dialog.dart';
@@ -31,6 +32,11 @@ class _DashboardTodoWidgetState extends ConsumerState<DashboardTodoWidget> {
   DashboardTodoStatusChip _statusChip = DashboardTodoStatusChip.all;
 
   Future<void> _openEditor({TaskModel? editTask}) async {
+    if (editTask == null) {
+      final licensed = await LicenseActionGuard(ref).ensureLicensed(context);
+      if (!licensed || !mounted) return;
+    }
+
     final result = await showTaskEditorDialog(
       context,
       editTask: editTask,
@@ -173,6 +179,7 @@ class _DashboardTodoWidgetState extends ConsumerState<DashboardTodoWidget> {
         SizedBox(height: metrics.gap * 0.5),
         Expanded(
           child: tasksAsync.when(
+            skipLoadingOnReload: true,
             loading: () => const _TodoLoadingSkeleton(),
             error: (_, _) => _TodoErrorState(
               onRetry: () => ref.invalidate(tasksProvider),

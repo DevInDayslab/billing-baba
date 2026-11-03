@@ -4,6 +4,7 @@ import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/bank_accounts/application/bank_account_providers.dart';
 import 'package:billing_baba/features/bank_accounts/models/bank_account_models.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_controller.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -19,6 +20,8 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/gst_company_limit.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
@@ -111,6 +114,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
   String? _state;
   String? _profileSeed;
   String? _hydratedProfileId;
+  String? _profileGstinAtLoad;
 
   String? _logoUrl;
   String? _signatureUrl;
@@ -225,6 +229,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     _phoneController.text =
         Validators.normalizeIndianPhone(profile.phone) ?? '';
     _gstinController.text = profile.gstin ?? '';
+    _profileGstinAtLoad = profile.gstin;
     _emailController.text = profile.email ?? '';
     _addressController.text = profile.address ?? '';
     _pincodeController.text =
@@ -688,7 +693,7 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
 
     final updated = await ref
         .read(editBusinessProfileFormProvider.notifier)
-        .submit(input);
+        .submit(input, existingGstin: _profileGstinAtLoad);
 
     if (!mounted) return;
 
@@ -741,7 +746,11 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
     return normalized.isAfter(today) ? today : normalized;
   }
 
-  Widget _buildBusinessDetailsColumn(EditBusinessProfileFormState formState) {
+  Widget _buildBusinessDetailsColumn(
+    EditBusinessProfileFormState formState, {
+    required bool gstFieldLocked,
+    String? gstLimitHint,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -786,9 +795,20 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
           child: _OutlinedField(
             controller: _gstinController,
             hintText: 'GSTIN',
+            readOnly: gstFieldLocked,
             inputFormatters: gstinInputFormatters,
           ),
         ),
+        if (gstLimitHint != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            gstLimitHint,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         _LabeledField(
           label: 'Email ID',
@@ -925,6 +945,18 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(businessProfileProvider);
     final formState = ref.watch(editBusinessProfileFormProvider);
+    final entitlements = ref.watch(accountEntitlementsProvider);
+    final ownedBusinesses = ref.watch(authProvider).session?.businesses;
+    final gstLimit = GstCompanyLimit.resolveLimit(entitlements);
+    final gstFieldLocked =
+        GstCompanyLimit.isLimitReached(
+          entitlements: entitlements,
+          ownedBusinesses: ownedBusinesses,
+        ) &&
+        (_profileGstinAtLoad == null || _profileGstinAtLoad!.trim().isEmpty);
+    final gstLimitHint = gstFieldLocked
+        ? GstCompanyLimit.fieldBlockedHint(gstLimit)
+        : null;
 
     ref.listen(businessProfileProvider, (previous, next) {
       next.whenData((profile) {
@@ -1047,6 +1079,8 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
                           );
                           final details = _buildBusinessDetailsColumn(
                             formState,
+                            gstFieldLocked: gstFieldLocked,
+                            gstLimitHint: gstLimitHint,
                           );
                           final more = _buildMoreDetailsColumn(formState, profile);
 
@@ -1270,6 +1304,7 @@ class _OutlinedField extends StatelessWidget {
     this.minLines = 1,
     this.maxLines = 1,
     this.inputFormatters,
+    this.readOnly = false,
   });
 
   static const _fieldBorder = OutlineInputBorder(
@@ -1283,6 +1318,7 @@ class _OutlinedField extends StatelessWidget {
   final int minLines;
   final int maxLines;
   final List<TextInputFormatter>? inputFormatters;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -1291,6 +1327,7 @@ class _OutlinedField extends StatelessWidget {
       keyboardType: keyboardType,
       minLines: minLines,
       maxLines: maxLines,
+      readOnly: readOnly,
       inputFormatters: inputFormatters,
       style: const TextStyle(color: Colors.black87),
       decoration: InputDecoration(

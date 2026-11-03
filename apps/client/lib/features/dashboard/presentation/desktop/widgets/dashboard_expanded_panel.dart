@@ -4,6 +4,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_task_tile.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_todo_filters.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
+import 'package:billing_baba/features/licensing/application/license_action_guard.dart';
 import 'package:billing_baba/features/tasks/application/tasks_provider.dart';
 import 'package:billing_baba/features/tasks/models/task_model.dart';
 import 'package:billing_baba/features/tasks/presentation/desktop/widgets/task_editor_dialog.dart';
@@ -62,6 +63,11 @@ class _DashboardExpandedPanelState
   }
 
   Future<void> _openEditor({TaskModel? editTask}) async {
+    if (editTask == null) {
+      final licensed = await LicenseActionGuard(ref).ensureLicensed(context);
+      if (!licensed || !mounted) return;
+    }
+
     final result = await showTaskEditorDialog(
       context,
       editTask: editTask,
@@ -185,6 +191,7 @@ class _DashboardExpandedPanelState
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: tasksAsync.when(
+              skipLoadingOnReload: true,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) => Center(
                 child: Text(

@@ -13,6 +13,7 @@ import 'package:billing_baba/features/auth/presentation/verify_otp_page.dart';
 import 'package:billing_baba/features/business/presentation/business_list_page.dart';
 import 'package:billing_baba/features/business/presentation/edit_profile_page.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_bootstrap_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
@@ -203,6 +204,10 @@ GoRouter createAppRouter({
           }
         case AuthStatus.authenticated:
           if (onLogin || onOtp) return AppRoutes.home;
+          final access = ref.read(accountCompanyAccessProvider);
+          if (onBusinessList && access.shouldBlockBusinessListWhenAuthenticated) {
+            return AppRoutes.home;
+          }
           final licenseRedirect = LicenseRouteGuard.redirect(ref, location);
           if (licenseRedirect != null) return licenseRedirect;
           final permission = ref.read(permissionServiceProvider);

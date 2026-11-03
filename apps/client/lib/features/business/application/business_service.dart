@@ -473,6 +473,47 @@ class BusinessService {
     await _ref.read(authProvider.notifier).selectBusiness(businessId);
   }
 
+  Future<BusinessProfileModel?> _resolveStoredProfileFallback(
+    String? businessId,
+  ) async {
+    if (businessId == null || businessId.isEmpty) return null;
+
+    final cached = await _cache.readBusinessProfile();
+    if (cached != null && cached.id == businessId) {
+      return cached;
+    }
+
+    for (final business in await readCachedBusinesses()) {
+      if (business.id == businessId) {
+        return BusinessProfileModel(
+          id: business.id,
+          name: business.name,
+          ownerName: business.ownerName,
+          phone: business.phone,
+          email: business.email,
+          gstin: business.gstin,
+          address: business.address,
+          logoUrl: business.logoUrl,
+        );
+      }
+    }
+
+    final authBusinesses = _ref.read(authProvider).session?.businesses;
+    if (authBusinesses != null) {
+      for (final business in authBusinesses) {
+        if (business.id == businessId) {
+          return BusinessProfileModel(
+            id: business.id,
+            name: business.name,
+            gstin: business.gstin,
+          );
+        }
+      }
+    }
+
+    return null;
+  }
+
   Future<BusinessProfileModel> fetchBusinessProfile({
     bool forceRefresh = false,
   }) async {
@@ -548,6 +589,18 @@ class BusinessService {
         final remote = await _repository.getBusinessProfile();
         await _cache.saveBusinessProfile(remote);
         return remote;
+      }
+
+      if (ApiErrorParser.errorCode(e) == 'LICENSE_REQUIRED') {
+        final fallback = await _resolveStoredProfileFallback(
+          selectedBusinessId ?? scopeId,
+        );
+        if (fallback != null) {
+          BusinessProfileDebugLog.log(
+            'Returning stored business profile (preview — no license)',
+          );
+          return fallback;
+        }
       }
 
       // Do not mask server/schema errors with a stale partial profile.

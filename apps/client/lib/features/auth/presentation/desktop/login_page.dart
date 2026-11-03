@@ -22,7 +22,18 @@ class _LoginPageState extends ConsumerState<DesktopLoginPage> {
   final _phoneController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _phoneController.addListener(_onPhoneChanged);
+  }
+
+  void _onPhoneChanged() {
+    ref.read(authProvider.notifier).clearLoginError();
+  }
+
+  @override
   void dispose() {
+    _phoneController.removeListener(_onPhoneChanged);
     _phoneController.dispose();
     super.dispose();
   }

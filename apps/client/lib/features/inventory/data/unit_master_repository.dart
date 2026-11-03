@@ -39,7 +39,6 @@ class UnitMasterRepository {
   }
 
   Future<PaginatedUnitsDto> list(UnitListQuery query) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listActive(

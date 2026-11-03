@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/application/barcode_import_provi
 import 'package:billing_baba/features/inventory/application/inventory_categories_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/licensing/presentation/license_required_ui.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/pos/application/pos_catalog.dart';
@@ -300,10 +301,16 @@ class _QuickAddItemSheetState extends ConsumerState<_QuickAddItemSheet> {
     } on InventoryException catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
+      if (await presentSubscriptionRequiredForError(context, error, ref: ref)) {
+        return;
+      }
       _showSnackBar(error.message, isError: true);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
+      if (await presentSubscriptionRequiredForError(context, error, ref: ref)) {
+        return;
+      }
       _showSnackBar(
         InventoryErrorMapper.messageForSaveItem(error),
         isError: true,

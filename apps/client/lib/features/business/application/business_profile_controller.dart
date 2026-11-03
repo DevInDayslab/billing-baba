@@ -1,10 +1,12 @@
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/api_validation_exception.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
 import 'package:billing_baba/features/business/utils/business_profile_debug_log.dart';
 import 'package:billing_baba/features/business/utils/edit_business_profile_validator.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -54,10 +56,20 @@ class EditBusinessProfileForm extends _$EditBusinessProfileForm {
     );
   }
 
-  Future<BusinessProfileModel?> submit(UpdateBusinessProfileInput input) async {
+  Future<BusinessProfileModel?> submit(
+    UpdateBusinessProfileInput input, {
+    String? existingGstin,
+  }) async {
     if (state.isSubmitting) return null;
 
-    final clientErrors = EditBusinessProfileValidator.validate(input);
+    final entitlements = ref.read(accountEntitlementsProvider);
+    final ownedBusinesses = ref.read(authProvider).session?.businesses;
+    final clientErrors = EditBusinessProfileValidator.validate(
+      input,
+      entitlements: entitlements,
+      ownedBusinesses: ownedBusinesses,
+      existingGstin: existingGstin,
+    );
     if (clientErrors.isNotEmpty) {
       BusinessProfileDebugLog.section('CLIENT VALIDATION FAILED');
       for (final entry in clientErrors.entries) {
@@ -84,6 +96,12 @@ class EditBusinessProfileForm extends _$EditBusinessProfileForm {
           .read(businessProfileProvider.notifier)
           .updateProfile(input);
       ref.invalidate(companyDirectoryProvider);
+      final addedGst =
+          (existingGstin == null || existingGstin.trim().isEmpty) &&
+          (input.gstin?.trim().isNotEmpty ?? false);
+      if (addedGst) {
+        await ref.read(accountEntitlementsProvider.notifier).refresh();
+      }
       state = state.copyWith(isSubmitting: false);
       return updated;
     } on ApiValidationException catch (e) {

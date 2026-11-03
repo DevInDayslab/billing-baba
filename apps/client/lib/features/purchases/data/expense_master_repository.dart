@@ -71,7 +71,6 @@ class ExpenseMasterRepository {
   }
 
   Future<PaginatedExpensesDto> listExpenses(ExpenseListQuery query) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listExpenses(
@@ -198,7 +197,6 @@ class ExpenseMasterRepository {
     int page = 1,
     int limit = 100,
   }) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listCategories(businessId);
@@ -289,7 +287,6 @@ class ExpenseMasterRepository {
     int page = 1,
     int limit = 100,
   }) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listExpenseItems(businessId);

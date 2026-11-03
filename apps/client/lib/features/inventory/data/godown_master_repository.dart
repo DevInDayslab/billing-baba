@@ -38,7 +38,6 @@ class GodownMasterRepository {
   }
 
   Future<PaginatedGodownsDto> list(GodownListQuery query) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listActive(businessId, searchQuery: query.q);

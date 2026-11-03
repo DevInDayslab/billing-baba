@@ -3,7 +3,7 @@ import 'package:billing_baba/features/licensing/domain/license_required_exceptio
 /// Process-wide gate synced from [AccountEntitlementsNotifier].
 ///
 /// Defaults to unlicensed until entitlements are applied so cold start cannot
-/// mutate data before `/auth/me` returns.
+/// mutate data before `/auth/me` returns. Local and read API paths stay open.
 class LicenseMutationGate {
   LicenseMutationGate._();
 

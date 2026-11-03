@@ -59,7 +59,6 @@ class UnitConversionMasterRepository {
   }
 
   Future<List<UnitConversionDto>> listForFromUnit(String fromUnitId) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     return _local.listForFromUnit(
       businessId: businessId,
@@ -69,7 +68,6 @@ class UnitConversionMasterRepository {
   }
 
   Future<PaginatedUnitConversionsDto> list(UnitConversionListQuery query) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final all = await _local.listFiltered(
       businessId: businessId,
@@ -235,7 +233,6 @@ class UnitConversionMasterRepository {
 
   /// Best-effort pull when local store is empty (multi-device).
   Future<void> hydrateFromRemoteIfEmpty() async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final sample = await _local.listFiltered(
       businessId: businessId,

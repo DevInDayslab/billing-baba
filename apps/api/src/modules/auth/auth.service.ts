@@ -16,7 +16,8 @@ import type {
   MeResponse,
 } from './auth.types';
 import {
-  phoneLookupVariants,
+  resolveIndianTenDigitMobile,
+  toAccountPhone,
   verifyMsg91WidgetAccessToken,
 } from './msg91-widget.service';
 
@@ -132,14 +133,25 @@ export class AuthService {
   }
 
   private async findOrCreateAccountByPhone(phone: string) {
-    const variants = phoneLookupVariants(phone);
-    for (const variant of variants) {
-      const account = await this.repository.findAccountByPhone(variant);
-      if (account) {
-        return account;
-      }
+    const tenDigit = resolveIndianTenDigitMobile(phone);
+    if (tenDigit == null) {
+      return this.repository.createAccount(phone);
     }
-    return this.repository.createAccount(phone);
+
+    const canonicalPhone = toAccountPhone(tenDigit);
+    let account = await this.repository.findAccountForLoginMobile(tenDigit);
+    if (account) {
+      if (account.phone !== canonicalPhone) {
+        await this.repository.removeEmptyAccountWithPhone(canonicalPhone);
+        account = await this.repository.updateAccountPhone(
+          account.id,
+          canonicalPhone,
+        );
+      }
+      return account;
+    }
+
+    return this.repository.createAccount(canonicalPhone, tenDigit);
   }
 
   private signAccessToken(payload: JwtAccessPayload): string {

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
-import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
@@ -32,7 +31,6 @@ final syncEngineLifecycleProvider = Provider<void>((ref) {
 
     final auth = ref.read(authProvider);
     if (auth.status != AuthStatus.authenticated) return;
-    if (ref.read(isDemoExperienceProvider)) return;
     if (!authHasBusinessScope(auth)) return;
     if (SyncPauseGate.instance.isPaused) return;
 

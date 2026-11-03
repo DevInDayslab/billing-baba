@@ -636,10 +636,7 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
   }
 
   Future<void> _onCancelPressed() async {
-    final confirmed = await showCancelSubscriptionDialog(
-      context,
-      expiresAtIso: entitlements.expiresAt,
-    );
+    final confirmed = await showCancelSubscriptionDialog(context);
     if (!confirmed || !mounted) return;
 
     setState(() => _cancelling = true);
@@ -654,7 +651,10 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Subscription cancelled. No refund was issued.'),
+          content: Text(
+            'Subscription cancelled. Pro features are now disabled. '
+            'No refund was issued.',
+          ),
         ),
       );
     } on Object catch (error) {
@@ -697,14 +697,52 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (_canCancel)
+                  Opacity(
+                    opacity: _hovering ? 1 : 0,
+                    child: IgnorePointer(
+                      ignoring: !_hovering,
+                      child: TextButton(
+                        onPressed: _cancelling ? null : _onCancelPressed,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                        ),
+                        child: _cancelling
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text(
+                                'Cancel subscription',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
@@ -723,32 +761,6 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
                 color: AppColors.textSecondary,
               ),
             ),
-            if (_canCancel && _hovering) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _cancelling ? null : _onCancelPressed,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.error,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                  ),
-                  child: _cancelling
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text(
-                          'Cancel subscription',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -1197,31 +1209,39 @@ class _PlanPeriodPill extends StatelessWidget {
             color: selected ? AppColors.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
           ),
-          child: Row(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: fg,
-                  ),
+              Align(
+                alignment: Alignment.center,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                    if (isBestValue) ...[
+                      const SizedBox(width: 3),
+                      Icon(
+                        LucideIcons.star,
+                        size: 10,
+                        color: selected ? Colors.white : AppColors.primary,
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (isBestValue) ...[
-                const SizedBox(width: 3),
-                Icon(
-                  LucideIcons.star,
-                  size: 10,
-                  color: selected ? Colors.white : AppColors.primary,
-                ),
-              ],
-              if (discountPercent > 0) ...[
-                const SizedBox(width: 4),
+              const SizedBox(height: 4),
+              if (discountPercent > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 5,
@@ -1239,9 +1259,9 @@ class _PlanPeriodPill extends StatelessWidget {
                       color: offBadgeFg,
                     ),
                   ),
-                ),
-              ] else
-                const SizedBox(width: 48, height: 12),
+                )
+              else
+                const SizedBox(height: 12),
             ],
           ),
         ),

@@ -39,7 +39,6 @@ class ItemSupplierMasterRepository {
   }
 
   Future<List<ItemSupplierDto>> listForItem(String itemId) async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await migrateFromLegacyStorageIfNeeded();
     await _hydrateItemIfEmpty(businessId, itemId);
@@ -47,7 +46,6 @@ class ItemSupplierMasterRepository {
   }
 
   Future<Map<String, List<String>>> groupedPartyIds() async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await migrateFromLegacyStorageIfNeeded();
     return _local.groupedPartyIds(businessId);
@@ -173,7 +171,6 @@ class ItemSupplierMasterRepository {
   }
 
   Future<void> migrateFromLegacyStorageIfNeeded() async {
-    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final migratedKey = StorageKeys.itemSuppliersMigratedFor(businessId);
     if (_storage.read(migratedKey) == 'true') return;

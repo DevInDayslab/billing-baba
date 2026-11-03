@@ -5,6 +5,7 @@ import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/bank_accounts/application/bank_account_providers.dart';
 import 'package:billing_baba/features/bank_accounts/models/bank_account_models.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_controller.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -22,6 +23,8 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/features/business/presentation/shared/business_branding_image_pick_crop.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/gst_company_limit.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
@@ -228,11 +231,13 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
   final _accountBooksBeginningDatePickerKey =
       GlobalKey<SaleSingleDatePickerAnchorState>();
   late DateTime _accountBooksBeginningDate;
+  late final String? _profileGstinAtLoad;
 
   @override
   void initState() {
     super.initState();
     final profile = widget.profile;
+    _profileGstinAtLoad = profile.gstin;
     _businessNameController = TextEditingController(text: profile.name);
     _ownerNameController = TextEditingController(text: profile.ownerName ?? '');
     _phoneController = TextEditingController(text: profile.phone ?? '');
@@ -894,7 +899,7 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
 
     final updated = await ref
         .read(editBusinessProfileFormProvider.notifier)
-        .submit(_buildInput());
+        .submit(_buildInput(), existingGstin: _profileGstinAtLoad);
     if (!mounted) return;
 
     if (updated != null) {
@@ -951,6 +956,15 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
   @override
   Widget build(BuildContext context) {
     final formState = ref.watch(editBusinessProfileFormProvider);
+    final entitlements = ref.watch(accountEntitlementsProvider);
+    final ownedBusinesses = ref.watch(authProvider).session?.businesses;
+    final gstLimit = GstCompanyLimit.resolveLimit(entitlements);
+    final gstFieldLocked =
+        GstCompanyLimit.isLimitReached(
+          entitlements: entitlements,
+          ownedBusinesses: ownedBusinesses,
+        ) &&
+        (_profileGstinAtLoad == null || _profileGstinAtLoad!.trim().isEmpty);
 
     final content = _EditBusinessFormContent(
       formKey: _formKey,
@@ -997,6 +1011,10 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
           : null,
       onCancel: formState.isSubmitting ? null : _requestClose,
       onSubmit: _submit,
+      gstinReadOnly: gstFieldLocked,
+      gstCompanyLimitHint: gstFieldLocked
+          ? GstCompanyLimit.fieldBlockedHint(gstLimit)
+          : null,
     );
 
     final shell = widget.isDialog
@@ -1080,6 +1098,8 @@ class _EditBusinessFormContent extends StatelessWidget {
     required this.onSubmit,
     this.onClearSignature,
     this.onAdjustSignature,
+    this.gstinReadOnly = false,
+    this.gstCompanyLimitHint,
   });
 
   final GlobalKey<FormState> formKey;
@@ -1117,6 +1137,8 @@ class _EditBusinessFormContent extends StatelessWidget {
   final VoidCallback? onClearSignature;
   final VoidCallback? onCancel;
   final VoidCallback onSubmit;
+  final bool gstinReadOnly;
+  final String? gstCompanyLimitHint;
 
   @override
   Widget build(BuildContext context) {
@@ -1325,11 +1347,22 @@ class _EditBusinessFormContent extends StatelessWidget {
           child: BusinessOutlinedField(
             controller: gstinController,
             hintText: '15-character GSTIN',
+            readOnly: gstinReadOnly,
             serverError: formState.errorFor('gstin'),
             inputFormatters: gstinInputFormatters,
-            validator: Validators.gstin,
+            validator: gstinReadOnly ? (_) => null : Validators.gstin,
           ),
         ),
+        if (gstCompanyLimitHint != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            gstCompanyLimitHint!,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         BusinessLabeledField(
           label: 'Email',

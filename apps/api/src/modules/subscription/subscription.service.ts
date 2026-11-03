@@ -634,12 +634,7 @@ export class SubscriptionService {
       throw new AppError('NOT_FOUND', 'Account not found', 404);
     }
 
-    const licensed = isLicensedPlan(
-      account.currentPlan,
-      account.planExpiresAt,
-      account.planStatus,
-    );
-    if (!licensed || account.currentPlan === 'no_plan') {
+    if (account.currentPlan === 'no_plan') {
       throw new AppError(
         'NO_ACTIVE_SUBSCRIPTION',
         'There is no active subscription to cancel',
@@ -647,13 +642,20 @@ export class SubscriptionService {
       );
     }
 
-    if (account.planStatus === 'cancelled') {
+    const licensed = isLicensedPlan(
+      account.currentPlan,
+      account.planExpiresAt,
+      account.planStatus,
+    );
+    if (!licensed) {
       throw new AppError(
-        'SUBSCRIPTION_ALREADY_CANCELLED',
-        'Your subscription is already cancelled',
+        'NO_ACTIVE_SUBSCRIPTION',
+        'There is no active subscription to cancel',
         400,
       );
     }
+
+    const oldPlan = account.currentPlan;
 
     await db.transaction(async (tx) => {
       const txRepo = new SubscriptionRepository(tx as unknown as DbExecutor);
@@ -661,29 +663,29 @@ export class SubscriptionService {
 
       await txRepo.updateAccountPlan({
         accountId,
-        currentPlan: account.currentPlan,
-        planStatus: 'cancelled',
-        planExpiresAt: account.planExpiresAt,
+        currentPlan: 'no_plan',
+        planStatus: 'active',
+        planExpiresAt: null,
       });
 
       await txRepo.syncOwnedBusinessPlansFromAccount({
         accountId,
-        currentPlan: account.currentPlan,
-        planStatus: 'cancelled',
-        planExpiresAt: account.planExpiresAt,
+        currentPlan: 'no_plan',
+        planStatus: 'active',
+        planExpiresAt: null,
       });
 
       await txRepo.insertHistory({
         accountId,
-        oldPlan: account.currentPlan,
-        newPlan: account.currentPlan,
+        oldPlan,
+        newPlan: 'no_plan',
         event: SUBSCRIPTION_HISTORY_EVENTS.CANCELLED,
-        metadata: { noRefund: true },
+        metadata: { noRefund: true, immediateRevocation: true },
       });
     });
 
     return {
-      expiresAt: toIso(account.planExpiresAt),
+      expiresAt: null,
       status: 'cancelled',
     };
   }
