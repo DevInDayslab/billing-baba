@@ -24,4 +24,9 @@ describe('isLicensedPlan', () => {
     const future = new Date(Date.now() + 86_400_000);
     expect(isLicensedPlan('pro', future, 'expired')).toBe(false);
   });
+
+  it('returns true for cancelled pro until expiry', () => {
+    const future = new Date(Date.now() + 86_400_000);
+    expect(isLicensedPlan('pro', future, 'cancelled')).toBe(true);
+  });
 });

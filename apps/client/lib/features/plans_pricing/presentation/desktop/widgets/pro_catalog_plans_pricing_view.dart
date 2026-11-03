@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/licensing/domain/account_entitlements.dart';
+import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/cancel_subscription_dialog.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/purchase_history_dialog.dart';
 import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
+import 'package:billing_baba/features/subscription/application/plans_pricing_view_provider.dart';
+import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
+import 'package:billing_baba/features/subscription/application/subscription_service_provider.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_mapper.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan.dart';
 import 'package:flutter/material.dart';
@@ -605,10 +612,62 @@ class _PricingPanel extends StatelessWidget {
   }
 }
 
-class _ActivePlanExpiryBanner extends StatelessWidget {
+class _ActivePlanExpiryBanner extends ConsumerStatefulWidget {
   const _ActivePlanExpiryBanner({required this.entitlements});
 
   final AccountEntitlements entitlements;
+
+  @override
+  ConsumerState<_ActivePlanExpiryBanner> createState() =>
+      _ActivePlanExpiryBannerState();
+}
+
+class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner> {
+  bool _hovering = false;
+  bool _cancelling = false;
+
+  AccountEntitlements get entitlements => widget.entitlements;
+
+  bool get _isCancelled => entitlements.status == 'cancelled';
+
+  bool get _canCancel {
+    final role = ref.read(authProvider).session?.user.role;
+    return !_isCancelled && role == 'owner' && !_cancelling;
+  }
+
+  Future<void> _onCancelPressed() async {
+    final confirmed = await showCancelSubscriptionDialog(
+      context,
+      expiresAtIso: entitlements.expiresAt,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _cancelling = true);
+    try {
+      final service = await ref.read(subscriptionServiceProvider.future);
+      await service.cancelSubscription();
+      await ref.read(accountEntitlementsProvider.notifier).refresh();
+      await ref.read(currentSubscriptionStateProvider.notifier).reload(
+        showLoading: false,
+      );
+      unawaited(ref.read(plansPricingViewProvider.notifier).reload());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Subscription cancelled. No refund was issued.'),
+        ),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(SubscriptionErrorMapper.messageFor(error)),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -620,42 +679,78 @@ class _ActivePlanExpiryBanner extends StatelessWidget {
             DateTime.parse(expiresAt).toLocal(),
           );
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: AppRadius.mdBorder,
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${entitlements.planName} is active',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+    final title = _isCancelled ? 'Pro is cancelled' : 'Pro is active';
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: AppRadius.mdBorder,
+          border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            expiryLabel == null
-                ? 'Renew anytime to extend your subscription.'
-                : remainingDays != null && remainingDays <= 7
-                ? 'Expires on $expiryLabel ($remainingDays days left)'
-                : 'Your plan expires on $expiryLabel',
-            style: const TextStyle(
-              fontSize: 12,
-              height: 1.35,
-              color: AppColors.textSecondary,
+            const SizedBox(height: 4),
+            Text(
+              _isCancelled
+                  ? (expiryLabel == null
+                        ? 'Your access will end when the current period ends.'
+                        : 'You can use Billing Baba until $expiryLabel.')
+                  : expiryLabel == null
+                  ? 'Renew anytime to extend your subscription.'
+                  : remainingDays != null && remainingDays <= 7
+                  ? 'Expires on $expiryLabel ($remainingDays days left)'
+                  : 'Your plan expires on $expiryLabel',
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: AppColors.textSecondary,
+              ),
             ),
-          ),
-        ],
+            if (_canCancel && _hovering) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _cancelling ? null : _onCancelPressed,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                  ),
+                  child: _cancelling
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Cancel subscription',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

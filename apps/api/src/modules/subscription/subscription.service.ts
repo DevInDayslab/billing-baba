@@ -1,3 +1,4 @@
+import type { UserRole } from '../auth/auth.types';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
@@ -607,5 +608,83 @@ export class SubscriptionService {
     }
 
     return count;
+  }
+
+  async cancelSubscription(
+    accountId: string,
+    userRole?: UserRole,
+  ): Promise<{ expiresAt: string | null; status: 'cancelled' }> {
+    await AccountEntitlementService.fromGlobalDb().assertOwnerRole(
+      userRole,
+      'Only the account owner can cancel the subscription',
+    );
+
+    const db = getDb();
+    if (!db) {
+      throw new AppError(
+        'DATABASE_NOT_CONFIGURED',
+        'Database is not configured',
+        503,
+      );
+    }
+
+    const repo = new SubscriptionRepository(db);
+    const account = await repo.getAccountById(accountId);
+    if (!account) {
+      throw new AppError('NOT_FOUND', 'Account not found', 404);
+    }
+
+    const licensed = isLicensedPlan(
+      account.currentPlan,
+      account.planExpiresAt,
+      account.planStatus,
+    );
+    if (!licensed || account.currentPlan === 'no_plan') {
+      throw new AppError(
+        'NO_ACTIVE_SUBSCRIPTION',
+        'There is no active subscription to cancel',
+        400,
+      );
+    }
+
+    if (account.planStatus === 'cancelled') {
+      throw new AppError(
+        'SUBSCRIPTION_ALREADY_CANCELLED',
+        'Your subscription is already cancelled',
+        400,
+      );
+    }
+
+    await db.transaction(async (tx) => {
+      const txRepo = new SubscriptionRepository(tx as unknown as DbExecutor);
+      await txRepo.cancelActiveSubscriptionsForAccount(accountId);
+
+      await txRepo.updateAccountPlan({
+        accountId,
+        currentPlan: account.currentPlan,
+        planStatus: 'cancelled',
+        planExpiresAt: account.planExpiresAt,
+      });
+
+      await txRepo.syncOwnedBusinessPlansFromAccount({
+        accountId,
+        currentPlan: account.currentPlan,
+        planStatus: 'cancelled',
+        planExpiresAt: account.planExpiresAt,
+      });
+
+      await txRepo.insertHistory({
+        accountId,
+        oldPlan: account.currentPlan,
+        newPlan: account.currentPlan,
+        event: SUBSCRIPTION_HISTORY_EVENTS.CANCELLED,
+        metadata: { noRefund: true },
+      });
+    });
+
+    return {
+      expiresAt: toIso(account.planExpiresAt),
+      status: 'cancelled',
+    };
   }
 }

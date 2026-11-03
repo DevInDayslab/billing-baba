@@ -356,6 +356,7 @@ abstract final class ApiEndpoints {
   static const subscriptionCreateOrder = '$subscription/create-order';
   static const subscriptionVerify = '$subscription/verify';
   static const subscriptionRefresh = '$subscription/refresh';
+  static const subscriptionCancel = '$subscription/cancel';
 
   static const paymentGateway = '/api/v1/payments';
   static const paymentGatewayCreateOrder = '$paymentGateway/create-order';

@@ -1,0 +1,1 @@
+It should not say "Gold is active." Instead, it should say "Pro is active." On hovering, build one more button here: a "Cancel subscription" button in red. On clicking it, the user will cancel their subscription, but there will be no refund.
