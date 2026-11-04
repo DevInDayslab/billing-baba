@@ -14,16 +14,6 @@ abstract final class ApiEndpoints {
   static const authAvatar = '/api/v1/auth/me/avatar';
   static const gstinVerify = '/api/v1/gstin/verify';
   static const parties = '/api/v1/parties';
-  static const partyContactImportSessions =
-      '/api/v1/parties/contact-import-sessions';
-  static String partyContactImportSession(String id) =>
-      '$partyContactImportSessions/$id';
-  static String partyContactImportSessionCommit(String id) =>
-      '${partyContactImportSession(id)}/commit';
-  static String partyContactImportSessionByToken(String token) =>
-      '$partyContactImportSessions/by-token/$token';
-  static String partyContactImportStagingByToken(String token) =>
-      '${partyContactImportSessionByToken(token)}/staging';
   static String party(String id) => '/api/v1/parties/$id';
   static String partyDeleteStatus(String id) =>
       '/api/v1/parties/$id/delete-status';

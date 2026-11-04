@@ -1,7 +1,7 @@
 name: billing_baba
 description: Offline-first POS, billing, and business management for Indian retailers.
 publish_to: "none"
-version: 1.2.7+1
+version: 1.2.8+1
 
 environment:
   sdk: ^3.12.2
@@ -90,8 +90,9 @@ dependencies:
   ffi: ^2.2.0
   flutter_contacts: ^2.3.1
   permission_handler: ^13.0.1
-  qr_flutter: ^4.1.0
-  app_links: ^6.4.1
+  flutter_web_auth_2: ^4.1.0
+  googleapis: ^14.0.0
+  http: ^1.4.0
 
 dev_dependencies:
   flutter_test:
@@ -128,6 +129,7 @@ flutter:
     - assets/fonts/
     - assets/icons/
     - assets/images/
+    - assets/data/
     - assets/illustrations/
     - assets/animations/
     - .env

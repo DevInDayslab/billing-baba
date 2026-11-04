@@ -3,7 +3,6 @@ import {
   DEFAULT_PUBLIC_WEBSITE_URL,
   resolvePublicWebsiteUrl,
 } from '../../../src/shared/utils/public-website-url';
-import { buildPartyContactImportWebUrl } from '../../../src/modules/party-contact-import/party-contact-import.utils';
 
 describe('resolvePublicWebsiteUrl', () => {
   test('uses configured URL when it is publicly reachable', () => {
@@ -21,18 +20,6 @@ describe('resolvePublicWebsiteUrl', () => {
     );
     expect(resolvePublicWebsiteUrl('http://127.0.0.1:8080')).toBe(
       DEFAULT_PUBLIC_WEBSITE_URL,
-    );
-  });
-});
-
-describe('buildPartyContactImportWebUrl', () => {
-  test('builds import path with public base when config is local', () => {
-    const url = buildPartyContactImportWebUrl(
-      { websiteUrl: 'http://localhost:5173' },
-      'test-token',
-    );
-    expect(url).toBe(
-      `${DEFAULT_PUBLIC_WEBSITE_URL}/import-contacts/test-token`,
     );
   });
 });

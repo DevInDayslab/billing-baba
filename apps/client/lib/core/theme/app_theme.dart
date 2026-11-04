@@ -2,6 +2,7 @@ import 'package:billing_baba/core/theme/app_colors.dart';
 import 'package:billing_baba/core/theme/app_radius.dart';
 import 'package:billing_baba/core/theme/app_spacing.dart';
 import 'package:billing_baba/core/theme/app_typography.dart';
+import 'package:billing_baba/shared/utils/desktop_global_text_selection_fix.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +35,10 @@ class AppThemeScope extends StatelessWidget {
         ),
         child: CupertinoTheme(
           data: const CupertinoThemeData(brightness: Brightness.light),
-          child: child,
+          child: DefaultTextHeightBehavior(
+            textHeightBehavior: AppTheme.singleLineFieldTextHeightBehavior,
+            child: DesktopGlobalTextSelectionFix(child: child),
+          ),
         ),
       ),
     );
@@ -43,6 +47,12 @@ class AppThemeScope extends StatelessWidget {
 
 /// Application theme configuration.
 abstract final class AppTheme {
+  /// Keeps selection highlights aligned with visible glyphs in fixed-height fields.
+  static const singleLineFieldTextHeightBehavior = TextHeightBehavior(
+    applyHeightToFirstAscent: false,
+    applyHeightToLastDescent: false,
+  );
+
   /// Dark status/navigation icons for light app surfaces (white/gray).
   static const lightSystemUi = SystemUiOverlayStyle(
     statusBarColor: AppColors.surface,
@@ -205,6 +215,11 @@ abstract final class AppTheme {
       dividerTheme: const DividerThemeData(
         color: AppColors.divider,
         thickness: 1,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColors.primary,
+        selectionColor: AppColors.primary.withValues(alpha: 0.22),
+        selectionHandleColor: AppColors.primary,
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbVisibility: WidgetStateProperty.all(true),

@@ -4,14 +4,13 @@ import 'package:billing_baba/features/inventory/models/item_settings_info_catalo
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_vyapar_form_widgets.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/price_amount_in_words_hint.dart';
+import 'package:billing_baba/features/inventory/presentation/widgets/item_qty_unit_suffix.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_discount.dart';
-import 'package:billing_baba/features/inventory/utils/min_wholesale_qty_units.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/widgets/gst_tax_rate_select_dropdown.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -22,10 +21,12 @@ class PricingSection extends StatelessWidget {
     required this.mrpController,
     required this.onMrpChanged,
     required this.mrpSaleDiscountController,
+    required this.mrpSaleDiscount,
     required this.onMrpSaleDiscountChanged,
     required this.mrpSaleDiscountKind,
     required this.onMrpSaleDiscountKindChanged,
     required this.mrpWholesaleDiscountController,
+    required this.mrpWholesaleDiscount,
     required this.onMrpWholesaleDiscountChanged,
     required this.mrpWholesaleDiscountKind,
     required this.onMrpWholesaleDiscountKindChanged,
@@ -34,6 +35,7 @@ class PricingSection extends StatelessWidget {
     required this.onSalePriceChanged,
     required this.onSalePriceTaxModeChanged,
     required this.salePriceDiscountController,
+    required this.salePriceDiscount,
     required this.onSalePriceDiscountChanged,
     required this.salePriceDiscountKind,
     required this.onSalePriceDiscountKindChanged,
@@ -97,10 +99,12 @@ class PricingSection extends StatelessWidget {
   final TextEditingController mrpController;
   final ValueChanged<double> onMrpChanged;
   final TextEditingController mrpSaleDiscountController;
+  final double mrpSaleDiscount;
   final ValueChanged<double> onMrpSaleDiscountChanged;
   final PriceDiscountKind mrpSaleDiscountKind;
   final ValueChanged<PriceDiscountKind> onMrpSaleDiscountKindChanged;
   final TextEditingController mrpWholesaleDiscountController;
+  final double mrpWholesaleDiscount;
   final ValueChanged<double> onMrpWholesaleDiscountChanged;
   final PriceDiscountKind mrpWholesaleDiscountKind;
   final ValueChanged<PriceDiscountKind> onMrpWholesaleDiscountKindChanged;
@@ -109,6 +113,7 @@ class PricingSection extends StatelessWidget {
   final ValueChanged<double> onSalePriceChanged;
   final ValueChanged<PriceTaxMode> onSalePriceTaxModeChanged;
   final TextEditingController salePriceDiscountController;
+  final double salePriceDiscount;
   final ValueChanged<double> onSalePriceDiscountChanged;
   final PriceDiscountKind salePriceDiscountKind;
   final ValueChanged<PriceDiscountKind> onSalePriceDiscountKindChanged;
@@ -142,6 +147,10 @@ class PricingSection extends StatelessWidget {
     indianItemPriceInputFormatter,
   ];
 
+  /// Shorter than Vyapar’s full copy so the floated label fits beside the kind dropdown.
+  static const _mrpSaleDiscountLabel = 'MRP Sale Disc.';
+  static const _mrpWholesaleDiscountLabel = 'MRP Wholesale Disc.';
+
   List<TextInputFormatter> get _qtyFormatters => [
     decimalInputFormatter ?? _defaultDecimalFormatter,
   ];
@@ -174,10 +183,12 @@ class PricingSection extends StatelessWidget {
     required String labelText,
     Widget? suffixIcon,
     double? trailingSelectWidth,
+    bool hasError = false,
   }) {
     return buildFormControlDecoration(
       labelText: labelText,
       suffixIcon: suffixIcon,
+      hasError: hasError,
       suffixIconConstraints: trailingSelectWidth == null
           ? null
           : _trailingSelectConstraints(trailingSelectWidth),
@@ -187,11 +198,53 @@ class PricingSection extends StatelessWidget {
   Widget _floatingField({
     required String label,
     required Widget child,
+    bool hasError = false,
+    String? errorText,
   }) {
     return AppFormField(
       label: label,
       floatingLabel: true,
+      hasError: hasError,
+      errorText: errorText,
       child: child,
+    );
+  }
+
+  Widget _percentageDiscountField({
+    required String label,
+    required TextEditingController controller,
+    required double value,
+    required PriceDiscountKind kind,
+    required ValueChanged<double> onChanged,
+    required ValueChanged<PriceDiscountKind> onKindChanged,
+  }) {
+    final error = ItemPricingDiscount.percentageOverMaxError(
+      kind: kind,
+      value: value,
+    );
+    final hasError = error != null;
+    return _floatingField(
+      label: label,
+      hasError: hasError,
+      errorText: error,
+      child: TextField(
+        controller: controller,
+        style: saleFieldTextStyle,
+        decoration: _controlDecoration(
+          labelText: label,
+          trailingSelectWidth: _discountKindSuffixWidth,
+          hasError: hasError,
+          suffixIcon: _discountKindSuffix(
+            value: kind,
+            onChanged: onKindChanged,
+          ),
+        ),
+        keyboardType: const TextInputType.numberWithOptions(
+          decimal: true,
+        ),
+        inputFormatters: _qtyFormatters,
+        onChanged: (v) => onChanged(double.tryParse(v) ?? 0),
+      ),
     );
   }
 
@@ -218,7 +271,6 @@ class PricingSection extends StatelessWidget {
 
   static const double _discountKindSuffixWidth = 108;
   static const double _taxModeSuffixWidth = 112;
-  static const double _minWholesaleUnitSuffixWidth = 88;
 
   Widget _taxModeSuffix({
     required PriceTaxMode value,
@@ -237,53 +289,6 @@ class PricingSection extends StatelessWidget {
           value: priceTaxModeLabel(value),
           options: _taxModeOptions,
           onSelected: (v) => _onTaxMode(v, onChanged),
-        ),
-      ),
-    );
-  }
-
-  Widget? _minWholesaleQtyUnitSuffix({required String? baseUnitId}) {
-    final options = minWholesaleQtyUnitOptions;
-    if (options.isEmpty) return null;
-
-    final selectedShortName = minWholesaleQtyUnitShortName(
-      options: options,
-      selectedUnitId: minWholesaleQtyUnitId,
-      fallbackBaseUnitId: baseUnitId,
-    );
-    if (selectedShortName == null) return null;
-
-    if (options.length == 1) {
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Text(
-          selectedShortName,
-          style: saleFieldTextStyle.copyWith(
-            color: Colors.grey.shade600,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      );
-    }
-
-    return Align(
-      alignment: Alignment.centerRight,
-      child: SizedBox(
-        width: _minWholesaleUnitSuffixWidth,
-        child: SaleGenericSelectDropdown(
-          borderless: true,
-          compact: true,
-          triggerHeight: saleFieldHeight - 20,
-          value: selectedShortName,
-          options: options.map((unit) => unit.shortName).toList(),
-          onSelected: (shortName) {
-            final unit = options.firstWhereOrNull(
-              (entry) => entry.shortName == shortName,
-            );
-            if (unit != null) {
-              onMinWholesaleQtyUnitChanged(unit.id);
-            }
-          },
         ),
       ),
     );
@@ -353,52 +358,25 @@ class PricingSection extends StatelessWidget {
               if (showMrpSaleDiscount)
                 FormGridCell(
                   span: 3,
-                  child: _floatingField(
-                    label: 'Disc. On MRP For Sale',
-                    child: TextField(
-                      controller: mrpSaleDiscountController,
-                      style: saleFieldTextStyle,
-                      decoration: _controlDecoration(
-                        labelText: 'Disc. On MRP For Sale',
-                        trailingSelectWidth: _discountKindSuffixWidth,
-                        suffixIcon: _discountKindSuffix(
-                          value: mrpSaleDiscountKind,
-                          onChanged: onMrpSaleDiscountKindChanged,
-                        ),
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: _qtyFormatters,
-                      onChanged: (v) =>
-                          onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
-                    ),
+                  child: _percentageDiscountField(
+                    label: _mrpSaleDiscountLabel,
+                    controller: mrpSaleDiscountController,
+                    value: mrpSaleDiscount,
+                    kind: mrpSaleDiscountKind,
+                    onChanged: onMrpSaleDiscountChanged,
+                    onKindChanged: onMrpSaleDiscountKindChanged,
                   ),
                 ),
               if (showMrpWholesaleDiscount)
                 FormGridCell(
                   span: 3,
-                  child: _floatingField(
-                    label: 'Disc. On MRP For Wholesale',
-                    child: TextField(
-                      controller: mrpWholesaleDiscountController,
-                      style: saleFieldTextStyle,
-                      decoration: _controlDecoration(
-                        labelText: 'Disc. On MRP For Wholesale',
-                        trailingSelectWidth: _discountKindSuffixWidth,
-                        suffixIcon: _discountKindSuffix(
-                          value: mrpWholesaleDiscountKind,
-                          onChanged: onMrpWholesaleDiscountKindChanged,
-                        ),
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: _qtyFormatters,
-                      onChanged: (v) => onMrpWholesaleDiscountChanged(
-                        double.tryParse(v) ?? 0,
-                      ),
-                    ),
+                  child: _percentageDiscountField(
+                    label: _mrpWholesaleDiscountLabel,
+                    controller: mrpWholesaleDiscountController,
+                    value: mrpWholesaleDiscount,
+                    kind: mrpWholesaleDiscountKind,
+                    onChanged: onMrpWholesaleDiscountChanged,
+                    onKindChanged: onMrpWholesaleDiscountKindChanged,
                   ),
                 ),
             ],
@@ -447,26 +425,13 @@ class PricingSection extends StatelessWidget {
               if (showSalePriceDiscount)
                 FormGridCell(
                   span: 3,
-                  child: _floatingField(
+                  child: _percentageDiscountField(
                     label: 'Disc. On Sale Price...',
-                    child: TextField(
-                      controller: salePriceDiscountController,
-                      style: saleFieldTextStyle,
-                      decoration: _controlDecoration(
-                        labelText: 'Disc. On Sale Price...',
-                        trailingSelectWidth: _discountKindSuffixWidth,
-                        suffixIcon: _discountKindSuffix(
-                          value: salePriceDiscountKind,
-                          onChanged: onSalePriceDiscountKindChanged,
-                        ),
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      inputFormatters: _qtyFormatters,
-                      onChanged: (v) =>
-                          onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
-                    ),
+                    controller: salePriceDiscountController,
+                    value: salePriceDiscount,
+                    kind: salePriceDiscountKind,
+                    onChanged: onSalePriceDiscountChanged,
+                    onKindChanged: onSalePriceDiscountKindChanged,
                   ),
                 ),
             ],
@@ -523,36 +488,27 @@ class PricingSection extends StatelessWidget {
               ),
               FormGridCell(
                 span: 3,
-                child: Builder(
-                  builder: (context) {
-                    final unitSuffix = _minWholesaleQtyUnitSuffix(
-                      baseUnitId: baseUnitId,
-                    );
-                    return _floatingField(
-                      label: 'Minimum Wholesale Qty',
-                      child: TextField(
-                        controller: minWholesaleQtyController,
-                        style: saleFieldTextStyle,
-                        decoration: buildFormControlDecoration(
-                          labelText: 'Minimum Wholesale Qty',
-                          suffixIcon: unitSuffix,
-                          suffixIconConstraints:
-                              unitSuffix != null &&
-                                  minWholesaleQtyUnitOptions.length > 1
-                              ? _trailingSelectConstraints(
-                                  _minWholesaleUnitSuffixWidth,
-                                )
-                              : null,
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: _qtyFormatters,
-                        onChanged: (v) =>
-                            onMinWholesaleQtyChanged(double.tryParse(v) ?? 0),
+                child: _floatingField(
+                  label: 'Minimum Wholesale Qty',
+                  child: TextField(
+                    controller: minWholesaleQtyController,
+                    style: saleFieldTextStyle,
+                    decoration: buildFormControlDecoration(
+                      labelText: 'Minimum Wholesale Qty',
+                      suffix: ItemQtyUnitSuffix(
+                        unitOptions: minWholesaleQtyUnitOptions,
+                        selectedUnitId: minWholesaleQtyUnitId,
+                        fallbackBaseUnitId: baseUnitId,
+                        onUnitSelected: onMinWholesaleQtyUnitChanged,
                       ),
-                    );
-                  },
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: _qtyFormatters,
+                    onChanged: (v) =>
+                        onMinWholesaleQtyChanged(double.tryParse(v) ?? 0),
+                  ),
                 ),
               ),
             ],

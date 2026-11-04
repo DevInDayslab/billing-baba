@@ -1918,7 +1918,7 @@ Vyapar tracks non-invoice cash inflows as **Other Income** and bank borrowings a
 | Field | Value |
 |-------|-------|
 | **Date** | 2026-03-26 |
-| **Status** | Accepted |
+| **Status** | Superseded by [ADR-035](#adr-035-desktop-google-contacts-import) |
 
 #### Context
 
@@ -1939,6 +1939,37 @@ Desktop cannot read phone address books. Vyapar-style “import from phone” ne
 
 - Phone creates parties via API immediately — rejected for this release (desktop review/commit chosen).
 - Sync staging rows as `parties` drafts — rejected (unnecessary complexity and conflict with local-first writes).
+
+---
+
+## ADR-035: Desktop Google contacts import
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-11-04 |
+| **Status** | Accepted |
+
+#### Context
+
+The QR / SMS / website / mobile-session handoff for “Import from phone” (ADR-032) added operational complexity (People API not needed on server, ephemeral Postgres sessions, public website routes). Desktop can authenticate with Google in the system browser and read the user’s Google contacts directly.
+
+#### Decision
+
+- **Import from phone** on desktop runs **Google OAuth (PKCE, loopback redirect)** and fetches contacts via **Google People API** on the client (`contacts.readonly`).
+- Normalized contacts are previewed in-app (same validation and local `createParty` commit path as Excel / device bulk import). Optional **Edit** opens the add-party form pre-filled before save.
+- Remove server `party_contact_import_*` tables, API routes, WhatsApp/SMS import-link notifications, and website `/import-contacts/*` handoff.
+- **Mobile** device contact picker (Add Party / bulk import on-device) is unchanged.
+
+#### Consequences
+
+- Requires `GOOGLE_OAUTH_CLIENT_ID` (Desktop OAuth client, People API enabled) in the Flutter client environment.
+- No contact PII transits Billing Baba API for this flow; network needed only for Google OAuth/API during import.
+- Users without a valid 10-digit Indian mobile on a contact still cannot auto-create that party (same rule as prior import mappers).
+
+#### Alternatives Considered
+
+- Keep ADR-032 session API and add Google on server — rejected (stores tokens/PII, duplicates client commit UX).
+- `google_sign_in` plugin only — rejected in favor of explicit PKCE + People REST for desktop loopback control.
 
 ---
 

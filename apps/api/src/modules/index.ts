@@ -23,7 +23,6 @@ import {
 import { jobWorkModule } from './job-work';
 import { loansModule } from './loans';
 import { createNotificationsModule } from './notifications/notifications.routes';
-import { createPublicPartyContactImportRoutes } from './party-contact-import';
 import { partiesModule } from './parties';
 import { createPaymentGatewayModule } from './payment-gateway';
 import { otherIncomeModule } from './other-income';
@@ -85,9 +84,6 @@ export async function registerModules(
       });
       await api.register(createPublicInvoiceRoutes(config), {
         prefix: '/public/invoices',
-      });
-      await api.register(createPublicPartyContactImportRoutes(config), {
-        prefix: '/public/party-contact-import',
       });
       await api.register(publicGeneratedDocumentsModule(config), {
         prefix: '/public/generated-documents',

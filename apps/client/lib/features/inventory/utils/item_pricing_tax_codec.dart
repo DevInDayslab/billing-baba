@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/utils/item_inventory_tracking_codec.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_form_codec.dart';
 
 /// Pricing tax modes and GST-inclusive sale rate stored in item `custom_fields`.
 abstract final class ItemPricingTaxCodec {
@@ -65,6 +66,7 @@ abstract final class ItemPricingTaxCodec {
       _encodeUserSlots(form.customFieldValues),
     );
     applyFormState(map, form);
+    ItemPricingFormCodec.applyFormState(map, form);
     ItemInventoryTrackingCodec.applyFormState(map, form);
     return map;
   }
@@ -78,6 +80,7 @@ abstract final class ItemPricingTaxCodec {
       map[entry.key] = entry.value;
     }
     applyFormState(map, form);
+    ItemPricingFormCodec.applyFormState(map, form);
     ItemInventoryTrackingCodec.applyFormState(map, form);
     return map;
   }

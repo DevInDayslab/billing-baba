@@ -13,6 +13,45 @@ const inventoryListHeaderCompactHeight = 30.0;
 /// Nudge right-aligned quantity header text right (fraction of label area width).
 const inventoryListQtyHeaderLabelShiftFraction = 0.2;
 
+/// Nudge the item-list filter icon right (fraction of primary header column width).
+const inventoryListItemFilterShiftFraction = 0.2;
+
+/// Compact filter trigger size in inventory list headers.
+const inventoryListItemFilterIconWidth = 22.0;
+
+const inventoryListItemFilterIconGap = 4.0;
+
+/// Width of the primary (first flex) column in a compact list header row.
+double inventoryListPrimaryHeaderColumnWidth(
+  double rowWidth,
+  List<InventoryListColumn> columns, {
+  required bool showColumnSeparators,
+  double trailingWidth = 0,
+}) {
+  if (columns.isEmpty || rowWidth <= 0) return 0;
+
+  var fixedTotal = 0.0;
+  var flexTotal = 0;
+  for (final column in columns) {
+    final width = column.fixedWidth;
+    if (width != null) {
+      fixedTotal += width;
+    } else {
+      flexTotal += column.flex;
+    }
+  }
+
+  final columnGap = showColumnSeparators ? 0.0 : AppSpacing.xs;
+  final gaps = columns.length > 1 ? (columns.length - 1) * columnGap : 0.0;
+  final flexSpace = rowWidth - fixedTotal - gaps - trailingWidth;
+  if (flexSpace <= 0) return 0;
+
+  final first = columns.first;
+  if (first.fixedWidth != null) return first.fixedWidth!;
+  if (flexTotal == 0) return flexSpace;
+  return flexSpace * first.flex / flexTotal;
+}
+
 class InventoryListHeader extends StatelessWidget {
   const InventoryListHeader({
     required this.columns,
@@ -21,6 +60,7 @@ class InventoryListHeader extends StatelessWidget {
     this.dividerAfterColumnIndex,
     this.height = inventoryListHeaderHeight,
     this.labelStyle,
+    this.itemListFilter,
     super.key,
   });
 
@@ -34,28 +74,16 @@ class InventoryListHeader extends StatelessWidget {
   final double height;
   final TextStyle? labelStyle;
 
+  /// Filter control painted above column cells so it stays visible and clickable
+  /// when nudged toward the quantity column.
+  final Widget? itemListFilter;
+
   @override
   Widget build(BuildContext context) {
     final isCompact = height < inventoryListHeaderHeight;
-    final rowLayout = InventoryListRowLayout(
-      flexValues: [for (final column in columns) column.flex],
-      fixedWidths: [for (final column in columns) column.fixedWidth],
-      alignEnds: [for (final column in columns) column.alignEnd],
-      showColumnSeparators: showColumnSeparators,
-      dividerAfterColumnIndex: showColumnSeparators
-          ? null
-          : dividerAfterColumnIndex,
-      cellVerticalPadding: showColumnSeparators
-          ? const EdgeInsets.symmetric(vertical: 12)
-          : EdgeInsets.zero,
-      trailing: includeTrailingSpace
-          ? const SizedBox(width: inventoryListRowMenuTrailingWidth)
-          : const SizedBox.shrink(),
-      children: [
-        for (final column in columns)
-          _HeaderCell(column: column, labelStyle: labelStyle),
-      ],
-    );
+    final trailingWidth = includeTrailingSpace
+        ? inventoryListRowMenuTrailingWidth
+        : 0.0;
 
     return Container(
       clipBehavior: Clip.none,
@@ -69,7 +97,63 @@ class InventoryListHeader extends StatelessWidget {
       ),
       child: SizedBox(
         height: height,
-        child: rowLayout,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final primaryWidth = inventoryListPrimaryHeaderColumnWidth(
+              constraints.maxWidth,
+              columns,
+              showColumnSeparators: showColumnSeparators,
+              trailingWidth: trailingWidth,
+            );
+            final filterIconShift = itemListFilter == null
+                ? 0.0
+                : primaryWidth * inventoryListItemFilterShiftFraction;
+            final filterLeft = itemListFilter == null
+                ? 0.0
+                : primaryWidth -
+                    inventoryListItemFilterIconWidth -
+                    inventoryListItemFilterIconGap +
+                    filterIconShift;
+
+            final row = InventoryListRowLayout(
+              flexValues: [for (final column in columns) column.flex],
+              fixedWidths: [for (final column in columns) column.fixedWidth],
+              alignEnds: [for (final column in columns) column.alignEnd],
+              showColumnSeparators: showColumnSeparators,
+              dividerAfterColumnIndex: showColumnSeparators
+                  ? null
+                  : dividerAfterColumnIndex,
+              cellVerticalPadding: showColumnSeparators
+                  ? const EdgeInsets.symmetric(vertical: 12)
+                  : EdgeInsets.zero,
+              trailing: includeTrailingSpace
+                  ? const SizedBox(width: inventoryListRowMenuTrailingWidth)
+                  : const SizedBox.shrink(),
+              children: [
+                for (final column in columns)
+                  _HeaderCell(column: column, labelStyle: labelStyle),
+              ],
+            );
+
+            if (itemListFilter == null) {
+              return row;
+            }
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                row,
+                Positioned(
+                  left: filterLeft,
+                  top: 0,
+                  bottom: 0,
+                  width: inventoryListItemFilterIconWidth,
+                  child: Center(child: itemListFilter),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -227,12 +311,13 @@ class _HeaderCell extends StatelessWidget {
       labelStyle: labelStyle,
     );
 
-    if (column.trailing != null) {
+    final trailing = column.trailing;
+    if (trailing != null) {
       return Row(
         children: [
           Expanded(child: _sortableTapTarget(column: column, child: label)),
           const SizedBox(width: 4),
-          column.trailing!,
+          trailing,
         ],
       );
     }

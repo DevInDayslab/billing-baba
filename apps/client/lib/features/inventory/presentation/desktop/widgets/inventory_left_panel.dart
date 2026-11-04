@@ -192,6 +192,14 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
           height: inventoryListHeaderCompactHeight,
           showColumnSeparators: false,
           labelStyle: InventoryStyles.listPanelCompactHeaderStyle,
+          itemListFilter: widget.showListFilters
+              ? InventoryItemsFilterTrigger(
+                  compact: true,
+                  initialFilters: ref.watch(inventoryItemFiltersProvider),
+                  onApply:
+                      ref.read(inventoryItemFiltersProvider.notifier).apply,
+                )
+              : null,
           columns: [
             InventoryListColumn(
               label: widget.primaryColumnLabel,
@@ -208,15 +216,6 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
                   : () => widget.onSortToggle!(
                       InventoryListPanelSortColumn.name,
                     ),
-              trailing: widget.showListFilters
-                  ? InventoryItemsFilterTrigger(
-                      compact: true,
-                      initialFilters: ref.watch(inventoryItemFiltersProvider),
-                      onApply: ref
-                          .read(inventoryItemFiltersProvider.notifier)
-                          .apply,
-                    )
-                  : null,
             ),
             InventoryListColumn(
               label: widget.secondaryColumnLabel,

@@ -102,10 +102,6 @@ abstract final class LicenseRouteGuard {
     if (location.startsWith('${AppRoutes.reports}/')) return null;
     if (location.startsWith('${AppRoutes.developer}/')) return null;
 
-    if (location.startsWith('${AppRoutes.parties}/import-contacts/')) {
-      return null;
-    }
-
     if (_requiresLicense(location)) {
       return AppRoutes.plansPricing;
     }

@@ -26,6 +26,16 @@ void main() {
       expect(formatIndianDecimalInput(1234.5), '1,234.5');
     });
 
+    test('formatIndianItemPriceField trims float noise to four decimals', () {
+      const mrp = 115.0;
+      const wholesaleDiscount = 11.0;
+      final rawWholesale = mrp * (1 - wholesaleDiscount / 100);
+      expect(
+        formatIndianItemPriceField(ItemPriceLimits.clamp(rawWholesale)),
+        '102.35',
+      );
+    });
+
     test('item price formatter caps at 99,99,99,999', () {
       expect(
         IndianDecimalInputFormatter.formatCleanedDecimal('999999999'),

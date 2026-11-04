@@ -405,15 +405,3 @@ export const accountAdjustmentKindEnum = pgEnum('account_adjustment_kind', [
   'increase',
   'decrease',
 ]);
-
-export const partyContactImportStatusEnum = pgEnum(
-  'party_contact_import_status',
-  [
-    'pending',
-    'opened',
-    'submitted',
-    'completed',
-    'expired',
-    'cancelled',
-  ],
-);

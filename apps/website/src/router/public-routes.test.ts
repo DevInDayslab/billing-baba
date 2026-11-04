@@ -9,11 +9,6 @@ import { describe, expect, it } from 'vitest';
 describe('public handoff routes', () => {
   const routesSource = readFileSync(join(import.meta.dirname, 'routes.tsx'), 'utf8');
 
-  it('registers party contact import handoff', () => {
-    expect(routesSource).toContain('ImportContactsPage');
-    expect(routesSource).toMatch(/path="\/import-contacts\/:token"/);
-  });
-
   it('registers collaboration invite handoff', () => {
     expect(routesSource).toContain('InvitePage');
     expect(routesSource).toMatch(/path="\/invite\/:token"/);

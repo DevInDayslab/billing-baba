@@ -20,7 +20,6 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     corsOrigins: [],
     websiteUrl: 'https://billingbaba.com',
     invitationExpiryDays: 7,
-    partyContactImportExpiryMinutes: 30,
     notificationProvider: 'console',
     invoiceShareExpiryDays: 90,
     notificationIdempotencyTtlHours: 24,

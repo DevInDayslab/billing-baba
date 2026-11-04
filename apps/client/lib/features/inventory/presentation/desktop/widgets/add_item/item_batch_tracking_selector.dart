@@ -18,10 +18,8 @@ class ItemBatchTrackingSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
+    return Row(
+      children: [
           Radio<bool>(
             value: true,
             groupValue: enabled,
@@ -60,8 +58,7 @@ class ItemBatchTrackingSelector extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
+      ],
     );
   }
 }

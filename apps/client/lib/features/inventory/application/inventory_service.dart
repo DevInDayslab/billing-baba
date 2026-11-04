@@ -867,6 +867,17 @@ class InventoryService {
 
   Future<List<TierPriceModel>> fetchItemTierPrices(String itemId) async {
     try {
+      final local = await _repository.getItemTierPricesForItem(itemId);
+      if (local.isNotEmpty) {
+        return local
+            .map(
+              (tier) => TierPriceModel(
+                pricingTier: tier.pricingTier,
+                price: tier.price,
+              ),
+            )
+            .toList();
+      }
       final dtos = await _repository.getItemTierPrices(itemId);
       return dtos
           .map(

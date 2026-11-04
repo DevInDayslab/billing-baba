@@ -26,8 +26,117 @@ class DesktopTextSelectionGuard with WidgetsBindingObserver {
   var _controllerListenerAttached = false;
 
   static final Expando<TextSelection> _persistedSelections = Expando();
+  static final Expando<bool> _userSelectAllPending = Expando();
+
+  /// Call on Ctrl/Cmd+A key down before the embedder applies select-all.
+  static void markUserSelectAll(TextEditingController controller) {
+    _userSelectAllPending[controller] = true;
+  }
 
   static bool get enabled => !kIsWeb && AppPlatform.current.isDesktop;
+
+  /// Records the last known selection for [controller] (shared with global fix).
+  static void persistSelectionFor(
+    TextEditingController controller,
+    TextSelection selection,
+  ) {
+    if (!selection.isValid) return;
+    _persistedSelections[controller] = selection;
+  }
+
+  /// Assigns [text] and collapses the caret at the end (avoids select-all flash).
+  static void setTextCollapsedAtEnd(
+    TextEditingController controller,
+    String text,
+  ) {
+    final selection = TextSelection.collapsed(offset: text.length);
+    controller.value = TextEditingValue(text: text, selection: selection);
+    persistSelectionFor(controller, selection);
+    scheduleReconcileBurst(controller);
+  }
+
+  /// Runs [reconcilePlatformSelectAll] across several frames (embedder is late).
+  static void scheduleReconcileBurst(
+    TextEditingController controller, {
+    int frames = 4,
+  }) {
+    if (!enabled || frames <= 0) return;
+    void step(int remaining) {
+      if (remaining <= 0) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        reconcilePlatformSelectAll(controller);
+        step(remaining - 1);
+      });
+    }
+
+    step(frames);
+  }
+
+  /// Tracks selection changes but ignores Windows spurious select-all.
+  static void onControllerValueChanged(TextEditingController controller) {
+    if (!enabled) return;
+
+    final text = controller.text;
+    final selection = controller.selection;
+    if (!selection.isValid) return;
+
+    final isFullSelection =
+        text.isNotEmpty && selection.start == 0 && selection.end == text.length;
+    if (isFullSelection && _userSelectAllPending[controller] == true) {
+      _userSelectAllPending[controller] = false;
+      persistSelectionFor(controller, selection);
+      return;
+    }
+    if (!isFullSelection) {
+      persistSelectionFor(controller, selection);
+      return;
+    }
+
+    final previous = _persistedSelections[controller];
+    final previousWasFull =
+        previous != null &&
+        text.isNotEmpty &&
+        previous.start == 0 &&
+        previous.end == text.length;
+    if (previousWasFull) {
+      persistSelectionFor(controller, selection);
+      return;
+    }
+
+    scheduleReconcileBurst(controller, frames: 2);
+  }
+
+  /// Undoes embedder select-all when the user did not intentionally select all.
+  static void reconcilePlatformSelectAll(
+    TextEditingController controller, {
+    TextSelection? savedOverride,
+  }) {
+    if (!enabled) return;
+
+    final text = controller.text;
+    if (text.isEmpty) return;
+
+    final current = controller.selection;
+    if (!current.isValid) return;
+
+    final isFullSelection = current.start == 0 && current.end == text.length;
+    if (!isFullSelection) return;
+
+    final saved = savedOverride ?? _persistedSelections[controller];
+    if (saved == null) {
+      final collapsed = TextSelection.collapsed(offset: text.length);
+      controller.selection = collapsed;
+      persistSelectionFor(controller, collapsed);
+      return;
+    }
+
+    final savedWasFull =
+        saved.start == 0 && saved.end == text.length && text.isNotEmpty;
+    if (savedWasFull) return;
+
+    controller.selection = saved;
+    persistSelectionFor(controller, saved);
+  }
 
   void attach() {
     if (!enabled) return;
@@ -54,7 +163,7 @@ class DesktopTextSelectionGuard with WidgetsBindingObserver {
 
   void _onControllerChanged() {
     if (!focusNode.hasFocus) return;
-    _persistSelection(controller.selection);
+    onControllerValueChanged(controller);
     _savedSelection = controller.selection;
   }
 
@@ -104,8 +213,7 @@ class DesktopTextSelectionGuard with WidgetsBindingObserver {
   }
 
   void _persistSelection(TextSelection selection) {
-    if (!selection.isValid) return;
-    _persistedSelections[controller] = selection;
+    persistSelectionFor(controller, selection);
   }
 
   TextSelection? _selectionToRestore() {
@@ -117,23 +225,10 @@ class DesktopTextSelectionGuard with WidgetsBindingObserver {
   }
 
   void _restoreIfPlatformSelectedAll() {
-    final saved = _selectionToRestore();
-    if (saved == null) return;
-
-    final text = controller.text;
-    if (text.isEmpty) return;
-
-    final current = controller.selection;
-    if (!current.isValid) return;
-
-    final isFullSelection = current.start == 0 && current.end == text.length;
-    if (!isFullSelection) return;
-
-    final savedWasFull =
-        saved.start == 0 && saved.end == text.length && text.isNotEmpty;
-    if (savedWasFull) return;
-
-    controller.selection = saved;
+    reconcilePlatformSelectAll(
+      controller,
+      savedOverride: _selectionToRestore(),
+    );
   }
 }
 
