@@ -2152,6 +2152,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           onTabSelected: (index) {
             if (index == form.activeTab) return;
             FocusManager.instance.primaryFocus?.unfocus();
+            final tabId = _tabIdAt(itemSettings, form.itemType, index);
+            if (tabId == AddItemTabId.tierPricing) {
+              notifier.ensureAllTierRows();
+            }
             setState(() {
               _tabSlideDirection = index > form.activeTab ? 1 : -1;
             });
@@ -2319,7 +2323,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required AddItemFormState form,
     required AddItemForm notifier,
   }) {
-    notifier.ensureAllTierRows();
     return MobileTierPricingSection(
       tierPrices: form.tierPrices,
       apiTierLabels: ref.watch(pricingTierLabelsProvider),
