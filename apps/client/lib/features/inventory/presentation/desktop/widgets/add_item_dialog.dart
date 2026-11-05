@@ -2307,6 +2307,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         _syncMrpWholesaleDiscountController();
       },
       onWholesalePriceTaxModeChanged: notifier.setWholesalePriceTaxMode,
+      minWholesaleQtyController: _minWholesaleQtyController,
+      onMinWholesaleQtyChanged: notifier.updateMinWholesaleQty,
+      minWholesaleQtyUnitOptions: minWholesaleQtyUnitOptions(
+        allUnits: ref.watch(unitsProvider),
+        baseUnitId: form.baseUnitId,
+        secondaryUnitId: form.secondaryUnitId,
+      ),
+      minWholesaleQtyUnitId: form.minWholesaleQtyUnitId,
+      onMinWholesaleQtyUnitChanged: notifier.updateMinWholesaleQtyUnitId,
+      baseUnitId: form.baseUnitId,
       purchasePriceController: _atPriceController,
       purchasePriceTaxMode: form.purchasePriceTaxMode,
       onPurchasePriceChanged: notifier.updateAtPrice,
@@ -2316,6 +2326,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       showWholesaleSection: form.showWholesaleSection,
       onAddWholesale: notifier.enableWholesaleSection,
       showWholesalePrice: itemSettings.wholesalePrice,
+      quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
     );
   }
 
