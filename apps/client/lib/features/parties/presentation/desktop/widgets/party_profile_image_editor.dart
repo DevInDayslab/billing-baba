@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/features/parties/application/party_optimistic_profile_images_provider.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/data/party_profile_image_repository.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
+import 'package:billing_baba/features/parties/presentation/shared/pick_party_profile_image.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
@@ -177,7 +179,9 @@ class PartyProfileImageEditorState
       await _initRepository();
     }
 
-    final picked = await pickAndPrepareMediaImage(context: context);
+    final picked = AppPlatform.current.isMobile
+        ? await pickPartyProfileImageForUpload(context: context)
+        : await pickAndPrepareMediaImage(context: context);
     if (picked == null || !mounted) return;
 
     final generation = ++_uploadGeneration;
