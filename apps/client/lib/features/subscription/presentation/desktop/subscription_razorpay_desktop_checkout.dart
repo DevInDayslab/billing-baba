@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
+import 'package:billing_baba/core/platform/windows_webview_environment.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/subscription/domain/models/create_order_result.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
@@ -91,8 +93,12 @@ Map<String, dynamic> razorpayCheckoutOptions({
   };
 }
 
-String _checkoutHtml(Map<String, dynamic> options) {
+String _checkoutHtml(
+  Map<String, dynamic> options, {
+  required bool opaquePageBackground,
+}) {
   final optionsJson = jsonEncode(options);
+  final pageBackground = opaquePageBackground ? '#ffffff' : 'transparent';
   return '''
 <!DOCTYPE html>
 <html>
@@ -103,7 +109,7 @@ String _checkoutHtml(Map<String, dynamic> options) {
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body {
-      width: 100%; height: 100%; overflow: hidden; background: transparent;
+      width: 100%; height: 100%; overflow: hidden; background: $pageBackground;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
     body { display: flex; align-items: center; justify-content: center; }
@@ -357,9 +363,13 @@ class _RazorpayDesktopCheckoutDialogState
         order: order,
         planType: widget.planType,
       );
+      final opaqueCheckoutPage = AppPlatform.current.isWindows;
       setState(() {
         _order = order;
-        _html = _checkoutHtml(options);
+        _html = _checkoutHtml(
+          options,
+          opaquePageBackground: opaqueCheckoutPage,
+        );
         _isResolvingOrder = false;
       });
       _startStuckTimer();
@@ -477,6 +487,9 @@ class _RazorpayDesktopCheckoutDialogState
           ),
         );
       case 'payment_failed':
+        LoggingService.instance.warn(
+          '[checkout] Razorpay failed: ${payload['description'] ?? payload['code']}',
+        );
         _emitResult(
           SubscriptionPaymentHostResult(
             order: order,
@@ -561,7 +574,11 @@ class _RazorpayDesktopCheckoutDialogState
     _emitResult(SubscriptionPaymentHostResult(order: order, payment: payment));
   }
 
-  InAppWebViewSettings _webViewSettings() {
+  InAppWebViewSettings _checkoutWebViewSettings() {
+    final platform = AppPlatform.current;
+    // Windows WebView2: transparent platform views often render Razorpay as a
+    // blank panel in release/install builds (see flutter_inappwebview #2391).
+    final useOpaqueBackground = platform.isWindows;
     return InAppWebViewSettings(
       javaScriptCanOpenWindowsAutomatically: true,
       supportMultipleWindows: true,
@@ -569,8 +586,20 @@ class _RazorpayDesktopCheckoutDialogState
       mediaPlaybackRequiresUserGesture: false,
       allowsInlineMediaPlayback: true,
       mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
-      transparentBackground: true,
+      transparentBackground: !useOpaqueBackground,
       userAgent: _desktopUserAgent(),
+    );
+  }
+
+  void _logCheckoutWebResourceError(
+    InAppWebViewController controller,
+    WebResourceRequest request,
+    WebResourceError error,
+  ) {
+    final url = request.url.toString();
+    LoggingService.instance.warn(
+      '[checkout] WebView error type=${error.type} '
+      'desc=${error.description} url=$url',
     );
   }
 
@@ -638,16 +667,18 @@ class _RazorpayDesktopCheckoutDialogState
 
     return InAppWebView(
       key: ValueKey(order.paymentUuid),
+      webViewEnvironment: WindowsWebViewEnvironment.instance,
       onWebViewCreated: _registerCheckoutController,
       onLoadStart: (controller, url) {
         _tryHandleRazorpaySchemeUrl(url?.toString());
       },
+      onReceivedError: _logCheckoutWebResourceError,
       initialData: InAppWebViewInitialData(
         data: html,
         encoding: 'utf-8',
         baseUrl: WebUri('https://checkout.razorpay.com'),
       ),
-      initialSettings: _webViewSettings(),
+      initialSettings: _checkoutWebViewSettings(),
       shouldOverrideUrlLoading: (controller, navigationAction) async {
         final url = navigationAction.request.url.toString();
         if (url.startsWith('razorpay://')) {
@@ -707,11 +738,10 @@ class _RazorpayDesktopCheckoutDialogState
                           ),
                           Expanded(
                             child: InAppWebView(
+                              webViewEnvironment:
+                                  WindowsWebViewEnvironment.instance,
                               windowId: createWindowAction.windowId,
-                              initialSettings: InAppWebViewSettings(
-                                useShouldOverrideUrlLoading: true,
-                                transparentBackground: true,
-                              ),
+                              initialSettings: _checkoutWebViewSettings(),
                               onCloseWindow: (_) {
                                 _bankPopupNavigator = null;
                                 if (Navigator.of(popupContext).canPop()) {

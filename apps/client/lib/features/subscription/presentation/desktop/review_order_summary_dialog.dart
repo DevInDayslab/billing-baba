@@ -213,8 +213,9 @@ class _ReviewOrderSummaryDialogState
       throw StateError('Invalid phone');
     }
 
+    await ref.read(authProvider.notifier).refreshAccessToken();
     final accessToken = ref.read(authProvider).session?.accessToken;
-    if (accessToken == null) {
+    if (accessToken == null || accessToken.isEmpty) {
       throw StateError('Not signed in');
     }
 

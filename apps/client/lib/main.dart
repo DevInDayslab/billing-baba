@@ -9,6 +9,7 @@ import 'package:billing_baba/core/network/pinned_api_http_client.dart';
 import 'package:billing_baba/core/network/windows_cert_injector.dart';
 import 'package:billing_baba/core/platform/desktop_app_instance.dart';
 import 'package:billing_baba/core/platform/desktop_window_config.dart';
+import 'package:billing_baba/core/platform/windows_webview_environment.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/auth/services/otp_service.dart';
 import 'package:flutter/foundation.dart';
@@ -32,6 +33,7 @@ Future<void> main() async {
       // Resolve SQLite path on the UI isolate before Drift's background isolate
       // opens the DB (Documents is often blocked on Windows → CANTOPEN).
       await DriftDatabasePaths.ensureInitialized();
+      await WindowsWebViewEnvironment.ensureInitialized();
 
       AppConfig.logStartupConfig();
 

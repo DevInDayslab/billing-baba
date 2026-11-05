@@ -1273,6 +1273,9 @@ class Auth extends _$Auth {
 
     final jwtBusinessId = JwtUtils.businessId(token);
     final role = JwtUtils.role(token);
+    if (JwtUtils.isExpired(token)) {
+      return false;
+    }
     return jwtBusinessId == businessId && role != null && role.isNotEmpty;
   }
 

@@ -9,6 +9,7 @@ import 'package:billing_baba/features/subscription/application/subscription_chec
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
 import 'package:billing_baba/features/subscription/application/subscription_plans_provider.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_service_provider.dart';
 import 'package:billing_baba/features/subscription/domain/models/create_order_result.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
@@ -31,6 +32,9 @@ class SubscriptionCheckoutFlow {
     required Future<CreateOrderResult?> orderFuture,
     required SubscriptionPlanType planType,
   }) async {
+    await ref.read(authProvider.notifier).refreshAccessToken();
+    if (!context.mounted) return;
+
     ref.read(subscriptionCheckoutBusyProvider.notifier).begin();
     try {
       final hostResult = await showSubscriptionPaymentHost(
