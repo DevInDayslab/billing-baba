@@ -91,6 +91,7 @@ import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate_preference.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/utils/item_unit_qty_conversion.dart';
+import 'package:billing_baba/shared/constants/item_quantity_limits.dart';
 import 'package:billing_baba/features/inventory/utils/rack_location_capacity.dart';
 import 'package:billing_baba/features/inventory/utils/min_wholesale_qty_units.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
@@ -2368,12 +2369,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         openingQtyController: _openingQtyController,
         openingPriceController: _atPriceController,
         minStockController: _minStockController,
-        locationController: _locationController,
         asOfDate: form.asOfDate,
         onOpeningQtyChanged: notifier.updateOpeningQty,
         onOpeningPriceChanged: notifier.updateAtPrice,
         onMinStockChanged: notifier.updateMinStock,
-        onLocationChanged: notifier.updateLocation,
         onAsOfDateSelected: notifier.setAsOfDate,
         asOfDatePickerKey: _asOfDatePickerKey,
         godowns: godowns,
@@ -2398,6 +2397,22 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         onOpeningQtyUnitChanged: notifier.setOpeningQtyUnitId,
         onMinStockUnitChanged: notifier.setMinStockUnitId,
         quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+        rackShelfSection: _buildAddItemRackShelfSection(
+          form: form,
+          notifier: notifier,
+          stockQtyUnitOptions: minWholesaleQtyUnitOptions(
+            allUnits: ref.watch(unitsProvider),
+            baseUnitId: form.baseUnitId,
+            secondaryUnitId: form.secondaryUnitId,
+          ),
+          baseToSecondaryRate: form.baseUnitId == null
+              ? null
+              : resolveBaseToSecondaryRate(
+                  units: ref.watch(unitsProvider),
+                  baseUnitId: form.baseUnitId!,
+                  secondaryUnitId: form.secondaryUnitId,
+                ),
+        ),
       ),
       AddItemTabId.productDescription =>
         MobileAddItemProductDescriptionSection(
@@ -2804,6 +2819,152 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return formatItemQtyFieldValue(
       display,
       decimalPlaces: quantityDecimalPlaces,
+    );
+  }
+
+  static const _addItemRackCapacityFormatter = IndianDecimalInputFormatter(
+    maxDecimalDigits: 0,
+    maxWholeDigitCount: ItemQuantityLimits.maxWholeDigits,
+    maxAmount: ItemQuantityLimits.maxQuantity,
+  );
+
+  String _formatAddItemRackCapacityDisplay(double value) {
+    if (value == 0) return '';
+    return IndianDecimalInputFormatter.formatCleanedDecimal(
+      value.round().toString(),
+    );
+  }
+
+  void _onAddItemRackCapacityDisplayChanged(
+    String text,
+    String? displayUnitId, {
+    required AddItemFormState form,
+    required AddItemForm notifier,
+    required double? baseToSecondaryRate,
+  }) {
+    final parsed = parseIndianDecimalInput(text);
+    final displayQty = parsed.round();
+    final baseUnitId = form.baseUnitId;
+    if (baseUnitId == null) {
+      notifier.updateRackCapacity(displayQty);
+      return;
+    }
+    final baseQty = qtyInBaseUnit(
+      qty: displayQty.toDouble(),
+      qtyUnitId: displayUnitId ?? baseUnitId,
+      baseUnitId: baseUnitId,
+      secondaryUnitId: form.secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+    );
+    notifier.updateRackCapacity(baseQty.round());
+  }
+
+  void _onAddItemRackCapacityUnitChanged(
+    String unitId, {
+    required AddItemFormState form,
+    required AddItemForm notifier,
+    required double? baseToSecondaryRate,
+  }) {
+    final baseUnitId = form.baseUnitId;
+    if (baseUnitId == null) return;
+    final fromUnitId = form.rackCapacityUnitId ?? baseUnitId;
+    final displayQty = parseIndianDecimalInput(
+      _rackCapacityController.text.trim(),
+    );
+    final baseQty = qtyInBaseUnit(
+      qty: displayQty,
+      qtyUnitId: fromUnitId,
+      baseUnitId: baseUnitId,
+      secondaryUnitId: form.secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+    );
+    notifier.setRackCapacityUnitId(unitId);
+    final newDisplay = qtyFromBaseUnit(
+      baseQty: baseQty,
+      displayUnitId: unitId,
+      baseUnitId: baseUnitId,
+      secondaryUnitId: form.secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+    );
+    _rackCapacityController.text = _formatAddItemRackCapacityDisplay(newDisplay);
+    notifier.updateRackCapacity(baseQty.round());
+  }
+
+  Widget _buildAddItemRackShelfSection({
+    required AddItemFormState form,
+    required AddItemForm notifier,
+    required List<InventoryUnit> stockQtyUnitOptions,
+    required double? baseToSecondaryRate,
+  }) {
+    return RackShelfSection(
+      locationController: _locationController,
+      employeeController: _rackEmployeeController,
+      onLocationChanged: notifier.updateLocation,
+      locationId: _rackLocationId,
+      photoUrl: _rackPhotoUrl,
+      photoTakenAt: _rackPhotoTakenAt,
+      lastUpdatedAt: _rackLastUpdatedAt,
+      history: _rackHistory,
+      onPhotoChanged: (url, takenAt) {
+        setState(() {
+          _rackPhotoUrl = url;
+          _rackPhotoTakenAt = url == null ? null : takenAt;
+        });
+      },
+      onHistoryRefresh: _rackLocationId == null
+          ? null
+          : () => _refreshRackHistory(_rackLocationId!),
+      pendingPhotoBytes: _pendingRackPhoto,
+      onPendingPhotoChanged: (bytes) => setState(() {
+        _pendingRackPhoto = bytes;
+        if (bytes == null) _pendingRackPhotoRaw = null;
+        if (bytes != null) _rackEmployeeError = null;
+      }),
+      pendingRawPhotoBytes: _pendingRackPhotoRaw,
+      onPendingRawPhotoChanged: (bytes) =>
+          setState(() => _pendingRackPhotoRaw = bytes),
+      initialRackLocation: _initialRackLocation,
+      employeeError: _rackEmployeeError,
+      onEmployeeChanged: () {
+        if (_rackEmployeeError == null) return;
+        setState(() => _rackEmployeeError = null);
+      },
+      onRackPhotoUploaded: () {
+        setState(() {
+          _resetRackEmployeeToDefault();
+          _initialRackLocation = _locationController.text.trim();
+        });
+      },
+      onRackLocationSynced: (rack) {
+        setState(() => _initialRackLocation = rack);
+      },
+      itemId: _rackShelfItemId,
+      godownId: form.godownId,
+      rackCapacity: form.rackCapacity,
+      onServerLocationIdResolved: (id) => setState(() => _rackLocationId = id),
+      rackCapacityController: _rackCapacityController,
+      onRackCapacityChanged: notifier.updateRackCapacity,
+      rackCapacityUnitOptions: stockQtyUnitOptions,
+      baseUnitId: form.baseUnitId,
+      secondaryUnitId: form.secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+      rackCapacityUnitId: form.rackCapacityUnitId,
+      onRackCapacityUnitSelected: (unitId) => _onAddItemRackCapacityUnitChanged(
+        unitId,
+        form: form,
+        notifier: notifier,
+        baseToSecondaryRate: baseToSecondaryRate,
+      ),
+      onRackCapacityDisplayChanged: (text, displayUnitId) =>
+          _onAddItemRackCapacityDisplayChanged(
+            text,
+            displayUnitId,
+            form: form,
+            notifier: notifier,
+            baseToSecondaryRate: baseToSecondaryRate,
+          ),
+      rackCapacityInputFormatter: _addItemRackCapacityFormatter,
+      formatRackCapacityDisplay: _formatAddItemRackCapacityDisplay,
     );
   }
 
