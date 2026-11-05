@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/gst_reference/models/hsn_sac_input_formatters.dart';
 import 'package:billing_baba/features/inventory/models/brand_model.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
@@ -26,6 +27,7 @@ class GeneralInformationSection extends StatelessWidget {
     required this.onShortNameChanged,
     required this.onSearchKeywordsChanged,
     required this.onHsnChanged,
+    this.onPickHsnSac,
     required this.onItemCodeChanged,
     required this.onAssignCode,
     required this.selectedCategoryId,
@@ -58,6 +60,7 @@ class GeneralInformationSection extends StatelessWidget {
   final ValueChanged<String> onShortNameChanged;
   final ValueChanged<String> onSearchKeywordsChanged;
   final ValueChanged<String> onHsnChanged;
+  final VoidCallback? onPickHsnSac;
   final ValueChanged<String> onItemCodeChanged;
   final VoidCallback onAssignCode;
   final String? selectedCategoryId;
@@ -137,11 +140,16 @@ class GeneralInformationSection extends StatelessWidget {
             label: taxCodeLabel,
             child: TextField(
               controller: hsnController,
+              keyboardType: TextInputType.number,
+              enableInteractiveSelection: false,
+              inputFormatters: HsnSacInputFormatters.digitsOnly(
+                isService: itemType == ItemType.service,
+              ),
               style: saleFieldTextStyle,
               decoration: buildFormControlDecoration(
                 labelText: taxCodeLabel,
                 suffixIcon: IconButton(
-                  onPressed: () {},
+                  onPressed: onPickHsnSac,
                   icon: const Icon(Icons.search, size: 18),
                   color: AppColors.textSecondary,
                   tooltip: taxCodeLabel,

@@ -177,9 +177,14 @@ abstract final class AppConfig {
   /// Marketing site reachable from a phone (never localhost).
   static String get publicWebsiteUrl => PublicWebsiteUrl.resolve(websiteUrl);
 
-  /// Web page opened when scanning the party contact import QR code.
-  static String partyContactImportWebUrl(String token) =>
-      '$publicWebsiteUrl/import-contacts/$token';
+  /// Google OAuth client ID for desktop contact import (People API).
+  static String? get googleOAuthClientId {
+    const fromDefine = String.fromEnvironment('GOOGLE_OAUTH_CLIENT_ID');
+    if (fromDefine.isNotEmpty) return fromDefine;
+    final fromEnv = dotenv.env['GOOGLE_OAUTH_CLIENT_ID']?.trim();
+    if (fromEnv != null && fromEnv.isNotEmpty) return fromEnv;
+    return null;
+  }
 
   /// Mobile notifications center.
   static const showMobileNotifications = true;

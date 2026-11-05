@@ -23,7 +23,6 @@ export * from './loans/relations';
 export * from './loans/tables';
 export * from './other-income/relations';
 export * from './other-income/tables';
-export * from './party-contact-import/tables';
 export * from './meta/tables';
 export * from './notifications/relations';
 export * from './notifications/send-log';

@@ -6,6 +6,9 @@ import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
+import 'package:billing_baba/shared/utils/desktop_global_text_selection_fix.dart';
+import 'package:billing_baba/features/gst_reference/models/hsn_sac_entry.dart';
+import 'package:billing_baba/features/gst_reference/presentation/select_hsn_sac_dialog.dart';
 import 'package:billing_baba/features/inventory/application/add_item_form_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_brands_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
@@ -53,6 +56,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/stock_section.dart';
 import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
 import 'package:billing_baba/features/inventory/utils/item_inventory_tracking_codec.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/shared/widgets/maintained_tab_switcher.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/suppliers_section.dart';
@@ -79,7 +83,9 @@ import 'package:billing_baba/features/inventory/presentation/shared/item_gallery
 import 'package:billing_baba/features/inventory/presentation/shared/item_image_pick_crop.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/pick_item_gallery_media.dart';
 import 'package:billing_baba/features/inventory/utils/item_add_item_visibility.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_discount.dart';
 import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_form_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate_preference.dart';
@@ -94,7 +100,6 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/media/prepare_media_upload_bytes.dart';
 import 'package:billing_baba/shared/media/rack_photo_stamp.dart';
-import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:billing_baba/shared/widgets/transaction_success_toast.dart';
@@ -466,9 +471,23 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     if (item.salePrice != null) {
       notifier.updateSalePrice(item.salePrice!);
       _salePriceController.text = formatIndianItemPriceField(item.salePrice!);
-      notifier.syncMrpSaleDiscountFromPrices();
-      _syncMrpSaleDiscountController();
     }
+    if (item.mrp != null && item.mrp! > 0) {
+      notifier.setStoredMrp(item.mrp!);
+      _mrpController.text = formatIndianItemPriceInput(item.mrp!);
+    }
+    if (item.purchasePrice != null && item.purchasePrice! > 0) {
+      notifier.updateAtPrice(item.purchasePrice!);
+      _atPriceController.text = formatIndianItemPriceField(item.purchasePrice!);
+    }
+    if (item.mrp != null &&
+        item.mrp! > 0 &&
+        item.salePrice != null &&
+        item.salePrice! > 0) {
+      notifier.syncMrpSaleDiscountFromPrices();
+    }
+    _syncMrpSaleDiscountController();
+    _syncSalePriceDiscountController();
     if (item.categoryId != null) notifier.setCategory(item.categoryId);
     if (item.brandId != null) notifier.setBrand(item.brandId);
     if (item.primaryImageUrl != null) {
@@ -499,14 +518,14 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         unawaited(_applyPrefetchedRackHistory(historyFuture));
       }
 
-      var tiers = const <TierPriceModel>[];
-      try {
-        tiers = await service.fetchItemTierPrices(item.id);
-      } on Object {
-        // Tier prices may be unavailable offline; form still opens from local item.
-      }
-
       await ref.read(itemTierPricesProvider.notifier).ensureInitialized();
+
+      final pricingSnapshot = ItemPricingFormCodec.readFrom(
+        detailDto.customFields,
+      );
+      notifier.applyPricingFormSnapshot(pricingSnapshot);
+      _syncPricingDiscountControllers();
+      _syncMinWholesaleQtyController();
 
       if (detailDto.purchasePrice.isNotEmpty) {
         final purchasePrice = double.tryParse(detailDto.purchasePrice);
@@ -515,14 +534,69 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           _atPriceController.text = formatIndianItemPriceField(purchasePrice);
         }
       }
+      final detailSalePrice = double.tryParse(detailDto.salePrice);
+      if (detailSalePrice != null && detailSalePrice > 0) {
+        notifier.updateSalePrice(detailSalePrice);
+        _salePriceController.text = formatIndianItemPriceField(detailSalePrice);
+      }
       if (detailDto.mrp != null && detailDto.mrp!.isNotEmpty) {
         final mrp = double.tryParse(detailDto.mrp!);
-        if (mrp != null) {
-          notifier.updateMrp(mrp);
+        if (mrp != null && mrp > 0) {
+          notifier.setStoredMrp(mrp);
           _mrpController.text = formatIndianItemPriceInput(mrp);
-          _syncSalePriceController();
-          _syncMrpSaleDiscountController();
         }
+      }
+      if (pricingSnapshot.mrpSaleDiscount == null &&
+          ref.read(addItemFormProvider).mrp > 0 &&
+          ref.read(addItemFormProvider).salePrice > 0) {
+        notifier.syncMrpSaleDiscountFromPrices();
+      }
+      _syncMrpSaleDiscountController();
+
+      final tierMap =
+          ref.read(itemTierPricesProvider.notifier).tierPricesFor(item.id);
+      var tiers = const <TierPriceModel>[];
+      try {
+        tiers = await service.fetchItemTierPrices(item.id);
+      } on Object {
+        // Tier prices may be unavailable offline; form still opens from local item.
+      }
+
+      final wholesaleFromTiers = tiers
+              .where((tier) => tier.pricingTier == 'tier_2')
+              .map((tier) => tier.price)
+              .firstOrNull ??
+          tierMap[PriceTier.wholesale];
+      if (wholesaleFromTiers != null && wholesaleFromTiers > 0) {
+        _applyStoredWholesalePrice(notifier, wholesaleFromTiers);
+      }
+
+      final localTiers = tierMap.isNotEmpty
+          ? tierMap
+          : ref.read(itemTierPricesProvider).value?[item.id];
+      if (localTiers != null && localTiers.isNotEmpty) {
+        final rows = localTiers.entries
+            .map(
+              (entry) => ItemTierPriceRow(
+                id: _nextTierRowId(),
+                tierKey: entry.key,
+                price: entry.value,
+              ),
+            )
+            .toList();
+        notifier.setTierPrices(rows);
+        final wholesale = localTiers[PriceTier.wholesale];
+        if (wholesale != null && wholesale > 0) {
+          _applyStoredWholesalePrice(notifier, wholesale);
+        }
+      } else if (wholesaleFromTiers != null && wholesaleFromTiers > 0) {
+        notifier.setTierPrices([
+          ItemTierPriceRow(
+            id: _nextTierRowId(),
+            tierKey: PriceTier.wholesale,
+            price: wholesaleFromTiers,
+          ),
+        ]);
       }
       if (detailDto.reorderLevel != null &&
           detailDto.reorderLevel!.isNotEmpty) {
@@ -633,40 +707,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           mounted &&
           _rackHistory.isEmpty) {
         await _refreshRackHistory(rackPrefetchLocationId);
-      }
-
-      final wholesale = tiers
-          .where((tier) => tier.pricingTier == 'tier_2')
-          .map((tier) => tier.price)
-          .firstOrNull;
-      if (wholesale != null) {
-        notifier.updateWholesalePrice(wholesale);
-        notifier.enableWholesaleSection();
-        _wholesalePriceController.text = formatIndianItemPriceInput(wholesale);
-        notifier.syncMrpWholesaleDiscountFromPrices();
-        _syncMrpWholesaleDiscountController();
-      }
-
-      final localTiers = ref.read(itemTierPricesProvider).value?[item.id];
-      if (localTiers != null && localTiers.isNotEmpty) {
-        final rows = localTiers.entries
-            .map(
-              (entry) => ItemTierPriceRow(
-                id: _nextTierRowId(),
-                tierKey: entry.key,
-                price: entry.value,
-              ),
-            )
-            .toList();
-        notifier.setTierPrices(rows);
-      } else if (wholesale != null && wholesale > 0) {
-        notifier.setTierPrices([
-          ItemTierPriceRow(
-            id: _nextTierRowId(),
-            tierKey: PriceTier.wholesale,
-            price: wholesale,
-          ),
-        ]);
       }
 
       final units = ref.read(inventoryUnitsProvider).value ?? [];
@@ -864,12 +904,39 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     ref.read(addItemFormProvider.notifier).setItemNameFromController(normalized);
   }
 
+  void _syncPricingFieldsFromControllers(AddItemForm notifier) {
+    notifier.setStoredMrp(parseIndianItemPriceInput(_mrpController.text));
+    notifier.updateMrpSaleDiscount(
+      double.tryParse(_mrpSaleDiscountController.text.trim()) ?? 0,
+    );
+    notifier.updateMrpWholesaleDiscount(
+      double.tryParse(_mrpWholesaleDiscountController.text.trim()) ?? 0,
+    );
+    notifier.updateSalePrice(
+      parseIndianItemPriceInput(_salePriceController.text),
+    );
+    notifier.updateSalePriceDiscount(
+      double.tryParse(_salePriceDiscountController.text.trim()) ?? 0,
+    );
+    if (_wholesalePriceController.text.trim().isNotEmpty) {
+      notifier.updateWholesalePrice(
+        parseIndianItemPriceInput(_wholesalePriceController.text),
+      );
+    }
+    notifier.updateAtPrice(parseIndianItemPriceInput(_atPriceController.text));
+    notifier.updateMinWholesaleQty(
+      double.tryParse(_minWholesaleQtyController.text.trim()) ?? 0,
+    );
+  }
+
   Future<void> _save({required bool saveAndNew}) async {
     if (_isSaving) return;
     final notifier = ref.read(addItemFormProvider.notifier);
     _syncItemNameFromController();
+    _syncPricingFieldsFromControllers(notifier);
     if (!notifier.validate()) {
       _revealFieldErrors();
+      _focusPricingTabIfDiscountErrors();
       return;
     }
 
@@ -1030,6 +1097,28 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           curve: Curves.easeOut,
         ),
       );
+    }
+  }
+
+  void _focusPricingTabIfDiscountErrors() {
+    final form = ref.read(addItemFormProvider);
+    final hasDiscountError =
+        form.errorFor(ItemPricingDiscount.fieldKeyMrpSaleDiscount) != null ||
+        form.errorFor(ItemPricingDiscount.fieldKeyMrpWholesaleDiscount) !=
+            null ||
+        form.errorFor(ItemPricingDiscount.fieldKeySalePriceDiscount) != null;
+    if (!hasDiscountError) return;
+
+    final itemSettings = ref.read(itemSettingsProvider).value;
+    if (itemSettings == null) return;
+
+    final tabs = _visibleTabs(itemSettings, form.itemType);
+    final pricingIndex = tabs.indexOf(AddItemTabId.pricing);
+    if (pricingIndex < 0) return;
+
+    ref.read(addItemFormProvider.notifier).setActiveTab(pricingIndex);
+    if (_tabController.index != pricingIndex) {
+      _tabController.index = pricingIndex;
     }
   }
 
@@ -1553,6 +1642,21 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _tierPriceControllers.clear();
   }
 
+  Future<void> _openHsnSacPicker() async {
+    final form = ref.read(addItemFormProvider);
+    final scope = form.itemType == ItemType.product
+        ? HsnSacPickerScope.goods
+        : HsnSacPickerScope.services;
+    final code = await showSelectHsnSacDialog(
+      context,
+      scope: scope,
+      initialQuery: _hsnController.text,
+    );
+    if (code == null || !mounted) return;
+    applyPickedValueToField(_hsnController, code, context: context);
+    ref.read(addItemFormProvider.notifier).updateHsn(code);
+  }
+
   Future<void> _openUnitPicker() async {
     final form = ref.read(addItemFormProvider);
     final result = await showSelectUnitDialog(
@@ -1826,6 +1930,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                     onShortNameChanged: notifier.updateShortName,
                     onSearchKeywordsChanged: notifier.updateSearchKeywords,
                     onHsnChanged: notifier.updateHsn,
+                    onPickHsnSac: _openHsnSacPicker,
                     onItemCodeChanged: notifier.updateItemCode,
                     onAssignCode: () {
                       notifier.assignCode();
@@ -1894,12 +1999,18 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                                 controllerFor: _customFieldController,
                                 onChanged: notifier.updateCustomFieldValue,
                               ),
-                              const SizedBox(height: 18),
                             ],
                           )
                         : const SizedBox(width: double.infinity),
                   ),
-                  _buildUpperSectionCollapseHandle(),
+                  Center(
+                    child: Material(
+                      color: AppColors.surface,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: _buildUpperSectionCollapseHandle(),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -2059,12 +2170,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
-  String _discountText(double value) {
-    if (value == 0) return '';
-    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
-    return value.toString();
-  }
-
   void _syncSalePriceController() {
     final sale = ref.read(addItemFormProvider).salePrice;
     _salePriceController.text = formatIndianItemPriceField(sale);
@@ -2072,17 +2177,53 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   void _syncMrpSaleDiscountController() {
     final discount = ref.read(addItemFormProvider).mrpSaleDiscount;
-    _mrpSaleDiscountController.text = _discountText(discount);
+    _mrpSaleDiscountController.text =
+        ItemPricingDiscount.formatDiscountForField(discount);
   }
 
   void _syncMrpWholesaleDiscountController() {
     final discount = ref.read(addItemFormProvider).mrpWholesaleDiscount;
-    _mrpWholesaleDiscountController.text = _discountText(discount);
+    _mrpWholesaleDiscountController.text =
+        ItemPricingDiscount.formatDiscountForField(discount);
   }
 
   void _syncWholesalePriceController() {
     final wholesale = ref.read(addItemFormProvider).wholesalePrice;
     _wholesalePriceController.text = formatIndianItemPriceInput(wholesale);
+  }
+
+  void _syncSalePriceDiscountController() {
+    final discount = ref.read(addItemFormProvider).salePriceDiscount;
+    _salePriceDiscountController.text =
+        ItemPricingDiscount.formatDiscountForField(discount);
+  }
+
+  void _syncPricingDiscountControllers() {
+    _syncMrpSaleDiscountController();
+    _syncMrpWholesaleDiscountController();
+    _syncSalePriceDiscountController();
+  }
+
+  void _syncMinWholesaleQtyController() {
+    final qty = ref.read(addItemFormProvider).minWholesaleQty;
+    if (qty <= 0) {
+      _minWholesaleQtyController.clear();
+      return;
+    }
+    _minWholesaleQtyController.text = qty == qty.roundToDouble()
+        ? qty.toStringAsFixed(0)
+        : qty.toString();
+  }
+
+  void _applyStoredWholesalePrice(AddItemForm notifier, double wholesale) {
+    notifier.setStoredWholesalePrice(wholesale);
+    notifier.enableWholesaleSection();
+    _wholesalePriceController.text = formatIndianItemPriceInput(wholesale);
+    final form = ref.read(addItemFormProvider);
+    if (form.mrpWholesaleDiscount <= 0 && form.mrp > 0) {
+      notifier.syncMrpWholesaleDiscountFromPrices();
+    }
+    _syncMrpWholesaleDiscountController();
   }
 
   Widget _buildMobilePricingSection({
@@ -2122,6 +2263,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         _syncMrpWholesaleDiscountController();
       },
       mrpSaleDiscountController: _mrpSaleDiscountController,
+      mrpSaleDiscount: form.mrpSaleDiscount,
       onMrpSaleDiscountChanged: (value) {
         notifier.updateMrpSaleDiscount(value);
         _syncSalePriceController();
@@ -2132,6 +2274,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         _syncSalePriceController();
       },
       mrpWholesaleDiscountController: _mrpWholesaleDiscountController,
+      mrpWholesaleDiscount: form.mrpWholesaleDiscount,
       onMrpWholesaleDiscountChanged: (value) {
         notifier.updateMrpWholesaleDiscount(value);
         _syncWholesalePriceController();
@@ -2149,6 +2292,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       },
       onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
       salePriceDiscountController: _salePriceDiscountController,
+      salePriceDiscount: form.salePriceDiscount,
       onSalePriceDiscountChanged: notifier.updateSalePriceDiscount,
       salePriceDiscountKind: form.salePriceDiscountKind,
       onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,
@@ -2462,6 +2606,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         _syncMrpWholesaleDiscountController();
       },
       mrpSaleDiscountController: _mrpSaleDiscountController,
+      mrpSaleDiscount: form.mrpSaleDiscount,
       onMrpSaleDiscountChanged: (value) {
         notifier.updateMrpSaleDiscount(value);
         _syncSalePriceController();
@@ -2472,6 +2617,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         _syncSalePriceController();
       },
       mrpWholesaleDiscountController: _mrpWholesaleDiscountController,
+      mrpWholesaleDiscount: form.mrpWholesaleDiscount,
       onMrpWholesaleDiscountChanged: (value) {
         notifier.updateMrpWholesaleDiscount(value);
         _syncWholesalePriceController();
@@ -2489,6 +2635,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       },
       onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
       salePriceDiscountController: _salePriceDiscountController,
+      salePriceDiscount: form.salePriceDiscount,
       onSalePriceDiscountChanged: notifier.updateSalePriceDiscount,
       salePriceDiscountKind: form.salePriceDiscountKind,
       onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,

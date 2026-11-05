@@ -11,6 +11,7 @@ import 'package:billing_baba/features/subscription/application/plans_pricing_vie
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
 import 'package:billing_baba/features/subscription/application/subscription_service_provider.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_mapper.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -315,22 +316,19 @@ class _PageHeader extends StatelessWidget {
             ),
           ),
         ),
-        PopupMenuButton<String>(
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-          icon: const Icon(
-            Icons.more_vert,
-            color: AppColors.textSecondary,
-            size: 22,
+        SalesActionMenuButton(
+          useRootOverlay: true,
+          menuMinWidth: 200,
+          menuAlignment: AlignmentDirectional.topEnd,
+          iconButtonConstraints: const BoxConstraints.tightFor(
+            width: 40,
+            height: 40,
           ),
-          color: AppColors.surface,
-          onSelected: (value) {
-            if (value == 'history') onShowHistory();
-          },
-          itemBuilder: (context) => const [
-            PopupMenuItem(
-              value: 'history',
-              child: Text('Purchase history'),
+          tooltip: 'More options',
+          items: [
+            SalesActionMenuItem(
+              label: 'Purchase history',
+              onSelected: () async => onShowHistory(),
             ),
           ],
         ),
@@ -695,15 +693,15 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
           borderRadius: AppRadius.mdBorder,
           border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
                     title,
                     style: const TextStyle(
                       fontSize: 13,
@@ -711,56 +709,65 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
                       color: AppColors.textPrimary,
                     ),
                   ),
-                ),
-                if (_canCancel)
-                  Opacity(
-                    opacity: _hovering ? 1 : 0,
-                    child: IgnorePointer(
-                      ignoring: !_hovering,
-                      child: TextButton(
-                        onPressed: _cancelling ? null : _onCancelPressed,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.error,
-                          visualDensity: VisualDensity.compact,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                        ),
-                        child: _cancelling
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text(
-                                'Cancel subscription',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                      ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _isCancelled
+                        ? (expiryLabel == null
+                              ? 'Your access will end when the current period ends.'
+                              : 'You can use Billing Baba until $expiryLabel.')
+                        : expiryLabel == null
+                        ? 'Renew anytime to extend your subscription.'
+                        : remainingDays != null && remainingDays <= 7
+                        ? 'Expires on $expiryLabel ($remainingDays days left)'
+                        : 'Your plan expires on $expiryLabel',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _isCancelled
-                  ? (expiryLabel == null
-                        ? 'Your access will end when the current period ends.'
-                        : 'You can use Billing Baba until $expiryLabel.')
-                  : expiryLabel == null
-                  ? 'Renew anytime to extend your subscription.'
-                  : remainingDays != null && remainingDays <= 7
-                  ? 'Expires on $expiryLabel ($remainingDays days left)'
-                  : 'Your plan expires on $expiryLabel',
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.35,
-                color: AppColors.textSecondary,
+                ],
               ),
             ),
+            if (_canCancel) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Opacity(
+                opacity: _hovering ? 1 : 0,
+                child: IgnorePointer(
+                  ignoring: !_hovering,
+                  child: OutlinedButton(
+                    onPressed: _cancelling ? null : _onCancelPressed,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      backgroundColor: AppColors.error.withValues(alpha: 0.12),
+                      side: const BorderSide(
+                        color: AppColors.error,
+                        width: 1.5,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.sm,
+                      ),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: _cancelling
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text(
+                            'Cancel subscription',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

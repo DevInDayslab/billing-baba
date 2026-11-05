@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/shared/utils/desktop_global_text_selection_fix.dart';
+import 'package:billing_baba/features/gst_reference/models/hsn_sac_input_formatters.dart';
+import 'package:billing_baba/features/gst_reference/models/hsn_sac_entry.dart';
+import 'package:billing_baba/features/gst_reference/presentation/select_hsn_sac_dialog.dart';
 import 'package:billing_baba/features/inventory/application/inventory_brands_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_search_provider.dart';
@@ -99,6 +103,20 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
     ];
     if (parts.isEmpty) return null;
     return parts.join('\n');
+  }
+
+  Future<void> _openHsnSacPicker(BuildContext context) async {
+    final scope = _isProduct
+        ? HsnSacPickerScope.goods
+        : HsnSacPickerScope.services;
+    final code = await showSelectHsnSacDialog(
+      context,
+      scope: scope,
+      initialQuery: hsnController.text,
+    );
+    if (code == null) return;
+    applyPickedValueToField(hsnController, code, context: context);
+    onHsnChanged(code);
   }
 
   @override
@@ -203,9 +221,14 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
                 controller: hsnController,
                 label: taxLabel,
                 hint: taxLabel,
+                keyboardType: TextInputType.number,
+                enableInteractiveSelection: false,
+                inputFormatters: HsnSacInputFormatters.digitsOnly(
+                  isService: itemType == ItemType.service,
+                ),
                 onChanged: onHsnChanged,
                 suffixIcon: IconButton(
-                  onPressed: () {},
+                  onPressed: () => unawaited(_openHsnSacPicker(context)),
                   icon: const Icon(
                     LucideIcons.search,
                     size: 20,

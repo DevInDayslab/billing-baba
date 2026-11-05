@@ -240,11 +240,11 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
           const SizedBox(height: AppSpacing.sm),
           LayoutBuilder(
             builder: (context, constraints) {
-              const estimatedActionsWidth = 280.0;
-              final customerWidth = (constraints.maxWidth -
-                      estimatedActionsWidth -
-                      RuiMetrics.headerFieldGap)
-                  .clamp(160.0, double.infinity);
+              final customerWidth = ((constraints.maxWidth -
+                          RuiMetrics.headerQuickActionsReservedWidth -
+                          RuiMetrics.headerFieldGap)
+                      .clamp(160.0, double.infinity)) *
+                  RuiMetrics.headerCustomerWidthScale;
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

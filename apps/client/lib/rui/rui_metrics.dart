@@ -34,6 +34,12 @@ abstract final class RuiMetrics {
   static const invoiceFieldWidth = 92.0;
   static const headerFieldGap = 8.0;
 
+  /// Space reserved for quick-action icons beside the customer field.
+  static const headerQuickActionsReservedWidth = 280.0;
+
+  /// Applied to the computed customer field width in the invoice header row.
+  static const headerCustomerWidthScale = 1.2;
+
   static const iconActionSize = 32.0;
   static const iconActionIconSize = 20.0;
   static const iconActionGap = 4.0;

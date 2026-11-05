@@ -31,7 +31,7 @@ import 'package:billing_baba/features/parties/presentation/desktop/widgets/creat
 import 'package:billing_baba/features/parties/utils/party_group_registry.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_profile_image_editor.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_settings_side_panel.dart';
-import 'package:billing_baba/features/parties/presentation/mobile/party_contact_import_session_page.dart';
+import 'package:billing_baba/features/parties/presentation/mobile/mobile_bulk_contact_import.dart';
 import 'package:billing_baba/features/parties/presentation/mobile/widgets/device_contact_picker_sheet.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/gstin_verification_dialogs.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
@@ -278,6 +278,22 @@ Future<AddPartyResult?> showAddPartyDialog(BuildContext context) {
   return _showPartyDesktopDialog(
     context,
     child: const AddPartyDialog(),
+  );
+}
+
+Future<AddPartyResult?> showAddPartyDialogWithContactPrefill(
+  BuildContext context, {
+  required DeviceContactPrefill prefill,
+}) {
+  if (AppPlatform.current.isMobile) {
+    return _showPartyFormMobileRoute(
+      context,
+      child: AddPartyDialog(contactPrefill: prefill),
+    );
+  }
+  return _showPartyDesktopDialog(
+    context,
+    child: AddPartyDialog(contactPrefill: prefill),
   );
 }
 

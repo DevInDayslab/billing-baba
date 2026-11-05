@@ -21,10 +21,12 @@ class MobileAddItemPricingSection extends StatelessWidget {
     required this.mrpController,
     required this.onMrpChanged,
     required this.mrpSaleDiscountController,
+    required this.mrpSaleDiscount,
     required this.onMrpSaleDiscountChanged,
     required this.mrpSaleDiscountKind,
     required this.onMrpSaleDiscountKindChanged,
     required this.mrpWholesaleDiscountController,
+    required this.mrpWholesaleDiscount,
     required this.onMrpWholesaleDiscountChanged,
     required this.mrpWholesaleDiscountKind,
     required this.onMrpWholesaleDiscountKindChanged,
@@ -33,6 +35,7 @@ class MobileAddItemPricingSection extends StatelessWidget {
     required this.onSalePriceChanged,
     required this.onSalePriceTaxModeChanged,
     required this.salePriceDiscountController,
+    required this.salePriceDiscount,
     required this.onSalePriceDiscountChanged,
     required this.salePriceDiscountKind,
     required this.onSalePriceDiscountKindChanged,
@@ -97,10 +100,12 @@ class MobileAddItemPricingSection extends StatelessWidget {
   final TextEditingController mrpController;
   final ValueChanged<double> onMrpChanged;
   final TextEditingController mrpSaleDiscountController;
+  final double mrpSaleDiscount;
   final ValueChanged<double> onMrpSaleDiscountChanged;
   final PriceDiscountKind mrpSaleDiscountKind;
   final ValueChanged<PriceDiscountKind> onMrpSaleDiscountKindChanged;
   final TextEditingController mrpWholesaleDiscountController;
+  final double mrpWholesaleDiscount;
   final ValueChanged<double> onMrpWholesaleDiscountChanged;
   final PriceDiscountKind mrpWholesaleDiscountKind;
   final ValueChanged<PriceDiscountKind> onMrpWholesaleDiscountKindChanged;
@@ -109,6 +114,7 @@ class MobileAddItemPricingSection extends StatelessWidget {
   final ValueChanged<double> onSalePriceChanged;
   final ValueChanged<PriceTaxMode> onSalePriceTaxModeChanged;
   final TextEditingController salePriceDiscountController;
+  final double salePriceDiscount;
   final ValueChanged<double> onSalePriceDiscountChanged;
   final PriceDiscountKind salePriceDiscountKind;
   final ValueChanged<PriceDiscountKind> onSalePriceDiscountKindChanged;
@@ -170,13 +176,22 @@ class MobileAddItemPricingSection extends StatelessWidget {
                     const SizedBox(height: MobileAddItemTheme.fieldSpacing),
                     MobileAddItemField(
                       controller: mrpSaleDiscountController,
-                      label: 'Disc. On MRP For Sale',
-                      hint: 'Disc. On MRP For Sale',
+                      label: 'MRP Sale Disc.',
+                      hint: 'MRP Sale Disc.',
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
                       onChanged: (v) =>
                           onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
+                      hasError: ItemPricingDiscount.percentageOverMaxError(
+                            kind: mrpSaleDiscountKind,
+                            value: mrpSaleDiscount,
+                          ) !=
+                          null,
+                      errorText: ItemPricingDiscount.percentageOverMaxError(
+                        kind: mrpSaleDiscountKind,
+                        value: mrpSaleDiscount,
+                      ),
                       suffix: _DiscountTypeChip(
                         kind: mrpSaleDiscountKind,
                         onChanged: onMrpSaleDiscountKindChanged,
@@ -187,13 +202,22 @@ class MobileAddItemPricingSection extends StatelessWidget {
                     const SizedBox(height: MobileAddItemTheme.fieldSpacing),
                     MobileAddItemField(
                       controller: mrpWholesaleDiscountController,
-                      label: 'Disc. On MRP For Wholesale',
-                      hint: 'Disc. On MRP For Wholesale',
+                      label: 'MRP Wholesale Disc.',
+                      hint: 'MRP Wholesale Disc.',
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
                       onChanged: (v) => onMrpWholesaleDiscountChanged(
                         double.tryParse(v) ?? 0,
+                      ),
+                      hasError: ItemPricingDiscount.percentageOverMaxError(
+                            kind: mrpWholesaleDiscountKind,
+                            value: mrpWholesaleDiscount,
+                          ) !=
+                          null,
+                      errorText: ItemPricingDiscount.percentageOverMaxError(
+                        kind: mrpWholesaleDiscountKind,
+                        value: mrpWholesaleDiscount,
                       ),
                       suffix: _DiscountTypeChip(
                         kind: mrpWholesaleDiscountKind,
@@ -257,6 +281,15 @@ class MobileAddItemPricingSection extends StatelessWidget {
                     ),
                     onChanged: (v) =>
                         onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
+                    hasError: ItemPricingDiscount.percentageOverMaxError(
+                          kind: salePriceDiscountKind,
+                          value: salePriceDiscount,
+                        ) !=
+                        null,
+                    errorText: ItemPricingDiscount.percentageOverMaxError(
+                      kind: salePriceDiscountKind,
+                      value: salePriceDiscount,
+                    ),
                     suffix: _DiscountTypeChip(
                       kind: salePriceDiscountKind,
                       onChanged: onSalePriceDiscountKindChanged,

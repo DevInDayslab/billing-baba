@@ -480,7 +480,7 @@ class _PartyContactImportBanner extends StatelessWidget {
                   AppSpacing.sm,
                 ),
                 child: Text(
-                  'Easily convert your phone contacts into parties',
+                  'Easily convert your Google contacts into parties',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,

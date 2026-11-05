@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/search/application/search_bar_rotating_hints.dart';
+import 'package:billing_baba/features/search/application/search_dialog_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Sidebar “search” affordance — cycles placeholders and opens the target on tap.
+/// Sidebar “search” affordance — cycles placeholders; tap opens command search.
 class SidebarSearchField extends ConsumerStatefulWidget {
   const SidebarSearchField({
     required this.fieldColor,
@@ -49,8 +50,7 @@ class _SidebarSearchFieldState extends ConsumerState<SidebarSearchField> {
     });
   }
 
-  SearchBarRotatingHint get _activeHint =>
-      SearchBarRotatingHints.hints[_hintIndex];
+  String get _activeHintLabel => SearchBarRotatingHints.hints[_hintIndex];
 
   @override
   void dispose() {
@@ -60,13 +60,13 @@ class _SidebarSearchFieldState extends ConsumerState<SidebarSearchField> {
 
   @override
   Widget build(BuildContext context) {
-    final hint = _activeHint;
+    final hintLabel = _activeHintLabel;
 
     return Material(
       color: widget.fieldColor,
       borderRadius: AppRadius.searchBorder,
       child: InkWell(
-        onTap: () => activateSearchBarRotatingHint(context, ref, hint),
+        onTap: () => ref.read(searchDialogProvider.notifier).open(context),
         borderRadius: AppRadius.searchBorder,
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -91,10 +91,10 @@ class _SidebarSearchFieldState extends ConsumerState<SidebarSearchField> {
                     child: child,
                   ),
                   child: Align(
-                    key: ValueKey(hint.label),
+                    key: ValueKey(hintLabel),
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      hint.label,
+                      hintLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

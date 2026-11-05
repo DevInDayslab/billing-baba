@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/shared/constants/item_price_limits.dart';
@@ -7,14 +9,14 @@ import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
 import 'package:billing_baba/features/inventory/models/mappers/add_item_form_mapper.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_discount.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_form_codec.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
-const _uuid = Uuid();
+final _itemCodeRandom = Random();
 
 int _rowCounter = 0;
 
@@ -242,12 +244,8 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void assignCode() {
-    final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
-    final randomDigits = _uuid
-        .v4()
-        .replaceAll(RegExp(r'\D'), '')
-        .padRight(4, '0');
-    final code = '$timestamp${randomDigits.substring(0, 4)}';
+    // 5-digit numeric code (10000–99999) for item barcode / item code.
+    final code = (_itemCodeRandom.nextInt(90000) + 10000).toString();
     state = state.copyWith(itemCode: code, isDirty: true);
   }
 
@@ -382,14 +380,50 @@ class AddItemForm extends Notifier<AddItemFormState> {
     );
   }
 
+  /// Sets MRP from persisted item data without recalculating derived prices.
+  void setStoredMrp(double value) {
+    state = state.copyWith(mrp: ItemPriceLimits.clamp(value));
+  }
+
+  void applyPricingFormSnapshot(PricingFormSnapshot snapshot) {
+    if (!snapshot.hasAny) return;
+    state = state.copyWith(
+      mrpSaleDiscount: snapshot.mrpSaleDiscount != null
+          ? ItemPricingDiscount.roundDiscount(snapshot.mrpSaleDiscount!)
+          : state.mrpSaleDiscount,
+      mrpSaleDiscountKind:
+          snapshot.mrpSaleDiscountKind ?? state.mrpSaleDiscountKind,
+      mrpWholesaleDiscount: snapshot.mrpWholesaleDiscount != null
+          ? ItemPricingDiscount.roundDiscount(snapshot.mrpWholesaleDiscount!)
+          : state.mrpWholesaleDiscount,
+      mrpWholesaleDiscountKind:
+          snapshot.mrpWholesaleDiscountKind ?? state.mrpWholesaleDiscountKind,
+      salePriceDiscount: snapshot.salePriceDiscount != null
+          ? ItemPricingDiscount.roundDiscount(snapshot.salePriceDiscount!)
+          : state.salePriceDiscount,
+      salePriceDiscountKind:
+          snapshot.salePriceDiscountKind ?? state.salePriceDiscountKind,
+      minWholesaleQty: snapshot.minWholesaleQty ?? state.minWholesaleQty,
+      minWholesaleQtyUnitId:
+          snapshot.minWholesaleQtyUnitId ?? state.minWholesaleQtyUnitId,
+      wholesalePriceTaxMode:
+          snapshot.wholesalePriceTaxMode ?? state.wholesalePriceTaxMode,
+      wholesaleSectionVisible:
+          state.wholesaleSectionVisible ||
+          (snapshot.minWholesaleQty ?? 0) > 0 ||
+          state.wholesalePrice > 0,
+    );
+  }
+
   void updateMrpSaleDiscount(double value) {
+    final discount = ItemPricingDiscount.roundDiscount(value);
     final salePrice = _salePriceFromMrpDiscount(
       mrp: state.mrp,
-      discount: value,
+      discount: discount,
       kind: state.mrpSaleDiscountKind,
     );
     state = state.copyWith(
-      mrpSaleDiscount: value,
+      mrpSaleDiscount: discount,
       salePrice: salePrice,
       isDirty: true,
     );
@@ -424,7 +458,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void updateSalePriceDiscount(double value) {
-    state = state.copyWith(salePriceDiscount: value, isDirty: true);
+    state = state.copyWith(
+      salePriceDiscount: ItemPricingDiscount.roundDiscount(value),
+      isDirty: true,
+    );
   }
 
   void setSalePriceDiscountKind(PriceDiscountKind kind) {
@@ -443,13 +480,14 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void updateMrpWholesaleDiscount(double value) {
+    final discount = ItemPricingDiscount.roundDiscount(value);
     final wholesalePrice = _wholesalePriceFromMrpDiscount(
       mrp: state.mrp,
-      discount: value,
+      discount: discount,
       kind: state.mrpWholesaleDiscountKind,
     );
     state = state.copyWith(
-      mrpWholesaleDiscount: value,
+      mrpWholesaleDiscount: discount,
       wholesalePrice: wholesalePrice,
       wholesaleSectionVisible: true,
       tierPrices: _upsertTierPrice(
@@ -533,6 +571,19 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void setSalePriceTaxMode(PriceTaxMode mode) {
     state = state.copyWith(salePriceTaxMode: mode, isDirty: true);
+  }
+
+  void setStoredWholesalePrice(double value) {
+    final price = ItemPriceLimits.clamp(value);
+    state = state.copyWith(
+      wholesalePrice: price,
+      wholesaleSectionVisible: true,
+      tierPrices: _upsertTierPrice(
+        state.tierPrices,
+        PriceTier.wholesale,
+        price,
+      ),
+    );
   }
 
   void updateWholesalePrice(double value) {
@@ -932,12 +983,40 @@ class AddItemForm extends Notifier<AddItemFormState> {
         state.itemType == ItemType.product &&
         (state.baseUnitId == null || state.baseUnitId!.isEmpty);
 
+    final discountFieldErrors = <String, String>{};
+    void checkDiscount(String key, PriceDiscountKind kind, double value) {
+      final message = ItemPricingDiscount.percentageOverMaxError(
+        kind: kind,
+        value: value,
+      );
+      if (message != null) {
+        discountFieldErrors[key] = message;
+      }
+    }
+
+    checkDiscount(
+      ItemPricingDiscount.fieldKeyMrpSaleDiscount,
+      state.mrpSaleDiscountKind,
+      state.mrpSaleDiscount,
+    );
+    checkDiscount(
+      ItemPricingDiscount.fieldKeyMrpWholesaleDiscount,
+      state.mrpWholesaleDiscountKind,
+      state.mrpWholesaleDiscount,
+    );
+    checkDiscount(
+      ItemPricingDiscount.fieldKeySalePriceDiscount,
+      state.salePriceDiscountKind,
+      state.salePriceDiscount,
+    );
+
     state = state.copyWith(
       itemNameError: nameMissing,
       baseUnitError: unitMissing,
-      clearFieldErrors: true,
+      fieldErrors: discountFieldErrors,
+      clearFieldErrors: discountFieldErrors.isEmpty,
     );
-    return !nameMissing && !unitMissing;
+    return !nameMissing && !unitMissing && discountFieldErrors.isEmpty;
   }
 
   /// Maps API / service validation onto form fields. Returns true when at least

@@ -20,6 +20,7 @@ class MobileAddItemField extends StatelessWidget {
     this.errorText,
     this.helperText,
     this.readOnly = false,
+    this.enableInteractiveSelection,
     this.onTap,
     super.key,
   });
@@ -37,6 +38,7 @@ class MobileAddItemField extends StatelessWidget {
   final String? errorText;
   final String? helperText;
   final bool readOnly;
+  final bool? enableInteractiveSelection;
   final VoidCallback? onTap;
 
   @override
@@ -51,6 +53,7 @@ class MobileAddItemField extends StatelessWidget {
           inputFormatters: inputFormatters,
           maxLines: maxLines,
           readOnly: readOnly,
+          enableInteractiveSelection: enableInteractiveSelection,
           onTap: onTap,
           style: saleFieldTextStyle,
           decoration: MobileAddItemTheme.fieldDecoration(

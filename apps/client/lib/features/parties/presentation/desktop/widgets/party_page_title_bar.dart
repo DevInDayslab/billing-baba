@@ -6,7 +6,6 @@ import 'package:billing_baba/features/collaboration/application/permission_servi
 import 'package:billing_baba/features/collaboration/domain/models/permission_module.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/parties/models/party_sub_route.dart';
-import 'package:billing_baba/features/parties/presentation/desktop/widgets/manage_party_groups_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_contact_import_flow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -175,10 +174,6 @@ class _MoreMenu extends ConsumerWidget {
       onSelected:
           onMoreSelected ??
           (value) {
-            if (value == 'Manage Party Groups') {
-              unawaited(showManagePartyGroupsDialog(context));
-              return;
-            }
             if (value == 'Import Parties') {
               context.push(AppRoutes.utilitiesImportParties);
               return;
@@ -192,10 +187,6 @@ class _MoreMenu extends ConsumerWidget {
             );
           },
       itemBuilder: (context) => const [
-        PopupMenuItem(
-          value: 'Manage Party Groups',
-          child: Text('Manage groups & subgroups'),
-        ),
         PopupMenuItem(
           value: 'Import Parties',
           child: Text('Import Parties'),

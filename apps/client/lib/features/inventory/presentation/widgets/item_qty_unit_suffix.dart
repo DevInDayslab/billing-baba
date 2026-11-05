@@ -35,7 +35,7 @@ class ItemQtyUnitSuffix extends StatelessWidget {
 
     if (unitOptions.length == 1) {
       return Padding(
-        padding: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.only(left: 4, right: 8),
         child: Text(
           selectedShortName,
           style: saleFieldTextStyle.copyWith(
@@ -49,15 +49,15 @@ class ItemQtyUnitSuffix extends StatelessWidget {
     return SizedBox(
       width: compact ? 88 : 96,
       child: SaleGenericSelectDropdown(
-        borderless: true,
-        compact: compact,
-        triggerHeight: saleFieldHeight - 20,
-        value: selectedShortName,
-        options: unitOptions.map((unit) => unit.shortName).toList(),
-        onSelected: (shortName) {
-          final unit = unitOptions.firstWhereOrNull(
-            (entry) => entry.shortName == shortName,
-          );
+          borderless: true,
+          compact: compact,
+          triggerHeight: saleFieldHeight - 20,
+          value: selectedShortName,
+          options: unitOptions.map((unit) => unit.shortName).toList(),
+          onSelected: (shortName) {
+            final unit = unitOptions.firstWhereOrNull(
+              (entry) => entry.shortName == shortName,
+            );
           if (unit != null) onUnitSelected(unit.id);
         },
       ),

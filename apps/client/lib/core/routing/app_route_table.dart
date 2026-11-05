@@ -49,7 +49,6 @@ import 'package:billing_baba/features/inventory/presentation/items_page.dart';
 import 'package:billing_baba/features/inventory/presentation/units_screen.dart';
 import 'package:billing_baba/features/notifications/presentation/mobile/notification_settings_screen.dart';
 import 'package:billing_baba/features/notifications/presentation/notifications_page.dart';
-import 'package:billing_baba/features/parties/presentation/mobile/party_contact_import_session_page.dart';
 import 'package:billing_baba/features/parties/presentation/parties_page.dart';
 import 'package:billing_baba/features/plans_pricing/application/plans_pricing_license_constants.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/mobile_license_info_page.dart';
@@ -295,12 +294,6 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.partyHiddenLedger,
             builder: (context, state) => const PartiesPage(),
-          ),
-          GoRoute(
-            path: '/parties/import-contacts/:token',
-            builder: (context, state) => PartyContactImportSessionPage(
-              token: state.pathParameters['token']!,
-            ),
           ),
           GoRoute(
             path: AppRoutes.crm,
