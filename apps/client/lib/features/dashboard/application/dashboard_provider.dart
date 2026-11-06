@@ -23,7 +23,9 @@ class DashboardPeriodFilter extends _$DashboardPeriodFilter {
 class Dashboard extends _$Dashboard {
   @override
   Future<DashboardViewState> build() async {
-    final period = ref.watch(dashboardPeriodFilterProvider);
+    // Read, don't watch. Period changes go through [setPeriod] so the rest of
+    // the dashboard stays on screen while only the chart reloads.
+    final period = ref.read(dashboardPeriodFilterProvider);
     return _load(period);
   }
 
@@ -79,38 +81,82 @@ class Dashboard extends _$Dashboard {
   Future<void> refresh() async {
     final period = ref.read(dashboardPeriodFilterProvider);
     final previous = state.value;
-    if (previous?.isCachedSnapshot == true) {
-      state = AsyncData(previous!.copyWith(isRefreshing: true));
-    } else {
-      state = const AsyncLoading();
+    if (previous != null) {
+      state = AsyncData(
+        previous.copyWith(isRefreshing: true, isChartLoading: false),
+      );
+      try {
+        final fresh = await _loadFresh(period);
+        if (!ref.mounted) return;
+        state = AsyncData(
+          fresh.copyWith(isRefreshing: false, isChartLoading: false),
+        );
+      } on Object catch (error) {
+        if (!ref.mounted) return;
+        state = AsyncData(
+          previous.copyWith(
+            isRefreshing: false,
+            isChartLoading: false,
+            isCachedSnapshot:
+                OfflineUiMessages.isOfflineError(error) ||
+                previous.isCachedSnapshot,
+          ),
+        );
+      }
+      return;
     }
+    state = const AsyncLoading();
     state = await AsyncValue.guard(() => _loadFresh(period));
   }
 
   Future<void> setPeriod(DashboardPeriod period) async {
     ref.read(dashboardPeriodFilterProvider.notifier).setPeriod(period);
     final previous = state.value;
+    if (previous != null) {
+      state = AsyncData(
+        previous.copyWith(isChartLoading: true, isRefreshing: false),
+      );
+    }
     final service = await ref.read(dashboardServiceProvider.future);
     final cached = service.readCachedViewState(DashboardQuery(period: period));
     if (cached != null) {
       state = AsyncData(
         await _mergeLocalMetrics(
-          cached.copyWith(isRefreshing: true, isCachedSnapshot: false),
+          cached.copyWith(
+            isRefreshing: true,
+            isCachedSnapshot: false,
+            isChartLoading: false,
+          ),
           period,
         ),
       );
       unawaited(_refreshInBackground(period, hadCache: true));
       return;
     }
-    if (previous == null) {
-      state = const AsyncLoading();
+    if (previous != null) {
+      try {
+        final fresh = await _loadFresh(period);
+        if (!ref.mounted) return;
+        state = AsyncData(
+          fresh.copyWith(isChartLoading: false, isRefreshing: false),
+        );
+      } on Object {
+        if (!ref.mounted) return;
+        state = AsyncData(
+          previous.copyWith(isChartLoading: false, isRefreshing: false),
+        );
+      }
+      return;
     }
+    state = const AsyncLoading();
     state = await AsyncValue.guard(() => _loadFresh(period));
   }
 
   Future<DashboardViewState> _loadFresh(DashboardPeriod period) async {
     final service = await ref.read(dashboardServiceProvider.future);
-    final viewState = await service.fetchDashboard(DashboardQuery(period: period));
+    final viewState = await service.fetchDashboard(
+      DashboardQuery(period: period),
+    );
     return _mergeLocalMetrics(viewState, period);
   }
 

@@ -644,11 +644,29 @@ class SyncCoordinator {
       uploaded += 1;
     }
 
+    final rebaseJobs = <SyncJob>[];
     for (final item in _asList(response['conflicts'])) {
       final mutationId = item['mutation_id']?.toString();
       final job = mutationId == null ? null : byMutation[mutationId];
       if (job == null) continue;
-      // Keep local row; do not overwrite with server_payload.
+      final serverVersion = _readInt(
+        item['server_sync_version'] ?? item['sync_version'],
+      );
+      final rebaseCount = SyncJob.readConflictRebaseCount(job.payload);
+      final canRebase =
+          serverVersion != null &&
+          item['server_payload'] != null &&
+          rebaseCount < 1;
+      if (canRebase) {
+        // Keep local money fields; retry once against the server version.
+        final rebased = await _queue.rebaseConflictAndRetry(
+          jobId: job.id,
+          baseSyncVersion: serverVersion,
+          rebaseCount: rebaseCount + 1,
+        );
+        if (rebased != null) rebaseJobs.add(rebased);
+        continue;
+      }
       await _queue.markConflict(job.id, reason: jsonEncode(item));
       conflicts += 1;
     }
@@ -657,14 +675,28 @@ class SyncCoordinator {
       final mutationId = item['mutation_id']?.toString();
       final job = mutationId == null ? null : byMutation[mutationId];
       if (job == null) continue;
+      final retryAt =
+          _isTransientPushError(item) ||
+              await _queue.isLatestMutationForEntity(job)
+          ? _nextRetryAt(job.attemptCount)
+          : null;
       await _queue.markFailed(
         job.id,
         reason: item['message']?.toString() ?? jsonEncode(item),
-        nextRetryAt: _isTransientPushError(item)
-            ? _nextRetryAt(job.attemptCount)
-            : null,
+        nextRetryAt: retryAt,
       );
       failures += 1;
+    }
+
+    if (rebaseJobs.isNotEmpty) {
+      final retried = await _pushRowJobs(
+        deviceId: deviceId,
+        appVersion: appVersion,
+        jobs: rebaseJobs,
+      );
+      uploaded += retried.uploaded;
+      conflicts += retried.conflicts;
+      failures += retried.failures;
     }
 
     return (uploaded: uploaded, conflicts: conflicts, failures: failures);

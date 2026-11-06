@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
@@ -448,113 +449,118 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     );
 
     if (hideShellChrome) {
-      return Scaffold(
-        body: _ShellShortcutScope(
-          quickCreateEnabled: false,
-          shortcutFocusNode: _shellShortcutFocusNode,
-          child: ColoredBox(
-            color: AppColors.background,
-            child: widget.child,
+      return ShellSystemBackScope(
+        child: Scaffold(
+          body: _ShellShortcutScope(
+            quickCreateEnabled: false,
+            shortcutFocusNode: _shellShortcutFocusNode,
+            child: ColoredBox(
+              color: AppColors.background,
+              child: widget.child,
+            ),
           ),
         ),
       );
     }
 
-    return _ShellSidebarStateScope(
-      builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final useOverlaySidebar = constraints.maxWidth < _overlayBreakpoint;
-            _useOverlaySidebar = useOverlaySidebar;
+    return ShellSystemBackScope(
+      child: _ShellSidebarStateScope(
+        builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final useOverlaySidebar =
+                  constraints.maxWidth < _overlayBreakpoint;
+              _useOverlaySidebar = useOverlaySidebar;
 
-            if (_wasOverlaySidebar == true &&
-                !useOverlaySidebar &&
-                isDrawerOpen) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                sidebarNotifier.closeDrawer();
-              });
-            }
-            _wasOverlaySidebar = useOverlaySidebar;
+              if (_wasOverlaySidebar == true &&
+                  !useOverlaySidebar &&
+                  isDrawerOpen) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  sidebarNotifier.closeDrawer();
+                });
+              }
+              _wasOverlaySidebar = useOverlaySidebar;
 
-            const showTopBar = true;
-            final mainContent = _ShellShortcutScope(
-              quickCreateEnabled: showTopBar,
-              shortcutFocusNode: _shellShortcutFocusNode,
-              child: ColoredBox(
-                color: AppColors.background,
-                child: Column(
-                  children: [
-                    if (showTopBar)
-                      AppTopBar(showMenuButton: useOverlaySidebar),
-                    Expanded(child: _ScaledShellContent(child: widget.child)),
-                  ],
+              const showTopBar = true;
+              final mainContent = _ShellShortcutScope(
+                quickCreateEnabled: showTopBar,
+                shortcutFocusNode: _shellShortcutFocusNode,
+                child: ColoredBox(
+                  color: AppColors.background,
+                  child: Column(
+                    children: [
+                      if (showTopBar)
+                        AppTopBar(showMenuButton: useOverlaySidebar),
+                      Expanded(child: _ScaledShellContent(child: widget.child)),
+                    ],
+                  ),
                 ),
-              ),
-            );
+              );
 
-            if (useOverlaySidebar) {
-              return Scaffold(
-                body: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    mainContent,
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: !isDrawerOpen,
-                        child: GestureDetector(
-                          onTap: sidebarNotifier.closeDrawer,
-                          child: AnimatedOpacity(
-                            opacity: isDrawerOpen ? 1 : 0,
-                            duration: const Duration(milliseconds: 200),
-                            child: const ColoredBox(color: Color(0x80000000)),
+              if (useOverlaySidebar) {
+                return Scaffold(
+                  body: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      mainContent,
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          ignoring: !isDrawerOpen,
+                          child: GestureDetector(
+                            onTap: sidebarNotifier.closeDrawer,
+                            child: AnimatedOpacity(
+                              opacity: isDrawerOpen ? 1 : 0,
+                              duration: const Duration(milliseconds: 200),
+                              child: const ColoredBox(color: Color(0x80000000)),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeInOut,
-                      left: isDrawerOpen ? 0 : -_sidebarExpandedWidth,
-                      top: 0,
-                      bottom: 0,
-                      width: _sidebarExpandedWidth,
-                      child: Material(
-                        elevation: isDrawerOpen ? 8 : 0,
-                        color: _sidebarColor,
-                        child: _buildSidebarPanel(
-                          currentLocation: currentLocation,
-                          collapsed: false,
-                          showCloseButton: true,
-                          permissions: permissions,
-                          sidebarNotifier: sidebarNotifier,
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeInOut,
+                        left: isDrawerOpen ? 0 : -_sidebarExpandedWidth,
+                        top: 0,
+                        bottom: 0,
+                        width: _sidebarExpandedWidth,
+                        child: Material(
+                          elevation: isDrawerOpen ? 8 : 0,
+                          color: _sidebarColor,
+                          child: _buildSidebarPanel(
+                            currentLocation: currentLocation,
+                            collapsed: false,
+                            showCloseButton: true,
+                            permissions: permissions,
+                            sidebarNotifier: sidebarNotifier,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                );
+              }
+
+              return Scaffold(
+                body: _PersistentSidebarLayout(
+                  sidebarExpandedWidth: _sidebarExpandedWidth,
+                  sidebarCollapsedWidth: _sidebarCollapsedWidth,
+                  isCollapsed: isCollapsed,
+                  sidebarColor: _sidebarColor,
+                  onToggle: sidebarNotifier.toggleCollapsed,
+                  onSidebarTap: isCollapsed ? sidebarNotifier.expand : null,
+                  sidebar: _buildSidebarPanel(
+                    currentLocation: currentLocation,
+                    collapsed: isCollapsed,
+                    permissions: permissions,
+                    sidebarNotifier: sidebarNotifier,
+                  ),
+                  mainContent: mainContent,
                 ),
               );
-            }
-
-            return Scaffold(
-              body: _PersistentSidebarLayout(
-                sidebarExpandedWidth: _sidebarExpandedWidth,
-                sidebarCollapsedWidth: _sidebarCollapsedWidth,
-                isCollapsed: isCollapsed,
-                sidebarColor: _sidebarColor,
-                onToggle: sidebarNotifier.toggleCollapsed,
-                onSidebarTap: isCollapsed ? sidebarNotifier.expand : null,
-                sidebar: _buildSidebarPanel(
-                  currentLocation: currentLocation,
-                  collapsed: isCollapsed,
-                  permissions: permissions,
-                  sidebarNotifier: sidebarNotifier,
-                ),
-                mainContent: mainContent,
-              ),
-            );
-          },
-        );
-      },
+            },
+          );
+        },
+      ),
     );
   }
 
@@ -819,7 +825,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       }
       if (subRoute == AppRoutes.saleDeliveryChallan &&
           (currentLocation == AppRoutes.addDeliveryChallan ||
-              currentLocation.startsWith('${AppRoutes.editDeliveryChallan}/'))) {
+              currentLocation.startsWith(
+                '${AppRoutes.editDeliveryChallan}/',
+              ))) {
         return true;
       }
       if (subRoute == AppRoutes.saleReturnCreditNote &&
@@ -867,8 +875,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
   Widget _buildSidebarFooter({required bool collapsed}) {
     final sidebarBusiness = ref.watch(sidebarBusinessProvider);
-    final showSwitchCompany =
-        ref.watch(accountCompanyAccessProvider).showCompanySwitcher;
+    final showSwitchCompany = ref
+        .watch(accountCompanyAccessProvider)
+        .showCompanySwitcher;
 
     return _SidebarProfileFooter(
       collapsed: collapsed,
@@ -908,7 +917,8 @@ class _SidebarNavScroll extends StatefulWidget {
 }
 
 /// Suppresses the platform scrollbar on the sidebar nav; we paint our own.
-class _SidebarNavScrollBehavior extends SuppressPlatformScrollbarScrollBehavior {
+class _SidebarNavScrollBehavior
+    extends SuppressPlatformScrollbarScrollBehavior {
   const _SidebarNavScrollBehavior();
 }
 
@@ -1149,8 +1159,9 @@ class _SidebarExpandableNavTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconColor =
-        isSectionActive ? _SidebarTokens.textActive : item.iconColor;
+    final iconColor = isSectionActive
+        ? _SidebarTokens.textActive
+        : item.iconColor;
     final labelColor = isSectionActive
         ? _SidebarTokens.textActive
         : _SidebarTokens.text;
@@ -1230,9 +1241,7 @@ class _SidebarNavSubTile extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: isActive
-                ? _SidebarTokens.textActive
-                : _SidebarTokens.text,
+            color: isActive ? _SidebarTokens.textActive : _SidebarTokens.text,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.4,
@@ -1888,10 +1897,7 @@ class _ScaledShellContent extends ConsumerWidget {
       builder: (context, constraints) {
         final viewW = constraints.maxWidth;
         final viewH = constraints.maxHeight;
-        if (viewW <= 0 ||
-            viewH <= 0 ||
-            !viewW.isFinite ||
-            !viewH.isFinite) {
+        if (viewW <= 0 || viewH <= 0 || !viewW.isFinite || !viewH.isFinite) {
           return child;
         }
 

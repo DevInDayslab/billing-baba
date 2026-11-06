@@ -98,6 +98,29 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
     }).toList();
   }
 
+  /// Owned rows follow the business list once it has refreshed, so a company
+  /// added or deleted on another device shows up without a directory reload.
+  List<CompanyListEntry> _dropRemovedOwnedCompanies(
+    List<CompanyListEntry> entries,
+    List<BusinessModel>? businesses,
+  ) {
+    if (businesses == null) return entries;
+    final ids = businesses.map((business) => business.id).toSet();
+    final kept = entries
+        .where(
+          (entry) => !entry.relationship.isOwner || ids.contains(entry.id),
+        )
+        .toList();
+    final known = kept.map((entry) => entry.id).toSet();
+    final added = businesses
+        .where((business) => !known.contains(business.id))
+        .map(CompanyListEntry.fromBusinessModel)
+        .map(
+          (entry) => entry.copyWith(relationship: CompanyRelationship.owner),
+        );
+    return [...kept, ...added];
+  }
+
   List<CompanyListEntry> _applyScopeFilter(List<CompanyListEntry> entries) {
     return switch (_scopeFilter) {
       _CompanyScopeFilter.all => entries,
@@ -448,7 +471,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
             _enrichWithLocalStats(
               _applyInactiveFlags(
                 mergeDirectoryProfileFields(
-                  allEntries,
+                  _dropRemovedOwnedCompanies(allEntries, businesses),
                   businesses,
                 ),
                 inactiveIds,

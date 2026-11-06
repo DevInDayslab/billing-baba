@@ -35,7 +35,9 @@ Future<SaleInvoiceSettings?> _loadTransactionSettingsForBusiness(
   if (trimmed.isEmpty) {
     return null;
   }
-  final repository = await ref.read(saleInvoiceSettingsRepositoryProvider.future);
+  final repository = await ref.read(
+    saleInvoiceSettingsRepositoryProvider.future,
+  );
   return repository.load(firmId: trimmed);
 }
 
@@ -166,8 +168,10 @@ final commandAwareSyncEngineProvider = FutureProvider<CommandAwareSyncEngine>((
 ) async {
   final engine = await ref.watch(syncEngineProvider.future);
   final commandRunner = await ref.watch(commandSyncRunnerProvider.future);
-  return CommandAwareSyncEngine(
+  final aware = CommandAwareSyncEngine(
     engine: engine,
     commandRunner: commandRunner,
   );
+  aware.attachToRowSync();
+  return aware;
 });

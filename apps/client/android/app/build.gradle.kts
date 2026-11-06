@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.billingbaba.app"
-    compileSdk = flutter.compileSdkVersion  
+    // permission_handler_android 14 requires API 37. Flutter's default is still 36.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)  
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

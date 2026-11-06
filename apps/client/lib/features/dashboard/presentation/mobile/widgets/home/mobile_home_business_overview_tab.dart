@@ -11,27 +11,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Business Overview tab — matches home mockup section order.
-///
-/// [scrollChrome] (search + home tabs) scrolls with content, like Items.
 class MobileHomeBusinessOverviewTab extends ConsumerWidget {
   const MobileHomeBusinessOverviewTab({
-    required this.scrollChrome,
+    this.scrollChrome,
     super.key,
   });
 
-  final Widget scrollChrome;
+  /// Optional chrome that scrolls with this tab. Home pins search and tabs
+  /// above the page view, so this stays null there.
+  final Widget? scrollChrome;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboardAsync = ref.watch(dashboardProvider);
 
     return dashboardAsync.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => RefreshIndicator(
         onRefresh: () => ref.read(dashboardProvider.notifier).refresh(),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(child: scrollChrome),
+            if (scrollChrome != null) SliverToBoxAdapter(child: scrollChrome),
             const SliverFillRemaining(
               hasScrollBody: false,
               child: Center(child: CircularProgressIndicator()),
@@ -44,7 +46,7 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(child: scrollChrome),
+            if (scrollChrome != null) SliverToBoxAdapter(child: scrollChrome),
             SliverFillRemaining(
               hasScrollBody: false,
               child: AppError(
@@ -63,7 +65,7 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverToBoxAdapter(child: scrollChrome),
+              if (scrollChrome != null) SliverToBoxAdapter(child: scrollChrome),
               const SliverToBoxAdapter(child: MobileHomeQuickActions()),
               const SliverToBoxAdapter(
                 child: Padding(

@@ -43,7 +43,7 @@ class LocalBusinessMetricsService {
     required this.businessIdReader,
     required PartyLedgerService partyLedgerService,
     required PartyService partyService,
-    required Future<void> Function() syncPartyPaymentLedger,
+    required Future<bool> Function() syncPartyPaymentLedger,
   }) : _salesLocal = SalesLocalDataSource(db),
        _purchaseLocal = PurchaseLocalDataSource(db),
        _expenseLocal = ExpenseLocalDataSource(db),
@@ -65,7 +65,7 @@ class LocalBusinessMetricsService {
   final InventoryStockLocalDataSource _stockLocal;
   final PartyLedgerService _partyLedgerService;
   final PartyService _partyService;
-  final Future<void> Function() _syncPartyPaymentLedger;
+  final Future<bool> Function() _syncPartyPaymentLedger;
 
   String? get _businessId {
     final id = businessIdReader().trim();

@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { mediaAssets } from '../../db/schema/storage/tables';
 import { BusinessMembershipRepository } from '../../shared/repositories/business-membership.repository';
@@ -147,6 +147,22 @@ export class MediaAssetRepository {
       .limit(1);
 
     return row ? toMediaAssetRow(row) : null;
+  }
+
+  /** Ready assets for company-list logo signing. One query for the whole list. */
+  async findReadyByIds(ids: string[]): Promise<MediaAssetRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select(selectColumns)
+      .from(mediaAssets)
+      .where(
+        and(
+          inArray(mediaAssets.id, ids),
+          eq(mediaAssets.isDeleted, false),
+          eq(mediaAssets.status, 'ready'),
+        ),
+      );
+    return rows.map(toMediaAssetRow);
   }
 
   /** Includes soft-deleted rows (public PDF repair / canonical overwrite). */

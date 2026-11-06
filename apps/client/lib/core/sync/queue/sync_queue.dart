@@ -132,6 +132,55 @@ class SyncQueue {
     );
   }
 
+  /// Keeps the local domain payload and retries against [baseSyncVersion].
+  Future<SyncJob?> rebaseConflictAndRetry({
+    required String jobId,
+    required int baseSyncVersion,
+    required int rebaseCount,
+  }) async {
+    final row = await _getById(jobId);
+    if (row == null) return null;
+    final job = _fromRow(row);
+    final clientUpdatedAt =
+        DateTime.tryParse(SyncJob.readClientUpdatedAt(job.payload))?.toUtc() ??
+        DateTime.now().toUtc();
+    final enriched = SyncJob.withPayloadMeta(
+      SyncJob.domainOnly(job.payload),
+      baseSyncVersion: baseSyncVersion,
+      clientUpdatedAt: clientUpdatedAt,
+    );
+    enriched[SyncJob.conflictRebaseCountKey] = rebaseCount;
+    await _update(
+      jobId,
+      SyncQueueCompanion(
+        status: const Value('pending'),
+        payload: Value(jsonEncode(enriched)),
+        lastError: const Value(null),
+        nextRetryAt: const Value(null),
+      ),
+    );
+    return job.copyWith(
+      status: SyncQueueStatus.pending,
+      payload: enriched,
+      clearLastError: true,
+      clearNextRetryAt: true,
+    );
+  }
+
+  /// True when no later non-cancelled job exists for the same entity.
+  Future<bool> isLatestMutationForEntity(SyncJob job) async {
+    final entityId = job.entityId;
+    if (entityId == null || entityId.isEmpty) return true;
+    final others = await listJobsForEntity(entityId);
+    return !others.any(
+      (other) =>
+          other.id != job.id &&
+          other.entityType == job.entityType &&
+          other.status != SyncQueueStatus.cancelled &&
+          other.createdAt.isAfter(job.createdAt),
+    );
+  }
+
   Future<void> markConflict(String jobId, {String? reason}) {
     return _update(
       jobId,
@@ -245,6 +294,32 @@ class SyncQueue {
                   t.status.equals(SyncQueueStatus.failed.wire) &
                   t.nextRetryAt.isNotNull() &
                   t.nextRetryAt.isSmallerOrEqualValue(at);
+              if (businessId == null || businessId.isEmpty) return failed;
+              return failed & t.businessId.equals(businessId);
+            }))
+            .get();
+    var count = 0;
+    for (final row in rows) {
+      await retry(row.id);
+      count += 1;
+    }
+    return count;
+  }
+
+  /// Puts failed command jobs back to pending so finalize can be retried.
+  ///
+  /// Older clients stored these with no [nextRetryAt], so the timed retry
+  /// pass never saw them and the bill stayed a draft on the server.
+  Future<int> requeueFailedCommands({
+    String? businessId,
+    int maxAttempts = 8,
+  }) async {
+    final rows =
+        await (_db.select(_db.syncQueue)..where((t) {
+              final failed =
+                  t.kind.equals(SyncQueueKind.command.wire) &
+                  t.status.equals(SyncQueueStatus.failed.wire) &
+                  t.attemptCount.isSmallerThanValue(maxAttempts);
               if (businessId == null || businessId.isEmpty) return failed;
               return failed & t.businessId.equals(businessId);
             }))

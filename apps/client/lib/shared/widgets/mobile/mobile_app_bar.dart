@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
@@ -74,7 +75,15 @@ class MobileAppBar extends ConsumerWidget implements PreferredSizeWidget {
       return IconButton(
         tooltip: 'Back',
         icon: const Icon(LucideIcons.arrowLeft),
-        onPressed: onBack ?? () => context.pop(),
+        onPressed:
+            onBack ??
+            () {
+              if (context.canPop()) {
+                context.pop();
+                return;
+              }
+              context.go(AppRoutes.home);
+            },
       );
     }
 

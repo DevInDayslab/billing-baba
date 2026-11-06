@@ -22,10 +22,19 @@ class SubscriptionServerPricing {
     );
   }
 
+  /// Prefer [catalogPlanId]. Pro durations share [SubscriptionPlanType.pro],
+  /// so a type-only match always returns the first (cheapest) plan.
   static SubscriptionPlan? planFor(
     List<SubscriptionPlan> plans,
-    SubscriptionPlanType planType,
-  ) {
+    SubscriptionPlanType planType, {
+    String? catalogPlanId,
+  }) {
+    if (catalogPlanId != null && catalogPlanId.isNotEmpty) {
+      for (final plan in plans) {
+        if (plan.id == catalogPlanId) return plan;
+      }
+      return null;
+    }
     for (final plan in plans) {
       if (plan.planType == planType) return plan;
     }

@@ -49,6 +49,7 @@ class CommandSyncRunner {
 
     await _queue.resetRunningToPending(businessId: businessId);
     await _queue.requeueRetryableFailures(businessId: businessId);
+    await _queue.requeueFailedCommands(businessId: businessId);
 
     final pending = await _queue.listPending(businessId: businessId);
     final commandJobs = pending
@@ -206,22 +207,24 @@ class CommandSyncRunner {
     final job = mutationId == null ? null : byMutation[mutationId];
     if (job == null) return;
     final code = item['code']?.toString() ?? 'ERROR';
-    if (code == 'IDEMPOTENCY_PAYLOAD_MISMATCH') {
-      await _queue.markFailed(
-        job.id,
-        reason: item['message']?.toString() ?? code,
-      );
-      return;
-    }
+    final permanent = code == 'IDEMPOTENCY_PAYLOAD_MISMATCH';
     await _queue.markFailed(
       job.id,
-      reason: item['message']?.toString() ?? jsonEncode(item),
+      reason:
+          item['message']?.toString() ?? (permanent ? code : jsonEncode(item)),
+      nextRetryAt: permanent ? null : _nextRetryAt(job.attemptCount),
     );
   }
 
   List<Map<String, dynamic>> _asList(Object? value) {
     if (value is! List) return const [];
     return value.whereType<Map>().map(Map<String, dynamic>.from).toList();
+  }
+
+  static DateTime _nextRetryAt(int attemptCount) {
+    const baseSeconds = [2, 4, 8, 16, 32];
+    final index = attemptCount.clamp(0, baseSeconds.length - 1);
+    return DateTime.now().toUtc().add(Duration(seconds: baseSeconds[index]));
   }
 
   int? _readInt(Object? value) {
