@@ -2,13 +2,16 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_settings_info_catalog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_vyapar_form_widgets.dart';
+import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_gst_tax_rate_field.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_field.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_tier_pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/price_amount_in_words_hint.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_discount.dart';
+import 'package:billing_baba/features/inventory/presentation/widgets/item_qty_unit_suffix.dart';
+import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
-import 'package:billing_baba/shared/widgets/gst_tax_rate_select_dropdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -43,6 +46,12 @@ class MobileAddItemPricingSection extends StatelessWidget {
     required this.wholesalePriceTaxMode,
     required this.onWholesalePriceChanged,
     required this.onWholesalePriceTaxModeChanged,
+    required this.minWholesaleQtyController,
+    required this.onMinWholesaleQtyChanged,
+    required this.minWholesaleQtyUnitOptions,
+    required this.minWholesaleQtyUnitId,
+    required this.onMinWholesaleQtyUnitChanged,
+    required this.baseUnitId,
     required this.purchasePriceController,
     required this.purchasePriceTaxMode,
     required this.onPurchasePriceChanged,
@@ -74,6 +83,7 @@ class MobileAddItemPricingSection extends StatelessWidget {
     this.showAdditionalCess = false,
     this.additionalCessController,
     this.onAdditionalCessChanged,
+    this.quantityDecimalPlaces = 2,
     super.key,
   });
 
@@ -122,6 +132,12 @@ class MobileAddItemPricingSection extends StatelessWidget {
   final PriceTaxMode wholesalePriceTaxMode;
   final ValueChanged<double> onWholesalePriceChanged;
   final ValueChanged<PriceTaxMode> onWholesalePriceTaxModeChanged;
+  final TextEditingController minWholesaleQtyController;
+  final ValueChanged<double> onMinWholesaleQtyChanged;
+  final List<InventoryUnit> minWholesaleQtyUnitOptions;
+  final String? minWholesaleQtyUnitId;
+  final ValueChanged<String> onMinWholesaleQtyUnitChanged;
+  final String? baseUnitId;
   final TextEditingController purchasePriceController;
   final PriceTaxMode purchasePriceTaxMode;
   final ValueChanged<double> onPurchasePriceChanged;
@@ -137,8 +153,14 @@ class MobileAddItemPricingSection extends StatelessWidget {
   final void Function(String id, {String? tierKey, double? price})?
   onUpdateTierPrice;
 
+  final int quantityDecimalPlaces;
+
   static const List<TextInputFormatter> _priceFormatters = [
     indianItemPriceInputFormatter,
+  ];
+
+  List<TextInputFormatter> get _qtyFormatters => [
+    ItemQuantityInput.formatter(quantityDecimalPlaces),
   ];
 
   @override
@@ -318,6 +340,24 @@ class MobileAddItemPricingSection extends StatelessWidget {
                     amount: wholesalePriceAmount,
                     enabled: showPriceAmountInWords,
                   ),
+                  const SizedBox(height: MobileAddItemTheme.fieldSpacing),
+                  MobileAddItemField(
+                    controller: minWholesaleQtyController,
+                    label: 'Minimum Wholesale Qty',
+                    hint: 'Minimum Wholesale Qty',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: _qtyFormatters,
+                    suffix: ItemQtyUnitSuffix(
+                      unitOptions: minWholesaleQtyUnitOptions,
+                      selectedUnitId: minWholesaleQtyUnitId,
+                      fallbackBaseUnitId: baseUnitId,
+                      onUnitSelected: onMinWholesaleQtyUnitChanged,
+                    ),
+                    onChanged: (v) =>
+                        onMinWholesaleQtyChanged(double.tryParse(v) ?? 0),
+                  ),
                 ] else if (showWholesalePrice) ...[
                   const SizedBox(height: 4),
                   Align(
@@ -386,15 +426,9 @@ class MobileAddItemPricingSection extends StatelessWidget {
                 MobileAddItemTheme.horizontalPadding,
                 16,
               ),
-              child: InputDecorator(
-                decoration: MobileAddItemTheme.fieldDecoration(
-                  label: 'Tax Rate',
-                ),
-                child: GstTaxRateSelectDropdown(
-                  borderless: true,
-                  value: taxRate,
-                  onSelected: onTaxRateChanged,
-                ),
+              child: MobileGstTaxRateField(
+                value: taxRate,
+                onSelected: onTaxRateChanged,
               ),
             ),
           ],

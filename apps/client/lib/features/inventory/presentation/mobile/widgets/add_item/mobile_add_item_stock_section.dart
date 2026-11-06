@@ -21,12 +21,10 @@ class MobileAddItemStockSection extends StatelessWidget {
     required this.openingQtyController,
     required this.openingPriceController,
     required this.minStockController,
-    required this.locationController,
     required this.asOfDate,
     required this.onOpeningQtyChanged,
     required this.onOpeningPriceChanged,
     required this.onMinStockChanged,
-    required this.onLocationChanged,
     required this.onAsOfDateSelected,
     required this.asOfDatePickerKey,
     required this.godowns,
@@ -41,18 +39,17 @@ class MobileAddItemStockSection extends StatelessWidget {
     required this.onOpeningQtyUnitChanged,
     required this.onMinStockUnitChanged,
     required this.quantityDecimalPlaces,
+    required this.rackShelfSection,
     super.key,
   });
 
   final TextEditingController openingQtyController;
   final TextEditingController openingPriceController;
   final TextEditingController minStockController;
-  final TextEditingController locationController;
   final DateTime? asOfDate;
   final ValueChanged<double> onOpeningQtyChanged;
   final ValueChanged<double> onOpeningPriceChanged;
   final ValueChanged<double> onMinStockChanged;
-  final ValueChanged<String> onLocationChanged;
   final ValueChanged<DateTime> onAsOfDateSelected;
   final GlobalKey<SaleSingleDatePickerAnchorState> asOfDatePickerKey;
   final List<GodownModel> godowns;
@@ -67,6 +64,7 @@ class MobileAddItemStockSection extends StatelessWidget {
   final ValueChanged<String> onOpeningQtyUnitChanged;
   final ValueChanged<String> onMinStockUnitChanged;
   final int quantityDecimalPlaces;
+  final Widget rackShelfSection;
 
   List<TextInputFormatter> get _qtyFormatters =>
       ItemQuantityInput.formatters(quantityDecimalPlaces);
@@ -227,8 +225,11 @@ class MobileAddItemStockSection extends StatelessWidget {
           MobileAddItemTheme.sectionBandDivider(),
           MobileAddItemTheme.sectionHeader('Opening Stock'),
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: MobileAddItemTheme.horizontalPadding,
+            padding: const EdgeInsets.fromLTRB(
+              MobileAddItemTheme.horizontalPadding,
+              0,
+              MobileAddItemTheme.horizontalPadding,
+              16,
             ),
             child: Column(
               children: [
@@ -303,20 +304,7 @@ class MobileAddItemStockSection extends StatelessWidget {
                     hint: 'DD/MM/YYYY',
                   ),
                 ),
-              ],
-            ),
-          ),
-          MobileAddItemTheme.sectionBandDivider(),
-          MobileAddItemTheme.sectionHeader('Stock Alert'),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              MobileAddItemTheme.horizontalPadding,
-              0,
-              MobileAddItemTheme.horizontalPadding,
-              16,
-            ),
-            child: Column(
-              children: [
+                const SizedBox(height: MobileAddItemTheme.fieldSpacing),
                 MobileAddItemField(
                   controller: minStockController,
                   label: 'Minimum Stock',
@@ -343,15 +331,19 @@ class MobileAddItemStockSection extends StatelessWidget {
                     onBaseQtyChanged: onMinStockChanged,
                   ),
                 ),
-                const SizedBox(height: MobileAddItemTheme.fieldSpacing),
-                MobileAddItemField(
-                  controller: locationController,
-                  label: 'Location / Rack',
-                  hint: 'Location / Rack',
-                  onChanged: onLocationChanged,
-                ),
               ],
             ),
+          ),
+          MobileAddItemTheme.sectionBandDivider(),
+          MobileAddItemTheme.sectionHeader('Rack & Shelf'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              MobileAddItemTheme.horizontalPadding,
+              0,
+              MobileAddItemTheme.horizontalPadding,
+              16,
+            ),
+            child: rackShelfSection,
           ),
         ],
       ),

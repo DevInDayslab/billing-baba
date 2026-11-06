@@ -43,11 +43,11 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera access is required to scan item barcodes and capture item photos.</string>
+	<string>Camera access lets you scan barcodes and take photos for items and party profiles.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Contacts access lets you import party details from your phone contacts.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photo library access lets you choose images for your business logo, profile, and inventory.</string>
+	<string>Photo library access lets you choose images for your business, parties, profile, and inventory.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
