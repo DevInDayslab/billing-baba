@@ -45,7 +45,12 @@ class MobileBusinessListPage extends ConsumerStatefulWidget {
       _MobileBusinessListPageState();
 }
 
-enum _CompanyScopeFilter { all, myCompanies, sharedCompanies, inactiveCompanies }
+enum _CompanyScopeFilter {
+  all,
+  myCompanies,
+  sharedCompanies,
+  inactiveCompanies,
+}
 
 class _MobileBusinessListPageState
     extends ConsumerState<MobileBusinessListPage> {
@@ -72,8 +77,35 @@ class _MobileBusinessListPageState
     unawaited(ref.read(mobileBusinessPickerProvider.notifier).refresh());
   }
 
+  Future<void> _onLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    await ref.read(authProvider.notifier).logout();
+    ref.read(mobileBusinessSelectionProvider.notifier).reset();
+    if (mounted) context.go(AppRoutes.login);
+  }
+
   Future<void> _onCreateBusiness() async {
-    await ref.read(accountEntitlementsProvider.notifier).refresh();
+    // Entitlements are already in memory from login. Refresh in the background
+    // so the dialog is not blocked on /me (the form watches the provider).
+    unawaited(ref.read(accountEntitlementsProvider.notifier).refresh());
     final created = await showCreateBusinessModal(context);
     if (!mounted || created != true) return;
 
@@ -215,7 +247,9 @@ class _MobileBusinessListPageState
           SnackBar(content: Text('${entry.name} marked as inactive')),
         );
       case CompanyCardMenuAction.markActive:
-        await ref.read(companyListInactiveProvider.notifier).markActive(entry.id);
+        await ref
+            .read(companyListInactiveProvider.notifier)
+            .markActive(entry.id);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${entry.name} marked as active')),
@@ -269,9 +303,9 @@ class _MobileBusinessListPageState
   Widget build(BuildContext context) {
     final directoryAsync = ref.watch(mobileBusinessPickerProvider);
     final selection = ref.watch(mobileBusinessSelectionProvider);
-    final phoneNumber = ref.watch(loggedInPhoneProvider);
     final session = ref.watch(authProvider).session;
-    final hasPendingInvites = directoryAsync.asData?.value.any(
+    final hasPendingInvites =
+        directoryAsync.asData?.value.any(
           (entry) => entry.relationship == CompanyRelationship.pendingInvite,
         ) ??
         false;
@@ -280,119 +314,129 @@ class _MobileBusinessListPageState
       hasPendingInvites: hasPendingInvites,
     );
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Select Business'),
-        centerTitle: false,
-        actions: [
-          if (canCreateBusiness)
-            IconButton(
-              tooltip: 'Create business',
-              onPressed: _onCreateBusiness,
-              icon: const Icon(LucideIcons.building2),
-            ),
-        ],
-      ),
-      body: directoryAsync.when(
-        skipLoadingOnReload: true,
-        skipLoadingOnRefresh: true,
-        loading: () => const AppLoader(message: 'Loading businesses…'),
-        error: (_, _) => AppError(
-          message: 'Could not load businesses.',
-          onRetry: () => ref.invalidate(mobileBusinessPickerProvider),
-        ),
-        data: (allEntries) {
-          if (allEntries.isEmpty) {
-            return _EmptyState(
-              onCreate: _onCreateBusiness,
-              showCreateButton: canCreateBusiness,
-            );
-          }
-
-          final inactiveIds =
-              ref.watch(companyListInactiveProvider).value ?? {};
-          final flagged = _applyInactiveFlags(allEntries, inactiveIds);
-          final visible = _sortForDisplay(_applyScopeFilter(flagged));
-          final showSections = _scopeFilter == _CompanyScopeFilter.all;
-          final owned = showSections
-              ? visible.where((entry) => entry.relationship.isOwner).toList()
-              : const <CompanyListEntry>[];
-          final shared = showSections
-              ? visible.where((entry) => entry.isSharedTab).toList()
-              : const <CompanyListEntry>[];
-
-          _prefetchLogos(visible);
-
-          return Column(
-            children: [
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: _onRefresh,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                      AppSpacing.lg,
-                    ),
-                    children: [
-                      Text(
-                        'Choose a business to manage billing and inventory.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      _CompanyScopeFilterChips(
-                        selected: _scopeFilter,
-                        onSelected: (filter) =>
-                            setState(() => _scopeFilter = filter),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      if (visible.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                          child: Text('No companies in this view.'),
-                        )
-                      else if (showSections) ...[
-                        if (owned.isNotEmpty) ...[
-                          const _SectionHeader(title: 'My Businesses'),
-                          const SizedBox(height: AppSpacing.sm),
-                          ...owned.map(_companyTile),
-                        ],
-                        if (shared.isNotEmpty) ...[
-                          if (owned.isNotEmpty)
-                            const SizedBox(height: AppSpacing.sm),
-                          const _SectionHeader(title: 'Shared with Me'),
-                          const SizedBox(height: AppSpacing.sm),
-                          ...shared.map(_companyTile),
-                        ],
-                      ] else
-                        ...visible.map(_companyTile),
-                      const SizedBox(height: AppSpacing.xxl),
-                    ],
-                  ),
-                ),
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          titleSpacing: AppSpacing.lg,
+          title: const Text('Select Business'),
+          centerTitle: false,
+          actions: [
+            if (canCreateBusiness)
+              _HeaderIconButton(
+                tooltip: 'Create business',
+                onPressed: _onCreateBusiness,
+                icon: LucideIcons.plus,
+                iconColor: AppColors.primary,
+                backgroundColor: AppColors.tabActiveTint,
               ),
-              _BottomBar(
-                phoneNumber: phoneNumber,
-                canContinue: selection.canContinue,
-                isLoading: selection.isOpening,
-                onContinue: () => _onContinue(allEntries),
+            _HeaderIconButton(
+              tooltip: 'Logout',
+              onPressed: _onLogout,
+              icon: LucideIcons.logOut,
+              iconColor: AppColors.textPrimary,
+              backgroundColor: AppColors.iconBackground,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+        ),
+        body: directoryAsync.when(
+          skipLoadingOnReload: true,
+          skipLoadingOnRefresh: true,
+          loading: () => const AppLoader(message: 'Loading businesses…'),
+          error: (_, _) => AppError(
+            message: 'Could not load businesses.',
+            onRetry: () => ref.invalidate(mobileBusinessPickerProvider),
+          ),
+          data: (allEntries) {
+            if (allEntries.isEmpty) {
+              return _EmptyState(
                 onCreate: _onCreateBusiness,
                 showCreateButton: canCreateBusiness,
-                onLogout: () async {
-                  await ref.read(authProvider.notifier).logout();
-                  ref.read(mobileBusinessSelectionProvider.notifier).reset();
-                  if (context.mounted) context.go(AppRoutes.login);
-                },
-              ),
-            ],
-          );
-        },
+              );
+            }
+
+            final inactiveIds =
+                ref.watch(companyListInactiveProvider).value ?? {};
+            final flagged = _applyInactiveFlags(allEntries, inactiveIds);
+            final visible = _sortForDisplay(_applyScopeFilter(flagged));
+            final showSections = _scopeFilter == _CompanyScopeFilter.all;
+            final owned = showSections
+                ? visible.where((entry) => entry.relationship.isOwner).toList()
+                : const <CompanyListEntry>[];
+            final shared = showSections
+                ? visible.where((entry) => entry.isSharedTab).toList()
+                : const <CompanyListEntry>[];
+
+            _prefetchLogos(visible);
+
+            return Column(
+              children: [
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _onRefresh,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                      ),
+                      children: [
+                        Text(
+                          'Choose a business to manage billing and inventory.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppColors.textSecondary,
+                                height: 1.4,
+                              ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        _CompanyScopeFilterChips(
+                          selected: _scopeFilter,
+                          onSelected: (filter) =>
+                              setState(() => _scopeFilter = filter),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        if (visible.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: AppSpacing.xl,
+                            ),
+                            child: Text('No companies in this view.'),
+                          )
+                        else if (showSections) ...[
+                          if (owned.isNotEmpty) ...[
+                            const _SectionHeader(title: 'My Businesses'),
+                            const SizedBox(height: AppSpacing.sm),
+                            ...owned.map(_companyTile),
+                          ],
+                          if (shared.isNotEmpty) ...[
+                            if (owned.isNotEmpty)
+                              const SizedBox(height: AppSpacing.sm),
+                            const _SectionHeader(title: 'Shared with Me'),
+                            const SizedBox(height: AppSpacing.sm),
+                            ...shared.map(_companyTile),
+                          ],
+                        ] else
+                          ...visible.map(_companyTile),
+                        const SizedBox(height: AppSpacing.xxl),
+                      ],
+                    ),
+                  ),
+                ),
+                _BottomBar(
+                  canContinue: selection.canContinue,
+                  isLoading: selection.isOpening,
+                  onContinue: () => _onContinue(allEntries),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -429,10 +473,12 @@ class _MobileBusinessListPageState
 
   List<CompanyListEntry> _sortForDisplay(List<CompanyListEntry> entries) {
     if (_scopeFilter == _CompanyScopeFilter.inactiveCompanies) {
-      final markedInactive =
-          entries.where((entry) => entry.isMarkedInactive).toList();
-      final pendingDeletion =
-          entries.where((entry) => entry.isPendingDeletion).toList();
+      final markedInactive = entries
+          .where((entry) => entry.isMarkedInactive)
+          .toList();
+      final pendingDeletion = entries
+          .where((entry) => entry.isPendingDeletion)
+          .toList();
       return [...markedInactive, ...pendingDeletion];
     }
     final owned = entries.where((entry) => entry.relationship.isOwner).toList();
@@ -445,13 +491,15 @@ class _MobileBusinessListPageState
   void _prefetchLogos(List<CompanyListEntry> entries) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || entries.isEmpty) return;
-      ref.read(appImagePrefetcherProvider).prefetchItemsWindow(
-        items: entries,
-        firstVisibleIndex: 0,
-        lastVisibleIndex: entries.length > 15 ? 14 : entries.length - 1,
-        urlExtractor: (entry) => entry.logoUrl,
-        lookahead: 20,
-      );
+      ref
+          .read(appImagePrefetcherProvider)
+          .prefetchItemsWindow(
+            items: entries,
+            firstVisibleIndex: 0,
+            lastVisibleIndex: entries.length > 15 ? 14 : entries.length - 1,
+            urlExtractor: (entry) => entry.logoUrl,
+            lookahead: 20,
+          );
     });
   }
 
@@ -585,6 +633,45 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+    required this.iconColor,
+    required this.backgroundColor,
+  });
+
+  final String tooltip;
+  final VoidCallback onPressed;
+  final IconData icon;
+  final Color iconColor;
+  final Color backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: AppSpacing.xs),
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: backgroundColor,
+          borderRadius: AppRadius.buttonBorder,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: AppRadius.buttonBorder,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(icon, color: iconColor, size: 22),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
   const _EmptyState({
     required this.onCreate,
@@ -610,22 +697,14 @@ class _EmptyState extends StatelessWidget {
 
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
-    required this.phoneNumber,
     required this.canContinue,
     required this.isLoading,
     required this.onContinue,
-    required this.onCreate,
-    required this.showCreateButton,
-    required this.onLogout,
   });
 
-  final String phoneNumber;
   final bool canContinue;
   final bool isLoading;
   final VoidCallback onContinue;
-  final VoidCallback onCreate;
-  final bool showCreateButton;
-  final VoidCallback onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -645,46 +724,10 @@ class _BottomBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (phoneNumber.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: Text(
-                    'Signed in as $phoneNumber',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
               AppButton(
                 label: 'Continue',
                 isLoading: isLoading,
                 onPressed: canContinue ? onContinue : null,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (showCreateButton) ...[
-                    TextButton(
-                      onPressed: onCreate,
-                      child: const Text('Create new business'),
-                    ),
-                    Text(
-                      '·',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                  TextButton(
-                    onPressed: onLogout,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                    ),
-                    child: const Text('Logout'),
-                  ),
-                ],
               ),
             ],
           ),

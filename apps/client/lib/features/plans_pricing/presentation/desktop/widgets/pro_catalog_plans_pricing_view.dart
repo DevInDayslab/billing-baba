@@ -634,7 +634,17 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
   }
 
   Future<void> _onCancelPressed() async {
-    final confirmed = await showCancelSubscriptionDialog(context);
+    final expiresAt = entitlements.expiresAt;
+    final expiryLabel = expiresAt == null
+        ? null
+        : _ProCatalogPlansPricingViewState._dateFormat.format(
+            DateTime.parse(expiresAt).toLocal(),
+          );
+    final confirmed = await showCancelSubscriptionDialog(
+      context,
+      remainingDays: entitlements.remainingDays,
+      expiresOnLabel: expiryLabel,
+    );
     if (!confirmed || !mounted) return;
 
     setState(() => _cancelling = true);

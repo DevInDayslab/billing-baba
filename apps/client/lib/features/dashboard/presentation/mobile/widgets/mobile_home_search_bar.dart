@@ -162,6 +162,9 @@ class _MobileHomeSearchBarState extends ConsumerState<MobileHomeSearchBar> {
     ref.listen(globalSearchResultsProvider, (_, _) {
       _overlayEntry?.markNeedsBuild();
     });
+    ref.listen(globalSearchItemResultsProvider, (_, _) {
+      _overlayEntry?.markNeedsBuild();
+    });
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -170,13 +173,13 @@ class _MobileHomeSearchBarState extends ConsumerState<MobileHomeSearchBar> {
         AppSpacing.lg,
         AppSpacing.sm,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: CompositedTransformTarget(
-              link: _layerLink,
+      child: CompositedTransformTarget(
+        link: _layerLink,
+        child: Row(
+          key: _fieldKey,
+          children: [
+            Expanded(
               child: Container(
-                key: _fieldKey,
                 height: _rowHeight,
                 decoration: BoxDecoration(
                   color: AppColors.surface,
@@ -246,26 +249,26 @@ class _MobileHomeSearchBarState extends ConsumerState<MobileHomeSearchBar> {
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Material(
-            color: primary,
-            borderRadius: AppRadius.searchBorder,
-            child: InkWell(
-              onTap: () => context.push(AppRoutes.utilitiesAddItemsBarcode),
+            const SizedBox(width: AppSpacing.sm),
+            Material(
+              color: primary,
               borderRadius: AppRadius.searchBorder,
-              child: const SizedBox(
-                width: _rowHeight,
-                height: _rowHeight,
-                child: Icon(
-                  LucideIcons.scanBarcode,
-                  color: Colors.white,
-                  size: 22,
+              child: InkWell(
+                onTap: () => context.push(AppRoutes.utilitiesAddItemsBarcode),
+                borderRadius: AppRadius.searchBorder,
+                child: const SizedBox(
+                  width: _rowHeight,
+                  height: _rowHeight,
+                  child: Icon(
+                    LucideIcons.scanBarcode,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -279,69 +282,74 @@ class _MobileSearchResults extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final resultsAsync = ref.watch(globalSearchResultsProvider);
+    final itemResults = ref.watch(globalSearchItemResultsProvider);
 
-    return resultsAsync.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: resultsAsync.when(
+        loading: () => const _SearchStatusRow(
           child: SizedBox(
-            width: 20,
-            height: 20,
+            width: 18,
+            height: 18,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
         ),
-      ),
-      error: (_, _) => const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Text('Search failed', style: TextStyle(fontSize: 13)),
-      ),
-      data: (results) {
-        if (results.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(AppSpacing.md),
-            child: Text('No results found', style: TextStyle(fontSize: 13)),
-          );
-        }
+        error: (_, _) => const _SearchStatusRow(
+          child: Text('Search failed', style: TextStyle(fontSize: 13)),
+        ),
+        data: (documents) {
+          final results = mergeGlobalSearchResults(documents, itemResults);
+          if (results.isEmpty) {
+            return const _SearchStatusRow(
+              child: Text('No results found', style: TextStyle(fontSize: 13)),
+            );
+          }
 
-        return ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-          ),
-          child: ListView.separated(
-            shrinkWrap: true,
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-            itemCount: results.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final result = results[index];
-              return ListTile(
-                dense: true,
-                leading: Icon(
-                  _iconFor(result.type),
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-                title: Text(
-                  result.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13),
-                ),
-                subtitle: Text(
-                  result.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11),
-                ),
-                onTap: () {
-                  GlobalSearchNavigation.openResult(context, ref, result);
-                  onSelected();
-                },
-              );
-            },
-          ),
-        );
-      },
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              itemCount: results.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final result = results[index];
+                return _ResultReveal(
+                  index: index,
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(
+                      _iconFor(result.type),
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                    title: Text(
+                      result.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      result.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    onTap: () {
+                      GlobalSearchNavigation.openResult(context, ref, result);
+                      onSelected();
+                    },
+                  ),
+                );
+              },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -353,4 +361,46 @@ class _MobileSearchResults extends ConsumerWidget {
     GlobalSearchResultType.expense => LucideIcons.wallet,
     GlobalSearchResultType.payment => LucideIcons.banknote,
   };
+}
+
+class _SearchStatusRow extends StatelessWidget {
+  const _SearchStatusRow({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      child: Center(child: child),
+    );
+  }
+}
+
+/// Fades each result in from a short drop so the panel grows row by row.
+class _ResultReveal extends StatelessWidget {
+  const _ResultReveal({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final stagger = index.clamp(0, 8);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 120 + stagger * 28),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * 8),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
 }

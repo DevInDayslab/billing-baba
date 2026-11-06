@@ -168,7 +168,6 @@ abstract final class AppRoutes {
   static const subscriptionPaymentProcessing =
       '/plans-pricing/payment-processing';
   static const subscriptionPaymentSuccess = '/plans-pricing/payment-success';
-  static const plansPricingLicenseInfo = '/plans-pricing/license-info';
   static const editProfile = '/edit-profile';
   static const userProfile = '/my-profile';
   static const accessDenied = '/access-denied';
