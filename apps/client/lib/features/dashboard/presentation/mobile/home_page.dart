@@ -17,8 +17,8 @@ import 'package:go_router/go_router.dart';
 
 /// Purple-themed mobile home with Business Overview, Transactions, and Alerts.
 ///
-/// App header stays pinned (like Items). Search + home tabs scroll with each
-/// tab's content inside that tab's [CustomScrollView].
+/// App header, search, and home tabs stay pinned. Tab content slides in a
+/// [PageView] so switching views does not rebuild the chrome.
 class MobileHomePage extends ConsumerStatefulWidget {
   const MobileHomePage({super.key});
 
@@ -27,8 +27,7 @@ class MobileHomePage extends ConsumerStatefulWidget {
 }
 
 class _MobileHomePageState extends ConsumerState<MobileHomePage> {
-  late final TextEditingController _searchController;
-  int _slideDirection = 1;
+  late final PageController _pageController;
 
   static int _viewIndex(MobileHomeView view) => switch (view) {
     MobileHomeView.businessOverview => 0,
@@ -36,39 +35,39 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
     MobileHomeView.alerts => 2,
   };
 
+  static MobileHomeView _viewAt(int index) => switch (index) {
+    0 => MobileHomeView.businessOverview,
+    1 => MobileHomeView.transactionDetails,
+    _ => MobileHomeView.alerts,
+  };
+
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController(
-      text: ref.read(mobileHomeControllerProvider).searchQuery,
-    );
+    final homeState = ref.read(mobileHomeControllerProvider);
+    _pageController = PageController(initialPage: _viewIndex(homeState.activeView));
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
-  void _syncSearchBarFromController() {
-    final query = ref.read(mobileHomeControllerProvider).searchQuery;
-    if (_searchController.text == query) return;
-    _searchController.value = TextEditingValue(
-      text: query,
-      selection: TextSelection.collapsed(offset: query.length),
-    );
+  void _onViewChanged(MobileHomeView view) {
+    ref.read(mobileHomeControllerProvider.notifier).setView(view);
   }
 
-  void _onViewChanged(MobileHomeView view) {
-    final homeState = ref.read(mobileHomeControllerProvider);
-    final currentIndex = _viewIndex(homeState.activeView);
-    final targetIndex = _viewIndex(view);
-    if (currentIndex != targetIndex) {
-      setState(() {
-        _slideDirection = targetIndex > currentIndex ? 1 : -1;
-      });
-    }
-    ref.read(mobileHomeControllerProvider.notifier).setView(view);
+  void _animateToView(MobileHomeView view) {
+    if (!_pageController.hasClients) return;
+    final target = _viewIndex(view);
+    final current = _pageController.page?.round();
+    if (current == target) return;
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Widget _buildScrollChrome({
@@ -78,13 +77,7 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        MobileHomeSearchBar(
-          controller: _searchController,
-          onChanged: ref.read(mobileHomeControllerProvider.notifier).setSearch,
-          hint: activeView == MobileHomeView.transactionDetails
-              ? 'Search by item, party or number'
-              : 'Search transactions, parties, invoices...',
-        ),
+        const MobileHomeSearchBar(),
         MobileHomeTabBar(
           activeView: activeView,
           onChanged: _onViewChanged,
@@ -101,17 +94,10 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
     final alertsBadge = mobileHomeAlertsBadgeCount(tasks);
 
     ref.listen(mobileHomeControllerProvider, (previous, next) {
-      if (previous?.searchQuery == next.searchQuery) return;
-      if (_searchController.text == next.searchQuery) return;
-      _syncSearchBarFromController();
+      if (previous?.activeView != next.activeView) {
+        _animateToView(next.activeView);
+      }
     });
-
-    // Fresh chrome per tab so AnimatedSwitcher never parents the same element
-    // twice during the cross-fade.
-    Widget chromeFor(MobileHomeView view) => _buildScrollChrome(
-      activeView: view,
-      alertsBadge: alertsBadge,
-    );
 
     return MobilePlatformScope(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -132,55 +118,25 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
                   ),
                 ),
               ),
+              _buildScrollChrome(
+                activeView: homeState.activeView,
+                alertsBadge: alertsBadge,
+              ),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 280),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  // Only keep the active tab mounted so the shared search
-                  // TextEditingController is never attached to two fields.
-                  layoutBuilder: (currentChild, previousChildren) {
-                    return currentChild ?? const SizedBox.shrink();
+                child: PageView(
+                  controller: _pageController,
+                  onPageChanged: (index) {
+                    ref
+                        .read(mobileHomeControllerProvider.notifier)
+                        .setView(_viewAt(index));
                   },
-                  transitionBuilder: (child, animation) {
-                    final enterOffset = Offset(0.14 * _slideDirection, 0);
-                    final slideAnimation = CurvedAnimation(
-                      parent: animation,
-                      curve: Curves.easeOutCubic,
-                      reverseCurve: Curves.easeInCubic,
-                    );
-
-                    return SlideTransition(
-                      position: Tween<Offset>(
-                        begin: enterOffset,
-                        end: Offset.zero,
-                      ).animate(slideAnimation),
-                      child: FadeTransition(
-                        opacity: animation,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: switch (homeState.activeView) {
-                    MobileHomeView.businessOverview =>
-                      MobileHomeBusinessOverviewTab(
-                        key: const ValueKey('overview'),
-                        scrollChrome: chromeFor(
-                          MobileHomeView.businessOverview,
-                        ),
-                      ),
-                    MobileHomeView.transactionDetails =>
-                      MobileHomeTransactionDetailsTab(
-                        key: const ValueKey('transactions'),
-                        scrollChrome: chromeFor(
-                          MobileHomeView.transactionDetails,
-                        ),
-                      ),
-                    MobileHomeView.alerts => MobileHomeAlertsTab(
-                      key: const ValueKey('alerts'),
-                      scrollChrome: chromeFor(MobileHomeView.alerts),
+                  children: const [
+                    MobileHomeBusinessOverviewTab(key: ValueKey('overview')),
+                    MobileHomeTransactionDetailsTab(
+                      key: ValueKey('transactions'),
                     ),
-                  },
+                    MobileHomeAlertsTab(key: ValueKey('alerts')),
+                  ],
                 ),
               ),
             ],

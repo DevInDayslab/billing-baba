@@ -73,6 +73,8 @@ class _MobileHomeTodaysBusinessCarouselState
     final dashboardAsync = ref.watch(dashboardProvider);
 
     return dashboardAsync.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => const _CarouselShell(
         child: SizedBox(
           height: 120,
@@ -91,6 +93,7 @@ class _MobileHomeTodaysBusinessCarouselState
         pageController: _pageController,
         currentPage: _currentPage,
         period: period,
+        chartLoading: state.isChartLoading,
         onPageChanged: (index) => setState(() => _currentPage = index),
         onPickPeriod: _pickPeriod,
       ),
@@ -132,6 +135,7 @@ class _CarouselContent extends StatelessWidget {
     required this.pageController,
     required this.currentPage,
     required this.period,
+    required this.chartLoading,
     required this.onPageChanged,
     required this.onPickPeriod,
   });
@@ -140,6 +144,7 @@ class _CarouselContent extends StatelessWidget {
   final PageController pageController;
   final int currentPage;
   final DashboardPeriod period;
+  final bool chartLoading;
   final ValueChanged<int> onPageChanged;
   final VoidCallback onPickPeriod;
 
@@ -267,89 +272,96 @@ class _CarouselContent extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             SizedBox(
               height: 140,
-              child: PageView.builder(
-                controller: pageController,
-                itemCount: pages.length,
-                onPageChanged: onPageChanged,
-                itemBuilder: (context, index) {
-                  final page = pages[index];
-                  final growth = _growthPercent(page.trendPoints);
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: 10,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
+              child: chartLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : PageView.builder(
+                      controller: pageController,
+                      itemCount: pages.length,
+                      onPageChanged: onPageChanged,
+                      itemBuilder: (context, index) {
+                        final page = pages[index];
+                        final growth = _growthPercent(page.trendPoints);
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: const BoxDecoration(
-                                color: AppColors.tabActiveTint,
-                                shape: BoxShape.circle,
+                            Expanded(
+                              flex: 10,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.tabActiveTint,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      page.icon,
+                                      color: primary,
+                                      size: 24,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Text(
+                                    page.title,
+                                    style: AppTypography.inter(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _MobileHomeTodaysBusinessCarouselState
+                                        ._currency
+                                        .format(page.amount),
+                                    style: AppTypography.inter(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.textPrimary,
+                                      letterSpacing: -0.5,
+                                      height: 1.05,
+                                    ),
+                                    maxLines: 2,
+                                    softWrap: true,
+                                  ),
+                                  if (growth != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${growth >= 0 ? '▲' : '▼'} ${growth.abs().toStringAsFixed(1)}% $_comparisonLabel',
+                                      style: AppTypography.inter(
+                                        fontSize: 10.5,
+                                        color: growth >= 0
+                                            ? AppColors.success
+                                            : AppColors.danger,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      maxLines: 2,
+                                      softWrap: true,
+                                    ),
+                                  ],
+                                ],
                               ),
-                              child: Icon(page.icon, color: primary, size: 24),
                             ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Text(
-                              page.title,
-                              style: AppTypography.inter(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _MobileHomeTodaysBusinessCarouselState._currency
-                                  .format(page.amount),
-                              style: AppTypography.inter(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                                letterSpacing: -0.5,
-                                height: 1.05,
-                              ),
-                              maxLines: 2,
-                              softWrap: true,
-                            ),
-                            if (growth != null) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                '${growth >= 0 ? '▲' : '▼'} ${growth.abs().toStringAsFixed(1)}% $_comparisonLabel',
-                                style: AppTypography.inter(
-                                  fontSize: 10.5,
-                                  color: growth >= 0
-                                      ? AppColors.success
-                                      : AppColors.danger,
-                                  fontWeight: FontWeight.w600,
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              flex: 14,
+                              child: RepaintBoundary(
+                                child: DashboardTrendChart(
+                                  points: page.trendPoints,
+                                  lineColor: primary,
+                                  period: period,
+                                  minimal: true,
+                                  emptyMessage: '',
                                 ),
-                                maxLines: 2,
-                                softWrap: true,
                               ),
-                            ],
+                            ),
                           ],
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        flex: 14,
-                        child: RepaintBoundary(
-                          child: DashboardTrendChart(
-                            points: page.trendPoints,
-                            lineColor: primary,
-                            period: period,
-                            minimal: true,
-                            emptyMessage: '',
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
+                        );
+                      },
+                    ),
             ),
             const SizedBox(height: AppSpacing.sm),
             Row(
@@ -403,7 +415,6 @@ class _CarouselContent extends StatelessWidget {
     if (prev == 0) return null;
     return ((last - prev) / prev) * 100;
   }
-
 }
 
 class _CarouselPageData {

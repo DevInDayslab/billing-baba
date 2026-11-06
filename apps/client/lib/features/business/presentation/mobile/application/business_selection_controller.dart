@@ -6,6 +6,7 @@ import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
+import 'package:billing_baba/features/collaboration/application/collaboration_repository_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service.dart';
@@ -39,6 +40,94 @@ class MobileBusinessSelectionState {
   }
 }
 
+/// Mobile company picker. Owned companies come from the local cache first so
+/// the list can accept taps immediately. Shared companies are merged after the
+/// first frame — they must not keep the screen on a blocking loader.
+class MobileBusinessPicker extends AsyncNotifier<List<CompanyListEntry>> {
+  var _generation = 0;
+
+  @override
+  Future<List<CompanyListEntry>> build() async {
+    final generation = ++_generation;
+    final owned = await _loadOwned();
+    unawaited(_syncLatest(generation));
+    return owned;
+  }
+
+  Future<void> refresh() async {
+    final generation = ++_generation;
+    await _syncLatest(generation, replaceImmediately: true);
+  }
+
+  /// Cache paints first. Owned companies and shared companies then refresh
+  /// together so logos, deletions, and invites land on the first open.
+  Future<void> _syncLatest(
+    int generation, {
+    bool replaceImmediately = false,
+  }) async {
+    if (replaceImmediately) {
+      final cached = state.asData?.value
+          .where((entry) => entry.relationship.isOwner)
+          .toList();
+      if (cached != null && cached.isNotEmpty && ref.mounted) {
+        state = AsyncData(cached);
+      }
+    }
+
+    List<CompanyListEntry>? remoteOwned;
+    List<CompanyListEntry>? remoteShared;
+
+    void publish() {
+      if (!ref.mounted || generation != _generation) return;
+      final current = state.asData?.value ?? const <CompanyListEntry>[];
+      final owned = remoteOwned ??
+          current.where((entry) => entry.relationship.isOwner).toList();
+      final shared = remoteShared ??
+          current.where((entry) => !entry.relationship.isOwner).toList();
+      state = AsyncData([...owned, ...shared]);
+    }
+
+    await Future.wait([
+      () async {
+        try {
+          remoteOwned = await _loadOwned(forceRefresh: true);
+          publish();
+        } on Object {
+          // Keep the cached owned list when the network is unavailable.
+        }
+      }(),
+      () async {
+        remoteShared = await _loadShared();
+        publish();
+      }(),
+    ]);
+  }
+
+  Future<List<CompanyListEntry>> _loadOwned({bool forceRefresh = false}) async {
+    final service = await ref.read(businessServiceProvider.future);
+    final owned = await service.fetchBusinesses(forceRefresh: forceRefresh);
+    return owned
+        .map(CompanyListEntry.fromBusinessModel)
+        .map(
+          (entry) => entry.copyWith(relationship: CompanyRelationship.owner),
+        )
+        .toList();
+  }
+
+  Future<List<CompanyListEntry>> _loadShared() async {
+    try {
+      return await ref.read(collaborationRepositoryProvider).loadCompanies();
+    } on Object {
+      return const [];
+    }
+  }
+}
+
+final mobileBusinessPickerProvider =
+    AsyncNotifierProvider<MobileBusinessPicker, List<CompanyListEntry>>(
+      MobileBusinessPicker.new,
+    );
+
 final mobileBusinessSelectionProvider =
     NotifierProvider<
       MobileBusinessSelectionNotifier,
@@ -52,14 +141,16 @@ class MobileBusinessSelectionNotifier
     extends Notifier<MobileBusinessSelectionState> {
   @override
   MobileBusinessSelectionState build() {
-    ref.listen(companyDirectoryProvider, (_, next) {
-      final entries = next.value;
+    // Listen only. Watching the list re-runs build and wipes [state], so a
+    // tap made while shared companies are still loading is discarded.
+    ref.listen(mobileBusinessPickerProvider, (_, next) {
+      final entries = next.asData?.value;
       if (entries != null) {
         unawaited(Future(() => _applyInitialSelection(entries)));
       }
     });
 
-    final entries = ref.watch(companyDirectoryProvider).value;
+    final entries = ref.read(mobileBusinessPickerProvider).asData?.value;
     if (entries != null) {
       unawaited(Future(() => _applyInitialSelection(entries)));
     }

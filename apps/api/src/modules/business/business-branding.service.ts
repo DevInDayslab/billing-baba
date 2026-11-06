@@ -189,22 +189,46 @@ export class BusinessBrandingService {
     }
   }
 
+  async resolveLogoUrls(
+    items: ReadonlyArray<{
+      businessId: string;
+      accountId: string;
+      fallbackLogoUrl: string | null;
+      logoMediaAssetId: string | null;
+    }>,
+  ): Promise<Map<string, string | null>> {
+    const urls = await this.storage.resolveReadyAssetUrls(
+      items.flatMap((item) =>
+        item.logoMediaAssetId
+          ? [{ businessId: item.businessId, assetId: item.logoMediaAssetId }]
+          : [],
+      ),
+    );
+    return new Map(
+      items.map((item) => [
+        item.businessId,
+        (item.logoMediaAssetId ? urls.get(item.logoMediaAssetId) : undefined) ??
+          item.fallbackLogoUrl,
+      ]),
+    );
+  }
+
   async enrichListItemsWithBrandingUrls(
-    accountId: string,
+    _accountId: string,
     items: BusinessListItemRow[],
   ): Promise<BusinessListItem[]> {
-    return Promise.all(
-      items.map(async (item) => {
-        const { logoMediaAssetId, ...rest } = item;
-        const logoUrl = await this.resolveLogoUrl(
-          item.id,
-          accountId,
-          item.logo_url,
-          logoMediaAssetId,
-        );
-        return { ...rest, logo_url: logoUrl };
-      }),
+    const urls = await this.storage.resolveReadyAssetUrls(
+      items.flatMap((item) =>
+        item.logoMediaAssetId
+          ? [{ businessId: item.id, assetId: item.logoMediaAssetId }]
+          : [],
+      ),
     );
+    return items.map((item) => {
+      const { logoMediaAssetId, ...rest } = item;
+      const signed = logoMediaAssetId ? urls.get(logoMediaAssetId) : undefined;
+      return { ...rest, logo_url: signed ?? item.logo_url };
+    });
   }
 
   async enrichProfileWithBrandingUrls(

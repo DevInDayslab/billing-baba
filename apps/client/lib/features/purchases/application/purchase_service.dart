@@ -1067,9 +1067,10 @@ class PurchaseService {
     }
   }
 
-  Future<void> syncPaidPaymentsForPartyLedger() async {
+  /// Returns false when the list request fails. Existing mirrors stay as-is.
+  Future<bool> syncPaidPaymentsForPartyLedger() async {
     try {
-      await PaginatedFetch.fetchAll<PaymentDto>(
+      final collected = await PaginatedFetch.fetchAll<PaymentDto>(
         fetchPage: (page) async {
           final response = await _repository.listPayments(
             PaymentListQuery(
@@ -1078,15 +1079,16 @@ class PurchaseService {
               direction: 'paid',
             ),
           );
-          await _mirrorPaymentsForPartyLedger(response.payments);
           final totalPages = response.meta.total == 0
               ? 1
               : (response.meta.total / PaginatedFetch.defaultPageSize).ceil();
           return (items: response.payments, totalPages: totalPages);
         },
       );
+      await _mirrorPaymentsForPartyLedger(collected);
+      return true;
     } on DioException {
-      // Offline — keep existing local ledger snapshots.
+      return false;
     }
   }
 

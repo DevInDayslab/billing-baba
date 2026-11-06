@@ -115,6 +115,7 @@ class _ReviewOrderSummaryPageState
         final serverPlan = SubscriptionServerPricing.planFor(
           plans,
           session.input.planType,
+          catalogPlanId: session.input.catalogPlanId,
         );
         if (serverPlan == null) {
           return const Scaffold(

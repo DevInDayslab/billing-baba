@@ -5,19 +5,21 @@ import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
-import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/company_list_cloud_backup.dart';
+import 'package:billing_baba/features/business/application/company_list_inactive_provider.dart';
+import 'package:billing_baba/shared/image/app_image_prefetcher.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card_menu.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/create_business_dialog.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/delete_business_dialog.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/mark_business_inactive_dialog.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/edit_business_dialog.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/restore_business_dialog.dart';
 import 'package:billing_baba/features/business/presentation/mobile/application/business_selection_controller.dart';
 import 'package:billing_baba/features/business/presentation/mobile/widgets/business_selection_tile.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
-import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
@@ -43,16 +45,15 @@ class MobileBusinessListPage extends ConsumerStatefulWidget {
       _MobileBusinessListPageState();
 }
 
+enum _CompanyScopeFilter { all, myCompanies, sharedCompanies, inactiveCompanies }
+
 class _MobileBusinessListPageState
     extends ConsumerState<MobileBusinessListPage> {
+  _CompanyScopeFilter _scopeFilter = _CompanyScopeFilter.all;
   @override
   void initState() {
     super.initState();
     SwitchCompanyDebugLog.lifecycle('MobileBusinessListPage', 'initState');
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(ref.read(companySessionServiceProvider.future));
-    });
   }
 
   @override
@@ -62,8 +63,13 @@ class _MobileBusinessListPageState
   }
 
   Future<void> _onRefresh() async {
+    await ref.read(mobileBusinessPickerProvider.notifier).refresh();
     ref.invalidate(companyDirectoryProvider);
-    await ref.read(companyDirectoryProvider.future);
+  }
+
+  void _reloadCompanies() {
+    ref.invalidate(companyDirectoryProvider);
+    unawaited(ref.read(mobileBusinessPickerProvider.notifier).refresh());
   }
 
   Future<void> _onCreateBusiness() async {
@@ -80,7 +86,7 @@ class _MobileBusinessListPageState
           ),
         ),
       );
-      ref.invalidate(companyDirectoryProvider);
+      _reloadCompanies();
       return;
     }
 
@@ -103,7 +109,7 @@ class _MobileBusinessListPageState
         await ref
             .read(businessListProvider.notifier)
             .restoreScheduledBusiness(selected.id);
-        ref.invalidate(companyDirectoryProvider);
+        _reloadCompanies();
       } on Object catch (error) {
         if (!mounted) return;
         final message = error is DioException
@@ -140,7 +146,7 @@ class _MobileBusinessListPageState
           businessId: entry.id,
         );
         if (!mounted || updated != true) return;
-        ref.invalidate(companyDirectoryProvider);
+        _reloadCompanies();
       case CompanyCardMenuAction.delete:
         final confirmed = await showDeleteBusinessDialog(
           context,
@@ -161,7 +167,7 @@ class _MobileBusinessListPageState
               ),
             ),
           );
-          ref.invalidate(companyDirectoryProvider);
+          _reloadCompanies();
         } on Object catch (error) {
           if (!context.mounted) return;
           final message = error is DioException
@@ -188,7 +194,7 @@ class _MobileBusinessListPageState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Left ${entry.name}')),
         );
-        ref.invalidate(companyDirectoryProvider);
+        _reloadCompanies();
       case CompanyCardMenuAction.accept:
         await _acceptInvite(entry);
       case CompanyCardMenuAction.reject:
@@ -196,8 +202,24 @@ class _MobileBusinessListPageState
       case CompanyCardMenuAction.open:
         break;
       case CompanyCardMenuAction.markInactive:
+        final inactiveConfirmed = await showMarkBusinessInactiveDialog(
+          context,
+          companyName: entry.name,
+        );
+        if (!mounted || inactiveConfirmed != true) return;
+        await ref
+            .read(companyListInactiveProvider.notifier)
+            .markInactive(entry.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${entry.name} marked as inactive')),
+        );
       case CompanyCardMenuAction.markActive:
-        break;
+        await ref.read(companyListInactiveProvider.notifier).markActive(entry.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${entry.name} marked as active')),
+        );
     }
   }
 
@@ -213,7 +235,7 @@ class _MobileBusinessListPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Joined ${entry.name}')),
       );
-      ref.invalidate(companyDirectoryProvider);
+      _reloadCompanies();
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -234,7 +256,7 @@ class _MobileBusinessListPageState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Invitation rejected')),
       );
-      ref.invalidate(companyDirectoryProvider);
+      _reloadCompanies();
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -245,13 +267,18 @@ class _MobileBusinessListPageState
 
   @override
   Widget build(BuildContext context) {
-    final directoryAsync = ref.watch(companyDirectoryProvider);
-    final directoryServiceAsync = ref.watch(companyDirectoryServiceProvider);
-    final businesses = ref.watch(businessListProvider).asData?.value;
+    final directoryAsync = ref.watch(mobileBusinessPickerProvider);
     final selection = ref.watch(mobileBusinessSelectionProvider);
     final phoneNumber = ref.watch(loggedInPhoneProvider);
-    final canCreateBusiness =
-        ref.watch(accountCompanyAccessProvider).canCreateBusiness;
+    final session = ref.watch(authProvider).session;
+    final hasPendingInvites = directoryAsync.asData?.value.any(
+          (entry) => entry.relationship == CompanyRelationship.pendingInvite,
+        ) ??
+        false;
+    final canCreateBusiness = AccountCompanyAccess.canCreateBusiness(
+      session: session,
+      hasPendingInvites: hasPendingInvites,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -268,10 +295,12 @@ class _MobileBusinessListPageState
         ],
       ),
       body: directoryAsync.when(
+        skipLoadingOnReload: true,
+        skipLoadingOnRefresh: true,
         loading: () => const AppLoader(message: 'Loading businesses…'),
         error: (_, _) => AppError(
           message: 'Could not load businesses.',
-          onRetry: () => ref.invalidate(companyDirectoryProvider),
+          onRetry: () => ref.invalidate(mobileBusinessPickerProvider),
         ),
         data: (allEntries) {
           if (allEntries.isEmpty) {
@@ -281,18 +310,19 @@ class _MobileBusinessListPageState
             );
           }
 
-          final mergedEntries = mergeDirectoryProfileFields(
-            allEntries,
-            businesses,
-          );
-          final directoryService = directoryServiceAsync.value;
-          final owned = CompanyListEntry.withPendingDeletionLast(
-            directoryService?.ownedCompanies(mergedEntries) ??
-                mergedEntries.where((e) => e.relationship.isOwner).toList(),
-          );
-          final shared =
-              directoryService?.sharedCompanies(mergedEntries) ??
-              mergedEntries.where((e) => e.isSharedTab).toList();
+          final inactiveIds =
+              ref.watch(companyListInactiveProvider).value ?? {};
+          final flagged = _applyInactiveFlags(allEntries, inactiveIds);
+          final visible = _sortForDisplay(_applyScopeFilter(flagged));
+          final showSections = _scopeFilter == _CompanyScopeFilter.all;
+          final owned = showSections
+              ? visible.where((entry) => entry.relationship.isOwner).toList()
+              : const <CompanyListEntry>[];
+          final shared = showSections
+              ? visible.where((entry) => entry.isSharedTab).toList()
+              : const <CompanyListEntry>[];
+
+          _prefetchLogos(visible);
 
           return Column(
             children: [
@@ -315,63 +345,33 @@ class _MobileBusinessListPageState
                           height: 1.4,
                         ),
                       ),
+                      const SizedBox(height: AppSpacing.md),
+                      _CompanyScopeFilterChips(
+                        selected: _scopeFilter,
+                        onSelected: (filter) =>
+                            setState(() => _scopeFilter = filter),
+                      ),
                       const SizedBox(height: AppSpacing.lg),
-                      if (owned.isNotEmpty) ...[
-                        const _SectionHeader(title: 'My Businesses'),
-                        const SizedBox(height: AppSpacing.sm),
-                        ...owned.map(
-                          (entry) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.md,
-                            ),
-                            child: BusinessListCardMotion(
-                              key: ValueKey(entry.id),
-                              isPendingDeletion: entry.isPendingDeletion,
-                              child: BusinessSelectionTile(
-                                entry: entry,
-                                isSelected: selection.selectedId == entry.id,
-                                enabled: _isOpenable(entry),
-                                onTap: () => ref
-                                    .read(
-                                      mobileBusinessSelectionProvider.notifier,
-                                    )
-                                    .select(entry.id),
-                                onMenuAction: (action) =>
-                                    _handleCardAction(entry, action),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (shared.isNotEmpty) ...[
-                        if (owned.isNotEmpty)
+                      if (visible.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                          child: Text('No companies in this view.'),
+                        )
+                      else if (showSections) ...[
+                        if (owned.isNotEmpty) ...[
+                          const _SectionHeader(title: 'My Businesses'),
                           const SizedBox(height: AppSpacing.sm),
-                        const _SectionHeader(title: 'Shared with Me'),
-                        const SizedBox(height: AppSpacing.sm),
-                        ...shared.map(
-                          (entry) => Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.md,
-                            ),
-                            child: BusinessListCardMotion(
-                              key: ValueKey(entry.id),
-                              isPendingDeletion: entry.isPendingDeletion,
-                              child: BusinessSelectionTile(
-                                entry: entry,
-                                isSelected: selection.selectedId == entry.id,
-                                enabled: _isOpenable(entry),
-                                onTap: () => ref
-                                    .read(
-                                      mobileBusinessSelectionProvider.notifier,
-                                    )
-                                    .select(entry.id),
-                                onMenuAction: (action) =>
-                                    _handleCardAction(entry, action),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                          ...owned.map(_companyTile),
+                        ],
+                        if (shared.isNotEmpty) ...[
+                          if (owned.isNotEmpty)
+                            const SizedBox(height: AppSpacing.sm),
+                          const _SectionHeader(title: 'Shared with Me'),
+                          const SizedBox(height: AppSpacing.sm),
+                          ...shared.map(_companyTile),
+                        ],
+                      ] else
+                        ...visible.map(_companyTile),
                       const SizedBox(height: AppSpacing.xxl),
                     ],
                   ),
@@ -399,6 +399,172 @@ class _MobileBusinessListPageState
 
   bool _isOpenable(CompanyListEntry entry) {
     return !entry.relationship.isPending && !entry.relationship.isExpired;
+  }
+
+  List<CompanyListEntry> _applyInactiveFlags(
+    List<CompanyListEntry> entries,
+    Set<String> inactiveIds,
+  ) {
+    if (inactiveIds.isEmpty) return entries;
+    return entries
+        .map(
+          (entry) => entry.copyWith(
+            isMarkedInactive: inactiveIds.contains(entry.id),
+          ),
+        )
+        .toList();
+  }
+
+  List<CompanyListEntry> _applyScopeFilter(List<CompanyListEntry> entries) {
+    return switch (_scopeFilter) {
+      _CompanyScopeFilter.all => entries,
+      _CompanyScopeFilter.inactiveCompanies =>
+        entries.where((entry) => entry.isInactiveListingEntry).toList(),
+      _CompanyScopeFilter.myCompanies =>
+        entries.where((entry) => entry.relationship.isOwner).toList(),
+      _CompanyScopeFilter.sharedCompanies =>
+        entries.where((entry) => entry.isSharedTab).toList(),
+    };
+  }
+
+  List<CompanyListEntry> _sortForDisplay(List<CompanyListEntry> entries) {
+    if (_scopeFilter == _CompanyScopeFilter.inactiveCompanies) {
+      final markedInactive =
+          entries.where((entry) => entry.isMarkedInactive).toList();
+      final pendingDeletion =
+          entries.where((entry) => entry.isPendingDeletion).toList();
+      return [...markedInactive, ...pendingDeletion];
+    }
+    final owned = entries.where((entry) => entry.relationship.isOwner).toList();
+    final shared = entries.where((entry) => entry.isSharedTab).toList();
+    if (_scopeFilter == _CompanyScopeFilter.myCompanies) return owned;
+    if (_scopeFilter == _CompanyScopeFilter.sharedCompanies) return shared;
+    return CompanyListEntry.withPendingDeletionLast([...owned, ...shared]);
+  }
+
+  void _prefetchLogos(List<CompanyListEntry> entries) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || entries.isEmpty) return;
+      ref.read(appImagePrefetcherProvider).prefetchItemsWindow(
+        items: entries,
+        firstVisibleIndex: 0,
+        lastVisibleIndex: entries.length > 15 ? 14 : entries.length - 1,
+        urlExtractor: (entry) => entry.logoUrl,
+        lookahead: 20,
+      );
+    });
+  }
+
+  Widget _companyTile(CompanyListEntry entry) {
+    final selection = ref.watch(mobileBusinessSelectionProvider);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: BusinessListCardMotion(
+        key: ValueKey(entry.id),
+        isPendingDeletion: entry.isPendingDeletion,
+        child: BusinessSelectionTile(
+          entry: entry,
+          isSelected: selection.selectedId == entry.id,
+          enabled: _isOpenable(entry),
+          menuListing: _scopeFilter == _CompanyScopeFilter.inactiveCompanies
+              ? CompanyCardMenuListing.inactiveTab
+              : CompanyCardMenuListing.activeTabs,
+          onTap: () => ref
+              .read(mobileBusinessSelectionProvider.notifier)
+              .select(entry.id),
+          onMenuAction: (action) => _handleCardAction(entry, action),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompanyScopeFilterChips extends StatelessWidget {
+  const _CompanyScopeFilterChips({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final _CompanyScopeFilter selected;
+  final ValueChanged<_CompanyScopeFilter> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _ScopeChip(
+            label: 'All',
+            isSelected: selected == _CompanyScopeFilter.all,
+            onTap: () => onSelected(_CompanyScopeFilter.all),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _ScopeChip(
+            label: 'My Companies',
+            isSelected: selected == _CompanyScopeFilter.myCompanies,
+            onTap: () => onSelected(_CompanyScopeFilter.myCompanies),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _ScopeChip(
+            label: 'Shared Companies',
+            isSelected: selected == _CompanyScopeFilter.sharedCompanies,
+            onTap: () => onSelected(_CompanyScopeFilter.sharedCompanies),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _ScopeChip(
+            label: 'Inactive Companies',
+            isSelected: selected == _CompanyScopeFilter.inactiveCompanies,
+            onTap: () => onSelected(_CompanyScopeFilter.inactiveCompanies),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScopeChip extends StatelessWidget {
+  const _ScopeChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.mdBorder,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primary : AppColors.surface,
+            borderRadius: AppRadius.mdBorder,
+            border: Border.all(
+              color: isSelected ? AppColors.primary : const Color(0xFFE8EAED),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : AppColors.textPrimary,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

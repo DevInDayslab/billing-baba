@@ -22,12 +22,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class MobileHomeTransactionDetailsTab extends ConsumerStatefulWidget {
   const MobileHomeTransactionDetailsTab({
-    required this.scrollChrome,
+    this.scrollChrome,
     super.key,
   });
 
-  /// Search + home tabs — scrolls with content (Items-style).
-  final Widget scrollChrome;
+  /// Optional chrome that scrolls with this tab.
+  final Widget? scrollChrome;
 
   @override
   ConsumerState<MobileHomeTransactionDetailsTab> createState() =>
@@ -203,7 +203,8 @@ class _MobileHomeTransactionDetailsTabState
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(child: widget.scrollChrome),
+          if (widget.scrollChrome != null)
+            SliverToBoxAdapter(child: widget.scrollChrome),
           SliverToBoxAdapter(
             child: _sectionHeader(
               primary: primary,

@@ -27,6 +27,10 @@ class SyncEngine {
 
   final _stateController = StreamController<SyncState>.broadcast();
   SyncState _state = SyncState.initial;
+
+  /// Runs after a row sync that actually started (not a busy no-op).
+  /// Used to push finalize commands that the row sync cannot represent.
+  Future<SyncResult> Function(SyncResult rowResult)? afterRowSync;
   StreamSubscription<SyncConnectivityStatus>? _connectivitySub;
   bool _initialized = false;
   bool _running = false;
@@ -107,10 +111,27 @@ class SyncEngine {
   Future<SyncResult> syncNow() async {
     await initialize();
 
-    return _coordinator.orchestrate(
+    final rowResult = await _coordinator.orchestrate(
       currentState: _state,
       emit: (update) => _emit(update(_state)),
     );
+    if (rowResult.message == 'Sync already in progress') return rowResult;
+
+    final followUp = afterRowSync;
+    if (followUp == null) return rowResult;
+
+    final commandResult = await followUp(rowResult);
+    if (commandResult.errorCount > 0 || commandResult.conflictCount > 0) {
+      final message = commandResult.message ?? 'Command sync failed';
+      _emit(
+        _state.copyWith(
+          lifecycle: SyncLifecycleState.idle,
+          lastResultMessage: message,
+          errorMessage: message,
+        ),
+      );
+    }
+    return commandResult;
   }
 
   Future<void> dispose() async {

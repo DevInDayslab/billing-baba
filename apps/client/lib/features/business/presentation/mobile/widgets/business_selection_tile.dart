@@ -15,6 +15,7 @@ class BusinessSelectionTile extends StatelessWidget {
     super.key,
     this.enabled = true,
     this.onMenuAction,
+    this.menuListing = CompanyCardMenuListing.activeTabs,
   });
 
   final CompanyListEntry entry;
@@ -22,6 +23,7 @@ class BusinessSelectionTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool enabled;
   final ValueChanged<CompanyCardMenuAction>? onMenuAction;
+  final CompanyCardMenuListing menuListing;
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +75,7 @@ class BusinessSelectionTile extends StatelessWidget {
                       seed: entry.id,
                       diameter: 48,
                       logoUrl: entry.logoUrl,
+                      loadWhenVisible: true,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -108,13 +111,13 @@ class BusinessSelectionTile extends StatelessWidget {
                         ],
                       ),
                     ),
+                    _SelectionIndicator(
+                      isSelected: isSelected,
+                      enabled: enabled,
+                    ),
                   ],
                 ),
               ),
-            ),
-            _SelectionIndicator(
-              isSelected: isSelected,
-              enabled: enabled,
             ),
             // const SizedBox(width: AppSpacing.sm),
             if (onMenuAction != null)
@@ -122,6 +125,7 @@ class BusinessSelectionTile extends StatelessWidget {
                 entry: entry,
                 onAction: onMenuAction,
                 variant: BusinessCardMenuVariant.mobile,
+                listing: menuListing,
               ),
           ],
         ),

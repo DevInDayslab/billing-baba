@@ -71,7 +71,10 @@ Future<SalesService> salesService(Ref ref) async {
   final returnCommandRepo = await ref.watch(
     salesReturnCommandRepositoryProvider.future,
   );
-  final transactionSettings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+  final transactionSettings = ref
+      .watch(saleInvoiceSettingsProvider)
+      .asData
+      ?.value;
   final db = ref.watch(appDatabaseProvider);
   final salesLocal = SalesLocalDataSource(db);
   return SalesService(
@@ -159,11 +162,13 @@ class SalesService {
     Map<String, String>? partyNames,
     bool remoteOnly = false,
   }) async {
-    final queryDocumentType =
-        SalesDocumentType.fromApiValue(query.documentType ?? '');
+    final queryDocumentType = SalesDocumentType.fromApiValue(
+      query.documentType ?? '',
+    );
     final isSalesReturnQuery =
         query.documentType == SalesDocumentType.salesReturn.apiValue;
-    final mergeLocalDocuments = queryDocumentType != null &&
+    final mergeLocalDocuments =
+        queryDocumentType != null &&
         _usesLocalSalesDocumentCommands(queryDocumentType);
 
     var localDocs = const <SalesDocumentDto>[];
@@ -388,7 +393,9 @@ class SalesService {
           resolvedPartyNames,
           query,
         );
-        final remoteIds = response.payments.map((payment) => payment.id).toSet();
+        final remoteIds = response.payments
+            .map((payment) => payment.id)
+            .toSet();
         localOnlyCount = localItems
             .where((item) => !remoteIds.contains(item.id))
             .length;
@@ -932,11 +939,9 @@ class SalesService {
               paymentMode: paymentMode,
               source: 'document_finalize',
               paymentDate: paymentDate,
-              shortPaymentHandling:
-                  isLast ? shortPaymentHandling : null,
-              shortfallAmount: isLast &&
-                      shortfallAmount != null &&
-                      shortfallAmount > 0
+              shortPaymentHandling: isLast ? shortPaymentHandling : null,
+              shortfallAmount:
+                  isLast && shortfallAmount != null && shortfallAmount > 0
                   ? shortfallAmount.toStringAsFixed(4)
                   : null,
               allocations: [
@@ -1268,9 +1273,12 @@ class SalesService {
   }
 
   /// Backfills local Drift rows used by party outstanding projection.
-  Future<void> syncReceivedPaymentsForPartyLedger() async {
+  ///
+  /// Returns false when the list request fails. Nothing is written in that
+  /// case, so a partial page cannot replace the last complete mirror.
+  Future<bool> syncReceivedPaymentsForPartyLedger() async {
     try {
-      await PaginatedFetch.fetchAll<PaymentDto>(
+      final collected = await PaginatedFetch.fetchAll<PaymentDto>(
         fetchPage: (page) async {
           final response = await _repository.listPayments(
             PaymentListQuery(
@@ -1279,15 +1287,16 @@ class SalesService {
               direction: 'received',
             ),
           );
-          await _mirrorPaymentsForPartyLedger(response.payments);
           final totalPages = response.meta.total == 0
               ? 1
               : (response.meta.total / PaginatedFetch.defaultPageSize).ceil();
           return (items: response.payments, totalPages: totalPages);
         },
       );
+      await _mirrorPaymentsForPartyLedger(collected);
+      return true;
     } on DioException {
-      // Offline — keep existing local ledger snapshots.
+      return false;
     }
   }
 
@@ -1325,15 +1334,16 @@ class SalesService {
       },
     );
 
-    final sorted = invoices
-        .where(
-          (invoice) =>
-              invoice.partyId == partyId &&
-              !invoice.isDraft &&
-              invoice.balance > 0,
-        )
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
+    final sorted =
+        invoices
+            .where(
+              (invoice) =>
+                  invoice.partyId == partyId &&
+                  !invoice.isDraft &&
+                  invoice.balance > 0,
+            )
+            .toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
 
     var remaining = amount;
     final allocations = <PaymentAllocationRequest>[];

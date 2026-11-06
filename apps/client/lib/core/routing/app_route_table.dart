@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/cold_start_warm_provider.dart';
 import 'package:billing_baba/core/routing/app_navigator_key.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
@@ -250,7 +251,19 @@ GoRouter createAppRouter({
       ),
       GoRoute(
         path: AppRoutes.businessList,
-        builder: (context, state) => const BusinessListPage(),
+        pageBuilder: (context, state) {
+          const child = BusinessListPage();
+          if (AppPlatform.current.isMobile) {
+            // Cupertino transitions ignore pointers until the animation
+            // finishes. This page's first load was long enough that taps
+            // landed in that window and felt frozen.
+            return const NoTransitionPage<void>(child: child);
+          }
+          return MaterialPage<void>(
+            key: state.pageKey,
+            child: child,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.accessDenied,
