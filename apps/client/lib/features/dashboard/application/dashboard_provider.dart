@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
+import 'package:billing_baba/core/providers/async_provider_guard.dart';
 import 'package:billing_baba/features/dashboard/application/dashboard_service.dart';
 import 'package:billing_baba/features/dashboard/application/local_business_metrics_provider.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_model_merger.dart';
@@ -30,7 +31,20 @@ class Dashboard extends _$Dashboard {
   }
 
   Future<DashboardViewState> _load(DashboardPeriod period) async {
+    try {
+      return await _loadOnce(period);
+    } on Object catch (error) {
+      // Business-scope invalidation can dispose partyServiceProvider while
+      // the first home load is still merging local metrics. Retry against
+      // the providers that replaced it instead of showing that as an error.
+      if (!isAsyncProviderStaleError(error) || !ref.mounted) rethrow;
+      return _loadOnce(period);
+    }
+  }
+
+  Future<DashboardViewState> _loadOnce(DashboardPeriod period) async {
     final service = await ref.read(dashboardServiceProvider.future);
+    if (!ref.mounted) throw const AsyncProviderStaleBuild();
     final query = DashboardQuery(period: period);
     final cached = service.readCachedViewState(query);
     if (cached != null) {
@@ -41,7 +55,9 @@ class Dashboard extends _$Dashboard {
       unawaited(_refreshInBackground(period, hadCache: true));
       return initial;
     }
-    return _mergeLocalMetrics(await service.fetchDashboard(query), period);
+    final remote = await service.fetchDashboard(query);
+    if (!ref.mounted) throw const AsyncProviderStaleBuild();
+    return _mergeLocalMetrics(remote, period);
   }
 
   Future<void> _refreshInBackground(
@@ -167,11 +183,13 @@ class Dashboard extends _$Dashboard {
     final metricsService = await ref.read(
       localBusinessMetricsServiceProvider.future,
     );
+    if (!ref.mounted) throw const AsyncProviderStaleBuild();
     final query = DashboardQuery(period: period);
     final localOverview = await metricsService.loadOutstandingOverview();
     final localPeriod = await metricsService.loadPeriodMetrics(query);
     final localSalesTrend = await metricsService.loadSalesTrend(query);
     final localPurchasesTrend = await metricsService.loadPurchasesTrend(query);
+    if (!ref.mounted) throw const AsyncProviderStaleBuild();
     final inventoryItems = ref.read(inventoryItemListProvider);
     return viewState.copyWith(
       dashboard: DashboardModelMerger.merge(

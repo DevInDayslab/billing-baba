@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 /// Keeps the system back button inside the signed-in shell.
 ///
-/// Section screens are sibling routes (`go`), so the navigator stack is empty
-/// and Android would otherwise leave the app. Back returns to Home first.
-/// Leaving the app is only possible from [AppRoutes.home].
-class ShellSystemBackScope extends StatelessWidget {
+/// Bottom-nav sections are sibling routes (`go`), so the shell navigator has
+/// nothing to pop and Android would otherwise finish the activity. Back closes
+/// a stacked page when one exists, otherwise returns to Home. The app can
+/// leave only from [AppRoutes.home].
+class ShellSystemBackScope extends StatefulWidget {
   const ShellSystemBackScope({
     required this.child,
     this.onBeforeHome,
@@ -20,40 +23,105 @@ class ShellSystemBackScope extends StatelessWidget {
   /// mobile home view).
   final VoidCallback? onBeforeHome;
 
+  @override
+  State<ShellSystemBackScope> createState() => _ShellSystemBackScopeState();
+}
+
+class _ShellSystemBackScopeState extends State<ShellSystemBackScope> {
+  bool _handling = false;
+
   bool _isHome(String path) => path == AppRoutes.home;
 
   @override
   Widget build(BuildContext context) {
-    final path = GoRouterState.of(context).uri.path;
-    final atHomeRoot = _isHome(path) && !GoRouter.of(context).canPop();
+    final router = GoRouter.of(context);
+    final route = ModalRoute.of(context);
+    final allowExit =
+        route?.isCurrent != false &&
+        _isHome(router.state.uri.path) &&
+        !_shellNavigatorCanPop(router);
 
-    return PopScope(
-      canPop: atHomeRoot,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-
-        final router = GoRouter.of(context);
-        if (router.canPop()) {
-          router.pop();
-          return;
-        }
-
-        if (_isHome(router.state.uri.path)) return;
-
-        final pathAtIntercept = router.state.uri.path;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!context.mounted) return;
-          final current = GoRouter.of(context);
-          // A page-level PopScope may have opened a confirm dialog or moved
-          // to another route in the same back press.
-          if (current.state.uri.path != pathAtIntercept) return;
-          if (current.canPop()) return;
-          if (_isHome(current.state.uri.path)) return;
-          onBeforeHome?.call();
-          current.go(AppRoutes.home);
-        });
-      },
-      child: child,
+    return BackButtonListener(
+      onBackButtonPressed: () => _handleBack(context),
+      child: PopScope(
+        canPop: allowExit,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop || _handling) return;
+          // Fallback when the back dispatcher does not reach [BackButtonListener]
+          // (some desktop/system pops only consult [PopScope]).
+          unawaited(_handleBack(context));
+        },
+        child: widget.child,
+      ),
     );
+  }
+
+  /// Returns true when the event was consumed.
+  Future<bool> _handleBack(BuildContext context) async {
+    if (_handling) return true;
+    _handling = true;
+    try {
+      return await _handleBackOnce(context);
+    } finally {
+      _handling = false;
+    }
+  }
+
+  Future<bool> _handleBackOnce(BuildContext context) async {
+    final router = GoRouter.of(context);
+
+    // A dialog or sheet above the shell should close before tab navigation.
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      final root = router.routerDelegate.navigatorKey.currentState;
+      if (root != null && root.canPop()) {
+        root.pop();
+        return true;
+      }
+    }
+
+    if (await _maybePopShell(router)) return true;
+
+    if (_isHome(router.state.uri.path)) return false;
+
+    widget.onBeforeHome?.call();
+    router.go(AppRoutes.home);
+    return true;
+  }
+
+  /// Pops a page pushed inside the shell. [GoRouter.pop] is not used here:
+  /// with a single shell match it pops the shell itself and leaves the app.
+  Future<bool> _maybePopShell(GoRouter router) async {
+    final matches = router.routerDelegate.currentConfiguration.matches;
+    if (matches.isEmpty) return false;
+
+    final shells = <ShellRouteMatch>[];
+    var walker = matches.last;
+    while (walker is ShellRouteMatch) {
+      shells.add(walker);
+      if (walker.matches.isEmpty) break;
+      walker = walker.matches.last;
+    }
+
+    for (final shell in shells.reversed) {
+      final navigator = shell.navigatorKey.currentState;
+      if (navigator == null || !navigator.canPop()) continue;
+      final handled = await navigator.maybePop();
+      if (handled) return true;
+    }
+    return false;
+  }
+
+  bool _shellNavigatorCanPop(GoRouter router) {
+    final matches = router.routerDelegate.currentConfiguration.matches;
+    if (matches.isEmpty) return false;
+
+    var walker = matches.last;
+    while (walker is ShellRouteMatch) {
+      if (walker.navigatorKey.currentState?.canPop() ?? false) return true;
+      if (walker.matches.isEmpty) break;
+      walker = walker.matches.last;
+    }
+    return false;
   }
 }

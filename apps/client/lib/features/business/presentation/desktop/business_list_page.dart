@@ -199,7 +199,9 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   }
 
   Future<void> _openCreateBusiness() async {
-    await ref.read(accountEntitlementsProvider.notifier).refresh();
+    // Entitlements are already in memory from login. Refresh in the background
+    // so the dialog is not blocked on /me (the form watches the provider).
+    unawaited(ref.read(accountEntitlementsProvider.notifier).refresh());
     final created = await showCreateBusinessModal(context);
     if (!mounted || created != true) return;
 

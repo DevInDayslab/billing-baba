@@ -28,12 +28,16 @@ final localBusinessMetricsServiceProvider =
         partyLedgerService: partyLedgerService,
         partyService: partyService,
         syncPartyPaymentLedger: () async {
+          if (!ref.mounted) return false;
           final salesService = await ref.read(salesServiceProvider.future);
+          if (!ref.mounted) return false;
           final received = await salesService
               .syncReceivedPaymentsForPartyLedger();
+          if (!ref.mounted) return false;
           final purchaseService = await ref.read(
             purchaseServiceProvider.future,
           );
+          if (!ref.mounted) return received;
           final paid = await purchaseService.syncPaidPaymentsForPartyLedger();
           return received && paid;
         },

@@ -28,13 +28,17 @@ class NotificationIconButton extends StatelessWidget {
           icon: Icon(icon),
           color: AppColors.textPrimary,
           iconSize: 22,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          style: IconButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(28, 36),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+          ),
         ),
         if (unreadCount > 0)
           Positioned(
-            right: 4,
-            top: 4,
+            right: 0,
+            top: 2,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
               constraints: const BoxConstraints(minWidth: 16, minHeight: 16),

@@ -14,7 +14,6 @@ abstract final class LicenseRouteGuard {
     AppRoutes.subscriptionReview,
     AppRoutes.subscriptionPaymentProcessing,
     AppRoutes.subscriptionPaymentSuccess,
-    AppRoutes.plansPricingLicenseInfo,
     AppRoutes.home,
     AppRoutes.parties,
     AppRoutes.partyDetails,

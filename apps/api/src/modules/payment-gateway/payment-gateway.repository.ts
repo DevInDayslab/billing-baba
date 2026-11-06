@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, lt } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { businesses } from '../../db/schema/business/tables';
-import { parties } from '../../db/schema/crm/tables';
+import { parties, partyPhones } from '../../db/schema/crm/tables';
 import { users } from '../../db/schema/identity/tables';
 import {
   GATEWAY_INTENT_PAYLOAD_VERSION,
@@ -52,6 +52,31 @@ export class PaymentGatewayRepository {
       )
       .limit(1);
     return row ?? null;
+  }
+
+  /// [parties.mobile] when set, otherwise the first row in [party_phones] (same ordering as CRM).
+  async getPartyContactMobile(
+    businessId: string,
+    partyId: string,
+    primaryMobile: string | null | undefined,
+  ): Promise<string | null> {
+    const primary = primaryMobile?.trim();
+    if (primary) {
+      return primary;
+    }
+    const [row] = await this.db
+      .select({ mobile: partyPhones.mobile })
+      .from(partyPhones)
+      .where(
+        and(
+          eq(partyPhones.businessId, businessId),
+          eq(partyPhones.partyId, partyId),
+          eq(partyPhones.isDeleted, false),
+        ),
+      )
+      .orderBy(asc(partyPhones.sortOrder), asc(partyPhones.createdAt))
+      .limit(1);
+    return row?.mobile?.trim() ?? null;
   }
 
   async hasBusinessMembership(businessId: string, accountId: string) {

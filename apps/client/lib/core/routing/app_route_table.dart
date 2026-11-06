@@ -51,8 +51,6 @@ import 'package:billing_baba/features/inventory/presentation/units_screen.dart';
 import 'package:billing_baba/features/notifications/presentation/mobile/notification_settings_screen.dart';
 import 'package:billing_baba/features/notifications/presentation/notifications_page.dart';
 import 'package:billing_baba/features/parties/presentation/parties_page.dart';
-import 'package:billing_baba/features/plans_pricing/application/plans_pricing_license_constants.dart';
-import 'package:billing_baba/features/plans_pricing/presentation/mobile/mobile_license_info_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_create_route_redirect.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_edit_route_redirect.dart';
@@ -1002,17 +1000,6 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.saleScreen,
             builder: (context, state) => const SaleScreenEntryPage(),
-          ),
-          GoRoute(
-            path: AppRoutes.plansPricingLicenseInfo,
-            builder: (context, state) {
-              final sectionParam = state.uri.queryParameters['section'];
-              final section = MobileLicenseInfoSection.values.firstWhere(
-                (value) => value.name == sectionParam,
-                orElse: () => MobileLicenseInfoSection.none,
-              );
-              return MobileLicenseInfoPage(initialSection: section);
-            },
           ),
           GoRoute(
             path: AppRoutes.editProfile,

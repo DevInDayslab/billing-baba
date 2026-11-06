@@ -29,6 +29,16 @@ class MobileHomePage extends ConsumerStatefulWidget {
 class _MobileHomePageState extends ConsumerState<MobileHomePage> {
   late final PageController _pageController;
 
+  /// Page index of an in-flight tab-bar animation. [PageView.onPageChanged]
+  /// also fires for pages crossed along the way; applying those would call
+  /// [PageController.animateToPage] again from inside the scroll notification
+  /// and throw for a frame.
+  int? _animatingTo;
+
+  /// True while [onPageChanged] is writing the swiped page into the controller,
+  /// so the listener does not start a second animation for the same change.
+  bool _viewFromPage = false;
+
   static int _viewIndex(MobileHomeView view) => switch (view) {
     MobileHomeView.businessOverview => 0,
     MobileHomeView.transactionDetails => 1,
@@ -61,13 +71,30 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
   void _animateToView(MobileHomeView view) {
     if (!_pageController.hasClients) return;
     final target = _viewIndex(view);
+    if (_animatingTo == target) return;
     final current = _pageController.page?.round();
     if (current == target) return;
-    _pageController.animateToPage(
-      target,
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
+    _animatingTo = target;
+    _pageController
+        .animateToPage(
+          target,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        )
+        .whenComplete(() {
+          if (!mounted || _animatingTo != target) return;
+          _animatingTo = null;
+        });
+  }
+
+  void _onPageChanged(int index) {
+    if (_animatingTo != null) {
+      if (index == _animatingTo) _animatingTo = null;
+      return;
+    }
+    _viewFromPage = true;
+    ref.read(mobileHomeControllerProvider.notifier).setView(_viewAt(index));
+    _viewFromPage = false;
   }
 
   Widget _buildScrollChrome({
@@ -94,6 +121,7 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
     final alertsBadge = mobileHomeAlertsBadgeCount(tasks);
 
     ref.listen(mobileHomeControllerProvider, (previous, next) {
+      if (_viewFromPage) return;
       if (previous?.activeView != next.activeView) {
         _animateToView(next.activeView);
       }
@@ -125,11 +153,7 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
               Expanded(
                 child: PageView(
                   controller: _pageController,
-                  onPageChanged: (index) {
-                    ref
-                        .read(mobileHomeControllerProvider.notifier)
-                        .setView(_viewAt(index));
-                  },
+                  onPageChanged: _onPageChanged,
                   children: const [
                     MobileHomeBusinessOverviewTab(key: ValueKey('overview')),
                     MobileHomeTransactionDetailsTab(

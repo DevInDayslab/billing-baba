@@ -145,6 +145,9 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
     ref.listen(globalSearchResultsProvider, (_, _) {
       _overlayEntry?.markNeedsBuild();
     });
+    ref.listen(globalSearchItemResultsProvider, (_, _) {
+      _overlayEntry?.markNeedsBuild();
+    });
 
     return CompositedTransformTarget(
       link: _layerLink,
@@ -199,6 +202,7 @@ class _SearchResults extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final resultsAsync = ref.watch(globalSearchResultsProvider);
+    final itemResults = ref.watch(globalSearchItemResultsProvider);
 
     return resultsAsync.when(
       loading: () => const Padding(
@@ -215,7 +219,8 @@ class _SearchResults extends ConsumerWidget {
         padding: EdgeInsets.all(AppSpacing.md),
         child: Text('Search failed', style: TextStyle(fontSize: 13)),
       ),
-      data: (results) {
+      data: (documents) {
+        final results = mergeGlobalSearchResults(documents, itemResults);
         if (results.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(AppSpacing.md),

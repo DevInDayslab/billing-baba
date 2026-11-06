@@ -1,7 +1,6 @@
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state_provider.dart';
-import 'package:billing_baba/core/sync/models/sync_state.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -10,11 +9,10 @@ import 'package:billing_baba/features/notifications/application/notification_pro
 import 'package:billing_baba/features/notifications/presentation/mobile/widgets/notification_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Compact mobile header — profile, business selector, sync row, actions.
+/// Compact mobile header — profile, business selector, and icon actions.
 class MobileAppHeader extends ConsumerWidget {
   const MobileAppHeader({
     super.key,
@@ -29,15 +27,21 @@ class MobileAppHeader extends ConsumerWidget {
   final VoidCallback? onBusinessTap;
   final bool showWelcome;
 
+  static final ButtonStyle _headerIconStyle = IconButton.styleFrom(
+    padding: EdgeInsets.zero,
+    minimumSize: const Size(28, 36),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final business = ref.watch(sidebarBusinessProvider);
     final userName = ref.watch(authProvider).session?.user.name ?? 'User';
     final firstName = userName.split(' ').first;
-    final sync = ref.watch(syncUiStateProvider);
     final manualState = ref.watch(manualSyncVisualStateProvider);
     final unreadCount = ref.watch(notificationUnreadCountProvider).value ?? 0;
-    final nowLabel = DateFormat('hh:mm a, d MMM yyyy').format(DateTime.now());
+    final syncing = manualState == ManualSyncVisualState.syncing;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -46,12 +50,9 @@ class MobileAppHeader extends ConsumerWidget {
         AppSpacing.sm,
         AppSpacing.xs,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
               InkWell(
                 onTap: onBusinessTap,
                 borderRadius: BorderRadius.circular(22),
@@ -105,6 +106,28 @@ class MobileAppHeader extends ConsumerWidget {
                   ),
                 ),
               ),
+              IconButton(
+                onPressed: syncing
+                    ? null
+                    : () => ref
+                          .read(manualSyncVisualStateProvider.notifier)
+                          .syncNow(),
+                icon: syncing
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        LucideIcons.refreshCw,
+                        color: manualState == ManualSyncVisualState.failed
+                            ? AppColors.warning
+                            : AppColors.textPrimary,
+                      ),
+                color: AppColors.textPrimary,
+                iconSize: 22,
+                style: _headerIconStyle,
+              ),
               if (AppConfig.showMobileNotifications)
                 NotificationIconButton(
                   onTap: onNotificationTap,
@@ -115,120 +138,10 @@ class MobileAppHeader extends ConsumerWidget {
                 icon: const Icon(LucideIcons.settings),
                 color: AppColors.textPrimary,
                 iconSize: 22,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 36,
-                  minHeight: 36,
-                ),
+                style: _headerIconStyle,
               ),
             ],
-          ),
-          const SizedBox(height: 2),
-          Center(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: manualState == ManualSyncVisualState.syncing
-                    ? null
-                    : () => ref
-                          .read(manualSyncVisualStateProvider.notifier)
-                          .syncNow(),
-                borderRadius: BorderRadius.circular(4),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 2,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.refreshCw,
-                        size: 11,
-                        color: AppColors.textSecondary.withValues(alpha: 0.65),
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          _syncLabel(sync, manualState),
-                          style: AppTypography.inter(
-                            fontSize: 10.5,
-                            color: AppColors.textSecondary.withValues(
-                              alpha: 0.85,
-                            ),
-                            height: 1.2,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Text(
-                        ' | ',
-                        style: AppTypography.inter(
-                          fontSize: 10.5,
-                          color: AppColors.textSecondary.withValues(
-                            alpha: 0.45,
-                          ),
-                        ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          nowLabel,
-                          style: AppTypography.inter(
-                            fontSize: 10.5,
-                            color: AppColors.textSecondary.withValues(
-                              alpha: 0.85,
-                            ),
-                            height: 1.2,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: _onlineColor(sync),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
-  }
-
-  static String _syncLabel(
-    SyncUiSnapshot sync,
-    ManualSyncVisualState manualState,
-  ) {
-    if (manualState == ManualSyncVisualState.syncing) {
-      return 'Syncing…';
-    }
-    if (manualState == ManualSyncVisualState.failed) {
-      return 'Sync failed';
-    }
-    final last = sync.lastSyncTime;
-    if (last == null) return 'Not synced yet';
-    final diff = DateTime.now().difference(last);
-    if (diff.inMinutes < 1) return 'Last sync just now';
-    if (diff.inMinutes < 60) return 'Last sync ${diff.inMinutes} min ago';
-    if (diff.inHours < 24) return 'Last sync ${diff.inHours} hr ago';
-    return 'Last sync ${DateFormat('d MMM').format(last)}';
-  }
-
-  static Color _onlineColor(SyncUiSnapshot sync) {
-    return switch (sync.connectivity) {
-      SyncConnectivityStatus.online => AppColors.success,
-      SyncConnectivityStatus.offline => AppColors.warning,
-      _ => AppColors.textSecondary,
-    };
   }
 }

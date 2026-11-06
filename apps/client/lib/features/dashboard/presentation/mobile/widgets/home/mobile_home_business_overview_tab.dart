@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Business Overview tab — matches home mockup section order.
-class MobileHomeBusinessOverviewTab extends ConsumerWidget {
+class MobileHomeBusinessOverviewTab extends ConsumerStatefulWidget {
   const MobileHomeBusinessOverviewTab({
     this.scrollChrome,
     super.key,
@@ -22,7 +22,19 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
   final Widget? scrollChrome;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MobileHomeBusinessOverviewTab> createState() =>
+      _MobileHomeBusinessOverviewTabState();
+}
+
+class _MobileHomeBusinessOverviewTabState
+    extends ConsumerState<MobileHomeBusinessOverviewTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
     final dashboardAsync = ref.watch(dashboardProvider);
 
     return dashboardAsync.when(
@@ -33,7 +45,8 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            if (scrollChrome != null) SliverToBoxAdapter(child: scrollChrome),
+            if (widget.scrollChrome != null)
+              SliverToBoxAdapter(child: widget.scrollChrome),
             const SliverFillRemaining(
               hasScrollBody: false,
               child: Center(child: CircularProgressIndicator()),
@@ -46,7 +59,8 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            if (scrollChrome != null) SliverToBoxAdapter(child: scrollChrome),
+            if (widget.scrollChrome != null)
+              SliverToBoxAdapter(child: widget.scrollChrome),
             SliverFillRemaining(
               hasScrollBody: false,
               child: AppError(
@@ -65,7 +79,8 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              if (scrollChrome != null) SliverToBoxAdapter(child: scrollChrome),
+              if (widget.scrollChrome != null)
+                SliverToBoxAdapter(child: widget.scrollChrome),
               const SliverToBoxAdapter(child: MobileHomeQuickActions()),
               const SliverToBoxAdapter(
                 child: Padding(

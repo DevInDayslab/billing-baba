@@ -2,12 +2,18 @@ import 'dart:async';
 
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/account_entitlements.dart';
 import 'package:billing_baba/features/plans_pricing/models/plan_model.dart';
+import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/cancel_subscription_dialog.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/application/mobile_feature_comparison_data.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/application/mobile_plans_selection_provider.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_feature_comparison_sheet.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_plan_card.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_plans_pricing_more_options_sheet.dart';
+import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
+import 'package:billing_baba/features/subscription/application/subscription_service_provider.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_mapper.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_view_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_checkout_session.dart';
@@ -30,9 +36,54 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 class MobilePlansPricingPage extends ConsumerWidget {
   const MobilePlansPricingPage({super.key});
 
+  Future<void> _cancelSubscription(BuildContext context, WidgetRef ref) async {
+    final entitlements = ref.read(accountEntitlementsProvider);
+    final expiresAt = entitlements?.expiresAt;
+    final expiryLabel = expiresAt == null
+        ? null
+        : DateFormat('d MMM yyyy').format(DateTime.parse(expiresAt).toLocal());
+    final confirmed = await showCancelSubscriptionDialog(
+      context,
+      remainingDays: entitlements?.remainingDays,
+      expiresOnLabel: expiryLabel,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    try {
+      final service = await ref.read(subscriptionServiceProvider.future);
+      await service.cancelSubscription();
+      await ref.read(accountEntitlementsProvider.notifier).refresh();
+      await ref
+          .read(currentSubscriptionStateProvider.notifier)
+          .reload(showLoading: false);
+      unawaited(ref.read(plansPricingViewProvider.notifier).reload());
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Subscription cancelled. Access to Billing Baba is now off. '
+            'No refund was issued.',
+          ),
+        ),
+      );
+    } on Object catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(SubscriptionErrorMapper.messageFor(error))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final viewAsync = ref.watch(plansPricingViewProvider);
+    final entitlements = ref.watch(accountEntitlementsProvider);
+    final role = ref.watch(authProvider).session?.user.role;
+    final canCancel =
+        entitlements != null &&
+        entitlements.licensed &&
+        entitlements.status != 'cancelled' &&
+        role == 'owner';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -43,12 +94,15 @@ class MobilePlansPricingPage extends ConsumerWidget {
         showNotification: false,
         showSettings: false,
         actions: [
-          IconButton(
-            tooltip: 'More options',
-            icon: const Icon(LucideIcons.ellipsisVertical),
-            onPressed: () =>
-                showMobilePlansPricingMoreOptionsSheet(context, ref),
-          ),
+          if (canCancel)
+            IconButton(
+              tooltip: 'More options',
+              icon: const Icon(LucideIcons.ellipsisVertical),
+              onPressed: () => showMobilePlansPricingMoreOptionsSheet(
+                context,
+                onCancelSubscription: () => _cancelSubscription(context, ref),
+              ),
+            ),
         ],
       ),
       body: viewAsync.when(
@@ -192,6 +246,7 @@ class _PlansPricingBody extends ConsumerWidget {
     if (viewData.isProCatalog) {
       return _ProCatalogPlansPricingBody(
         viewData: viewData,
+        entitlements: ref.watch(accountEntitlementsProvider),
         onSubscribe: (plan) => _openProReviewOrder(context, ref, plan),
       );
     }
@@ -284,10 +339,12 @@ class _PlansPricingBody extends ConsumerWidget {
 class _ProCatalogPlansPricingBody extends StatefulWidget {
   const _ProCatalogPlansPricingBody({
     required this.viewData,
+    required this.entitlements,
     required this.onSubscribe,
   });
 
   final PlansPricingViewData viewData;
+  final AccountEntitlements? entitlements;
   final ValueChanged<SubscriptionPlan> onSubscribe;
 
   @override
@@ -304,10 +361,18 @@ class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody
 
   late SubscriptionPlan _selectedPlan = widget.viewData.catalogPlans.first;
 
+  SubscriptionPlan get _popularPlan {
+    final plans = widget.viewData.catalogPlans;
+    return plans.firstWhere(
+      (plan) => plan.durationDays >= 30 && plan.durationDays < 90,
+      orElse: () => plans.first,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final metadata = metadataFor(SubscriptionPlanType.pro);
     final periodLabel = PlansPricingMapper.billingPeriodLabel(_selectedPlan);
+    final theme = Theme.of(context);
 
     return Column(
       children: [
@@ -317,43 +382,32 @@ class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody
               AppSpacing.lg,
               AppSpacing.md,
               AppSpacing.lg,
-              AppSpacing.lg,
+              AppSpacing.xl,
             ),
             children: [
-              Text(
-                metadata.description,
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
+              const _UpgradeHeader(),
+              if (widget.entitlements != null &&
+                  (widget.entitlements!.licensed ||
+                      widget.entitlements!.expiresAt != null)) ...[
+                const SizedBox(height: AppSpacing.md),
+                _SubscriptionExpiryBanner(
+                  entitlements: widget.entitlements!,
                 ),
-              ),
+              ],
               const SizedBox(height: AppSpacing.lg),
-              for (final plan in widget.viewData.catalogPlans)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppRadius.lgBorder,
-                      side: BorderSide(
-                        color: plan.id == _selectedPlan.id
-                            ? AppColors.primary
-                            : Colors.grey.shade300,
-                      ),
-                    ),
-                    tileColor: AppColors.surface,
-                    leading: Radio<String>(
-                      value: plan.id,
-                      groupValue: _selectedPlan.id,
-                      onChanged: (_) => setState(() => _selectedPlan = plan),
-                    ),
-                    title: Text(
-                      PlansPricingMapper.billingPeriodLabel(plan),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(_priceFormat.format(plan.amount)),
-                    onTap: () => setState(() => _selectedPlan = plan),
-                  ),
+              for (final plan in widget.viewData.catalogPlans) ...[
+                _DurationPlanCard(
+                  title: PlansPricingMapper.billingPeriodLabel(plan),
+                  price: _priceFormat.format(plan.amount),
+                  durationMark: _durationMark(plan),
+                  isSelected: plan.id == _selectedPlan.id,
+                  isPopular: plan.id == _popularPlan.id,
+                  onTap: () => setState(() => _selectedPlan = plan),
                 ),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              const _WhySubscribeCard(),
             ],
           ),
         ),
@@ -362,6 +416,504 @@ class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody
           subtitle:
               '${SubscriptionPlanType.pro.displayName} · $periodLabel · ${_priceFormat.format(_selectedPlan.amount)}',
           onPressed: () => widget.onSubscribe(_selectedPlan),
+          trailingArrow: true,
+          captionStyle: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
+  String _durationMark(SubscriptionPlan plan) {
+    return switch (plan.durationDays) {
+      >= 365 => '1Y',
+      >= 180 => '6',
+      >= 90 => '3',
+      _ => '1',
+    };
+  }
+}
+
+class _SubscriptionExpiryBanner extends StatelessWidget {
+  const _SubscriptionExpiryBanner({required this.entitlements});
+
+  final AccountEntitlements entitlements;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final expiresAt = entitlements.expiresAt;
+    final expiryLabel = expiresAt == null
+        ? null
+        : DateFormat('d MMM yyyy').format(DateTime.parse(expiresAt).toLocal());
+    final remaining = entitlements.remainingDays;
+    final cancelled = entitlements.status == 'cancelled';
+
+    final detail = cancelled
+        ? (expiryLabel == null
+              ? 'This subscription is cancelled.'
+              : 'Cancelled. You can use Billing Baba until $expiryLabel.')
+        : expiryLabel == null
+        ? 'Your subscription is active.'
+        : remaining != null && remaining > 0
+        ? 'Expires on $expiryLabel · $remaining days left'
+        : 'Expires on $expiryLabel';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        borderRadius: AppRadius.mdBorder,
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            cancelled ? 'Subscription cancelled' : 'Subscription active',
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            detail,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UpgradeHeader extends StatelessWidget {
+  const _UpgradeHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Subscribe to use Billing Baba',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'One subscription unlocks the app. Pick 1 month, 3 months, 6 months, or 1 year.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        const _PlanDurationReel(),
+      ],
+    );
+  }
+}
+
+/// Cycles the four billing lengths so the header shows real options
+/// instead of a generic document icon.
+class _PlanDurationReel extends StatefulWidget {
+  const _PlanDurationReel();
+
+  @override
+  State<_PlanDurationReel> createState() => _PlanDurationReelState();
+}
+
+class _PlanDurationReelState extends State<_PlanDurationReel> {
+  static const _options = [
+    (value: '1', unit: 'MO'),
+    (value: '3', unit: 'MO'),
+    (value: '6', unit: 'MO'),
+    (value: '1', unit: 'YR'),
+  ];
+
+  Timer? _timer;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 1600), (_) {
+      if (!mounted) return;
+      setState(() => _index = (_index + 1) % _options.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final option = _options[_index];
+
+    return SizedBox(
+      width: 88,
+      height: 88,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            right: 0,
+            bottom: 4,
+            child: Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppColors.tabActiveTint,
+                borderRadius: BorderRadius.circular(22),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 8,
+            bottom: 12,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 420),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                final slide = Tween<Offset>(
+                  begin: const Offset(0, 0.18),
+                  end: Offset.zero,
+                ).animate(animation);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: Container(
+                key: ValueKey('${option.value}${option.unit}'),
+                width: 56,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.18),
+                  ),
+                  boxShadow: AppShadows.card,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      option.value,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                        height: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      option.unit,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: AppColors.primary.withValues(alpha: 0.7),
+                        height: 1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DurationPlanCard extends StatelessWidget {
+  const _DurationPlanCard({
+    required this.title,
+    required this.price,
+    required this.durationMark,
+    required this.isSelected,
+    required this.isPopular,
+    required this.onTap,
+  });
+
+  final String title;
+  final String price;
+  final String durationMark;
+  final bool isSelected;
+  final bool isPopular;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: isSelected ? AppColors.tabActiveTint : AppColors.surface,
+          borderRadius: AppRadius.lgBorder,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppRadius.lgBorder,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: AppRadius.lgBorder,
+                border: Border.all(
+                  color: isSelected ? AppColors.primary : AppColors.divider,
+                  width: isSelected ? 1.5 : 1,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    _DurationMark(mark: durationMark, isSelected: isSelected),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            price,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _RadioMark(isSelected: isSelected),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (isPopular)
+          Positioned(
+            top: -10,
+            right: AppSpacing.lg,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: 3,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(LucideIcons.star, size: 11, color: Colors.white),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Most Popular',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Length of the plan as a number with a short unit, so the card
+/// does not stack a calendar glyph on top of the same figure.
+class _DurationMark extends StatelessWidget {
+  const _DurationMark({required this.mark, required this.isSelected});
+
+  final String mark;
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isYear = mark == '1Y';
+    final value = isYear ? '1' : mark;
+    final unit = isYear ? 'YR' : 'MO';
+    final foreground = isSelected ? Colors.white : AppColors.primary;
+
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        color: isSelected ? AppColors.primary : AppColors.tabActiveTint,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: foreground,
+              height: 1,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            unit,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: foreground.withValues(alpha: isSelected ? 0.85 : 0.72),
+              height: 1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RadioMark extends StatelessWidget {
+  const _RadioMark({required this.isSelected});
+
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: isSelected ? AppColors.primary : AppColors.chipBorder,
+          width: isSelected ? 6 : 1.5,
+        ),
+        color: AppColors.surface,
+      ),
+    );
+  }
+}
+
+class _WhySubscribeCard extends StatelessWidget {
+  const _WhySubscribeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.tabActiveTint,
+        borderRadius: AppRadius.lgBorder,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Why Subscribe?',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          const Row(
+            children: [
+              Expanded(
+                child: _Benefit(
+                  icon: LucideIcons.keyRound,
+                  label: 'Unlock the software',
+                ),
+              ),
+              Expanded(
+                child: _Benefit(
+                  icon: LucideIcons.receipt,
+                  label: 'Bill, stock & parties',
+                ),
+              ),
+              Expanded(
+                child: _Benefit(
+                  icon: LucideIcons.headset,
+                  label: 'Get help when you need it',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Benefit extends StatelessWidget {
+  const _Benefit({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Icon(icon, color: AppColors.primary, size: 22),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
+          ),
         ),
       ],
     );
@@ -450,11 +1002,15 @@ class _StickyPlanCta extends StatelessWidget {
     required this.label,
     required this.subtitle,
     required this.onPressed,
+    this.trailingArrow = false,
+    this.captionStyle,
   });
 
   final String label;
   final String subtitle;
   final VoidCallback onPressed;
+  final bool trailingArrow;
+  final TextStyle? captionStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -482,34 +1038,44 @@ class _StickyPlanCta extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
                 onPressed: onPressed,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.error,
+                  backgroundColor: trailingArrow
+                      ? AppColors.primary
+                      : AppColors.error,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                   shape: RoundedRectangleBorder(
-                    borderRadius: AppRadius.mdBorder,
+                    borderRadius: BorderRadius.circular(28),
                   ),
                 ),
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (trailingArrow) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      const Icon(LucideIcons.arrowRight, size: 18),
+                    ],
+                  ],
                 ),
               ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: (captionStyle ?? Theme.of(context).textTheme.bodySmall)
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
           ],
         ),
