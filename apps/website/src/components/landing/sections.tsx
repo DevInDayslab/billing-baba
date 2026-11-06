@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowRight,
   Barcode,
@@ -100,23 +101,23 @@ export function Hero() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Button asChild size="xl" className="group">
-                <a href="#download">
+                <Link to="/download">
                   Download the app
                   <ArrowRight
                     aria-hidden="true"
                     className="transition-transform duration-200 group-hover:translate-x-0.5"
                   />
-                </a>
+                </Link>
               </Button>
               <Button asChild size="xl" variant="quiet">
-                <a href="#features">See how it works</a>
+                <Link to="/#features">See how it works</Link>
               </Button>
             </div>
             <p className="mt-5 text-sm text-muted-foreground">
               Setting up several counters?{" "}
-              <a href="#contact" className="font-medium text-primary underline-offset-4 hover:underline">
+              <Link to="/contact" className="font-medium text-primary underline-offset-4 hover:underline">
                 Talk to sales
-              </a>
+              </Link>
             </p>
           </div>
         </div>
@@ -531,16 +532,16 @@ export function ClosingCta() {
           </div>
           <div className="flex flex-col gap-3 lg:col-span-4 lg:col-start-9">
             <Button asChild size="xl" variant="inverse" className="group">
-              <a href="#download">
+              <Link to="/download">
                 Get Billing Baba
                 <ArrowRight
                   aria-hidden="true"
                   className="transition-transform duration-200 group-hover:translate-x-0.5"
                 />
-              </a>
+              </Link>
             </Button>
             <Button asChild size="xl" variant="inverse-outline">
-              <a href={LINKS.salesEmail}>Contact sales</a>
+              <Link to="/contact">Contact sales</Link>
             </Button>
             <p className="mt-1 text-sm text-ink-muted">
               We can help with devices, staff logins and GST setup.
@@ -576,7 +577,9 @@ export function SiteFooter() {
     <footer className="border-t border-ink-border bg-ink text-ink-muted">
       <div className="container-page grid gap-12 py-14 md:grid-cols-12">
         <div className="md:col-span-5">
-          <Logo inverse />
+          <Link to="/" className="inline-block" aria-label="Billing Baba home">
+            <Logo inverse />
+          </Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed">
             Offline-first POS, billing and inventory for retail shops, distributors and service
             businesses in India.
@@ -586,25 +589,25 @@ export function SiteFooter() {
           <div>
             <p className="text-eyebrow">Product</p>
             <ul className="mt-4 space-y-3 text-ink-foreground/85">
-              <li><a className={link} href="#features">Features</a></li>
-              <li><a className={link} href="#sync">Offline & sync</a></li>
-              <li><a className={link} href="#pricing">Pricing</a></li>
-              <li><a className={link} href="#download">Download</a></li>
+              <li><Link className={link} to="/#features">Features</Link></li>
+              <li><Link className={link} to="/#sync">Offline & sync</Link></li>
+              <li><Link className={link} to="/pricing">Pricing</Link></li>
+              <li><Link className={link} to="/download">Download</Link></li>
             </ul>
           </div>
           <div>
             <p className="text-eyebrow">Company</p>
             <ul className="mt-4 space-y-3 text-ink-foreground/85">
-              <li><a className={link} href={LINKS.salesEmail}>Contact</a></li>
-              <li><a className={link} href="#who">Who it’s for</a></li>
-              <li><a className={link} href="#faq">FAQ</a></li>
+              <li><Link className={link} to="/contact">Contact</Link></li>
+              <li><Link className={link} to="/#who">Who it’s for</Link></li>
+              <li><Link className={link} to="/#faq">FAQ</Link></li>
             </ul>
           </div>
           <div>
             <p className="text-eyebrow">Legal</p>
             <ul className="mt-4 space-y-3 text-ink-foreground/85">
-              <li><a className={link} href={LINKS.privacy}>Privacy</a></li>
-              <li><a className={link} href={LINKS.terms}>Terms</a></li>
+              <li><Link className={link} to={LINKS.privacy}>Privacy</Link></li>
+              <li><Link className={link} to={LINKS.terms}>Terms</Link></li>
             </ul>
           </div>
         </nav>

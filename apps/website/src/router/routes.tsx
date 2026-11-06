@@ -16,18 +16,17 @@ import { PricingPage } from '../pages/marketing/PricingPage';
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
-
       <Route element={<MarketingLayout />}>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/pricing" element={<PricingPage />} />
         <Route path="/features" element={<FeaturesPage />} />
         <Route path="/download" element={<DownloadPage />} />
         <Route path="/contact" element={<ContactPage />} />
-        <Route path="/privacy" element={<MarketingComingSoonPage title="Privacy policy coming soon" />} />
-        <Route path="/terms" element={<MarketingComingSoonPage title="Terms of service coming soon" />} />
-        <Route path="/support" element={<MarketingComingSoonPage title="Support center coming soon" />} />
-        <Route path="/reset-password" element={<MarketingComingSoonPage title="Password reset coming soon" />} />
-        <Route path="/verify-email" element={<MarketingComingSoonPage title="Email verification coming soon" />} />
+        <Route path="/privacy" element={<MarketingComingSoonPage kind="privacy" />} />
+        <Route path="/terms" element={<MarketingComingSoonPage kind="terms" />} />
+        <Route path="/support" element={<MarketingComingSoonPage kind="support" />} />
+        <Route path="/reset-password" element={<MarketingComingSoonPage kind="reset-password" />} />
+        <Route path="/verify-email" element={<MarketingComingSoonPage kind="verify-email" />} />
       </Route>
 
       <Route element={<MainLayout subtitle="Team invitation" />}>

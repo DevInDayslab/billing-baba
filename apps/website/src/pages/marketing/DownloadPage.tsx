@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { DownloadButton } from '../../components/marketing/DownloadButton';
+import { MarketingPageShell } from '../../components/marketing/MarketingPageShell';
 
 const PAGE_TITLE = 'Download Billing Baba for Windows';
 const PAGE_DESCRIPTION =
@@ -19,18 +20,20 @@ export function DownloadPage() {
   }, []);
 
   return (
-    <section className="four" style={{ minHeight: '50vh', padding: '4rem 1rem' }}>
-      <h1>
-        Download for <span>Windows</span>
-      </h1>
-      <p style={{ color: 'white', textAlign: 'center', maxWidth: '40rem' }}>
-        Get the latest desktop build. Manage billing, inventory, and GST with an
-        offline-first app built for Indian retail.
-      </p>
-      <DownloadButton />
-      <p style={{ color: 'white', marginTop: '1.5rem' }}>
-        Need help? <Link to="/contact" style={{ color: '#ffe500' }}>Contact us</Link>
-      </p>
-    </section>
+    <MarketingPageShell
+      eyebrow="Download"
+      title="Windows desktop app"
+      lede="Get the latest build. The installer is fetched from your published release manifest at build time and refreshed when you open this page."
+    >
+      <div className="mx-auto max-w-3xl">
+        <DownloadButton />
+        <p className="mt-10 text-center text-sm text-muted-foreground">
+          Need help?{' '}
+          <Link to="/contact" className="font-medium text-primary underline-offset-4 hover:underline">
+            Contact us
+          </Link>
+        </p>
+      </div>
+    </MarketingPageShell>
   );
 }

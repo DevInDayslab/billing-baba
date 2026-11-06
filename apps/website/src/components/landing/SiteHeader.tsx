@@ -1,21 +1,16 @@
 import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MARKETING_MAIN_NAV } from "./marketing-nav";
 import { Logo } from "./Logo";
 
-const NAV = [
-  { href: "#features", label: "Features" },
-  { href: "#sync", label: "Offline & sync" },
-  { href: "#download", label: "Platforms" },
-  { href: "#who", label: "Who it’s for" },
-  { href: "#faq", label: "FAQ" },
-  { href: "#pricing", label: "Pricing" },
-];
+const SECTION_IDS = MARKETING_MAIN_NAV.map((n) => n.homeHash);
 
-/** Highlights the nav item for the section currently in view. */
-function useActiveSection(ids: string[]) {
+/** Highlights the nav item for the section in view on the home page. */
+function useActiveHomeSection(ids: string[]) {
   const [active, setActive] = useState<string | null>(null);
   useEffect(() => {
     const els = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
@@ -32,11 +27,19 @@ function useActiveSection(ids: string[]) {
   return active;
 }
 
-const IDS = NAV.map((n) => n.href.slice(1));
+function navItemActive(pathname: string, homeSection: string | null, homeHash: string) {
+  if (pathname === "/") {
+    return homeSection === homeHash;
+  }
+  if (pathname === "/download" && homeHash === "download") return true;
+  if (pathname === "/pricing" && homeHash === "pricing") return true;
+  return false;
+}
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
-  const active = useActiveSection(IDS);
+  const { pathname } = useLocation();
+  const homeSection = useActiveHomeSection(pathname === "/" ? SECTION_IDS : []);
 
   useEffect(() => {
     if (!open) return;
@@ -48,19 +51,19 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/80 bg-background/92 backdrop-blur-md">
       <div className="container-page flex h-16 items-center justify-between gap-6">
-        <a href="#top" aria-label="Billing Baba home" className="shrink-0">
+        <Link to="/" aria-label="Billing Baba home" className="shrink-0">
           <Logo />
-        </a>
+        </Link>
 
         <nav aria-label="Main" className="hidden lg:block">
           <ul className="flex items-center gap-1 text-sm">
-            {NAV.map((item) => {
-              const isActive = active === item.href.slice(1);
+            {MARKETING_MAIN_NAV.map((item) => {
+              const isActive = navItemActive(pathname, homeSection, item.homeHash);
               return (
-                <li key={item.href}>
-                  <a
-                    href={item.href}
-                    aria-current={isActive ? "true" : undefined}
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    aria-current={isActive ? "page" : undefined}
                     className={cn(
                       "relative rounded-md px-3 py-2 transition-colors duration-200 hover:bg-muted hover:text-foreground",
                       isActive ? "text-foreground" : "text-muted-foreground",
@@ -74,7 +77,7 @@ export function SiteHeader() {
                         isActive ? "scale-x-100" : "scale-x-0",
                       )}
                     />
-                  </a>
+                  </Link>
                 </li>
               );
             })}
@@ -82,17 +85,17 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <a
-            href="#contact"
+          <Link
+            to="/contact"
             className="hidden px-3 text-sm text-muted-foreground transition-colors duration-200 hover:text-foreground xl:inline"
           >
             Contact sales
-          </a>
+          </Link>
           <Button asChild className="hidden sm:inline-flex">
-            <a href="#download">Get Billing Baba</a>
+            <Link to="/download">Get Billing Baba</Link>
           </Button>
           <Button asChild className="h-10 sm:hidden">
-            <a href="#download">Get the app</a>
+            <Link to="/download">Get the app</Link>
           </Button>
           <Button
             variant="ghost"
@@ -111,27 +114,27 @@ export function SiteHeader() {
       {open && (
         <nav id="mobile-nav" aria-label="Mobile" className="border-t border-border bg-background lg:hidden">
           <ul className="container-page flex flex-col py-3">
-            {NAV.map((item) => (
-              <li key={item.href}>
-                <a
-                  href={item.href}
+            {MARKETING_MAIN_NAV.map((item) => (
+              <li key={item.to}>
+                <Link
+                  to={item.to}
                   onClick={() => setOpen(false)}
                   className="flex h-12 items-center border-b border-border/70 text-base text-foreground"
                 >
                   {item.label}
-                </a>
+                </Link>
               </li>
             ))}
             <li className="flex flex-col gap-2 pt-4 pb-2">
               <Button asChild size="xl">
-                <a href="#download" onClick={() => setOpen(false)}>
+                <Link to="/download" onClick={() => setOpen(false)}>
                   Get Billing Baba
-                </a>
+                </Link>
               </Button>
               <Button asChild size="xl" variant="quiet">
-                <a href="#contact" onClick={() => setOpen(false)}>
+                <Link to="/contact" onClick={() => setOpen(false)}>
                   Contact sales
-                </a>
+                </Link>
               </Button>
             </li>
           </ul>

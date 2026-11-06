@@ -9,6 +9,8 @@ import {
   getSnapshotManifestUrl,
   loadWindowsReleaseSnapshot,
 } from '../../lib/windows-release-snapshot';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 type Props = {
   compact?: boolean;
@@ -61,11 +63,18 @@ export function DownloadButton({ compact = false }: Props) {
 
   if (!result.ok) {
     return (
-      <div className="download-panel download-panel--unavailable">
-        <p style={{ color: 'white', textAlign: 'center' }}>
+      <div
+        className={cn(
+          'rounded-xl border border-border bg-card p-6 text-center shadow-soft',
+          compact && 'p-4',
+        )}
+      >
+        <p className="text-sm text-muted-foreground">
           Windows download is coming soon.{' '}
-          <Link to="/contact" style={{ color: '#ffe500' }}>Contact us</Link> for
-          early access.
+          <Link to="/contact" className="font-medium text-primary underline-offset-4 hover:underline">
+            Contact us
+          </Link>{' '}
+          for early access.
         </p>
       </div>
     );
@@ -77,99 +86,57 @@ export function DownloadButton({ compact = false }: Props) {
 
   if (compact) {
     return (
-      <a
-        className="download-cta-compact"
-        href={manifest.installer_url}
-        rel="noopener noreferrer"
-      >
-        <button type="button">
+      <Button asChild size="lg" className="w-full sm:w-auto">
+        <a href={manifest.installer_url} rel="noopener noreferrer">
           Download for Windows v{manifest.latest_version}
-        </button>
-      </a>
+        </a>
+      </Button>
     );
   }
 
   return (
-    <div className="download-panel">
-      <div className="btn" style={{ flexDirection: 'column', gap: '1rem' }}>
-        <a href={manifest.installer_url} rel="noopener noreferrer">
-          <button type="button">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        <Button asChild size="xl" className="w-full sm:w-auto">
+          <a href={manifest.installer_url} rel="noopener noreferrer">
             Download for Windows v{manifest.latest_version}
-          </button>
-        </a>
-        {publishedLabel ? (
-          <p style={{ color: 'white', margin: 0, fontSize: '0.95rem' }}>
-            Released {publishedLabel}
-          </p>
-        ) : null}
-        {!windows ? (
-          <p style={{ color: 'white', margin: 0, fontSize: '0.9rem', opacity: 0.9 }}>
-            macOS and Linux builds are not available yet. This installer is for
-            Windows only.
-          </p>
-        ) : null}
+          </a>
+        </Button>
+        <div className="flex flex-1 flex-col gap-1 text-sm text-muted-foreground">
+          {publishedLabel ? <p className="m-0">Released {publishedLabel}</p> : null}
+          {!windows ? (
+            <p className="m-0">
+              macOS and Linux builds are not available yet. This installer is for Windows only.
+            </p>
+          ) : null}
+        </div>
       </div>
 
-      <div
-        className="download-notes"
-        style={{
-          color: 'white',
-          maxWidth: '40rem',
-          marginTop: '1.5rem',
-          textAlign: 'left',
-        }}
-      >
-        <h2 style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>
-          Release notes
-        </h2>
-        <p style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+      <div className="rounded-xl border border-border bg-card p-5 shadow-soft">
+        <h2 className="text-h3 text-foreground">Release notes</h2>
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
           {manifest.release_notes}
         </p>
       </div>
 
-      <p
-        style={{
-          color: 'rgba(255,255,255,0.85)',
-          fontSize: '0.85rem',
-          maxWidth: '40rem',
-          marginTop: '1rem',
-        }}
-      >
-        {WINDOWS_SMARTSCREEN_NOTICE}
-      </p>
+      <p className="text-xs leading-relaxed text-muted-foreground">{WINDOWS_SMARTSCREEN_NOTICE}</p>
 
-      <div style={{ marginTop: '1rem', maxWidth: '40rem' }}>
-        <button
+      <div className="max-w-2xl">
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
+          className="border-border"
           onClick={() => setVerifyOpen((v) => !v)}
-          style={{
-            background: 'transparent',
-            border: '1px solid rgba(255,255,255,0.35)',
-            color: 'white',
-            padding: '0.4rem 0.75rem',
-            borderRadius: '6px',
-            cursor: 'pointer',
-          }}
         >
           {verifyOpen ? 'Hide' : 'Verify download'} (SHA256)
-        </button>
+        </Button>
         {verifyOpen ? (
-          <div
-            style={{
-              marginTop: '0.75rem',
-              padding: '0.75rem',
-              background: 'rgba(0,0,0,0.25)',
-              borderRadius: '8px',
-              fontFamily: 'monospace',
-              fontSize: '0.8rem',
-              wordBreak: 'break-all',
-              color: '#f5f5f5',
-            }}
-          >
-            <div>{manifest.sha256}</div>
-            <div style={{ marginTop: '0.5rem' }}>
+          <div className="mt-3 rounded-lg border border-border bg-paper-deep p-4 font-mono text-xs text-foreground">
+            <div className="break-all">{manifest.sha256}</div>
+            <div className="mt-3 text-muted-foreground">
               PowerShell:{' '}
-              <code>
+              <code className="rounded bg-muted px-1.5 py-0.5 text-[0.8rem] text-foreground">
                 Get-FileHash {fileName} -Algorithm SHA256
               </code>
             </div>
