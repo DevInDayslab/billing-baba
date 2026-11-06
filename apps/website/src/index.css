@@ -1,20 +1,17 @@
 @import 'tailwindcss';
+@source '../src';
 
+@import './styles/lovable-landing.css';
+
+/* Invite / invoice & legacy pages: keep rupee-friendly stack */
 :root {
-  /* Noto Sans supplies ₹ (U+20B9); Inter does not include the rupee glyph. */
   font-family:
-    Inter,
+    'Geist',
     'Noto Sans',
+    Inter,
     system-ui,
     -apple-system,
     sans-serif;
-  color: #0f172a;
-  background: #f8fafc;
-}
-
-body {
-  margin: 0;
-  min-height: 100vh;
 }
 
 /* Shown only when printing or exporting the invoice to PDF */
@@ -67,7 +64,6 @@ body {
     border-color: #e2e8f0 !important;
   }
 
-  /* Prefer keeping blocks together; long tables may still span pages */
   .invoice-sheet header,
   .invoice-sheet section,
   .invoice-sheet tr {
