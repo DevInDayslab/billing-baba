@@ -19,6 +19,7 @@
     "test": "bun test tests",
     "test:unit": "bun test tests/unit",
     "test:integration": "bun test tests/integration",
+    "test:integration-acceptance": "REQUIRE_INTEGRATION_ACCEPTANCE=1 bun test tests/integration/nazdikwala-bilateral.acceptance.test.ts",
     "test:smoke": "bun test tests/smoke"
   },
   "keywords": [],

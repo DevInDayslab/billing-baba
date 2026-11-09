@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { loadIntegrationConfig, type IntegrationConfig } from './integration.config';
 
 const emptyToUndefined = (value: unknown) =>
   value === '' || value === undefined ? undefined : value;
@@ -190,6 +191,7 @@ export type AppConfig = {
   storageUploadUrlTtlSeconds: number;
   storageDownloadUrlTtlSeconds: number;
   enforceAccountLicense: boolean;
+  integration: IntegrationConfig | null;
 };
 
 function assertTwilioConfig(env: z.infer<typeof envSchema>): void {
@@ -304,5 +306,6 @@ export function loadAppConfig(): AppConfig {
     storageUploadUrlTtlSeconds: env.STORAGE_UPLOAD_URL_TTL_SECONDS,
     storageDownloadUrlTtlSeconds: env.STORAGE_DOWNLOAD_URL_TTL_SECONDS,
     enforceAccountLicense: env.ENFORCE_ACCOUNT_LICENSE ?? true,
+    integration: loadIntegrationConfig(process.env),
   };
 }

@@ -7,12 +7,14 @@ function buildErrorResponse(
   code: string,
   message: string,
   details: Record<string, string[]> | null = null,
+  retryable?: boolean,
 ): ApiErrorResponse {
   return {
     error: {
       code,
       message,
       ...(details ? { details } : {}),
+      ...(retryable !== undefined ? { retryable } : {}),
     },
     requestId,
   };
@@ -39,6 +41,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
             error.code,
             error.message,
             error.errors,
+            error.retryable,
           ),
         );
     }

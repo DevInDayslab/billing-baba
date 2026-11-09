@@ -14,6 +14,7 @@ import {
 } from './generated-documents';
 import { gstinModule } from './gstin';
 import { createHealthModule } from './health';
+import { createIntegrationsModule } from './integrations';
 import { hiddenLedgerModule } from './hidden-ledger';
 import { inventoryModule } from './inventory';
 import {
@@ -100,6 +101,9 @@ export async function registerModules(
       });
       await api.register(gstinModule(config), { prefix: '/gstin' });
       await api.register(recycleBinModule, { prefix: '/recycle-bin' });
+      await api.register(createIntegrationsModule(config), {
+        prefix: '/integrations',
+      });
     },
     { prefix: config.apiPrefix },
   );

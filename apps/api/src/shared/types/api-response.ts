@@ -13,6 +13,7 @@ export type ApiErrorBody = {
   code: string;
   message: string;
   details?: Record<string, string[]> | null;
+  retryable?: boolean;
 };
 
 export type ApiErrorResponse = {

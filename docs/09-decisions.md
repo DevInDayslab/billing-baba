@@ -1683,6 +1683,33 @@ Sale invoices showed an out-of-stock warning for zero-stock items, but clicking 
 
 ---
 
+## ADR-043: Nazdikwala integration authentication (BB API)
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-11-09 |
+| **Status** | Accepted |
+| **Author** | Billing Baba team |
+
+### Context
+
+Nazdikwala linking requires server-to-server verification before per-integration `partner_secret` credentials exist. Contract `2026-11-09.5.2` adds Platform-HMAC bootstrap and authorization-code exchange (env naming amendment: per-app counterpart secrets).
+
+### Decision
+
+1. **Platform-HMAC** with counterpart env (`NAZDIKWALA_INTEGRATION_PLATFORM_SECRET` on BB, `BILLING_BABA_INTEGRATION_PLATFORM_SECRET` on NW), plus DB-encrypted rotation for overlap (no `*_PREVIOUS` env vars) secures `link/authorize` and `link/complete`. Nazdikwala → Billing Baba signing uses NW outbound DB secrets only.
+2. **Partner-HMAC** uses encrypted-at-rest `partner_secret` (AES-256-GCM with `INTEGRATION_SECRET_ENCRYPTION_KEY`).
+3. **Challenges** are six-digit, hashed, attempt-limited; **authorization codes** are bound to business, integration, vendor, and challenge; single-use only.
+4. **`partner_secret` is shown once**; idempotent complete does not re-emit; rotation/reconnect reissuance only.
+5. **Disconnect** immediately revokes credentials and invalidates pending authorization codes.
+
+### Consequences
+
+- BB can implement auth independently; end-to-end link requires NW Platform-HMAC client and shared secret provisioning.
+- See [integrations/BB_AUTH_IMPLEMENTATION.md](integrations/BB_AUTH_IMPLEMENTATION.md).
+
+---
+
 ## ADR-042: Item Suppliers Junction Table
 
 | Field | Value |

@@ -18,7 +18,7 @@ pricing_policy_status: DOCUMENTED
 | [API_CONTRACTS.md](./API_CONTRACTS.md) | IDs, paths, payloads |
 | README | SoT, decisions, acceptance criteria |
 
-**Implemented today:** BB `online_orders`, `items`/`item_units`/inventory ledger, client sync + mutation acks; Nazdikwala integration HTTP **PROPOSED**. NW connect stub only.
+**Implemented today:** BB `online_orders`, items/inventory ledger, client sync; **BB Nazdikwala auth** (`BB-INT-001`–`003`, `011`–`012`, `SYNC-070`, `BB-INT-001b`) — see [BB_AUTH_IMPLEMENTATION.md](./BB_AUTH_IMPLEMENTATION.md). Catalog/sync/events **PROPOSED**. NW connect stub only.
 
 ---
 

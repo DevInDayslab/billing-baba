@@ -1,8 +1,9 @@
 # Billing Baba × NazdikWala — API Contracts
 
 ```yaml
-integration_contract_version: "2026-11-09.5"
+integration_contract_version: "2026-11-09.5.2"
 contract_freeze_status: FROZEN
+auth_amendment: "5.2 per-app counterpart secrets (NAZDIKWALA_INTEGRATION_PLATFORM_SECRET / BILLING_BABA_INTEGRATION_PLATFORM_SECRET); NW outbound signing DB-only"
 schema_versions:
   envelope: 1
   order_payload: 1
@@ -133,6 +134,7 @@ signature = hex(HMAC_SHA256(partner_secret, signed_payload))
 | `X-Integration-Timestamp` | `timestamp` |
 | `X-Integration-Signature` | `signature` |
 | `X-Integration-Integration-Id` | UUID |
+| `X-Integration-Nonce` | UUID (required for Partner-HMAC) |
 
 **NW → BB alias (deprecated name, same algorithm):** `X-Nazdikwala-Signature` = `X-Integration-Signature`.
 
@@ -437,7 +439,7 @@ Vendor owner submits BB-issued challenge.
 
 ---
 
-#### BB-INT-001 · `POST /api/v1/integrations/nazdikwala/link/initiate` — **PROPOSED**
+#### BB-INT-001 · `POST /api/v1/integrations/nazdikwala/link/initiate` — **IMPLEMENTED**
 
 **Auth:** Bearer BB user JWT; role `owner` or `manager`
 
@@ -463,13 +465,13 @@ Vendor owner submits BB-issued challenge.
 }
 ```
 
-Challenge single-use; code stored hashed server-side.
+Challenge single-use; code stored hashed server-side; max verification attempts and rate limits per [BB_AUTH_IMPLEMENTATION.md](./BB_AUTH_IMPLEMENTATION.md).
 
 ---
 
-#### BB-INT-002 · `POST /api/v1/integrations/nazdikwala/link/complete` — **PROPOSED**
+#### BB-INT-001b · `POST /api/v1/integrations/nazdikwala/link/authorize` — **IMPLEMENTED** (v5.1)
 
-**Auth:** Bearer BB owner/manager **or** Partner-HMAC from NW (mutual complete)
+**Auth:** Platform-HMAC (Billing Baba `NAZDIKWALA_INTEGRATION_PLATFORM_SECRET` verifies Nazdikwala → Billing Baba; Nazdikwala outbound signing secret is DB-provisioned and must match)
 
 **Request:**
 
@@ -477,17 +479,62 @@ Challenge single-use; code stored hashed server-side.
 {
   "schema_version": 1,
   "link_challenge_id": "uuid",
+  "challenge_code": "123456",
+  "nazdikwala_vendor_id": "uuid",
+  "idempotency_key": "uuid"
+}
+```
+
+**Response:**
+
+```json
+{
+  "schema_version": 1,
+  "authorization_code": "opaque-token",
+  "integration_id": "uuid",
+  "billing_baba_business_id": "uuid",
+  "expires_at": "ISO-8601"
+}
+```
+
+Authorization code is single-use, bound to `business_id`, `integration_id`, `nazdikwala_vendor_id`, and `link_challenge_id`.
+
+---
+
+#### BB-INT-002 · `POST /api/v1/integrations/nazdikwala/link/complete` — **IMPLEMENTED**
+
+**Auth:** Platform-HMAC
+
+**Request:**
+
+```json
+{
+  "schema_version": 1,
+  "authorization_code": "opaque-token",
   "nazdikwala_vendor_id": "uuid",
   "integration_id": "uuid",
   "idempotency_key": "uuid"
 }
 ```
 
-**Response:** `{ "data": { "status": "CONNECTED", "integration_id": "uuid" } }`
+**Response (first success only includes `partner_secret`):**
+
+```json
+{
+  "schema_version": 1,
+  "integration_id": "uuid",
+  "status": "CONNECTED",
+  "billing_baba_business_id": "uuid",
+  "partner_credentials_issued": true,
+  "partner_secret": "base64url"
+}
+```
+
+Idempotent replay: same summary **without** `partner_secret` (not recoverable).
 
 ---
 
-#### BB-INT-003 · `GET /api/v1/integrations/nazdikwala/status` — **PROPOSED**
+#### BB-INT-003 · `GET /api/v1/integrations/nazdikwala/status` — **IMPLEMENTED**
 
 **Auth:** Bearer BB JWT scoped to business
 
@@ -509,7 +556,7 @@ Challenge single-use; code stored hashed server-side.
 
 ---
 
-#### NW-INT-011 · `POST .../disconnect` · BB-INT-011 · `POST .../disconnect` — **PROPOSED**
+#### NW-INT-011 · `POST .../disconnect` · BB-INT-011 · `POST /api/v1/integrations/nazdikwala/disconnect` — **IMPLEMENTED** (BB)
 
 Revokes partner credentials; sets status `DISCONNECTED`; retains `integration_id` for audit.
 
