@@ -13,7 +13,7 @@ class PrintSettingsScreen extends StatelessWidget {
     return const AdaptivePage(
       // Same body as the legacy Settings → Print tab (inside desktop shell).
       desktop: DesktopPrintSettingsScreen(embedded: true),
-      mobile: MobilePrintSettingsScreen(),
+      mobile: const MobilePrintSettingsScreen(embedded: true),
     );
   }
 }

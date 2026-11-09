@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/settings/application/mobile_menu_expansion_provider.dart';
 import 'package:billing_baba/features/settings/models/settings_tab.dart';
@@ -82,6 +83,7 @@ class _MobileSettingsScreenState extends ConsumerState<MobileSettingsScreen> {
         backgroundColor: AppColors.background,
         appBar: MobileAppBar(
           title: 'About',
+          showBackButton: true,
           showBusinessHeader: false,
           showNotification: false,
           showSettings: false,
@@ -97,7 +99,8 @@ class _MobileSettingsScreenState extends ConsumerState<MobileSettingsScreen> {
       backgroundColor: AppColors.background,
       appBar: MobileAppBar(
         title: 'Settings',
-        showBackButton: Navigator.canPop(context),
+        showBackButton: true,
+        onBack: () => unawaited(navigateBackFromMobileSettingsHub(context)),
         showBusinessHeader: false,
         showNotification: false,
         showSettings: false,

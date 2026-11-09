@@ -24,6 +24,7 @@ class MobileSettingsDetailPage extends StatelessWidget {
     this.saveEnabled = true,
     this.actions,
     this.padding,
+    this.embedded = false,
   });
 
   final String title;
@@ -39,9 +40,56 @@ class MobileSettingsDetailPage extends StatelessWidget {
   final List<Widget>? actions;
   final EdgeInsetsGeometry? padding;
 
+  /// When true, omits [Scaffold]/app bar — parent shell supplies chrome.
+  final bool embedded;
+
   @override
   Widget build(BuildContext context) {
     final showSaveBar = saveLabel != null && onSave != null;
+
+    if (embedded) {
+      return ColoredBox(
+        color: AppColors.background,
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                      AppSpacing.lg,
+                      0,
+                    ),
+                    child: Text(
+                      subtitle!,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                Expanded(child: _buildBody(context)),
+                if (showSaveBar)
+                  _SaveBar(
+                    label: saveLabel!,
+                    onPressed: saveEnabled && !isSaving ? onSave : null,
+                    isSaving: isSaving,
+                  ),
+              ],
+            ),
+            if (isLoading)
+              const Positioned.fill(
+                child: ColoredBox(
+                  color: Color(0x66FFFFFF),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,

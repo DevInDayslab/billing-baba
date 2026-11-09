@@ -31,6 +31,7 @@ class SettingsSectionHost extends StatefulWidget {
 
 class _SettingsSectionHostState extends State<SettingsSectionHost> {
   static const _sections = <Widget>[
+    SizedBox.shrink(),
     GeneralSettingsScreen(),
     TransactionSettingsScreen(),
     PrintSettingsScreen(),
@@ -46,6 +47,7 @@ class _SettingsSectionHostState extends State<SettingsSectionHost> {
   ];
 
   static const _paths = <String>[
+    AppRoutes.settingsMenu,
     AppRoutes.settingsGeneral,
     AppRoutes.settingsTransaction,
     AppRoutes.settingsPrint,

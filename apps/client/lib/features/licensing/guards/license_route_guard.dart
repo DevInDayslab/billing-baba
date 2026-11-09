@@ -65,6 +65,7 @@ abstract final class LicenseRouteGuard {
     AppRoutes.otherProducts,
     AppRoutes.otherProductsAccounts,
     AppRoutes.settings,
+    AppRoutes.settingsMenu,
     AppRoutes.settingsGeneral,
     AppRoutes.settingsTransaction,
     AppRoutes.settingsTaxes,

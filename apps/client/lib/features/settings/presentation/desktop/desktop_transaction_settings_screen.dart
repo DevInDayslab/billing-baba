@@ -30,7 +30,13 @@ enum _TransactionSettingsTab {
 
 /// Settings → Transaction (tabbed, same pattern as item settings).
 class DesktopTransactionSettingsScreen extends ConsumerStatefulWidget {
-  const DesktopTransactionSettingsScreen({super.key});
+  const DesktopTransactionSettingsScreen({
+    this.stackSections = false,
+    super.key,
+  });
+
+  /// Mobile: single scroll column with all tab bodies (no inner tab bar).
+  final bool stackSections;
 
   static String firmName(
     List<BusinessModel> businesses,
@@ -84,20 +90,22 @@ class DesktopTransactionSettingsScreen extends ConsumerStatefulWidget {
 class _DesktopTransactionSettingsScreenState
     extends ConsumerState<DesktopTransactionSettingsScreen>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+  TabController? _tabController;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(
-      length: _TransactionSettingsTab.values.length,
-      vsync: this,
-    );
+    if (!widget.stackSections) {
+      _tabController = TabController(
+        length: _TransactionSettingsTab.values.length,
+        vsync: this,
+      );
+    }
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController?.dispose();
     super.dispose();
   }
 
@@ -596,6 +604,34 @@ class _DesktopTransactionSettingsScreenState
           ],
         );
 
+        if (widget.stackSections) {
+          return ColoredBox(
+            color: AppColors.background,
+            child: SingleChildScrollView(
+              primary: true,
+              padding: SettingsScrollInsets.scrollPadding(
+                context,
+                const EdgeInsets.all(AppSpacing.lg),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  documentTab,
+                  const SizedBox(height: AppSpacing.lg),
+                  itemsTab,
+                  const SizedBox(height: AppSpacing.lg),
+                  taxTotalsTab,
+                  const SizedBox(height: AppSpacing.lg),
+                  billingTab,
+                  const SizedBox(height: AppSpacing.lg),
+                  moreTab,
+                ],
+              ),
+            ),
+          );
+        }
+
+        final tabController = _tabController!;
         return ColoredBox(
           color: AppColors.background,
           child: Column(
@@ -604,7 +640,7 @@ class _DesktopTransactionSettingsScreenState
               Material(
                 color: AppColors.surface,
                 child: TabBar(
-                  controller: _tabController,
+                  controller: tabController,
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
                   labelColor: AppColors.primary,
@@ -628,7 +664,7 @@ class _DesktopTransactionSettingsScreenState
               ),
               Expanded(
                 child: TabBarView(
-                  controller: _tabController,
+                  controller: tabController,
                   children: [
                     _TransactionSettingsTabPane(
                       scrollable: true,

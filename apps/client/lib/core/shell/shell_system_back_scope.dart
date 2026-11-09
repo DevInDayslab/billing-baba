@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/routing/app_routes.dart';
+import 'package:billing_baba/features/settings/models/settings_sub_route.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
@@ -69,6 +70,7 @@ class _ShellSystemBackScopeState extends State<ShellSystemBackScope> {
 
   Future<bool> _handleBackOnce(BuildContext context) async {
     final router = GoRouter.of(context);
+    final path = router.state.uri.path;
 
     // A dialog or sheet above the shell should close before tab navigation.
     final route = ModalRoute.of(context);
@@ -80,9 +82,14 @@ class _ShellSystemBackScopeState extends State<ShellSystemBackScope> {
       }
     }
 
+    if (path.startsWith('${AppRoutes.settings}/') || path == AppRoutes.settings) {
+      await navigateBackFromMobileSettingsRoute(context);
+      return true;
+    }
+
     if (await _maybePopShell(router)) return true;
 
-    if (_isHome(router.state.uri.path)) return false;
+    if (_isHome(path)) return false;
 
     widget.onBeforeHome?.call();
     router.go(AppRoutes.home);
@@ -92,27 +99,22 @@ class _ShellSystemBackScopeState extends State<ShellSystemBackScope> {
   /// Pops a page pushed inside the shell. [GoRouter.pop] is not used here:
   /// with a single shell match it pops the shell itself and leaves the app.
   Future<bool> _maybePopShell(GoRouter router) async {
-    final matches = router.routerDelegate.currentConfiguration.matches;
-    if (matches.isEmpty) return false;
-
-    final shells = <ShellRouteMatch>[];
-    var walker = matches.last;
-    while (walker is ShellRouteMatch) {
-      shells.add(walker);
-      if (walker.matches.isEmpty) break;
-      walker = walker.matches.last;
-    }
-
-    for (final shell in shells.reversed) {
-      final navigator = shell.navigatorKey.currentState;
-      if (navigator == null || !navigator.canPop()) continue;
-      final handled = await navigator.maybePop();
-      if (handled) return true;
-    }
-    return false;
+    return popInnerShellNavigators(router);
   }
 
   bool _shellNavigatorCanPop(GoRouter router) {
+    return innerShellNavigatorCanPop(router);
+  }
+}
+
+/// Pops the innermost route GoRouter can pop (nested shell stacks, pushed pages).
+Future<bool> popInnerShellNavigators(GoRouter router) async {
+  if (!router.canPop()) return false;
+  router.pop();
+  return true;
+}
+
+bool innerShellNavigatorCanPop(GoRouter router) {
     final matches = router.routerDelegate.currentConfiguration.matches;
     if (matches.isEmpty) return false;
 
@@ -123,5 +125,54 @@ class _ShellSystemBackScopeState extends State<ShellSystemBackScope> {
       walker = walker.matches.last;
     }
     return false;
+}
+
+/// Mobile settings hub back — pops inner shell stacks when possible, else Home.
+///
+/// Avoids [GoRouter.pop] at the root match (can eject the signed-in shell).
+Future<void> navigateBackFromMobileSettingsHub(BuildContext context) async {
+  final router = GoRouter.of(context);
+  if (router.canPop()) {
+    router.pop();
+    return;
   }
+  if (!context.mounted) return;
+  router.go(AppRoutes.home);
+}
+
+/// Mobile settings section back — returns to the section menu list.
+///
+/// Settings sections are selected with `go` (URL-driven shell). Prefer `go`
+/// over `pop` so [SettingsShellScope] and layout chrome always match the location.
+Future<void> navigateBackFromMobileSettingsSection(BuildContext context) async {
+  if (!context.mounted) return;
+  context.go(AppRoutes.settingsMenu);
+}
+
+/// Settings app-bar back: hub vs section vs other pushed settings pages.
+Future<void> navigateBackFromMobileSettingsRoute(BuildContext context) async {
+  final router = GoRouter.of(context);
+  final path = router.state.uri.path;
+
+  if (path == AppRoutes.settingsMenu || path == AppRoutes.settingsPreferences) {
+    await navigateBackFromMobileSettingsHub(context);
+    return;
+  }
+
+  if (SettingsSubRoutes.isConfigSectionPath(path)) {
+    await navigateBackFromMobileSettingsSection(context);
+    return;
+  }
+
+  if (path.startsWith('${AppRoutes.settings}/')) {
+    if (router.canPop()) {
+      router.pop();
+      return;
+    }
+    if (!context.mounted) return;
+    router.go(AppRoutes.settingsPreferences);
+    return;
+  }
+
+  await navigateBackFromMobileSettingsHub(context);
 }
