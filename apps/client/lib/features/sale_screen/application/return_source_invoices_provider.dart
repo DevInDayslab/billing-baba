@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/sale_screen/application/return_source_invoice_search.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_return_party_resolver.dart';
 import 'package:billing_baba/features/sale_screen/models/return_source_invoice.dart';
 import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/requests/sales_requests.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_model.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -35,6 +39,12 @@ Future<List<ReturnSourceInvoice>> returnSourceInvoices(
 
   final inventory = ref.watch(inventoryItemListProvider);
   final itemNamesById = {for (final item in inventory) item.id: item.name};
+  final itemBarcodesById = {
+    for (final item in inventory)
+      item.id: item.barcode?.trim().isNotEmpty == true
+          ? item.barcode!.trim()
+          : item.id,
+  };
 
   final local = SalesLocalDataSource(ref.watch(appDatabaseProvider));
   final localDocs = await local.listReturnSourceInvoices(
@@ -49,32 +59,119 @@ Future<List<ReturnSourceInvoice>> returnSourceInvoices(
     for (final doc in localDocs) doc.id: doc,
   };
 
-  try {
-    final service = await ref.watch(salesServiceProvider.future);
-    final trimmedSearch = invoiceSearch.trim();
-    final from = browseDate == null
-        ? null
-        : DateTimeUtils.toApiIso(
-            DateTime(browseDate.year, browseDate.month, browseDate.day),
-          );
-    final to = browseDate == null
-        ? null
-        : DateTimeUtils.toApiIso(
-            DateTime(
-              browseDate.year,
-              browseDate.month,
-              browseDate.day,
-              23,
-              59,
-              59,
-            ),
-          );
+  final localList = _toReturnSourceInvoices(
+    mergedById.values.toList(),
+    itemNamesById: itemNamesById,
+    itemBarcodesById: itemBarcodesById,
+    browseDate: browseDate,
+    invoiceSearch: invoiceSearch,
+  );
 
-    for (final documentType in SalesLocalDataSource.returnSourceDocumentTypes) {
-      for (final queryPartyId in partyIds) {
-        final page = await service.fetchInvoicesPage(
+  if (localList.isNotEmpty) {
+    unawaited(
+      _refreshReturnSourceInvoicesFromRemote(
+        ref,
+        businessId: businessId,
+        partyIds: partyIds,
+        browseDate: browseDate,
+        invoiceSearch: invoiceSearch,
+        knownIds: mergedById.keys.toSet(),
+      ),
+    );
+    return localList;
+  }
+
+  try {
+    final added = await _mergeRemoteReturnSourceInvoices(
+      ref,
+      businessId: businessId,
+      local: local,
+      mergedById: mergedById,
+      partyIds: partyIds,
+      browseDate: browseDate,
+      invoiceSearch: invoiceSearch,
+    );
+    mergedById.addAll(added);
+  } on Object {
+    // Offline: empty local list.
+  }
+
+  return _toReturnSourceInvoices(
+    mergedById.values.toList(),
+    itemNamesById: itemNamesById,
+    itemBarcodesById: itemBarcodesById,
+    browseDate: browseDate,
+    invoiceSearch: invoiceSearch,
+  );
+}
+
+Future<void> _refreshReturnSourceInvoicesFromRemote(
+  Ref ref, {
+  required String businessId,
+  required List<String> partyIds,
+  required DateTime? browseDate,
+  required String invoiceSearch,
+  required Set<String> knownIds,
+}) async {
+  try {
+    final local = SalesLocalDataSource(ref.read(appDatabaseProvider));
+    final mergedById = <String, SalesDocumentDto>{};
+    final added = await _mergeRemoteReturnSourceInvoices(
+      ref,
+      businessId: businessId,
+      local: local,
+      mergedById: mergedById,
+      partyIds: partyIds,
+      browseDate: browseDate,
+      invoiceSearch: invoiceSearch,
+    );
+    if (!ref.mounted) return;
+    final newIds = added.keys.where((id) => !knownIds.contains(id)).toList();
+    if (newIds.isNotEmpty) {
+      ref.invalidateSelf();
+    }
+  } on Object {
+    // Keep showing local list.
+  }
+}
+
+Future<Map<String, SalesDocumentDto>> _mergeRemoteReturnSourceInvoices(
+  Ref ref, {
+  required String businessId,
+  required SalesLocalDataSource local,
+  required Map<String, SalesDocumentDto> mergedById,
+  required List<String> partyIds,
+  required DateTime? browseDate,
+  required String invoiceSearch,
+}) async {
+  final service = await ref.read(salesServiceProvider.future);
+  if (!ref.mounted) return const {};
+
+  final trimmedSearch = invoiceSearch.trim();
+  final from = browseDate == null
+      ? null
+      : DateTimeUtils.toApiIso(
+          DateTime(browseDate.year, browseDate.month, browseDate.day),
+        );
+  final to = browseDate == null
+      ? null
+      : DateTimeUtils.toApiIso(
+          DateTime(
+            browseDate.year,
+            browseDate.month,
+            browseDate.day,
+            23,
+            59,
+            59,
+          ),
+        );
+
+  final pageFutures = <Future<PaginatedSaleInvoices>>[];
+  for (final documentType in SalesLocalDataSource.returnSourceDocumentTypes) {
+    for (final queryPartyId in partyIds) {
+      pageFutures.add(
+        service.fetchInvoicesPage(
           SalesDocumentListQuery(
-            page: 1,
             limit: trimmedSearch.isNotEmpty ? 20 : 5,
             documentType: documentType,
             status: 'finalized',
@@ -84,22 +181,50 @@ Future<List<ReturnSourceInvoice>> returnSourceInvoices(
             q: trimmedSearch.isEmpty ? null : trimmedSearch,
           ),
           remoteOnly: true,
-        );
-        for (final invoice in page.items) {
-          if (mergedById.containsKey(invoice.id)) continue;
-          try {
-            mergedById[invoice.id] = await service.fetchDocument(invoice.id);
-          } on Object {
-            continue;
-          }
-        }
-      }
+        ),
+      );
     }
-  } on Object {
-    // Offline: local list only.
   }
 
-  final sorted = mergedById.values.toList()
+  final pages = await Future.wait(pageFutures);
+  final remoteIds = <String>{};
+  for (final page in pages) {
+    for (final invoice in page.items) {
+      if (mergedById.containsKey(invoice.id) || !remoteIds.add(invoice.id)) {
+        continue;
+      }
+    }
+  }
+
+  if (remoteIds.isEmpty) return const {};
+
+  final resolved = await Future.wait(
+    remoteIds.map((id) async {
+      try {
+        return await service.fetchDocument(id);
+      } on Object {
+        return null;
+      }
+    }),
+  );
+
+  final added = <String, SalesDocumentDto>{};
+  for (final doc in resolved.whereType<SalesDocumentDto>()) {
+    if (doc.lines.isEmpty) continue;
+    await local.cacheFinalizedSalesDocument(businessId: businessId, dto: doc);
+    added[doc.id] = doc;
+  }
+  return added;
+}
+
+List<ReturnSourceInvoice> _toReturnSourceInvoices(
+  List<SalesDocumentDto> docs, {
+  required Map<String, String> itemNamesById,
+  required Map<String, String> itemBarcodesById,
+  required DateTime? browseDate,
+  required String invoiceSearch,
+}) {
+  final sorted = docs.toList()
     ..sort((a, b) {
       final aDate = DateTimeUtils.parseApiDateTime(a.documentDate);
       final bDate = DateTimeUtils.parseApiDateTime(b.documentDate);
@@ -116,9 +241,13 @@ Future<List<ReturnSourceInvoice>> returnSourceInvoices(
   }
 
   if (invoiceSearch.trim().isNotEmpty) {
-    final q = invoiceSearch.trim().toLowerCase();
     sorted.retainWhere(
-      (doc) => (doc.documentNumber ?? '').toLowerCase().contains(q),
+      (doc) => returnSourceInvoiceMatchesSearch(
+        doc,
+        query: invoiceSearch,
+        itemNamesById: itemNamesById,
+        itemBarcodesById: itemBarcodesById,
+      ),
     );
   }
 
@@ -131,8 +260,15 @@ Future<List<ReturnSourceInvoice>> returnSourceInvoices(
         (dto) => ReturnSourceInvoice.fromDto(
           dto,
           itemNamesById: itemNamesById,
+          linesForDisplay: returnSourceInvoiceLinesForDisplay(
+            dto,
+            query: invoiceSearch,
+            itemNamesById: itemNamesById,
+            itemBarcodesById: itemBarcodesById,
+          ),
         ),
       )
+      .where((invoice) => invoice.lines.isNotEmpty)
       .toList();
 }
 
@@ -164,7 +300,17 @@ Future<SalesDocumentDto?> returnSourceDocument(
 
   try {
     final service = await ref.watch(salesServiceProvider.future);
-    return await service.fetchDocument(documentId);
+    final remote = await service.fetchDocument(documentId);
+    final businessId = ref.read(currentBusinessProvider)?.id;
+    if (businessId != null &&
+        businessId.isNotEmpty &&
+        remote.lines.isNotEmpty) {
+      await local.cacheFinalizedSalesDocument(
+        businessId: businessId,
+        dto: remote,
+      );
+    }
+    return remote;
   } on Object {
     return null;
   }

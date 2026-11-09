@@ -33,8 +33,10 @@ class ReturnSourceInvoice {
   factory ReturnSourceInvoice.fromDto(
     SalesDocumentDto dto, {
     required Map<String, String> itemNamesById,
+    List<SalesDocumentLineDto>? linesForDisplay,
   }) {
-    final lines = dto.lines
+    final sourceLines = linesForDisplay ?? dto.lines;
+    final lines = sourceLines
         .map(
           (line) => ReturnSourceInvoiceLinePreview(
             sourceLineId: line.id,
@@ -55,7 +57,7 @@ class ReturnSourceInvoice {
       documentType: dto.documentType,
       typeLabel: _typeLabel(dto.documentType),
       lines: lines,
-      totalLineCount: dto.lines.length,
+      totalLineCount: lines.length,
     );
   }
 

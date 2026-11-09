@@ -233,42 +233,49 @@ class DashboardTodoStatusChips extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: 'Status — filter tasks by completion or due state',
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _StatusChip(
+      child: Row(
+        children: [
+          Expanded(
+            child: _StatusChip(
               label: 'All',
               isSelected: selected == DashboardTodoStatusChip.all,
               onTap: () => onChanged(DashboardTodoStatusChip.all),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            _StatusChip(
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _StatusChip(
               label: 'Today',
               isSelected: selected == DashboardTodoStatusChip.today,
               onTap: () => onChanged(DashboardTodoStatusChip.today),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            _StatusChip(
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _StatusChip(
               label: 'Overdue',
               isSelected: selected == DashboardTodoStatusChip.overdue,
               badgeCount: overdueCount > 0 ? overdueCount : null,
               onTap: () => onChanged(DashboardTodoStatusChip.overdue),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            _StatusChip(
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _StatusChip(
               label: 'Pending',
               isSelected: selected == DashboardTodoStatusChip.pending,
               onTap: () => onChanged(DashboardTodoStatusChip.pending),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            _StatusChip(
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: _StatusChip(
               label: 'Completed',
               isSelected: selected == DashboardTodoStatusChip.completed,
               onTap: () => onChanged(DashboardTodoStatusChip.completed),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -297,20 +304,25 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm + 2,
+            horizontal: AppSpacing.xs,
             vertical: AppSpacing.xs + 2,
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: isSelected
-                      ? AppColors.primary
-                      : AppColors.textSecondary,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
+                  ),
                 ),
               ),
               if (badgeCount != null) ...[

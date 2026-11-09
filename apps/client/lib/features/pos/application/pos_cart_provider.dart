@@ -474,6 +474,7 @@ class PosCart extends _$PosCart {
         billDiscountFixedAmount: 0,
         clearReturnSourceDocumentId: true,
         clearReturnQtyBySourceLineId: true,
+        clearReturnSourceDocumentsById: true,
         clearEditingDocumentId: true,
       ),
     );
@@ -490,14 +491,13 @@ class PosCart extends _$PosCart {
   }
 
   void selectReturnSourceDocument(SalesDocumentDto document) {
+    final updatedDocs = Map<String, SalesDocumentDto>.from(
+      state.returnSourceDocumentsById,
+    )..[document.id] = document;
     state = state.copyWith(
       returnSourceDocumentId: document.id,
-      clearReturnQtyBySourceLineId: true,
-      items: const [],
-      payments: const [],
-      taxOption: inferReturnTaxOption(document),
+      returnSourceDocumentsById: updatedDocs,
     );
-    _syncSinglePaymentAmount();
   }
 
   void updateReturnLineQuantity({
@@ -506,25 +506,40 @@ class PosCart extends _$PosCart {
     required int quantity,
     required Map<String, PosItem> itemsById,
   }) {
-    if (state.returnSourceDocumentId != sourceDocument.id) {
-      selectReturnSourceDocument(sourceDocument);
-    }
     final updatedQtys = Map<String, int>.from(state.returnQtyBySourceLineId);
     if (quantity <= 0) {
       updatedQtys.remove(sourceLineId);
     } else {
       updatedQtys[sourceLineId] = quantity;
     }
-    final cartItems = buildReturnCartItems(
-      sourceDocument: sourceDocument,
+
+    var updatedDocs = Map<String, SalesDocumentDto>.from(
+      state.returnSourceDocumentsById,
+    )..[sourceDocument.id] = sourceDocument;
+    updatedDocs = pruneReturnSourceDocuments(
+      sourceDocumentsById: updatedDocs,
       qtyBySourceLineId: updatedQtys,
-      itemsById: itemsById,
     );
+
+    final mergedItemsById = <String, PosItem>{
+      for (final cartItem in state.items) cartItem.item.id: cartItem.item,
+      ...itemsById,
+    };
+    final cartItems = buildReturnCartItems(
+      sourceDocumentsById: updatedDocs,
+      qtyBySourceLineId: updatedQtys,
+      itemsById: mergedItemsById,
+    );
+    final shouldInferTax =
+        state.items.isEmpty && cartItems.isNotEmpty;
     state = state.copyWith(
       returnSourceDocumentId: sourceDocument.id,
+      returnSourceDocumentsById: updatedDocs,
       returnQtyBySourceLineId: updatedQtys,
       items: cartItems,
-      taxOption: inferReturnTaxOption(sourceDocument),
+      taxOption: shouldInferTax
+          ? inferReturnTaxOption(sourceDocument)
+          : state.taxOption,
     );
     _syncSinglePaymentAmount();
   }

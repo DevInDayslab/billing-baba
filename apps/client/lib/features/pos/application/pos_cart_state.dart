@@ -4,6 +4,7 @@ import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
+import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:flutter/material.dart';
 
@@ -26,6 +27,7 @@ class PosCartState {
     this.invoiceTime,
     this.returnSourceDocumentId,
     this.returnQtyBySourceLineId = const {},
+    this.returnSourceDocumentsById = const {},
     this.editingDocumentId,
   });
 
@@ -56,6 +58,11 @@ class PosCartState {
 
   /// Return qty keyed by source invoice line id.
   final Map<String, int> returnQtyBySourceLineId;
+
+  /// Cached original sale documents referenced by [returnQtyBySourceLineId].
+  final Map<String, SalesDocumentDto> returnSourceDocumentsById;
+
+  bool get hasReturnSelections => returnQtyBySourceLineId.values.any((q) => q > 0);
 
   /// When set, checkout updates this document instead of creating a new one.
   final String? editingDocumentId;
@@ -152,6 +159,8 @@ class PosCartState {
     bool clearReturnSourceDocumentId = false,
     Map<String, int>? returnQtyBySourceLineId,
     bool clearReturnQtyBySourceLineId = false,
+    Map<String, SalesDocumentDto>? returnSourceDocumentsById,
+    bool clearReturnSourceDocumentsById = false,
     String? editingDocumentId,
     bool clearEditingDocumentId = false,
   }) {
@@ -183,6 +192,9 @@ class PosCartState {
       returnQtyBySourceLineId: clearReturnQtyBySourceLineId
           ? const {}
           : (returnQtyBySourceLineId ?? this.returnQtyBySourceLineId),
+      returnSourceDocumentsById: clearReturnSourceDocumentsById
+          ? const {}
+          : (returnSourceDocumentsById ?? this.returnSourceDocumentsById),
       editingDocumentId: clearEditingDocumentId
           ? null
           : (editingDocumentId ?? this.editingDocumentId),
@@ -193,6 +205,7 @@ class PosCartState {
     return copyWith(
       clearReturnSourceDocumentId: true,
       clearReturnQtyBySourceLineId: true,
+      clearReturnSourceDocumentsById: true,
       items: const [],
       payments: const [],
     );
