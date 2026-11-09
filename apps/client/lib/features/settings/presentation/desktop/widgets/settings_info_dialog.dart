@@ -43,6 +43,9 @@ class SettingsInfoIconButton extends StatelessWidget {
 }
 
 class _SettingsInfoHoverIconState extends State<SettingsInfoHoverIcon> {
+  /// Only one settings info bubble at a time on mobile (tap toggles).
+  static _SettingsInfoHoverIconState? _mobileActiveHost;
+
   OverlayEntry? _overlayEntry;
   Timer? _hideTimer;
   ScrollPosition? _scrollPosition;
@@ -60,7 +63,20 @@ class _SettingsInfoHoverIconState extends State<SettingsInfoHoverIcon> {
     _detachScrollListener();
     _hideTimer?.cancel();
     _removeOverlay();
+    if (_mobileActiveHost == this) {
+      _mobileActiveHost = null;
+    }
     super.dispose();
+  }
+
+  void _dismissOtherMobileOverlays() {
+    if (!AppPlatform.current.isMobile) return;
+    final other = _mobileActiveHost;
+    if (other == null || identical(other, this) || !other.mounted) return;
+    other._hideTimer?.cancel();
+    other._overIcon = false;
+    other._overTooltip = false;
+    other._removeOverlay();
   }
 
   void _detachScrollListener() {
@@ -93,8 +109,19 @@ class _SettingsInfoHoverIconState extends State<SettingsInfoHoverIcon> {
     return topLeft & box.size;
   }
 
+  void _dismissMobileOverlay() {
+    if (!AppPlatform.current.isMobile) return;
+    _hideTimer?.cancel();
+    _overIcon = false;
+    _overTooltip = false;
+    _removeOverlay();
+  }
+
   void _showOverlay() {
     if (_overlayEntry != null) return;
+    if (AppPlatform.current.isMobile) {
+      _dismissOtherMobileOverlays();
+    }
     final overlay = Overlay.of(context, rootOverlay: true);
     final anchor = _anchorRect(overlay);
     if (anchor == null) return;
@@ -104,7 +131,7 @@ class _SettingsInfoHoverIconState extends State<SettingsInfoHoverIcon> {
 
     _overlayEntry = OverlayEntry(
       builder: (overlayContext) {
-        return _AnchoredSettingsInfoTooltip(
+        final tooltip = _AnchoredSettingsInfoTooltip(
           anchor: anchor,
           heading: widget.heading,
           sections: widget.sections,
@@ -121,24 +148,46 @@ class _SettingsInfoHoverIconState extends State<SettingsInfoHoverIcon> {
             _scheduleHide();
           },
         );
+
+        if (!AppPlatform.current.isMobile) return tooltip;
+
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _dismissMobileOverlay,
+              ),
+            ),
+            tooltip,
+          ],
+        );
       },
     );
     overlay.insert(_overlayEntry!);
+    if (AppPlatform.current.isMobile) {
+      _mobileActiveHost = this;
+    }
   }
 
   void _removeOverlay() {
     _detachScrollListener();
     _overlayEntry?.remove();
     _overlayEntry = null;
+    if (AppPlatform.current.isMobile && _mobileActiveHost == this) {
+      _mobileActiveHost = null;
+    }
   }
 
   void _onIconEnter(PointerEnterEvent _) {
+    if (AppPlatform.current.isMobile) return;
     _overIcon = true;
     _cancelHideTimer();
     _showOverlay();
   }
 
   void _onIconExit(PointerExitEvent _) {
+    if (AppPlatform.current.isMobile) return;
     _overIcon = false;
     _scheduleHide();
   }
@@ -146,6 +195,8 @@ class _SettingsInfoHoverIconState extends State<SettingsInfoHoverIcon> {
   void _onIconTap() {
     if (!AppPlatform.current.isMobile) return;
     if (_overlayEntry != null) {
+      _overIcon = false;
+      _overTooltip = false;
       _removeOverlay();
       return;
     }

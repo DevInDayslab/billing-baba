@@ -38,10 +38,26 @@ class MobileBottomNavigation extends StatelessWidget {
     return barHeight + MediaQuery.paddingOf(context).bottom + AppSpacing.sm;
   }
 
+  /// Scroll tail under [Scaffold.extendBody]: nav bar + home-indicator inset only.
+  ///
+  /// Apply on scroll content — do not also pad the tab body, which clips content
+  /// and leaves a grey band above the nav.
+  static double extendBodyScrollBottomInset(BuildContext context) {
+    return barHeight + MediaQuery.paddingOf(context).bottom;
+  }
+
+  /// Home tab scroll tail when [MobileShell] already overlays [bottomNavigationBar].
+  ///
+  /// Reserve only the system home-indicator — not [barHeight], which shows as a
+  /// grey band between the last section and the nav.
+  static double homeTabScrollBottomInset(BuildContext context) {
+    return MediaQuery.paddingOf(context).bottom;
+  }
+
   /// Bottom scroll padding so the last list item clears the floating nav bar
   /// (shell uses [Scaffold.extendBody]).
   static double contentBottomPadding(BuildContext context) {
-    return barHeight + MediaQuery.paddingOf(context).bottom + AppSpacing.xl;
+    return extendBodyScrollBottomInset(context) + AppSpacing.xl;
   }
 
   /// Extra scroll padding so list content clears a bottom floating action.

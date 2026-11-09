@@ -10,7 +10,7 @@ class ItemSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const AdaptivePage(
       desktop: DesktopItemSettingsScreen(embedded: true),
-      mobile: MobileItemSettingsScreen(),
+      mobile: const MobileItemSettingsScreen(embedded: true),
     );
   }
 }

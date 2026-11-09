@@ -9,7 +9,7 @@ class TransactionSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const AdaptivePage(
       desktop: DesktopTransactionSettingsScreen(),
-      mobile: DesktopTransactionSettingsScreen(),
+      mobile: DesktopTransactionSettingsScreen(stackSections: true),
     );
   }
 }

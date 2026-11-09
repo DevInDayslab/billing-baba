@@ -37,6 +37,7 @@ class MobileReportsHubScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: const MobileAppBar(
         title: 'Reports',
+        showBackButton: true,
         showBusinessHeader: false,
         showNotification: false,
         showSettings: false,

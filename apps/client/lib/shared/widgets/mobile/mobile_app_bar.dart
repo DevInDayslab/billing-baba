@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
+import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
@@ -70,20 +73,30 @@ class MobileAppBar extends ConsumerWidget implements PreferredSizeWidget {
     );
   }
 
+  Future<void> _handleDefaultBack(BuildContext context) async {
+    final path = GoRouterState.of(context).uri.path;
+    if (path == AppRoutes.settings ||
+        path.startsWith('${AppRoutes.settings}/')) {
+      await navigateBackFromMobileSettingsRoute(context);
+      return;
+    }
+
+    final router = GoRouter.of(context);
+    if (await popInnerShellNavigators(router)) return;
+    if (!context.mounted) return;
+    if (router.canPop()) {
+      router.pop();
+      return;
+    }
+    router.go(AppRoutes.home);
+  }
+
   Widget? _buildLeading(BuildContext context, SidebarBusiness business) {
     if (showBackButton) {
       return IconButton(
         tooltip: 'Back',
         icon: const Icon(LucideIcons.arrowLeft),
-        onPressed:
-            onBack ??
-            () {
-              if (context.canPop()) {
-                context.pop();
-                return;
-              }
-              context.go(AppRoutes.home);
-            },
+        onPressed: onBack ?? () => unawaited(_handleDefaultBack(context)),
       );
     }
 

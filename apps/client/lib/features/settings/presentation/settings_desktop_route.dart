@@ -12,9 +12,8 @@ Widget settingsShell(
   GoRouterState state,
   Widget child,
 ) {
-  return SettingsShellScope(
+  return const SettingsShellScope(
     key: SettingsShellScope.scopeKey,
-    path: state.uri.path,
   );
 }
 

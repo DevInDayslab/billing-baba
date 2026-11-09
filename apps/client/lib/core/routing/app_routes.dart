@@ -136,6 +136,7 @@ abstract final class AppRoutes {
   static const developerComponentsEmptyStates =
       '/developer/components/empty-states';
   static const settings = '/settings';
+  static const settingsMenu = '/settings/menu';
   static const settingsGeneral = '/settings/general';
   static const settingsTransaction = '/settings/transaction';
   static const settingsTaxes = '/settings/taxes';
