@@ -2,6 +2,7 @@ import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/features/backup/presentation/desktop/backup_restore_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/coming_soon_page.dart';
+import 'package:billing_baba/features/dashboard/presentation/mobile/coming_soon_page.dart';
 import 'package:billing_baba/features/inventory/presentation/item_settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/accounting_settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/general_settings_screen.dart';
@@ -67,12 +68,31 @@ class _SettingsSectionHostState extends State<SettingsSectionHost> {
     return index >= 0 ? index : 0;
   }
 
+  Widget _mobileSectionForPath(String path) {
+    switch (path) {
+      case AppRoutes.settingsServiceReminders:
+        return const MobileComingSoonPage(
+          title: 'Service Reminders',
+          embedded: true,
+        );
+      case AppRoutes.settingsMultiCurrency:
+        return const MobileComingSoonPage(
+          title: 'Multi Currency',
+          embedded: true,
+        );
+      case AppRoutes.settingsBackup:
+        return const BackupRestorePage(embedded: true);
+      default:
+        return _sections[_indexForPath(path)];
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final index = _indexForPath(widget.path);
 
     if (!AppPlatform.current.isDesktop) {
-      return _sections[index];
+      return _mobileSectionForPath(widget.path);
     }
 
     return IndexedStack(
