@@ -84,6 +84,10 @@ abstract final class StorageKeys {
   static String scheduledRemindersFor(String businessId) =>
       'scheduled_reminders_$businessId';
 
+  /// Per-business app passcode hash (salt + sha256) — secure storage only.
+  static String appPasscodeHashFor(String businessId) =>
+      'app_passcode_hash_$businessId';
+
   /// Stable install-lifetime sync device id (UUID).
   static const syncDeviceId = 'sync_device_id';
 
