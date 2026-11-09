@@ -7,7 +7,6 @@ import {
   CheckCircle,
   DeviceMobile,
   Desktop,
-  DeviceTablet,
   DownloadSimple,
   MapPin,
   Package,
@@ -440,7 +439,7 @@ export function SyncScreen({ offline = true }: { offline?: boolean }) {
   const devices = [
     { n: 'Counter PC', k: 'Windows', I: Desktop, s: offline ? 'Offline · 3 bills waiting' : 'Synced', off: offline },
     { n: 'Ramesh’s phone', k: 'Android', I: DeviceMobile, s: 'Synced', off: false },
-    { n: 'Godown tablet', k: 'iPad', I: DeviceTablet, s: 'Synced', off: false },
+    { n: 'Office Mac', k: 'macOS', I: Desktop, s: 'Synced', off: false },
   ];
   return (
     <AppShell active="dashboard" offline={offline}>

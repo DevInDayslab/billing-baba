@@ -44,7 +44,7 @@ export function DownloadHubPage() {
             Get Billing Baba on every device.
           </>
         }
-        lede="One account, four platforms. Install on the counter PC, the Mac, your phone or your tablet and your data follows you."
+        lede="One account, four platforms. Install on the counter PC, the Mac or your phone and your data follows you."
         actions={<PrimaryDownload />}
         visual={
           <div className="relative mx-auto w-full max-w-xl pr-[18%] pb-[8%]">

@@ -1,6 +1,7 @@
 import { EnvelopeSimple } from '@phosphor-icons/react';
 import { Link } from 'react-router-dom';
 import { FEATURES, INDUSTRIES, PLATFORMS, SITE } from '../data';
+import { LEGAL } from '../legal';
 
 function Col({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return (
@@ -99,32 +100,44 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link to="/privacy" className={linkCls}>
-                  Privacy
-                </Link>
-              </li>
-              <li>
-                <Link to="/terms" className={linkCls}>
-                  Terms
+                <Link to="/legal" className={linkCls}>
+                  Legal
                 </Link>
               </li>
             </Col>
           </div>
         </div>
 
-        <div className="bb-container relative z-10 flex flex-col gap-2 border-t border-white/10 py-5 text-sm text-white/45 sm:flex-row sm:items-center sm:justify-between">
-          <span>© {new Date().getFullYear()} Billing Baba. Made for the Indian counter.</span>
-          <span>
-            Powered by{' '}
-            <a
-              href="https://www.devindays.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-white/80 underline decoration-white/30 underline-offset-4 transition-colors hover:text-bb-marigold hover:decoration-bb-marigold"
-            >
-              DevInDays
-            </a>
-          </span>
+        <div className="bb-container relative z-10 flex flex-col gap-4 border-t border-white/10 py-5 text-sm text-white/45">
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
+            {[
+              ['Terms', '/terms'],
+              ['Privacy', '/privacy'],
+              ['Refunds', '/refund-policy'],
+              ['Cookies', '/cookie-policy'],
+              ['Acceptable use', '/acceptable-use'],
+              ['DPA', '/dpa'],
+              ['Grievance', '/grievance'],
+            ].map(([l, to]) => (
+              <Link key={to} to={to} className="text-white/60 transition-colors hover:text-bb-marigold">
+                {l}
+              </Link>
+            ))}
+          </nav>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <span>© {new Date().getFullYear()} {LEGAL.entity}. Billing Baba is made for the Indian counter.</span>
+            <span>
+              Powered by{' '}
+              <a
+                href="https://www.devindays.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-white/80 underline decoration-white/30 underline-offset-4 transition-colors hover:text-bb-marigold hover:decoration-bb-marigold"
+              >
+                DevInDays
+              </a>
+            </span>
+          </div>
         </div>
 
         <div

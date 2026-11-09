@@ -5,9 +5,9 @@ import { WhatsAppDemo } from '../components/WhatsAppDemo';
 import { PrimaryDownload } from '../components/DownloadCta';
 import { FeatureIcon } from '../components/icons';
 import { PageHero } from '../components/PageHero';
-import { FinalCta } from '../components/sections';
+import { FaqList, FinalCta } from '../components/sections';
 import { Btn, Reveal, SectionHead, Tile } from '../components/ui';
-import { FEATURES, INDUSTRIES, aiNotifyHref, featureBySlug, industryBySlug } from '../data';
+import { FEATURES, INDUSTRIES, INDUSTRY_DETAIL, aiNotifyHref, featureBySlug, industryBySlug } from '../data';
 import { DesktopWindow, FloatChip } from '../mocks';
 import { SCREENS } from '../mocks';
 
@@ -226,6 +226,7 @@ export function IndustryPage() {
 
 function IndustryDetail({ slug }: { slug: string }) {
   const ind = industryBySlug(slug)!;
+  const detail = INDUSTRY_DETAIL[ind.slug];
   return (
     <>
       <PageHero
@@ -272,6 +273,93 @@ function IndustryDetail({ slug }: { slug: string }) {
           </div>
         </div>
       </section>
+
+      {detail && (
+        <>
+          {/* A day at the counter */}
+          <section className="px-3 pb-16 sm:px-5 lg:pb-24">
+            <div className="bb-mesh-dusk bb-grain relative mx-auto max-w-[88rem] overflow-hidden rounded-[2rem] sm:rounded-[2.75rem]">
+              <div className="bb-container relative z-10 grid grid-cols-1 gap-8 py-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16 lg:py-20">
+                <div className="flex flex-col items-start gap-4 text-white">
+                  <h2 className="bb-h2 text-balance">{detail.story.title}</h2>
+                </div>
+                <div className="flex flex-col gap-5 text-[1.05rem] leading-[1.75] text-white/75">
+                  {detail.story.body.map((para, i) => (
+                    <p key={i} className={cn(i > 0 && 'max-sm:hidden')}>
+                      {para}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* How Billing Baba fits */}
+          <section className="bb-container pb-16 lg:pb-24">
+            <SectionHead
+              eyebrow="How Billing Baba fits"
+              title={<>The parts of the app you’ll use most.</>}
+              lede={`Everything below works offline, on Windows, Mac, Android and iPhone.`}
+            />
+            <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:mt-12">
+              {detail.fit.map((f, i) => {
+                const feat = featureBySlug(f.feature);
+                return (
+                  <Reveal key={f.title} delay={(i % 2) * 0.07}>
+                    <Link
+                      to={`/features/${f.feature}`}
+                      className="bb-sheet group flex h-full gap-5 p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_40px_60px_-36px_rgb(99_56_224/45%)] sm:p-8"
+                    >
+                      {feat && (
+                        <Tile tone={feat.tone} shadow={feat.shadow} size={52}>
+                          <FeatureIcon name={feat.icon} className="size-6" />
+                        </Tile>
+                      )}
+                      <span className="flex flex-col">
+                        <span className="bb-h3">{f.title}</span>
+                        <span className="mt-2 text-[0.98rem] leading-relaxed text-bb-mute max-sm:hidden">{f.body}</span>
+                        <span className="mt-3 inline-flex items-center gap-1.5 font-display text-[0.95rem] font-semibold text-bb-v700">
+                          {feat?.title ?? 'Learn more'}
+                          <ArrowUpRight weight="bold" className="size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                        </span>
+                      </span>
+                    </Link>
+                  </Reveal>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Setup */}
+          <section className="bb-container pb-16 max-sm:hidden lg:pb-24">
+            <div className="bb-sheet p-8 sm:p-12">
+              <SectionHead
+                align="left"
+                eyebrow="Getting started"
+                title={<>Up and billing in a day.</>}
+                lede="A practical order to set things up, whether you are on one counter or several."
+                ledeMobile
+              />
+              <ol className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {detail.setup.map((step, i) => (
+                  <li key={step} className="rounded-3xl bg-bb-paper p-6">
+                    <span className="bb-num text-sm font-semibold text-bb-v600">STEP 0{i + 1}</span>
+                    <p className="mt-3 font-display text-[1.15rem] font-semibold leading-snug tracking-[-0.03em]">{step}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+
+          {/* FAQ */}
+          <section className="bb-container pb-16 lg:pb-24">
+            <SectionHead eyebrow="Questions" title={<>Common questions from {ind.name.toLowerCase()}.</>} />
+            <div className="mx-auto mt-10 max-w-4xl">
+              <FaqList items={detail.faqs} />
+            </div>
+          </section>
+        </>
+      )}
 
       <section className="bb-container pb-16 lg:pb-24">
         <h2 className="bb-h3 mb-6">Other businesses we serve</h2>

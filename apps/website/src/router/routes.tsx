@@ -19,14 +19,15 @@ const AboutPage = lazyNamed(company, 'AboutPage');
 const ChangelogPage = lazyNamed(company, 'ChangelogPage');
 const ComparePage = lazyNamed(company, 'ComparePage');
 const ContactPage = lazyNamed(company, 'ContactPage');
-const PricingPage = lazyNamed(company, 'PricingPage');
-const PrivacyPage = lazyNamed(company, 'PrivacyPage');
 const SiteNotFound = lazyNamed(company, 'SiteNotFound');
 const SupportPage = lazyNamed(company, 'SupportPage');
-const TermsPage = lazyNamed(company, 'TermsPage');
 const download = () => import('../site/pages/Download');
 const DownloadHubPage = lazyNamed(download, 'DownloadHubPage');
 const PlatformPage = lazyNamed(download, 'PlatformPage');
+const PricingPage = lazyNamed(() => import('../site/pages/Pricing'), 'PricingPage');
+const legal = () => import('../site/pages/Legal');
+const LegalHubPage = lazy(() => legal().then((m) => ({ default: m.LegalHubPage })));
+const LegalDocPage = lazy(() => legal().then((m) => ({ default: m.LegalDocPage })));
 const features = () => import('../site/pages/Features');
 const FeaturePage = lazyNamed(features, 'FeaturePage');
 const FeaturesHubPage = lazyNamed(features, 'FeaturesHubPage');
@@ -57,8 +58,14 @@ function RoutesInner() {
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/support" element={<SupportPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/legal" element={<LegalHubPage />} />
+        <Route path="/terms" element={<LegalDocPage slug="terms" />} />
+        <Route path="/privacy" element={<LegalDocPage slug="privacy" />} />
+        <Route path="/refund-policy" element={<LegalDocPage slug="refund-policy" />} />
+        <Route path="/cookie-policy" element={<LegalDocPage slug="cookie-policy" />} />
+        <Route path="/acceptable-use" element={<LegalDocPage slug="acceptable-use" />} />
+        <Route path="/dpa" element={<LegalDocPage slug="dpa" />} />
+        <Route path="/grievance" element={<LegalDocPage slug="grievance" />} />
         <Route path="/reset-password" element={<SupportPage />} />
         <Route path="/verify-email" element={<SupportPage />} />
       </Route>

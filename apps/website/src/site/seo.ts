@@ -9,6 +9,7 @@ import {
   FAQS,
   FEATURES,
   INDUSTRIES,
+  INDUSTRY_DETAIL,
   PLATFORMS,
   PRICING,
   PRICING_FAQS,
@@ -16,11 +17,11 @@ import {
   finalPrice,
   type Faq,
 } from './data';
+import { LEGAL, LEGAL_DOCS } from './legal';
 
 export const ORIGIN = SITE.url.replace(/\/$/, '');
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
-const PARENT = { name: 'DevInDays', url: 'https://www.devindays.com' };
 
 export type OgSpec = {
   /** File name (without extension) under /og/ */
@@ -143,7 +144,13 @@ function buildRoutes(): SeoRoute[] {
       priority: 0.7,
       changefreq: 'monthly',
       breadcrumbs: [HOME, crumb(i.name, `/for/${i.slug}`)],
-      sections: [{ heading: 'Common headaches, solved', items: i.pains.map((p) => ({ text: `${p.title}: ${p.body}` })) }],
+      faq: INDUSTRY_DETAIL[i.slug]?.faqs,
+      sections: [
+        { heading: 'Common headaches, solved', items: i.pains.map((p) => ({ text: `${p.title}: ${p.body}` })) },
+        ...(INDUSTRY_DETAIL[i.slug]
+          ? [{ heading: INDUSTRY_DETAIL[i.slug].story.title, items: INDUSTRY_DETAIL[i.slug].story.body.map((x) => ({ text: x })) }]
+          : []),
+      ],
     });
   }
 
@@ -255,26 +262,34 @@ function buildRoutes(): SeoRoute[] {
   });
 
   routes.push({
-    path: '/privacy',
-    title: 'Privacy Policy | Billing Baba',
-    description: 'How Billing Baba handles your business data: stored on your device first, backed up to the cloud, never sold.',
-    og: { key: 'default', kicker: 'Legal', headline: 'Privacy policy.', tone: 'ink' },
-    h1: 'Privacy policy',
-    priority: 0.2,
+    path: '/legal',
+    title: 'Legal: Terms, Privacy, Refunds and Policies | Billing Baba',
+    description:
+      'All Billing Baba legal documents in one place: Terms of Use, Privacy Policy, Refund and Cancellation, Cookie Policy, Acceptable Use and Grievance Redressal.',
+    og: { key: 'default', kicker: 'Legal', headline: 'Policies and terms.', tone: 'ink' },
+    h1: 'Policies and terms.',
+    priority: 0.3,
     changefreq: 'yearly',
-    breadcrumbs: [HOME, crumb('Privacy policy', '/privacy')],
+    breadcrumbs: [HOME, crumb('Legal', '/legal')],
+    sections: [{ heading: 'Documents', items: LEGAL_DOCS.map((d) => ({ text: `${d.title}: ${d.short}`, path: d.path })) }],
   });
 
-  routes.push({
-    path: '/terms',
-    title: 'Terms of Use | Billing Baba',
-    description: 'The terms for using Billing Baba: your data, plans and payment, and availability.',
-    og: { key: 'default', kicker: 'Legal', headline: 'Terms of use.', tone: 'ink' },
-    h1: 'Terms of use',
-    priority: 0.2,
-    changefreq: 'yearly',
-    breadcrumbs: [HOME, crumb('Terms of use', '/terms')],
-  });
+  for (const d of LEGAL_DOCS) {
+    routes.push({
+      path: d.path,
+      title: `${d.title} | Billing Baba`,
+      description: clip(d.description),
+      og: { key: 'default', kicker: 'Legal', headline: `${d.title}.`, tone: 'ink' },
+      h1: d.title,
+      priority: 0.3,
+      changefreq: 'yearly',
+      breadcrumbs: [HOME, crumb('Legal', '/legal'), crumb(d.title, d.path)],
+      sections: [
+        { heading: 'In short', items: d.summary.map((t) => ({ text: t })) },
+        { heading: 'Contents', items: d.sections.map((x) => ({ text: x.title })) },
+      ],
+    });
+  }
 
   // Utility routes: reachable, but not for search.
   for (const path of ['/reset-password', '/verify-email']) {
@@ -350,7 +365,15 @@ const org = {
   url: `${ORIGIN}/`,
   logo: { '@type': 'ImageObject', url: `${ORIGIN}/brand/app-icon.png`, width: 512, height: 512 },
   email: SITE.supportEmail,
-  parentOrganization: { '@type': 'Organization', name: PARENT.name, url: PARENT.url },
+  legalName: LEGAL.entity,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: 'Plot No. 70, Mohit Complex, Napier Town, Bhawartal Ext., D-No. 1, Bhawartal',
+    addressLocality: LEGAL.city,
+    addressRegion: LEGAL.state,
+    postalCode: LEGAL.postcode,
+    addressCountry: 'IN',
+  },
   contactPoint: [
     { '@type': 'ContactPoint', contactType: 'customer support', email: SITE.supportEmail, areaServed: 'IN', availableLanguage: ['en', 'hi'] },
     { '@type': 'ContactPoint', contactType: 'sales', email: SITE.salesEmail, areaServed: 'IN', availableLanguage: ['en', 'hi'] },

@@ -4,81 +4,13 @@ import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { PrimaryDownload } from '../components/DownloadCta';
 import { PageHero } from '../components/PageHero';
-import { FaqList, FinalCta, PricingCards } from '../components/sections';
-import { Btn, Reveal, SectionHead, Tile } from '../components/ui';
-import { COMPARE_ROWS, PRICING, PRICING_FAQS, SITE, finalPrice, inr, perMonth } from '../data';
+import { FaqList, FinalCta } from '../components/sections';
+import { Btn, Eyebrow, Reveal, SectionHead, Tile } from '../components/ui';
+import { COMPARE_ROWS, FEATURES, INDUSTRIES, PLATFORMS, SITE } from '../data';
+import { LEGAL } from '../legal';
 import { useWindowsRelease } from '../lib/release';
 
 const tail = <div className="h-3 sm:h-5" />;
-
-/* ───────── Pricing ───────── */
-
-export function PricingPage() {
-  return (
-    <>
-      <PageHero
-        eyebrow="Pricing"
-        title={
-          <>
-            Pay for the time you need. Save on longer.
-          </>
-        }
-        lede="Pick how long you want to run Billing Baba. The longer you commit, the less each month costs."
-      />
-      <section className="bb-section">
-        <div className="bb-container">
-          <PricingCards />
-          <p className="mx-auto mt-8 max-w-2xl text-center text-sm text-bb-mute">
-            Prices in Indian rupees. Need several counters or a custom setup?{' '}
-            <a className="inline-block py-2 font-semibold text-bb-v700 underline-offset-4 hover:underline" href={`mailto:${SITE.salesEmail}`}>
-              Talk to us
-            </a>
-            .
-          </p>
-        </div>
-      </section>
-
-      <section className="bb-container pb-16 lg:pb-24">
-        <div className="bb-card overflow-hidden">
-          <div className="grid grid-cols-4 border-b border-bb-ink/5 bg-bb-paper/60 px-4 py-3 font-display text-sm font-semibold sm:px-6 sm:text-base">
-            <span>Plan</span>
-            <span className="text-right">List price</span>
-            <span className="text-right">Discount</span>
-            <span className="text-right">You pay</span>
-          </div>
-          {PRICING.map((t) => (
-            <div
-              key={t.months}
-              className={cn(
-                'grid grid-cols-4 items-center border-b border-bb-ink/5 px-4 py-4 last:border-0 sm:px-6',
-                t.highlight && 'bg-bb-v50',
-              )}
-            >
-              <span className="font-display font-semibold tracking-[-0.02em]">{t.label}</span>
-              <span className="bb-num text-right text-bb-mute">{inr(t.original)}</span>
-              <span className="bb-num text-right">{t.discountPct}%</span>
-              <span className="text-right">
-                <span className="bb-num font-bold">{inr(finalPrice(t))}</span>
-                <span className="block text-xs text-bb-mute">{inr(perMonth(t))}/mo</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="bb-section pt-0">
-        <div className="bb-container">
-          <SectionHead eyebrow="FAQ" title="Pricing questions." />
-          <div className="mx-auto mt-10 max-w-4xl">
-            <FaqList items={PRICING_FAQS} />
-          </div>
-        </div>
-      </section>
-      <FinalCta />
-      {tail}
-    </>
-  );
-}
 
 /* ───────── Compare ───────── */
 
@@ -194,6 +126,20 @@ export function ContactPage() {
             />
           </Reveal>
         </div>
+        <div className="bb-container mt-4">
+          <Reveal delay={0.12}>
+            <div className="bb-card flex flex-col gap-2 p-7 sm:flex-row sm:items-start sm:justify-between sm:gap-10 sm:p-8">
+              <div>
+                <div className="bb-eyebrow text-bb-mute">Registered office</div>
+                <p className="mt-2 font-display text-[1.25rem] font-semibold tracking-[-0.03em]">{LEGAL.entity}</p>
+                <p className="mt-1 max-w-xl text-bb-mute">{LEGAL.address}</p>
+              </div>
+              <p className="max-w-sm text-sm text-bb-mute max-sm:hidden">
+                We handle most things by email. If you need to send us a formal notice by post, use this address.
+              </p>
+            </div>
+          </Reveal>
+        </div>
       </section>
       {tail}
     </>
@@ -285,10 +231,23 @@ export function SupportPage() {
 /* ───────── About ───────── */
 
 export function AboutPage() {
-  const values = [
-    { t: 'Offline is the default', d: 'Stores do not get to pause for a bad connection, so neither does the software.' },
-    { t: 'Built for the counter', d: 'Fast, keyboard-friendly and familiar, so a new hire can bill on day one.' },
-    { t: 'Your data, your device', d: 'Everything is stored on your device first, then backed up to the cloud.' },
+  const principles = [
+    { t: 'Offline is the default', d: 'Stores do not get to pause for a bad connection, so neither does the software. Everything is saved on the device first.' },
+    { t: 'Built for the counter', d: 'Fast, keyboard-friendly and familiar, so a new hire can bill on day one without a training week.' },
+    { t: 'Made for how India trades', d: 'Udhaar ledgers, GST invoices, rupees, tier prices and WhatsApp reminders are part of the product, not add-ons.' },
+    { t: 'Your data, your device', d: 'Your records live on your devices and are backed up to the cloud. You can always get your data out.' },
+    { t: 'Honest by default', d: 'Clear plans, clear prices, and when a feature is not ready we say “coming soon” instead of pretending.' },
+  ];
+  const shipped = FEATURES.filter((f) => !f.soon);
+  const stats = [
+    { n: String(PLATFORMS.length), l: 'platforms, one account', d: 'Windows, Mac, Android and iPhone' },
+    { n: String(shipped.length), l: 'connected modules', d: 'POS, invoicing, stock, ledgers and more' },
+    { n: '0', l: 'bars of signal needed', d: 'to bill, record payments or manage stock' },
+  ];
+  const how = [
+    { t: 'A database on every device', d: 'Each device keeps its own full database, so the app never waits on a server to save a bill.' },
+    { t: 'Sync in the background', d: 'When you are online, changes sync to the cloud and to your other devices, and a small status light tells you where you stand.' },
+    { t: 'Backup and restore', d: 'Your data is backed up to the cloud. Sign in on a new device and your records come back.' },
   ];
   return (
     <>
@@ -302,31 +261,152 @@ export function AboutPage() {
         }
         lede="Billing Baba started with a simple observation: the businesses that keep India running work in places where the internet comes and goes. Their billing software should not."
       />
+
+      {/* Story */}
       <section className="bb-section">
-        <div className="bb-container grid gap-4 md:grid-cols-3">
-          {values.map((v, i) => (
-            <Reveal key={v.t} delay={i * 0.07}>
-              <div className="bb-sheet h-full p-8">
-                <span className="bb-num text-sm font-semibold text-bb-v600">0{i + 1}</span>
-                <h3 className="bb-h3 mt-3">{v.t}</h3>
-                <p className="mt-3 text-bb-mute">{v.d}</p>
+        <div className="bb-container grid grid-cols-1 items-start gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
+          <div className="flex flex-col items-start gap-5">
+            <Eyebrow>Why we built it</Eyebrow>
+            <h2 className="bb-h2 text-balance">Billing software shouldn’t need the internet.</h2>
+          </div>
+          <div className="flex flex-col gap-5 text-[1.08rem] leading-[1.8] text-bb-ink-2">
+            <p>
+              Walk into a kirana store at peak hour, a wholesale godown or a hardware shop, and you will see the same
+              thing: a counter that cannot afford to stop. Yet a lot of billing software does the moment the router
+              blinks, because it lives in the cloud and the shop is where the signal is weakest.
+            </p>
+            <p className="max-sm:hidden">
+              We built Billing Baba the other way round. Every device keeps its own database, so a bill is saved the
+              instant it is created. The cloud is there for backup and for keeping your phone, your counter PC and your
+              godown laptop in step, not as a dependency for doing business.
+            </p>
+            <p className="max-sm:hidden">
+              And because Indian trade has its own habits, we built those in too: udhaar ledgers, GST-ready invoices,
+              tier pricing for different kinds of buyers, and reminders that go out on WhatsApp.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Stats */}
+      <section className="bb-container pb-16 lg:pb-24">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {stats.map((st, i) => (
+            <Reveal key={st.l} delay={i * 0.07}>
+              <div className="bb-sheet h-full p-7 sm:p-8">
+                <div className="bb-num text-[3.6rem] font-bold leading-none tracking-[-0.06em] text-bb-v600">{st.n}</div>
+                <div className="mt-3 font-display text-[1.2rem] font-semibold tracking-[-0.03em]">{st.l}</div>
+                <p className="mt-1 text-bb-mute max-sm:hidden">{st.d}</p>
               </div>
             </Reveal>
           ))}
         </div>
-        <p className="bb-container mt-10 text-center text-bb-mute">
-          Billing Baba is powered by{' '}
-          <a
-            href="https://www.devindays.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-bold text-bb-ink underline decoration-bb-v300 underline-offset-4 hover:text-bb-v700"
-          >
-            DevInDays
-          </a>
-          .
-        </p>
       </section>
+
+      {/* Principles */}
+      <section className="bb-container pb-16 lg:pb-24">
+        <SectionHead eyebrow="What we believe" title="Five ideas behind every screen." />
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:mt-12 md:grid-cols-2 lg:grid-cols-6">
+          {principles.map((v, i) => (
+            <Reveal key={v.t} delay={(i % 3) * 0.06} className={cn('lg:col-span-2', i >= 3 && 'lg:col-span-3')}>
+              <div className="bb-sheet h-full p-7 sm:p-8">
+                <span className="bb-num text-sm font-semibold text-bb-v600">0{i + 1}</span>
+                <h3 className="bb-h3 mt-3">{v.t}</h3>
+                <p className="mt-3 text-bb-mute max-sm:hidden">{v.d}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {/* Under the hood */}
+      <section className="px-3 pb-16 max-sm:hidden sm:px-5 lg:pb-24">
+        <div className="bb-mesh-dusk bb-grain relative mx-auto max-w-[88rem] overflow-hidden rounded-[2rem] sm:rounded-[2.75rem]">
+          <div className="bb-container relative z-10 py-14 lg:py-20">
+            <SectionHead
+              dark
+              eyebrow="Under the hood"
+              title="How offline-first works."
+              lede="Without the jargon: your device does the work, and the cloud keeps everything safe and in step."
+              ledeMobile
+            />
+            <ol className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
+              {how.map((h, i) => (
+                <li key={h.t} className="bb-glass-dark rounded-3xl p-7 text-white">
+                  <span className="bb-num text-sm font-semibold text-bb-marigold">0{i + 1}</span>
+                  <h3 className="mt-3 font-display text-[1.3rem] font-semibold tracking-[-0.03em]">{h.t}</h3>
+                  <p className="mt-2 text-white/70">{h.d}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-10 flex justify-center">
+              <Btn to="/features/offline-sync" variant="white">
+                Read about offline sync
+              </Btn>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Who it's for */}
+      <section className="bb-container pb-16 lg:pb-24">
+        <SectionHead eyebrow="Who it’s for" title="Counters of every kind." />
+        <div className="mt-10 grid grid-cols-2 gap-3 sm:mt-12 sm:gap-4 lg:grid-cols-4">
+          {INDUSTRIES.map((i) => (
+            <Link
+              key={i.slug}
+              to={`/for/${i.slug}`}
+              className="bb-card group flex flex-col gap-3 p-4 transition-all hover:-translate-y-1 sm:p-6"
+            >
+              <span className="grid size-12 place-items-center rounded-2xl bg-bb-paper text-2xl">{i.emoji}</span>
+              <span className="font-display text-[1.15rem] font-semibold leading-tight tracking-[-0.03em]">{i.name}</span>
+              <span className="text-[0.92rem] text-bb-mute max-sm:hidden">{i.headline}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* What's next */}
+      <section className="bb-container pb-16 lg:pb-24">
+        <div className="bb-sheet grid grid-cols-1 items-center gap-6 p-7 sm:p-12 lg:grid-cols-[1fr_auto]">
+          <div>
+            <Eyebrow>What’s next</Eyebrow>
+            <h2 className="bb-h2 mt-5 text-balance">Run your store from a WhatsApp chat.</h2>
+            <p className="mt-4 max-w-xl text-bb-mute max-sm:hidden">
+              We are working on an assistant that lets you upload a purchase bill, ask for reports and check dues by
+              messaging on WhatsApp. It is not live yet, and you can ask to be told when it is.
+            </p>
+          </div>
+          <Btn to="/features/whatsapp-ai" variant="ink" size="lg">
+            See what’s coming
+          </Btn>
+        </div>
+      </section>
+
+      {/* Powered by */}
+      <section className="bb-container pb-16 lg:pb-24">
+        <div className="bb-card flex flex-col items-start gap-4 p-7 sm:flex-row sm:items-center sm:justify-between sm:p-10">
+          <div>
+            <h2 className="font-display text-[1.6rem] font-semibold tracking-[-0.035em]">Powered by DevInDays</h2>
+            <p className="mt-2 max-w-xl text-bb-mute">
+              Billing Baba is a product of {LEGAL.entity}, Jabalpur, built and maintained by{' '}
+              <a
+                href="https://www.devindays.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-bb-ink underline decoration-bb-v300 underline-offset-4 hover:text-bb-v700"
+              >
+                DevInDays
+              </a>
+              . Questions, partnerships or feedback? We read everything.
+            </p>
+          </div>
+          <Btn href={`mailto:${SITE.salesEmail}`} variant="outline" arrow={false}>
+            {SITE.salesEmail}
+          </Btn>
+        </div>
+      </section>
+
       <FinalCta />
       {tail}
     </>
@@ -361,116 +441,6 @@ export function ChangelogPage() {
       </section>
       {tail}
     </>
-  );
-}
-
-/* ───────── Legal ───────── */
-
-function LegalShell({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
-  return (
-    <>
-      <PageHero eyebrow="Legal" title={title} lede={`Last updated ${updated}.`} />
-      <section className="bb-section">
-        <div className="bb-container max-w-3xl">
-          <div className="bb-sheet space-y-8 p-7 sm:p-12 [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:tracking-[-0.03em] [&_p]:mt-3 [&_p]:leading-relaxed [&_p]:text-bb-ink-2 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5 [&_ul]:text-bb-ink-2">
-            {children}
-          </div>
-        </div>
-      </section>
-      {tail}
-    </>
-  );
-}
-
-export function PrivacyPage() {
-  return (
-    <LegalShell title="Privacy policy" updated="November 2026">
-      <div>
-        <h2>The short version</h2>
-        <p>
-          Billing Baba stores your business data on your own device first. When you are online, it is backed up to the
-          cloud so you can restore it and use it across your devices. We do not sell your data.
-        </p>
-      </div>
-      <div>
-        <h2>What we collect</h2>
-        <ul>
-          <li>Account details you give us, such as your name, phone number or email and business name.</li>
-          <li>Business data you create in the app, such as items, parties, invoices and payments.</li>
-          <li>Basic technical information needed to keep the app working, such as app version and device type.</li>
-        </ul>
-      </div>
-      <div>
-        <h2>How we use it</h2>
-        <ul>
-          <li>To run Billing Baba, including cloud backup and sync across your devices.</li>
-          <li>To provide support when you ask for it.</li>
-          <li>To keep the service secure and fix problems.</li>
-        </ul>
-      </div>
-      <div>
-        <h2>Sharing</h2>
-        <p>
-          We share data only with the service providers needed to run Billing Baba, or when the law requires it. When
-          you share an invoice link, anyone with that link can view that invoice.
-        </p>
-      </div>
-      <div>
-        <h2>Your choices</h2>
-        <p>
-          You can ask us to access, correct or delete your data at any time by writing to{' '}
-          <a className="font-semibold text-bb-v700" href={`mailto:${SITE.supportEmail}`}>
-            {SITE.supportEmail}
-          </a>
-          .
-        </p>
-      </div>
-    </LegalShell>
-  );
-}
-
-export function TermsPage() {
-  return (
-    <LegalShell title="Terms of use" updated="November 2026">
-      <div>
-        <h2>Using Billing Baba</h2>
-        <p>
-          By installing or using Billing Baba you agree to these terms. Please use the software lawfully and keep your
-          account details secure.
-        </p>
-      </div>
-      <div>
-        <h2>Your data</h2>
-        <p>
-          You own the business data you create. You are responsible for the accuracy of the invoices, tax details and
-          records you produce with the software, and for keeping your own backups where you need them.
-        </p>
-      </div>
-      <div>
-        <h2>Plans and payment</h2>
-        <p>
-          Paid plans are billed for the duration you choose. Prices and discounts are shown on the pricing page and may
-          change for future purchases.
-        </p>
-      </div>
-      <div>
-        <h2>Availability</h2>
-        <p>
-          We work hard to keep Billing Baba reliable, but we cannot promise uninterrupted service. The app is designed to
-          keep working offline when our servers or your connection are unavailable.
-        </p>
-      </div>
-      <div>
-        <h2>Contact</h2>
-        <p>
-          Questions about these terms? Write to{' '}
-          <a className="font-semibold text-bb-v700" href={`mailto:${SITE.supportEmail}`}>
-            {SITE.supportEmail}
-          </a>
-          .
-        </p>
-      </div>
-    </LegalShell>
   );
 }
 

@@ -81,7 +81,7 @@ export const PLATFORMS: Platform[] = [
     short: 'Android',
     kind: 'Mobile',
     cta: 'Get it on Google Play',
-    requirement: 'Android phones and tablets',
+    requirement: 'Android phones',
     blurb:
       'Bill from the store floor, check dues on the go and share invoices straight from your phone.',
     steps: [
@@ -95,13 +95,13 @@ export const PLATFORMS: Platform[] = [
   {
     id: 'ios',
     slug: 'ios',
-    name: 'iPhone & iPad',
+    name: 'iPhone',
     short: 'iOS',
     kind: 'Mobile',
     cta: 'Download on the App Store',
     requirement: 'iOS 15 or later',
     blurb:
-      'A pocket-sized counter for iPhone and iPad. Offline-first, so it works in the godown and the market too.',
+      'A pocket-sized counter for your iPhone. Offline-first, so it works in the godown and the market too.',
     steps: [
       'Open the App Store and search for Billing Baba.',
       'Install and sign in with the same account you use on desktop.',
@@ -412,6 +412,125 @@ export const INDUSTRIES: Industry[] = [
   },
 ];
 
+export type IndustryDetail = {
+  story: { title: string; body: string[] };
+  fit: { title: string; body: string; feature: string }[];
+  setup: string[];
+  faqs: Faq[];
+};
+
+/** Longer-form content for each /for/:slug page. Claims stay within shipped features. */
+export const INDUSTRY_DETAIL: Record<string, IndustryDetail> = {
+  retail: {
+    story: {
+      title: 'A Saturday evening at the counter',
+      body: [
+        'It is 7pm and the line is three deep. One customer pays by UPI, another wants it on udhaar, a third asks for a GST bill. The cashier scans each item, taps once and moves on.',
+        'Stock drops as each item is billed and the udhaar ledger updates by itself. When the power flickers or the 4G drops, nothing is lost, because every bill is saved on the device first and syncs later.',
+        'At closing time the day book already matches the cash drawer, and tomorrow’s low-stock list is ready before you pull the shutter down.',
+      ],
+    },
+    fit: [
+      { title: 'A counter that keeps pace', body: 'Keyboard and scanner-friendly billing, so the queue keeps moving even at peak hours.', feature: 'pos' },
+      { title: 'Udhaar under control', body: 'See who owes you at a glance and send a reminder on WhatsApp or SMS in one tap.', feature: 'parties' },
+      { title: 'Stock that warns you', body: 'Set minimum levels on fast movers and get alerted before the shelf is empty.', feature: 'inventory' },
+      { title: 'Billing through a power cut', body: 'Bills are stored on your device first, so a dropped connection never stops a sale.', feature: 'offline-sync' },
+    ],
+    setup: [
+      'Import your items from an Excel or CSV sheet',
+      'Add your regular customers and their opening balances',
+      'Set minimum stock for your fast-moving items',
+      'Start billing from the counter PC or your phone',
+    ],
+    faqs: [
+      { q: 'Can I use a barcode scanner at the counter?', a: 'Yes. Billing Baba supports barcode scanning, including hardware scanners and your phone’s camera, so items go onto the bill in a blink.' },
+      { q: 'What happens if the internet drops in the middle of a sale?', a: 'Nothing. Every bill is saved on the device first and syncs to the cloud when you are back online.' },
+      { q: 'Can I keep track of customers who buy on credit?', a: 'Yes. Every customer has a live ledger with their balance, and you can set a credit limit and send reminders.' },
+    ],
+  },
+  wholesale: {
+    story: {
+      title: 'A truck leaves before the bill is ready',
+      body: [
+        'A large order is loaded and the truck needs to leave now, but the invoice is not final. You raise a delivery challan: stock is deducted today, and the invoice follows later with one click.',
+        'You bought the goods in cartons and sell them by the piece. Billing Baba converts the units for you, and each buyer gets the price for their tier without anyone having to remember who pays what.',
+        'At month-end the receivable list shows exactly who owes you and how much, with credit limits that stop a bill from running past what you are comfortable with.',
+      ],
+    },
+    fit: [
+      { title: 'Prices for every kind of buyer', body: 'Set tier prices once for walk-ins, regulars and wholesalers and let the bill apply them.', feature: 'smart-pricing' },
+      { title: 'Challans and invoices', body: 'Dispatch first and bill later. Convert a challan or estimate to an invoice in one click.', feature: 'invoicing' },
+      { title: 'Cartons in, pieces out', body: 'Handle multi-unit stock natively, with low-stock alerts and shelf locations.', feature: 'inventory' },
+      { title: 'Receivables you can chase', body: 'Credit limits, balances and one-tap reminders keep large dues in check.', feature: 'parties' },
+    ],
+    setup: [
+      'Import your items with their units and conversions',
+      'Set tier prices for the buyers you deal with',
+      'Add parties with their credit limits',
+      'Raise your first challan or invoice',
+    ],
+    faqs: [
+      { q: 'Can I buy in one unit and sell in another?', a: 'Yes. For example, buy in boxes and sell in pieces, where one box equals a set number of pieces. Billing Baba handles the conversion.' },
+      { q: 'Can different customers get different prices?', a: 'Yes. Billing Baba supports tier-based pricing, so a customer’s price is applied automatically based on their tier.' },
+      { q: 'Can I send goods before the invoice is ready?', a: 'Yes. A delivery challan deducts stock without hitting your accounts, and you can convert it to an invoice later.' },
+    ],
+  },
+  'hardware-electrical': {
+    story: {
+      title: 'A twenty-item quote and a change of mind',
+      body: [
+        'A contractor needs a quotation for twenty items, from wire to switches to fittings. You build it once. Then he asks what it would cost with another brand.',
+        'Instead of retyping, you convert and adjust the quotation, and when it is approved you turn it into an invoice with a click. The price guard warns your staff if anyone quotes a rate that differs from what that customer paid last time.',
+        'Thousands of SKUs stay manageable because you imported them in bulk and know exactly which rack and shelf each one lives on.',
+      ],
+    },
+    fit: [
+      { title: 'Quotes that become invoices', body: 'Build estimates and quotations quickly and convert them to GST invoices without retyping.', feature: 'invoicing' },
+      { title: 'One rate for one customer', body: 'The price guard warns when a rate differs from what that customer paid before.', feature: 'smart-pricing' },
+      { title: 'A big catalogue, kept tidy', body: 'Bulk import thousands of items and record the rack and shelf for each one.', feature: 'inventory' },
+      { title: 'Know who owes you', body: 'Contractors and regulars buy on credit. See every balance and send reminders in one tap.', feature: 'parties' },
+    ],
+    setup: [
+      'Bulk import your catalogue from Excel',
+      'Record rack and shelf locations for fast-moving items',
+      'Set tier prices for contractors and walk-ins',
+      'Create your first quotation and convert it to an invoice',
+    ],
+    faqs: [
+      { q: 'Can I convert a quotation into an invoice?', a: 'Yes. Estimates and quotations convert to invoices in one click, keeping the items and quantities.' },
+      { q: 'How do I keep prices consistent across my staff?', a: 'Billing Baba’s price guard warns when an item is billed at a different rate from what that customer paid last time.' },
+      { q: 'Can I manage thousands of items?', a: 'Yes. Import them in bulk from Excel or CSV, and search and organise them by category and location.' },
+    ],
+  },
+  services: {
+    story: {
+      title: 'A repair job, from estimate to payment',
+      body: [
+        'A customer drops off a machine. You send an estimate, they approve it, and the estimate becomes a GST invoice with parts and labour on the same bill.',
+        'Labour has no stock, so you mark it as a service and Billing Baba keeps inventory out of the way. When the customer pays in two instalments, the ledger shows what is still due and reminds you to follow up.',
+        'At year-end your expenses, invoices and GST reports are already in one place for your accountant.',
+      ],
+    },
+    fit: [
+      { title: 'Goods and services on one bill', body: 'Mix products and services on the same invoice and keep stock tracking only where it matters.', feature: 'invoicing' },
+      { title: 'Get paid on time', body: 'Track balances for every customer and send a reminder with the exact amount due.', feature: 'parties' },
+      { title: 'Expenses and profit', body: 'Record rent, power, salaries and other costs so profit is a number you can trust.', feature: 'banking' },
+      { title: 'GST ready for your CA', body: 'Return-ready GST and tax reports you can share with your accountant.', feature: 'gst-reports' },
+    ],
+    setup: [
+      'Add your services and any parts you sell',
+      'Set your business details and tax settings',
+      'Send your first estimate and convert it to an invoice',
+      'Record expenses as they happen',
+    ],
+    faqs: [
+      { q: 'Can I bill for services that have no stock?', a: 'Yes. Mark an item as a service and Billing Baba turns off stock tracking for it.' },
+      { q: 'Can I send an estimate before the invoice?', a: 'Yes. Create an estimate, and convert it to an invoice when the customer approves.' },
+      { q: 'I am not GST registered. Can I still use it?', a: 'Yes. You can issue simple bills of supply, or tax invoices with GST if you are registered.' },
+    ],
+  },
+};
+
 export const industryBySlug = (slug?: string) => INDUSTRIES.find((i) => i.slug === slug);
 
 /* ───────── Pricing ───────── */
@@ -484,13 +603,36 @@ export const FAQS: Faq[] = [
 export const PRICING_FAQS: Faq[] = [
   {
     q: 'Which plan should I pick?',
-    a: 'If you are just trying Billing Baba, start with one month. If you already know you will use it, the 12-month plan costs ₹750 a month instead of ₹1,000.',
+    a: 'It depends how sure you are. The price per month falls as the plan gets longer, from ₹1,000 a month on the 1-month plan to ₹750 a month on the 12-month plan. If you would rather test it on your real counter first, a shorter plan costs less up front.',
   },
   {
-    q: 'Are prices inclusive of GST?',
-    a: 'Please confirm the tax treatment with our team at checkout. Email hello@billingbaba.com if you need a quote with tax shown separately.',
+    q: 'Does the price include GST?',
+    a: 'Any tax that applies is shown at checkout before you pay. Add your business GSTIN when you buy and we will issue an invoice in your business name. If you need a quote with tax shown separately, email hello@billingbaba.com.',
   },
-  ...FAQS.slice(0, 3),
+  {
+    q: 'Does my plan renew automatically?',
+    a: 'Not unless we clearly tell you at checkout. Plans run for the period you choose and end on the date shown, so nothing is charged without you knowing.',
+  },
+  {
+    q: 'What happens when my plan ends?',
+    a: 'It ends on the date shown. Export the records you want to keep before then, and buy another plan when you want to carry on. Our Terms and Privacy Policy explain how closed accounts and data deletion work.',
+  },
+  {
+    q: 'Can I get a refund?',
+    a: 'You can ask for a full refund within 7 days of your first purchase, and duplicate or wrongly charged payments are always refunded. The Refund and Cancellation Policy has the full detail, including how long refunds take.',
+  },
+  {
+    q: 'How do I pay?',
+    a: 'At checkout, through our payment provider. We never see or store your full card number or UPI PIN.',
+  },
+  {
+    q: 'Will the price change after I buy?',
+    a: 'No. If we change prices later, the change applies only to future purchases. A plan you have already paid for keeps its price and its dates.',
+  },
+  {
+    q: 'We have several counters or locations. What should we do?',
+    a: 'Email hello@billingbaba.com with how many counters and devices you use and what you sell. We will tell you what applies and can help plan the setup.',
+  },
 ];
 
 /* ───────── Comparison ───────── */

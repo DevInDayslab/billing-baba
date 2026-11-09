@@ -10,7 +10,6 @@ import {
   finalPrice,
   inr,
   perMonth,
-  savings,
   type Faq,
 } from '../data';
 import { DesktopWindow, FloatChip, PhoneFrame } from '../mocks';
@@ -123,14 +122,7 @@ export function PricingCards({ compact }: { compact?: boolean }) {
                 t.highlight ? 'bg-white/8 text-white/80' : 'bg-bb-paper text-bb-ink-2',
               )}
             >
-              That is <b className="bb-num">{inr(perMonth(t))}</b> a month
-              {savings(t) > 0 && (
-                <>
-                  {' '}
-                  and you keep <b className="bb-num">{inr(savings(t))}</b>
-                </>
-              )}
-              .
+              That works out to <b className="bb-num">{inr(perMonth(t))}</b> a month.
             </div>
             {!compact && (
               <ul className={cn('mt-5 flex flex-col gap-2.5 text-[0.9rem]', t.highlight ? 'text-white/85' : 'text-bb-ink-2')}>
