@@ -114,6 +114,7 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
       );
 
   TextStyle get _qtyStyle => InventoryStyles.listPanelCompactCellStyle.copyWith(
+    fontSize: InventoryStyles.listPanelCompactQtyFontSize,
     fontWeight: FontWeight.w600,
     color: widget.trailingColor ?? AppColors.textPrimary,
   );
@@ -142,8 +143,7 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
                 final nameColumnWidth = math.max(
                   0,
                   rowWidth -
-                      inventoryListQtyHeaderWidth -
-                      AppSpacing.xs -
+                      inventoryListCompactTrailingClusterReserve -
                       inventoryListRowMenuTrailingWidth,
                 ).toDouble();
                 final thumbSize = _resolveThumbSize(nameColumnWidth);
@@ -167,33 +167,36 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
                     inventoryListPrimaryColumnFlex,
                     inventoryListTrailingColumnFlex,
                   ],
-                  fixedWidths: const [
+                  fixedWidths: [
                     null,
-                    inventoryListQtyHeaderWidth,
+                    inventoryListCompactTrailingClusterReserve,
                   ],
                   alignEnds: const [false, true],
                   showColumnSeparators: false,
                   children: [
                     rowTapTarget(
-                      Row(
-                        children: [
-                          if (thumbSize > 0) ...[
-                            _buildLeading(thumbSize),
-                            SizedBox(width: thumbGap),
-                          ],
-                          Expanded(
-                            child: InventoryHighlightedText(
-                              text: widget.title,
-                              query: widget.searchQuery,
-                              style: _nameStyle,
+                      SizedBox(
+                        width: double.infinity,
+                        child: Row(
+                          children: [
+                            if (thumbSize > 0) ...[
+                              _buildLeading(thumbSize),
+                              SizedBox(width: thumbGap),
+                            ],
+                            Expanded(
+                              child: InventoryHighlightedText(
+                                text: widget.title,
+                                query: widget.searchQuery,
+                                style: _nameStyle,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     rowTapTarget(
-                      Align(
-                        alignment: Alignment.centerRight,
+                      SizedBox(
+                        width: double.infinity,
                         child: Text(
                           widget.trailingValue,
                           maxLines: 1,

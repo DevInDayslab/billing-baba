@@ -1,18 +1,35 @@
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:collection/collection.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 
 List<CartItem> buildReturnCartItems({
-  required SalesDocumentDto sourceDocument,
+  required Map<String, SalesDocumentDto> sourceDocumentsById,
   required Map<String, int> qtyBySourceLineId,
   required Map<String, PosItem> itemsById,
 }) {
   final cartItems = <CartItem>[];
-  for (final line in sourceDocument.lines) {
-    final qty = qtyBySourceLineId[line.id] ?? 0;
+  for (final entry in qtyBySourceLineId.entries) {
+    final sourceLineId = entry.key;
+    final qty = entry.value;
     if (qty <= 0) continue;
+
+    SalesDocumentLineDto? matchedLine;
+    String? documentId;
+    for (final document in sourceDocumentsById.values) {
+      matchedLine = document.lines
+          .where((line) => line.id == sourceLineId)
+          .firstOrNull;
+      if (matchedLine != null) {
+        documentId = document.id;
+        break;
+      }
+    }
+    if (matchedLine == null || documentId == null) continue;
+
+    final line = matchedLine;
     final item = itemsById[line.itemId];
     if (item == null) continue;
     final unitPrice = double.tryParse(line.unitPrice) ?? item.price;
@@ -29,10 +46,30 @@ List<CartItem> buildReturnCartItems({
         discountPercent: discountPercent.toDouble(),
         unitPriceOverride: unitPrice,
         allowInsufficientStock: true,
+        returnSourceLineId: sourceLineId,
+        returnSourceDocumentId: documentId,
       ),
     );
   }
   return cartItems;
+}
+
+Map<String, SalesDocumentDto> pruneReturnSourceDocuments({
+  required Map<String, SalesDocumentDto> sourceDocumentsById,
+  required Map<String, int> qtyBySourceLineId,
+}) {
+  final activeDocumentIds = <String>{};
+  for (final document in sourceDocumentsById.values) {
+    for (final line in document.lines) {
+      if ((qtyBySourceLineId[line.id] ?? 0) > 0) {
+        activeDocumentIds.add(document.id);
+      }
+    }
+  }
+  return {
+    for (final entry in sourceDocumentsById.entries)
+      if (activeDocumentIds.contains(entry.key)) entry.key: entry.value,
+  };
 }
 
 String inferReturnTaxOption(SalesDocumentDto sourceDocument) {

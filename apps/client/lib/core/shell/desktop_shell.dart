@@ -386,6 +386,45 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         location.startsWith('${AppRoutes.sale}/');
   }
 
+  void _setOnlyExpandedSidebarSection({
+    bool sale = false,
+    bool purchase = false,
+    bool utilities = false,
+    bool collaboration = false,
+  }) {
+    _isSaleExpanded = sale;
+    _isPurchaseExpanded = purchase;
+    _isUtilitiesExpanded = utilities;
+    _isCollaborationExpanded = collaboration;
+  }
+
+  void _toggleSidebarSectionExpansion({
+    required bool sale,
+    required bool purchase,
+    required bool utilities,
+    required bool collaboration,
+    required bool isCurrentlyExpanded,
+  }) {
+    if (isCurrentlyExpanded) {
+      if (sale) {
+        _isSaleExpanded = false;
+      } else if (purchase) {
+        _isPurchaseExpanded = false;
+      } else if (utilities) {
+        _isUtilitiesExpanded = false;
+      } else if (collaboration) {
+        _isCollaborationExpanded = false;
+      }
+      return;
+    }
+    _setOnlyExpandedSidebarSection(
+      sale: sale,
+      purchase: purchase,
+      utilities: utilities,
+      collaboration: collaboration,
+    );
+  }
+
   void _navigateTo(String route) {
     final overlayLayout = _useOverlaySidebar;
     final sidebarNotifier = ref.read(shellSidebarProvider.notifier);
@@ -395,10 +434,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     }
 
     setState(() {
-      _isSaleExpanded = _isSaleGroupLocation(route);
-      _isPurchaseExpanded = route.startsWith(AppRoutes.purchase);
-      _isUtilitiesExpanded = route.startsWith(AppRoutes.utilities);
-      _isCollaborationExpanded = route.startsWith(AppRoutes.collaboration);
+      _setOnlyExpandedSidebarSection(
+        sale: _isSaleGroupLocation(route),
+        purchase: route.startsWith(AppRoutes.purchase),
+        utilities: route.startsWith(AppRoutes.utilities),
+        collaboration: route.startsWith(AppRoutes.collaboration),
+      );
     });
     context.go(route);
     _scheduleSidebarCloseAfterNavigation(
@@ -730,28 +771,23 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             isSectionActive: isParentActive,
             isExpanded: isExpanded,
             onToggle: () => setState(() {
-              if (isSale) {
-                _isSaleExpanded = !_isSaleExpanded;
-              } else if (isPurchase) {
-                _isPurchaseExpanded = !_isPurchaseExpanded;
-              } else if (isUtilities) {
-                _isUtilitiesExpanded = !_isUtilitiesExpanded;
-              } else if (isCollaboration) {
-                _isCollaborationExpanded = !_isCollaborationExpanded;
-              }
+              _toggleSidebarSectionExpansion(
+                sale: isSale,
+                purchase: isPurchase,
+                utilities: isUtilities,
+                collaboration: isCollaboration,
+                isCurrentlyExpanded: isExpanded,
+              );
             }),
             onCollapsedTap: () {
               _expandSidebarIfCollapsed();
               setState(() {
-                if (isSale) {
-                  _isSaleExpanded = true;
-                } else if (isPurchase) {
-                  _isPurchaseExpanded = true;
-                } else if (isUtilities) {
-                  _isUtilitiesExpanded = true;
-                } else if (isCollaboration) {
-                  _isCollaborationExpanded = true;
-                }
+                _setOnlyExpandedSidebarSection(
+                  sale: isSale,
+                  purchase: isPurchase,
+                  utilities: isUtilities,
+                  collaboration: isCollaboration,
+                );
               });
             },
           ),

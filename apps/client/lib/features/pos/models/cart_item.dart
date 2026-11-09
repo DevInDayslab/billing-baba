@@ -9,6 +9,8 @@ class CartItem {
     this.allowInsufficientStock = false,
     this.unitPriceOverride,
     this.serverLineId,
+    this.returnSourceLineId,
+    this.returnSourceDocumentId,
     List<String>? additionalInformationFields,
     String? additionalInformation,
   }) : additionalInformationFields = normalizeCartLineAdditionalFields(
@@ -28,6 +30,12 @@ class CartItem {
 
   /// Existing server line id when editing a saved document.
   final String? serverLineId;
+
+  /// Source sale line when building a sale return from original invoice(s).
+  final String? returnSourceLineId;
+
+  /// Original sale document id for [returnSourceLineId].
+  final String? returnSourceDocumentId;
 
   /// Up to three values printed under the item on the bill.
   final List<String> additionalInformationFields;
@@ -96,6 +104,10 @@ class CartItem {
     bool clearUnitPriceOverride = false,
     String? serverLineId,
     bool clearServerLineId = false,
+    String? returnSourceLineId,
+    bool clearReturnSourceLineId = false,
+    String? returnSourceDocumentId,
+    bool clearReturnSourceDocumentId = false,
     List<String>? additionalInformationFields,
   }) {
     return CartItem(
@@ -109,6 +121,12 @@ class CartItem {
           : (unitPriceOverride ?? this.unitPriceOverride),
       serverLineId:
           clearServerLineId ? null : (serverLineId ?? this.serverLineId),
+      returnSourceLineId: clearReturnSourceLineId
+          ? null
+          : (returnSourceLineId ?? this.returnSourceLineId),
+      returnSourceDocumentId: clearReturnSourceDocumentId
+          ? null
+          : (returnSourceDocumentId ?? this.returnSourceDocumentId),
       additionalInformationFields:
           additionalInformationFields ?? this.additionalInformationFields,
     );

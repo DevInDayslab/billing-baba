@@ -14,8 +14,8 @@ import 'package:billing_baba/features/pos/presentation/desktop/widgets/item_card
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_category_style.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
-import 'package:billing_baba/features/pos/pos_constants.dart';
 import 'package:billing_baba/features/sale_screen/application/return_source_invoices_provider.dart';
+import 'package:billing_baba/features/sale_screen/application/return_source_search_rotating_hints.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_return_party_resolver.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_ui_state_provider.dart';
 import 'package:billing_baba/features/sale_screen/models/return_source_invoice.dart';
@@ -51,11 +51,53 @@ class SaleReturnSourcePane extends ConsumerStatefulWidget {
 
 class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
   final _datePickerKey = GlobalKey<SaleSingleDatePickerAnchorState>();
   final _invoiceListController = ScrollController();
   Timer? _searchDebounce;
+  Timer? _hintTimer;
+  var _hintIndex = 0;
 
   static const _gridSpacing = AppSpacing.sm;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(_onSearchTextChanged);
+    _searchFocusNode.addListener(_onSearchFocusChange);
+    _hintTimer = Timer.periodic(
+      ReturnSourceSearchRotatingHints.rotationInterval,
+      (_) => _advanceSearchHint(),
+    );
+  }
+
+  void _onSearchTextChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onSearchFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  void _advanceSearchHint() {
+    if (!mounted ||
+        _searchFocusNode.hasFocus ||
+        _searchController.text.isNotEmpty) {
+      return;
+    }
+    final count = ReturnSourceSearchRotatingHints.hints.length;
+    if (count <= 1) return;
+    setState(() {
+      _hintIndex = (_hintIndex + 1) % count;
+    });
+  }
+
+  String? get _searchIdleHint {
+    if (_searchFocusNode.hasFocus || _searchController.text.isNotEmpty) {
+      return null;
+    }
+    return ReturnSourceSearchRotatingHints.hints[_hintIndex];
+  }
 
   double _maxCrossAxisExtent(double panelWidth) {
     if (panelWidth >= 560) return 178;
@@ -66,7 +108,11 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _hintTimer?.cancel();
+    _searchController.removeListener(_onSearchTextChanged);
+    _searchFocusNode.removeListener(_onSearchFocusChange);
     _searchController.dispose();
+    _searchFocusNode.dispose();
     _invoiceListController.dispose();
     super.dispose();
   }
@@ -144,28 +190,15 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
     _patchUi(
       (state) => state.copyWith(selectedReturnInvoiceId: invoice.id),
     );
-    ref
-        .read(posCartProvider(sessionKey: widget.cartSessionKey).notifier)
-        .clearReturnContext();
-    final doc = await ref.read(
-      returnSourceDocumentProvider(documentId: invoice.id).future,
-    );
-    if (doc == null || !mounted) return;
-    ref
-        .read(posCartProvider(sessionKey: widget.cartSessionKey).notifier)
-        .selectReturnSourceDocument(doc);
   }
 
   Future<void> _incrementReturnLine(
     ReturnSourceInvoice invoice,
     ReturnSourceInvoiceLinePreview line,
   ) async {
-    final activeSourceId =
-        ref.read(posCartProvider(sessionKey: widget.cartSessionKey))
-            .returnSourceDocumentId;
-    if (activeSourceId != invoice.id) {
-      await _selectInvoice(invoice);
-    }
+    _patchUi(
+      (state) => state.copyWith(selectedReturnInvoiceId: invoice.id),
+    );
 
     final doc = await ref.read(
       returnSourceDocumentProvider(documentId: invoice.id).future,
@@ -219,6 +252,25 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
         );
   }
 
+  Future<void> _clearReturnLine(
+    ReturnSourceInvoice invoice,
+    ReturnSourceInvoiceLinePreview line,
+  ) async {
+    final doc = await ref.read(
+      returnSourceDocumentProvider(documentId: invoice.id).future,
+    );
+    if (doc == null || !mounted) return;
+
+    ref
+        .read(posCartProvider(sessionKey: widget.cartSessionKey).notifier)
+        .updateReturnLineQuantity(
+          sourceDocument: doc,
+          sourceLineId: line.sourceLineId,
+          quantity: 0,
+          itemsById: const {},
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cart = ref.watch(posCartProvider(sessionKey: widget.cartSessionKey));
@@ -245,9 +297,6 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
       );
     }
 
-    final isWalkIn =
-        isWalkInReturnSourceParty(businessId: businessId, partyId: partyId);
-
     final invoicesAsync = ref.watch(
       returnSourceInvoicesProvider(
         partyId: partyId,
@@ -259,59 +308,31 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
     final selectedId =
         ui.selectedReturnInvoiceId ?? cart.returnSourceDocumentId;
 
-    final textTheme = Theme.of(context).textTheme;
-
     return PosPanel(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(
-                LucideIcons.rotateCcw,
-                size: 20,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Return against invoice',
-                      style: PosStyles.sectionTitleStyle,
+                child: TextField(
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  decoration: buildSaleFieldDecoration(
+                    hint: _searchIdleHint ?? 'Search invoices, items, amounts…',
+                  ).copyWith(
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: AppColors.textSecondary,
+                      size: 20,
                     ),
-                    if (isWalkIn)
-                      Text(
-                        PosConstants.walkInCustomerLabel,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                  ],
+                  ),
+                  onChanged: _onSearchChanged,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _searchController,
-            decoration: buildSaleFieldDecoration(
-              hint: 'Search invoice number',
-            ).copyWith(
-              prefixIcon: const Icon(
-                Icons.search,
-                color: AppColors.textSecondary,
-                size: 20,
-              ),
-            ),
-            onChanged: _onSearchChanged,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
+              const SizedBox(width: AppSpacing.sm),
               SaleSingleDatePickerAnchor(
                 key: _datePickerKey,
                 selectedDate: ui.returnBrowseDate ?? DateTime.now(),
@@ -364,10 +385,14 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
                   ),
                 ),
               ),
-              if (ui.returnBrowseDate != null) ...[
-                const SizedBox(width: AppSpacing.sm),
+              if (ui.returnBrowseDate != null)
                 IconButton(
                   tooltip: 'Clear date filter',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
                   onPressed: () {
                     _patchUi(
                       (state) => state.copyWith(clearReturnBrowseDate: true),
@@ -375,7 +400,6 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
                   },
                   icon: const Icon(LucideIcons.x, size: 18),
                 ),
-              ],
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -396,7 +420,7 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
                   return _EmptyHint(
                     icon: LucideIcons.fileX,
                     message:
-                        'No invoices found. Try another date or search.',
+                        'No invoices found. Try another date, item name, amount, or invoice number.',
                   );
                 }
                 return DesktopScrollbar(
@@ -417,6 +441,8 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
                         onSelectInvoice: () => _selectInvoice(invoice),
                         onLineTap: (line) =>
                             _incrementReturnLine(invoice, line),
+                        onClearReturnLine: (line) =>
+                            _clearReturnLine(invoice, line),
                       );
                     },
                   ),
@@ -490,6 +516,7 @@ class _ReturnInvoiceCard extends ConsumerWidget {
     required this.posItemForLine,
     required this.onSelectInvoice,
     required this.onLineTap,
+    required this.onClearReturnLine,
   });
 
   final ReturnSourceInvoice invoice;
@@ -499,6 +526,7 @@ class _ReturnInvoiceCard extends ConsumerWidget {
   final PosItem? Function(ReturnSourceInvoiceLinePreview line) posItemForLine;
   final VoidCallback onSelectInvoice;
   final ValueChanged<ReturnSourceInvoiceLinePreview> onLineTap;
+  final ValueChanged<ReturnSourceInvoiceLinePreview> onClearReturnLine;
 
   static const _gridSpacing = AppSpacing.sm;
   static const _catalogCardHeight = 228.0;
@@ -622,6 +650,9 @@ class _ReturnInvoiceCard extends ConsumerWidget {
                         soldQty: line.quantity,
                         returnQty: returnQty,
                         onTap: () => onLineTap(line),
+                        onClear: returnQty > 0
+                            ? () => onClearReturnLine(line)
+                            : null,
                       );
                     },
                   );
@@ -635,30 +666,43 @@ class _ReturnInvoiceCard extends ConsumerWidget {
   }
 }
 
-class _ReturnSourceItemCard extends StatelessWidget {
+class _ReturnSourceItemCard extends StatefulWidget {
   const _ReturnSourceItemCard({
     required this.item,
     required this.soldQty,
     required this.returnQty,
     required this.onTap,
+    this.onClear,
   });
 
   final PosItem item;
   final double soldQty;
   final int returnQty;
   final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  @override
+  State<_ReturnSourceItemCard> createState() => _ReturnSourceItemCardState();
+}
+
+class _ReturnSourceItemCardState extends State<_ReturnSourceItemCard> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    final soldLabel = soldQty == soldQty.roundToDouble()
-        ? '${soldQty.toInt()}'
-        : soldQty.toStringAsFixed(1);
+    final soldLabel = widget.soldQty == widget.soldQty.roundToDouble()
+        ? '${widget.soldQty.toInt()}'
+        : widget.soldQty.toStringAsFixed(1);
+    final canRemove = widget.returnQty > 0 && widget.onClear != null;
 
-    return Material(
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
       color: AppColors.surface,
       borderRadius: AppRadius.mdBorder,
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
         borderRadius: AppRadius.mdBorder,
         hoverColor: posSelectedBackground.withValues(alpha: 0.5),
         child: Container(
@@ -666,10 +710,10 @@ class _ReturnSourceItemCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: AppRadius.mdBorder,
             border: Border.all(
-              color: returnQty > 0
+              color: widget.returnQty > 0
                   ? AppColors.primary.withValues(alpha: 0.55)
                   : posCardBorder,
-              width: returnQty > 0 ? 2 : 1,
+              width: widget.returnQty > 0 ? 2 : 1,
             ),
           ),
           child: Column(
@@ -683,36 +727,23 @@ class _ReturnSourceItemCard extends StatelessWidget {
                     DecoratedBox(
                       decoration: BoxDecoration(
                         color: PosCategoryStyle.backgroundColor(
-                          item.categoryStyleKey,
+                          widget.item.categoryStyleKey,
                         ),
                         borderRadius: AppRadius.smBorder,
                       ),
                       child: ClipRRect(
                         borderRadius: AppRadius.smBorder,
-                        child: PosItemThumbnail(item: item),
+                        child: PosItemThumbnail(item: widget.item),
                       ),
                     ),
-                    if (returnQty > 0)
+                    if (widget.returnQty > 0)
                       Positioned(
                         right: 6,
                         top: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: AppRadius.smBorder,
-                          ),
-                          child: Text(
-                            '$returnQty',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
+                        child: _ReturnQtyRemoveBadge(
+                          quantity: widget.returnQty,
+                          showRemove: _hovered && canRemove,
+                          onRemove: widget.onClear,
                         ),
                       ),
                   ],
@@ -724,14 +755,14 @@ class _ReturnSourceItemCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      item.name,
+                      widget.item.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: PosStyles.itemNameStyle,
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      item.sku,
+                      widget.item.sku,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: PosStyles.metadataStyle.copyWith(fontSize: 10),
@@ -741,7 +772,7 @@ class _ReturnSourceItemCard extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            _money.format(item.price),
+                            _money.format(widget.item.price),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: PosStyles.priceStyle,
@@ -763,6 +794,56 @@ class _ReturnSourceItemCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    ),
+    );
+  }
+}
+
+class _ReturnQtyRemoveBadge extends StatelessWidget {
+  const _ReturnQtyRemoveBadge({
+    required this.quantity,
+    required this.showRemove,
+    required this.onRemove,
+  });
+
+  final int quantity;
+  final bool showRemove;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: showRemove ? onRemove : null,
+      behavior: HitTestBehavior.opaque,
+      child: Tooltip(
+        message: showRemove ? 'Remove from return' : 'Selected for return',
+        child: MouseRegion(
+          cursor:
+              showRemove ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: showRemove ? AppColors.error : AppColors.primary,
+              borderRadius: AppRadius.smBorder,
+            ),
+            child: showRemove
+                ? const Icon(
+                    LucideIcons.trash2,
+                    size: 14,
+                    color: Colors.white,
+                  )
+                : Text(
+                    '$quantity',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
           ),
         ),
       ),

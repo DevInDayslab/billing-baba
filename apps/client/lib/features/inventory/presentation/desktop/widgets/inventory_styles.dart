@@ -63,8 +63,16 @@ const inventoryListRowMenuAnchorOffset = Offset(0, 22);
 /// Max width for quantity / numeric cells in compact list rows.
 const inventoryListQtyColumnMaxWidth = 40.0;
 
-/// Header width for quantity column (label + sort indicator slot).
-const inventoryListQtyHeaderWidth = 92.0;
+/// Width for quantity / price column in compact list panels (full header + sort).
+const inventoryListQtyHeaderWidth = 88.0;
+
+/// Reserved on the right for filter + quantity header when sizing thumbnails.
+const inventoryListCompactTrailingClusterReserve = 112.0;
+
+/// List header band over quantity + row-menu columns (header row has no ⋮).
+const inventoryListCompactQtyHeaderBandWidth =
+    inventoryListCompactTrailingClusterReserve +
+    inventoryListRowMenuTrailingWidth;
 
 /// Reserved at the right edge of the quantity column for sort arrows (always held).
 const inventoryListQtySortIconWidth = 12.0;
@@ -195,6 +203,10 @@ abstract final class InventoryStyles {
 
   /// Narrow list panel (Products/Services sidebar).
   static const double listPanelCompactFontSize = 11;
+
+  /// Trailing quantity column in compact list rows (slightly larger than names).
+  static const double listPanelCompactQtyFontSize =
+      listPanelCompactFontSize + 2;
 
   static TextStyle get listPanelCompactCellStyle => listCellStyle.copyWith(
     fontSize: listPanelCompactFontSize,

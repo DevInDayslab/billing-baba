@@ -10,11 +10,11 @@ const inventoryListHeaderHeight = 44.0;
 /// Shorter header variant for compact list panels (e.g. parties).
 const inventoryListHeaderCompactHeight = 30.0;
 
-/// Nudge right-aligned quantity header text right (fraction of label area width).
-const inventoryListQtyHeaderLabelShiftFraction = 0.2;
+/// Optional nudge for quantity header when not using [inventoryListCompactTrailingClusterReserve].
+const inventoryListQtyHeaderLabelShiftFraction = 0.5;
 
 /// Nudge the item-list filter icon right (fraction of primary header column width).
-const inventoryListItemFilterShiftFraction = 0.2;
+const inventoryListItemFilterShiftFraction = 0.5;
 
 /// Compact filter trigger size in inventory list headers.
 const inventoryListItemFilterIconWidth = 22.0;
@@ -61,6 +61,7 @@ class InventoryListHeader extends StatelessWidget {
     this.height = inventoryListHeaderHeight,
     this.labelStyle,
     this.itemListFilter,
+    this.shrinkWrapColumnIndices = const {},
     super.key,
   });
 
@@ -77,6 +78,9 @@ class InventoryListHeader extends StatelessWidget {
   /// Filter control painted above column cells so it stays visible and clickable
   /// when nudged toward the quantity column.
   final Widget? itemListFilter;
+
+  /// Columns that use intrinsic width (hug content) instead of flex/fixed sizing.
+  final Set<int> shrinkWrapColumnIndices;
 
   @override
   Widget build(BuildContext context) {
@@ -119,6 +123,7 @@ class InventoryListHeader extends StatelessWidget {
               flexValues: [for (final column in columns) column.flex],
               fixedWidths: [for (final column in columns) column.fixedWidth],
               alignEnds: [for (final column in columns) column.alignEnd],
+              shrinkWrapColumnIndices: shrinkWrapColumnIndices,
               showColumnSeparators: showColumnSeparators,
               dividerAfterColumnIndex: showColumnSeparators
                   ? null
@@ -131,7 +136,12 @@ class InventoryListHeader extends StatelessWidget {
                   : const SizedBox.shrink(),
               children: [
                 for (final column in columns)
-                  _HeaderCell(column: column, labelStyle: labelStyle),
+                  _HeaderCell(
+                    column: column,
+                    labelStyle: labelStyle,
+                    horizontalShift:
+                        primaryWidth * column.headerLabelShiftFraction,
+                  ),
               ],
             );
 
@@ -171,6 +181,7 @@ class InventoryListRowLayout extends StatelessWidget {
     this.showColumnSeparators = true,
     this.dividerAfterColumnIndex,
     this.cellVerticalPadding = EdgeInsets.zero,
+    this.shrinkWrapColumnIndices = const {},
     super.key,
   });
 
@@ -178,6 +189,7 @@ class InventoryListRowLayout extends StatelessWidget {
   final List<Widget> children;
   final List<double?>? fixedWidths;
   final List<bool>? alignEnds;
+  final Set<int> shrinkWrapColumnIndices;
   final Widget trailing;
   final bool showColumnSeparators;
   final int? dividerAfterColumnIndex;
@@ -189,10 +201,16 @@ class InventoryListRowLayout extends StatelessWidget {
     return alignEnd ? Alignment.centerRight : Alignment.centerLeft;
   }
 
+  bool _isShrinkWrapColumn(int index) => shrinkWrapColumnIndices.contains(index);
+
   Widget _columnChild({
     required int index,
     required Widget child,
   }) {
+    if (_isShrinkWrapColumn(index)) {
+      return child;
+    }
+
     final fixedWidth = fixedWidths != null && index < fixedWidths!.length
         ? fixedWidths![index]
         : null;
@@ -203,6 +221,18 @@ class InventoryListRowLayout extends StatelessWidget {
 
     return Expanded(
       flex: flexValues[index],
+      child: child,
+    );
+  }
+
+  Widget _alignCellChild({
+    required int index,
+    required Widget child,
+  }) {
+    // Shrink-wrapped cells still need [Align] for vertical centering in the
+    // stretched row; omit widthFactor so width stays intrinsic.
+    return Align(
+      alignment: _cellAlignment(index),
       child: child,
     );
   }
@@ -242,14 +272,15 @@ class InventoryListRowLayout extends StatelessWidget {
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0 &&
                 !(dividerAfterColumnIndex != null &&
-                    dividerAfterColumnIndex == i - 1))
+                    dividerAfterColumnIndex == i - 1) &&
+                !(_isShrinkWrapColumn(i - 1) || _isShrinkWrapColumn(i)))
               const SizedBox(width: AppSpacing.xs),
             _columnChild(
               index: i,
               child: _wrapColumnChild(
                 index: i,
-                child: Align(
-                  alignment: _cellAlignment(i),
+                child: _alignCellChild(
+                  index: i,
                   child: children[i],
                 ),
               ),
@@ -281,8 +312,8 @@ class InventoryListRowLayout extends StatelessWidget {
                     right: i < children.length - 1 ? AppSpacing.sm : 0,
                   ),
                 ),
-                child: Align(
-                  alignment: _cellAlignment(i),
+                child: _alignCellChild(
+                  index: i,
                   child: children[i],
                 ),
               ),
@@ -298,10 +329,20 @@ class _HeaderCell extends StatelessWidget {
   const _HeaderCell({
     required this.column,
     this.labelStyle,
+    this.horizontalShift = 0,
   });
 
   final InventoryListColumn column;
   final TextStyle? labelStyle;
+  final double horizontalShift;
+
+  Widget _withHorizontalShift(Widget child) {
+    if (horizontalShift <= 0) return child;
+    return Padding(
+      padding: EdgeInsets.only(left: horizontalShift),
+      child: child,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -324,28 +365,39 @@ class _HeaderCell extends StatelessWidget {
 
     if (column.alignEnd) {
       if (column.leading != null) {
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            column.leading!,
-            const SizedBox(width: 4),
-            Flexible(
-              child: _sortableTapTarget(column: column, child: label),
+        return _withHorizontalShift(
+          SizedBox(
+            width: double.infinity,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.xs),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    column.leading!,
+                    const SizedBox(width: 4),
+                    _sortableTapTarget(column: column, child: label),
+                  ],
+                ),
+              ),
             ),
-          ],
+          ),
         );
       }
 
       if (!column.sortable || column.onSort == null) {
-        return label;
+        return _withHorizontalShift(label);
       }
 
-      return MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: column.onSort,
-          behavior: HitTestBehavior.opaque,
-          child: label,
+      return _withHorizontalShift(
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: column.onSort,
+            behavior: HitTestBehavior.opaque,
+            child: label,
+          ),
         ),
       );
     }
@@ -427,63 +479,23 @@ class _SortableHeaderContent extends StatelessWidget {
         : null;
 
     if (alignEnd && column.sortable) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final sortWidth = inventoryListQtySortIconWidth;
-          final labelShift =
-              constraints.maxWidth * column.headerLabelShiftFraction;
-
-          final titleAndSort = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              label,
-              SizedBox(
-                width: sortWidth,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: sortIcon,
-                ),
-              ),
-            ],
-          );
-
-          if (labelShift <= 0) {
-            return Align(
-              alignment: Alignment.centerRight,
-              widthFactor: 1,
-              child: titleAndSort,
-            );
-          }
-
-          return Align(
-            alignment: Alignment.centerRight,
-            widthFactor: 1,
-            child: Transform.translate(
-              offset: Offset(labelShift, 0),
-              child: titleAndSort,
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          label,
+          SizedBox(
+            width: inventoryListQtySortIconWidth,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: sortIcon,
             ),
-          );
-        },
+          ),
+        ],
       );
     }
 
     if (alignEnd) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final labelShift =
-              constraints.maxWidth * column.headerLabelShiftFraction;
-          final aligned = Align(
-            alignment: Alignment.centerRight,
-            widthFactor: 1,
-            child: label,
-          );
-          if (labelShift <= 0) return aligned;
-          return Transform.translate(
-            offset: Offset(labelShift, 0),
-            child: aligned,
-          );
-        },
-      );
+      return label;
     }
 
     final labelRow = Row(

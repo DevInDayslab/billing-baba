@@ -8,6 +8,7 @@ import 'package:billing_baba/features/pos/application/pos_return_service.dart';
 import 'package:billing_baba/features/pos/application/pos_sale_mapper.dart';
 import 'package:billing_baba/features/pos/application/pos_sale_service.dart';
 import 'package:billing_baba/features/pos/application/pos_session_service.dart';
+import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
 import 'package:billing_baba/features/pos/models/return_item.dart';
@@ -193,62 +194,72 @@ class SaleScreenCheckoutService {
     required String? partyId,
     required String? customerName,
   }) async {
-    final sourceId = cart.returnSourceDocumentId;
-    if (sourceId == null || sourceId.isEmpty) {
-      throw const SaleScreenCheckoutException(
-        'Select an invoice to return against',
-      );
-    }
-
-    final local = SalesLocalDataSource(ref.read(appDatabaseProvider));
-    var sourceDoc = await local.getDocument(sourceId);
-    sourceDoc ??= await ref.read(
-      returnSourceDocumentProvider(documentId: sourceId).future,
-    );
-    if (sourceDoc == null) {
-      throw const SaleScreenCheckoutException('Original invoice not found');
-    }
-
-    final returnItems = _returnItemsFromCart(cart);
-    if (returnItems.isEmpty) {
+    final groups = _returnGroupsFromCart(cart);
+    if (groups.isEmpty) {
       throw const SaleScreenCheckoutException(
         'Select at least one item to return',
       );
     }
 
+    final local = SalesLocalDataSource(ref.read(appDatabaseProvider));
+    final returnService = await ref.read(posReturnServiceProvider.future);
+    final defaultGodownId = await GodownLocalSource(
+      ref.read(appDatabaseProvider),
+    ).getDefaultGodownId(businessId);
+    final cartPayable = cart.totalPayable;
+
+    final completed = <PosSale>[];
+    for (final group in groups) {
+      var sourceDoc = cart.returnSourceDocumentsById[group.sourceDocumentId];
+      sourceDoc ??= await local.getDocument(group.sourceDocumentId);
+      sourceDoc ??= await ref.read(
+        returnSourceDocumentProvider(documentId: group.sourceDocumentId).future,
+      );
+      if (sourceDoc == null) {
+        throw const SaleScreenCheckoutException('Original invoice not found');
+      }
+
+      final resolvedPartyId = resolveReturnCheckoutPartyId(
+        businessId: businessId,
+        cart: cart,
+        sourceDocumentPartyId: sourceDoc.partyId,
+      );
+      final displayCustomer = customerName ?? cart.customerName;
+      final resolvedCustomerName = isWalkInCartCustomerName(displayCustomer)
+          ? PosConstants.walkInCustomerLabel
+          : displayCustomer;
+
+      final groupPayable = group.returnItems.fold<double>(
+        0,
+        (sum, item) => sum + item.lineTotal,
+      );
+      final payments = _scaledReturnPayments(
+        cart.payments,
+        groupAmount: groupPayable,
+        cartTotalPayable: cartPayable,
+      );
+
+      final godownId =
+          await local.getDocumentGodownId(group.sourceDocumentId) ??
+          defaultGodownId;
+
+      final returnSale = await returnService.processReturnFromDocument(
+        originalDocumentId: sourceDoc.id,
+        originalDocNumber: sourceDoc.documentNumber ?? sourceDoc.id,
+        partyId: resolvedPartyId,
+        customerName: resolvedCustomerName,
+        returnItems: group.returnItems,
+        payments: payments,
+        taxOption: cart.normalizedTaxOption,
+        godownId: godownId,
+      );
+      completed.add(returnSale);
+    }
+
     final resolvedPartyId = resolveReturnCheckoutPartyId(
       businessId: businessId,
       cart: cart,
-      sourceDocumentPartyId: sourceDoc.partyId,
-    );
-    final displayCustomer = customerName ?? cart.customerName;
-    final resolvedCustomerName = isWalkInCartCustomerName(displayCustomer)
-        ? PosConstants.walkInCustomerLabel
-        : displayCustomer;
-
-    final godownId =
-        await local.getDocumentGodownId(sourceId) ??
-        await GodownLocalSource(
-          ref.read(appDatabaseProvider),
-        ).getDefaultGodownId(businessId);
-
-    final returnService = await ref.read(posReturnServiceProvider.future);
-    final returnSale = await returnService.processReturnFromDocument(
-      originalDocumentId: sourceDoc.id,
-      originalDocNumber: sourceDoc.documentNumber ?? sourceDoc.id,
-      partyId: resolvedPartyId,
-      customerName: resolvedCustomerName,
-      returnItems: returnItems,
-      payments: cart.payments.isNotEmpty
-          ? cart.payments
-          : [
-              PaymentEntry(
-                mode: PaymentMode.cash,
-                amount: cart.totalPayable,
-              ),
-            ],
-      taxOption: cart.normalizedTaxOption,
-      godownId: godownId,
+      sourceDocumentPartyId: null,
     );
 
     await refreshAfterSaleReturn(
@@ -267,24 +278,68 @@ class SaleScreenCheckoutService {
       ),
     );
 
+    final docLabel = completed.length == 1
+        ? completed.first.docNumber
+        : completed.map((sale) => sale.docNumber).join(', ');
+    final lastSale = completed.last;
+
     return SaleScreenCheckoutResult(
       orderType: SaleScreenOrderType.saleReturn,
-      docNumber: returnSale.docNumber,
-      documentId: returnSale.id,
-      posSale: returnSale,
+      docNumber: docLabel,
+      documentId: lastSale.id,
+      posSale: lastSale,
     );
   }
 
-  List<ReturnItem> _returnItemsFromCart(PosCartState cart) {
+  List<_ReturnCheckoutGroup> _returnGroupsFromCart(PosCartState cart) {
+    final byDocument = <String, List<ReturnItem>>{};
+    for (final item in cart.items) {
+      final sourceId =
+          item.returnSourceDocumentId ?? cart.returnSourceDocumentId;
+      if (sourceId == null || sourceId.isEmpty) continue;
+      byDocument.putIfAbsent(sourceId, () => []).add(_returnItemFromCartLine(item));
+    }
     return [
-      for (final item in cart.items)
-        ReturnItem(
-          itemId: item.item.id,
-          name: item.item.name,
-          quantity: item.quantity,
-          unit: item.item.unit,
-          unitPrice: item.unitPrice.toStringAsFixed(4),
-          lineTotal: item.lineTotal,
+      for (final entry in byDocument.entries)
+        _ReturnCheckoutGroup(
+          sourceDocumentId: entry.key,
+          returnItems: entry.value,
+        ),
+    ];
+  }
+
+  ReturnItem _returnItemFromCartLine(CartItem item) {
+    return ReturnItem(
+      itemId: item.item.id,
+      name: item.item.name,
+      quantity: item.quantity,
+      unit: item.item.unit,
+      unitPrice: item.unitPrice.toStringAsFixed(4),
+      lineTotal: item.lineTotal,
+    );
+  }
+
+  List<PaymentEntry> _scaledReturnPayments(
+    List<PaymentEntry> cartPayments, {
+    required double groupAmount,
+    required double cartTotalPayable,
+  }) {
+    if (groupAmount <= 0) {
+      return [PaymentEntry(mode: PaymentMode.cash, amount: 0)];
+    }
+    if (cartPayments.isEmpty) {
+      return [PaymentEntry(mode: PaymentMode.cash, amount: groupAmount)];
+    }
+    if (cartTotalPayable <= 0) {
+      return [PaymentEntry(mode: PaymentMode.cash, amount: groupAmount)];
+    }
+    final ratio = groupAmount / cartTotalPayable;
+    return [
+      for (final payment in cartPayments)
+        PaymentEntry(
+          mode: payment.mode,
+          amount: payment.amount * ratio,
+          bankAccountId: payment.bankAccountId,
         ),
     ];
   }
@@ -352,4 +407,14 @@ class SaleScreenCheckoutService {
       context: (partyId: partyId, itemIds: itemIds),
     );
   }
+}
+
+class _ReturnCheckoutGroup {
+  const _ReturnCheckoutGroup({
+    required this.sourceDocumentId,
+    required this.returnItems,
+  });
+
+  final String sourceDocumentId;
+  final List<ReturnItem> returnItems;
 }
