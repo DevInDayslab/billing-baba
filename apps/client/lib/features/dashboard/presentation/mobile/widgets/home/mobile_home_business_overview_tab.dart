@@ -74,6 +74,9 @@ class _MobileHomeBusinessOverviewTabState
       data: (viewState) {
         final dashboard = viewState.dashboard;
 
+        final scrollBottomInset =
+            MobileBottomNavigation.homeTabScrollBottomInset(context);
+
         return RefreshIndicator(
           onRefresh: () => ref.read(dashboardProvider.notifier).refresh(),
           child: CustomScrollView(
@@ -105,10 +108,9 @@ class _MobileHomeBusinessOverviewTabState
               SliverToBoxAdapter(
                 child: MobileFinancialAssetsRow(dashboard: dashboard),
               ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: MobileBottomNavigation.contentBottomPadding(context),
-                ),
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: scrollBottomInset),
+                sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
               ),
             ],
           ),
