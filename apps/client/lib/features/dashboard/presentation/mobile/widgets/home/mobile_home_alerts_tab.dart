@@ -232,7 +232,7 @@ class _MobileHomeAlertsTabState extends ConsumerState<MobileHomeAlertsTab>
                     ),
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: MobileBottomNavigation.contentBottomPadding(
+                        height: MobileBottomNavigation.homeTabScrollBottomInset(
                           context,
                         ),
                       ),
@@ -273,7 +273,7 @@ class _MobileHomeAlertsTabState extends ConsumerState<MobileHomeAlertsTab>
                     AppSpacing.lg,
                     AppSpacing.xs,
                     AppSpacing.lg,
-                    MobileBottomNavigation.contentBottomPadding(context),
+                    MobileBottomNavigation.homeTabScrollBottomInset(context),
                   ),
                   sliver: SliverList.separated(
                     itemCount: tasks.length,

@@ -32,6 +32,8 @@ import 'package:billing_baba/features/parties/utils/party_group_registry.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_profile_image_editor.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_settings_side_panel.dart';
 import 'package:billing_baba/features/parties/presentation/mobile/mobile_bulk_contact_import.dart';
+import 'package:billing_baba/features/parties/presentation/mobile/widgets/add_party/mobile_add_party_tab_bar.dart';
+import 'package:billing_baba/features/parties/presentation/mobile/widgets/add_party/mobile_add_party_theme.dart';
 import 'package:billing_baba/features/parties/presentation/mobile/widgets/device_contact_picker_sheet.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/gstin_verification_dialogs.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
@@ -76,6 +78,7 @@ const _saveBlue = Color(0xFF42A5F5);
 const _vyaparReceiveRadioColor = Color(0xFF00897B);
 const _openingBalanceAmountFieldWidth = 196.0;
 const _openingBalanceDateFieldWidth = 196.0;
+
 enum _PartyDialogDensityTier { comfortable, compact, tight }
 
 /// Responsive spacing and control sizes so the party dialog fits with less scrolling.
@@ -1055,8 +1058,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         : _resolvedBusinessState();
     _savedBillingAddressLine = party.addressLine;
     _savedBillingCity = party.city;
-    _savedBillingPincode =
-        Validators.normalizePincode(party.pincode) ?? '';
+    _savedBillingPincode = Validators.normalizePincode(party.pincode) ?? '';
     _savedBillingState = resolvedState;
     _savedBillingCountry = party.country.isNotEmpty ? party.country : 'India';
     _billingAddressLineController.text = party.addressLine;
@@ -1090,7 +1092,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         _showShippingAddress && _shippingMatchesBillingFields();
     _shippingSameAsBillingManuallyUnchecked =
         _showShippingAddress && !_shippingSameAsBilling;
-    _showDetailedShippingAddress = _savedShippingAddressLine.isNotEmpty ||
+    _showDetailedShippingAddress =
+        _savedShippingAddressLine.isNotEmpty ||
         _savedShippingCity.isNotEmpty ||
         _savedShippingPincode.isNotEmpty;
 
@@ -1347,7 +1350,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     final addressLine = _billingAddressLineController.text.trim();
     final city = _billingCityController.text.trim();
     final pincode =
-        Validators.normalizePincode(_billingPincodeController.text.trim()) ?? '';
+        Validators.normalizePincode(_billingPincodeController.text.trim()) ??
+        '';
     _savedBillingAddressLine = addressLine;
     _savedBillingCity = city;
     _savedBillingPincode = pincode;
@@ -1419,7 +1423,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     });
   }
 
-  void _applyShippingAutoFillFromBilling({bool includeOpenBillingDraft = false}) {
+  void _applyShippingAutoFillFromBilling({
+    bool includeOpenBillingDraft = false,
+  }) {
     final shippingEnabled = ref.read(partyShippingAddressEnabledProvider);
     if (!shippingEnabled || !_billingAddressHasContent()) return;
 
@@ -1428,7 +1434,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       _shippingSameAsBilling = true;
     }
     if (_shippingSameAsBilling) {
-      _syncShippingFromBilling(includeOpenBillingDraft: includeOpenBillingDraft);
+      _syncShippingFromBilling(
+        includeOpenBillingDraft: includeOpenBillingDraft,
+      );
       if (_showDetailedBillingAddress) {
         _showDetailedShippingAddress = true;
       }
@@ -1602,35 +1610,119 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         _verifiedGstin != null &&
         normalized.isNotEmpty &&
         normalized == _verifiedGstin;
+    final mobile = AppPlatform.current.isMobile;
+    final iconSize = mobile ? MobileAddPartyTheme.gstinVerifyIconSize : 18.0;
+    final constraints = mobile
+        ? MobileAddPartyTheme.gstinVerifyIconConstraints
+        : BoxConstraints.tightFor(
+            width: _partyDensity().controlHeight - 8,
+            height: _partyDensity().controlHeight - 2,
+          );
 
-    if (isVerified) {
-      return IconButton(
-        onPressed: _isVerifyingGstin
-            ? null
-            : _showStoredGstinVerificationDetails,
-        icon: const Icon(Icons.check_circle, size: 18, color: verifiedColor),
-        color: verifiedColor,
-        tooltip: 'View GST details',
+    Widget suffixButton({
+      required VoidCallback? onPressed,
+      required Widget icon,
+      required String tooltip,
+    }) {
+      final button = IconButton(
+        onPressed: onPressed,
+        icon: icon,
+        tooltip: tooltip,
         padding: EdgeInsets.zero,
-        constraints: BoxConstraints.tightFor(
-          width: _partyDensity().controlHeight - 8,
-          height: _partyDensity().controlHeight - 2,
-        ),
+        constraints: constraints,
         visualDensity: VisualDensity.compact,
+        alignment: mobile ? Alignment.centerRight : Alignment.center,
+      );
+      if (!mobile || MobileAddPartyTheme.gstinVerifyTrailingInset == 0) {
+        return button;
+      }
+      return Padding(
+        padding: const EdgeInsets.only(
+          right: MobileAddPartyTheme.gstinVerifyTrailingInset,
+        ),
+        child: button,
       );
     }
 
-    return IconButton(
+    if (isVerified) {
+      return suffixButton(
+        onPressed: _isVerifyingGstin
+            ? null
+            : _showStoredGstinVerificationDetails,
+        icon: Icon(Icons.check_circle, size: iconSize, color: verifiedColor),
+        tooltip: 'View GST details',
+      );
+    }
+
+    return suffixButton(
       onPressed: _isVerifyingGstin ? null : _verifyGstin,
-      icon: const Icon(Icons.search, size: 18),
-      color: AppColors.textSecondary,
-      tooltip: 'Verify GSTIN',
-      padding: EdgeInsets.zero,
-      constraints: BoxConstraints.tightFor(
-        width: _partyDensity().controlHeight - 8,
-        height: _partyDensity().controlHeight - 2,
+      icon: Icon(
+        Icons.search,
+        size: iconSize,
+        color: AppColors.textSecondary,
       ),
-      visualDensity: VisualDensity.compact,
+      tooltip: 'Verify GSTIN',
+    );
+  }
+
+  /// Mobile GSTIN uses [InputDecoration.suffixIcon] so the icon pins to the
+  /// trailing edge (Figma). Desktop keeps [SaleTextField]'s row suffix layout.
+  Widget _buildMobileGstinField({
+    required String hint,
+    required bool hasError,
+    String? errorText,
+  }) {
+    final density = _partyDensity();
+    final fieldHeight = density.controlHeight;
+    final fontSize = density.fieldFontSize;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: fieldHeight,
+          child: TextField(
+            controller: _gstinController,
+            focusNode: _gstinFocusNode,
+            style: _partyFieldTextStyle(),
+            inputFormatters: gstinInputFormatters,
+            maxLength: 15,
+            buildCounter:
+                (
+                  context, {
+                  required currentLength,
+                  required isFocused,
+                  maxLength,
+                }) => null,
+            onChanged: _handleGstinChanged,
+            decoration:
+                buildSaleFieldDecoration(
+                  hint: hint,
+                  hasError: hasError,
+                  compact: density.useCompactFields,
+                  suffixIcon: _buildGstinSuffixIcon(),
+                  suffixIconConstraints:
+                      MobileAddPartyTheme.gstinVerifyIconConstraints,
+                ).copyWith(
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: saleSingleLineFieldPadding(
+                      fieldHeight: fieldHeight,
+                      fontSize: fontSize,
+                    ).top,
+                  ),
+                ),
+          ),
+        ),
+        if (hasError && errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 2),
+            child: Text(
+              errorText,
+              style: const TextStyle(fontSize: 11, color: saleFieldErrorColor),
+            ),
+          ),
+      ],
     );
   }
 
@@ -2182,7 +2274,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       final title = _isEditMode ? 'Edit Party' : 'Add Party';
       return _wrapWithCloseGuard(
         Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: MobileAddPartyTheme.pageBackground,
           appBar: AppBar(
             backgroundColor: AppColors.surface,
             surfaceTintColor: Colors.transparent,
@@ -2243,6 +2335,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     required bool showHeader,
     required bool rounded,
   }) {
+    if (AppPlatform.current.isMobile) {
+      return _buildMobileDialogContent();
+    }
+
     return Material(
       color: AppColors.surface,
       borderRadius: rounded ? AppRadius.lgBorder : BorderRadius.zero,
@@ -2341,6 +2437,119 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     );
   }
 
+  _PartyDialogDensity _mobilePartyDensity() {
+    return const _PartyDialogDensity(
+      tier: _PartyDialogDensityTier.compact,
+      pagePaddingH: MobileAddPartyTheme.horizontalPadding,
+      pagePaddingTop: MobileAddPartyTheme.sectionSpacing,
+      pagePaddingBottom: MobileAddPartyTheme.sectionSpacing,
+      sectionGap: MobileAddPartyTheme.sectionSpacing,
+      gridRowGap: MobileAddPartyTheme.fieldSpacing,
+      profileImageSize: MobileAddPartyTheme.profilePhotoSize,
+      addressMinLines: 2,
+      showHeaderSubtitle: true,
+      headerTitleSize: 16,
+      gstTwoColumnMinWidth: 920,
+      gstLeftColumnWidth: 188,
+      tabIconSize: 14,
+      footerVerticalPadding: 5,
+      controlHeight: 40,
+      fieldFontSize: 14,
+    );
+  }
+
+  Widget _buildMobileDialogContent() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final density = _mobilePartyDensity();
+        const bottomScrollInset = 24.0;
+
+        return _PartyDialogDensityScope(
+          density: density,
+          child: Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ColoredBox(
+                      color: MobileAddPartyTheme.pageBackground,
+                      child: AppScrollbar(
+                        controller: _topFieldsScrollController,
+                        child: SingleChildScrollView(
+                          controller: _topFieldsScrollController,
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  density.pagePaddingH,
+                                  density.pagePaddingTop,
+                                  density.pagePaddingH,
+                                  0,
+                                ),
+                                child: _buildTopFields(),
+                              ),
+                              _buildMobileTabBar(),
+                              Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  density.pagePaddingH,
+                                  MobileAddPartyTheme.sectionSpacing,
+                                  density.pagePaddingH,
+                                  bottomScrollInset,
+                                ),
+                                child: AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeInOut,
+                                  alignment: Alignment.topCenter,
+                                  child: switch (_tabController.index) {
+                                    0 => _buildGstAddressTab(),
+                                    1 => _buildCreditBalanceTab(),
+                                    _ => _buildAdditionalFieldsTab(),
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  _buildFooter(),
+                ],
+              ),
+              if (_isSaving)
+                Positioned.fill(
+                  child: AbsorbPointer(
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      child: const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMobileTabBar() {
+    return MobileAddPartyTabBar(
+      tabs: MobileAddPartyTabBar.defaultTabs,
+      activeIndex: _tabController.index,
+      onTabSelected: (index) {
+        if (index == _tabController.index) return;
+        FocusManager.instance.primaryFocus?.unfocus();
+        _tabController.index = index;
+      },
+    );
+  }
+
   _PartyDialogDensity _partyDensity() => _PartyDialogDensityScope.of(context);
 
   /// Tab panes need a bounded height from [IndexedStack]; each tab scrolls when
@@ -2360,11 +2569,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     );
   }
 
-  TextStyle _partyFieldTextStyle() =>
-      saleFieldTextStyle.copyWith(
-        fontSize: _partyDensity().fieldFontSize,
-        height: 1,
-      );
+  TextStyle _partyFieldTextStyle() => saleFieldTextStyle.copyWith(
+    fontSize: _partyDensity().fieldFontSize,
+    height: 1,
+  );
 
   SaleTextField _partySaleTextField({
     required TextEditingController controller,
@@ -2382,6 +2590,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     ValueChanged<String>? onChanged,
     VoidCallback? onTap,
     TextCapitalization textCapitalization = TextCapitalization.none,
+    double? controlHeight,
   }) {
     final density = _partyDensity();
     return SaleTextField(
@@ -2391,7 +2600,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       enabled: enabled,
       borderless: borderless,
       compact: density.useCompactFields,
-      controlHeight: density.controlHeight,
+      controlHeight: controlHeight ?? density.controlHeight,
       style: _partyFieldTextStyle(),
       autofocus: autofocus,
       focusNode: focusNode,
@@ -2499,17 +2708,24 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       inputFormatters: const [CapitalizeFirstLetterFormatter()],
     );
 
-    final gstinField = _buildInlineTextField(
-      controller: _gstinController,
-      focusNode: _gstinFocusNode,
-      hint: _requiresGstin ? 'GSTIN *' : 'GSTIN',
-      hasError: _gstinError != null,
-      errorText: _gstinError,
-      maxLength: 15,
-      inputFormatters: gstinInputFormatters,
-      onChanged: _handleGstinChanged,
-      suffixIcon: _buildGstinSuffixIcon(),
-    );
+    final gstinHint = _requiresGstin ? 'GSTIN *' : 'GSTIN';
+    final gstinField = AppPlatform.current.isMobile
+        ? _buildMobileGstinField(
+            hint: gstinHint,
+            hasError: _gstinError != null,
+            errorText: _gstinError,
+          )
+        : _buildInlineTextField(
+            controller: _gstinController,
+            focusNode: _gstinFocusNode,
+            hint: gstinHint,
+            hasError: _gstinError != null,
+            errorText: _gstinError,
+            maxLength: 15,
+            inputFormatters: gstinInputFormatters,
+            onChanged: _handleGstinChanged,
+            suffixIcon: _buildGstinSuffixIcon(),
+          );
 
     final phoneField = ValueListenableBuilder<TextEditingValue>(
       valueListenable: _phoneController,
@@ -2519,11 +2735,13 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           hint: 'Mobile Number *',
           keyboardType: TextInputType.number,
           maxLength: 10,
-          prefix: Icon(
-            LucideIcons.phone,
-            size: 18,
-            color: AppColors.textSecondary.withValues(alpha: 0.55),
-          ),
+          prefix: AppPlatform.current.isMobile
+              ? _buildMobileIndiaPhonePrefix()
+              : Icon(
+                  LucideIcons.phone,
+                  size: 18,
+                  color: AppColors.textSecondary.withValues(alpha: 0.55),
+                ),
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(10),
@@ -2559,88 +2777,181 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         widget.duplicateFrom?.id ??
         _partyNameController.text.trim();
 
-    final basicDetailsBody = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PartyProfileImageEditor(
-              key: _profileImageEditorKey,
-              partyId: widget.partyToEdit?.id,
-              partyName: _partyNameController.text,
-              seed: seed.isEmpty ? 'party' : seed,
-              size: density.profileImageSize,
-              initialImageUrl: _profileImageUrl,
-              initialMediaAssetId: _profileMediaAssetId,
-              onChanged: ({required imageUrl, required mediaAssetId}) {
-                _profileImageUrl = imageUrl;
-                _profileMediaAssetId = mediaAssetId;
-                final partyId = widget.partyToEdit?.id;
-                if (partyId != null) {
-                  unawaited(
-                    ref
-                        .read(partyListProvider.notifier)
-                        .patchProfileImage(
-                          partyId,
-                          profileImageUrl: imageUrl,
-                          profileMediaAssetId: mediaAssetId,
-                          clear: imageUrl == null && mediaAssetId == null,
-                        ),
-                  );
-                }
-              },
-            ),
-            const SizedBox(width: FormSpacing.gutter),
-            Expanded(
-              child: FormGrid(
-                rowGap: density.gridRowGap,
-                cells: primaryCells,
+    final profileEditor = PartyProfileImageEditor(
+      key: _profileImageEditorKey,
+      partyId: widget.partyToEdit?.id,
+      partyName: _partyNameController.text,
+      seed: seed.isEmpty ? 'party' : seed,
+      size: density.profileImageSize,
+      initialImageUrl: _profileImageUrl,
+      initialMediaAssetId: _profileMediaAssetId,
+      onChanged: ({required imageUrl, required mediaAssetId}) {
+        _profileImageUrl = imageUrl;
+        _profileMediaAssetId = mediaAssetId;
+        final partyId = widget.partyToEdit?.id;
+        if (partyId != null) {
+          unawaited(
+            ref
+                .read(partyListProvider.notifier)
+                .patchProfileImage(
+                  partyId,
+                  profileImageUrl: imageUrl,
+                  profileMediaAssetId: mediaAssetId,
+                  clear: imageUrl == null && mediaAssetId == null,
+                ),
+          );
+        }
+      },
+    );
+
+    final tagRow = PartyRelationshipStatusDotRow(
+      selected: _partyStatusSelection,
+      enabled: !_isSaving,
+      dotSize: AppPlatform.current.isMobile ? 12 : 10,
+      onSelected: (status) {
+        setState(() => _partyStatusSelection = status);
+      },
+    );
+
+    final basicDetailsBody = AppPlatform.current.isMobile
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  profileEditor,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        top: MobileAddPartyTheme.photoColumnHeaderInset,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          partyNameField,
+                          if (showGstinField) ...[
+                            SizedBox(height: density.gridRowGap),
+                            gstinField,
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
-        if (_firstAdditionalPhoneError() != null) ...[
-          SizedBox(height: density.sectionGap / 2),
-          Padding(
-            padding: const EdgeInsets.only(left: 2),
-            child: Text(
-              _firstAdditionalPhoneError()!,
-              style: const TextStyle(fontSize: 11, color: AppColors.error),
-            ),
-          ),
-        ],
-        SizedBox(height: density.sectionGap),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _partyNameController,
-          builder: (context, value, _) {
-            final name = value.text.trim();
-            final label = name.isEmpty ? '<Party Name>' : "'$name'";
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
+              SizedBox(height: density.gridRowGap),
+              phoneField,
+              if (partyGroupingEnabled) ...[
+                SizedBox(height: density.gridRowGap),
+                _buildPartyGroupControls(),
+              ],
+              SizedBox(height: density.gridRowGap),
+              legalNameField,
+              SizedBox(height: density.gridRowGap),
+              _buildDefaultPriceTierField(),
+              if (_firstAdditionalPhoneError() != null) ...[
+                SizedBox(height: density.sectionGap / 2),
+                Text(
+                  _firstAdditionalPhoneError()!,
+                  style: const TextStyle(fontSize: 11, color: AppColors.error),
+                ),
+              ],
+              SizedBox(height: density.sectionGap),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _partyNameController,
+                builder: (context, value, _) {
+                  final name = value.text.trim();
+                  final label = name.isEmpty ? '<Party Name>' : "'$name'";
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$label will be printed on your invoice.',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'TAG:',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          tagRow,
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  profileEditor,
+                  const SizedBox(width: FormSpacing.gutter),
+                  Expanded(
+                    child: FormGrid(
+                      rowGap: density.gridRowGap,
+                      cells: primaryCells,
+                    ),
+                  ),
+                ],
+              ),
+              if (_firstAdditionalPhoneError() != null) ...[
+                SizedBox(height: density.sectionGap / 2),
+                Padding(
+                  padding: const EdgeInsets.only(left: 2),
                   child: Text(
-                    '$label will be printed on your invoice.',
+                    _firstAdditionalPhoneError()!,
                     style: const TextStyle(
                       fontSize: 11,
-                      color: AppColors.textSecondary,
+                      color: AppColors.error,
                     ),
                   ),
                 ),
-                PartyRelationshipStatusDotRow(
-                  selected: _partyStatusSelection,
-                  enabled: !_isSaving,
-                  onSelected: (status) {
-                    setState(() => _partyStatusSelection = status);
-                  },
-                ),
               ],
-            );
-          },
-        ),
-      ],
-    );
+              SizedBox(height: density.sectionGap),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _partyNameController,
+                builder: (context, value, _) {
+                  final name = value.text.trim();
+                  final label = name.isEmpty ? '<Party Name>' : "'$name'";
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$label will be printed on your invoice.',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      tagRow,
+                    ],
+                  );
+                },
+              ),
+            ],
+          );
 
     return _buildPartySectionPanel(
       title: 'Basic Details',
@@ -2664,6 +2975,32 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
   bool get _primaryMobileComplete =>
       PartyModel.normalizePhone(_phoneController.text).length == 10;
+
+  Widget _buildMobileIndiaPhonePrefix() {
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            '+91',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 1,
+            height: 22,
+            color: _cardBorder,
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
 
   Widget? _buildMobileNumberSuffixActions() {
     if (!_primaryMobileComplete) {
@@ -2849,7 +3186,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
   Widget _buildPartyGroupControls() {
     final entries = ref.watch(partyGroupsProvider);
-    final rootNames = rootPartyGroups(entries).map((entry) => entry.name).toList();
+    final rootNames = rootPartyGroups(
+      entries,
+    ).map((entry) => entry.name).toList();
     final parent = _partyGroupParent;
     final hasSubgroups =
         parent.isNotEmpty && partyGroupHasSubgroups(entries, parent);
@@ -2952,6 +3291,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     Widget? prefix,
     Widget? suffixIcon,
     ValueChanged<String>? onChanged,
+    double? controlHeight,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2968,6 +3308,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           prefix: prefix,
           suffixIcon: suffixIcon,
           onChanged: onChanged,
+          controlHeight: controlHeight,
         ),
         if (hasError && errorText != null)
           Padding(
@@ -3075,6 +3416,52 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     );
   }
 
+  Widget _buildMobilePartySectionHeader({
+    required String title,
+    required IconData titleIcon,
+    required Color titleIconColor,
+    required _PartyDialogDensity density,
+    Widget? titleTrailing,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: titleIconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(titleIcon, size: 18, color: titleIconColor),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: density.fieldFontSize + 2,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (titleTrailing != null) ...[
+              const Spacer(),
+              titleTrailing,
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Divider(height: 1, color: Color(0xFFE8EAED)),
+      ],
+    );
+  }
+
   Widget _buildPartySectionPanel({
     required String title,
     required IconData titleIcon,
@@ -3084,7 +3471,69 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     bool expandToMaxHeight = false,
   }) {
     final density = _partyDensity();
-    final inset = density.isTight ? 10.0 : 14.0;
+    final inset = AppPlatform.current.isMobile
+        ? MobileAddPartyTheme.cardPadding
+        : (density.isTight ? 10.0 : 14.0);
+
+    final header = AppPlatform.current.isMobile
+        ? _buildMobilePartySectionHeader(
+            title: title,
+            titleIcon: titleIcon,
+            titleIconColor: titleIconColor,
+            titleTrailing: titleTrailing,
+            density: density,
+          )
+        : Row(
+            children: [
+              Icon(titleIcon, size: 18, color: titleIconColor),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: density.fieldFontSize + 1,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              if (titleTrailing != null) ...[
+                const Spacer(),
+                titleTrailing,
+              ],
+            ],
+          );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: expandToMaxHeight ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        header,
+        SizedBox(
+          height: AppPlatform.current.isMobile
+              ? density.sectionGap
+              : density.sectionGap + 2,
+        ),
+        if (expandToMaxHeight)
+          Expanded(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: child,
+            ),
+          )
+        else
+          child,
+      ],
+    );
+
+    if (AppPlatform.current.isMobile) {
+      return Container(
+        margin: const EdgeInsets.only(
+          bottom: MobileAddPartyTheme.sectionSpacing,
+        ),
+        padding: EdgeInsets.all(inset),
+        decoration: MobileAddPartyTheme.sectionCardDecoration(),
+        child: body,
+      );
+    }
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -3094,41 +3543,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       ),
       child: Padding(
         padding: EdgeInsets.all(inset),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize:
-              expandToMaxHeight ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Icon(titleIcon, size: 18, color: titleIconColor),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: density.fieldFontSize + 1,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                if (titleTrailing != null) ...[
-                  const Spacer(),
-                  titleTrailing,
-                ],
-              ],
-            ),
-            SizedBox(height: density.sectionGap + 2),
-            if (expandToMaxHeight)
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: child,
-                ),
-              )
-            else
-              child,
-          ],
-        ),
+        child: body,
       ),
     );
   }
@@ -3315,7 +3730,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
               } else {
                 _restoreBillingDetailedDraft();
                 _showDetailedBillingAddress = true;
-                _applyShippingAutoFillFromBilling(includeOpenBillingDraft: true);
+                _applyShippingAutoFillFromBilling(
+                  includeOpenBillingDraft: true,
+                );
               }
             });
           },
@@ -3397,20 +3814,20 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
               )
             : null;
 
+        final nestShippingInBilling = !AppPlatform.current.isMobile;
+
         final billingPanel = _buildPartySectionPanel(
           title: 'Billing Address',
           titleIcon: LucideIcons.mapPin,
           titleIconColor: AppColors.primary,
-          titleTrailing:
-              !shippingAddressEnabled ||
-                  showShippingBlock
+          titleTrailing: !shippingAddressEnabled || showShippingBlock
               ? null
               : _buildEnableShippingAddressLink(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               billingBody,
-              if (shippingBody != null) ...[
+              if (nestShippingInBilling && shippingBody != null) ...[
                 SizedBox(height: gap + 4),
                 _buildShippingAddressHeader(density),
                 SizedBox(height: density.isTight ? 4 : FormSpacing.label),
@@ -3420,6 +3837,26 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           ),
         );
 
+        final mobileShippingPanel =
+            !nestShippingInBilling && shippingBody != null
+            ? _buildPartySectionPanel(
+                title: 'Shipping Address',
+                titleIcon: LucideIcons.truck,
+                titleIconColor: const Color(0xFFF97316),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_billingAddressHasContent())
+                      Padding(
+                        padding: EdgeInsets.only(bottom: density.sectionGap),
+                        child: _buildShippingAddressHeader(density),
+                      ),
+                    shippingBody,
+                  ],
+                ),
+              )
+            : null;
+
         if (isNarrow) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3427,6 +3864,10 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
               gstDetailsPanel,
               SizedBox(height: columnGap),
               billingPanel,
+              if (mobileShippingPanel != null) ...[
+                SizedBox(height: columnGap),
+                mobileShippingPanel,
+              ],
             ],
           );
         }
@@ -3525,6 +3966,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   }
 
   Widget _buildEnableShippingAddressLink() {
+    final compact = AppPlatform.current.isMobile;
     return TextButton(
       onPressed: () => setState(() {
         _showShippingAddress = true;
@@ -3534,13 +3976,21 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       }),
       style: TextButton.styleFrom(
         foregroundColor: AppColors.primary,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 4 : 8,
+          vertical: 4,
+        ),
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      child: const Text(
+      child: Text(
         '+ Enable Shipping Address',
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(
+          fontSize: compact ? 11 : 12,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -3652,9 +4102,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                showDetailed
-                    ? LucideIcons.eyeOff
-                    : LucideIcons.eye,
+                showDetailed ? LucideIcons.eyeOff : LucideIcons.eye,
                 size: 16,
                 color: AppColors.primary,
               ),
@@ -3703,9 +4151,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
             hint: 'Street, building, area',
             textCapitalization: TextCapitalization.sentences,
             enabled: !readOnly,
-            onChanged: onFieldChanged == null
-                ? null
-                : (_) => onFieldChanged(),
+            onChanged: onFieldChanged == null ? null : (_) => onFieldChanged(),
           ),
         );
 
@@ -3716,9 +4162,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
             hint: 'City',
             textCapitalization: TextCapitalization.words,
             enabled: !readOnly,
-            onChanged: onFieldChanged == null
-                ? null
-                : (_) => onFieldChanged(),
+            onChanged: onFieldChanged == null ? null : (_) => onFieldChanged(),
           ),
         );
 
@@ -3743,9 +4187,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
             inputFormatters: indianPincodeInputFormatters,
             maxLength: 6,
             enabled: !readOnly,
-            onChanged: onFieldChanged == null
-                ? null
-                : (_) => onFieldChanged(),
+            onChanged: onFieldChanged == null ? null : (_) => onFieldChanged(),
           ),
         );
 
@@ -3862,11 +4304,13 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         final columnGap = density.isTight ? 10.0 : FormSpacing.gutter;
         final isNarrow = constraints.maxWidth < 640;
 
+        final expandPanels = !isNarrow && !AppPlatform.current.isMobile;
+
         final openingBalancePanel = _buildPartySectionPanel(
           title: 'Opening Balance',
           titleIcon: LucideIcons.user,
           titleIconColor: AppColors.primary,
-          expandToMaxHeight: !isNarrow,
+          expandToMaxHeight: expandPanels,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -3882,7 +4326,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           title: 'Credit Limit',
           titleIcon: LucideIcons.circleMinus,
           titleIconColor: AppColors.primary,
-          expandToMaxHeight: !isNarrow,
+          expandToMaxHeight: expandPanels,
           child: _buildVyaparCreditLimitSection(),
         );
 
@@ -3954,6 +4398,17 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       onDateSelected: (date) =>
           setState(() => _openingBalanceAsOfDate = _dateOnly(date)),
     );
+
+    if (AppPlatform.current.isMobile) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: openingBalance),
+          SizedBox(width: gap),
+          Expanded(child: asOfDate),
+        ],
+      );
+    }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4156,8 +4611,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
               'Custom Limit',
               style: TextStyle(
                 fontSize: density.fieldFontSize,
-                fontWeight:
-                    !noLimitActive ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: !noLimitActive ? FontWeight.w700 : FontWeight.w500,
                 color: !noLimitActive
                     ? AppColors.textPrimary
                     : AppColors.textSecondary,
@@ -4206,8 +4660,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       final label = config.label.trim().isEmpty
           ? PartyAdditionalFieldCatalog.defaultLabelForIndex(i)
           : config.label.trim();
-      if (i == 3 &&
-          config.valueKind == PartyAdditionalFieldValueKind.date) {
+      if (i == 3 && config.valueKind == PartyAdditionalFieldValueKind.date) {
         rows.add(
           _buildAdditionalDateFieldRow(
             label: label,
@@ -4491,9 +4944,12 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         child: Row(
           children: [
             Expanded(
-              child: TextButton(
+              child: OutlinedButton(
                 onPressed: _isSaving ? null : () => _save(saveAndNew: true),
-                style: TextButton.styleFrom(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  backgroundColor: AppColors.surface,
+                  side: const BorderSide(color: Color(0xFFD0D5DD)),
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
                     borderRadius: AppRadius.mdBorder,
@@ -4502,7 +4958,6 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 child: Text(
                   'Save & New',
                   style: theme.textTheme.titleSmall?.copyWith(
-                    color: AppColors.textSecondary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

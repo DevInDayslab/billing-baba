@@ -140,7 +140,7 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
                   bottom: false,
                   child: MobileAppHeader(
                     onBusinessTap: () => context.push(AppRoutes.businessList),
-                    onSettingsTap: () => context.push(AppRoutes.settings),
+                    onSettingsTap: () => context.push(AppRoutes.settingsMenu),
                     onNotificationTap: () =>
                         context.push(AppRoutes.notifications),
                   ),

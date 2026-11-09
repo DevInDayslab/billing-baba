@@ -17,14 +17,22 @@ Future<T?> showMobileBottomSheet<T>({
   double? heightFraction,
   bool scrollBody = true,
 }) {
+  // Modal route [MediaQuery.padding] is often zero; capture insets from opener.
+  final openerTopInset = MediaQuery.viewPaddingOf(context).top;
+
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useRootNavigator: useRootNavigator,
     isDismissible: isDismissible,
     enableDrag: enableDrag,
+    useSafeArea: false,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
+      final modalTopInset = MediaQuery.viewPaddingOf(sheetContext).top;
+      final topInset =
+          openerTopInset > 0 ? openerTopInset : modalTopInset;
+
       final sheet = MobileBottomSheet(
         title: title,
         titleWidget: titleWidget,
@@ -32,10 +40,13 @@ Future<T?> showMobileBottomSheet<T>({
         maxHeightFraction: maxHeightFraction,
         heightFraction: heightFraction,
         scrollBody: scrollBody,
+        topSafeAreaInset: topInset,
         child: builder(sheetContext),
       );
 
       if (!isDismissible) return sheet;
+
+      final pinBelowStatusBar = heightFraction != null && topInset > 0;
 
       // Scroll-controlled sheets fill the screen; transparent areas above the
       // panel do not hit the modal barrier, so we catch outside taps here.
@@ -47,7 +58,13 @@ Future<T?> showMobileBottomSheet<T>({
               behavior: HitTestBehavior.opaque,
             ),
           ),
-          sheet,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            top: pinBelowStatusBar ? topInset : null,
+            child: sheet,
+          ),
         ],
       );
     },
@@ -65,6 +82,7 @@ class MobileBottomSheet extends StatelessWidget {
     this.maxHeightFraction = 0.92,
     this.heightFraction,
     this.scrollBody = true,
+    this.topSafeAreaInset,
   });
 
   final Widget child;
@@ -79,14 +97,22 @@ class MobileBottomSheet extends StatelessWidget {
   /// When false, [child] is placed directly in the body (for internal scroll layouts).
   final bool scrollBody;
 
+  /// Status-bar / notch inset from the sheet opener (modal [MediaQuery] may be 0).
+  final double? topSafeAreaInset;
+
   @override
   Widget build(BuildContext context) {
     final viewInsets = MediaQuery.viewInsetsOf(context);
     final screenHeight = MediaQuery.sizeOf(context).height;
+    final respectTopSafeArea = heightFraction != null;
+    final topInset = respectTopSafeArea ? _resolveTopSafeInset(context) : 0.0;
+    final availableHeight = screenHeight - topInset - viewInsets.bottom;
     final fixedHeight = heightFraction == null
         ? null
-        : screenHeight * heightFraction!;
-    final maxHeight = screenHeight * maxHeightFraction;
+        : availableHeight * heightFraction!;
+    final maxHeight = respectTopSafeArea
+        ? availableHeight * maxHeightFraction
+        : screenHeight * maxHeightFraction;
     final resolvedTitle =
         titleWidget ??
         (title == null
@@ -138,6 +164,14 @@ class MobileBottomSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  double _resolveTopSafeInset(BuildContext context) {
+    final captured = topSafeAreaInset;
+    if (captured != null && captured > 0) return captured;
+    final viewPadding = MediaQuery.viewPaddingOf(context).top;
+    if (viewPadding > 0) return viewPadding;
+    return MediaQuery.paddingOf(context).top;
   }
 }
 

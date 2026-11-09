@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @source '../src';
 
-@import './styles/lovable-landing.css';
+@import './styles/site.css';
 
 /* Invite / invoice & legacy pages: keep rupee-friendly stack */
 :root {

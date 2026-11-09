@@ -1,11 +1,12 @@
+import 'dart:async';
+
+import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/notifications/application/notification_providers.dart';
 import 'package:billing_baba/features/notifications/domain/models/notification_model.dart';
+import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Mobile notification preferences screen.
 class MobileNotificationSettingsScreen extends ConsumerWidget {
@@ -20,22 +21,14 @@ class MobileNotificationSettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.textPrimary,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft),
-          onPressed: () => context.pop(),
-        ),
-        title: Text(
-          'Notifications',
-          style: AppTypography.inter(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+      appBar: MobileAppBar(
+        title: 'Notifications',
+        showBackButton: true,
+        showBusinessHeader: false,
+        showNotification: false,
+        showSettings: false,
+        onBack: () =>
+            unawaited(navigateBackFromMobileSettingsRoute(context)),
       ),
       body: preferencesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),

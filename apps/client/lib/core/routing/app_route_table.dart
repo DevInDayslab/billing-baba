@@ -888,7 +888,13 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: AppRoutes.settings,
-                redirect: (context, state) => AppRoutes.settingsGeneral,
+                redirect: (context, state) => AppPlatform.current.isMobile
+                    ? AppRoutes.settingsMenu
+                    : AppRoutes.settingsGeneral,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsMenu,
+                pageBuilder: _settingsSectionPage,
               ),
               GoRoute(
                 path: '/settings/users',
