@@ -10,6 +10,7 @@ import { requireOwnerOrManager } from '../shared/require-owner-or-manager.middle
 import { createNazdikwalaIntegrationController } from './nazdikwala-integration.controller';
 
 const captureRawBodyPaths = [
+  '/nazdikwala/link/preview',
   '/nazdikwala/link/authorize',
   '/nazdikwala/link/complete',
   '/nazdikwala/partner/ping',
@@ -52,6 +53,11 @@ export const createNazdikwalaIntegrationRoutes = (
     const userRead = [authenticate, requireBusiness];
 
     app.post('/nazdikwala/link/initiate', { preHandler: userAuth }, controller.initiate);
+    app.post(
+      '/nazdikwala/link/preview',
+      { preHandler: [platformHmac] },
+      controller.preview,
+    );
     app.post(
       '/nazdikwala/link/authorize',
       { preHandler: [platformHmac] },

@@ -805,4 +805,68 @@ describe.skipIf(!canRunDbTests)('Nazdikwala integration auth', () => {
     },
     INTEGRATION_TIMEOUT_MS,
   );
+
+  test(
+    'link initiate embeds code in qr_payload and preview does not consume challenge',
+    async () => {
+      await disconnectIfConnected();
+      resetIntegrationRateLimitsForTests();
+      const initiated = await app.inject({
+        method: 'POST',
+        url: `${prefix}/link/initiate`,
+        headers: jsonAuthHeaders(ownerToken),
+        payload: {
+          schema_version: 1,
+          business_id: businessId,
+          idempotency_key: crypto.randomUUID(),
+        },
+      });
+      expect(initiated.statusCode).toBe(200);
+      const initBody = initiated.json() as {
+        data: {
+          link_challenge_id: string;
+          challenge_code: string;
+          qr_payload: string;
+        };
+      };
+      expect(initBody.data.qr_payload).toMatch(
+        /^billingbaba:\/\/pairing\/v1\/[A-Za-z0-9_-]+$/,
+      );
+
+      const previewPayload = {
+        schema_version: 1 as const,
+        challenge_code: initBody.data.challenge_code,
+      };
+      const signedPreview = signPlatformRequest(platformSecret, previewPayload);
+      const preview = await app.inject({
+        method: 'POST',
+        url: `${prefix}/link/preview`,
+        headers: signedPreview.headers,
+        payload: signedPreview.payload,
+      });
+      expect(preview.statusCode).toBe(200);
+      const previewBody = preview.json() as {
+        link_challenge_id: string;
+        business_display_name: string;
+      };
+      expect(previewBody.link_challenge_id).toBe(initBody.data.link_challenge_id);
+      expect(previewBody.business_display_name).toBeTruthy();
+
+      const signedAuthorize = signPlatformRequest(platformSecret, {
+        schema_version: 1,
+        link_challenge_id: initBody.data.link_challenge_id,
+        challenge_code: initBody.data.challenge_code,
+        nazdikwala_vendor_id: vendorId,
+        idempotency_key: crypto.randomUUID(),
+      });
+      const authorized = await app.inject({
+        method: 'POST',
+        url: `${prefix}/link/authorize`,
+        headers: signedAuthorize.headers,
+        payload: signedAuthorize.payload,
+      });
+      expect(authorized.statusCode).toBe(200);
+    },
+    INTEGRATION_TIMEOUT_MS,
+  );
 });

@@ -461,11 +461,21 @@ Vendor owner submits BB-issued challenge.
   "link_challenge_id": "uuid",
   "challenge_code": "123456",
   "expires_at": "ISO-8601",
-  "qr_payload": "billingbaba://integration-link/{link_challenge_id}"
+  "qr_payload": "billingbaba://pairing/v1/{base64url_token}"
 }
 ```
 
+`qr_payload` token decodes to `{ "v": 1, "c": "<link_challenge_id>", "p": "<6-digit code>" }` per [AMENDMENT_v5.3_pairing_ux.md](./AMENDMENT_v5.3_pairing_ux.md). Do not log payload contents.
+
 Challenge single-use; code stored hashed server-side; max verification attempts and rate limits per [BB_AUTH_IMPLEMENTATION.md](./BB_AUTH_IMPLEMENTATION.md).
+
+---
+
+#### BB-INT-001c · `POST /api/v1/integrations/nazdikwala/link/preview` — **IMPLEMENTED** (v5.3)
+
+**Auth:** Platform-HMAC (Nazdikwala only)
+
+Non-consuming challenge validation for mobile confirmation UI. See [AMENDMENT_v5.3_pairing_ux.md](./AMENDMENT_v5.3_pairing_ux.md).
 
 ---
 

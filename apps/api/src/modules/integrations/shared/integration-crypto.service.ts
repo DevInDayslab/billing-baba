@@ -62,6 +62,18 @@ export function hashChallengeCode(
     .digest('hex');
 }
 
+/** v5.3 code-only preview lookup — peppered, without challenge id in the key. */
+export function hashChallengeCodeLookup(
+  code: string,
+  integration: IntegrationConfig,
+): string {
+  const pepper = integration.secretEncryptionKey.toString('base64');
+  return crypto
+    .createHash('sha256')
+    .update(`pairing:${code}:${pepper}`)
+    .digest('hex');
+}
+
 export function verifyChallengeCode(
   linkChallengeId: string,
   code: string,

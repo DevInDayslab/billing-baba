@@ -53,6 +53,7 @@ export const integrationLinkChallenges = pgTable(
       .notNull()
       .references(() => businessIntegrations.integrationId),
     codeHash: text('code_hash').notNull(),
+    codeLookupHash: text('code_lookup_hash'),
     expiresAt: timestamptz('expires_at').notNull(),
     consumedAt: timestamptz('consumed_at'),
     invalidatedAt: timestamptz('invalidated_at'),
@@ -65,6 +66,7 @@ export const integrationLinkChallenges = pgTable(
   (table) => [
     index('idx_integration_link_challenges_business').on(table.businessId),
     index('idx_integration_link_challenges_integration').on(table.integrationId),
+    index('idx_integration_link_challenges_code_lookup').on(table.codeLookupHash),
   ],
 );
 

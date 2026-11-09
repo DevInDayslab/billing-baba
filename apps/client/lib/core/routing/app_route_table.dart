@@ -3,10 +3,10 @@ import 'package:billing_baba/core/providers/cold_start_warm_provider.dart';
 import 'package:billing_baba/core/routing/app_navigator_key.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/sync/application/sync_engine_lifecycle_provider.dart';
-import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/accounting/application/accounting_route_guard.dart';
 import 'package:billing_baba/features/accounting/presentation/accountant_hub_page.dart';
 import 'package:billing_baba/features/accounting/presentation/journal_entries_page.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/auth/presentation/login_page.dart';
 import 'package:billing_baba/features/auth/presentation/splash_page.dart';
 import 'package:billing_baba/features/auth/presentation/user_profile_page.dart';
@@ -21,20 +21,9 @@ import 'package:billing_baba/features/collaboration/application/permission_servi
 import 'package:billing_baba/features/collaboration/domain/models/company_session.dart';
 import 'package:billing_baba/features/collaboration/guards/access_denied_page.dart';
 import 'package:billing_baba/features/collaboration/guards/permission_guard.dart';
-import 'package:billing_baba/features/licensing/guards/license_route_guard.dart';
-import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
-import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
-import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
-import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
-import 'package:billing_baba/features/settings/application/party_settings_route_guard.dart';
-import 'package:billing_baba/features/settings/models/accounting_settings.dart';
-import 'package:billing_baba/features/settings/models/general_settings.dart';
-import 'package:billing_baba/features/settings/models/party_settings.dart';
 import 'package:billing_baba/features/collaboration/presentation/sync_share_page.dart';
 import 'package:billing_baba/features/crm/presentation/crm_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/coming_soon_page.dart';
-import 'package:billing_baba/features/other_products/presentation/other_products_accounts_page.dart';
-import 'package:billing_baba/features/other_products/presentation/other_products_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/home_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/dashboard_page.dart';
 import 'package:billing_baba/features/developer/models/developer_sub_route.dart';
@@ -48,29 +37,31 @@ import 'package:billing_baba/features/inventory/presentation/godowns_screen.dart
 import 'package:billing_baba/features/inventory/presentation/item_details_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/items_page.dart';
 import 'package:billing_baba/features/inventory/presentation/units_screen.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/guards/license_route_guard.dart';
+import 'package:billing_baba/features/loans/presentation/add_loan_account_page.dart';
+import 'package:billing_baba/features/loans/presentation/add_loan_transaction_page.dart';
+import 'package:billing_baba/features/loans/presentation/loan_account_detail_page.dart';
 import 'package:billing_baba/features/notifications/presentation/mobile/notification_settings_screen.dart';
 import 'package:billing_baba/features/notifications/presentation/notifications_page.dart';
+import 'package:billing_baba/features/other_income/presentation/add_other_income_page.dart';
+import 'package:billing_baba/features/other_products/presentation/other_products_accounts_page.dart';
+import 'package:billing_baba/features/other_products/presentation/other_products_page.dart';
 import 'package:billing_baba/features/parties/presentation/parties_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
-import 'package:billing_baba/features/sale_screen/application/sale_create_route_redirect.dart';
-import 'package:billing_baba/features/sale_screen/application/sale_edit_route_redirect.dart';
-import 'package:billing_baba/features/sale_screen/presentation/sale_screen_entry_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_debit_note_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_expense_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_payment_out_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_purchase_fa_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_purchase_order_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_purchase_page.dart';
-import 'package:billing_baba/features/other_income/presentation/add_other_income_page.dart';
 import 'package:billing_baba/features/purchases/presentation/expenses_page.dart';
 import 'package:billing_baba/features/purchases/presentation/payment_out_page.dart';
 import 'package:billing_baba/features/purchases/presentation/purchase_bills_page.dart';
 import 'package:billing_baba/features/purchases/presentation/purchase_fa_page.dart';
 import 'package:billing_baba/features/purchases/presentation/purchase_order_page.dart';
 import 'package:billing_baba/features/purchases/presentation/purchase_return_page.dart';
-import 'package:billing_baba/features/loans/presentation/add_loan_account_page.dart';
-import 'package:billing_baba/features/loans/presentation/add_loan_transaction_page.dart';
-import 'package:billing_baba/features/loans/presentation/loan_account_detail_page.dart';
+import 'package:billing_baba/features/recycle_bin/presentation/recycle_bin_page.dart';
 import 'package:billing_baba/features/reports/presentation/mobile/models/stock_summary_mobile_filters.dart';
 import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile_item_detail_report_screen.dart';
 import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile_report_group_screen.dart';
@@ -78,6 +69,9 @@ import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile
 import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile_reports_hub_screen.dart';
 import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile_stock_summary_screen.dart';
 import 'package:billing_baba/features/reports/presentation/reports_page.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_create_route_redirect.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_edit_route_redirect.dart';
+import 'package:billing_baba/features/sale_screen/presentation/sale_screen_entry_page.dart';
 import 'package:billing_baba/features/sales/presentation/add_credit_note_page.dart';
 import 'package:billing_baba/features/sales/presentation/add_delivery_challan_page.dart';
 import 'package:billing_baba/features/sales/presentation/add_estimate_page.dart';
@@ -97,6 +91,14 @@ import 'package:billing_baba/features/sales/presentation/sale_fa_page.dart';
 import 'package:billing_baba/features/sales/presentation/sale_invoices_page.dart';
 import 'package:billing_baba/features/sales/presentation/sale_order_page.dart';
 import 'package:billing_baba/features/sales/presentation/sale_return_page.dart';
+import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_route_guard.dart';
+import 'package:billing_baba/features/settings/models/accounting_settings.dart';
+import 'package:billing_baba/features/settings/models/general_settings.dart';
+import 'package:billing_baba/features/settings/models/party_settings.dart';
 import 'package:billing_baba/features/settings/models/settings_tab.dart';
 import 'package:billing_baba/features/settings/presentation/settings_desktop_route.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_processing_page.dart';
@@ -105,11 +107,9 @@ import 'package:billing_baba/features/subscription/presentation/mobile/review_or
 import 'package:billing_baba/features/utilities/presentation/barcode_generator_page.dart';
 import 'package:billing_baba/features/utilities/presentation/bulk_update_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/export_items_page.dart';
-import 'package:billing_baba/features/recycle_bin/presentation/recycle_bin_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_parties_page.dart';
 import 'package:flutter/material.dart';
-import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -661,8 +661,8 @@ GoRouter createAppRouter({
                   state.uri.queryParameters['loanAccountId'];
               final type = state.uri.queryParameters['type'];
               final query = {
-                if (loanAccountId != null) 'loanAccountId': loanAccountId,
-                if (type != null) 'type': type,
+                'loanAccountId': ?loanAccountId,
+                'type': ?type,
               };
               return Uri(
                 path: AppRoutes.addLoanTransaction,
@@ -951,6 +951,10 @@ GoRouter createAppRouter({
               ),
               GoRoute(
                 path: AppRoutes.settingsBackup,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsIntegrationsNazdikwala,
                 pageBuilder: _settingsSectionPage,
               ),
               GoRoute(

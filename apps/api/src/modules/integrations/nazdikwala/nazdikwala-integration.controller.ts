@@ -6,6 +6,7 @@ import {
   linkAuthorizeBodySchema,
   linkCompleteBodySchema,
   linkInitiateBodySchema,
+  linkPreviewBodySchema,
   mutateIdempotencyBodySchema,
   reconnectBodySchema,
 } from './nazdikwala-integration.schemas';
@@ -27,6 +28,20 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         jwtBusinessId: request.businessId,
       });
       return sendData(reply, result.data);
+    },
+
+    preview: async (request: FastifyRequest, reply: FastifyReply) => {
+      const parsed = linkPreviewBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
+      }
+      const result = await service.linkPreview({
+        linkChallengeId: parsed.data.link_challenge_id,
+        challengeCode: parsed.data.challenge_code,
+        clientIp: request.ip,
+        correlationId: request.id,
+      });
+      return reply.status(200).send(result);
     },
 
     authorize: async (request: FastifyRequest, reply: FastifyReply) => {

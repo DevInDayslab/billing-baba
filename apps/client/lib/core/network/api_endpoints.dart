@@ -51,6 +51,8 @@ abstract final class ApiEndpoints {
   static String syncMediaUrl(String assetId) => '$sync/media/$assetId/url';
   static const health = '/api/v1/health';
 
+  static const nazdikwalaIntegration = '/api/v1/integrations/nazdikwala';
+
   static const inventory = '/api/v1/inventory';
   static const inventoryCategories = '$inventory/categories';
   static String inventoryCategory(String id) => '$inventoryCategories/$id';

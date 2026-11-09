@@ -10,6 +10,7 @@ import {
   generatePartnerSecret,
   generateSixDigitChallengeCode,
   hashChallengeCode,
+  hashChallengeCodeLookup,
   hashOpaqueToken,
   verifyChallengeCode,
 } from '../shared/integration-crypto.service';
@@ -18,13 +19,17 @@ import {
   hashRequestBody,
   storeIdempotentResponse,
 } from '../shared/integration-idempotency.service';
-import { assertAuthorizeRateLimits } from '../shared/integration-rate-limit.service';
+import {
+  assertAuthorizeRateLimits,
+  assertPreviewCodeRateLimits,
+} from '../shared/integration-rate-limit.service';
 import { IntegrationErrors } from '../shared/integration-errors';
 import {
   assertTransition,
   type IntegrationStatus,
 } from '../shared/integration-state-machine';
 import { requireIntegrationConfig } from '../shared/integration-context';
+import { encodePairingQrPayload } from '../shared/pairing-qr-payload';
 import { PlatformSecretService } from '../shared/platform-secret.service';
 import { NazdikwalaIntegrationRepository } from './nazdikwala-integration.repository';
 
@@ -70,33 +75,40 @@ export class NazdikwalaIntegrationService {
       return cached;
     }
 
-    let integration = await this.repo.findByBusinessId(input.businessId);
-    if (!integration) {
-      integration = await this.repo.upsertPendingIntegration(input.businessId);
-    }
+    const existing = await this.repo.findByBusinessId(input.businessId);
+    const integration =
+      existing ??
+      (await this.repo.upsertPendingIntegration(input.businessId));
     if (integration.status === 'connected') {
       throw IntegrationErrors.alreadyConnected();
     }
 
     const challengeCode = generateSixDigitChallengeCode();
     const linkChallengeId = randomUUID();
+    const integrationCfg = this.integrationConfig();
     const codeHash = hashChallengeCode(
       linkChallengeId,
       challengeCode,
-      this.integrationConfig(),
+      integrationCfg,
     );
+    const codeLookupHash = hashChallengeCodeLookup(challengeCode, integrationCfg);
     const expiresAt = new Date(
-      Date.now() +
-        this.integrationConfig().operational.challengeTtlMinutes * 60_000,
+      Date.now() + integrationCfg.operational.challengeTtlMinutes * 60_000,
     );
     const challenge = await this.repo.insertChallenge({
       linkChallengeId,
       businessId: input.businessId,
       integrationId: integration.integrationId,
       codeHash,
+      codeLookupHash,
       expiresAt,
-      maxAttempts: this.integrationConfig().operational.challengeMaxAttempts,
+      maxAttempts: integrationCfg.operational.challengeMaxAttempts,
     });
+
+    const qrPayload = encodePairingQrPayload(
+      challenge.linkChallengeId,
+      challengeCode,
+    );
 
     const response = {
       data: {
@@ -105,7 +117,7 @@ export class NazdikwalaIntegrationService {
         challenge_code: challengeCode,
         expires_at: expiresAt.toISOString(),
         integration_id: integration.integrationId,
-        qr_payload: `billingbaba://integration-link/${challenge.linkChallengeId}`,
+        qr_payload: qrPayload,
       },
     };
 
@@ -128,6 +140,110 @@ export class NazdikwalaIntegrationService {
     });
 
     return response;
+  }
+
+  /** Non-consuming validation for confirmation UI; authorize+complete re-validate. */
+  async linkPreview(input: {
+    linkChallengeId?: string;
+    challengeCode?: string;
+    clientIp: string;
+    correlationId?: string;
+  }) {
+    this.assertConfigured();
+
+    const codeOnly = !input.linkChallengeId?.trim();
+    let codeLookupHash: string | undefined;
+    if (codeOnly && input.challengeCode?.trim()) {
+      codeLookupHash = hashChallengeCodeLookup(
+        input.challengeCode,
+        this.integrationConfig(),
+      );
+      assertPreviewCodeRateLimits(
+        this.integrationConfig(),
+        input.clientIp,
+        codeLookupHash,
+      );
+    } else if (input.linkChallengeId) {
+      assertAuthorizeRateLimits(
+        this.integrationConfig(),
+        input.linkChallengeId,
+        input.clientIp,
+      );
+    }
+
+    let challenge = null as Awaited<
+      ReturnType<NazdikwalaIntegrationRepository['findChallenge']>
+    >;
+
+    if (input.linkChallengeId?.trim()) {
+      challenge = await this.repo.findChallenge(input.linkChallengeId);
+    } else if (input.challengeCode?.trim()) {
+      const lookupHash =
+        codeLookupHash ??
+        hashChallengeCodeLookup(input.challengeCode, this.integrationConfig());
+      const matches = await this.repo.findActiveChallengesByCodeLookupHash(
+        lookupHash,
+      );
+      if (matches.length !== 1) {
+        throw IntegrationErrors.challengeInvalid();
+      }
+      challenge = matches[0]!;
+    } else {
+      throw IntegrationErrors.challengeInvalid();
+    }
+
+    if (!challenge) {
+      throw IntegrationErrors.challengeInvalid();
+    }
+    if (challenge.invalidatedAt) {
+      throw IntegrationErrors.challengeLocked();
+    }
+    if (challenge.consumedAt) {
+      throw IntegrationErrors.challengeInvalid();
+    }
+    if (challenge.expiresAt.getTime() < Date.now()) {
+      throw IntegrationErrors.challengeExpired();
+    }
+
+    if (input.challengeCode?.trim()) {
+      const valid = verifyChallengeCode(
+        challenge.linkChallengeId,
+        input.challengeCode,
+        challenge.codeHash,
+        this.integrationConfig(),
+      );
+      if (!valid) {
+        const nextAttempts = challenge.verificationAttemptCount + 1;
+        const invalidate = nextAttempts >= challenge.maxAttempts;
+        await this.repo.incrementChallengeAttempts(
+          challenge.linkChallengeId,
+          invalidate,
+        );
+        if (invalidate) {
+          await recordIntegrationAudit({
+            integrationId: challenge.integrationId,
+            businessId: challenge.businessId,
+            eventType: 'integration.challenge.locked',
+            actor: 'platform_hmac',
+            correlationId: input.correlationId,
+          });
+          throw IntegrationErrors.challengeLocked();
+        }
+        throw IntegrationErrors.challengeInvalid();
+      }
+    }
+
+    const businessDisplayName =
+      (await this.repo.findBusinessDisplayName(challenge.businessId)) ??
+      'Billing Baba business';
+
+    return {
+      schema_version: 1 as const,
+      link_challenge_id: challenge.linkChallengeId,
+      billing_baba_business_id: challenge.businessId,
+      business_display_name: businessDisplayName,
+      expires_at: challenge.expiresAt.toISOString(),
+    };
   }
 
   async linkAuthorize(input: {
@@ -500,6 +616,9 @@ export class NazdikwalaIntegrationService {
         keyVersion: Math.floor(Date.now() / 1000),
         status: 'active',
       });
+      if (!newCred) {
+        throw IntegrationErrors.invalidState('Partner credential insert failed');
+      }
       await txRepo.markOtherCredentialsRotating(
         integration.integrationId,
         newCred.id,

@@ -547,6 +547,13 @@
       "when": 1790300000000,
       "tag": "0077_integration_platform_secrets",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1790400000000,
+      "tag": "0078_integration_link_challenge_code_lookup",
+      "breakpoints": true
     }
   ]
 }

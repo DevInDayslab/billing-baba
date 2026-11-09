@@ -2160,3 +2160,13 @@ Desktop has two ways to create sale-side documents: Vyapar-style full-page forms
 
 - Remove classic forms when sale screen is enabled — rejected (user requirement to keep generic screens).
 - Mobile redirect to `/sale-screen` — rejected for now (`MobilePosPage` has no document-type dropdown).
+
+---
+
+## ADR: Nazdikwala pairing UX (contract v2026-11-09.5.3)
+
+**Decision:** v5.3 structured `qr_payload` (`billingbaba://pairing/v1/{token}`), non-consuming `link/preview` (Platform-HMAC), `code_lookup_hash` for six-digit-only mobile pairing, preview→confirm→complete lifecycle, without exposing challenge UUIDs in vendor UI.
+
+**Rationale:** Frozen authorize still requires both identifiers server-side; preview resolves them securely while preserving TTL, attempt limits, and single-use consume.
+
+**Detail:** [docs/integrations/AMENDMENT_v5.3_pairing_ux.md](integrations/AMENDMENT_v5.3_pairing_ux.md)

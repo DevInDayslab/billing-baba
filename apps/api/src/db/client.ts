@@ -1,5 +1,8 @@
+import type { ExtractTablesWithRelations } from 'drizzle-orm';
 import { sql } from 'drizzle-orm';
+import type { PgTransaction } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import type { PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import type { DatabaseHealthStatus } from '../shared/types';
 import * as schema from './schema';
@@ -259,4 +262,10 @@ export async function closeDatabase(): Promise<void> {
   await resetDatabaseConnection();
 }
 
-export type Database = NonNullable<ReturnType<typeof getDb>>;
+type DbInstance = NonNullable<ReturnType<typeof getDb>>;
+type SchemaRelations = ExtractTablesWithRelations<typeof schema>;
+
+/** Drizzle DB or transaction handle (integration link/complete paths). */
+export type Database =
+  | DbInstance
+  | PgTransaction<PostgresJsQueryResultHKT, typeof schema, SchemaRelations>;

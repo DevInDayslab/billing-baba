@@ -5,6 +5,8 @@ type Bucket = { count: number; windowStart: number };
 
 const challengeBuckets = new Map<string, Bucket>();
 const ipBuckets = new Map<string, Bucket>();
+const previewCodeBuckets = new Map<string, Bucket>();
+const previewCodeLookupBuckets = new Map<string, Bucket>();
 
 const WINDOW_MS = 60_000;
 
@@ -43,7 +45,28 @@ export function assertAuthorizeRateLimits(
 }
 
 /** Test helper — reset in-memory counters between cases. */
+export function assertPreviewCodeRateLimits(
+  integration: IntegrationConfig,
+  clientIp: string,
+  codeLookupHash?: string,
+): void {
+  checkBucket(
+    previewCodeBuckets,
+    clientIp || 'unknown',
+    integration.operational.authorizeRateLimitPerIp,
+  );
+  if (codeLookupHash) {
+    checkBucket(
+      previewCodeLookupBuckets,
+      codeLookupHash,
+      integration.operational.authorizeRateLimitPerChallenge,
+    );
+  }
+}
+
 export function resetIntegrationRateLimitsForTests(): void {
   challengeBuckets.clear();
   ipBuckets.clear();
+  previewCodeBuckets.clear();
+  previewCodeLookupBuckets.clear();
 }

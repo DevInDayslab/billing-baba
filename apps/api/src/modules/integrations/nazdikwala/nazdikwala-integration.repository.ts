@@ -1,5 +1,6 @@
 import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../../db/client';
+import { businesses } from '../../../db/schema/business/tables';
 import {
   businessIntegrations,
   integrationAuthorizationCodes,
@@ -50,6 +51,9 @@ export class NazdikwalaIntegrationRepository {
         settings: { default_marketplace_pricing_source: 'BILLING_BABA' },
       })
       .returning();
+    if (!row) {
+      throw new Error('Failed to create pending integration');
+    }
     return row;
   }
 
@@ -108,6 +112,7 @@ export class NazdikwalaIntegrationRepository {
     businessId: string;
     integrationId: string;
     codeHash: string;
+    codeLookupHash: string;
     expiresAt: Date;
     maxAttempts: number;
   }) {
@@ -118,11 +123,39 @@ export class NazdikwalaIntegrationRepository {
         businessId: input.businessId,
         integrationId: input.integrationId,
         codeHash: input.codeHash,
+        codeLookupHash: input.codeLookupHash,
         expiresAt: input.expiresAt,
         maxAttempts: input.maxAttempts,
       })
       .returning();
+    if (!row) {
+      throw new Error('Failed to insert link challenge');
+    }
     return row;
+  }
+
+  async findActiveChallengesByCodeLookupHash(codeLookupHash: string) {
+    const now = new Date();
+    return this.db
+      .select()
+      .from(integrationLinkChallenges)
+      .where(
+        and(
+          eq(integrationLinkChallenges.codeLookupHash, codeLookupHash),
+          isNull(integrationLinkChallenges.consumedAt),
+          isNull(integrationLinkChallenges.invalidatedAt),
+          gt(integrationLinkChallenges.expiresAt, now),
+        ),
+      );
+  }
+
+  async findBusinessDisplayName(businessId: string) {
+    const [row] = await this.db
+      .select({ name: businesses.name })
+      .from(businesses)
+      .where(eq(businesses.id, businessId))
+      .limit(1);
+    return row?.name ?? null;
   }
 
   async findChallenge(linkChallengeId: string) {
@@ -228,6 +261,9 @@ export class NazdikwalaIntegrationRepository {
         graceExpiresAt: input.graceExpiresAt ?? null,
       })
       .returning();
+    if (!row) {
+      throw new Error('Failed to insert partner credential');
+    }
     return row;
   }
 
