@@ -1,0 +1,9 @@
+# Billing Baba
+User-agent: *
+Allow: /
+Disallow: /invite/
+Disallow: /invoice/
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://billingbaba.com/sitemap.xml

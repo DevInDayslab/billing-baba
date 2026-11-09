@@ -1,32 +1,66 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { MainLayout } from '../layouts/MainLayout';
-import { MarketingLayout } from '../layouts/MarketingLayout';
 import { AcceptedPage } from '../pages/AcceptedPage';
 import { InvitePage } from '../pages/InvitePage';
 import { InvoicePage } from '../pages/InvoicePage';
-import { NotFoundPage } from '../pages/NotFoundPage';
 import { RejectedPage } from '../pages/RejectedPage';
-import { ContactPage } from '../pages/marketing/ContactPage';
-import { DownloadPage } from '../pages/marketing/DownloadPage';
-import { FeaturesPage } from '../pages/marketing/FeaturesPage';
-import { LandingPage } from '../pages/marketing/LandingPage';
-import { MarketingComingSoonPage } from '../pages/marketing/MarketingComingSoonPage';
-import { PricingPage } from '../pages/marketing/PricingPage';
+import { SiteLayout } from '../site/layout/SiteLayout';
+import { HomePage } from '../site/pages/Home';
+import { useSeo } from '../site/lib/meta';
+
+const lazyNamed = <T extends Record<string, React.ComponentType>>(
+  loader: () => Promise<T>,
+  name: keyof T,
+) => lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const company = () => import('../site/pages/Company');
+const AboutPage = lazyNamed(company, 'AboutPage');
+const ChangelogPage = lazyNamed(company, 'ChangelogPage');
+const ComparePage = lazyNamed(company, 'ComparePage');
+const ContactPage = lazyNamed(company, 'ContactPage');
+const PricingPage = lazyNamed(company, 'PricingPage');
+const PrivacyPage = lazyNamed(company, 'PrivacyPage');
+const SiteNotFound = lazyNamed(company, 'SiteNotFound');
+const SupportPage = lazyNamed(company, 'SupportPage');
+const TermsPage = lazyNamed(company, 'TermsPage');
+const download = () => import('../site/pages/Download');
+const DownloadHubPage = lazyNamed(download, 'DownloadHubPage');
+const PlatformPage = lazyNamed(download, 'PlatformPage');
+const features = () => import('../site/pages/Features');
+const FeaturePage = lazyNamed(features, 'FeaturePage');
+const FeaturesHubPage = lazyNamed(features, 'FeaturesHubPage');
+const IndustryPage = lazyNamed(features, 'IndustryPage');
 
 export function AppRoutes() {
   return (
+    <Suspense fallback={<div className="min-h-screen bg-bb-paper" />}>
+      <RoutesInner />
+    </Suspense>
+  );
+}
+
+function RoutesInner() {
+  useSeo();
+  return (
     <Routes>
-      <Route element={<MarketingLayout />}>
-        <Route path="/" element={<LandingPage />} />
+      <Route element={<SiteLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/features" element={<FeaturesHubPage />} />
+        <Route path="/features/:slug" element={<FeaturePage />} />
+        <Route path="/for/:slug" element={<IndustryPage />} />
         <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/features" element={<FeaturesPage />} />
-        <Route path="/download" element={<DownloadPage />} />
+        <Route path="/compare" element={<ComparePage />} />
+        <Route path="/download" element={<DownloadHubPage />} />
+        <Route path="/download/:slug" element={<PlatformPage />} />
+        <Route path="/changelog" element={<ChangelogPage />} />
+        <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
-        <Route path="/privacy" element={<MarketingComingSoonPage kind="privacy" />} />
-        <Route path="/terms" element={<MarketingComingSoonPage kind="terms" />} />
-        <Route path="/support" element={<MarketingComingSoonPage kind="support" />} />
-        <Route path="/reset-password" element={<MarketingComingSoonPage kind="reset-password" />} />
-        <Route path="/verify-email" element={<MarketingComingSoonPage kind="verify-email" />} />
+        <Route path="/support" element={<SupportPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/reset-password" element={<SupportPage />} />
+        <Route path="/verify-email" element={<SupportPage />} />
       </Route>
 
       <Route element={<MainLayout subtitle="Team invitation" />}>
@@ -39,7 +73,9 @@ export function AppRoutes() {
         <Route path="/invoice/:token" element={<InvoicePage />} />
       </Route>
 
-      <Route path="*" element={<NotFoundPage />} />
+      <Route element={<SiteLayout />}>
+        <Route path="*" element={<SiteNotFound />} />
+      </Route>
     </Routes>
   );
 }

@@ -1,0 +1,480 @@
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Billing Baba — "Dusk Counter" design system.
+ *
+ * Reference: a kirana counter at closing time — brass scale, bahi-khata ledger,
+ * rubber stamps, marigold garlands — collided with Apple-grade glass UI.
+ * Brand violet stays identical to the Flutter app (#6338E0) so site and product match.
+ */
+
+@theme inline {
+  --font-display: 'Bricolage Grotesque', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Instrument Sans', 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+
+  /* Legacy token names (used by invite / invoice pages and ui/button) */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-strong: var(--primary-strong);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-due: var(--due);
+  --color-due-soft: var(--due-soft);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-border: var(--ink-border);
+  --color-ink-raised: var(--ink-raised);
+  --color-paper-deep: var(--paper-deep);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+
+  --shadow-soft: var(--shadow-soft);
+  --shadow-lift: var(--shadow-lift);
+  --shadow-float: var(--shadow-float);
+
+  /* New brand palette — "Dusk Counter" */
+  --color-bb-ink: #15112b;
+  --color-bb-ink-2: #231c45;
+  --color-bb-ink-3: #3a3260;
+  --color-bb-paper: #f1f1f5;
+  --color-bb-paper-2: #e6e6ee;
+  --color-bb-line: #e2e2ea;
+  --color-bb-mute: #6a6385;
+  --color-bb-v50: #f5f1ff;
+  --color-bb-v100: #ede7ff;
+  --color-bb-v200: #d8cbff;
+  --color-bb-v300: #b9a2ff;
+  --color-bb-v400: #8b6ae8;
+  --color-bb-v500: #6b4ce6;
+  --color-bb-v600: #6338e0;
+  --color-bb-v700: #4a27c0;
+  --color-bb-v800: #321a8f;
+  --color-bb-v900: #1e1054;
+  --color-bb-marigold: #ffb320;
+  --color-bb-marigold-soft: #ffe7a8;
+  --color-bb-vermilion: #e8432c;
+  --color-bb-vermilion-soft: #ffe3dd;
+  --color-bb-leaf: #1f8a4c;
+  --color-bb-leaf-soft: #dcf3e4;
+  --color-bb-sky: #5ac8fa;
+
+  --animate-rise: rise 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-marquee-slow: marquee 70s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-float-slow: float 11s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 2.4s ease-out infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--r, 0deg));
+  }
+  50% {
+    transform: translateY(-12px) rotate(var(--r, 0deg));
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(99 56 224 / 45%);
+  }
+  80%,
+  100% {
+    box-shadow: 0 0 0 14px rgb(99 56 224 / 0%);
+  }
+}
+
+@keyframes stamp-thud {
+  0% {
+    opacity: 0;
+    transform: scale(2.3) rotate(-18deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-9deg);
+  }
+  75% {
+    transform: scale(1.04) rotate(-11deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-10deg);
+  }
+}
+
+@keyframes shine {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+:root {
+  --radius: 0.75rem;
+
+  --background: #f1f1f5;
+  --foreground: #15112b;
+  --paper-deep: #e6e6ee;
+  --card: #ffffff;
+  --card-foreground: #15112b;
+  --popover: #ffffff;
+  --popover-foreground: #15112b;
+
+  --primary: #6338e0;
+  --primary-strong: #4a27c0;
+  --primary-foreground: #ffffff;
+
+  --secondary: #ede7ff;
+  --secondary-foreground: #321a8f;
+  --muted: #eeeaf6;
+  --muted-foreground: #5e5878;
+  --accent: #f5f1ff;
+  --accent-foreground: #321a8f;
+
+  --due: #e8432c;
+  --due-soft: #ffe3dd;
+
+  --ink: #15112b;
+  --ink-foreground: #f6f3ff;
+  --ink-muted: #b9b0d8;
+  --ink-border: #3a3260;
+  --ink-raised: #231c45;
+
+  --destructive: #d32f2f;
+  --destructive-foreground: #ffffff;
+  --border: #e2e2ea;
+  --input: #d9d2c5;
+  --ring: #6338e0;
+
+  --shadow-soft: 0 1px 2px rgb(21 17 43 / 8%);
+  --shadow-lift: 0 1px 2px rgb(21 17 43 / 8%), 0 14px 30px -14px rgb(21 17 43 / 24%);
+  --shadow-float:
+    0 1px 0 rgb(21 17 43 / 5%), 0 22px 44px -18px rgb(50 26 143 / 35%),
+    0 6px 14px -6px rgb(21 17 43 / 14%);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--color-bb-marigold);
+    color: var(--color-bb-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-bb-v600);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* ───────── Type ───────── */
+
+@utility bb-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.94;
+  font-variation-settings: 'opsz' 96;
+}
+
+@utility bb-h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.048em;
+  line-height: 0.92;
+  font-variation-settings: 'opsz' 96;
+  font-size: clamp(2.9rem, 8.2vw, 7rem);
+}
+
+@utility bb-h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.98;
+  font-variation-settings: 'opsz' 72;
+  font-size: clamp(2.15rem, 5vw, 4.1rem);
+}
+
+@utility bb-h3 {
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-size: clamp(1.4rem, 2.2vw, 1.9rem);
+}
+
+@utility bb-lede {
+  font-size: clamp(1.05rem, 1.45vw, 1.25rem);
+  line-height: 1.55;
+  color: var(--color-bb-mute);
+}
+
+@utility bb-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+@utility bb-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* ───────── Layout ───────── */
+
+@utility bb-container {
+  width: 100%;
+  max-width: 82rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+  @media (width >= 40rem) {
+    padding-inline: 1.5rem;
+  }
+  @media (width >= 64rem) {
+    padding-inline: 2rem;
+  }
+}
+
+@utility bb-section {
+  padding-block: 4rem;
+  @media (width >= 64rem) {
+    padding-block: 7rem;
+  }
+}
+
+/* Big rounded white sheet on the paper page — the signature container */
+@utility bb-sheet {
+  background: #fff;
+  border-radius: 2rem;
+  box-shadow:
+    0 1px 0 rgb(21 17 43 / 4%),
+    0 30px 60px -40px rgb(50 26 143 / 28%);
+  @media (width >= 48rem) {
+    border-radius: 2.75rem;
+  }
+}
+
+@utility bb-card {
+  background: #fff;
+  border-radius: 1.5rem;
+  border: 1px solid rgb(21 17 43 / 6%);
+  box-shadow: 0 1px 2px rgb(21 17 43 / 4%);
+}
+
+/* ───────── Surfaces & decoration ───────── */
+
+/* Bahi-khata ruled paper */
+@utility bb-ledger {
+  background-color: #fffdf8;
+  background-image:
+    linear-gradient(to right, transparent 3.25rem, rgb(232 67 44 / 28%) 3.25rem, rgb(232 67 44 / 28%) calc(3.25rem + 1px), transparent calc(3.25rem + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 2rem, rgb(99 56 224 / 12%) 2rem, rgb(99 56 224 / 12%) calc(2rem + 1px));
+}
+
+@utility bb-grain {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.08  0 0 0 0 0.06  0 0 0 0 0.16  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+@utility bb-mesh-violet {
+  background-color: #6338e0;
+  background-image:
+    radial-gradient(60% 70% at 15% 10%, #8b6ae8 0%, transparent 60%),
+    radial-gradient(50% 60% at 90% 20%, #5ac8fa 0%, transparent 62%),
+    radial-gradient(70% 70% at 70% 100%, #321a8f 0%, transparent 65%),
+    radial-gradient(40% 50% at 0% 100%, #ffb320 0%, transparent 70%);
+}
+
+@utility bb-mesh-dusk {
+  background-color: #15112b;
+  background-image:
+    radial-gradient(55% 60% at 80% 0%, rgb(99 56 224 / 70%) 0%, transparent 62%),
+    radial-gradient(45% 55% at 10% 100%, rgb(255 179 32 / 26%) 0%, transparent 65%),
+    radial-gradient(40% 40% at 50% 60%, rgb(90 200 250 / 12%) 0%, transparent 70%);
+}
+
+@utility bb-mesh-soft {
+  background-color: #ffffff;
+  background-image:
+    radial-gradient(55% 60% at 88% 0%, rgb(139 106 232 / 16%) 0%, transparent 68%),
+    radial-gradient(45% 50% at 6% 8%, rgb(90 200 250 / 14%) 0%, transparent 70%);
+}
+
+/* Vivid sky-to-violet stage that product UI floats on */
+@utility bb-stage {
+  background-color: #dfe8ff;
+  background-image:
+    radial-gradient(70% 80% at 12% 0%, #8fd3ff 0%, transparent 62%),
+    radial-gradient(60% 70% at 100% 20%, #8b6ae8 0%, transparent 64%),
+    radial-gradient(80% 60% at 50% 110%, #5b7cff 0%, transparent 70%),
+    linear-gradient(180deg, #eaf1ff, #d5ddff);
+}
+
+@utility bb-glass {
+  background: rgb(255 255 255 / 62%);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid rgb(255 255 255 / 70%);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 80%) inset,
+    0 18px 40px -18px rgb(50 26 143 / 40%);
+}
+
+@utility bb-glass-dark {
+  background: rgb(35 28 69 / 55%);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+
+/* Marigold highlighter swipe behind a word */
+@utility bb-hl {
+  background-image: linear-gradient(transparent 58%, var(--color-bb-marigold) 58%, var(--color-bb-marigold) 92%, transparent 92%);
+  background-repeat: no-repeat;
+  padding-inline: 0.08em;
+  margin-inline: -0.08em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Glossy "tile" used for icon chips, like the reference apps grid */
+@utility bb-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 1.1rem;
+  color: #fff;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 55%) inset,
+    0 -10px 18px -8px rgb(0 0 0 / 22%) inset,
+    0 14px 22px -10px var(--tile-shadow, rgb(50 26 143 / 55%));
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(160deg, rgb(255 255 255 / 45%), transparent 45%);
+    pointer-events: none;
+  }
+}
+
+@utility bb-stamp {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-bb-vermilion);
+  border: 0.22em solid currentColor;
+  border-radius: 0.35em;
+  padding: 0.1em 0.5em;
+  mix-blend-mode: multiply;
+  box-shadow: inset 0 0 0 0.08em currentColor;
+  opacity: 0.92;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility bb-dotted-rule {
+  background-image: radial-gradient(circle, rgb(21 17 43 / 35%) 1px, transparent 1.3px);
+  background-size: 7px 2px;
+  background-repeat: repeat-x;
+  background-position: 0 50%;
+}
