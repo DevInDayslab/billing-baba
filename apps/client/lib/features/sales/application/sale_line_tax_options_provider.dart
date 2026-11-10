@@ -6,7 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 final saleLineTaxOptionsProvider = Provider<SaleLineTaxOptions>((ref) {
   final settings =
       ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
+  final vyapar = settings.vyapar;
   return SaleLineTaxOptions(
-    calculateTaxBasedOnMrp: settings.calculateTaxBasedOnMrp,
+    calculateTaxBasedOnMrp:
+        vyapar.mrpEnabled &&
+        settings.itemWiseTax &&
+        settings.calculateTaxBasedOnMrp,
   );
 });

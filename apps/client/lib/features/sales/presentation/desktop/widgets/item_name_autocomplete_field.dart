@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/application/inventory_items_prov
 import 'package:billing_baba/features/inventory/application/inventory_search_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
 import 'package:billing_baba/features/inventory/application/item_alternatives_index_provider.dart';
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/paginated_inventory_items.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item_dialog.dart';
@@ -42,6 +43,14 @@ SaleItemOption saleItemOptionFromInventory(
     mrp: item.mrp ?? 0,
     salePriceTaxInclusive: item.salePriceTaxInclusive,
     minWholesaleQty: item.minWholesaleQty ?? 0,
+    mrpSaleDiscount: item.pricingForm.mrpSaleDiscount ?? 0,
+    mrpSaleDiscountKind:
+        item.pricingForm.mrpSaleDiscountKind ?? PriceDiscountKind.percentage,
+    mrpWholesaleDiscount: item.pricingForm.mrpWholesaleDiscount ?? 0,
+    mrpWholesaleDiscountKind:
+        item.pricingForm.mrpWholesaleDiscountKind ??
+        PriceDiscountKind.percentage,
+    openingStockBatches: item.openingStockBatches,
     isAlternativeSuggestion: isAlternativeSuggestion,
   );
 }

@@ -27,6 +27,25 @@ void main() {
     expect(batches.first.openingQty, 5);
   });
 
+  test('persists per-batch MRP when set', () {
+    final map = <String, String>{};
+    const form = AddItemFormState(
+      itemName: 'Widget',
+      batchTrackingEnabled: true,
+      openingStockBatches: [
+        OpeningStockBatchRow(
+          id: 'b1',
+          batchNo: 'B-02',
+          openingQty: 3,
+          mrp: 48,
+        ),
+      ],
+    );
+    ItemInventoryTrackingCodec.applyFormState(map, form);
+    final batches = ItemInventoryTrackingCodec.openingBatchesFrom(map);
+    expect(batches.first.mrp, 48);
+  });
+
   test('serial and batch modes are mutually exclusive in payload', () {
     final map = <String, String>{};
     ItemInventoryTrackingCodec.applyFormState(

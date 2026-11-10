@@ -348,6 +348,15 @@ class _BatchTable extends StatelessWidget {
         value: row.batchNo,
         onChanged: (v) => onChanged(rowIndex, row.copyWith(batchNo: v)),
       ),
+      ItemBatchTrackingField.mrp => _textCell(
+        fieldKey: '${row.id}-mrp',
+        value: row.mrp > 0 ? row.mrp.toString() : '',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (v) => onChanged(
+          rowIndex,
+          row.copyWith(mrp: double.tryParse(v.trim()) ?? 0),
+        ),
+      ),
       ItemBatchTrackingField.modelNo => _textCell(
         fieldKey: '${row.id}-modelNo',
         value: row.modelNo,
@@ -386,11 +395,13 @@ class _BatchTable extends StatelessWidget {
     required String value,
     required ValueChanged<String> onChanged,
     required String fieldKey,
+    TextInputType? keyboardType,
   }) {
     return TextFormField(
       key: ValueKey(fieldKey),
       initialValue: value,
       style: saleFieldTextStyle,
+      keyboardType: keyboardType,
       decoration: buildFormControlDecoration(),
       onChanged: onChanged,
     );

@@ -30,7 +30,10 @@ class SaleTransactionTotalsSettings {
       roundOffMode: saleSettings.formExtras.roundOffMode,
       billingFormMode: saleSettings.billingFormMode,
       lineTaxOptions: SaleLineTaxOptions(
-        calculateTaxBasedOnMrp: itemSettings.calculateTaxBasedOnMrp,
+        calculateTaxBasedOnMrp:
+            itemSettings.vyapar.mrpEnabled &&
+            itemSettings.itemWiseTax &&
+            itemSettings.calculateTaxBasedOnMrp,
       ),
     );
   }

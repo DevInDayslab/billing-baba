@@ -27,7 +27,8 @@ import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
-import 'package:billing_baba/features/sales/utils/sale_wholesale_line_price.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/utils/sale_mrp_pricing.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -110,20 +111,29 @@ class PosCart extends _$PosCart {
       return cartItem.copyWith(item: live, quantity: quantity);
     }
 
-    final wholesaleEnabled =
-        ref.read(itemSettingsProvider).value?.wholesalePrice ??
-        ItemSettings.defaults().wholesalePrice;
+    final itemSettings =
+        ref.read(itemSettingsProvider).value ?? ItemSettings.defaults();
+    final wholesaleEnabled = itemSettings.wholesalePrice;
     final tierPrices =
         ref.read(itemTierPricesProvider).value?[live.id] ?? const {};
-
-    final unitPrice = resolveCatalogSaleUnitPrice(
-      salePrice: inventory.salePrice ?? live.price,
+    final catalog = saleItemOptionFromInventory(
+      inventory,
       tierPrices: tierPrices,
+    );
+
+    final unitPrice = resolveCatalogLineUnitPrice(
+      catalog: catalog,
+      batchNo: '',
+      calculateSalePriceFromMrpDisc:
+          itemSettings.vyapar.mrpEnabled &&
+          itemSettings.vyapar.calculateSalePriceFromMrpDisc,
+      useMrpForBatchTracking:
+          itemSettings.vyapar.mrpEnabled &&
+          itemSettings.vyapar.useMrpForBatchTracking,
       itemWholesaleSettingEnabled: wholesaleEnabled,
       invoiceWholesaleToggle: false,
       partyPriceTier: null,
       qty: quantity.toDouble(),
-      minWholesaleQty: inventory.minWholesaleQty ?? 0,
     );
 
     final override = (unitPrice - live.price).abs() > 0.0001 ? unitPrice : null;

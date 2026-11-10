@@ -73,6 +73,8 @@ Future<SaleLineItem> applyCatalogItemWithInvoiceTaxFallback(
   bool resetQtyWhenEmpty = true,
   bool itemWholesaleSettingEnabled = false,
   bool invoiceWholesaleToggle = false,
+  bool calculateSalePriceFromMrpDisc = false,
+  bool useMrpForBatchTracking = false,
 }) async {
   double? fallback;
   try {
@@ -94,6 +96,8 @@ Future<SaleLineItem> applyCatalogItemWithInvoiceTaxFallback(
     partyWiseUnitPrice: partyWisePrice,
     itemWholesaleSettingEnabled: itemWholesaleSettingEnabled,
     invoiceWholesaleToggle: invoiceWholesaleToggle,
+    calculateSalePriceFromMrpDisc: calculateSalePriceFromMrpDisc,
+    useMrpForBatchTracking: useMrpForBatchTracking,
   );
   if (applied.taxPercent > 0) {
     unawaited(rememberInvoiceLineTax(ref, applied.taxPercent));
