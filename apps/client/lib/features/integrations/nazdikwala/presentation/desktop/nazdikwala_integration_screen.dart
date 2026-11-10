@@ -45,8 +45,7 @@ class NazdikwalaIntegrationScreen extends ConsumerWidget {
           _PageHeader(
             onBack: () => context.go(AppRoutes.settingsGeneral),
           ),
-          if (integration.errorMessage != null &&
-              integration.phase != NazdikwalaIntegrationUiPhase.connected) ...[
+          if (integration.errorMessage != null) ...[
             const SizedBox(height: AppSpacing.md),
             _ErrorBanner(message: integration.errorMessage!),
           ],
@@ -574,7 +573,15 @@ class _ConnectedBody extends ConsumerWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
-      await ref.read(nazdikwalaIntegrationProvider.notifier).disconnect();
+      final notifier = ref.read(nazdikwalaIntegrationProvider.notifier);
+      await notifier.disconnect();
+      if (!context.mounted) return;
+      final error = ref.read(nazdikwalaIntegrationProvider).errorMessage;
+      if (error != null && error.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error)),
+        );
+      }
     }
   }
 }

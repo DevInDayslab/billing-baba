@@ -1,6 +1,6 @@
 # Amendment v5.3 — peer disconnect/reconnect (DEFERRED)
 
-**Status:** Not approved. **Do not implement** until explicitly accepted.
+**Status:** **Peer disconnect implemented** (Platform-HMAC `platform/disconnect` + `platform/link-state` on both sides, JWT disconnect notifies counterpart best-effort). Peer **reconnect** remains JWT-only per side.
 
 ## Problem
 

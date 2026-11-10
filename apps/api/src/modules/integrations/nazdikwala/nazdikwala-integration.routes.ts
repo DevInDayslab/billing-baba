@@ -16,6 +16,7 @@ const captureRawBodyPaths = [
   '/nazdikwala/partner/ping',
   '/nazdikwala/platform/linked-business-display',
   '/nazdikwala/platform/refresh-vendor-display',
+  '/nazdikwala/platform/disconnect',
 ];
 
 export const createNazdikwalaIntegrationRoutes = (
@@ -98,6 +99,11 @@ export const createNazdikwalaIntegrationRoutes = (
       '/nazdikwala/platform/refresh-vendor-display',
       { preHandler: [platformHmac] },
       controller.platformRefreshVendorDisplay,
+    );
+    app.post(
+      '/nazdikwala/platform/disconnect',
+      { preHandler: [platformHmac] },
+      controller.platformDisconnectByVendor,
     );
   };
 };

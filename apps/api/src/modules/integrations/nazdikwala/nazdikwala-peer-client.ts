@@ -61,6 +61,92 @@ export async function fetchNazdikwalaVendorDisplay(input: {
   };
 }
 
+export type NazdikwalaLinkState = {
+  connected: boolean;
+  status: string;
+  integration_id: string | null;
+};
+
+export async function fetchNazdikwalaLinkState(input: {
+  baseUrl: string;
+  platformSecret: string;
+  nazdikwalaVendorId: string;
+}): Promise<NazdikwalaLinkState | null> {
+  const body = {
+    schema_version: 1,
+    nazdikwala_vendor_id: input.nazdikwalaVendorId,
+  };
+  const payload = JSON.stringify(body);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = computeIntegrationHmac(
+    input.platformSecret,
+    timestamp,
+    payload,
+  );
+  const url = `${input.baseUrl.replace(/\/$/, '')}/integrations/billing-baba/platform/link-state`;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-integration-timestamp': timestamp,
+        'x-integration-signature': signature,
+      },
+      body: payload,
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const json = (await response.json()) as { data?: NazdikwalaLinkState };
+    const data = json.data;
+    if (!data || typeof data.connected !== 'boolean') {
+      return null;
+    }
+    return {
+      connected: data.connected,
+      status: data.status ?? (data.connected ? 'CONNECTED' : 'DISCONNECTED'),
+      integration_id: data.integration_id?.trim() || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function notifyNazdikwalaPlatformDisconnect(input: {
+  baseUrl: string;
+  platformSecret: string;
+  nazdikwalaVendorId: string;
+  integrationId: string;
+}): Promise<boolean> {
+  const body = {
+    schema_version: 1,
+    nazdikwala_vendor_id: input.nazdikwalaVendorId,
+    integration_id: input.integrationId,
+  };
+  const payload = JSON.stringify(body);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = computeIntegrationHmac(
+    input.platformSecret,
+    timestamp,
+    payload,
+  );
+  const url = `${input.baseUrl.replace(/\/$/, '')}/integrations/billing-baba/platform/disconnect`;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-integration-timestamp': timestamp,
+        'x-integration-signature': signature,
+      },
+      body: payload,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function notifyNazdikwalaRefreshLinkedBusiness(input: {
   baseUrl: string;
   platformSecret: string;

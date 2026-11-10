@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { getDb } from '../../../db/client';
 import type { AppConfig } from '../../../config/app_config';
 import { AppError } from '../../../shared/errors/app-error';
-import { recordIntegrationAudit } from '../shared/integration-audit.service';
+import {
+  recordIntegrationAudit,
+  type IntegrationAuditActor,
+} from '../shared/integration-audit.service';
 import {
   decryptPartnerSecret,
   encryptPartnerSecret,
@@ -33,7 +36,9 @@ import { encodePairingQrPayload } from '../shared/pairing-qr-payload';
 import { PlatformSecretService } from '../shared/platform-secret.service';
 import { StorageService } from '../../storage/storage.service';
 import {
+  fetchNazdikwalaLinkState,
   fetchNazdikwalaVendorDisplay,
+  notifyNazdikwalaPlatformDisconnect,
   notifyNazdikwalaRefreshLinkedBusiness,
 } from './nazdikwala-peer-client';
 import { NazdikwalaIntegrationRepository } from './nazdikwala-integration.repository';
@@ -703,7 +708,7 @@ export class NazdikwalaIntegrationService {
   }
 
   async getStatus(businessId: string) {
-    const integration = await this.repo.findByBusinessId(businessId);
+    let integration = await this.repo.findByBusinessId(businessId);
     if (!integration) {
       return {
         data: {
@@ -718,9 +723,18 @@ export class NazdikwalaIntegrationService {
         },
       };
     }
+    if (
+      integration.status === 'connected' &&
+      integration.nazdikwalaVendorId
+    ) {
+      const reconciled = await this.reconcilePeerDisconnected(integration);
+      if (reconciled) {
+        integration = (await this.repo.findByBusinessId(businessId)) ?? integration;
+      }
+    }
     let settings =
       (integration.settings as Record<string, unknown> | undefined) ?? {};
-    const connected = integration.status === 'connected';
+    let connected = integration.status === 'connected';
     const { baseUrl } = this.integrationPeerConfig();
 
     const synced = await this.syncVendorDisplayFromPeer(integration, settings);
@@ -779,12 +793,125 @@ export class NazdikwalaIntegrationService {
     accountId: string;
   }) {
     const integration = await this.repo.findByBusinessId(input.businessId);
-    if (!integration || integration.status !== 'connected') {
-      throw IntegrationErrors.invalidState(
-        'Integration is not connected',
-      );
+    if (!integration) {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    if (integration.status !== 'connected') {
+      return {
+        data: {
+          schema_version: 1,
+          integration_id: integration.integrationId,
+          status: 'DISCONNECTED',
+          already_disconnected: true,
+        },
+      };
     }
 
+    const vendorId = integration.nazdikwalaVendorId;
+    await this.disconnectIntegrationRecord(integration, {
+      actor: 'user_jwt',
+      businessId: input.businessId,
+      accountId: input.accountId,
+    });
+
+    if (vendorId) {
+      const peerOk = await this.notifyNazdikwalaPlatformDisconnect(
+        vendorId,
+        integration.integrationId,
+      );
+      if (!peerOk) {
+        await recordIntegrationAudit({
+          integrationId: integration.integrationId,
+          businessId: input.businessId,
+          eventType: 'integration.disconnected_peer_failed',
+          actor: 'user_jwt',
+          accountId: input.accountId,
+        });
+      }
+    }
+
+    return {
+      data: {
+        schema_version: 1,
+        integration_id: integration.integrationId,
+        status: 'DISCONNECTED',
+      },
+    };
+  }
+
+  async platformDisconnectByVendor(nazdikwalaVendorId: string) {
+    const integration = await this.repo.findConnectedVendorConflict(
+      nazdikwalaVendorId,
+    );
+    if (!integration) {
+      return {
+        schema_version: 1 as const,
+        status: 'DISCONNECTED',
+        ok: true,
+        already_disconnected: true,
+      };
+    }
+    await this.disconnectIntegrationRecord(integration, {
+      actor: 'platform_hmac',
+      businessId: integration.businessId,
+    });
+    return {
+      schema_version: 1 as const,
+      status: 'DISCONNECTED',
+      ok: true,
+      integration_id: integration.integrationId,
+    };
+  }
+
+  private async reconcilePeerDisconnected(
+    integration: NonNullable<
+      Awaited<ReturnType<NazdikwalaIntegrationRepository['findByBusinessId']>>
+    >,
+  ): Promise<boolean> {
+    const vendorId = integration.nazdikwalaVendorId;
+    if (!vendorId) {
+      return false;
+    }
+    const { baseUrl, platformSecret } = this.integrationPeerConfig();
+    if (!baseUrl) {
+      return false;
+    }
+    const peer = await fetchNazdikwalaLinkState({
+      baseUrl,
+      platformSecret,
+      nazdikwalaVendorId: vendorId,
+    });
+    if (!peer || peer.connected) {
+      return false;
+    }
+    if (
+      peer.integration_id &&
+      peer.integration_id !== integration.integrationId
+    ) {
+      return false;
+    }
+    await this.disconnectIntegrationRecord(integration, {
+      actor: 'system',
+      businessId: integration.businessId,
+      metadata: { reason: 'peer_disconnected' },
+    });
+    return true;
+  }
+
+  private async disconnectIntegrationRecord(
+    integration: NonNullable<
+      Awaited<ReturnType<NazdikwalaIntegrationRepository['findByBusinessId']>>
+    >,
+    audit: {
+      actor: IntegrationAuditActor;
+      businessId: string;
+      accountId?: string;
+      metadata?: Record<string, unknown>;
+    },
+  ): Promise<void> {
+    if (integration.status === 'disconnected') {
+      return;
+    }
     const db = getDb()!;
     await db.transaction(async (tx) => {
       const txRepo = new NazdikwalaIntegrationRepository(tx);
@@ -793,7 +920,10 @@ export class NazdikwalaIntegrationService {
         integration.integrationId,
         'DISCONNECTED',
       );
-      assertTransition('connected', 'disconnected');
+      assertTransition(
+        integration.status as 'connected',
+        'disconnected',
+      );
       await txRepo.updateIntegrationStatus(
         integration.integrationId,
         'disconnected',
@@ -803,19 +933,28 @@ export class NazdikwalaIntegrationService {
 
     await recordIntegrationAudit({
       integrationId: integration.integrationId,
-      businessId: input.businessId,
+      businessId: audit.businessId,
       eventType: 'integration.disconnected',
-      actor: 'user_jwt',
-      accountId: input.accountId,
+      actor: audit.actor,
+      accountId: audit.accountId,
+      metadata: audit.metadata,
     });
+  }
 
-    return {
-      data: {
-        schema_version: 1,
-        integration_id: integration.integrationId,
-        status: 'DISCONNECTED',
-      },
-    };
+  private async notifyNazdikwalaPlatformDisconnect(
+    nazdikwalaVendorId: string,
+    integrationId: string,
+  ): Promise<boolean> {
+    const { baseUrl, platformSecret } = this.integrationPeerConfig();
+    if (!baseUrl) {
+      return false;
+    }
+    return notifyNazdikwalaPlatformDisconnect({
+      baseUrl,
+      platformSecret,
+      nazdikwalaVendorId,
+      integrationId,
+    });
   }
 
   async rotateCredentials(input: {

@@ -221,15 +221,46 @@ class NazdikwalaIntegrationNotifier
     try {
       final repo = await _repo();
       await repo.disconnect();
-      final businessId = _businessId();
-      if (businessId != null) {
-        final storage = await ref.read(storageServiceProvider.future);
-        await NazdikwalaIntegrationLocalCache.clear(storage, businessId);
-      }
+      await _applyDisconnectedLocal();
       await refresh();
+    } on DioException catch (e) {
+      if (_disconnectTreatedAsSuccess(e)) {
+        await _applyDisconnectedLocal();
+        await refresh();
+        return;
+      }
+      state = state.copyWith(isBusy: false, errorMessage: _mapError(e));
     } on Object catch (e) {
       state = state.copyWith(isBusy: false, errorMessage: _mapError(e));
     }
+  }
+
+  bool _disconnectTreatedAsSuccess(DioException e) {
+    final status = e.response?.statusCode;
+    if (status == 404) return true;
+    final data = e.response?.data;
+    if (data is Map) {
+      final error = data['error'];
+      if (error is Map) {
+        final code = error['code']?.toString() ?? '';
+        if (code == 'INTEGRATION_INVALID_STATE') return true;
+      }
+    }
+    final message = e.message?.toLowerCase() ?? '';
+    return message.contains('not connected');
+  }
+
+  Future<void> _applyDisconnectedLocal() async {
+    final businessId = _businessId();
+    if (businessId != null) {
+      final storage = await ref.read(storageServiceProvider.future);
+      await NazdikwalaIntegrationLocalCache.clear(storage, businessId);
+    }
+    state = state.copyWith(
+      phase: NazdikwalaIntegrationUiPhase.disconnected,
+      clearChallenge: true,
+      isHydrating: false,
+    );
   }
 
   Future<void> resync() async {
