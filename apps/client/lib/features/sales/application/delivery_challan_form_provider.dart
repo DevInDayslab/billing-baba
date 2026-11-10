@@ -337,6 +337,7 @@ class DeliveryChallanFormNotifier extends _$DeliveryChallanFormNotifier {
       ref,
       line,
       catalogItem,
+      partyId: state.partyId,
     )).copyWith(mrp: catalogItem.mrp);
     final targetIndex = resolveSaleLineIndex(
       state.items,

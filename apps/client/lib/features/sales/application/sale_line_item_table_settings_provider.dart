@@ -52,7 +52,7 @@ final saleLineItemTableSettingsProvider = Provider<SaleLineItemTableSettings>((
 /// User column prefs merged with Items Table settings (free qty, count).
 final effectiveSaleLineItemColumnVisibilityProvider =
     Provider<SaleLineItemColumnVisibility>((ref) {
-      final base = ref.watch(saleLineItemColumnVisibilityStateProvider);
+      final base = ref.watch(saleLineItemEffectiveColumnVisibilityProvider);
       final table = ref.watch(saleLineItemTableSettingsProvider);
       final totals = ref.watch(saleTransactionTotalsSettingsProvider);
 

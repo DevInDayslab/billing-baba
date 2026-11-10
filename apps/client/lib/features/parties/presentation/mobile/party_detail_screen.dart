@@ -19,6 +19,7 @@ import 'package:billing_baba/features/parties/presentation/mobile/widgets/party_
 import 'package:billing_baba/features/parties/presentation/utils/party_ledger_print_actions.dart';
 import 'package:billing_baba/features/parties/presentation/utils/party_ledger_transaction_table_actions.dart';
 import 'package:billing_baba/features/parties/presentation/utils/party_transaction_navigation.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
@@ -225,9 +226,8 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
     final ledgerAsync = ref.watch(partyTimelineProvider(party.id));
     final permissions = ref.watch(permissionServiceProvider);
     final canEditParty = permissions.canEdit(PermissionModule.party);
-    final canShareMessaging =
-        permissions.canShare(PermissionModule.party) ||
-        permissions.canShare(PermissionModule.sale);
+    final canUsePaymentReminder =
+        ref.watch(canUsePartyPaymentReminderProvider);
     final outstanding = ledgerAsync.maybeWhen(
       data: (ledger) => ledger.summary.outstanding,
       orElse: () => party.balance,
@@ -378,7 +378,7 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
             ),
             const SizedBox(height: AppSpacing.md),
             _MinimalActionRow(
-              onReminderTap: canShareMessaging
+              onReminderTap: canUsePaymentReminder
                   ? () => PartyWhatsAppActions.sendPaymentReminderNow(
                       context,
                       ref,
@@ -862,14 +862,16 @@ class _MinimalActionRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: TextButton.icon(
-              onPressed: onReminderTap,
-              icon: const Icon(LucideIcons.bell),
-              label: const Text('Send Reminder'),
+          if (onReminderTap != null) ...[
+            Expanded(
+              child: TextButton.icon(
+                onPressed: onReminderTap,
+                icon: const Icon(LucideIcons.bell),
+                label: const Text('Send Reminder'),
+              ),
             ),
-          ),
-          Container(width: 1, height: 28, color: const Color(0xFFD9E7F6)),
+            Container(width: 1, height: 28, color: const Color(0xFFD9E7F6)),
+          ],
           Expanded(
             child: TextButton.icon(
               onPressed: onStatementTap,

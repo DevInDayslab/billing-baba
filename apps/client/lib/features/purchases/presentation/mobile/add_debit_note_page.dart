@@ -150,9 +150,7 @@ class _MobileAddDebitNotePageState
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
     final purchaseTableSettings = ref.watch(purchaseLineItemTableSettingsProvider);
-    final lineEditFields = MobileDocumentLineEditFields.purchaseFromTableSettings(
-      purchaseTableSettings,
-    );
+    final lineEditFields = mobilePurchaseLineEditFields(ref);
 
     return MobileDocumentFormScaffold(
       title: widget.debitNoteId != null

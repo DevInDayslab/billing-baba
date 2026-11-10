@@ -41,6 +41,7 @@ SaleItemOption saleItemOptionFromInventory(
     defaultTaxPercent: item.defaultTaxRate ?? 0,
     mrp: item.mrp ?? 0,
     salePriceTaxInclusive: item.salePriceTaxInclusive,
+    minWholesaleQty: item.minWholesaleQty ?? 0,
     isAlternativeSuggestion: isAlternativeSuggestion,
   );
 }

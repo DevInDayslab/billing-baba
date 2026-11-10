@@ -117,6 +117,7 @@ class SaleItemOption {
     this.isAlternativeSuggestion = false,
     this.mrp = 0,
     this.salePriceTaxInclusive,
+    this.minWholesaleQty = 0,
   });
 
   final String id;
@@ -135,6 +136,7 @@ class SaleItemOption {
   final bool isAlternativeSuggestion;
   final double mrp;
   final bool? salePriceTaxInclusive;
+  final double minWholesaleQty;
 
   bool matchesSearchQuery(String query) {
     return InventorySearchEngine.matchesFields(

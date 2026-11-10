@@ -192,9 +192,7 @@ class _MobileAddSaleDocumentPageState
     final form = _form();
     final notifier = _notifier();
     final lineTableSettings = ref.watch(saleLineItemTableSettingsProvider);
-    final lineEditFields = MobileDocumentLineEditFields.saleFromTableSettings(
-      lineTableSettings,
-    );
+    final lineEditFields = mobileSaleLineEditFields(ref);
     final confirmed = form.items
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();

@@ -1,5 +1,6 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/purchases/application/add_purchase_form_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/purchases/models/purchase_bill_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
@@ -217,6 +218,7 @@ class _LineItemsHeader extends ConsumerWidget {
     final notifier = ref.read(addPurchaseFormProvider(billId: billId).notifier);
     final showFreeQty =
         ref.watch(purchaseLineItemTableSettingsProvider).freeItemQuantity;
+    final showItemWiseTax = ref.watch(itemWiseTaxOnLineItemsProvider);
 
     return Container(
       color: _headerBackground,
@@ -237,17 +239,23 @@ class _LineItemsHeader extends ConsumerWidget {
             style: _headerStyle,
             overflow: TextOverflow.ellipsis,
           ),
-          _TaxPercentHeaderCell(
-            onSelected: (value) => notifier.applyTaxPercentToAllLines(
-              saleTaxSlabs[value] ?? 0,
-            ),
-          ),
-          const Text(
-            'TAX AMT',
-            style: _headerStyle,
-            textAlign: TextAlign.right,
-            overflow: TextOverflow.ellipsis,
-          ),
+          if (showItemWiseTax)
+            _TaxPercentHeaderCell(
+              onSelected: (value) => notifier.applyTaxPercentToAllLines(
+                saleTaxSlabs[value] ?? 0,
+              ),
+            )
+          else
+            const SizedBox.shrink(),
+          if (showItemWiseTax)
+            const Text(
+              'TAX AMT',
+              style: _headerStyle,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+            )
+          else
+            const SizedBox.shrink(),
           const Text(
             'AMOUNT',
             style: _headerStyle,
@@ -500,6 +508,7 @@ class _LineItemRow extends ConsumerWidget {
     final notifier = ref.read(addPurchaseFormProvider(billId: billId).notifier);
     final showFreeQty =
         ref.watch(purchaseLineItemTableSettingsProvider).freeItemQuantity;
+    final showItemWiseTax = ref.watch(itemWiseTaxOnLineItemsProvider);
 
     return SizedBox(
       height: _rowHeight,
@@ -615,26 +624,32 @@ class _LineItemRow extends ConsumerWidget {
               ),
             ],
           ),
-          _TaxPercentCell(
-            enabled: item.priceIsTaxInclusive,
-            taxPercent: item.taxPercent,
-            onSelected: (value) => notifier.updateLineItem(
-              index,
-              item.copyWith(taxPercent: saleTaxSlabs[value] ?? 0),
-            ),
-          ),
-          Text(
-            item.priceIsTaxInclusive
-                ? PurchaseLineItemsTable._amountFormat.format(item.lineTax)
-                : '',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: 12,
-              color: item.priceIsTaxInclusive
-                  ? AppColors.textPrimary
-                  : AppColors.textSecondary,
-            ),
-          ),
+          if (showItemWiseTax)
+            _TaxPercentCell(
+              enabled: item.priceIsTaxInclusive,
+              taxPercent: item.taxPercent,
+              onSelected: (value) => notifier.updateLineItem(
+                index,
+                item.copyWith(taxPercent: saleTaxSlabs[value] ?? 0),
+              ),
+            )
+          else
+            const SizedBox.shrink(),
+          if (showItemWiseTax)
+            Text(
+              item.priceIsTaxInclusive
+                  ? PurchaseLineItemsTable._amountFormat.format(item.lineTax)
+                  : '',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 12,
+                color: item.priceIsTaxInclusive
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
+              ),
+            )
+          else
+            const SizedBox.shrink(),
           Text(
             PurchaseLineItemsTable._amountFormat.format(item.amount),
             textAlign: TextAlign.right,

@@ -3,6 +3,7 @@ import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_whatsapp_actions.dart';
 import 'package:billing_baba/features/parties/presentation/mobile/widgets/party_payment_sheets.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/shared/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,7 @@ class MobilePartyQuickActions extends ConsumerWidget {
             party: party,
           )
         : null;
+    final canRemind = ref.watch(canUsePartyPaymentReminderProvider);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -54,25 +56,27 @@ class MobilePartyQuickActions extends ConsumerWidget {
               onPressed: primaryAction,
             ),
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
-                context,
-                ref,
-                party,
-                outstanding: outstanding,
-              ),
-              icon: const Icon(LucideIcons.messageCircle, size: 18),
-              label: const Text('WhatsApp'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadius.mdBorder,
+          if (canRemind) ...[
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
+                  context,
+                  ref,
+                  party,
+                  outstanding: outstanding,
+                ),
+                icon: const Icon(LucideIcons.messageCircle, size: 18),
+                label: const Text('WhatsApp'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.mdBorder,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

@@ -48,12 +48,49 @@ class MobileDocumentLineEditFields {
     return MobileDocumentLineEditFields.sale.copyWithTableSettings(table);
   }
 
+  /// Sale line editor fields gated by Item Settings (item-wise tax / discount).
+  static MobileDocumentLineEditFields saleForTransaction({
+    required SaleLineItemTableSettings table,
+    required bool itemWiseTax,
+    required bool itemWiseDiscount,
+    required bool transactionWiseTax,
+    required bool transactionWiseDiscount,
+  }) {
+    final merged = saleFromTableSettings(table);
+    return MobileDocumentLineEditFields(
+      showUnit: merged.showUnit,
+      showDiscountPercent: itemWiseDiscount && !transactionWiseDiscount,
+      showTaxPercent: itemWiseTax && !transactionWiseTax,
+      showSerial: merged.showSerial,
+      showBatch: merged.showBatch,
+      showMrp: merged.showMrp,
+      showDescription: merged.showDescription,
+      showInclusiveExclusiveTax: merged.showInclusiveExclusiveTax,
+      showFreeQty: merged.showFreeQty,
+      showCountReadOnly: merged.showCountReadOnly,
+      countLabel: merged.countLabel,
+    );
+  }
+
   /// Items Table settings merged onto the purchase line editor field set.
   static MobileDocumentLineEditFields purchaseFromTableSettings(
     PurchaseLineItemTableSettings table,
   ) {
     return MobileDocumentLineEditFields(
       showFreeQty: table.freeItemQuantity,
+    );
+  }
+
+  /// Purchase line editor fields gated by Item Settings (item-wise tax).
+  static MobileDocumentLineEditFields purchaseForTransaction({
+    required PurchaseLineItemTableSettings table,
+    required bool itemWiseTax,
+    required bool transactionWiseTax,
+  }) {
+    final merged = purchaseFromTableSettings(table);
+    return MobileDocumentLineEditFields(
+      showFreeQty: merged.showFreeQty,
+      showTaxPercent: itemWiseTax && !transactionWiseTax,
     );
   }
 

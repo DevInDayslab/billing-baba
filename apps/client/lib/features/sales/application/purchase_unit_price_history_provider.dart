@@ -3,9 +3,26 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Bumped after purchase create/edit so pickers refetch last purchase prices.
+final purchaseUnitPriceHistoryRefreshProvider =
+    NotifierProvider<PurchaseUnitPriceHistoryRefreshNotifier, int>(
+      PurchaseUnitPriceHistoryRefreshNotifier.new,
+    );
+
+class PurchaseUnitPriceHistoryRefreshNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
+
 /// Last up to five purchase unit prices for [itemId] from local purchase bills.
-final purchaseUnitPriceHistoryProvider =
-    FutureProvider.family<List<double>, String>((ref, itemId) async {
+// Provider.family's family type is not publicly exported by Riverpod.
+// ignore: specify_nonobvious_property_types
+final purchaseUnitPriceHistoryProvider = FutureProvider.autoDispose
+    .family<List<double>, String>((ref, itemId) async {
+      ref.watch(purchaseUnitPriceHistoryRefreshProvider);
+
       if (itemId.trim().isEmpty) return const [];
 
       final businessId = ref.watch(currentBusinessProvider)?.id;
@@ -41,3 +58,7 @@ LIMIT 5
           double.tryParse(row.read<String>('price')) ?? 0,
       ].where((p) => p > 0).toList();
     });
+
+void bumpPurchaseUnitPriceHistoryCache(Ref ref) {
+  ref.read(purchaseUnitPriceHistoryRefreshProvider.notifier).bump();
+}

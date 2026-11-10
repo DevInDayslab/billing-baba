@@ -168,9 +168,7 @@ class _MobileAddDeliveryChallanPageState
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
     final lineTableSettings = ref.watch(saleLineItemTableSettingsProvider);
-    final lineEditFields = MobileDocumentLineEditFields.saleFromTableSettings(
-      lineTableSettings,
-    );
+    final lineEditFields = mobileSaleLineEditFields(ref);
 
     return MobileDocumentFormScaffold(
       title: widget.challanId != null ? 'Edit Challan' : 'Delivery Challan',

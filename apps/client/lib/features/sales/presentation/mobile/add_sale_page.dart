@@ -27,6 +27,7 @@ import 'package:billing_baba/features/sales/presentation/mobile/widgets/mobile_s
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_item_catalog.dart';
+import 'package:billing_baba/features/sales/utils/sale_low_stock_confirm_flow.dart';
 import 'package:billing_baba/shared/attachments/document_attachment_entity_type.dart';
 import 'package:billing_baba/shared/attachments/transaction_attachment_actions.dart';
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
@@ -493,6 +494,12 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
       return;
     }
 
+    final form = ref.read(addSaleFormProvider(sessionKey: _sessionKey));
+    if (!await confirmSaleLowStockBeforeFinalize(context, ref, form.items)) {
+      return;
+    }
+    if (!mounted) return;
+
     final result = await notifier.saveInvoice(
       shortPaymentHandling: shortPayment.shortPaymentHandling,
       shortfallAmount: shortPayment.shortfallAmount,
@@ -622,9 +629,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
         canViewHiddenLedger && partyId != null && partyId.isNotEmpty;
 
     final lineTableSettings = ref.watch(saleLineItemTableSettingsProvider);
-    final lineEditFields = MobileDocumentLineEditFields.saleFromTableSettings(
-      lineTableSettings,
-    );
+    final lineEditFields = mobileSaleLineEditFields(ref);
 
     final confirmedLines = <({int index, SaleLineItem item})>[];
     for (var i = 0; i < form.items.length; i++) {

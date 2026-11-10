@@ -23,6 +23,8 @@ import 'package:billing_baba/features/pos/presentation/widgets/pos_stock_limit_d
 import 'package:billing_baba/features/sale_screen/application/sale_screen_minimized_provider.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_tabs_provider.dart';
 import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
+import 'package:billing_baba/features/sales/utils/sale_low_stock_confirm_flow.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_ui_state_provider.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_invoice_panel.dart';
 import 'package:billing_baba/features/sale_screen/presentation/widgets/sale_product_pane.dart';
@@ -328,8 +330,28 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
         return;
       }
 
-      final checkout = await ref.read(saleScreenCheckoutServiceProvider.future);
       final cartForCheckout = ref.read(posCartProvider(sessionKey: sessionKey));
+      if (cartForCheckout.orderType != SaleScreenOrderType.saleReturn) {
+        final saleLines = [
+          for (final line in cartForCheckout.items)
+            SaleLineItem(
+              id: line.item.id,
+              itemId: line.item.id,
+              itemName: line.item.name,
+              qty: line.quantity.toDouble(),
+            ),
+        ];
+        if (!await confirmSaleLowStockBeforeFinalize(
+          context,
+          ref,
+          saleLines,
+        )) {
+          return;
+        }
+        if (!mounted) return;
+      }
+
+      final checkout = await ref.read(saleScreenCheckoutServiceProvider.future);
       final result = await checkout.complete(
         cart: cartForCheckout,
         businessId: businessId,

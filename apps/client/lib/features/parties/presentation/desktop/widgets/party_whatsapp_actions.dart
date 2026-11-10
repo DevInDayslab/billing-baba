@@ -4,6 +4,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/parties/application/party_reminder_schedule_provider.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/repositories/party_reminder_schedule_repository.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/notifications_remote_provider.dart';
 import 'package:billing_baba/features/settings/application/whatsapp_settings_provider.dart';
 import 'package:billing_baba/features/settings/data/notifications_remote_data_source.dart';
@@ -25,6 +26,8 @@ abstract final class PartyWhatsAppActions {
     PartyModel party, {
     required double outstanding,
   }) async {
+    if (!ref.read(partyPaymentReminderEnabledProvider)) return;
+
     if (outstanding <= 0) {
       _snack(context, 'No outstanding balance for this party');
       return;
@@ -63,6 +66,8 @@ abstract final class PartyWhatsAppActions {
     PartyModel party, {
     required double outstanding,
   }) async {
+    if (!ref.read(partyPaymentReminderEnabledProvider)) return;
+
     final existing = ref.read(partyNextReminderProvider(party.id));
     var frequency = existing?.frequency ?? PartyReminderFrequency.once;
     var date =

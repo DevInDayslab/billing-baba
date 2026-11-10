@@ -306,7 +306,12 @@ class _ItemSettingsInventoryTab extends StatelessWidget {
           onChanged: settings.enableItem
               ? (val) => onPatch(
                   (s) => s.copyWithVyapar(
-                    (vy) => vy.copyWith(showLowStockDialog: val ?? false),
+                    (vy) => vy.copyWith(
+                      showLowStockDialog: val ?? false,
+                      lowStockDialogSuppressed: val == true
+                          ? false
+                          : vy.lowStockDialogSuppressed,
+                    ),
                   ),
                 )
               : null,

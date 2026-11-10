@@ -187,9 +187,7 @@ class _MobileAddPurchasePageState extends ConsumerState<MobileAddPurchasePage> {
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
     final purchaseTableSettings = ref.watch(purchaseLineItemTableSettingsProvider);
-    final lineEditFields = MobileDocumentLineEditFields.purchaseFromTableSettings(
-      purchaseTableSettings,
-    );
+    final lineEditFields = mobilePurchaseLineEditFields(ref);
     final partySelected = form.party.trim().isNotEmpty;
     final visibility = MobileDocumentVisibility(
       showDocumentNumber: _visibility.showDocumentNumber,

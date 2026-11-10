@@ -1,5 +1,13 @@
 abstract final class SalesConstants {
   static const defaultDocumentSeries = 'INV';
+
+  /// Document types counted as a **sale** for "last 5 sale price" in item pickers.
+  static const saleUnitPriceHistoryDocumentTypes = <String>[
+    'tax_invoice',
+    'bill_of_supply',
+    'normal_invoice',
+    'pos',
+  ];
   static const estimateSeries = 'EST';
   static const saleOrderSeries = 'SO';
   static const challanSeries = 'DC';

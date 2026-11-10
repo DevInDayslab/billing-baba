@@ -29,6 +29,7 @@ class InventoryItem {
     this.purchasePriceTaxInclusive,
     this.salePriceTaxInclusive,
     this.gstInclusiveSalePrice,
+    this.minWholesaleQty,
   });
 
   final String id;
@@ -65,6 +66,9 @@ class InventoryItem {
   /// GST-inclusive selling rate when sale price is ex-tax.
   final double? gstInclusiveSalePrice;
 
+  /// Minimum qty on the sale line before [PriceTier.wholesale] applies.
+  final double? minWholesaleQty;
+
   InventoryItem copyWith({
     String? id,
     String? name,
@@ -93,6 +97,7 @@ class InventoryItem {
     bool? purchasePriceTaxInclusive,
     bool? salePriceTaxInclusive,
     double? gstInclusiveSalePrice,
+    double? minWholesaleQty,
   }) {
     return InventoryItem(
       id: id ?? this.id,
@@ -124,6 +129,7 @@ class InventoryItem {
       salePriceTaxInclusive: salePriceTaxInclusive ?? this.salePriceTaxInclusive,
       gstInclusiveSalePrice:
           gstInclusiveSalePrice ?? this.gstInclusiveSalePrice,
+      minWholesaleQty: minWholesaleQty ?? this.minWholesaleQty,
     );
   }
 }
