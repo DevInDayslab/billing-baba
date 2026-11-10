@@ -12,7 +12,6 @@ import 'package:billing_baba/shared/widgets/mobile/mobile_icon_action_button.dar
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Shared mobile app bar with business identity, notifications, and settings.
@@ -69,26 +68,12 @@ class MobileAppBar extends ConsumerWidget implements PreferredSizeWidget {
       systemOverlayStyle: AppTheme.lightSystemUi,
       leading: _buildLeading(context, business),
       title: _buildTitle(context, theme, business),
-      actions: _buildActions(ref),
+      actions: _buildActions(context, ref),
     );
   }
 
   Future<void> _handleDefaultBack(BuildContext context) async {
-    final path = GoRouterState.of(context).uri.path;
-    if (path == AppRoutes.settings ||
-        path.startsWith('${AppRoutes.settings}/')) {
-      await navigateBackFromMobileSettingsRoute(context);
-      return;
-    }
-
-    final router = GoRouter.of(context);
-    if (await popInnerShellNavigators(router)) return;
-    if (!context.mounted) return;
-    if (router.canPop()) {
-      router.pop();
-      return;
-    }
-    router.go(AppRoutes.home);
+    await navigateMobileAppBarBack(context);
   }
 
   Widget? _buildLeading(BuildContext context, SidebarBusiness business) {
@@ -191,7 +176,7 @@ class MobileAppBar extends ConsumerWidget implements PreferredSizeWidget {
     );
   }
 
-  List<Widget> _buildActions(WidgetRef ref) {
+  List<Widget> _buildActions(BuildContext context, WidgetRef ref) {
     final unreadCount = ref.watch(notificationUnreadCountProvider).value ?? 0;
     final trailing = <Widget>[
       ...?actions,
@@ -199,16 +184,28 @@ class MobileAppBar extends ConsumerWidget implements PreferredSizeWidget {
         NotificationIconButton(
           onTap: onNotificationTap,
           unreadCount: unreadCount,
-          icon: LucideIcons.bell,
         ),
       if (showSettings)
         MobileIconActionButton(
           icon: LucideIcons.settings,
           tooltip: 'Settings',
-          onPressed: onSettingsTap,
+          onPressed:
+              onSettingsTap ?? () => context.push(AppRoutes.settingsMenu),
         ),
-      const SizedBox(width: AppSpacing.xs),
     ];
-    return trailing;
+
+    if (trailing.isEmpty) {
+      return const [SizedBox(width: AppSpacing.sm)];
+    }
+
+    return [
+      Padding(
+        padding: const EdgeInsets.only(right: AppSpacing.sm),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: trailing,
+        ),
+      ),
+    ];
   }
 }

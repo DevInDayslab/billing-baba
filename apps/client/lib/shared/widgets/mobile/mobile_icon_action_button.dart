@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/shared/widgets/mobile/mobile_header_icon_button.dart';
 import 'package:flutter/material.dart';
 
 /// Compact circular icon button for mobile app bars and tool rows.
@@ -25,11 +26,14 @@ class MobileIconActionButton extends StatelessWidget {
     final button = IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: backgroundColor,
-        foregroundColor: iconColor ?? AppColors.textPrimary,
-        minimumSize: const Size(40, 40),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      style: MobileHeaderIconMetrics.buttonStyle().copyWith(
+        backgroundColor:
+            backgroundColor != null
+                ? WidgetStatePropertyAll(backgroundColor)
+                : null,
+        foregroundColor: WidgetStatePropertyAll(
+          iconColor ?? AppColors.textPrimary,
+        ),
       ),
       icon: _buildIcon(),
     );
@@ -39,7 +43,7 @@ class MobileIconActionButton extends StatelessWidget {
   }
 
   Widget _buildIcon() {
-    final iconWidget = Icon(icon, size: AppIconSize.lg);
+    final iconWidget = Icon(icon, size: MobileHeaderIconMetrics.iconSize);
 
     final count = badgeCount;
     if (count == null || count <= 0) return iconWidget;
