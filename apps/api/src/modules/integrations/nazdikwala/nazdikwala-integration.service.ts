@@ -32,7 +32,10 @@ import { requireIntegrationConfig } from '../shared/integration-context';
 import { encodePairingQrPayload } from '../shared/pairing-qr-payload';
 import { PlatformSecretService } from '../shared/platform-secret.service';
 import { StorageService } from '../../storage/storage.service';
-import { fetchNazdikwalaVendorDisplay } from './nazdikwala-peer-client';
+import {
+  fetchNazdikwalaVendorDisplay,
+  notifyNazdikwalaRefreshLinkedBusiness,
+} from './nazdikwala-peer-client';
 import { NazdikwalaIntegrationRepository } from './nazdikwala-integration.repository';
 import {
   mergeVendorDisplay,
@@ -637,7 +640,10 @@ export class NazdikwalaIntegrationService {
       settings.nazdikwala_connected_at.trim().length > 0 ?
         undefined
       : integration.updatedAt;
-    const patch = settingsPatchFromVendorProfile(profile, { connectedAt });
+    const patch = settingsPatchFromVendorProfile(profile, {
+      connectedAt,
+      force: options?.force === true,
+    });
     await this.repo.updateIntegrationStatus(integration.integrationId, 'connected', {
       ...(options?.touchLastEventAt ? { lastEventAt: new Date() } : {}),
       settings: patch,
@@ -660,7 +666,40 @@ export class NazdikwalaIntegrationService {
       force: true,
       touchLastEventAt: true,
     });
+    if (integration.nazdikwalaVendorId) {
+      await this.notifyNazdikwalaRefreshLinkedBusiness(
+        integration.nazdikwalaVendorId,
+      );
+    }
     return this.getStatus(input.businessId);
+  }
+
+  async platformResyncVendorDisplay(nazdikwalaVendorId: string) {
+    const integration = await this.repo.findConnectedVendorConflict(
+      nazdikwalaVendorId,
+    );
+    if (!integration) {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    const settings =
+      (integration.settings as Record<string, unknown> | undefined) ?? {};
+    await this.syncVendorDisplayFromPeer(integration, settings, {
+      force: true,
+      touchLastEventAt: true,
+    });
+    return { schema_version: 1 as const, ok: true };
+  }
+
+  private async notifyNazdikwalaRefreshLinkedBusiness(
+    nazdikwalaVendorId: string,
+  ): Promise<void> {
+    const { baseUrl, platformSecret } = this.integrationPeerConfig();
+    if (!baseUrl) return;
+    await notifyNazdikwalaRefreshLinkedBusiness({
+      baseUrl,
+      platformSecret,
+      nazdikwalaVendorId,
+    });
   }
 
   async getStatus(businessId: string) {

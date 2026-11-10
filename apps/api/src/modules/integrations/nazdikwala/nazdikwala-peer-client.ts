@@ -60,3 +60,38 @@ export async function fetchNazdikwalaVendorDisplay(input: {
     business_type_label: data.business_type_label?.trim() || null,
   };
 }
+
+export async function notifyNazdikwalaRefreshLinkedBusiness(input: {
+  baseUrl: string;
+  platformSecret: string;
+  nazdikwalaVendorId: string;
+}): Promise<void> {
+  const body = {
+    schema_version: 1,
+    nazdikwala_vendor_id: input.nazdikwalaVendorId,
+  };
+  const payload = JSON.stringify(body);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = computeIntegrationHmac(
+    input.platformSecret,
+    timestamp,
+    payload,
+  );
+  const url = `${input.baseUrl.replace(/\/$/, '')}/integrations/billing-baba/platform/refresh-linked-business`;
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-integration-timestamp': timestamp,
+        'x-integration-signature': signature,
+      },
+      body: payload,
+    });
+    if (!response.ok) {
+      return;
+    }
+  } catch {
+    // ponytail: peer refresh is best-effort; local resync already succeeded
+  }
+}

@@ -15,8 +15,6 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 class NazdikwalaIntegrationScreen extends ConsumerWidget {
   const NazdikwalaIntegrationScreen({super.key});
 
@@ -808,32 +806,12 @@ class _VendorProfileSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      storeName,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Open on Nazdikwala',
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: shopId == null
-                        ? null
-                        : () => _openVendorOnWeb(shopId),
-                    icon: const Icon(
-                      LucideIcons.externalLink,
-                      size: 18,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
+              Text(
+                storeName,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               if (shopId != null) ...[
                 const SizedBox(height: 2),
@@ -855,13 +833,6 @@ class _VendorProfileSection extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  Future<void> _openVendorOnWeb(String shopId) async {
-    final uri = Uri.parse('https://nazdikwala.com/shop/$shopId');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
   }
 }
 

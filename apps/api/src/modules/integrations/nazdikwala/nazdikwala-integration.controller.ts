@@ -174,6 +174,19 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       return sendData(reply, result);
     },
 
+    platformRefreshVendorDisplay: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const body = request.body as { nazdikwala_vendor_id?: string };
+      const vendorId = body?.nazdikwala_vendor_id?.trim();
+      if (!vendorId) {
+        throw new AppError('VALIDATION_ERROR', 'nazdikwala_vendor_id required', 400);
+      }
+      const result = await service.platformResyncVendorDisplay(vendorId);
+      return sendData(reply, result);
+    },
+
     rotatePlatformSecret: async (request: FastifyRequest, reply: FastifyReply) => {
       const businessId = request.businessId;
       if (!businessId) {

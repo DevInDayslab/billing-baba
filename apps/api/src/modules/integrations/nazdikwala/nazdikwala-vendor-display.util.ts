@@ -59,28 +59,39 @@ export function vendorDisplayFromSettings(
 
 export function settingsPatchFromVendorProfile(
   profile: NazdikwalaVendorDisplayProfile,
-  options?: { connectedAt?: Date },
+  options?: { connectedAt?: Date; force?: boolean },
 ): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
-  if (profile.vendor_display_name?.trim()) {
-    patch.nazdikwala_vendor_display_name = profile.vendor_display_name.trim();
+  if (options?.force) {
+    patch.nazdikwala_vendor_display_name =
+      profile.vendor_display_name?.trim() || null;
+    patch.nazdikwala_public_shop_id = profile.public_shop_id?.trim() || null;
+    patch.nazdikwala_vendor_city = profile.vendor_city?.trim() || null;
+    patch.nazdikwala_vendor_state = profile.vendor_state?.trim() || null;
+    patch.nazdikwala_vendor_image_url = profile.vendor_image_url?.trim() || null;
+    patch.nazdikwala_business_type = profile.business_type_label?.trim() || null;
+    patch.nazdikwala_vendor_verified = profile.vendor_verified === true;
+  } else {
+    if (profile.vendor_display_name?.trim()) {
+      patch.nazdikwala_vendor_display_name = profile.vendor_display_name.trim();
+    }
+    if (profile.public_shop_id?.trim()) {
+      patch.nazdikwala_public_shop_id = profile.public_shop_id.trim();
+    }
+    if (profile.vendor_city?.trim()) {
+      patch.nazdikwala_vendor_city = profile.vendor_city.trim();
+    }
+    if (profile.vendor_state?.trim()) {
+      patch.nazdikwala_vendor_state = profile.vendor_state.trim();
+    }
+    if (profile.vendor_image_url?.trim()) {
+      patch.nazdikwala_vendor_image_url = profile.vendor_image_url.trim();
+    }
+    if (profile.business_type_label?.trim()) {
+      patch.nazdikwala_business_type = profile.business_type_label.trim();
+    }
+    patch.nazdikwala_vendor_verified = profile.vendor_verified === true;
   }
-  if (profile.public_shop_id?.trim()) {
-    patch.nazdikwala_public_shop_id = profile.public_shop_id.trim();
-  }
-  if (profile.vendor_city?.trim()) {
-    patch.nazdikwala_vendor_city = profile.vendor_city.trim();
-  }
-  if (profile.vendor_state?.trim()) {
-    patch.nazdikwala_vendor_state = profile.vendor_state.trim();
-  }
-  if (profile.vendor_image_url?.trim()) {
-    patch.nazdikwala_vendor_image_url = profile.vendor_image_url.trim();
-  }
-  if (profile.business_type_label?.trim()) {
-    patch.nazdikwala_business_type = profile.business_type_label.trim();
-  }
-  patch.nazdikwala_vendor_verified = profile.vendor_verified === true;
   if (options?.connectedAt) {
     patch.nazdikwala_connected_at = options.connectedAt.toISOString();
   }
