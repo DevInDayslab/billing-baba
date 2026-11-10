@@ -26,7 +26,32 @@ abstract final class SaleLineTrackingCodec {
       size: dto.size ?? '',
       expDate: _parseDate(dto.expDate),
       mfgDate: _parseDate(dto.mfgDate),
+      freeQty: _parseAmount(dto.freeQuantity),
+      packetCount: _parseAmount(dto.packetCount),
     );
+  }
+
+  static double _parseAmount(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return 0;
+    return double.tryParse(raw) ?? 0;
+  }
+
+  static String? _optionalAmount(double value) {
+    if (value <= 0) return null;
+    return value.toStringAsFixed(4);
+  }
+
+  static String? freeQuantityStorage(SaleLineItem item) =>
+      freeQuantityFromValues(item.freeQty);
+
+  static String? packetCountStorage(SaleLineItem item) =>
+      packetCountFromValues(item.packetCount);
+
+  static String? freeQuantityFromValues(double value) => _optionalAmount(value);
+
+  static String? packetCountFromValues(double value) {
+    if (value <= 0) return null;
+    return value.toStringAsFixed(0);
   }
 
   static ({

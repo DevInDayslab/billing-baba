@@ -152,6 +152,8 @@ class SalesReturnCommandRepository {
           expDate: tracking.expDate,
           mfgDate: tracking.mfgDate,
           size: tracking.size,
+          freeQuantity: SaleLineTrackingCodec.freeQuantityStorage(item),
+          packetCount: SaleLineTrackingCodec.packetCountStorage(item),
           sortOrder: sortOrder++,
           syncVersion: 0,
           isDeleted: false,

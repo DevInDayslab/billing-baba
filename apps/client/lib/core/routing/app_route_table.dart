@@ -457,7 +457,14 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.otherProductsAccounts,
-            redirect: (_, _) => AppRoutes.otherIncome,
+            redirect: (_, _) {
+              final general =
+                  ref.read(generalSettingsProvider).value ??
+                  GeneralSettings.defaults();
+              return general.enableOtherIncome
+                  ? AppRoutes.otherIncome
+                  : AppRoutes.saleCashAndBank;
+            },
           ),
           GoRoute(
             path: AppRoutes.otherIncome,
@@ -485,7 +492,14 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.legacyOtherIncome,
-            redirect: (_, _) => AppRoutes.otherIncome,
+            redirect: (_, _) {
+              final general =
+                  ref.read(generalSettingsProvider).value ??
+                  GeneralSettings.defaults();
+              return general.enableOtherIncome
+                  ? AppRoutes.otherIncome
+                  : AppRoutes.saleCashAndBank;
+            },
           ),
           GoRoute(
             path: AppRoutes.legacySaleCashAndBank,

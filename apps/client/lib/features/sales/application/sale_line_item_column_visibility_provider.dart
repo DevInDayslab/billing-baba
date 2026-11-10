@@ -5,11 +5,35 @@ import 'package:billing_baba/features/inventory/application/item_settings_provid
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_transaction_totals_settings.dart';
 import 'package:billing_baba/features/sales/models/sale_line_item_columns.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'sale_line_item_column_visibility_provider.g.dart';
+
+/// Item-wise tax % / amount columns on transaction line grids (not bill-level tax).
+final itemWiseTaxOnLineItemsProvider = Provider<bool>((ref) {
+  final settings =
+      ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
+  if (!settings.itemWiseTax) return false;
+  if (!ref.watch(gstAllowsTransactionTaxesProvider)) return false;
+  if (ref.watch(saleTransactionTotalsSettingsProvider).transactionWiseTax) {
+    return false;
+  }
+  return true;
+});
+
+/// Item-wise discount column on transaction line grids.
+final itemWiseDiscountOnLineItemsProvider = Provider<bool>((ref) {
+  final settings =
+      ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
+  if (!settings.itemWiseDiscount) return false;
+  if (ref.watch(saleTransactionTotalsSettingsProvider).transactionWiseDiscount) {
+    return false;
+  }
+  return true;
+});
 
 /// User column prefs merged with Item Settings (item-wise tax / discount).
 final saleLineItemEffectiveColumnVisibilityProvider =

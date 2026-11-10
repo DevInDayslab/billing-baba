@@ -316,7 +316,9 @@ class _MobileHomeTransactionDetailsTabState
                       final item = transactions[index];
                       return MobileHomeTransactionCard(
                         item: item,
-                        onTap: () => navigateToHomeTransaction(context, item),
+                        onTap: () => unawaited(
+                          navigateToHomeTransaction(context, ref, item),
+                        ),
                         onPrint: () => _handlePrint(item),
                         onShare: () => _handleShare(item),
                       );

@@ -9,7 +9,10 @@ import 'package:billing_baba/core/routing/app_messenger_key.dart';
 import 'package:billing_baba/core/routing/app_router.dart';
 import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/presentation/app_lock_lifecycle.dart';
+import 'package:billing_baba/features/app_lock/presentation/app_lock_overlay.dart';
 import 'package:billing_baba/features/app_update/presentation/app_update_coordinator.dart';
+import 'package:billing_baba/features/backup/presentation/auto_backup_lifecycle.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_opening_overlay.dart';
 import 'package:billing_baba/features/payments/application/payment_recovery_service.dart';
 import 'package:billing_baba/features/payments/presentation/mobile/widgets/payment_recovery_banner.dart';
@@ -66,47 +69,52 @@ class _BillingBabaAppState extends ConsumerState<BillingBabaApp> {
     final isBlocking = isOpeningCompany || isSelectingCompany;
 
     return AppUpdateCoordinator(
-      child: PaymentRecoveryLifecycle(
-        child: MaterialApp.router(
-          title: AppConfig.appName,
-          theme: AppTheme.light,
-          themeMode: ThemeMode.light,
-          scrollBehavior: const AppScrollBehavior(),
-          routerConfig: router,
-          debugShowCheckedModeBanner: false,
-          builder: (context, child) {
-            return BillingScaffoldMessenger(
-              key: rootScaffoldMessengerKey,
-              child: DesktopAppMenuBar(
-                key: _desktopMenuKey,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    AppThemeScope(child: child ?? const SizedBox.shrink()),
-                    const Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: PaymentRecoveryBanner(),
-                    ),
-                    if (isBlocking)
-                      Positioned.fill(
-                        child: BusinessOpeningOverlay(
-                          opaque: true,
-                          whiteBackground: true,
-                          message: isOpeningCompany
-                              ? 'Opening company…'
-                              : 'Loading companies…',
-                          subtitle: isOpeningCompany
-                              ? 'Loading dashboard and company data'
-                              : null,
+      child: AutoBackupLifecycle(
+        child: PaymentRecoveryLifecycle(
+          child: AppLockLifecycle(
+            child: MaterialApp.router(
+              title: AppConfig.appName,
+              theme: AppTheme.light,
+              themeMode: ThemeMode.light,
+              scrollBehavior: const AppScrollBehavior(),
+              routerConfig: router,
+              debugShowCheckedModeBanner: false,
+              builder: (context, child) {
+                return BillingScaffoldMessenger(
+                  key: rootScaffoldMessengerKey,
+                  child: DesktopAppMenuBar(
+                    key: _desktopMenuKey,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        AppThemeScope(child: child ?? const SizedBox.shrink()),
+                        const Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: PaymentRecoveryBanner(),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-            );
-          },
+                        if (isBlocking)
+                          Positioned.fill(
+                            child: BusinessOpeningOverlay(
+                              opaque: true,
+                              whiteBackground: true,
+                              message: isOpeningCompany
+                                  ? 'Opening company…'
+                                  : 'Loading companies…',
+                              subtitle: isOpeningCompany
+                                  ? 'Loading dashboard and company data'
+                                  : null,
+                            ),
+                          ),
+                        const AppLockOverlay(),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

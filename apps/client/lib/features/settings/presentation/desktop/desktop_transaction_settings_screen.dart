@@ -450,14 +450,15 @@ class _DesktopTransactionSettingsScreenState
         final moreTab = GeneralSettingsSectionCard(
           title: 'More Transaction Features',
           children: [
-            TransactionSettingsCheckboxRow(
-              label: 'E-way bill no',
-              value: settings.eWayBillNumberEnabled,
-              infoKey: TransactionSettingsInfoKey.eWayBillNo,
-              onChanged: (v) => patch(
-                (s) => s.copyWith(eWayBillNumberEnabled: v ?? false),
-              ),
-            ),
+            // TODO: Re-enable when e-way bill integration is ready.
+            // TransactionSettingsCheckboxRow(
+            //   label: 'E-way bill no',
+            //   value: settings.eWayBillNumberEnabled,
+            //   infoKey: TransactionSettingsInfoKey.eWayBillNo,
+            //   onChanged: (v) => patch(
+            //     (s) => s.copyWith(eWayBillNumberEnabled: v ?? false),
+            //   ),
+            // ),
             TransactionSettingsCheckboxRow(
               label: 'Quick Entry',
               value: settings.quickEntry,
@@ -466,14 +467,15 @@ class _DesktopTransactionSettingsScreenState
                 (s) => s.copyWith(quickEntry: v ?? false),
               ),
             ),
-            TransactionSettingsCheckboxRow(
-              label: 'Do not Show Invoice Preview',
-              value: !settings.enableInvoicePreview,
-              infoKey: TransactionSettingsInfoKey.doNotShowInvoicePreview,
-              onChanged: (v) => patch(
-                (s) => s.copyWith(enableInvoicePreview: !(v ?? false)),
-              ),
-            ),
+            // TODO: Re-enable when invoice preview setting is finalized.
+            // TransactionSettingsCheckboxRow(
+            //   label: 'Do not Show Invoice Preview',
+            //   value: !settings.enableInvoicePreview,
+            //   infoKey: TransactionSettingsInfoKey.doNotShowInvoicePreview,
+            //   onChanged: (v) => patch(
+            //     (s) => s.copyWith(enableInvoicePreview: !(v ?? false)),
+            //   ),
+            // ),
             TransactionSettingsCheckboxRow(
               label: 'Repeat Invoices',
               value: settings.repeatInvoices,
@@ -563,13 +565,14 @@ class _DesktopTransactionSettingsScreenState
                 (s) => s.copyWith(termsAndConditionsEnabled: v ?? false),
               ),
             ),
-            TransactionSettingsLinkButton(
-              label: 'Additional Fields >',
-              onTap: () => DesktopTransactionSettingsScreen.openSettingsDialog(
-                context,
-                const SaleInvoiceAdditionalFieldsPage(),
-              ),
-            ),
+            // TODO: Re-enable when additional fields editor is ready.
+            // TransactionSettingsLinkButton(
+            //   label: 'Additional Fields >',
+            //   onTap: () => DesktopTransactionSettingsScreen.openSettingsDialog(
+            //     context,
+            //     const SaleInvoiceAdditionalFieldsPage(),
+            //   ),
+            // ),
             TransactionSettingsLinkButton(
               label: 'Transportation Details >',
               onTap: () => showTransportationEditor(

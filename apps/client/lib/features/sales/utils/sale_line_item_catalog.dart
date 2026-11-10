@@ -2,6 +2,8 @@ import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
+import 'package:billing_baba/features/sales/utils/sale_mrp_pricing.dart';
+import 'package:billing_baba/features/sales/utils/sale_wholesale_line_price.dart';
 
 /// Applies catalog item defaults to an invoice line (price, unit, qty, tax).
 SaleLineItem applyCatalogItemToLine(
@@ -10,12 +12,43 @@ SaleLineItem applyCatalogItemToLine(
   String? partyPriceTier,
   bool resetQtyWhenEmpty = true,
   double? fallbackTaxPercent,
+  double? partyWiseUnitPrice,
+  bool itemWholesaleSettingEnabled = false,
+  bool invoiceWholesaleToggle = false,
+  bool calculateSalePriceFromMrpDisc = false,
+  bool useMrpForBatchTracking = false,
 }) {
   final qty = resetQtyWhenEmpty && line.qty <= 0 ? 1.0 : line.qty;
-  final price = resolveTierPrice(
-    salePrice: item.salePrice,
-    tierPrices: item.tierPrices,
-    partyTier: partyPriceTier,
+  final batchNo = line.batchNo;
+  var price = resolveCatalogLineUnitPrice(
+    catalog: item,
+    batchNo: batchNo,
+    calculateSalePriceFromMrpDisc: calculateSalePriceFromMrpDisc,
+    useMrpForBatchTracking: useMrpForBatchTracking,
+    itemWholesaleSettingEnabled: itemWholesaleSettingEnabled,
+    invoiceWholesaleToggle: invoiceWholesaleToggle,
+    partyPriceTier: partyPriceTier,
+    qty: qty,
+  );
+  if (partyWiseUnitPrice != null && partyWiseUnitPrice > 0) {
+    final effectiveTier = resolveSaleLinePriceTier(
+      itemWholesaleSettingEnabled: itemWholesaleSettingEnabled,
+      invoiceWholesaleToggle: invoiceWholesaleToggle,
+      partyPriceTier: partyPriceTier,
+      lineQty: qty,
+      minWholesaleQty: item.minWholesaleQty,
+      tierPrices: item.tierPrices,
+    );
+    final useTierPrice = effectiveTier == PriceTier.wholesale ||
+        calculateSalePriceFromMrpDisc;
+    if (!useTierPrice) {
+      price = partyWiseUnitPrice;
+    }
+  }
+  final lineMrp = resolveLineEffectiveMrp(
+    catalog: item,
+    batchNo: batchNo,
+    useMrpForBatchTracking: useMrpForBatchTracking,
   );
   final taxPercent = item.defaultTaxPercent > 0
       ? item.defaultTaxPercent
@@ -34,7 +67,7 @@ SaleLineItem applyCatalogItemToLine(
     qty: qty,
     taxPercent: taxPercent,
     unitCost: unitCost,
-    mrp: item.mrp > 0 ? item.mrp : line.mrp,
+    mrp: lineMrp > 0 ? lineMrp : (item.mrp > 0 ? item.mrp : line.mrp),
     priceIsTaxInclusive:
         item.salePriceTaxInclusive ?? line.priceIsTaxInclusive,
   );

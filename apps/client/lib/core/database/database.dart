@@ -92,7 +92,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   /// Drift schema version — keep in sync with [schemaVersion].
-  static const currentSchemaVersion = 38;
+  static const currentSchemaVersion = 39;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -428,6 +428,28 @@ class AppDatabase extends _$AppDatabase {
         await m.database.customStatement(
           'CREATE INDEX IF NOT EXISTS idx_item_locations_local_business_item '
           'ON item_locations_local (business_id, item_id)',
+        );
+      }
+      if (from < 39) {
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.freeQuantity,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.packetCount,
+        );
+        await _addColumnIfMissing(
+          m,
+          purchaseDocumentLinesLocal,
+          purchaseDocumentLinesLocal.freeQuantity,
+        );
+        await _addColumnIfMissing(
+          m,
+          purchaseDocumentLinesLocal,
+          purchaseDocumentLinesLocal.packetCount,
         );
       }
       if (from < 38) {

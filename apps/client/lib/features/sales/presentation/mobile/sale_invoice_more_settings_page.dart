@@ -172,6 +172,14 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
               ),
             ),
             SwitchTile(
+              title: 'Show Last 5 Purchase Price',
+              value: settings.showLast5PurchasePrice,
+              onChanged: (value) => _update(
+                ref,
+                (s) => s.copyWith(showLast5PurchasePrice: value),
+              ),
+            ),
+            SwitchTile(
               title: 'Free Item Quantity',
               value: settings.freeItemQuantity,
               onChanged: (value) => _update(
@@ -179,12 +187,14 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
                 (s) => s.copyWith(freeItemQuantity: value),
               ),
             ),
-            SettingsCountTile(
-              title: 'Count',
-              value: settings.itemsTableCount,
+            SwitchTile(
+              title: settings.countColumnLabel.isEmpty
+                  ? 'Count'
+                  : settings.countColumnLabel,
+              value: settings.countColumnEnabled,
               onChanged: (value) => _update(
                 ref,
-                (s) => s.copyWith(itemsTableCount: value),
+                (s) => s.copyWith(countColumnEnabled: value),
               ),
             ),
             SwitchTile(
@@ -287,14 +297,15 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
                 ),
               ),
             ),
-            SwitchTile(
-              title: 'Enable Invoice Preview',
-              value: settings.enableInvoicePreview,
-              onChanged: (value) => _update(
-                ref,
-                (s) => s.copyWith(enableInvoicePreview: value),
-              ),
-            ),
+            // TODO: Re-enable when invoice preview setting is finalized.
+            // SwitchTile(
+            //   title: 'Enable Invoice Preview',
+            //   value: settings.enableInvoicePreview,
+            //   onChanged: (value) => _update(
+            //     ref,
+            //     (s) => s.copyWith(enableInvoicePreview: value),
+            //   ),
+            // ),
             SwitchTile(
               title: 'Terms & Conditions',
               value: settings.termsAndConditionsEnabled,
@@ -312,15 +323,16 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
                 ),
               ),
             ),
-            SettingsTile(
-              title: 'Additional Fields',
-              value: settings.additionalFieldsEnabled ? 'On' : 'Off',
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const SaleInvoiceAdditionalFieldsPage(),
-                ),
-              ),
-            ),
+            // TODO: Re-enable when additional fields editor is ready.
+            // SettingsTile(
+            //   title: 'Additional Fields',
+            //   value: settings.additionalFieldsEnabled ? 'On' : 'Off',
+            //   onTap: () => Navigator.of(context).push(
+            //     MaterialPageRoute<void>(
+            //       builder: (_) => const SaleInvoiceAdditionalFieldsPage(),
+            //     ),
+            //   ),
+            // ),
             SwitchTile(
               title: 'Transportation Details',
               value: settings.transportationDetailsEnabled,
@@ -370,14 +382,15 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
                   (s) => s.copyWith(stateOfSupply: value),
                 ),
               ),
-            SwitchTile(
-              title: 'E-Way Bill No.',
-              value: settings.eWayBillNumberEnabled,
-              onChanged: (value) => _update(
-                ref,
-                (s) => s.copyWith(eWayBillNumberEnabled: value),
-              ),
-            ),
+            // TODO: Re-enable when e-way bill integration is ready.
+            // SwitchTile(
+            //   title: 'E-Way Bill No.',
+            //   value: settings.eWayBillNumberEnabled,
+            //   onChanged: (value) => _update(
+            //     ref,
+            //     (s) => s.copyWith(eWayBillNumberEnabled: value),
+            //   ),
+            // ),
           ],
         ),
         SettingsSection(

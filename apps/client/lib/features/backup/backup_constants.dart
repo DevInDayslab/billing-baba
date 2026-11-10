@@ -34,6 +34,18 @@ const kBibaTablesIncluded = [
   'todos_local',
 ];
 
+/// Auto-backup runs at most once per [kAutoBackupDailyInterval] while enabled.
+const kAutoBackupDailyInterval = Duration(hours: 24);
+
+/// Background poll interval while the app is open.
+const kAutoBackupPollInterval = Duration(minutes: 5);
+
+/// Wait before one retry after a failed auto-backup attempt.
+const kAutoBackupRetryDelay = Duration(minutes: 15);
+
+/// Sync queue growth since the last backup that triggers an auto-backup.
+const kAutoBackupMutationThreshold = 50;
+
 /// Preference keys restored with business-scoped backup (never auth tokens).
 const kBibaRestorableBusinessPrefKeys = [
   'print_settings',

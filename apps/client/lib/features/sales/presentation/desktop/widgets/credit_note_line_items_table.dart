@@ -1,11 +1,15 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/out_of_stock_dialog.dart';
 import 'package:billing_baba/features/sales/application/credit_note_form_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_line_item_columns.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/compact_number_field.dart';
-import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_line_item_rate_tax_cells.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
@@ -52,11 +56,14 @@ class _CreditNoteLineItemsTableState
       creditNoteFormProvider(sessionKey: widget.sessionKey).notifier,
     );
     final columnVisibility = ref.watch(
-      saleLineItemColumnVisibilityStateProvider,
+      effectiveSaleLineItemColumnVisibilityProvider,
     );
+    final tableSettings = ref.watch(saleLineItemTableSettingsProvider);
     final columnVisibilityNotifier = ref.read(
       saleLineItemColumnVisibilityStateProvider.notifier,
     );
+    final itemSettings =
+        ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
     final items = form.items;
 
     if (_activeRowIndex >= items.length) {
@@ -72,12 +79,19 @@ class _CreditNoteLineItemsTableState
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
+            final minTableWidth = SaleLineItemTableLayout.minimumVisibleWidth(
+              columnVisibility,
+            );
+            final tableWidth = constraints.maxWidth < minTableWidth
+                ? minTableWidth
+                : constraints.maxWidth;
             final widths = SaleLineItemTableLayout.columnWidthsFor(
-              constraints.maxWidth,
+              tableWidth,
               visibility: columnVisibility,
+              tableSettings: tableSettings,
             );
 
-            return DecoratedBox(
+            final grid = DecoratedBox(
               decoration: BoxDecoration(
                 border: Border.all(
                   color: SaleLineItemTableLayout.gridBorderColor,
@@ -89,7 +103,9 @@ class _CreditNoteLineItemsTableState
                   _LineItemsHeader(
                     widths: widths,
                     visibility: columnVisibility,
+                    countColumnLabel: tableSettings.countColumnLabel,
                     onToggleColumn: columnVisibilityNotifier.toggleColumn,
+                    itemSettings: itemSettings,
                   ),
                   for (var i = 0; i < items.length; i++)
                     _LineItemRow(
@@ -98,6 +114,7 @@ class _CreditNoteLineItemsTableState
                       sessionKey: widget.sessionKey,
                       widths: widths,
                       visibility: columnVisibility,
+                      tableSettings: tableSettings,
                       isActive: i == _activeRowIndex,
                       onActivate: () => setState(() => _activeRowIndex = i),
                       onConfirm: () {
@@ -117,6 +134,18 @@ class _CreditNoteLineItemsTableState
                 ],
               ),
             );
+
+            if (constraints.maxWidth < minTableWidth) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: widths.visibleTotalWithGaps(columnVisibility),
+                  child: grid,
+                ),
+              );
+            }
+
+            return grid;
           },
         ),
         if (form.lineItemsHasError)
@@ -224,12 +253,16 @@ class _LineItemsHeader extends StatelessWidget {
   const _LineItemsHeader({
     required this.widths,
     required this.visibility,
+    required this.countColumnLabel,
     required this.onToggleColumn,
+    required this.itemSettings,
   });
 
   final SaleLineItemColumnWidths widths;
   final SaleLineItemColumnVisibility visibility;
+  final String countColumnLabel;
   final ValueChanged<SaleLineItemColumn> onToggleColumn;
+  final ItemSettings itemSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -299,6 +332,18 @@ class _LineItemsHeader extends StatelessWidget {
             ),
             SaleLineItemGridHeaderCell(label: 'QTY', width: widths.qty),
             SaleLineItemOptionalHeaderCell(
+              column: SaleLineItemColumn.freeQty,
+              visibility: visibility,
+              width: widths.freeQty,
+              label: 'FREE QTY',
+            ),
+            SaleLineItemOptionalHeaderCell(
+              column: SaleLineItemColumn.count,
+              visibility: visibility,
+              width: widths.count,
+              label: countColumnLabel.toUpperCase(),
+            ),
+            SaleLineItemOptionalHeaderCell(
               column: SaleLineItemColumn.unit,
               visibility: visibility,
               width: widths.unit,
@@ -339,6 +384,7 @@ class _LineItemsHeader extends StatelessWidget {
               child: SaleLineItemColumnPickerButton(
                 visibility: visibility,
                 onToggle: onToggleColumn,
+                itemSettings: itemSettings,
               ),
             ),
           ],
@@ -357,6 +403,7 @@ class _LineItemRow extends ConsumerWidget {
     required this.onConfirm,
     required this.widths,
     required this.visibility,
+    required this.tableSettings,
     required this.onItemSelected,
     this.sessionKey = 'default',
   });
@@ -369,6 +416,7 @@ class _LineItemRow extends ConsumerWidget {
   final VoidCallback onConfirm;
   final SaleLineItemColumnWidths widths;
   final SaleLineItemColumnVisibility visibility;
+  final SaleLineItemTableSettings tableSettings;
   final String sessionKey;
 
   @override
@@ -445,7 +493,7 @@ class _LineItemRow extends ConsumerWidget {
                         child: SaleCompactFieldBox(
                           height: _cellFieldHeight,
                           bordered: true,
-                          child: ItemNameAutocompleteField(
+                          child: SaleItemNameAutocompleteField(
                             value: item.itemName,
                             borderless: _gridBorderless,
                             fieldHeight: _cellFieldHeight,
@@ -613,6 +661,38 @@ class _LineItemRow extends ConsumerWidget {
                   ),
                 ),
                 SaleLineItemOptionalCell(
+                  column: SaleLineItemColumn.freeQty,
+                  visibility: visibility,
+                  width: widths.freeQty,
+                  child: CompactNumberField(
+                    value: item.freeQty,
+                    hintText: '0',
+                    borderless: _gridBorderless,
+                    fieldHeight: _cellFieldHeight,
+                    integerOnly: true,
+                    onChanged: (value) => notifier.updateLineItem(
+                      index,
+                      item.copyWith(freeQty: value),
+                    ),
+                  ),
+                ),
+                SaleLineItemOptionalCell(
+                  column: SaleLineItemColumn.count,
+                  visibility: visibility,
+                  width: widths.count,
+                  child: CompactNumberField(
+                    value: item.packetCount,
+                    hintText: '0',
+                    borderless: _gridBorderless,
+                    fieldHeight: _cellFieldHeight,
+                    integerOnly: true,
+                    onChanged: (value) => notifier.updateLineItem(
+                      index,
+                      item.copyWith(packetCount: value),
+                    ),
+                  ),
+                ),
+                SaleLineItemOptionalCell(
                   column: SaleLineItemColumn.unit,
                   visibility: visibility,
                   width: widths.unit,
@@ -635,15 +715,26 @@ class _LineItemRow extends ConsumerWidget {
                   column: SaleLineItemColumn.price,
                   visibility: visibility,
                   width: widths.price,
-                  child: CompactNumberField(
-                    value: item.pricePerUnit,
-                    hintText: '0',
+                  child: SaleLineItemRateCell(
+                    pricePerUnit: item.pricePerUnit,
+                    priceIsTaxInclusive: item.priceIsTaxInclusive,
+                    taxPercent: item.taxPercent,
+                    allowInclusiveExclusiveTax:
+                        tableSettings.allowInclusiveExclusiveTax,
                     borderless: _gridBorderless,
                     fieldHeight: _cellFieldHeight,
-                    onChanged: (value) => notifier.updateLineItem(
-                      index,
-                      item.copyWith(pricePerUnit: value),
-                    ),
+                    onRateChanged:
+                        ({
+                          required pricePerUnit,
+                          required priceIsTaxInclusive,
+                        }) => notifier.updateLineItem(
+                          index,
+                          item.copyWith(
+                            pricePerUnit: pricePerUnit,
+                            priceIsTaxInclusive: priceIsTaxInclusive,
+                          ),
+                        ),
+                    onTaxPercentChanged: (_) {},
                   ),
                 ),
                 SaleLineItemOptionalCell(
@@ -665,17 +756,16 @@ class _LineItemRow extends ConsumerWidget {
                   column: SaleLineItemColumn.taxPercent,
                   visibility: visibility,
                   width: widths.taxPercent,
-                  child: SaleGenericSelectDropdown(
-                    value: taxLabelForPercent(item.taxPercent),
-                    options: SaleDropdownOptions.taxSlabs,
-                    highlight: SaleDropdownHighlight.red,
-                    compact: true,
-                    triggerHeight: _cellFieldHeight,
+                  child: SaleLineItemTaxPercentCell(
+                    taxPercent: item.taxPercent,
+                    priceIsTaxInclusive: item.priceIsTaxInclusive,
+                    allowInclusiveExclusiveTax:
+                        tableSettings.allowInclusiveExclusiveTax,
                     borderless: _gridBorderless,
-                    minMenuWidth: 88,
-                    onSelected: (value) => notifier.updateLineItem(
+                    fieldHeight: _cellFieldHeight,
+                    onTaxPercentChanged: (value) => notifier.updateLineItem(
                       index,
-                      item.copyWith(taxPercent: saleTaxSlabs[value] ?? 0),
+                      item.copyWith(taxPercent: value),
                     ),
                   ),
                 ),
@@ -853,6 +943,18 @@ class _TotalsRow extends StatelessWidget {
                     : totalQty.toStringAsFixed(2),
                 style: _valueStyle,
               ),
+            ),
+            SaleLineItemOptionalCell(
+              column: SaleLineItemColumn.freeQty,
+              visibility: visibility,
+              width: widths.freeQty,
+              child: const SizedBox(),
+            ),
+            SaleLineItemOptionalCell(
+              column: SaleLineItemColumn.count,
+              visibility: visibility,
+              width: widths.count,
+              child: const SizedBox(),
             ),
             SaleLineItemOptionalCell(
               column: SaleLineItemColumn.unit,

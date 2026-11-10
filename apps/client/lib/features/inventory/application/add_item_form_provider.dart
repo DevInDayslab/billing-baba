@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/shared/constants/item_price_limits.dart';
 import 'package:billing_baba/shared/constants/item_quantity_limits.dart';
@@ -31,6 +33,10 @@ final NotifierProvider<AddItemForm, AddItemFormState> addItemFormProvider =
     );
 
 class AddItemForm extends Notifier<AddItemFormState> {
+  bool get _deriveSalePriceFromMrp =>
+      ref.read(itemSettingsProvider).value?.vyapar.calculateSalePriceFromMrpDisc ??
+      ItemSettings.defaults().vyapar.calculateSalePriceFromMrpDisc;
+
   @override
   AddItemFormState build() {
     final now = DateTime.now();
@@ -361,6 +367,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void updateMrp(double value) {
     final mrp = ItemPriceLimits.clamp(value);
+    if (!_deriveSalePriceFromMrp) {
+      state = state.copyWith(mrp: mrp, isDirty: true);
+      return;
+    }
     final salePrice = _salePriceFromMrpDiscount(mrp: mrp);
     final wholesalePrice = _wholesalePriceFromMrpDiscount(mrp: mrp);
     state = state.copyWith(
@@ -417,11 +427,13 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void updateMrpSaleDiscount(double value) {
     final discount = ItemPricingDiscount.roundDiscount(value);
-    final salePrice = _salePriceFromMrpDiscount(
-      mrp: state.mrp,
-      discount: discount,
-      kind: state.mrpSaleDiscountKind,
-    );
+    final salePrice = _deriveSalePriceFromMrp
+        ? _salePriceFromMrpDiscount(
+            mrp: state.mrp,
+            discount: discount,
+            kind: state.mrpSaleDiscountKind,
+          )
+        : state.salePrice;
     state = state.copyWith(
       mrpSaleDiscount: discount,
       salePrice: salePrice,
@@ -430,11 +442,13 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void setMrpSaleDiscountKind(PriceDiscountKind kind) {
-    final salePrice = _salePriceFromMrpDiscount(
-      mrp: state.mrp,
-      discount: state.mrpSaleDiscount,
-      kind: kind,
-    );
+    final salePrice = _deriveSalePriceFromMrp
+        ? _salePriceFromMrpDiscount(
+            mrp: state.mrp,
+            discount: state.mrpSaleDiscount,
+            kind: kind,
+          )
+        : state.salePrice;
     state = state.copyWith(
       mrpSaleDiscountKind: kind,
       salePrice: salePrice,
@@ -481,6 +495,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void updateMrpWholesaleDiscount(double value) {
     final discount = ItemPricingDiscount.roundDiscount(value);
+    if (!_deriveSalePriceFromMrp) {
+      state = state.copyWith(mrpWholesaleDiscount: discount, isDirty: true);
+      return;
+    }
     final wholesalePrice = _wholesalePriceFromMrpDiscount(
       mrp: state.mrp,
       discount: discount,
@@ -500,6 +518,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void setMrpWholesaleDiscountKind(PriceDiscountKind kind) {
+    if (!_deriveSalePriceFromMrp) {
+      state = state.copyWith(mrpWholesaleDiscountKind: kind, isDirty: true);
+      return;
+    }
     final wholesalePrice = _wholesalePriceFromMrpDiscount(
       mrp: state.mrp,
       discount: state.mrpWholesaleDiscount,

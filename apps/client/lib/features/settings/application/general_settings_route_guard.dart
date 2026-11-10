@@ -16,7 +16,20 @@ abstract final class GeneralSettingsRouteGuard {
           location.startsWith('${AppRoutes.addPurchase}')) {
         return AppRoutes.purchaseBills;
       }
+      if (_isOtherIncomeLocation(location)) {
+        return AppRoutes.saleCashAndBank;
+      }
     }
     return null;
+  }
+
+  static bool _isOtherIncomeLocation(String location) {
+    return location == AppRoutes.otherProductsAccounts ||
+        location == AppRoutes.otherIncome ||
+        location == AppRoutes.legacyOtherIncome ||
+        location == AppRoutes.addOtherIncome ||
+        location.startsWith('${AppRoutes.editOtherIncome}/') ||
+        location == AppRoutes.legacyAddOtherIncome ||
+        location.startsWith('${AppRoutes.legacyEditOtherIncome}/');
   }
 }

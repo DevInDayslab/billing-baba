@@ -175,6 +175,7 @@ class ItemVyaparExtension {
     required this.batchSizeEnabled,
     required this.batchSizeLabel,
     required this.customFields,
+    this.lowStockDialogSuppressed = false,
   });
 
   factory ItemVyaparExtension.defaults() => ItemVyaparExtension(
@@ -225,6 +226,9 @@ class ItemVyaparExtension {
     return ItemVyaparExtension(
       showLowStockDialog:
           json['showLowStockDialog'] as bool? ?? defaults.showLowStockDialog,
+      lowStockDialogSuppressed:
+          json['lowStockDialogSuppressed'] as bool? ??
+          defaults.lowStockDialogSuppressed,
       directBarcodeScan:
           json['directBarcodeScan'] as bool? ??
           json['direct_barcode_scan'] as bool? ??
@@ -297,6 +301,10 @@ class ItemVyaparExtension {
   }
 
   final bool showLowStockDialog;
+
+  /// User chose "Do not show next time" on the low-stock confirm dialog.
+  final bool lowStockDialogSuppressed;
+
   final bool directBarcodeScan;
   final String? defaultSecondaryUnitId;
   final String descriptionFieldLabel;
@@ -323,6 +331,7 @@ class ItemVyaparExtension {
 
   Map<String, dynamic> toJson() => {
     'showLowStockDialog': showLowStockDialog,
+    'lowStockDialogSuppressed': lowStockDialogSuppressed,
     'directBarcodeScan': directBarcodeScan,
     'defaultSecondaryUnitId': defaultSecondaryUnitId,
     'descriptionFieldLabel': descriptionFieldLabel,
@@ -352,6 +361,7 @@ class ItemVyaparExtension {
 
   ItemVyaparExtension copyWith({
     bool? showLowStockDialog,
+    bool? lowStockDialogSuppressed,
     bool? directBarcodeScan,
     String? defaultSecondaryUnitId,
     bool clearDefaultSecondaryUnitId = false,
@@ -379,6 +389,8 @@ class ItemVyaparExtension {
   }) {
     return ItemVyaparExtension(
       showLowStockDialog: showLowStockDialog ?? this.showLowStockDialog,
+      lowStockDialogSuppressed:
+          lowStockDialogSuppressed ?? this.lowStockDialogSuppressed,
       directBarcodeScan: directBarcodeScan ?? this.directBarcodeScan,
       defaultSecondaryUnitId: clearDefaultSecondaryUnitId
           ? null

@@ -116,7 +116,7 @@ class SalesInvoiceCommandRepository {
     final lineRows = <SalesDocumentLineLocalData>[];
     var sortOrder = 0;
     for (final item in input.items) {
-      final itemId = item.itemId ?? itemNameToId[item.itemName];
+      final itemId = item.itemId ?? itemNameToId[item.itemName.trim()];
       if (itemId == null || itemId.isEmpty) continue;
       final lineId = ensureDocumentLineId(item.serverLineId ?? item.id);
       final tracking = SaleLineTrackingCodec.localStorageFields(item);
@@ -147,6 +147,8 @@ class SalesInvoiceCommandRepository {
           expDate: tracking.expDate,
           mfgDate: tracking.mfgDate,
           size: tracking.size,
+          freeQuantity: SaleLineTrackingCodec.freeQuantityStorage(item),
+          packetCount: SaleLineTrackingCodec.packetCountStorage(item),
           sortOrder: sortOrder++,
           syncVersion: 0,
           isDeleted: false,
@@ -241,7 +243,7 @@ class SalesInvoiceCommandRepository {
     );
 
     for (final item in input.items) {
-      final itemId = item.itemId ?? itemNameToId[item.itemName];
+      final itemId = item.itemId ?? itemNameToId[item.itemName.trim()];
       if (itemId == null || itemId.isEmpty) continue;
       final lineId = ensureDocumentLineId(item.serverLineId ?? item.id);
       await _syncQueue.enqueueRowMutation(

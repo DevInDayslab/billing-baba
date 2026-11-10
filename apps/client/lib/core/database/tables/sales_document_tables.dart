@@ -72,6 +72,8 @@ class SalesDocumentLinesLocal extends Table {
   TextColumn get expDate => text().nullable()();
   TextColumn get mfgDate => text().nullable()();
   TextColumn get size => text().nullable()();
+  TextColumn get freeQuantity => text().nullable()();
+  TextColumn get packetCount => text().nullable()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();

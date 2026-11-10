@@ -10,6 +10,7 @@ import 'package:billing_baba/features/purchases/models/purchase_return_model.dar
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:intl/intl.dart';
 
 enum PurchaseReturnMenuAction {
@@ -46,6 +47,15 @@ Future<void> handlePurchaseReturnMenuAction({
   required PurchaseReturnMenuAction action,
   required PurchaseReturnModel item,
 }) async {
+  final needsPasscode = switch (action) {
+    PurchaseReturnMenuAction.viewEdit || PurchaseReturnMenuAction.delete =>
+      true,
+    _ => false,
+  };
+  if (needsPasscode && !await requireTransactionPasscode(context, ref)) {
+    return;
+  }
+
   switch (action) {
     case PurchaseReturnMenuAction.viewEdit:
       await context.push('${AppRoutes.editDebitNote}/${item.id}');

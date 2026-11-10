@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/parties/application/party_error_mapper.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -8,6 +10,7 @@ import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_export_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_ledger_transaction_actions_menu.dart';
 import 'package:billing_baba/features/parties/presentation/utils/party_transaction_navigation.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:billing_baba/features/parties/utils/party_ledger_pdf_builder.dart';
 import 'package:billing_baba/features/print/application/print_output_service.dart';
 import 'package:billing_baba/features/print/models/pdf_page_profile.dart';
@@ -148,6 +151,14 @@ class _PartyLedgerTransactionsSectionState
     setState(() {
       _tableState = _tableState.toggleSort(column);
     });
+  }
+
+  Future<void> _openLedgerTransaction(
+    PartyLedgerTransactionModel transaction,
+  ) async {
+    if (!await requireTransactionPasscode(context, ref)) return;
+    if (!mounted) return;
+    navigateToPartyLedgerTransaction(context, transaction);
   }
 
   double _transactionTotal(PartyLedgerTransactionModel transaction) =>
@@ -528,7 +539,7 @@ class _PartyLedgerTransactionsSectionState
 
     return ResizableDataRow(
       backgroundColor: index.isOdd ? _zebraRowBg : Colors.transparent,
-      onTap: () => navigateToPartyLedgerTransaction(context, transaction),
+      onTap: () => unawaited(_openLedgerTransaction(transaction)),
       cells: [
         _DataCell(child: Text(transaction.type)),
         _DataCell(

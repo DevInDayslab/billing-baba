@@ -2,6 +2,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/parties/application/party_reminder_schedule_provider.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/repositories/party_reminder_schedule_repository.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_section_header.dart';
@@ -26,7 +27,8 @@ class MobilePartyTransactionSettingsPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final nextReminder = ref.watch(partyNextReminderProvider(party.id));
+    final showPaymentReminder =
+        ref.watch(partyPaymentReminderEnabledProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,12 +72,16 @@ class MobilePartyTransactionSettingsPanel extends ConsumerWidget {
                   value: PriceTier.labelFor(party.defaultPriceTier),
                   icon: LucideIcons.tag,
                 ),
-                const _Divider(),
-                _SettingsTile(
-                  label: 'Payment Reminder',
-                  value: _reminderLabel(nextReminder),
-                  icon: LucideIcons.bellRing,
-                ),
+                if (showPaymentReminder) ...[
+                  const _Divider(),
+                  _SettingsTile(
+                    label: 'Payment Reminder',
+                    value: _reminderLabel(
+                      ref.watch(partyNextReminderProvider(party.id)),
+                    ),
+                    icon: LucideIcons.bellRing,
+                  ),
+                ],
                 const _Divider(),
                 _SettingsTile(
                   label: 'Status',

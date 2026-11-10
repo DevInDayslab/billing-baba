@@ -1,5 +1,6 @@
 import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/core/providers/data_refresh.dart';
+import 'package:billing_baba/features/inventory/application/update_sale_price_from_transaction.dart';
 import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
@@ -175,6 +176,25 @@ class SaleScreenCheckoutService {
     }
 
     final docNumber = document.documentNumber ?? document.id;
+
+    final updatesCatalogSalePrice =
+        orderType == SaleScreenOrderType.taxInvoice ||
+        orderType == SaleScreenOrderType.billOfSupply ||
+        orderType == SaleScreenOrderType.pos;
+    if (updatesCatalogSalePrice) {
+      await applyUpdateSalePriceFromTransaction(
+        ref,
+        lines: [
+          for (final row in cart.items)
+            (
+              itemId: row.item.id,
+              pricePerUnit: row.unitPrice,
+              priceIsTaxInclusive: false,
+            ),
+        ],
+      );
+    }
+
     await _refreshAfterSuccess(
       orderType: orderType,
       partyId: partyId,

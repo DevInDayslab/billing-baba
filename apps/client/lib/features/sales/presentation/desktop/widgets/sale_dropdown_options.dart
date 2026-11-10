@@ -1,4 +1,6 @@
 import 'package:billing_baba/features/inventory/application/inventory_search_engine.dart';
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
+import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
 import 'package:billing_baba/features/inventory/utils/gst_tax_slabs.dart';
 
 /// Dropdown option lists for the Add Sale page.
@@ -117,6 +119,12 @@ class SaleItemOption {
     this.isAlternativeSuggestion = false,
     this.mrp = 0,
     this.salePriceTaxInclusive,
+    this.minWholesaleQty = 0,
+    this.mrpSaleDiscount = 0,
+    this.mrpSaleDiscountKind = PriceDiscountKind.percentage,
+    this.mrpWholesaleDiscount = 0,
+    this.mrpWholesaleDiscountKind = PriceDiscountKind.percentage,
+    this.openingStockBatches = const [],
   });
 
   final String id;
@@ -135,6 +143,12 @@ class SaleItemOption {
   final bool isAlternativeSuggestion;
   final double mrp;
   final bool? salePriceTaxInclusive;
+  final double minWholesaleQty;
+  final double mrpSaleDiscount;
+  final PriceDiscountKind mrpSaleDiscountKind;
+  final double mrpWholesaleDiscount;
+  final PriceDiscountKind mrpWholesaleDiscountKind;
+  final List<OpeningStockBatchRow> openingStockBatches;
 
   bool matchesSearchQuery(String query) {
     return InventorySearchEngine.matchesFields(

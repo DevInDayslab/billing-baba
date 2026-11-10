@@ -56,6 +56,7 @@ abstract final class StorageKeys {
   static const gstTaxSettings = 'gst_tax_settings';
   static const gstTaxCatalogSeeded = 'gst_tax_catalog_seeded';
   static const lastLocalBackupAt = 'last_local_backup_at';
+  static const autoBackupLastError = 'auto_backup_last_error';
   static const saleInvoiceSettings = 'sale_invoice_settings';
   static const dashboardTasks = 'dashboard_tasks';
 
@@ -83,6 +84,10 @@ abstract final class StorageKeys {
 
   static String scheduledRemindersFor(String businessId) =>
       'scheduled_reminders_$businessId';
+
+  /// Per-business app passcode hash (salt + sha256) — secure storage only.
+  static String appPasscodeHashFor(String businessId) =>
+      'app_passcode_hash_$businessId';
 
   /// Stable install-lifetime sync device id (UUID).
   static const syncDeviceId = 'sync_device_id';

@@ -33,7 +33,7 @@ final class InventoryItemsProvider
   InventoryItems create() => InventoryItems();
 }
 
-String _$inventoryItemsHash() => r'c1a93b960f039d487b1780af6c3d97f4fdeb2eb6';
+String _$inventoryItemsHash() => r'14521e405cc9c65b99e9867f4c6efadec8de6e0b';
 
 abstract class _$InventoryItems
     extends $AsyncNotifier<PaginatedInventoryItems> {

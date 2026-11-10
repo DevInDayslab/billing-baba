@@ -22,6 +22,8 @@ class SalesDocumentLineDto {
     this.expDate,
     this.mfgDate,
     this.size,
+    this.freeQuantity,
+    this.packetCount,
   });
 
   factory SalesDocumentLineDto.fromJson(Map<String, dynamic> json) {
@@ -46,6 +48,8 @@ class SalesDocumentLineDto {
       expDate: json['exp_date'] as String?,
       mfgDate: json['mfg_date'] as String?,
       size: json['size'] as String?,
+      freeQuantity: json['free_quantity'] as String?,
+      packetCount: json['packet_count'] as String?,
     );
   }
 
@@ -69,6 +73,33 @@ class SalesDocumentLineDto {
   final String? expDate;
   final String? mfgDate;
   final String? size;
+  final String? freeQuantity;
+  final String? packetCount;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'item_id': itemId,
+    'quantity': quantity,
+    'unit': unit,
+    'unit_price': unitPrice,
+    if (marketPrice != null) 'market_price': marketPrice,
+    'discount_amount': discountAmount,
+    'tax_type': taxType,
+    'tax_rate': taxRate,
+    'cgst_amount': cgstAmount,
+    'sgst_amount': sgstAmount,
+    'igst_amount': igstAmount,
+    'line_total': lineTotal,
+    'sort_order': sortOrder,
+    if (serialNo != null) 'serial_no': serialNo,
+    if (batchNo != null) 'batch_no': batchNo,
+    if (modelNo != null) 'model_no': modelNo,
+    if (expDate != null) 'exp_date': expDate,
+    if (mfgDate != null) 'mfg_date': mfgDate,
+    if (size != null) 'size': size,
+    if (freeQuantity != null) 'free_quantity': freeQuantity,
+    if (packetCount != null) 'packet_count': packetCount,
+  };
 }
 
 class SalesDocumentDto {

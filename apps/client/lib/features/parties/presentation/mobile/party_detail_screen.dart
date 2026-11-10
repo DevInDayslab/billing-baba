@@ -19,6 +19,8 @@ import 'package:billing_baba/features/parties/presentation/mobile/widgets/party_
 import 'package:billing_baba/features/parties/presentation/utils/party_ledger_print_actions.dart';
 import 'package:billing_baba/features/parties/presentation/utils/party_ledger_transaction_table_actions.dart';
 import 'package:billing_baba/features/parties/presentation/utils/party_transaction_navigation.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_icon_action_button.dart';
@@ -126,6 +128,12 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
     unawaited(context.push(uri.toString()));
   }
 
+  Future<void> _openLedgerTransaction(PartyLedgerTransactionModel tx) async {
+    if (!await requireTransactionPasscode(context, ref)) return;
+    if (!context.mounted) return;
+    navigateToPartyLedgerTransaction(context, tx);
+  }
+
   void _onScroll() {
     if (!_scrollController.hasClients || _isLoadingMore) return;
     final position = _scrollController.position;
@@ -218,9 +226,8 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
     final ledgerAsync = ref.watch(partyTimelineProvider(party.id));
     final permissions = ref.watch(permissionServiceProvider);
     final canEditParty = permissions.canEdit(PermissionModule.party);
-    final canShareMessaging =
-        permissions.canShare(PermissionModule.party) ||
-        permissions.canShare(PermissionModule.sale);
+    final canUsePaymentReminder =
+        ref.watch(canUsePartyPaymentReminderProvider);
     final outstanding = ledgerAsync.maybeWhen(
       data: (ledger) => ledger.summary.outstanding,
       orElse: () => party.balance,
@@ -371,7 +378,7 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
             ),
             const SizedBox(height: AppSpacing.md),
             _MinimalActionRow(
-              onReminderTap: canShareMessaging
+              onReminderTap: canUsePaymentReminder
                   ? () => PartyWhatsAppActions.sendPaymentReminderNow(
                       context,
                       ref,
@@ -415,6 +422,7 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
               hasActiveQuery:
                   _searchQuery.trim().isNotEmpty ||
                   _filter != PartyLedgerFilter.all,
+              onOpenTransaction: _openLedgerTransaction,
             ),
             if (_isLoadingMore)
               const Padding(
@@ -526,6 +534,7 @@ class _PartyTransactionsSection extends ConsumerWidget {
     required this.visibleTransactions,
     required this.filteredCount,
     required this.hasActiveQuery,
+    required this.onOpenTransaction,
   });
 
   final PartyModel party;
@@ -533,6 +542,8 @@ class _PartyTransactionsSection extends ConsumerWidget {
   final List<PartyLedgerTransactionModel> visibleTransactions;
   final int filteredCount;
   final bool hasActiveQuery;
+  final Future<void> Function(PartyLedgerTransactionModel transaction)
+      onOpenTransaction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -577,7 +588,7 @@ class _PartyTransactionsSection extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: MobileHomeTransactionCard(
                   item: _mapLedgerTransaction(party: party, transaction: tx),
-                  onTap: () => navigateToPartyLedgerTransaction(context, tx),
+                  onTap: () => unawaited(onOpenTransaction(tx)),
                   onPrint: () => unawaited(
                     PartyLedgerTransactionTableActions.handleAction(
                       context: context,
@@ -851,14 +862,16 @@ class _MinimalActionRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: TextButton.icon(
-              onPressed: onReminderTap,
-              icon: const Icon(LucideIcons.bell),
-              label: const Text('Send Reminder'),
+          if (onReminderTap != null) ...[
+            Expanded(
+              child: TextButton.icon(
+                onPressed: onReminderTap,
+                icon: const Icon(LucideIcons.bell),
+                label: const Text('Send Reminder'),
+              ),
             ),
-          ),
-          Container(width: 1, height: 28, color: const Color(0xFFD9E7F6)),
+            Container(width: 1, height: 28, color: const Color(0xFFD9E7F6)),
+          ],
           Expanded(
             child: TextButton.icon(
               onPressed: onStatementTap,

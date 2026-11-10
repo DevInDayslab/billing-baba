@@ -2170,3 +2170,12 @@ Desktop has two ways to create sale-side documents: Vyapar-style full-page forms
 **Rationale:** Frozen authorize still requires both identifiers server-side; preview resolves them securely while preserving TTL, attempt limits, and single-use consume.
 
 **Detail:** [docs/integrations/AMENDMENT_v5.3_pairing_ux.md](integrations/AMENDMENT_v5.3_pairing_ux.md)
+
+---
+
+#### App-wide passcode (2026-11-09)
+
+- **Synced:** `GeneralSettings.enablePasscode` only (unchanged schema field).
+- **Per device:** SHA-256 salted PIN hash in `StorageService.readSecure` (`app_passcode_hash_<businessId>`). Legacy `appPasscode` in preferences/JSON is stripped on load/save and never synced.
+- **UI gate:** `AppLockOverlay` in `MaterialApp.builder` — sync, notifications, and background jobs are not paused.
+- **Lifecycle:** Mobile re-lock on `paused`/`hidden`/`inactive`; desktop re-lock on window blur/minimize/restore.

@@ -7,6 +7,7 @@ import 'package:billing_baba/features/settings/application/settings_save_message
 import 'package:billing_baba/features/settings/models/desktop_ui_scale.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
+import 'package:billing_baba/features/backup/application/auto_backup_service.dart';
 import 'package:billing_baba/features/settings/repositories/general_settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,7 +15,9 @@ final generalSettingsRepositoryProvider =
     FutureProvider<GeneralSettingsRepository>((ref) async {
       final storage = await ref.watch(storageServiceProvider.future);
       final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-      final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
+      final cloudSync = await ref.watch(
+        businessClientPreferencesSyncProvider.future,
+      );
       return GeneralSettingsRepository(
         storage,
         businessId,
@@ -50,10 +53,7 @@ final deliveryChallanGoodsReturnEnabledProvider = Provider<bool>((ref) {
 });
 
 final blockNewPartiesFromTxnProvider = Provider<bool>((ref) {
-  return ref
-          .watch(generalSettingsProvider)
-          .value
-          ?.blockNewPartiesFromTxnForm ??
+  return ref.watch(generalSettingsProvider).value?.blockNewPartiesFromTxnForm ??
       false;
 });
 
@@ -114,16 +114,21 @@ class GeneralSettingsNotifier extends AsyncNotifier<GeneralSettings> {
     if (!enabled) return;
     final itemSettings = await ref.read(itemSettingsProvider.future);
     if (!itemSettings.stockMaintenance) {
-      await ref.read(itemSettingsProvider.notifier).save(
-        itemSettings.copyWith(stockMaintenance: true),
-        silent: true,
-      );
+      await ref
+          .read(itemSettingsProvider.notifier)
+          .save(
+            itemSettings.copyWith(stockMaintenance: true),
+            silent: true,
+          );
     }
   }
 
   Future<void> recordLocalBackupNow() async {
     final repo = await ref.read(generalSettingsRepositoryProvider.future);
     await repo.recordLastBackupAt(DateTime.now());
-    ref.invalidate(lastLocalBackupAtProvider);
+    await repo.clearAutoBackupLastError();
+    ref
+      ..invalidate(lastLocalBackupAtProvider)
+      ..invalidate(autoBackupStatusProvider);
   }
 }

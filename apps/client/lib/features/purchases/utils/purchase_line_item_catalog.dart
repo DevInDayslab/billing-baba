@@ -7,12 +7,16 @@ PurchaseLineItem applyCatalogItemToPurchaseLine(
   PurchaseLineItem line,
   SaleItemOption item, {
   bool resetQtyWhenEmpty = true,
+  double? partyWiseUnitPrice,
 }) {
   final qty = resetQtyWhenEmpty && line.qty <= 0 ? 1.0 : line.qty;
+  final price = partyWiseUnitPrice != null && partyWiseUnitPrice > 0
+      ? partyWiseUnitPrice
+      : item.purchasePrice;
   return line.copyWith(
     itemId: item.id,
     itemName: item.name,
-    pricePerUnit: item.purchasePrice,
+    pricePerUnit: price,
     unit: saleItemDefaultUnit(item),
     qty: qty,
   );
