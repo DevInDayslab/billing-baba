@@ -1,4 +1,6 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/presentation/mobile/widgets/mobile_sale_form_widgets.dart';
 import 'package:billing_baba/features/sales/presentation/mobile/widgets/mobile_sale_line_items_list.dart';
 import 'package:billing_baba/shared/widgets/mobile/forms/mobile_document_visibility.dart';
@@ -22,6 +24,32 @@ class MobileDocumentLineDisplay {
   final String qtyLabel;
   final String amountLabel;
   final String? subtitle;
+}
+
+/// Read-only packet count subtitle for sale line tiles when the count column is on.
+String? mobileSaleLineCountSubtitle(
+  SaleLineItem item,
+  SaleLineItemTableSettings table,
+) {
+  if (!table.countColumnEnabled || item.packetCount <= 0) return null;
+  final label = table.countColumnLabel.isEmpty
+      ? 'Count'
+      : table.countColumnLabel;
+  final countText = item.packetCount == item.packetCount.roundToDouble()
+      ? item.packetCount.toStringAsFixed(0)
+      : item.packetCount.toStringAsFixed(2);
+  return '$label: $countText';
+}
+
+/// Secondary line for [MobileTransactionLineTile] (qty plus optional count).
+String mobileSaleLineTileSubtitle({
+  required String qtyLabel,
+  required SaleLineItem item,
+  required SaleLineItemTableSettings table,
+}) {
+  final count = mobileSaleLineCountSubtitle(item, table);
+  if (count == null) return qtyLabel;
+  return '$qtyLabel · $count';
 }
 
 /// Items add row + line list. Reuses [showMobileItemPickerSheet].
@@ -141,6 +169,9 @@ class _AddItemsOnlyButton extends StatelessWidget {
 }
 
 /// Convenience wrapper that opens the shared item picker.
-Future<MobileItemPickResult?> pickMobileDocumentItem(BuildContext context) {
-  return showMobileItemPickerSheet(context);
+Future<MobileItemPickResult?> pickMobileDocumentItem(
+  BuildContext context, {
+  bool isPurchase = false,
+}) {
+  return showMobileItemPickerSheet(context, isPurchase: isPurchase);
 }

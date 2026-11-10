@@ -225,6 +225,8 @@ class AddSaleForm extends _$AddSaleForm {
           taxPercent: line.taxPercent,
           isConfirmed: true,
           priceManuallyOverridden: line.priceManuallyOverridden,
+          freeQty: line.freeQty,
+          packetCount: line.packetCount,
         ),
     ];
   }

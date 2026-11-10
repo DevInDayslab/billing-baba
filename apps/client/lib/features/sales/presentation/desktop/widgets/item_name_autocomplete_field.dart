@@ -8,8 +8,9 @@ import 'package:billing_baba/features/inventory/application/item_alternatives_in
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/paginated_inventory_items.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item_dialog.dart';
-import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
 import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
+import 'package:billing_baba/features/sales/application/purchase_unit_price_history_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_unit_price_history_provider.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
@@ -63,8 +64,9 @@ class ItemNameAutocompleteField extends ConsumerStatefulWidget {
     this.onSubmitted,
     this.borderless = false,
     this.fieldHeight,
-    this.displayPurchasePrice = true,
+    this.displayPurchasePrice = false,
     this.showLast5SalePrice = false,
+    this.showLast5PurchasePrice = false,
     super.key,
   });
 
@@ -77,6 +79,7 @@ class ItemNameAutocompleteField extends ConsumerStatefulWidget {
   final double? fieldHeight;
   final bool displayPurchasePrice;
   final bool showLast5SalePrice;
+  final bool showLast5PurchasePrice;
 
   @override
   ConsumerState<ItemNameAutocompleteField> createState() =>
@@ -470,6 +473,11 @@ class ItemNameAutocompleteFieldState
                                                 _LastSalePricesLine(
                                                   itemId: item.id,
                                                 ),
+                                              if (widget.showLast5PurchasePrice &&
+                                                  item.id.isNotEmpty)
+                                                _LastPurchasePricesLine(
+                                                  itemId: item.id,
+                                                ),
                                             ],
                                           ),
                                         ),
@@ -578,20 +586,58 @@ class _LastSalePricesLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final history = ref.watch(priceHistoryProvider(itemId));
+    final history = ref.watch(saleUnitPriceHistoryProvider(itemId));
     return history.when(
       data: (entries) {
         if (entries.isEmpty) return const SizedBox.shrink();
         final prices = entries
-            .take(5)
-            .map((e) => NumberFormat.currency(
-                  locale: 'en_IN',
-                  symbol: '₹',
-                  decimalDigits: 0,
-                ).format(e.price))
+            .map(
+              (price) => NumberFormat.currency(
+                locale: 'en_IN',
+                symbol: '₹',
+                decimalDigits: 0,
+              ).format(price),
+            )
             .join(', ');
         return Text(
-          'Last: $prices',
+          'Last sale: $prices',
+          style: const TextStyle(
+            fontSize: 10,
+            color: AppColors.textSecondary,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _LastPurchasePricesLine extends ConsumerWidget {
+  const _LastPurchasePricesLine({required this.itemId});
+
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final history = ref.watch(purchaseUnitPriceHistoryProvider(itemId));
+    return history.when(
+      data: (prices) {
+        if (prices.isEmpty) return const SizedBox.shrink();
+        final formatted = prices
+            .take(5)
+            .map(
+              (e) => NumberFormat.currency(
+                locale: 'en_IN',
+                symbol: '₹',
+                decimalDigits: 0,
+              ).format(e),
+            )
+            .join(', ');
+        return Text(
+          'Last purchase: $formatted',
           style: const TextStyle(
             fontSize: 10,
             color: AppColors.textSecondary,

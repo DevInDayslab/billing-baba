@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/mobile/widgets/mobile_sale_form_widgets.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_bottom_sheet.dart';
@@ -18,6 +19,10 @@ class MobileDocumentLineEditFields {
     this.showBatch = false,
     this.showMrp = false,
     this.showDescription = true,
+    this.showInclusiveExclusiveTax = false,
+    this.showFreeQty = false,
+    this.showCountReadOnly = false,
+    this.countLabel = 'Count',
   });
 
   /// Sale / credit note / sale order / challan / estimate-proforma.
@@ -36,6 +41,22 @@ class MobileDocumentLineEditFields {
     showUnit: false,
   );
 
+  /// Items Table settings merged onto the sale line editor field set.
+  static MobileDocumentLineEditFields saleFromTableSettings(
+    SaleLineItemTableSettings table,
+  ) {
+    return MobileDocumentLineEditFields.sale.copyWithTableSettings(table);
+  }
+
+  /// Items Table settings merged onto the purchase line editor field set.
+  static MobileDocumentLineEditFields purchaseFromTableSettings(
+    PurchaseLineItemTableSettings table,
+  ) {
+    return MobileDocumentLineEditFields(
+      showFreeQty: table.freeItemQuantity,
+    );
+  }
+
   final bool showUnit;
   final bool showDiscountPercent;
   final bool showTaxPercent;
@@ -43,6 +64,30 @@ class MobileDocumentLineEditFields {
   final bool showBatch;
   final bool showMrp;
   final bool showDescription;
+  final bool showInclusiveExclusiveTax;
+  final bool showFreeQty;
+  final bool showCountReadOnly;
+  final String countLabel;
+
+  MobileDocumentLineEditFields copyWithTableSettings(
+    SaleLineItemTableSettings table,
+  ) {
+    return MobileDocumentLineEditFields(
+      showUnit: showUnit,
+      showDiscountPercent: showDiscountPercent,
+      showTaxPercent: showTaxPercent,
+      showSerial: showSerial,
+      showBatch: showBatch,
+      showMrp: showMrp,
+      showDescription: showDescription,
+      showInclusiveExclusiveTax: table.allowInclusiveExclusiveTax,
+      showFreeQty: table.freeItemQuantity,
+      showCountReadOnly: table.countColumnEnabled,
+      countLabel: table.countColumnLabel.isEmpty
+          ? 'Count'
+          : table.countColumnLabel,
+    );
+  }
 }
 
 /// Editable draft returned by [showMobileDocumentLineEditSheet].
@@ -57,6 +102,9 @@ class MobileDocumentLineEditDraft {
     this.batchNo = '',
     this.mrp = 0,
     this.description = '',
+    this.priceIsTaxInclusive = false,
+    this.freeQty = 0,
+    this.packetCount = 0,
   });
 
   final double qty;
@@ -68,6 +116,9 @@ class MobileDocumentLineEditDraft {
   final String batchNo;
   final double mrp;
   final String description;
+  final bool priceIsTaxInclusive;
+  final double freeQty;
+  final double packetCount;
 }
 
 /// Opens a bottom sheet to edit line fields; returns updated draft or null.
@@ -112,7 +163,11 @@ class _MobileDocumentLineEditBodyState
   late final TextEditingController _batchController;
   late final TextEditingController _mrpController;
   late final TextEditingController _descriptionController;
+  late final TextEditingController _freeQtyController;
+  late final TextEditingController _countDisplayController;
   late String _unit;
+  late bool _priceIsTaxInclusive;
+  late final double _packetCount;
 
   @override
   void initState() {
@@ -132,7 +187,15 @@ class _MobileDocumentLineEditBodyState
     _batchController = TextEditingController(text: initial.batchNo);
     _mrpController = TextEditingController(text: _formatNum(initial.mrp));
     _descriptionController = TextEditingController(text: initial.description);
+    _freeQtyController = TextEditingController(
+      text: _formatNum(initial.freeQty),
+    );
+    _countDisplayController = TextEditingController(
+      text: _formatNum(initial.packetCount),
+    );
     _unit = initial.unit.isEmpty ? 'NONE' : initial.unit;
+    _priceIsTaxInclusive = initial.priceIsTaxInclusive;
+    _packetCount = initial.packetCount;
   }
 
   @override
@@ -145,6 +208,8 @@ class _MobileDocumentLineEditBodyState
     _batchController.dispose();
     _mrpController.dispose();
     _descriptionController.dispose();
+    _freeQtyController.dispose();
+    _countDisplayController.dispose();
     super.dispose();
   }
 
@@ -170,6 +235,9 @@ class _MobileDocumentLineEditBodyState
         batchNo: _batchController.text.trim(),
         mrp: _parse(_mrpController),
         description: _descriptionController.text.trim(),
+        priceIsTaxInclusive: _priceIsTaxInclusive,
+        freeQty: widget.fields.showFreeQty ? _parse(_freeQtyController) : 0,
+        packetCount: _packetCount,
       ),
     );
   }
@@ -216,6 +284,47 @@ class _MobileDocumentLineEditBodyState
             FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
           ],
         ),
+        if (fields.showInclusiveExclusiveTax) ...[
+          const SizedBox(height: AppSpacing.md),
+          MobileSalePickerField(
+            label: 'Rate type',
+            value: _priceIsTaxInclusive ? 'With Tax' : 'Without Tax',
+            onTap: () async {
+              final selected = await showMobileOptionSheet<String>(
+                context: context,
+                title: 'Rate type',
+                selected: _priceIsTaxInclusive ? 'With Tax' : 'Without Tax',
+                options: const [
+                  MobileOption(value: 'With Tax', label: 'With Tax'),
+                  MobileOption(value: 'Without Tax', label: 'Without Tax'),
+                ],
+              );
+              if (selected == null) return;
+              setState(() {
+                _priceIsTaxInclusive = selected == 'With Tax';
+              });
+            },
+          ),
+        ],
+        if (fields.showFreeQty) ...[
+          const SizedBox(height: AppSpacing.md),
+          MobileSaleFormField(
+            label: 'Free Qty',
+            controller: _freeQtyController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
+            ],
+          ),
+        ],
+        if (fields.showCountReadOnly) ...[
+          const SizedBox(height: AppSpacing.md),
+          MobileSaleFormField(
+            label: fields.countLabel,
+            readOnly: true,
+            controller: _countDisplayController,
+          ),
+        ],
         if (fields.showDiscountPercent) ...[
           const SizedBox(height: AppSpacing.md),
           MobileSaleFormField(

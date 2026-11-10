@@ -1,12 +1,16 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/sales/application/purchase_unit_price_history_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_unit_price_history_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/shared/widgets/mobile/forms/mobile_select_spinner_dialog.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_empty_state.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_search_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -27,17 +31,26 @@ class MobileItemPickResult {
 Future<MobileItemPickResult?> showMobileItemPickerSheet(
   BuildContext context, {
   String title = 'Add item',
+  bool isPurchase = false,
 }) {
   return showMobileSelectSpinnerDialog<MobileItemPickResult>(
     context: context,
-    builder: (context) => MobileItemPickerSheet(title: title),
+    builder: (context) => MobileItemPickerSheet(
+      title: title,
+      isPurchase: isPurchase,
+    ),
   );
 }
 
 class MobileItemPickerSheet extends ConsumerStatefulWidget {
-  const MobileItemPickerSheet({required this.title, super.key});
+  const MobileItemPickerSheet({
+    required this.title,
+    this.isPurchase = false,
+    super.key,
+  });
 
   final String title;
+  final bool isPurchase;
 
   @override
   ConsumerState<MobileItemPickerSheet> createState() =>
@@ -58,9 +71,12 @@ class _MobileItemPickerSheetState extends ConsumerState<MobileItemPickerSheet> {
   }
 
   void _selectItem(InventoryItem item) {
+    final defaultPrice = widget.isPurchase
+        ? (item.purchasePrice ?? 0)
+        : (item.salePrice ?? 0);
     setState(() {
       _selected = item;
-      _priceController.text = (item.salePrice ?? 0).toStringAsFixed(2);
+      _priceController.text = defaultPrice.toStringAsFixed(2);
     });
   }
 
@@ -68,7 +84,10 @@ class _MobileItemPickerSheetState extends ConsumerState<MobileItemPickerSheet> {
     final item = _selected;
     if (item == null) return;
     final qty = double.tryParse(_qtyController.text) ?? 0;
-    final price = double.tryParse(_priceController.text) ?? item.salePrice ?? 0;
+    final fallback = widget.isPurchase
+        ? (item.purchasePrice ?? 0)
+        : (item.salePrice ?? 0);
+    final price = double.tryParse(_priceController.text) ?? fallback;
     if (qty <= 0) return;
     Navigator.of(context).pop(
       MobileItemPickResult(
@@ -82,6 +101,18 @@ class _MobileItemPickerSheetState extends ConsumerState<MobileItemPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final items = ref.watch(inventoryItemListProvider);
+    final saleTable = ref.watch(saleLineItemTableSettingsProvider);
+    final purchaseTable = ref.watch(purchaseLineItemTableSettingsProvider);
+    final showPurchasePrice =
+        !widget.isPurchase && saleTable.displayPurchasePrice;
+    final showLast5Sale = !widget.isPurchase && saleTable.showLast5SalePrice;
+    final showLast5Purchase =
+        widget.isPurchase && purchaseTable.showLast5PurchasePrice;
+    final priceFormat = NumberFormat.currency(
+      locale: 'en_IN',
+      symbol: '₹',
+      decimalDigits: 2,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,11 +155,33 @@ class _MobileItemPickerSheetState extends ConsumerState<MobileItemPickerSheet> {
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final item = filtered[index];
+                    final listPrice = widget.isPurchase
+                        ? (item.purchasePrice ?? 0)
+                        : (item.salePrice ?? 0);
                     return ListTile(
                       title: Text(item.name),
-                      subtitle: Text(
-                        '₹ ${(item.salePrice ?? 0).toStringAsFixed(2)}',
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(priceFormat.format(listPrice)),
+                          if (showPurchasePrice && item.purchasePrice != null)
+                            Text(
+                              'Purchase: ${priceFormat.format(item.purchasePrice)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          if (showLast5Sale && item.id.isNotEmpty)
+                            _LastSalePricesLine(itemId: item.id),
+                          if (showLast5Purchase && item.id.isNotEmpty)
+                            _LastPurchasePricesLine(itemId: item.id),
+                        ],
                       ),
+                      isThreeLine:
+                          showPurchasePrice ||
+                          (showLast5Sale && item.id.isNotEmpty) ||
+                          (showLast5Purchase && item.id.isNotEmpty),
                       onTap: () => _selectItem(item),
                     );
                   },
@@ -155,6 +208,21 @@ class _MobileItemPickerSheetState extends ConsumerState<MobileItemPickerSheet> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  if (showPurchasePrice &&
+                      _selected!.purchasePrice != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Purchase: ${priceFormat.format(_selected!.purchasePrice)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  if (showLast5Sale && _selected!.id.isNotEmpty)
+                    _LastSalePricesLine(itemId: _selected!.id),
+                  if (showLast5Purchase && _selected!.id.isNotEmpty)
+                    _LastPurchasePricesLine(itemId: _selected!.id),
                   const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: _qtyController,
@@ -178,8 +246,10 @@ class _MobileItemPickerSheetState extends ConsumerState<MobileItemPickerSheet> {
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                     ],
-                    decoration: const InputDecoration(
-                      labelText: 'Price per unit',
+                    decoration: InputDecoration(
+                      labelText: widget.isPurchase
+                          ? 'Purchase price per unit'
+                          : 'Price per unit',
                       filled: true,
                     ),
                   ),
@@ -198,6 +268,79 @@ class _MobileItemPickerSheetState extends ConsumerState<MobileItemPickerSheet> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _LastSalePricesLine extends ConsumerWidget {
+  const _LastSalePricesLine({required this.itemId});
+
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final history = ref.watch(saleUnitPriceHistoryProvider(itemId));
+    return history.when(
+      data: (entries) {
+        if (entries.isEmpty) return const SizedBox.shrink();
+        final prices = entries
+            .map(
+              (price) => NumberFormat.currency(
+                locale: 'en_IN',
+                symbol: '₹',
+                decimalDigits: 0,
+              ).format(price),
+            )
+            .join(', ');
+        return Text(
+          'Last sale: $prices',
+          style: const TextStyle(
+            fontSize: 10,
+            color: AppColors.textSecondary,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _LastPurchasePricesLine extends ConsumerWidget {
+  const _LastPurchasePricesLine({required this.itemId});
+
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final history = ref.watch(purchaseUnitPriceHistoryProvider(itemId));
+    return history.when(
+      data: (prices) {
+        if (prices.isEmpty) return const SizedBox.shrink();
+        final formatted = prices
+            .take(5)
+            .map(
+              (e) => NumberFormat.currency(
+                locale: 'en_IN',
+                symbol: '₹',
+                decimalDigits: 0,
+              ).format(e),
+            )
+            .join(', ');
+        return Text(
+          'Last purchase: $formatted',
+          style: const TextStyle(
+            fontSize: 10,
+            color: AppColors.textSecondary,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
     );
   }
 }

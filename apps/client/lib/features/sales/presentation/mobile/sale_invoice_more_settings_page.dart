@@ -172,6 +172,14 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
               ),
             ),
             SwitchTile(
+              title: 'Show Last 5 Purchase Price',
+              value: settings.showLast5PurchasePrice,
+              onChanged: (value) => _update(
+                ref,
+                (s) => s.copyWith(showLast5PurchasePrice: value),
+              ),
+            ),
+            SwitchTile(
               title: 'Free Item Quantity',
               value: settings.freeItemQuantity,
               onChanged: (value) => _update(
@@ -179,12 +187,14 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
                 (s) => s.copyWith(freeItemQuantity: value),
               ),
             ),
-            SettingsCountTile(
-              title: 'Count',
-              value: settings.itemsTableCount,
+            SwitchTile(
+              title: settings.countColumnLabel.isEmpty
+                  ? 'Count'
+                  : settings.countColumnLabel,
+              value: settings.countColumnEnabled,
               onChanged: (value) => _update(
                 ref,
-                (s) => s.copyWith(itemsTableCount: value),
+                (s) => s.copyWith(countColumnEnabled: value),
               ),
             ),
             SwitchTile(

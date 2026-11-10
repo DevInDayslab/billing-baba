@@ -46,7 +46,7 @@ final class PartyServiceProvider
   }
 }
 
-String _$partyServiceHash() => r'd15e85d6f063d0a49e1d7f730ecb0066ae297440';
+String _$partyServiceHash() => r'2ed5fc8838f39697895b1f6028b1f08fd14534fd';
 
 @ProviderFor(PartyList)
 final partyListProvider = PartyListProvider._();

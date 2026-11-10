@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/application/inventory_godowns_pr
 import 'package:billing_baba/features/print/models/print_request.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/document_print_actions.dart';
 import 'package:billing_baba/features/purchases/presentation/utils/transaction_form_save_flow.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_order_form_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_order_form_model.dart';
@@ -149,6 +150,10 @@ class _MobileAddSaleOrderPageState
     final confirmed = form.items
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
+    final lineTableSettings = ref.watch(saleLineItemTableSettingsProvider);
+    final lineEditFields = MobileDocumentLineEditFields.saleFromTableSettings(
+      lineTableSettings,
+    );
 
     return MobileDocumentFormScaffold(
       title: widget.orderId != null ? 'Edit Sale Order' : 'Sale Order',
@@ -250,10 +255,19 @@ class _MobileAddSaleOrderPageState
                 MobileDocumentLineDisplay(
                   name: item.itemName,
                   qtyLabel:
-                      '${item.qty} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
-                  amountLabel: MobileDocumentItemsSection.formatAmount(ref, 
+                      '${item.qty} ${item.unit} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
+                  amountLabel: MobileDocumentItemsSection.formatAmount(
+                    ref,
                     item.amount,
                   ),
+                  subtitle: lineTableSettings.countColumnEnabled
+                      ? mobileSaleLineTileSubtitle(
+                          qtyLabel:
+                              '${item.qty} ${item.unit} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
+                          item: item,
+                          table: lineTableSettings,
+                        )
+                      : null,
                 ),
             ],
             onAddItems: () => unawaited(_addLine()),
@@ -270,7 +284,7 @@ class _MobileAddSaleOrderPageState
               final draft = await showMobileDocumentLineEditSheet(
                 context: context,
                 itemName: item.itemName,
-                fields: MobileDocumentLineEditFields.sale,
+                fields: lineEditFields,
                 initial: MobileDocumentLineEditDraft(
                   qty: item.qty,
                   unit: item.unit,
@@ -281,6 +295,9 @@ class _MobileAddSaleOrderPageState
                   batchNo: item.batchNo,
                   mrp: item.mrp,
                   description: item.description,
+                  priceIsTaxInclusive: item.priceIsTaxInclusive,
+                  freeQty: item.freeQty,
+                  packetCount: item.packetCount,
                 ),
               );
               if (draft == null || !mounted) return;
@@ -296,6 +313,9 @@ class _MobileAddSaleOrderPageState
                   batchNo: draft.batchNo,
                   mrp: draft.mrp,
                   description: draft.description,
+                  priceIsTaxInclusive: draft.priceIsTaxInclusive,
+                  freeQty: draft.freeQty,
+                  packetCount: draft.packetCount,
                   priceManuallyOverridden: true,
                 ),
               );

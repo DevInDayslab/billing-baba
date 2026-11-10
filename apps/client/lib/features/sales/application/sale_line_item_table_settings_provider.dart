@@ -11,6 +11,7 @@ class SaleLineItemTableSettings {
     this.allowInclusiveExclusiveTax = true,
     this.displayPurchasePrice = false,
     this.showLast5SalePrice = false,
+    this.showLast5PurchasePrice = false,
     this.freeItemQuantity = false,
     this.countColumnEnabled = false,
     this.countColumnLabel = 'Count',
@@ -21,6 +22,7 @@ class SaleLineItemTableSettings {
       allowInclusiveExclusiveTax: settings.allowInclusiveExclusiveTax,
       displayPurchasePrice: settings.displayPurchasePrice,
       showLast5SalePrice: settings.showLast5SalePrice,
+      showLast5PurchasePrice: settings.showLast5PurchasePrice,
       freeItemQuantity: settings.freeItemQuantity,
       countColumnEnabled: settings.countColumnEnabled,
       countColumnLabel: settings.countColumnLabel,
@@ -30,6 +32,7 @@ class SaleLineItemTableSettings {
   final bool allowInclusiveExclusiveTax;
   final bool displayPurchasePrice;
   final bool showLast5SalePrice;
+  final bool showLast5PurchasePrice;
   final bool freeItemQuantity;
   final bool countColumnEnabled;
   final String countColumnLabel;
@@ -78,4 +81,32 @@ final effectiveSaleLineItemColumnVisibilityProvider =
       }
 
       return SaleLineItemColumnVisibility(visible);
+    });
+
+/// Purchase-side Items Table flags (free qty + last purchase prices).
+class PurchaseLineItemTableSettings {
+  const PurchaseLineItemTableSettings({
+    this.freeItemQuantity = false,
+    this.showLast5PurchasePrice = false,
+  });
+
+  factory PurchaseLineItemTableSettings.from(SaleInvoiceSettings settings) {
+    return PurchaseLineItemTableSettings(
+      freeItemQuantity: settings.freeItemQuantity,
+      showLast5PurchasePrice: settings.showLast5PurchasePrice,
+    );
+  }
+
+  final bool freeItemQuantity;
+  final bool showLast5PurchasePrice;
+}
+
+final purchaseLineItemTableSettingsProvider =
+    Provider<PurchaseLineItemTableSettings>((ref) {
+      final settings = ref.watch(saleInvoiceSettingsProvider);
+      return settings.when(
+        data: PurchaseLineItemTableSettings.from,
+        loading: () => const PurchaseLineItemTableSettings(),
+        error: (_, _) => const PurchaseLineItemTableSettings(),
+      );
     });

@@ -12,6 +12,7 @@ import 'package:billing_baba/features/purchases/models/debit_note_form_model.dar
 import 'package:billing_baba/features/purchases/presentation/utils/transaction_form_save_flow.dart';
 import 'package:billing_baba/features/purchases/purchase_constants.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
@@ -87,7 +88,7 @@ class _MobileAddDebitNotePageState
   }
 
   Future<void> _addLine() async {
-    final result = await pickMobileDocumentItem(context);
+    final result = await pickMobileDocumentItem(context, isPurchase: true);
     if (result == null) return;
     final notifier = _notifier();
     final items = _form().items;
@@ -148,6 +149,10 @@ class _MobileAddDebitNotePageState
     final confirmed = form.items
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
+    final purchaseTableSettings = ref.watch(purchaseLineItemTableSettingsProvider);
+    final lineEditFields = MobileDocumentLineEditFields.purchaseFromTableSettings(
+      purchaseTableSettings,
+    );
 
     return MobileDocumentFormScaffold(
       title: widget.debitNoteId != null
@@ -273,7 +278,8 @@ class _MobileAddDebitNotePageState
                   name: item.itemName,
                   qtyLabel:
                       '${item.qty} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
-                  amountLabel: MobileDocumentItemsSection.formatAmount(ref, 
+                  amountLabel: MobileDocumentItemsSection.formatAmount(
+                    ref,
                     item.amount,
                   ),
                 ),
@@ -292,13 +298,14 @@ class _MobileAddDebitNotePageState
               final draft = await showMobileDocumentLineEditSheet(
                 context: context,
                 itemName: item.itemName,
-                fields: MobileDocumentLineEditFields.purchase,
+                fields: lineEditFields,
                 initial: MobileDocumentLineEditDraft(
                   qty: item.qty,
                   unit: item.unit,
                   pricePerUnit: item.pricePerUnit,
                   taxPercent: item.taxPercent,
                   description: item.description,
+                  freeQty: item.freeQty,
                 ),
               );
               if (draft == null || !mounted) return;
@@ -310,6 +317,7 @@ class _MobileAddDebitNotePageState
                   pricePerUnit: draft.pricePerUnit,
                   taxPercent: draft.taxPercent,
                   description: draft.description,
+                  freeQty: draft.freeQty,
                 ),
               );
             },

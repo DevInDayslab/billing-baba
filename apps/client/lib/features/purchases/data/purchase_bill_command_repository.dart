@@ -10,6 +10,7 @@ import 'package:billing_baba/features/purchases/data/purchase_local_data_source.
 import 'package:billing_baba/features/purchases/models/dto/purchase_document_dto.dart';
 import 'package:billing_baba/features/purchases/models/purchase_document_draft_input.dart';
 import 'package:billing_baba/features/purchases/purchase_constants.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:uuid/uuid.dart';
 import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
@@ -148,6 +149,12 @@ class PurchaseBillCommandRepository {
           cessRate: '0',
           cessAmount: '0',
           lineTotal: purchaseMoney(item.amount),
+          freeQuantity: SaleLineTrackingCodec.freeQuantityFromValues(
+            item.freeQty,
+          ),
+          packetCount: SaleLineTrackingCodec.packetCountFromValues(
+            item.packetCount,
+          ),
           sortOrder: sortOrder++,
           syncVersion: 0,
           isDeleted: false,

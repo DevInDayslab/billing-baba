@@ -14,6 +14,7 @@ import 'package:billing_baba/features/inventory/presentation/mobile/screens/mobi
 import 'package:billing_baba/features/print/presentation/desktop/widgets/sale_invoice_print_actions.dart';
 import 'package:billing_baba/features/sales/application/add_sale_form_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_transaction_features.dart';
 import 'package:billing_baba/features/sales/application/sale_transaction_header_visibility.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
@@ -321,8 +322,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
       title: 'Payment Terms',
       selected: form.paymentTerms,
       options: [
-        for (final term in termLabels)
-          MobileOption(value: term, label: term),
+        for (final term in termLabels) MobileOption(value: term, label: term),
       ],
     );
     if (selected == null || !mounted) return;
@@ -509,8 +509,9 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
 
     final saved = ref.read(addSaleFormProvider(sessionKey: _sessionKey));
     final docId = saved.documentId;
-    final showPreview =
-        ref.read(saleTransactionFeaturesProvider).showInvoicePreviewOnSave;
+    final showPreview = ref
+        .read(saleTransactionFeaturesProvider)
+        .showInvoicePreviewOnSave;
     if (docId != null &&
         docId.isNotEmpty &&
         showPreview &&
@@ -620,6 +621,11 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
     final showHiddenLedgerBanner =
         canViewHiddenLedger && partyId != null && partyId.isNotEmpty;
 
+    final lineTableSettings = ref.watch(saleLineItemTableSettingsProvider);
+    final lineEditFields = MobileDocumentLineEditFields.saleFromTableSettings(
+      lineTableSettings,
+    );
+
     final confirmedLines = <({int index, SaleLineItem item})>[];
     for (var i = 0; i < form.items.length; i++) {
       final item = form.items[i];
@@ -634,8 +640,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
     final allowManualInvoiceToggle = ref.watch(
       saleManualInvoiceNumberEnabledProvider,
     );
-    final isManualNumber =
-        form.invoiceNumberMode == InvoiceNumberMode.manual;
+    final isManualNumber = form.invoiceNumberMode == InvoiceNumberMode.manual;
     final invoiceNumberLabel = _invoiceNumberLabel(form);
     final useInvoiceNumberField =
         allowManualInvoiceToggle && _visibility.showDocumentNumber;
@@ -672,8 +677,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
       showPhone: _visibility.showPhone,
       showBillingAddress: _visibility.showBillingAddress,
       showShippingAddress: _visibility.showShippingAddress,
-      showGstin:
-          _visibility.showGstin && ref.watch(enableGstinOnPartyProvider),
+      showGstin: _visibility.showGstin && ref.watch(enableGstinOnPartyProvider),
       showEmail: _visibility.showEmail,
       showItems: _visibility.showItems,
       showBarcodeScan: !widget.readOnly && isBarcodeScanningEnabled(ref),
@@ -730,8 +734,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
               visibility: visibility,
               documentNumberValue: invoiceNumberLabel,
               documentNumberIsPlaceholder: false,
-              documentNumberEditable:
-                  useInvoiceNumberField && !widget.readOnly,
+              documentNumberEditable: useInvoiceNumberField && !widget.readOnly,
               documentNumberController: _invoiceNumberController,
               onDocumentNumberChanged: notifier.updateInvoiceNumberFromUser,
               showInvoiceNumberManualToggle:
@@ -818,9 +821,18 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
                     name: entry.item.itemName,
                     qtyLabel:
                         '${entry.item.qty} ${entry.item.unit} × ${MobileDocumentItemsSection.formatAmount(ref, entry.item.pricePerUnit)}',
-                    amountLabel: MobileDocumentItemsSection.formatAmount(ref, 
+                    amountLabel: MobileDocumentItemsSection.formatAmount(
+                      ref,
                       entry.item.amount,
                     ),
+                    subtitle: lineTableSettings.countColumnEnabled
+                        ? mobileSaleLineTileSubtitle(
+                            qtyLabel:
+                                '${entry.item.qty} ${entry.item.unit} × ${MobileDocumentItemsSection.formatAmount(ref, entry.item.pricePerUnit)}',
+                            item: entry.item,
+                            table: lineTableSettings,
+                          )
+                        : null,
                   ),
               ],
               onAddItems: () => unawaited(_addLine()),
@@ -835,7 +847,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
                 final draft = await showMobileDocumentLineEditSheet(
                   context: context,
                   itemName: entry.item.itemName,
-                  fields: MobileDocumentLineEditFields.sale,
+                  fields: lineEditFields,
                   initial: MobileDocumentLineEditDraft(
                     qty: entry.item.qty,
                     unit: entry.item.unit,
@@ -846,6 +858,9 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
                     batchNo: entry.item.batchNo,
                     mrp: entry.item.mrp,
                     description: entry.item.description,
+                    priceIsTaxInclusive: entry.item.priceIsTaxInclusive,
+                    freeQty: entry.item.freeQty,
+                    packetCount: entry.item.packetCount,
                   ),
                 );
                 if (draft == null || !mounted) return;
@@ -861,6 +876,9 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
                     batchNo: draft.batchNo,
                     mrp: draft.mrp,
                     description: draft.description,
+                    priceIsTaxInclusive: draft.priceIsTaxInclusive,
+                    freeQty: draft.freeQty,
+                    packetCount: draft.packetCount,
                     priceManuallyOverridden: true,
                   ),
                 );
