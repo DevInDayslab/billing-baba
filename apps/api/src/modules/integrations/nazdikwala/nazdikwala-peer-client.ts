@@ -1,4 +1,5 @@
 import { computeIntegrationHmac } from '../shared/integration-hmac';
+import { resolveIntegrationPlatformRequestUrl } from '../shared/integration-platform-url';
 export type NazdikwalaVendorDisplayProfile = {
   vendor_display_name: string;
   public_shop_id: string;
@@ -25,7 +26,10 @@ export async function fetchNazdikwalaVendorDisplay(input: {
     timestamp,
     payload,
   );
-  const url = `${input.baseUrl.replace(/\/$/, '')}/integrations/billing-baba/platform/vendor-display`;
+  const url = resolveIntegrationPlatformRequestUrl(
+    input.baseUrl,
+    '/integrations/billing-baba/platform/vendor-display',
+  );
   let response: Response;
   try {
     response = await fetch(url, {
@@ -83,7 +87,10 @@ export async function fetchNazdikwalaLinkState(input: {
     timestamp,
     payload,
   );
-  const url = `${input.baseUrl.replace(/\/$/, '')}/integrations/billing-baba/platform/link-state`;
+  const url = resolveIntegrationPlatformRequestUrl(
+    input.baseUrl,
+    '/integrations/billing-baba/platform/link-state',
+  );
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -130,7 +137,10 @@ export async function notifyNazdikwalaPlatformDisconnect(input: {
     timestamp,
     payload,
   );
-  const url = `${input.baseUrl.replace(/\/$/, '')}/integrations/billing-baba/platform/disconnect`;
+  const url = resolveIntegrationPlatformRequestUrl(
+    input.baseUrl,
+    '/integrations/billing-baba/platform/disconnect',
+  );
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -163,7 +173,10 @@ export async function notifyNazdikwalaRefreshLinkedBusiness(input: {
     timestamp,
     payload,
   );
-  const url = `${input.baseUrl.replace(/\/$/, '')}/integrations/billing-baba/platform/refresh-linked-business`;
+  const url = resolveIntegrationPlatformRequestUrl(
+    input.baseUrl,
+    '/integrations/billing-baba/platform/refresh-linked-business',
+  );
   try {
     const response = await fetch(url, {
       method: 'POST',

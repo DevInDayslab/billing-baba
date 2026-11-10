@@ -137,13 +137,15 @@ class NazdikwalaIntegrationNotifier
     await NazdikwalaIntegrationLocalCache.write(storage, businessId, status);
   }
 
-  Future<void> refresh({bool hydrating = false}) async {
+  Future<void> refresh({bool hydrating = false, bool silent = false}) async {
     final markHydrating = hydrating || state.isHydrating;
-    state = state.copyWith(
-      isBusy: true,
-      isHydrating: markHydrating,
-      clearError: true,
-    );
+    if (!silent) {
+      state = state.copyWith(
+        isBusy: true,
+        isHydrating: markHydrating,
+        clearError: true,
+      );
+    }
     try {
       final repo = await _repo();
       final status = await repo.getStatus();
@@ -166,12 +168,13 @@ class NazdikwalaIntegrationNotifier
       state = state.copyWith(
         phase: phase,
         status: status,
-        isBusy: false,
+        isBusy: silent && state.isBusy,
         isHydrating: false,
         clearError: true,
         clearChallenge: status.connected || !pairing,
       );
     } on Object catch (e) {
+      if (silent) return;
       state = state.copyWith(
         isBusy: false,
         isHydrating: false,
@@ -218,11 +221,12 @@ class NazdikwalaIntegrationNotifier
 
   Future<void> disconnect() async {
     state = state.copyWith(isBusy: true, clearError: true);
+    await _applyDisconnectedLocal();
     try {
       final repo = await _repo();
       await repo.disconnect();
-      await _applyDisconnectedLocal();
-      await refresh();
+      state = state.copyWith(isBusy: false);
+      await refresh(silent: true);
     } on DioException catch (e) {
       if (_disconnectTreatedAsSuccess(e)) {
         await _applyDisconnectedLocal();
@@ -230,8 +234,10 @@ class NazdikwalaIntegrationNotifier
         return;
       }
       state = state.copyWith(isBusy: false, errorMessage: _mapError(e));
+      await refresh(silent: true);
     } on Object catch (e) {
       state = state.copyWith(isBusy: false, errorMessage: _mapError(e));
+      await refresh(silent: true);
     }
   }
 

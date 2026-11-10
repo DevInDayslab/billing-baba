@@ -737,6 +737,22 @@ export class NazdikwalaIntegrationService {
     let connected = integration.status === 'connected';
     const { baseUrl } = this.integrationPeerConfig();
 
+    if (!connected) {
+      return {
+        data: {
+          schema_version: 1,
+          connected: false,
+          status: integration.status.toUpperCase(),
+          integration_id: integration.integrationId,
+          nazdikwala_vendor_id: integration.nazdikwalaVendorId,
+          last_event_at:
+            integration.lastEventAt?.toISOString() ?? null,
+          last_error: integration.lastError,
+          link_health: integration.lastError ? 'error' : 'degraded',
+        },
+      };
+    }
+
     const synced = await this.syncVendorDisplayFromPeer(integration, settings);
     settings = synced.settings;
     let vendorProfile = synced.profile;
@@ -815,19 +831,20 @@ export class NazdikwalaIntegrationService {
     });
 
     if (vendorId) {
-      const peerOk = await this.notifyNazdikwalaPlatformDisconnect(
+      void this.notifyNazdikwalaPlatformDisconnect(
         vendorId,
         integration.integrationId,
-      );
-      if (!peerOk) {
-        await recordIntegrationAudit({
-          integrationId: integration.integrationId,
-          businessId: input.businessId,
-          eventType: 'integration.disconnected_peer_failed',
-          actor: 'user_jwt',
-          accountId: input.accountId,
-        });
-      }
+      ).then((peerOk) => {
+        if (!peerOk) {
+          void recordIntegrationAudit({
+            integrationId: integration.integrationId,
+            businessId: input.businessId,
+            eventType: 'integration.disconnected_peer_failed',
+            actor: 'user_jwt',
+            accountId: input.accountId,
+          });
+        }
+      });
     }
 
     return {
