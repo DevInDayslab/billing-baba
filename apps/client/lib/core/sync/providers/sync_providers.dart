@@ -12,6 +12,8 @@ import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/models/sync_state.dart';
 import 'package:billing_baba/core/sync/network/sync_api.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
+import 'package:billing_baba/features/bank_accounts/data/bank_account_sync.dart';
+import 'package:billing_baba/features/command_sync/application/document_row_backfill.dart';
 import 'package:billing_baba/features/crm/data/crm_sync.dart';
 import 'package:billing_baba/features/inventory/data/brand_sync.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
@@ -21,6 +23,7 @@ import 'package:billing_baba/features/inventory/data/item_alternative_sync.dart'
 import 'package:billing_baba/features/inventory/data/item_bom_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_supplier_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_tier_price_sync.dart';
+import 'package:billing_baba/features/inventory/data/item_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/stock_level_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_conversion_sync.dart';
@@ -30,10 +33,11 @@ import 'package:billing_baba/features/loans/data/loan_sync.dart';
 import 'package:billing_baba/features/other_income/data/other_income_sync.dart';
 import 'package:billing_baba/features/purchases/data/expense_sync.dart';
 import 'package:billing_baba/features/purchases/data/purchase_document_sync.dart';
+import 'package:billing_baba/features/purchases/data/purchase_local_data_source.dart';
 import 'package:billing_baba/features/sales/data/sales_document_sync.dart';
+import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/settings/data/business_client_preferences_applier.dart';
 import 'package:billing_baba/features/settings/data/business_settings_sync.dart';
-import 'package:billing_baba/features/bank_accounts/data/bank_account_sync.dart';
 import 'package:billing_baba/features/settings/data/tax_rate_sync.dart';
 import 'package:billing_baba/features/settings/data/withholding_tax_sync.dart';
 import 'package:billing_baba/features/tasks/data/todo_sync.dart';
@@ -106,12 +110,22 @@ final syncCoordinatorProvider = FutureProvider<SyncCoordinator>((ref) async {
   final identity = await ref.watch(syncDeviceIdentityProvider.future);
   final metadata = await ref.watch(syncMetadataStoreProvider.future);
   final db = ref.watch(appDatabaseProvider);
+  final queue = ref.watch(syncQueueProvider);
+  final documentRows = DocumentRowBackfill(
+    salesLocal: SalesLocalDataSource(db),
+    purchaseLocal: PurchaseLocalDataSource(db),
+    syncQueue: queue,
+    itemLocal: ItemLocalSource(db),
+    deviceIdReader: () => storage.read(StorageKeys.syncDeviceId),
+  );
   return SyncCoordinator(
     api: api,
-    queue: ref.watch(syncQueueProvider),
+    queue: queue,
     identity: identity,
     metadata: metadata,
     storage: storage,
+    beforeRowPush: documentRows.prepareForRowPush,
+    documentRowBackfill: documentRows,
     categorySync: CategorySync(db),
     brandSync: BrandSync(db),
     partySync: PartySync(db),

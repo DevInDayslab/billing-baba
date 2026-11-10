@@ -5,8 +5,10 @@ import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/features/command_sync/application/command_ack_applier.dart';
 import 'package:billing_baba/features/command_sync/application/command_aware_sync_engine.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_runner.dart';
+import 'package:billing_baba/features/command_sync/application/document_row_backfill.dart';
 import 'package:billing_baba/features/documents/data/local_document_number_service.dart';
 import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_document_stock_applier.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/purchases/data/purchase_bill_command_repository.dart';
@@ -142,12 +144,20 @@ final commandSyncRunnerProvider = FutureProvider<CommandSyncRunner>((
     purchaseLocal: PurchaseLocalDataSource(db),
     syncQueue: ref.watch(syncQueueProvider),
   );
+  final documentRowBackfill = DocumentRowBackfill(
+    salesLocal: SalesLocalDataSource(db),
+    purchaseLocal: PurchaseLocalDataSource(db),
+    syncQueue: ref.watch(syncQueueProvider),
+    itemLocal: ItemLocalSource(db),
+    deviceIdReader: () => storage.read(StorageKeys.syncDeviceId),
+  );
   return CommandSyncRunner(
     api: api,
     queue: ref.watch(syncQueueProvider),
     identity: identity,
     ackApplier: CommandAckApplier(db: db),
     storage: storage,
+    documentRowBackfill: documentRowBackfill,
     onCommandConflict: (job, code) async {
       if (code == 'DOCUMENT_ALREADY_FINALIZED' &&
           job.entityType == 'sales_documents' &&

@@ -40,8 +40,13 @@ class CommandAwareSyncEngine {
       if (commandResult.message?.contains('No pending command jobs') ?? false) {
         return rowResult;
       }
+      final commandsWaitingOnLines =
+          commandResult.message?.contains('deferred') ?? false;
+      final rowOk =
+          rowResult.success ||
+          (commandsWaitingOnLines && rowResult.errorCount == 0);
       return SyncResult(
-        success: rowResult.success && commandResult.success,
+        success: rowOk && commandResult.success,
         completedAt: DateTime.now().toUtc(),
         message:
             '${rowResult.message ?? 'Row sync'}; ${commandResult.message ?? 'Command sync'}',

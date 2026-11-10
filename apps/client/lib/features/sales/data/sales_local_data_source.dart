@@ -360,6 +360,22 @@ class SalesLocalDataSource {
     return row?.syncVersion;
   }
 
+  Future<int?> getLineSyncVersion(String id) async {
+    final row = await (_db.select(
+      _db.salesDocumentLinesLocal,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    return row?.syncVersion;
+  }
+
+  /// Clears mistaken header ack so row backfill can re-create the draft header.
+  Future<void> resetHeaderSyncVersion(String documentId) async {
+    await (_db.update(
+      _db.salesDocumentsLocal,
+    )..where((t) => t.id.equals(documentId))).write(
+      const SalesDocumentsLocalCompanion(syncVersion: Value(0)),
+    );
+  }
+
   Future<void> applyFinalizeAck({
     required String documentId,
     required String status,

@@ -46,6 +46,14 @@ class SalesDocumentSync {
     }
   }
 
+  Future<void> resetHeaderSyncAck(String documentId) async {
+    await (_db.update(
+      _db.salesDocumentsLocal,
+    )..where((t) => t.id.equals(documentId))).write(
+      const SalesDocumentsLocalCompanion(syncVersion: Value(0)),
+    );
+  }
+
   Future<void> updateAckMeta({
     required String entityType,
     required String entityId,

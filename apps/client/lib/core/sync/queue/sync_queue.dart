@@ -243,6 +243,40 @@ class SyncQueue {
     return rows.map(_fromRow).toList();
   }
 
+  /// Line row jobs still uploading (pending or running).
+  Future<List<SyncJob>> listInFlightDocumentLineRows({
+    required String businessId,
+  }) async {
+    final rows = await listUnsyncedRowJobs(businessId: businessId);
+    return rows
+        .where(
+          (j) =>
+              (j.entityType == 'sales_document_lines' ||
+                  j.entityType == 'purchase_document_lines') &&
+              (j.status == SyncQueueStatus.pending ||
+                  j.status == SyncQueueStatus.running),
+        )
+        .toList();
+  }
+
+  /// Row jobs that have not finished uploading (pending, running, or failed).
+  Future<List<SyncJob>> listUnsyncedRowJobs({
+    required String businessId,
+  }) async {
+    final rows =
+        await (_db.select(_db.syncQueue)..where((t) {
+              final active =
+                  t.businessId.equals(businessId) &
+                  t.kind.equals(SyncQueueKind.row.wire) &
+                  (t.status.equals(SyncQueueStatus.pending.wire) |
+                      t.status.equals(SyncQueueStatus.running.wire) |
+                      t.status.equals(SyncQueueStatus.failed.wire));
+              return active;
+            }))
+            .get();
+    return rows.map(_fromRow).toList();
+  }
+
   Stream<List<SyncJob>> watchPending({String? businessId}) {
     return (_db.select(_db.syncQueue)
           ..where((t) {
@@ -306,10 +340,146 @@ class SyncQueue {
     return count;
   }
 
-  /// Puts failed command jobs back to pending so finalize can be retried.
-  ///
-  /// Older clients stored these with no [nextRetryAt], so the timed retry
-  /// pass never saw them and the bill stayed a draft on the server.
+  /// Puts failed document line rows back to pending so a header pass can run first.
+  Future<int> requeueFailedDocumentLineRows({
+    required String businessId,
+  }) async {
+    final rows =
+        await (_db.select(_db.syncQueue)..where((t) {
+              final match =
+                  t.businessId.equals(businessId) &
+                  t.kind.equals(SyncQueueKind.row.wire) &
+                  t.status.equals(SyncQueueStatus.failed.wire) &
+                  (t.entityType.equals('sales_document_lines') |
+                      t.entityType.equals('purchase_document_lines'));
+              return match;
+            }))
+            .get();
+    var count = 0;
+    for (final row in rows) {
+      await retry(row.id);
+      count += 1;
+    }
+    return count;
+  }
+
+  /// Retries failed line rows for a document after its header was accepted.
+  Future<int> retryFailedLinesForDocument({
+    required String businessId,
+    required String documentId,
+    required bool isSales,
+  }) async {
+    final lineEntity = isSales
+        ? 'sales_document_lines'
+        : 'purchase_document_lines';
+    final parentKey = isSales ? 'sales_document_id' : 'purchase_document_id';
+    final rows =
+        await (_db.select(_db.syncQueue)..where((t) {
+              return t.businessId.equals(businessId) &
+                  t.kind.equals(SyncQueueKind.row.wire) &
+                  t.entityType.equals(lineEntity) &
+                  t.status.equals(SyncQueueStatus.failed.wire);
+            }))
+            .get();
+  // Filter in Dart for parent id in JSON payload.
+    var count = 0;
+    for (final row in rows) {
+      final job = _fromRow(row);
+      final domain = SyncJob.domainOnly(job.payload);
+      final parent =
+          domain[parentKey]?.toString() ?? job.payload[parentKey]?.toString();
+      if (parent != documentId) continue;
+      await retry(job.id);
+      count += 1;
+    }
+    return count;
+  }
+
+  /// One pending row job per entity — cancels older duplicates (same backfill bug).
+  Future<int> remediateDuplicateRowJobsByEntity({
+    required String businessId,
+  }) async {
+    final pending = await listPending(businessId: businessId);
+    final groups = <String, List<SyncJob>>{};
+    for (final job in pending) {
+      if (job.kind != SyncQueueKind.row) continue;
+      final entityId = job.entityId;
+      if (entityId == null || entityId.isEmpty) continue;
+      final key = '${job.entityType}:$entityId';
+      groups.putIfAbsent(key, () => []).add(job);
+    }
+
+    var cancelled = 0;
+    for (final group in groups.values) {
+      if (group.length <= 1) continue;
+      group.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      for (var i = 1; i < group.length; i++) {
+        await cancel(group[i].id);
+        cancelled += 1;
+      }
+    }
+    return cancelled;
+  }
+
+  /// Keeps the newest pending finalize command per document; cancels duplicates.
+  Future<int> dedupePendingFinalizeCommands({String? businessId}) async {
+    const finalizeCommands = {
+      'finalize_sale',
+      'finalize_purchase',
+      'finalize_credit_note',
+      'finalize_debit_note',
+    };
+
+    final rows = await (_db.select(_db.syncQueue)..where((t) {
+          final match =
+              t.kind.equals(SyncQueueKind.command.wire) &
+              t.status.equals(SyncQueueStatus.pending.wire);
+          if (businessId == null || businessId.isEmpty) return match;
+          return match & t.businessId.equals(businessId);
+        })).get();
+
+    final jobs = rows.map(_fromRow).toList();
+    final byDocument = <String, List<SyncJob>>{};
+
+    for (final job in jobs) {
+      final command = job.payload['command']?.toString() ?? '';
+      if (!finalizeCommands.contains(command)) continue;
+      final documentId =
+          job.payload['document_id']?.toString() ??
+          job.entityId ??
+          job.payload['documentId']?.toString();
+      if (documentId == null || documentId.isEmpty) continue;
+      byDocument.putIfAbsent('$command:$documentId', () => []).add(job);
+    }
+
+    var cancelled = 0;
+    for (final group in byDocument.values) {
+      if (group.length <= 1) continue;
+      group.sort((a, b) {
+        final byRichness = _finalizeCommandRichness(
+          b,
+        ).compareTo(_finalizeCommandRichness(a));
+        if (byRichness != 0) return byRichness;
+        final byTime = b.createdAt.compareTo(a.createdAt);
+        if (byTime != 0) return byTime;
+        return b.mutationId.compareTo(a.mutationId);
+      });
+      for (var i = 1; i < group.length; i++) {
+        await cancel(group[i].id);
+        cancelled += 1;
+      }
+    }
+    return cancelled;
+  }
+
+  static int _finalizeCommandRichness(SyncJob job) {
+    final payload = job.payload;
+    var score = 0;
+    if (payload['payment'] != null) score += 2;
+    if (payload['godown_id'] != null) score += 1;
+    return score;
+  }
+
   Future<int> requeueFailedCommands({
     String? businessId,
     int maxAttempts = 8,
@@ -368,6 +538,80 @@ class SyncQueue {
       fixed.add(job.copyWith(entityId: newId));
     }
     return fixed;
+  }
+
+  /// Cancels pending unit `create` jobs when that name/short name already exists locally.
+  Future<List<SyncJob>> remediateDuplicateUnitCreates({
+    required String businessId,
+    required List<SyncJob> jobs,
+  }) async {
+    if (jobs.isEmpty) return jobs;
+
+    final localUnits =
+        await (_db.select(_db.unitDefinitionsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) & t.isDeleted.equals(false),
+            ))
+            .get();
+
+    final kept = <SyncJob>[];
+    for (final job in jobs) {
+      if (job.entityType != 'unit_definitions' ||
+          job.operation != SyncQueueOperation.create) {
+        kept.add(job);
+        continue;
+      }
+
+      final domain = SyncJob.domainOnly(job.payload);
+      final short =
+          domain['short_name']?.toString().toLowerCase() ??
+          domain['shortName']?.toString().toLowerCase();
+      final name = domain['name']?.toString().toLowerCase();
+      final entityId = job.entityId;
+
+      var isDuplicate = false;
+      for (final unit in localUnits) {
+        if (entityId != null &&
+            entityId.isNotEmpty &&
+            unit.id == entityId &&
+            unit.syncVersion > 0) {
+          isDuplicate = true;
+          break;
+        }
+        if (short != null && unit.shortName.toLowerCase() == short) {
+          isDuplicate = true;
+          break;
+        }
+        if (name != null && unit.name.toLowerCase() == name) {
+          isDuplicate = true;
+          break;
+        }
+      }
+
+      if (isDuplicate) {
+        await cancel(job.id);
+        continue;
+      }
+      kept.add(job);
+    }
+    return kept;
+  }
+
+  /// Cancels redundant pending unit creates before row push (not only current chunk).
+  Future<void> remediatePendingDuplicateUnitCreates({
+    required String businessId,
+  }) async {
+    final pending = await listPending(businessId: businessId);
+    final unitJobs = pending
+        .where(
+          (j) =>
+              j.kind == SyncQueueKind.row &&
+              j.entityType == 'unit_definitions' &&
+              j.operation == SyncQueueOperation.create,
+        )
+        .toList();
+    if (unitJobs.isEmpty) return;
+    await remediateDuplicateUnitCreates(businessId: businessId, jobs: unitJobs);
   }
 
   Future<void> _remapLocalDocumentLineId({

@@ -1104,7 +1104,6 @@ class _IntegrationActionChip extends StatelessWidget {
     required this.onPressed,
     this.loading = false,
     this.destructive = false,
-    this.tooltip,
   });
 
   final IconData icon;
@@ -1112,7 +1111,6 @@ class _IntegrationActionChip extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool loading;
   final bool destructive;
-  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -1142,8 +1140,7 @@ class _IntegrationActionChip extends StatelessWidget {
           : Icon(icon, size: 18),
       label: Text(loading ? '$label…' : label),
     );
-    if (tooltip == null) return button;
-    return Tooltip(message: tooltip, child: button);
+    return button;
   }
 }
 

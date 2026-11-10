@@ -1,12 +1,22 @@
 import 'package:billing_baba/core/database/database.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   late AppDatabase db;
   late SyncQueue queue;
+
+  setUpAll(() {
+    LicenseMutationGate.instance.setLicensed(true);
+  });
+
+  tearDownAll(() {
+    LicenseMutationGate.instance.setLicensed(false);
+  });
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
@@ -107,5 +117,73 @@ void main() {
     expect(cmd.kind, SyncQueueKind.command);
     expect(cmd.operation, SyncQueueOperation.command);
     expect(cmd.commandId, 'cmd-1');
+  });
+
+  test('remediateDuplicateUnitCreates cancels redundant unit create', () async {
+    const businessId = 'biz-units';
+    final now = DateTime.utc(2026, 11, 10);
+    await db
+        .into(db.unitDefinitionsLocal)
+        .insert(
+          UnitDefinitionsLocalCompanion.insert(
+            id: 'server-unit-id',
+            businessId: businessId,
+            name: 'BAGS',
+            shortName: 'Bag',
+            createdAt: now,
+            updatedAt: now,
+            isSystem: const Value(true),
+          ),
+        );
+
+    final duplicate = await queue.enqueueRowMutation(
+      businessId: businessId,
+      entityType: 'unit_definitions',
+      entityId: 'catalog-unit-id',
+      operation: SyncQueueOperation.create,
+      payload: {'name': 'BAGS', 'short_name': 'Bag', 'is_system': true},
+    );
+
+    final kept = await queue.remediateDuplicateUnitCreates(
+      businessId: businessId,
+      jobs: [duplicate],
+    );
+    expect(kept, isEmpty);
+    expect(await queue.pendingCount(businessId: businessId), 0);
+  });
+
+  test('dedupePendingFinalizeCommands keeps newest per document', () async {
+    const businessId = 'biz-dedupe';
+    const docId = 'doc-1';
+
+    await queue.enqueueCommand(
+      businessId: businessId,
+      command: 'finalize_sale',
+      commandId: 'cmd-old',
+      payload: {'document_id': docId},
+      entityType: 'sales_documents',
+      entityId: docId,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await queue.enqueueCommand(
+      businessId: businessId,
+      command: 'finalize_sale',
+      commandId: 'cmd-new',
+      payload: {
+        'document_id': docId,
+        'payment': {'amount': '100', 'payment_mode': 'cash'},
+      },
+      entityType: 'sales_documents',
+      entityId: docId,
+    );
+
+    expect(await queue.pendingCount(businessId: businessId), 2);
+    final removed = await queue.dedupePendingFinalizeCommands(
+      businessId: businessId,
+    );
+    expect(removed, 1);
+    final pending = await queue.listPending(businessId: businessId);
+    expect(pending.length, 1);
+    expect(pending.single.commandId, 'cmd-new');
   });
 }

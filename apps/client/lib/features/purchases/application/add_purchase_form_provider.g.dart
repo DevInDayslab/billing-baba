@@ -58,7 +58,7 @@ final class AddPurchaseFormProvider
   }
 }
 
-String _$addPurchaseFormHash() => r'4bf7a42f26d959eb39c9d56ceef895a23fa405d0';
+String _$addPurchaseFormHash() => r'fa220700e1ebb73c98e7deb5bc59a089cb4548c3';
 
 final class AddPurchaseFormFamily extends $Family
     with

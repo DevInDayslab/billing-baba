@@ -196,6 +196,21 @@ class PurchaseLocalDataSource {
     return row?.syncVersion;
   }
 
+  Future<int?> getLineSyncVersion(String id) async {
+    final row = await (_db.select(
+      _db.purchaseDocumentLinesLocal,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    return row?.syncVersion;
+  }
+
+  Future<void> resetHeaderSyncVersion(String documentId) async {
+    await (_db.update(
+      _db.purchaseDocumentsLocal,
+    )..where((t) => t.id.equals(documentId))).write(
+      const PurchaseDocumentsLocalCompanion(syncVersion: Value(0)),
+    );
+  }
+
   Future<void> applyFinalizeAck({
     required String documentId,
     required String status,

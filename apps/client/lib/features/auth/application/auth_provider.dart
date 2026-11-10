@@ -384,7 +384,10 @@ class Auth extends _$Auth {
       if (state.status == AuthStatus.authenticated) {
         // Do not block splash/auto-login; failures are retried from bootstrap.
         unawaited(
-          ensureCollaboratorCompanyOpened(ref).catchError((Object e, StackTrace st) {
+          ensureCollaboratorCompanyOpened(
+            ref,
+            auth: state,
+          ).catchError((Object e, StackTrace st) {
             LoggingService.instance.error(
               'Collaborator company open after login failed',
               e,

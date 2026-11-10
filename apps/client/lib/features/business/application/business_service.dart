@@ -137,10 +137,12 @@ class BusinessService {
         await _cache.saveBusinesses(merged, accountId: accountId);
       }
       if (!_businessListsJsonEqual(previousCached, merged) && _ref.mounted) {
+        // Defer invalidation so we never read [businessListProvider] while it is
+        // still building (fetchBusinesses runs inside that provider's build).
         unawaited(
-          Future.microtask(() {
+          Future<void>.delayed(Duration.zero, () {
             if (_ref.mounted) {
-              unawaited(_ref.read(businessListProvider.notifier).refresh());
+              _ref.invalidate(businessListProvider);
             }
           }),
         );

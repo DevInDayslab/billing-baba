@@ -57,7 +57,7 @@ final class PosCartProvider extends $NotifierProvider<PosCart, PosCartState> {
   }
 }
 
-String _$posCartHash() => r'64c5039408df40ec47c30161d529140ef33afc89';
+String _$posCartHash() => r'5606de7cab88e555e83dd00c73043eaa348b64b3';
 
 final class PosCartFamily extends $Family
     with

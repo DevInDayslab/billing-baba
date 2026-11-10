@@ -10,10 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Runs [CompanySessionService.openCompany] after login for a single shared
 /// membership so local scope, sync, and permissions match the list "Open" flow.
-Future<void> ensureCollaboratorCompanyOpened(Ref ref) async {
+Future<void> ensureCollaboratorCompanyOpened(
+  Ref ref, {
+  required AuthState auth,
+}) async {
   if (!ref.mounted) return;
 
-  final auth = ref.read(authProvider);
   if (auth.status != AuthStatus.authenticated) return;
   if (!AccountCompanyAccess.isSingleNonOwnerMembership(auth.session)) return;
 

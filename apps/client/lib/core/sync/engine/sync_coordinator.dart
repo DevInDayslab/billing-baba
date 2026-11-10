@@ -13,6 +13,7 @@ import 'package:billing_baba/core/sync/models/sync_state.dart';
 import 'package:billing_baba/core/sync/network/sync_api.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/bank_accounts/data/bank_account_sync.dart';
+import 'package:billing_baba/features/command_sync/application/document_row_backfill.dart';
 import 'package:billing_baba/features/crm/data/crm_sync.dart';
 import 'package:billing_baba/features/inventory/data/brand_sync.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
@@ -88,6 +89,8 @@ class SyncCoordinator {
     this._loanTransactionSync,
     this._stockLevelSync,
     this._todoSync,
+    this.beforeRowPush,
+    this._documentRowBackfill,
     Uuid? uuid,
     this.categoryEntityType = 'categories',
     this.brandEntityType = 'brands',
@@ -168,6 +171,8 @@ class SyncCoordinator {
   final LoanTransactionSync? _loanTransactionSync;
   final StockLevelSync? _stockLevelSync;
   final TodoSync? _todoSync;
+  final Future<void> Function(String businessId)? beforeRowPush;
+  final DocumentRowBackfill? _documentRowBackfill;
   final Uuid _uuid;
   final String categoryEntityType;
   final String brandEntityType;
@@ -391,6 +396,7 @@ class SyncCoordinator {
 
       await _queue.resetRunningToPending(businessId: businessId);
       await _queue.requeueRetryableFailures(businessId: businessId);
+      await beforeRowPush?.call(businessId);
 
       // Empty DB / no cursor → pull from epoch until done.
       if (needsBootstrap) {
@@ -422,21 +428,35 @@ class SyncCoordinator {
         }
       }
 
-      final pending = await _safePendingJobs(businessId: businessId);
-      final rowJobs = pending
-          .where(
-            (j) =>
-                j.kind == SyncQueueKind.row &&
-                j.businessId == businessId &&
-                _isRowEntity(j.entityType) &&
-                supportedPushEntities.contains(j.entityType) &&
-                j.status == SyncQueueStatus.pending,
-          )
-          .toList();
+      emit((s) => s.copyWith(lastResultMessage: 'Uploading local changes…'));
+      try {
+        const maxRowPushPasses = 3;
+        for (var pass = 0; pass < maxRowPushPasses; pass++) {
+          await beforeRowPush?.call(businessId);
+          await _queue.remediateDuplicateRowJobsByEntity(
+            businessId: businessId,
+          );
 
-      if (rowJobs.isNotEmpty) {
-        emit((s) => s.copyWith(lastResultMessage: 'Uploading local changes…'));
-        try {
+          final pending = await _safePendingJobs(businessId: businessId);
+          var rowJobs = pending
+              .where(
+                (j) =>
+                    j.kind == SyncQueueKind.row &&
+                    j.businessId == businessId &&
+                    _isRowEntity(j.entityType) &&
+                    supportedPushEntities.contains(j.entityType) &&
+                    j.status == SyncQueueStatus.pending,
+              )
+              .toList();
+          if (rowJobs.isEmpty) break;
+
+          rowJobs = _sortRowJobsForPush(rowJobs);
+          rowJobs = await _queue.remediateDuplicateUnitCreates(
+            businessId: businessId,
+            jobs: rowJobs,
+          );
+
+          var uploadedThisPass = 0;
           for (
             var offset = 0;
             offset < rowJobs.length;
@@ -452,32 +472,40 @@ class SyncCoordinator {
               rowJobs.length,
             );
             final chunk = rowJobs.sublist(offset, chunkEnd);
-            final pushStats = await _pushRowJobs(
-              deviceId: deviceId,
-              appVersion: appVersion,
-              jobs: chunk,
-            );
-            rowsUploaded += pushStats.uploaded;
-            conflicts += pushStats.conflicts;
-            failures += pushStats.failures;
-          }
-          await _queue.clearCompleted(businessId: businessId);
-        } on Object catch (error) {
-          for (final job in rowJobs) {
-            if (job.status == SyncQueueStatus.running) {
-              await _queue.markFailed(
-                job.id,
-                reason: 'push failed: $error',
-                nextRetryAt: _nextRetryAt(job.attemptCount),
+            for (final subChunk in _splitRowJobsForOrderedPush(chunk)) {
+              final pushStats = await _pushRowJobs(
+                deviceId: deviceId,
+                appVersion: appVersion,
+                jobs: subChunk,
+                businessId: businessId,
               );
+              uploadedThisPass += pushStats.uploaded;
+              rowsUploaded += pushStats.uploaded;
+              conflicts += pushStats.conflicts;
+              failures += pushStats.failures;
             }
           }
-          return _finishFailure(
-            emit: emit,
-            error: error,
-            context: 'push',
+          await _queue.clearCompleted(businessId: businessId);
+
+          if (pass + 1 >= maxRowPushPasses) break;
+
+          final refreshed = await _safePendingJobs(businessId: businessId);
+          final pendingLineRows = refreshed.any(
+            (j) =>
+                j.kind == SyncQueueKind.row &&
+                j.businessId == businessId &&
+                (j.entityType == 'sales_document_lines' ||
+                    j.entityType == 'purchase_document_lines') &&
+                j.status == SyncQueueStatus.pending,
           );
+          if (!pendingLineRows && uploadedThisPass == 0) break;
         }
+      } on Object catch (error) {
+        return _finishFailure(
+          emit: emit,
+          error: error,
+          context: 'push',
+        );
       }
 
       emit((s) => s.copyWith(lastResultMessage: 'Downloading updates…'));
@@ -566,6 +594,7 @@ class SyncCoordinator {
     required String deviceId,
     required String appVersion,
     required List<SyncJob> jobs,
+    required String businessId,
   }) async {
     var uploaded = 0;
     var conflicts = 0;
@@ -619,6 +648,13 @@ class SyncCoordinator {
       );
       await _queue.markCompleted(job.id);
       uploaded += 1;
+      if (job.entityId != null) {
+        await _retryLinesAfterHeaderAck(
+          businessId: businessId,
+          entityType: job.entityType,
+          documentId: job.entityId!,
+        );
+      }
     }
 
     for (final item in _asList(response['replayed'])) {
@@ -649,6 +685,10 @@ class SyncCoordinator {
       final mutationId = item['mutation_id']?.toString();
       final job = mutationId == null ? null : byMutation[mutationId];
       if (job == null) continue;
+      if (_isDocumentAlreadyFinalizedRowConflict(item, job)) {
+        await _queue.cancel(job.id);
+        continue;
+      }
       final serverVersion = _readInt(
         item['server_sync_version'] ?? item['sync_version'],
       );
@@ -675,6 +715,27 @@ class SyncCoordinator {
       final mutationId = item['mutation_id']?.toString();
       final job = mutationId == null ? null : byMutation[mutationId];
       if (job == null) continue;
+      if (_isDocumentAlreadyFinalizedRowConflict(item, job)) {
+        await _queue.cancel(job.id);
+        continue;
+      }
+      if (_isUnrecoverableLineRowError(item, job)) {
+        await _queue.cancel(job.id);
+        continue;
+      }
+      if (await _remediateLineRowPushError(
+        item: item,
+        job: job,
+        businessId: businessId,
+      )) {
+        continue;
+      }
+      if (job.entityType == 'unit_definitions' &&
+          (_isDuplicateUnitPushError(item) ||
+              _isDuplicateUnitValidationFailed(item))) {
+        await _queue.cancel(job.id);
+        continue;
+      }
       final retryAt =
           _isTransientPushError(item) ||
               await _queue.isLatestMutationForEntity(job)
@@ -693,6 +754,7 @@ class SyncCoordinator {
         deviceId: deviceId,
         appVersion: appVersion,
         jobs: rebaseJobs,
+        businessId: businessId,
       );
       uploaded += retried.uploaded;
       conflicts += retried.conflicts;
@@ -1545,6 +1607,242 @@ class SyncCoordinator {
         code.contains('BUSY') ||
         code.contains('UNAVAILABLE') ||
         code.contains('NETWORK');
+  }
+
+  static bool _isDocumentAlreadyFinalizedRowConflict(
+    Map<String, dynamic> item,
+    SyncJob job,
+  ) {
+    if (item['code']?.toString() != 'DOCUMENT_ALREADY_FINALIZED') return false;
+    return job.entityType == 'sales_document_lines' ||
+        job.entityType == 'purchase_document_lines' ||
+        job.entityType == 'sales_documents' ||
+        job.entityType == 'purchase_documents';
+  }
+
+  /// Permanent line/header row errors — drop job so sync can complete.
+  static bool _isUnrecoverableLineRowError(
+    Map<String, dynamic> item,
+    SyncJob job,
+  ) {
+    final message = item['message']?.toString().toLowerCase() ?? '';
+
+    if (job.entityType != 'sales_document_lines' &&
+        job.entityType != 'purchase_document_lines' &&
+        job.entityType != 'sales_documents' &&
+        job.entityType != 'purchase_documents') {
+      return false;
+    }
+
+    return message.contains('line sync is supported');
+  }
+
+  Future<bool> _remediateLineRowPushError({
+    required Map<String, dynamic> item,
+    required SyncJob job,
+    required String businessId,
+  }) async {
+    final missingParent = _missingParentDocumentId(item, job);
+    if (missingParent != null) {
+      if (job.entityType == 'sales_document_lines' &&
+          _salesDocumentSync != null) {
+        await _salesDocumentSync!.resetHeaderSyncAck(missingParent);
+      } else if (job.entityType == 'purchase_document_lines' &&
+          _purchaseDocumentSync != null) {
+        await _purchaseDocumentSync!.resetHeaderSyncAck(missingParent);
+      }
+      await _documentRowBackfill?.ensureHeaderForDocument(
+        businessId: businessId,
+        documentId: missingParent,
+        isSales: job.entityType == 'sales_document_lines',
+      );
+      await _queue.retry(job.id);
+      return true;
+    }
+
+    if (_isLineDuplicateOnServer(item, job)) {
+      await _queue.cancel(job.id);
+      final entityId = job.entityId;
+      final now = DateTime.now().toUtc();
+      if (entityId != null) {
+        if (job.entityType == 'sales_document_lines' &&
+            _salesDocumentSync != null) {
+          await _salesDocumentSync!.updateAckMeta(
+            entityType: job.entityType,
+            entityId: entityId,
+            syncVersion: 1,
+            updatedAt: now,
+          );
+        } else if (job.entityType == 'purchase_document_lines' &&
+            _purchaseDocumentSync != null) {
+          await _purchaseDocumentSync!.updateAckMeta(
+            entityType: job.entityType,
+            entityId: entityId,
+            syncVersion: 1,
+            updatedAt: now,
+          );
+        }
+      }
+      return true;
+    }
+
+    if (_isLineMissingItemFk(item, job)) {
+      await _documentRowBackfill?.ensureItemsForPendingLineRows(businessId);
+      await _queue.retry(job.id);
+      return true;
+    }
+
+    return false;
+  }
+
+  static bool _isLineDuplicateOnServer(
+    Map<String, dynamic> item,
+    SyncJob job,
+  ) {
+    if (job.entityType != 'sales_document_lines' &&
+        job.entityType != 'purchase_document_lines') {
+      return false;
+    }
+    if (item['code']?.toString() != 'VALIDATION_FAILED') return false;
+    final message = item['message']?.toString().toLowerCase() ?? '';
+    return message.contains('duplicate') ||
+        message.contains('unique') ||
+        message.contains('already exists');
+  }
+
+  static bool _isLineMissingItemFk(Map<String, dynamic> item, SyncJob job) {
+    if (job.entityType != 'sales_document_lines' &&
+        job.entityType != 'purchase_document_lines') {
+      return false;
+    }
+    if (item['code']?.toString() != 'VALIDATION_FAILED') return false;
+    final message = item['message']?.toString().toLowerCase() ?? '';
+    return message.contains('foreign key') &&
+        (message.contains('item_id') || message.contains('items'));
+  }
+
+  /// When the server has no draft header but local header ack exists.
+  static String? _missingParentDocumentId(
+    Map<String, dynamic> item,
+    SyncJob job,
+  ) {
+    if (item['code']?.toString() != 'NOT_FOUND') return null;
+    final message = item['message']?.toString().toLowerCase() ?? '';
+    if (!message.contains('parent') && !message.contains('document not found')) {
+      return null;
+    }
+    if (job.entityType == 'sales_document_lines') {
+      final domain = SyncJob.domainOnly(job.payload);
+      return domain['sales_document_id']?.toString() ??
+          job.payload['sales_document_id']?.toString();
+    }
+    if (job.entityType == 'purchase_document_lines') {
+      final domain = SyncJob.domainOnly(job.payload);
+      return domain['purchase_document_id']?.toString() ??
+          job.payload['purchase_document_id']?.toString();
+    }
+    return null;
+  }
+
+  static bool _isDuplicateUnitPushError(Map<String, dynamic> item) {
+    final message = item['message']?.toString().toLowerCase() ?? '';
+    return message.contains('unit_definitions') &&
+        (message.contains('unique') ||
+            message.contains('duplicate') ||
+            message.contains('uq_unit_definitions'));
+  }
+
+  static bool _isDuplicateUnitValidationFailed(Map<String, dynamic> item) {
+    if (item['code']?.toString() != 'VALIDATION_FAILED') return false;
+    final message = item['message']?.toString().toLowerCase() ?? '';
+    if (!message.contains('unit_definitions')) return false;
+    return message.contains('unique') ||
+        message.contains('duplicate') ||
+        message.contains('uq_unit_definitions') ||
+        message.contains('already exists');
+  }
+
+  Future<void> _retryLinesAfterHeaderAck({
+    required String businessId,
+    required String entityType,
+    required String documentId,
+  }) async {
+    if (entityType == 'sales_documents') {
+      await _queue.retryFailedLinesForDocument(
+        businessId: businessId,
+        documentId: documentId,
+        isSales: true,
+      );
+    } else if (entityType == 'purchase_documents') {
+      await _queue.retryFailedLinesForDocument(
+        businessId: businessId,
+        documentId: documentId,
+        isSales: false,
+      );
+    }
+  }
+
+  /// Pushes deps → headers → other rows → lines within one HTTP chunk.
+  static List<List<SyncJob>> _splitRowJobsForOrderedPush(List<SyncJob> jobs) {
+    final deps = <SyncJob>[];
+    final headers = <SyncJob>[];
+    final middle = <SyncJob>[];
+    final lines = <SyncJob>[];
+    for (final job in jobs) {
+      final rank = _rowPushSortRank(job.entityType);
+      if (rank == 0) {
+        deps.add(job);
+      } else if (rank == 2) {
+        lines.add(job);
+      } else if (job.entityType == 'sales_documents' ||
+          job.entityType == 'purchase_documents') {
+        headers.add(job);
+      } else {
+        middle.add(job);
+      }
+    }
+    return [
+      if (deps.isNotEmpty) deps,
+      if (headers.isNotEmpty) headers,
+      if (middle.isNotEmpty) middle,
+      if (lines.isNotEmpty) lines,
+    ];
+  }
+
+  static int _rowPushSortRank(String entityType) {
+    switch (entityType) {
+      case 'parties':
+      case 'items':
+      case 'categories':
+      case 'brands':
+      case 'unit_definitions':
+      case 'unit_conversions':
+      case 'tax_rates':
+      case 'godowns':
+        return 0;
+      case 'sales_documents':
+      case 'purchase_documents':
+        return 1;
+      case 'sales_document_lines':
+      case 'purchase_document_lines':
+        return 2;
+      default:
+        return 1;
+    }
+  }
+
+  static List<SyncJob> _sortRowJobsForPush(List<SyncJob> jobs) {
+    final sorted = List<SyncJob>.from(jobs);
+    sorted.sort((a, b) {
+      final rank = _rowPushSortRank(
+        a.entityType,
+      ).compareTo(_rowPushSortRank(b.entityType));
+      if (rank != 0) return rank;
+      final priority = a.priority.value.compareTo(b.priority.value);
+      if (priority != 0) return priority;
+      return a.createdAt.compareTo(b.createdAt);
+    });
+    return sorted;
   }
 
   static List<Map<String, dynamic>> _asList(Object? value) {
