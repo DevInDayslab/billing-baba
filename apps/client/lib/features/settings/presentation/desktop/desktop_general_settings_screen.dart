@@ -12,7 +12,7 @@ import 'package:billing_baba/features/settings/models/desktop_ui_scale.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/settings/models/general_settings_info_catalog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
-import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_passcode_dialog.dart';
+import 'package:billing_baba/features/app_lock/application/app_lock_settings_actions.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/settings_info_dialog.dart';
 import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:billing_baba/shared/business/business_currency_options.dart';
@@ -36,17 +36,15 @@ class _DesktopGeneralSettingsScreenState
   }
 
   Future<void> _onPasscodeChanged(bool? enabled) async {
-    if (enabled != true) {
-      await _patch(
-        (s) => s.copyWith(enablePasscode: false, appPasscode: ''),
-      );
+    if (enabled == true) {
+      await AppLockSettingsActions.enablePasscode(context, ref);
       return;
     }
-    final code = await showGeneralPasscodeSetupDialog(context);
-    if (!mounted || code == null) return;
-    await _patch(
-      (s) => s.copyWith(enablePasscode: true, appPasscode: code),
-    );
+    await AppLockSettingsActions.disablePasscode(context, ref);
+  }
+
+  Future<void> _onChangePasscode() async {
+    await AppLockSettingsActions.changePasscode(context, ref);
   }
 
   Future<void> _onCurrencyChanged(String? code) async {
@@ -149,6 +147,7 @@ class _DesktopGeneralSettingsScreenState
                       settings: settings,
                       currencyCode: currencyCode,
                       onPasscodeChanged: _onPasscodeChanged,
+                      onChangePasscode: _onChangePasscode,
                       onCurrencyChanged: _onCurrencyChanged,
                       onDecimalPlaces: _onDecimalPlacesChanged,
                       onPatch: _patch,
@@ -307,6 +306,7 @@ class _ApplicationColumn extends StatelessWidget {
     required this.settings,
     required this.currencyCode,
     required this.onPasscodeChanged,
+    required this.onChangePasscode,
     required this.onCurrencyChanged,
     required this.onDecimalPlaces,
     required this.onPatch,
@@ -315,6 +315,7 @@ class _ApplicationColumn extends StatelessWidget {
   final GeneralSettings settings;
   final String currencyCode;
   final ValueChanged<bool?> onPasscodeChanged;
+  final Future<void> Function() onChangePasscode;
   final ValueChanged<String?> onCurrencyChanged;
   final Future<void> Function(int) onDecimalPlaces;
   final Future<void> Function(GeneralSettingsUpdater) onPatch;
@@ -333,6 +334,14 @@ class _ApplicationColumn extends StatelessWidget {
               onChanged: onPasscodeChanged,
               infoKey: GeneralSettingsInfoKey.enablePasscode,
             ),
+            if (settings.enablePasscode)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => onChangePasscode(),
+                  child: const Text('Change PIN'),
+                ),
+              ),
             GeneralSettingsLabeledField(
               label: 'Business Currency',
               infoKey: GeneralSettingsInfoKey.businessCurrency,

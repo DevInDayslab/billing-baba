@@ -31,17 +31,23 @@ class GeneralSettingsRepository {
       if (decoded is! Map<String, dynamic>) {
         return GeneralSettings.defaults();
       }
-      return GeneralSettings.fromJson(decoded);
+      final loaded = GeneralSettings.fromJson(decoded).copyWith(appPasscode: '');
+      final legacyPin = decoded['appPasscode'];
+      if (legacyPin is String && legacyPin.isNotEmpty) {
+        await save(loaded);
+      }
+      return loaded;
     } on Object {
       return GeneralSettings.defaults();
     }
   }
 
   Future<void> save(GeneralSettings settings) async {
-    await _storage.write(_settingsKey, jsonEncode(settings.toJson()));
+    final redacted = settings.copyWith(appPasscode: '');
+    await _storage.write(_settingsKey, jsonEncode(redacted.toJson()));
     await _cloudSync?.pushPreference(
       BusinessClientPreferenceKeys.general,
-      settings.toJson(),
+      redacted.toJson(),
     );
   }
 
