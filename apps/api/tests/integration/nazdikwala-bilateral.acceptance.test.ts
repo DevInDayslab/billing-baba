@@ -31,10 +31,12 @@ describe.skipIf(!acceptance && !bbBase)('Nazdikwala bilateral acceptance', () =>
 
   beforeAll(async () => {
     if (acceptance) {
-      const fromEnv = process.env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET;
+      const fromEnv =
+        process.env.INTEGRATION_PLATFORM_SECRET ??
+        process.env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET;
       if (!fromEnv) {
         throw new Error(
-          'REQUIRE_INTEGRATION_ACCEPTANCE=1 requires NAZDIKWALA_INTEGRATION_PLATFORM_SECRET (paired with live BB API)',
+          'REQUIRE_INTEGRATION_ACCEPTANCE=1 requires INTEGRATION_PLATFORM_SECRET (same on BB and NW)',
         );
       }
       platformSecret = fromEnv;

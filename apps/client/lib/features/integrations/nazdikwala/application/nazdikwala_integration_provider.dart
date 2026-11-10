@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/providers/api_client_provider.dart';
+import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/data/nazdikwala_integration_local_cache.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/data/nazdikwala_integration_repository.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_integration_models.dart';
 import 'package:billing_baba/shared/utils/jwt_utils.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final nazdikwalaIntegrationRepositoryProvider =
@@ -19,6 +24,7 @@ class NazdikwalaIntegrationState {
     this.status,
     this.activeChallenge,
     this.isBusy = false,
+    this.isHydrating = false,
     this.errorMessage,
   });
 
@@ -26,6 +32,8 @@ class NazdikwalaIntegrationState {
   final NazdikwalaIntegrationStatus? status;
   final NazdikwalaLinkChallenge? activeChallenge;
   final bool isBusy;
+  /// True while the first remote status load runs after restoring local cache.
+  final bool isHydrating;
   final String? errorMessage;
 
   NazdikwalaIntegrationState copyWith({
@@ -34,6 +42,7 @@ class NazdikwalaIntegrationState {
     NazdikwalaLinkChallenge? activeChallenge,
     bool clearChallenge = false,
     bool? isBusy,
+    bool? isHydrating,
     String? errorMessage,
     bool clearError = false,
   }) {
@@ -43,6 +52,7 @@ class NazdikwalaIntegrationState {
       activeChallenge:
           clearChallenge ? null : (activeChallenge ?? this.activeChallenge),
       isBusy: isBusy ?? this.isBusy,
+      isHydrating: isHydrating ?? this.isHydrating,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
   }
@@ -50,43 +60,121 @@ class NazdikwalaIntegrationState {
 
 class NazdikwalaIntegrationNotifier
     extends Notifier<NazdikwalaIntegrationState> {
+  static const _pairingPollInterval = Duration(seconds: 3);
+
+  Timer? _pairingPoll;
+
   @override
   NazdikwalaIntegrationState build() {
-    Future.microtask(() async {
-      if (state.phase != NazdikwalaIntegrationUiPhase.pairing) {
-        await refresh();
+    ref.onDispose(_stopPairingPoll);
+    ref.listen(authProvider, (previous, next) {
+      final prevBiz = _businessIdFromSession(previous?.session?.accessToken);
+      final nextBiz = _businessIdFromSession(next.session?.accessToken);
+      if (prevBiz != nextBiz) {
+        state = _initialStateFromCache();
+        unawaited(refresh(hydrating: state.isHydrating));
       }
     });
-    return const NazdikwalaIntegrationState();
+    unawaited(
+      Future.microtask(() async {
+        if (state.phase == NazdikwalaIntegrationUiPhase.pairing) {
+          _startPairingPoll();
+        } else {
+          await refresh(hydrating: state.isHydrating);
+        }
+      }),
+    );
+    return _initialStateFromCache();
+  }
+
+  NazdikwalaIntegrationState _initialStateFromCache() {
+    final storage = ref.read(storageServiceProvider).asData?.value;
+    final businessId = _businessId();
+    if (storage == null || businessId == null) {
+      return const NazdikwalaIntegrationState();
+    }
+    final cached = NazdikwalaIntegrationLocalCache.read(storage, businessId);
+    if (cached == null || !cached.connected) {
+      return const NazdikwalaIntegrationState();
+    }
+    return NazdikwalaIntegrationState(
+      phase: NazdikwalaIntegrationUiPhase.connected,
+      status: cached,
+      isBusy: true,
+      isHydrating: true,
+    );
+  }
+
+  void _startPairingPoll() {
+    if (_pairingPoll != null) return;
+    _pairingPoll = Timer.periodic(_pairingPollInterval, (_) {
+      unawaited(refresh());
+    });
+  }
+
+  void _stopPairingPoll() {
+    _pairingPoll?.cancel();
+    _pairingPoll = null;
+  }
+
+  String? _businessIdFromSession(String? token) {
+    if (token == null || token.isEmpty) return null;
+    return JwtUtils.businessId(token);
   }
 
   String? _businessId() {
     final token = ref.read(authProvider).session?.accessToken;
-    if (token == null || token.isEmpty) return null;
-    return JwtUtils.businessId(token);
+    return _businessIdFromSession(token);
   }
 
   Future<NazdikwalaIntegrationRepository> _repo() =>
       ref.read(nazdikwalaIntegrationRepositoryProvider.future);
 
-  Future<void> refresh() async {
+  Future<void> _persistStatus(NazdikwalaIntegrationStatus status) async {
+    final businessId = _businessId();
+    if (businessId == null) return;
+    final storage = await ref.read(storageServiceProvider.future);
+    await NazdikwalaIntegrationLocalCache.write(storage, businessId, status);
+  }
+
+  Future<void> refresh({bool hydrating = false}) async {
+    final markHydrating = hydrating || state.isHydrating;
+    state = state.copyWith(
+      isBusy: true,
+      isHydrating: markHydrating,
+      clearError: true,
+    );
     try {
       final repo = await _repo();
       final status = await repo.getStatus();
+      final pairing = state.phase == NazdikwalaIntegrationUiPhase.pairing;
       final phase = status.connected
           ? NazdikwalaIntegrationUiPhase.connected
-          : NazdikwalaIntegrationUiPhase.disconnected;
+          : pairing
+              ? NazdikwalaIntegrationUiPhase.pairing
+              : NazdikwalaIntegrationUiPhase.disconnected;
+      if (status.connected) {
+        _stopPairingPoll();
+        await _persistStatus(status);
+      } else {
+        final businessId = _businessId();
+        if (businessId != null) {
+          final storage = await ref.read(storageServiceProvider.future);
+          await NazdikwalaIntegrationLocalCache.clear(storage, businessId);
+        }
+      }
       state = state.copyWith(
         phase: phase,
         status: status,
         isBusy: false,
+        isHydrating: false,
         clearError: true,
-        clearChallenge:
-            !status.connected && state.phase != NazdikwalaIntegrationUiPhase.pairing,
+        clearChallenge: status.connected || !pairing,
       );
     } on Object catch (e) {
       state = state.copyWith(
         isBusy: false,
+        isHydrating: false,
         errorMessage: e.toString().replaceFirst('Exception: ', ''),
       );
     }
@@ -100,7 +188,7 @@ class NazdikwalaIntegrationNotifier
       );
       return;
     }
-    state = state.copyWith(isBusy: true, clearError: true);
+    state = state.copyWith(isBusy: true, clearError: true, isHydrating: false);
     try {
       final repo = await _repo();
       final challenge = await repo.initiateLink(businessId: businessId);
@@ -109,6 +197,7 @@ class NazdikwalaIntegrationNotifier
         activeChallenge: challenge,
         isBusy: false,
       );
+      _startPairingPoll();
     } on Object catch (e) {
       state = state.copyWith(
         isBusy: false,
@@ -118,10 +207,12 @@ class NazdikwalaIntegrationNotifier
   }
 
   void cancelPairing() {
+    _stopPairingPoll();
     state = state.copyWith(
       phase: NazdikwalaIntegrationUiPhase.disconnected,
       clearChallenge: true,
       clearError: true,
+      isHydrating: false,
     );
   }
 
@@ -130,7 +221,36 @@ class NazdikwalaIntegrationNotifier
     try {
       final repo = await _repo();
       await repo.disconnect();
+      final businessId = _businessId();
+      if (businessId != null) {
+        final storage = await ref.read(storageServiceProvider.future);
+        await NazdikwalaIntegrationLocalCache.clear(storage, businessId);
+      }
       await refresh();
+    } on Object catch (e) {
+      state = state.copyWith(isBusy: false, errorMessage: _mapError(e));
+    }
+  }
+
+  Future<void> resync() async {
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      final repo = await _repo();
+      final status = await repo.resync();
+      await _persistStatus(status);
+      state = state.copyWith(
+        phase: NazdikwalaIntegrationUiPhase.connected,
+        status: status,
+        isBusy: false,
+        isHydrating: false,
+        clearError: true,
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        await refresh();
+        return;
+      }
+      state = state.copyWith(isBusy: false, errorMessage: _mapError(e));
     } on Object catch (e) {
       state = state.copyWith(isBusy: false, errorMessage: _mapError(e));
     }

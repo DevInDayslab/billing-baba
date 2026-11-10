@@ -12,9 +12,11 @@ const integration = loadIntegrationConfig();
 if (!integration) {
   throw new Error('Integration env not configured');
 }
-const inbound = process.env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET;
+const inbound =
+  process.env.INTEGRATION_PLATFORM_SECRET ??
+  process.env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET;
 if (!inbound) {
-  throw new Error('NAZDIKWALA_INTEGRATION_PLATFORM_SECRET required');
+  throw new Error('INTEGRATION_PLATFORM_SECRET required');
 }
 
 const db = getDb();

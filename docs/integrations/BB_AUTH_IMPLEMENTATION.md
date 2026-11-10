@@ -12,18 +12,19 @@ This document describes **implemented** server behavior in `apps/api` for Nazdik
 | Variable | Required | Purpose |
 |----------|----------|---------|
 | `INTEGRATION_SECRET_ENCRYPTION_KEY` | Yes | Base64 of 32 bytes; AES-256-GCM for partner + platform secrets at rest |
-| `NAZDIKWALA_INTEGRATION_PLATFORM_SECRET` | Yes | Verifies Platform-HMAC on Nazdikwala → Billing Baba requests |
+| `INTEGRATION_PLATFORM_SECRET` | Yes | Bilateral Platform-HMAC (verify + sign); same value on Nazdikwala |
+| `NAZDIKWALA_API_BASE_URL` | Optional | Counterpart API root for future BB → NW Platform calls |
 
 Operational tuning lives in [`integration.config.ts`](../../apps/api/src/config/integration.config.ts) (not environment).
 
 ### Counterpart provisioning (bilateral)
 
-| Application | Env (verify incoming) | Outbound signing |
-|-------------|----------------------|------------------|
-| Billing Baba | `NAZDIKWALA_INTEGRATION_PLATFORM_SECRET` | (future Billing Baba → Nazdikwala calls: DB outbound row) |
-| Nazdikwala | `BILLING_BABA_INTEGRATION_PLATFORM_SECRET` | Encrypted `integration_platform_secrets` `outbound` / `billing_baba` (must equal BB env above) |
+| Application | Platform-HMAC secret | API base |
+|-------------|---------------------|----------|
+| Billing Baba | `INTEGRATION_PLATFORM_SECRET` | `NAZDIKWALA_API_BASE_URL` (optional) |
+| Nazdikwala | `INTEGRATION_PLATFORM_SECRET` (identical) | `BILLING_BABA_API_BASE_URL` |
 
-Each app has its own `INTEGRATION_SECRET_ENCRYPTION_KEY`. Never expose platform or partner secrets to Flutter/web clients.
+Each app has its own `INTEGRATION_SECRET_ENCRYPTION_KEY`. `integration_platform_secrets` DB rows optional for rotation grace only. See `ENV_MIGRATION.md`.
 
 ## Platform secret rotation (DB-backed)
 

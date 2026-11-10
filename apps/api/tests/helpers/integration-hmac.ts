@@ -17,7 +17,9 @@ export function applyIntegrationTestEnv(): {
 } {
   const secrets = integrationTestSecrets();
   process.env.INTEGRATION_SECRET_ENCRYPTION_KEY = secrets.encryptionKey;
-  process.env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET = secrets.platformSecret;
+  process.env.INTEGRATION_PLATFORM_SECRET = secrets.platformSecret;
+  delete process.env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET;
+  delete process.env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET;
   return secrets;
 }
 

@@ -31,10 +31,38 @@ import {
 import { requireIntegrationConfig } from '../shared/integration-context';
 import { encodePairingQrPayload } from '../shared/pairing-qr-payload';
 import { PlatformSecretService } from '../shared/platform-secret.service';
+import { StorageService } from '../../storage/storage.service';
+import { fetchNazdikwalaVendorDisplay } from './nazdikwala-peer-client';
 import { NazdikwalaIntegrationRepository } from './nazdikwala-integration.repository';
+import {
+  mergeVendorDisplay,
+  needsVendorDisplayHydration,
+  settingsPatchFromVendorProfile,
+} from './nazdikwala-vendor-display.util';
 
 export class NazdikwalaIntegrationService {
   private readonly repo: NazdikwalaIntegrationRepository;
+
+  private async resolveBusinessLogoUrl(businessId: string): Promise<string | null> {
+    const branding = await this.repo.findBusinessBranding(businessId);
+    if (!branding) {
+      return null;
+    }
+    let logoUrl = branding.logoUrl?.trim() || null;
+    if (branding.logoMediaAssetId) {
+      try {
+        const storage = new StorageService({ config: this.config });
+        const urls = await storage.resolveReadyAssetUrls([
+          { businessId, assetId: branding.logoMediaAssetId },
+        ]);
+        logoUrl =
+          urls.get(branding.logoMediaAssetId)?.trim() ?? logoUrl;
+      } catch {
+        // ponytail: fall back to stored logo_url when signed URL resolution fails
+      }
+    }
+    return logoUrl;
+  }
 
   constructor(private readonly config: AppConfig) {
     const db = getDb();
@@ -236,12 +264,15 @@ export class NazdikwalaIntegrationService {
     const businessDisplayName =
       (await this.repo.findBusinessDisplayName(challenge.businessId)) ??
       'Billing Baba business';
+    const businessLogoUrl =
+      await this.resolveBusinessLogoUrl(challenge.businessId);
 
     return {
       schema_version: 1 as const,
       link_challenge_id: challenge.linkChallengeId,
       billing_baba_business_id: challenge.businessId,
       business_display_name: businessDisplayName,
+      ...(businessLogoUrl ? { business_logo_url: businessLogoUrl } : {}),
       expires_at: challenge.expiresAt.toISOString(),
     };
   }
@@ -343,11 +374,19 @@ export class NazdikwalaIntegrationService {
       expiresAt,
     });
 
+    const businessDisplayName =
+      (await this.repo.findBusinessDisplayName(challenge.businessId)) ??
+      'Billing Baba business';
+    const businessLogoUrl =
+      await this.resolveBusinessLogoUrl(challenge.businessId);
+
     const summary = {
       schema_version: 1 as const,
       authorization_code: authCodePlain,
       integration_id: challenge.integrationId,
       billing_baba_business_id: challenge.businessId,
+      business_display_name: businessDisplayName,
+      ...(businessLogoUrl ? { business_logo_url: businessLogoUrl } : {}),
       expires_at: expiresAt.toISOString(),
     };
 
@@ -380,6 +419,13 @@ export class NazdikwalaIntegrationService {
     nazdikwalaVendorId: string;
     integrationId: string;
     idempotencyKey: string;
+    nazdikwalaVendorDisplayName?: string;
+    nazdikwalaPublicShopId?: string;
+    nazdikwalaVendorCity?: string;
+    nazdikwalaVendorState?: string;
+    nazdikwalaVendorImageUrl?: string;
+    nazdikwalaVendorVerified?: boolean;
+    nazdikwalaBusinessType?: string;
     correlationId?: string;
   }) {
     this.assertConfigured();
@@ -455,10 +501,41 @@ export class NazdikwalaIntegrationService {
         integration.status as IntegrationStatus,
         'connected',
       );
+      const connectedAt = new Date();
+      const settingsPatch: Record<string, unknown> = {
+        nazdikwala_connected_at: connectedAt.toISOString(),
+      };
+      const vendorName = input.nazdikwalaVendorDisplayName?.trim();
+      if (vendorName) {
+        settingsPatch.nazdikwala_vendor_display_name = vendorName;
+      }
+      const publicShopId = input.nazdikwalaPublicShopId?.trim();
+      if (publicShopId) {
+        settingsPatch.nazdikwala_public_shop_id = publicShopId;
+      }
+      const vendorCity = input.nazdikwalaVendorCity?.trim();
+      if (vendorCity) {
+        settingsPatch.nazdikwala_vendor_city = vendorCity;
+      }
+      const vendorState = input.nazdikwalaVendorState?.trim();
+      if (vendorState) {
+        settingsPatch.nazdikwala_vendor_state = vendorState;
+      }
+      const vendorImage = input.nazdikwalaVendorImageUrl?.trim();
+      if (vendorImage) {
+        settingsPatch.nazdikwala_vendor_image_url = vendorImage;
+      }
+      const businessType = input.nazdikwalaBusinessType?.trim();
+      if (businessType) {
+        settingsPatch.nazdikwala_business_type = businessType;
+      }
+      settingsPatch.nazdikwala_vendor_verified =
+        input.nazdikwalaVendorVerified === true;
       await txRepo.updateIntegrationStatus(integration.integrationId, 'connected', {
         nazdikwalaVendorId: input.nazdikwalaVendorId,
-        lastEventAt: new Date(),
+        lastEventAt: connectedAt,
         lastError: null,
+        settings: settingsPatch,
       });
     });
 
@@ -498,6 +575,94 @@ export class NazdikwalaIntegrationService {
     return summary;
   }
 
+  async linkedBusinessDisplayForVendor(nazdikwalaVendorId: string) {
+    const integration = await this.repo.findConnectedVendorConflict(
+      nazdikwalaVendorId,
+    );
+    if (!integration) {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    const name =
+      (await this.repo.findBusinessDisplayName(integration.businessId)) ??
+      'Billing Baba business';
+    const businessLogoUrl =
+      await this.resolveBusinessLogoUrl(integration.businessId);
+    return {
+      schema_version: 1 as const,
+      business_display_name: name,
+      ...(businessLogoUrl ? { business_logo_url: businessLogoUrl } : {}),
+    };
+  }
+
+  private integrationPeerConfig() {
+    const integrationConfig = this.integrationConfig();
+    return {
+      baseUrl: integrationConfig.nazdikwalaApiBaseUrl,
+      platformSecret: integrationConfig.platformSecret,
+    };
+  }
+
+  private async syncVendorDisplayFromPeer(
+    integration: NonNullable<
+      Awaited<ReturnType<NazdikwalaIntegrationRepository['findByBusinessId']>>
+    >,
+    settings: Record<string, unknown>,
+    options?: { force?: boolean; touchLastEventAt?: boolean },
+  ): Promise<{
+    settings: Record<string, unknown>;
+    profile: Awaited<ReturnType<typeof fetchNazdikwalaVendorDisplay>>;
+  }> {
+    if (integration.status !== 'connected' || !integration.nazdikwalaVendorId) {
+      return { settings, profile: null };
+    }
+    const { baseUrl, platformSecret } = this.integrationPeerConfig();
+    if (!baseUrl) {
+      return { settings, profile: null };
+    }
+    const shouldFetch =
+      options?.force === true || needsVendorDisplayHydration(settings);
+    if (!shouldFetch) {
+      return { settings, profile: null };
+    }
+    const profile = await fetchNazdikwalaVendorDisplay({
+      baseUrl,
+      platformSecret,
+      nazdikwalaVendorId: integration.nazdikwalaVendorId,
+    });
+    if (!profile) {
+      return { settings, profile: null };
+    }
+    const connectedAt =
+      typeof settings.nazdikwala_connected_at === 'string' &&
+      settings.nazdikwala_connected_at.trim().length > 0 ?
+        undefined
+      : integration.updatedAt;
+    const patch = settingsPatchFromVendorProfile(profile, { connectedAt });
+    await this.repo.updateIntegrationStatus(integration.integrationId, 'connected', {
+      ...(options?.touchLastEventAt ? { lastEventAt: new Date() } : {}),
+      settings: patch,
+    });
+    return { settings: { ...settings, ...patch }, profile };
+  }
+
+  async resyncVendorDisplay(input: {
+    businessId: string;
+    accountId: string;
+    idempotencyKey: string;
+  }) {
+    const integration = await this.repo.findByBusinessId(input.businessId);
+    if (!integration || integration.status !== 'connected') {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    let settings =
+      (integration.settings as Record<string, unknown> | undefined) ?? {};
+    await this.syncVendorDisplayFromPeer(integration, settings, {
+      force: true,
+      touchLastEventAt: true,
+    });
+    return this.getStatus(input.businessId);
+  }
+
   async getStatus(businessId: string) {
     const integration = await this.repo.findByBusinessId(businessId);
     if (!integration) {
@@ -514,21 +679,58 @@ export class NazdikwalaIntegrationService {
         },
       };
     }
+    let settings =
+      (integration.settings as Record<string, unknown> | undefined) ?? {};
+    const connected = integration.status === 'connected';
+    const { baseUrl } = this.integrationPeerConfig();
+
+    const synced = await this.syncVendorDisplayFromPeer(integration, settings);
+    settings = synced.settings;
+    let vendorProfile = synced.profile;
+    if (connected && !vendorProfile && baseUrl && integration.nazdikwalaVendorId) {
+      const { platformSecret } = this.integrationPeerConfig();
+      vendorProfile = await fetchNazdikwalaVendorDisplay({
+        baseUrl,
+        platformSecret,
+        nazdikwalaVendorId: integration.nazdikwalaVendorId,
+      });
+    }
+
+    const display = mergeVendorDisplay(
+      settings,
+      vendorProfile,
+      baseUrl ?? undefined,
+      connected ? integration.updatedAt : null,
+    );
+
+    const refreshed = await this.repo.findByBusinessId(businessId);
+    const lastEventAt =
+      refreshed?.lastEventAt ?? integration.lastEventAt ?? null;
+
     return {
       data: {
         schema_version: 1,
-        connected: integration.status === 'connected',
+        connected,
         status: integration.status.toUpperCase(),
         integration_id: integration.integrationId,
         nazdikwala_vendor_id: integration.nazdikwalaVendorId,
-        last_event_at: integration.lastEventAt?.toISOString() ?? null,
-        last_error: integration.lastError,
+        nazdikwala_shop_id: display.publicShopId,
+        nazdikwala_vendor_name: display.vendorName,
+        nazdikwala_vendor_city: display.city,
+        nazdikwala_vendor_state: display.state,
+        nazdikwala_vendor_image_url: display.imageUrl,
+        nazdikwala_vendor_verified: display.verified,
+        nazdikwala_business_type: display.businessType,
+        connected_at: display.connectedAt,
+        last_event_at: lastEventAt?.toISOString() ?? null,
+        last_error: connected ? null : integration.lastError,
         link_health:
-          integration.status === 'connected'
-            ? 'ok'
-            : integration.lastError
-              ? 'error'
-              : 'degraded',
+          connected ?
+            'ok'
+          : integration.lastError ?
+            'error'
+          : 'degraded',
+        sync_status_message: connected ? 'In sync' : null,
       },
     };
   }

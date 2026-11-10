@@ -14,6 +14,7 @@ const captureRawBodyPaths = [
   '/nazdikwala/link/authorize',
   '/nazdikwala/link/complete',
   '/nazdikwala/partner/ping',
+  '/nazdikwala/platform/linked-business-display',
 ];
 
 export const createNazdikwalaIntegrationRoutes = (
@@ -69,6 +70,7 @@ export const createNazdikwalaIntegrationRoutes = (
       controller.complete,
     );
     app.get('/nazdikwala/status', { preHandler: userRead }, controller.status);
+    app.post('/nazdikwala/resync', { preHandler: userAuth }, controller.resync);
     app.post('/nazdikwala/disconnect', { preHandler: userAuth }, controller.disconnect);
     app.post(
       '/nazdikwala/credentials/rotate',
@@ -85,6 +87,11 @@ export const createNazdikwalaIntegrationRoutes = (
       '/nazdikwala/partner/ping',
       { preHandler: [partnerHmac] },
       controller.partnerPing,
+    );
+    app.post(
+      '/nazdikwala/platform/linked-business-display',
+      { preHandler: [platformHmac] },
+      controller.platformLinkedBusinessDisplay,
     );
   };
 };

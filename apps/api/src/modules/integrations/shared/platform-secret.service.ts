@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../../../db/client';
 import type { IntegrationConfig } from '../../../config/integration.config';
 import { integrationPlatformSecrets } from '../../../db/schema/integrations/tables';
@@ -12,6 +12,10 @@ import { IntegrationErrors } from './integration-errors';
 
 const INBOUND_COUNTERPART = 'nazdikwala' as const;
 const DIRECTION_INBOUND = 'inbound' as const;
+
+function dedupeSecrets(secrets: string[]): string[] {
+  return [...new Set(secrets.filter((s) => s.length > 0))];
+}
 
 export class PlatformSecretService {
   constructor(private readonly integration: IntegrationConfig) {}
@@ -66,19 +70,39 @@ export class PlatformSecretService {
       );
   }
 
+  /** Always includes configured env secret; DB rows extend verification during rotation grace. */
   async getInboundVerificationSecrets(): Promise<string[]> {
+    const configured = this.integration.platformSecret;
     const rows = await this.listVerifiableRows();
-    if (rows.length === 0) {
-      return [this.integration.nazdikwalaIntegrationPlatformSecret];
+    const fromDb: string[] = [];
+    for (const row of rows) {
+      try {
+        fromDb.push(
+          decryptWithIntegrationKey(
+            this.integration.secretEncryptionKey,
+            row.secretCiphertext,
+          ),
+        );
+      } catch {
+        // Stale rotation row or wrong encryption key — env secret still verifies.
+      }
     }
-    return rows.map((row) =>
-      decryptWithIntegrationKey(
-        this.integration.secretEncryptionKey,
-        row.secretCiphertext,
-      ),
-    );
+    const merged = dedupeSecrets([configured, ...fromDb]);
+    if (merged.length === 0) {
+      throw IntegrationErrors.notConfigured();
+    }
+    return merged;
   }
 
+  /** Signs Billing Baba → Nazdikwala Platform-HMAC (env-configured). */
+  getOutboundSigningSecret(): string {
+    return this.integration.platformSecret;
+  }
+
+  /**
+   * Optional: seed encrypted inbound row for rotation overlap tests or legacy migrations.
+   * Not required for request verification when INTEGRATION_PLATFORM_SECRET is set.
+   */
   async ensureInboundBootstrapped(): Promise<void> {
     const rows = await this.listVerifiableRows();
     if (rows.length > 0) {
@@ -90,7 +114,7 @@ export class PlatformSecretService {
     }
     const ciphertext = encryptWithIntegrationKey(
       this.integration.secretEncryptionKey,
-      this.integration.nazdikwalaIntegrationPlatformSecret,
+      this.integration.platformSecret,
     );
     await db.insert(integrationPlatformSecrets).values({
       counterpart: INBOUND_COUNTERPART,

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { resolveIntegrationPlatformSecret } from './integration-platform-secret';
+
 const emptyToUndefined = (value: unknown) =>
   value === '' || value === undefined ? undefined : value;
 
@@ -22,18 +24,31 @@ const integrationEnvSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
-  /** Verifies Platform-HMAC on requests from Nazdikwala to Billing Baba. */
+  INTEGRATION_PLATFORM_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   NAZDIKWALA_INTEGRATION_PLATFORM_SECRET: z.preprocess(
     emptyToUndefined,
     z.string().min(1).optional(),
+  ),
+  BILLING_BABA_INTEGRATION_PLATFORM_SECRET: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  NAZDIKWALA_API_BASE_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url().optional(),
   ),
 });
 
 export type IntegrationConfig = {
   enabled: boolean;
   secretEncryptionKey: Buffer;
-  /** Bootstrap for verifying Nazdikwala → Billing Baba platform HMAC (DB takes precedence after bootstrap). */
-  nazdikwalaIntegrationPlatformSecret: string;
+  /** Shared bilateral Platform-HMAC secret (NW ↔ BB). */
+  platformSecret: string;
+  /** Counterpart API root for future BB → Nazdikwala Platform calls (optional). */
+  nazdikwalaApiBaseUrl: string | null;
   operational: IntegrationOperationalSettings;
 };
 
@@ -54,19 +69,22 @@ export function loadIntegrationConfig(
   if (!parsed.success) {
     return null;
   }
-  const {
-    INTEGRATION_SECRET_ENCRYPTION_KEY,
-    NAZDIKWALA_INTEGRATION_PLATFORM_SECRET,
-  } = parsed.data;
-  if (!INTEGRATION_SECRET_ENCRYPTION_KEY || !NAZDIKWALA_INTEGRATION_PLATFORM_SECRET) {
+  const { INTEGRATION_SECRET_ENCRYPTION_KEY, NAZDIKWALA_API_BASE_URL } =
+    parsed.data;
+  const platformSecret = resolveIntegrationPlatformSecret(env);
+  if (!INTEGRATION_SECRET_ENCRYPTION_KEY || !platformSecret) {
     return null;
   }
+
+  const nazdikwalaApiBaseUrl = NAZDIKWALA_API_BASE_URL
+    ? NAZDIKWALA_API_BASE_URL.replace(/\/$/, '')
+    : null;
 
   return {
     enabled: true,
     secretEncryptionKey: decodeEncryptionKey(INTEGRATION_SECRET_ENCRYPTION_KEY),
-    nazdikwalaIntegrationPlatformSecret:
-      NAZDIKWALA_INTEGRATION_PLATFORM_SECRET,
+    platformSecret,
+    nazdikwalaApiBaseUrl,
     operational: { ...INTEGRATION_OPERATIONAL_DEFAULTS },
   };
 }

@@ -27,7 +27,6 @@ export function createPlatformHmacPreHandler(config: AppConfig) {
       : signatureHeader;
     const integration = requireIntegrationConfig(config);
     const platformSecrets = new PlatformSecretService(integration);
-    await platformSecrets.ensureInboundBootstrapped();
     const secrets = await platformSecrets.getInboundVerificationSecrets();
     verifyPlatformHmacWithSecrets(secrets, rawBody, timestampStr, signatureStr);
   };

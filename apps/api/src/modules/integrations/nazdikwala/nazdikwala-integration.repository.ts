@@ -64,8 +64,20 @@ export class NazdikwalaIntegrationRepository {
       nazdikwalaVendorId?: string;
       lastEventAt?: Date;
       lastError?: string | null;
+      settings?: Record<string, unknown>;
     },
   ) {
+    let settingsPatch: Record<string, unknown> | undefined;
+    if (extra?.settings) {
+      const [existing] = await this.db
+        .select({ settings: businessIntegrations.settings })
+        .from(businessIntegrations)
+        .where(eq(businessIntegrations.integrationId, integrationId))
+        .limit(1);
+      const current =
+        (existing?.settings as Record<string, unknown> | undefined) ?? {};
+      settingsPatch = { ...current, ...extra.settings };
+    }
     const [row] = await this.db
       .update(businessIntegrations)
       .set({
@@ -78,6 +90,7 @@ export class NazdikwalaIntegrationRepository {
           ? { lastEventAt: extra.lastEventAt }
           : {}),
         ...(extra?.lastError !== undefined ? { lastError: extra.lastError } : {}),
+        ...(settingsPatch ? { settings: settingsPatch } : {}),
       })
       .where(eq(businessIntegrations.integrationId, integrationId))
       .returning();
@@ -156,6 +169,19 @@ export class NazdikwalaIntegrationRepository {
       .where(eq(businesses.id, businessId))
       .limit(1);
     return row?.name ?? null;
+  }
+
+  async findBusinessBranding(businessId: string) {
+    const [row] = await this.db
+      .select({
+        name: businesses.name,
+        logoUrl: businesses.logoUrl,
+        logoMediaAssetId: businesses.logoMediaAssetId,
+      })
+      .from(businesses)
+      .where(eq(businesses.id, businessId))
+      .limit(1);
+    return row ?? null;
   }
 
   async findChallenge(linkChallengeId: string) {

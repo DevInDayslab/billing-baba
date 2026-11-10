@@ -36,6 +36,19 @@ export const linkCompleteBodySchema = z.object({
   nazdikwala_vendor_id: uuidSchema,
   integration_id: uuidSchema,
   idempotency_key: idempotencySchema,
+  nazdikwala_vendor_display_name: z.string().min(1).max(200).optional(),
+  nazdikwala_public_shop_id: z
+    .string()
+    .trim()
+    .min(3)
+    .max(32)
+    .regex(/^NW-[A-Z0-9-]+$/i)
+    .optional(),
+  nazdikwala_vendor_city: z.string().trim().min(1).max(100).optional(),
+  nazdikwala_vendor_state: z.string().trim().min(1).max(100).optional(),
+  nazdikwala_vendor_image_url: z.string().trim().min(1).max(2048).optional(),
+  nazdikwala_vendor_verified: z.boolean().optional(),
+  nazdikwala_business_type: z.string().trim().min(1).max(200).optional(),
 });
 
 export const reconnectBodySchema = z.object({

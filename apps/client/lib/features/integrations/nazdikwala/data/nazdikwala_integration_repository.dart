@@ -57,6 +57,18 @@ class NazdikwalaIntegrationRepository {
     );
   }
 
+  Future<NazdikwalaIntegrationStatus> resync() async {
+    final idempotencyKey = _uuid.v4();
+    final response = await _dio.post<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/resync',
+      data: {
+        'schema_version': 1,
+        'idempotency_key': idempotencyKey,
+      },
+    );
+    return NazdikwalaIntegrationStatus.fromJson(_unwrap(response.data));
+  }
+
   Future<void> reconnect({required String nazdikwalaVendorId}) async {
     final idempotencyKey = _uuid.v4();
     await _dio.post<Map<String, dynamic>>(

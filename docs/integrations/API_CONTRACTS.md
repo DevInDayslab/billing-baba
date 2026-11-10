@@ -3,7 +3,7 @@
 ```yaml
 integration_contract_version: "2026-11-09.5.2"
 contract_freeze_status: FROZEN
-auth_amendment: "5.2 per-app counterpart secrets (NAZDIKWALA_INTEGRATION_PLATFORM_SECRET / BILLING_BABA_INTEGRATION_PLATFORM_SECRET); NW outbound signing DB-only"
+auth_amendment: "5.3 bilateral INTEGRATION_PLATFORM_SECRET (env); DB platform rows for rotation grace only — see ENV_MIGRATION.md"
 schema_versions:
   envelope: 1
   order_payload: 1

@@ -70,6 +70,14 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         nazdikwalaVendorId: parsed.data.nazdikwala_vendor_id,
         integrationId: parsed.data.integration_id,
         idempotencyKey: parsed.data.idempotency_key,
+        nazdikwalaVendorDisplayName:
+          parsed.data.nazdikwala_vendor_display_name,
+        nazdikwalaPublicShopId: parsed.data.nazdikwala_public_shop_id,
+        nazdikwalaVendorCity: parsed.data.nazdikwala_vendor_city,
+        nazdikwalaVendorState: parsed.data.nazdikwala_vendor_state,
+        nazdikwalaVendorImageUrl: parsed.data.nazdikwala_vendor_image_url,
+        nazdikwalaVendorVerified: parsed.data.nazdikwala_vendor_verified,
+        nazdikwalaBusinessType: parsed.data.nazdikwala_business_type,
         correlationId: request.id,
       });
       return reply.status(200).send(result);
@@ -81,6 +89,23 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
       }
       const result = await service.getStatus(businessId);
+      return sendData(reply, result.data);
+    },
+
+    resync: async (request: FastifyRequest, reply: FastifyReply) => {
+      const parsed = mutateIdempotencyBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
+      }
+      const businessId = request.businessId;
+      if (!businessId) {
+        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+      }
+      const result = await service.resyncVendorDisplay({
+        businessId,
+        accountId: request.accountId!,
+        idempotencyKey: parsed.data.idempotency_key,
+      });
       return sendData(reply, result.data);
     },
 
@@ -134,6 +159,19 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
     partnerPing: async (_request: FastifyRequest, reply: FastifyReply) => {
       const result = await service.partnerPing();
       return sendData(reply, result.data);
+    },
+
+    platformLinkedBusinessDisplay: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const body = request.body as { nazdikwala_vendor_id?: string };
+      const vendorId = body?.nazdikwala_vendor_id?.trim();
+      if (!vendorId) {
+        throw new AppError('VALIDATION_ERROR', 'nazdikwala_vendor_id required', 400);
+      }
+      const result = await service.linkedBusinessDisplayForVendor(vendorId);
+      return sendData(reply, result);
     },
 
     rotatePlatformSecret: async (request: FastifyRequest, reply: FastifyReply) => {

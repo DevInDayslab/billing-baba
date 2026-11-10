@@ -30,8 +30,14 @@ const bbBase = (env.BB_E2E_URL ?? env.BILLING_BABA_API_BASE_URL ?? '').replace(
   '',
 );
 const nwBase = (env.NAZDIKWALA_E2E_URL ?? '').replace(/\/$/, '');
-const nwPlatform = env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET ?? '';
-const bbInboundPlatform = env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET ?? '';
+const nwPlatform =
+  env.INTEGRATION_PLATFORM_SECRET ??
+  env.NAZDIKWALA_INTEGRATION_PLATFORM_SECRET ??
+  '';
+const bbInboundPlatform =
+  env.INTEGRATION_PLATFORM_SECRET ??
+  env.BILLING_BABA_INTEGRATION_PLATFORM_SECRET ??
+  '';
 
 function hmac(secret: string, timestamp: string, body: string): string {
   return crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
