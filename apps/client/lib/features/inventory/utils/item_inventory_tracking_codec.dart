@@ -63,6 +63,7 @@ abstract final class ItemInventoryTrackingCodec {
             mfgDate: _parseOptionalDate(m['mfg_date']?.toString()),
             expDate: _parseOptionalDate(m['exp_date']?.toString()),
             openingQty: double.tryParse(m['opening_qty']?.toString() ?? '') ?? 0,
+            mrp: double.tryParse(m['mrp']?.toString() ?? '') ?? 0,
           ),
         );
       }
@@ -87,6 +88,7 @@ abstract final class ItemInventoryTrackingCodec {
     if (row.mfgDate != null) 'mfg_date': _formatDate(row.mfgDate!),
     if (row.expDate != null) 'exp_date': _formatDate(row.expDate!),
     if (row.openingQty > 0) 'opening_qty': row.openingQty.toString(),
+    if (row.mrp > 0) 'mrp': row.mrp.toString(),
   };
 
   static String _formatDate(DateTime date) {

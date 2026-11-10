@@ -152,6 +152,8 @@ class SaleDocumentFormNotifier extends _$SaleDocumentFormNotifier {
           discountPercent: line.discountPercent,
           taxPercent: line.taxPercent,
           isConfirmed: true,
+          freeQty: line.freeQty,
+          packetCount: line.packetCount,
         ),
       SaleLineItem.empty(id: _nextDocumentLineItemId()),
     ];
@@ -377,6 +379,7 @@ class SaleDocumentFormNotifier extends _$SaleDocumentFormNotifier {
       ref,
       line,
       catalogItem,
+      partyId: state.partyId,
     )).copyWith(mrp: catalogItem.mrp);
     final targetIndex = resolveSaleLineIndex(
       state.items,

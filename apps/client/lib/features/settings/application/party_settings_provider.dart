@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
+import 'package:billing_baba/features/collaboration/domain/models/permission_module.dart';
 import 'package:billing_baba/features/settings/application/settings_save_feedback.dart';
 import 'package:billing_baba/features/settings/application/settings_save_messages.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
@@ -48,6 +49,19 @@ final partyLoyaltyPointsEnabledProvider = Provider<bool>((ref) {
 
 final partyHiddenLedgerEnabledProvider = Provider<bool>((ref) {
   return ref.watch(partySettingsProvider).value?.hiddenLedgerEnabled ?? true;
+});
+
+final partyPaymentReminderEnabledProvider = Provider<bool>((ref) {
+  return ref.watch(partySettingsProvider).value?.paymentReminderEnabled ??
+      true;
+});
+
+/// Send / schedule payment reminders (party setting + share permission).
+final canUsePartyPaymentReminderProvider = Provider<bool>((ref) {
+  if (!ref.watch(partyPaymentReminderEnabledProvider)) return false;
+  final permissions = ref.watch(permissionServiceProvider);
+  return permissions.canShare(PermissionModule.party) ||
+      permissions.canShare(PermissionModule.sale);
 });
 
 /// Hidden ledger UI and short-payment routing (party setting + role).

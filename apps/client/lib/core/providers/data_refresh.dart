@@ -20,7 +20,9 @@ import 'package:billing_baba/features/sales/application/sale_fa_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_return_provider.dart';
+import 'package:billing_baba/features/sales/application/purchase_unit_price_history_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_unit_price_history_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_documents_list_provider.dart';
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
@@ -252,6 +254,8 @@ void invalidateSyncedSettingsProviders(Ref ref) {
 
 void refreshAfterRemotePull(Ref ref) {
   if (!ref.mounted) return;
+  bumpSaleUnitPriceHistoryCache(ref);
+  bumpPurchaseUnitPriceHistoryCache(ref);
   invalidateSyncedSettingsProviders(ref);
   invalidateSaleLists(ref);
   invalidatePurchaseLists(ref);
@@ -270,6 +274,7 @@ Future<void> refreshAfterSaleMutation(
   MutationRefreshContext? context,
 }) async {
   if (!ref.mounted) return;
+  bumpSaleUnitPriceHistoryCache(ref);
   invalidateSaleLists(ref);
   invalidatePaymentInLists(ref);
   invalidateReports(ref);
@@ -284,6 +289,7 @@ Future<void> refreshAfterPurchaseMutation(
   MutationRefreshContext? context,
 }) async {
   if (!ref.mounted) return;
+  bumpPurchaseUnitPriceHistoryCache(ref);
   invalidatePurchaseLists(ref);
   invalidatePaymentOutLists(ref);
   invalidateReports(ref);

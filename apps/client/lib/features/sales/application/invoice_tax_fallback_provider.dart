@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
+import 'package:billing_baba/features/inventory/application/party_wise_item_rate.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/utils/invoice_tax_preference.dart';
@@ -67,8 +68,13 @@ Future<SaleLineItem> applyCatalogItemWithInvoiceTaxFallback(
   Ref ref,
   SaleLineItem line,
   SaleItemOption catalogItem, {
+  String? partyId,
   String? partyPriceTier,
   bool resetQtyWhenEmpty = true,
+  bool itemWholesaleSettingEnabled = false,
+  bool invoiceWholesaleToggle = false,
+  bool calculateSalePriceFromMrpDisc = false,
+  bool useMrpForBatchTracking = false,
 }) async {
   double? fallback;
   try {
@@ -76,12 +82,22 @@ Future<SaleLineItem> applyCatalogItemWithInvoiceTaxFallback(
   } on Object {
     fallback = null;
   }
+  final partyWisePrice = await readPartyWiseLastSaleUnitPrice(
+    ref,
+    partyId: partyId,
+    itemId: catalogItem.id,
+  );
   final applied = applyCatalogItemToLine(
     line,
     catalogItem,
     partyPriceTier: partyPriceTier,
     resetQtyWhenEmpty: resetQtyWhenEmpty,
     fallbackTaxPercent: fallback,
+    partyWiseUnitPrice: partyWisePrice,
+    itemWholesaleSettingEnabled: itemWholesaleSettingEnabled,
+    invoiceWholesaleToggle: invoiceWholesaleToggle,
+    calculateSalePriceFromMrpDisc: calculateSalePriceFromMrpDisc,
+    useMrpForBatchTracking: useMrpForBatchTracking,
   );
   if (applied.taxPercent > 0) {
     unawaited(rememberInvoiceLineTax(ref, applied.taxPercent));

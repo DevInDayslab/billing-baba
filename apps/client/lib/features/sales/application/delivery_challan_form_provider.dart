@@ -153,6 +153,8 @@ class DeliveryChallanFormNotifier extends _$DeliveryChallanFormNotifier {
           discountPercent: line.discountPercent,
           taxPercent: line.taxPercent,
           isConfirmed: true,
+          freeQty: line.freeQty,
+          packetCount: line.packetCount,
         ),
       SaleLineItem.empty(id: _nextChallanLineItemId()),
     ];
@@ -335,6 +337,7 @@ class DeliveryChallanFormNotifier extends _$DeliveryChallanFormNotifier {
       ref,
       line,
       catalogItem,
+      partyId: state.partyId,
     )).copyWith(mrp: catalogItem.mrp);
     final targetIndex = resolveSaleLineIndex(
       state.items,

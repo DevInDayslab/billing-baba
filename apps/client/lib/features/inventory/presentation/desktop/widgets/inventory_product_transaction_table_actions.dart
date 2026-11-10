@@ -14,6 +14,7 @@ import 'package:billing_baba/features/sales/application/sale_invoices_provider.d
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -62,6 +63,10 @@ abstract final class InventoryProductTransactionTableActions {
     required String unitLabel,
     required String action,
   }) async {
+    if (transactionActionNeedsPasscode(action)) {
+      if (!await requireTransactionPasscode(context, ref)) return;
+    }
+
     switch (action) {
       case 'view_edit':
         await _handleViewEdit(context, transaction, unitLabel);

@@ -18,6 +18,7 @@ import 'package:billing_baba/features/parties/presentation/desktop/widgets/party
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_profile_image_preview_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_whatsapp_actions.dart';
 import 'package:billing_baba/features/parties/repositories/party_reminder_schedule_repository.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/shared/media/image_display_context.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -167,9 +168,8 @@ class _PartyDetailHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final permissions = ref.watch(permissionServiceProvider);
     final canEditParty = permissions.canEdit(PermissionModule.party);
-    final canShareMessaging =
-        permissions.canShare(PermissionModule.party) ||
-        permissions.canShare(PermissionModule.sale);
+    final canUsePaymentReminder =
+        ref.watch(canUsePartyPaymentReminderProvider);
     final outstanding = ledgerAsync.maybeWhen(
       data: (ledger) => ledger.summary.outstanding,
       orElse: () => party.balance,
@@ -270,7 +270,7 @@ class _PartyDetailHeader extends ConsumerWidget {
               _PartyHeaderActions(
                 party: party,
                 canEditParty: canEditParty,
-                canShareMessaging: canShareMessaging,
+                canUsePaymentReminder: canUsePaymentReminder,
                 outstanding: outstanding,
                 businessName: businessName,
                 ledgerAsync: ledgerAsync,
@@ -279,6 +279,9 @@ class _PartyDetailHeader extends ConsumerWidget {
           ),
           Builder(
             builder: (context) {
+              if (!ref.watch(partyPaymentReminderEnabledProvider)) {
+                return const SizedBox.shrink();
+              }
               final next = ref.watch(partyNextReminderProvider(party.id));
               if (next == null) return const SizedBox.shrink();
               final dateLabel = DateFormat(
@@ -317,7 +320,7 @@ class _PartyHeaderActions extends ConsumerWidget {
   const _PartyHeaderActions({
     required this.party,
     required this.canEditParty,
-    required this.canShareMessaging,
+    required this.canUsePaymentReminder,
     required this.outstanding,
     required this.businessName,
     required this.ledgerAsync,
@@ -325,7 +328,7 @@ class _PartyHeaderActions extends ConsumerWidget {
 
   final PartyModel party;
   final bool canEditParty;
-  final bool canShareMessaging;
+  final bool canUsePaymentReminder;
   final double outstanding;
   final String businessName;
   final AsyncValue<PartyLedgerModel> ledgerAsync;
@@ -341,66 +344,50 @@ class _PartyHeaderActions extends ConsumerWidget {
             tooltip: 'Edit party',
             onPressed: () => PartyActions.edit(context, ref, party),
           ),
-        _PartyHeaderActionIcon(
-          iconWidget: FaIcon(
-            FontAwesomeIcons.commentDots,
-            size: 20,
-            color: canShareMessaging
-                ? const Color.fromARGB(255, 240, 180, 64)
-                : const Color(0x66F0B440),
+        if (canUsePaymentReminder) ...[
+          _PartyHeaderActionIcon(
+            iconWidget: const FaIcon(
+              FontAwesomeIcons.commentDots,
+              size: 20,
+              color: Color.fromARGB(255, 240, 180, 64),
+            ),
+            tooltip: 'Send payment reminder (SMS)',
+            onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
+              context,
+              ref,
+              party,
+              outstanding: outstanding,
+            ),
           ),
-          tooltip: canShareMessaging
-              ? 'Send payment reminder (SMS)'
-              : 'SMS — no share permission',
-          onPressed: !canShareMessaging
-              ? null
-              : () => PartyWhatsAppActions.sendPaymentReminderNow(
-                  context,
-                  ref,
-                  party,
-                  outstanding: outstanding,
-                ),
-        ),
-        _PartyHeaderActionIcon(
-          iconWidget: FaIcon(
-            FontAwesomeIcons.whatsapp,
-            size: 20,
-            color: canShareMessaging
-                ? const Color(0xFF25D366)
-                : const Color(0x6625D366),
+          _PartyHeaderActionIcon(
+            iconWidget: const FaIcon(
+              FontAwesomeIcons.whatsapp,
+              size: 20,
+              color: Color(0xFF25D366),
+            ),
+            tooltip: 'Send payment reminder (WhatsApp)',
+            onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
+              context,
+              ref,
+              party,
+              outstanding: outstanding,
+            ),
           ),
-          tooltip: canShareMessaging
-              ? 'Send payment reminder (WhatsApp)'
-              : 'WhatsApp — no share permission',
-          onPressed: !canShareMessaging
-              ? null
-              : () => PartyWhatsAppActions.sendPaymentReminderNow(
-                  context,
-                  ref,
-                  party,
-                  outstanding: outstanding,
-                ),
-        ),
-        _PartyHeaderActionIcon(
-          iconWidget: FaIcon(
-            FontAwesomeIcons.clock,
-            size: 18,
-            color: canShareMessaging
-                ? const Color(0xFF4095F0)
-                : const Color(0x664095F0),
+          _PartyHeaderActionIcon(
+            iconWidget: const FaIcon(
+              FontAwesomeIcons.clock,
+              size: 18,
+              color: Color(0xFF4095F0),
+            ),
+            tooltip: 'Set Reminder',
+            onPressed: () => PartyWhatsAppActions.showReminderDialog(
+              context,
+              ref,
+              party,
+              outstanding: outstanding,
+            ),
           ),
-          tooltip: canShareMessaging
-              ? 'Set Reminder'
-              : 'Reminder — no share permission',
-          onPressed: !canShareMessaging
-              ? null
-              : () => PartyWhatsAppActions.showReminderDialog(
-                  context,
-                  ref,
-                  party,
-                  outstanding: outstanding,
-                ),
-        ),
+        ],
         PartyActionsMenuButton(
           party: party,
           onMoreDetails: () => showPartyMoreDetailsDialog(

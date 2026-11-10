@@ -3,6 +3,7 @@ import 'package:billing_baba/features/inventory/utils/item_vyapar_label_codec.da
 
 enum ItemBatchTrackingField {
   batchNo,
+  mrp,
   mfgDate,
   expDate,
   modelNo,
@@ -57,6 +58,17 @@ extension ItemVyaparBatchTracking on ItemVyaparExtension {
           label: ItemVyaparLabelCodec.resolve(
             batchNoLabel,
             ItemVyaparDefaultLabels.batchNo,
+          ),
+        ),
+      );
+    }
+    if (useMrpForBatchTracking) {
+      columns.add(
+        ItemBatchTrackingColumn(
+          field: ItemBatchTrackingField.mrp,
+          label: ItemVyaparLabelCodec.resolve(
+            mrpLabel,
+            ItemVyaparDefaultLabels.mrp,
           ),
         ),
       );

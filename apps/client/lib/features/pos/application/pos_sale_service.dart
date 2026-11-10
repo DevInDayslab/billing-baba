@@ -32,9 +32,13 @@ Future<PosSaleService> posSaleService(Ref ref) async {
     localDataSource: localDataSource,
     commandRepository: commandRepository,
     godownLocal: godownLocal,
-    calculateTaxBasedOnMrp: () =>
-        ref.read(itemSettingsProvider).value?.calculateTaxBasedOnMrp ??
-        ItemSettings.defaults().calculateTaxBasedOnMrp,
+    calculateTaxBasedOnMrp: () {
+      final settings =
+          ref.read(itemSettingsProvider).value ?? ItemSettings.defaults();
+      return settings.vyapar.mrpEnabled &&
+          settings.itemWiseTax &&
+          settings.calculateTaxBasedOnMrp;
+    },
   );
 }
 

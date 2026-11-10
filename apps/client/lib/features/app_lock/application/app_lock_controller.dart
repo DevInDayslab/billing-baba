@@ -147,7 +147,69 @@ class AppLockController extends Notifier<AppLockState> {
   void markUnlocked() {
     state = const AppLockState(status: AppLockStatus.unlocked);
   }
+
+  /// PIN check for transaction prompts — does not unlock the app shell.
+  Future<bool> submitPin(String pin) async {
+    if (state.isInCooldown) {
+      state = state.copyWith(
+        errorMessage: _cooldownMessage(state.cooldownSecondsRemaining),
+      );
+      return false;
+    }
+
+    final repo = await ref.read(appLockRepositoryProvider.future);
+    final ok = await repo.verifyPin(pin);
+    if (ok) {
+      state = state.copyWith(
+        failedAttempts: 0,
+        clearCooldown: true,
+        clearError: true,
+      );
+      return true;
+    }
+
+    final attempts = state.failedAttempts + 1;
+    final preservedStatus = state.status;
+    if (attempts >= _maxAttempts) {
+      state = AppLockState(
+        status: preservedStatus,
+        failedAttempts: 0,
+        cooldownUntil: DateTime.now().add(_cooldownDuration),
+        errorMessage:
+            'Too many attempts. Wait ${_cooldownDuration.inSeconds} seconds.',
+      );
+      return false;
+    }
+
+    state = state.copyWith(
+      failedAttempts: attempts,
+      errorMessage:
+          'Incorrect passcode (${_maxAttempts - attempts} attempts left)',
+    );
+    return false;
+  }
+
+  void clearError() {
+    if (state.errorMessage != null) {
+      state = state.copyWith(clearError: true);
+    }
+  }
+
+  String? get blockingMessage {
+    if (state.isInCooldown) {
+      return _cooldownMessage(state.cooldownSecondsRemaining);
+    }
+    return state.errorMessage;
+  }
+
+  static String _cooldownMessage(int? secondsRemaining) {
+    final secs = secondsRemaining ?? _cooldownDuration.inSeconds;
+    return 'Too many attempts. Try again in $secs seconds.';
+  }
 }
 
 final appLockProvider =
     NotifierProvider<AppLockController, AppLockState>(AppLockController.new);
+
+/// Alias used by transaction passcode prompts.
+final appLockControllerProvider = appLockProvider;

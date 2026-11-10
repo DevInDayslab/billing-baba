@@ -213,11 +213,12 @@ class _MobileItemsScreenState extends ConsumerState<MobileItemsScreen> {
             label: 'Brands',
             onTap: () => context.push(AppRoutes.itemsBrands),
           ),
-          MobileSheetAction(
-            icon: LucideIcons.warehouse,
-            label: 'Godowns',
-            onTap: () => context.push(AppRoutes.itemsGodowns),
-          ),
+          // TODO: Re-enable when godown management & stock transfer ships.
+          // MobileSheetAction(
+          //   icon: LucideIcons.warehouse,
+          //   label: 'Godowns',
+          //   onTap: () => context.push(AppRoutes.itemsGodowns),
+          // ),
           MobileSheetAction(
             icon: LucideIcons.ruler,
             label: 'Units',

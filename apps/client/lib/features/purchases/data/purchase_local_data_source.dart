@@ -165,6 +165,8 @@ class PurchaseLocalDataSource {
               sgstAmount: Value(line.sgstAmount),
               igstAmount: Value(line.igstAmount),
               lineTotal: line.lineTotal,
+              freeQuantity: Value(line.freeQuantity),
+              packetCount: Value(line.packetCount),
               sortOrder: Value(line.sortOrder),
               syncVersion: Value(line.syncVersion),
               createdAt: line.createdAt.toUtc(),
@@ -263,6 +265,8 @@ class PurchaseLocalDataSource {
               igstAmount: line.igstAmount,
               lineTotal: line.lineTotal,
               sortOrder: line.sortOrder,
+              freeQuantity: line.freeQuantity,
+              packetCount: line.packetCount,
             ),
           )
           .toList(),

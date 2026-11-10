@@ -5,6 +5,8 @@ import 'package:billing_baba/features/inventory/models/item_location_model.dart'
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/mappers/category_mapper.dart';
 import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
+import 'package:billing_baba/features/inventory/utils/item_inventory_tracking_codec.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_form_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 
 abstract final class ItemMapper {
@@ -23,6 +25,9 @@ abstract final class ItemMapper {
     final pricing = ItemPricingTaxCodec.readPricingFromCustomFields(
       dto.customFields,
     );
+    final pricingForm = ItemPricingFormCodec.readFrom(dto.customFields);
+    final openingStockBatches =
+        ItemInventoryTrackingCodec.openingBatchesFrom(dto.customFields);
 
     return InventoryItem(
       id: dto.id,
@@ -56,6 +61,9 @@ abstract final class ItemMapper {
       purchasePriceTaxInclusive: pricing.purchasePriceTaxInclusive,
       salePriceTaxInclusive: pricing.salePriceTaxInclusive,
       gstInclusiveSalePrice: pricing.gstInclusiveSalePrice,
+      minWholesaleQty: pricingForm.minWholesaleQty,
+      pricingForm: pricingForm,
+      openingStockBatches: openingStockBatches,
     );
   }
 

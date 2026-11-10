@@ -167,7 +167,7 @@ abstract final class MobileMenuCatalog {
   static const _inventoryAccordion = MobileMenuItem(
     id: 'inventory',
     title: 'Inventory',
-    subtitle: 'Items, categories, units, godowns, and stock',
+    subtitle: 'Items, categories, units, and stock',
     icon: LucideIcons.package,
     isAccordion: true,
     section: MobileMenuSection.business,
@@ -190,12 +190,13 @@ abstract final class MobileMenuCatalog {
         subtitle: 'Measurement units',
         route: AppRoutes.itemsUnits,
       ),
-      MobileMenuItem(
-        id: 'godowns',
-        title: 'Godowns',
-        subtitle: 'Warehouses and storage locations',
-        route: AppRoutes.itemsGodowns,
-      ),
+      // TODO: Re-enable when godown management & stock transfer ships.
+      // MobileMenuItem(
+      //   id: 'godowns',
+      //   title: 'Godowns',
+      //   subtitle: 'Warehouses and storage locations',
+      //   route: AppRoutes.itemsGodowns,
+      // ),
       MobileMenuItem(
         id: 'barcode',
         title: 'Barcode',

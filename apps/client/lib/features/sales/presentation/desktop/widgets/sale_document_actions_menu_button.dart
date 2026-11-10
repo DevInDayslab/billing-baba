@@ -7,6 +7,7 @@ import 'package:billing_baba/features/sales/models/sale_invoice_model.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:go_router/go_router.dart';
 
 const _menuMinWidth = 220.0;
@@ -271,6 +272,10 @@ class SaleDocumentTableActions {
     SaleDocumentActionsConfig config,
     String action,
   ) async {
+    if (transactionActionNeedsPasscode(action)) {
+      if (!await requireTransactionPasscode(context, ref)) return;
+    }
+
     final notifier = ref.read(
       salesDocumentsListProvider(config.listScope).notifier,
     );

@@ -18,6 +18,15 @@ final itemQuantityDecimalPlacesProvider = Provider<int>((ref) {
       ItemSettings.defaults().quantityDecimalPlaces;
 });
 
+/// Item settings → Show Low Stock Dialog (requires stock maintenance).
+final showLowStockDialogEnabledProvider = Provider<bool>((ref) {
+  final settings = ref.watch(itemSettingsProvider).value;
+  if (settings == null || !settings.stockMaintenance) return false;
+  final vyapar = settings.vyapar;
+  if (vyapar.lowStockDialogSuppressed) return false;
+  return vyapar.showLowStockDialog;
+});
+
 @Riverpod(keepAlive: true)
 Future<ItemSettingsRepository> itemSettingsRepository(Ref ref) async {
   final storage = await ref.watch(storageServiceProvider.future);

@@ -33,7 +33,7 @@ final class PlansPricingViewProvider
   PlansPricingView create() => PlansPricingView();
 }
 
-String _$plansPricingViewHash() => r'e9f199605db892073e63c5b9b191cddd6e269ffc';
+String _$plansPricingViewHash() => r'fb6497b6b747639d74d0ddb0903c6f9dcfef2cdb';
 
 abstract class _$PlansPricingView extends $AsyncNotifier<PlansPricingViewData> {
   FutureOr<PlansPricingViewData> build();

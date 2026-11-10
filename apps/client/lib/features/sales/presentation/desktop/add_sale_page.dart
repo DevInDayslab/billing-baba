@@ -44,6 +44,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_tabs_bar.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:billing_baba/features/sales/utils/sale_low_stock_confirm_flow.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_item_catalog.dart';
 import 'package:billing_baba/shared/forms/transaction_form_validation.dart';
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
@@ -1491,6 +1492,11 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
     );
   }
 
+  Future<bool> _confirmLowStockBeforeSave(BuildContext context) async {
+    final form = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
+    return confirmSaleLowStockBeforeFinalize(context, ref, form.items);
+  }
+
   Future<({String? shortPaymentHandling, double? shortfallAmount})>
   _resolveShortPaymentHandling(BuildContext context) async {
     final form = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
@@ -1559,6 +1565,8 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
       return;
     }
 
+    if (!await _confirmLowStockBeforeSave(context)) return;
+
     final result = await notifier.saveInvoice(
       shortPaymentHandling: shortPayment.shortPaymentHandling,
       shortfallAmount: shortPayment.shortfallAmount,
@@ -1612,6 +1620,8 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
     if (latestForm.hasRecoverableMarkup && recoveryAmount == null) {
       return;
     }
+
+    if (!await _confirmLowStockBeforeSave(context)) return;
 
     final result = await notifier.saveInvoice(
       shortPaymentHandling: shortPayment.shortPaymentHandling,

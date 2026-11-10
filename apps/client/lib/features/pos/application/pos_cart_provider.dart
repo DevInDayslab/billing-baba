@@ -6,6 +6,9 @@ import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_categories_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/pos/application/pos_return_cart_sync.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_clipboard.dart';
@@ -24,6 +27,8 @@ import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/utils/sale_mrp_pricing.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -93,6 +98,51 @@ class PosCart extends _$PosCart {
           categoryNamesById: categoryNamesById(categories),
         ) ??
         item;
+  }
+
+  CartItem _applyWholesaleQtyPricing(CartItem cartItem, int quantity) {
+    final live = _livePosItem(cartItem.item) ?? cartItem.item;
+    final inventory = ref
+        .read(inventoryItemListProvider)
+        .where((item) => item.id == live.id)
+        .firstOrNull;
+
+    if (inventory == null) {
+      return cartItem.copyWith(item: live, quantity: quantity);
+    }
+
+    final itemSettings =
+        ref.read(itemSettingsProvider).value ?? ItemSettings.defaults();
+    final wholesaleEnabled = itemSettings.wholesalePrice;
+    final tierPrices =
+        ref.read(itemTierPricesProvider).value?[live.id] ?? const {};
+    final catalog = saleItemOptionFromInventory(
+      inventory,
+      tierPrices: tierPrices,
+    );
+
+    final unitPrice = resolveCatalogLineUnitPrice(
+      catalog: catalog,
+      batchNo: '',
+      calculateSalePriceFromMrpDisc:
+          itemSettings.vyapar.mrpEnabled &&
+          itemSettings.vyapar.calculateSalePriceFromMrpDisc,
+      useMrpForBatchTracking:
+          itemSettings.vyapar.mrpEnabled &&
+          itemSettings.vyapar.useMrpForBatchTracking,
+      itemWholesaleSettingEnabled: wholesaleEnabled,
+      invoiceWholesaleToggle: false,
+      partyPriceTier: null,
+      qty: quantity.toDouble(),
+    );
+
+    final override = (unitPrice - live.price).abs() > 0.0001 ? unitPrice : null;
+
+    return cartItem.copyWith(
+      item: live,
+      quantity: quantity,
+      unitPriceOverride: override,
+    );
   }
 
   bool _canAddQuantity(
@@ -167,23 +217,24 @@ class PosCart extends _$PosCart {
 
     if (index >= 0) {
       final updated = List<CartItem>.from(state.items);
-      updated[index] = updated[index].copyWith(
-        item: live,
-        quantity: nextQty,
-        allowInsufficientStock: allowStock,
+      updated[index] = _applyWholesaleQtyPricing(
+        updated[index].copyWith(
+          item: live,
+          allowInsufficientStock: allowStock,
+        ),
+        nextQty,
       );
       state = state.copyWith(items: updated);
     } else {
-      state = state.copyWith(
-        items: [
-          ...state.items,
-          CartItem(
-            item: live,
-            quantity: 1,
-            allowInsufficientStock: allowInsufficientStock,
-          ),
-        ],
+      final line = _applyWholesaleQtyPricing(
+        CartItem(
+          item: live,
+          quantity: 1,
+          allowInsufficientStock: allowInsufficientStock,
+        ),
+        1,
       );
+      state = state.copyWith(items: [...state.items, line]);
     }
     _syncSinglePaymentAmount();
   }
@@ -246,10 +297,9 @@ class PosCart extends _$PosCart {
     final updated = state.items.map((c) {
       if (c.item.id == itemId) {
         final live = _livePosItem(c.item) ?? c.item;
-        return c.copyWith(
-          item: live,
-          quantity: nextQty,
-          allowInsufficientStock: allowStock,
+        return _applyWholesaleQtyPricing(
+          c.copyWith(item: live, allowInsufficientStock: allowStock),
+          nextQty,
         );
       }
       return c;

@@ -1327,6 +1327,8 @@ class PurchaseService {
         taxPercent: taxPercent,
         priceIsTaxInclusive:
             taxPercent > 0 && (double.tryParse(line.cgstAmount) ?? 0) > 0,
+        freeQty: double.tryParse(line.freeQuantity ?? '') ?? 0,
+        packetCount: double.tryParse(line.packetCount ?? '') ?? 0,
       );
     }).toList();
   }

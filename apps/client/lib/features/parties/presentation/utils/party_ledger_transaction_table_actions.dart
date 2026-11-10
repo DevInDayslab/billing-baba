@@ -22,6 +22,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/
 import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:go_router/go_router.dart';
 
 /// Ledger row category derived only from fields already present in the table row.
@@ -249,6 +250,10 @@ abstract final class PartyLedgerTransactionTableActions {
   }) async {
     final referenceId = transaction.referenceId?.trim();
     if (referenceId == null || referenceId.isEmpty) return;
+
+    if (transactionActionNeedsPasscode(action)) {
+      if (!await requireTransactionPasscode(context, ref)) return;
+    }
 
     if (await _tryFastPath(
       context: context,

@@ -6,6 +6,7 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/business/models/business_model.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/edit_business_dialog.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
+import 'package:billing_baba/features/backup/application/auto_backup_service.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/settings_save_feedback.dart';
 import 'package:billing_baba/features/settings/models/desktop_ui_scale.dart';
@@ -18,7 +19,6 @@ import 'package:billing_baba/features/settings/presentation/settings_scroll_inse
 import 'package:billing_baba/shared/business/business_currency_options.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 /// Vyapar-style general settings — three columns, no close button.
 class DesktopGeneralSettingsScreen extends ConsumerStatefulWidget {
@@ -85,7 +85,7 @@ class _DesktopGeneralSettingsScreenState
     final settingsAsync = ref.watch(generalSettingsProvider);
     final profile = ref.watch(businessProfileProvider).asData?.value;
     final businesses = ref.watch(businessListProvider).asData?.value ?? [];
-    final lastBackupAsync = ref.watch(lastLocalBackupAtProvider);
+    final autoBackupStatusAsync = ref.watch(autoBackupStatusProvider);
     final currencyCode = profile?.currency ?? 'INR';
 
     return settingsAsync.when(
@@ -123,7 +123,7 @@ class _DesktopGeneralSettingsScreenState
           settings.desktopUiScalePercent,
         );
         final scaleIndex = DesktopUiScale.stepIndexForPercent(scalePercent);
-        final lastBackup = lastBackupAsync.asData?.value;
+        final autoBackupStatus = autoBackupStatusAsync.asData?.value;
 
         return ColoredBox(
           color: AppColors.background,
@@ -186,7 +186,7 @@ class _DesktopGeneralSettingsScreenState
                   children: [
                     _BackupColumn(
                       settings: settings,
-                      lastBackup: lastBackup,
+                      autoBackupStatus: autoBackupStatus,
                       onPatch: _patch,
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -720,19 +720,23 @@ class _GodownColumn extends StatelessWidget {
 class _BackupColumn extends StatelessWidget {
   const _BackupColumn({
     required this.settings,
-    required this.lastBackup,
+    required this.autoBackupStatus,
     required this.onPatch,
   });
 
   final GeneralSettings settings;
-  final DateTime? lastBackup;
+  final AutoBackupStatus? autoBackupStatus;
   final Future<void> Function(GeneralSettingsUpdater) onPatch;
 
   @override
   Widget build(BuildContext context) {
-    final backupLabel = lastBackup == null
-        ? 'No backup recorded yet'
-        : 'Last Backup ${DateFormat('dd/MM/yyyy | hh:mm a').format(lastBackup!.toLocal())}';
+    final backupLabel =
+        autoBackupStatus?.caption() ?? 'No backup recorded yet';
+    final captionColor =
+        autoBackupStatus?.lastError != null &&
+            autoBackupStatus!.lastError!.trim().isNotEmpty
+        ? AppColors.error
+        : AppColors.textSecondary;
 
     return GeneralSettingsSectionCard(
       title: 'Backup & History',
@@ -754,7 +758,7 @@ class _BackupColumn extends StatelessWidget {
                   backupLabel,
                   style: AppTypography.inter(
                     fontSize: AppTypography.bodySmallSize,
-                    color: AppColors.textSecondary,
+                    color: captionColor,
                   ),
                 ),
               ),
@@ -765,14 +769,15 @@ class _BackupColumn extends StatelessWidget {
             ],
           ),
         ),
-        GeneralSettingsCheckboxRow(
-          label: 'Audit Trail',
-          value: settings.auditTrailEnabled,
-          onChanged: (v) => onPatch(
-            (s) => s.copyWith(auditTrailEnabled: v ?? false),
-          ),
-          infoKey: GeneralSettingsInfoKey.auditTrail,
-        ),
+        // TODO: Re-enable when audit trail / View History is implemented.
+        // GeneralSettingsCheckboxRow(
+        //   label: 'Audit Trail',
+        //   value: settings.auditTrailEnabled,
+        //   onChanged: (v) => onPatch(
+        //     (s) => s.copyWith(auditTrailEnabled: v ?? false),
+        //   ),
+        //   infoKey: GeneralSettingsInfoKey.auditTrail,
+        // ),
       ],
     );
   }

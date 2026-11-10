@@ -5,6 +5,8 @@ import 'package:billing_baba/features/settings/application/party_settings_provid
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/application/party_wise_item_rate.dart';
+import 'package:billing_baba/features/inventory/application/update_sale_price_from_transaction.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/loyalty/application/loyalty_service.dart';
 import 'package:billing_baba/features/loyalty/loyalty_points_calculator.dart';
@@ -32,6 +34,8 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dr
 import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
 import 'package:billing_baba/features/sales/utils/sale_negative_stock_validation.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_item_catalog.dart';
+import 'package:billing_baba/features/sales/utils/sale_mrp_pricing.dart';
+import 'package:billing_baba/features/sales/utils/sale_wholesale_line_price.dart';
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/settings/services/whatsapp_auto_notify.dart';
 import 'package:billing_baba/shared/attachments/document_attachment_entity_type.dart';
@@ -225,6 +229,8 @@ class AddSaleForm extends _$AddSaleForm {
           taxPercent: line.taxPercent,
           isConfirmed: true,
           priceManuallyOverridden: line.priceManuallyOverridden,
+          freeQty: line.freeQty,
+          packetCount: line.packetCount,
         ),
     ];
   }
@@ -558,9 +564,71 @@ class AddSaleForm extends _$AddSaleForm {
     _repriceLineItemsForPartyTier();
   }
 
-  String? _effectivePriceTier() {
-    if (state.useWholesalePriceOnInvoice) return PriceTier.wholesale;
-    return state.partyPriceTier;
+  bool get _itemWholesaleSettingEnabled =>
+      ref.read(itemSettingsProvider).value?.wholesalePrice ??
+      ItemSettings.defaults().wholesalePrice;
+
+  ItemSettings get _itemSettings =>
+      ref.read(itemSettingsProvider).value ?? ItemSettings.defaults();
+
+  bool get _calculateSalePriceFromMrpDisc =>
+      _itemSettings.vyapar.mrpEnabled &&
+      _itemSettings.vyapar.calculateSalePriceFromMrpDisc;
+
+  bool get _useMrpForBatchTracking =>
+      _itemSettings.vyapar.mrpEnabled &&
+      _itemSettings.vyapar.useMrpForBatchTracking;
+
+  SaleLineItem _repriceLineForWholesaleIfNeeded(SaleLineItem line) {
+    final itemId = line.itemId;
+    if (itemId == null || itemId.isEmpty) return line;
+
+    final inventory = ref
+        .read(inventoryItemListProvider)
+        .where((item) => item.id == itemId)
+        .firstOrNull;
+    if (inventory == null) return line;
+
+    final tierStore = ref.read(itemTierPricesProvider).value ?? {};
+    final catalog = saleItemOptionFromInventory(
+      inventory,
+      tierPrices: tierStore[itemId] ?? const {},
+    );
+
+    return repriceSaleLineForWholesaleRules(
+      line: line,
+      catalog: catalog,
+      itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
+      invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
+      partyPriceTier: state.partyPriceTier,
+    );
+  }
+
+  SaleLineItem _repriceLineForMrpIfNeeded(SaleLineItem line) {
+    final itemId = line.itemId;
+    if (itemId == null || itemId.isEmpty) return line;
+
+    final inventory = ref
+        .read(inventoryItemListProvider)
+        .where((item) => item.id == itemId)
+        .firstOrNull;
+    if (inventory == null) return line;
+
+    final tierStore = ref.read(itemTierPricesProvider).value ?? {};
+    final catalog = saleItemOptionFromInventory(
+      inventory,
+      tierPrices: tierStore[itemId] ?? const {},
+    );
+
+    return repriceSaleLineForMrpRules(
+      line: line,
+      catalog: catalog,
+      calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
+      useMrpForBatchTracking: _useMrpForBatchTracking,
+      itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
+      invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
+      partyPriceTier: state.partyPriceTier,
+    );
   }
 
   List<PaymentTermSetting> _configuredPaymentTerms() {
@@ -593,11 +661,19 @@ class AddSaleForm extends _$AddSaleForm {
   }
 
   Future<void> _repriceLineItemsForPartyTier() async {
-    final partyTier = _effectivePriceTier();
     final fallback = await readInvoiceFallbackTaxPercent(ref);
     final tierStore = ref.read(itemTierPricesProvider).value ?? {};
     final inventory = ref.read(inventoryItemListProvider);
     final inventoryById = {for (final item in inventory) item.id: item};
+
+    final partyId = state.partyId;
+    final partyWiseByItem = partyId != null && partyId.isNotEmpty
+        ? await readPartyWiseLastSaleUnitPricesForItems(
+            ref,
+            partyId: partyId,
+            itemIds: state.items.map((l) => l.itemId).whereType<String>(),
+          )
+        : const <String, double>{};
 
     final items = state.items.map((line) {
       if (line.priceManuallyOverridden || line.itemId == null) return line;
@@ -612,9 +688,14 @@ class AddSaleForm extends _$AddSaleForm {
       return applyCatalogItemToLine(
         line,
         catalogItem,
-        partyPriceTier: partyTier,
+        partyPriceTier: state.partyPriceTier,
         resetQtyWhenEmpty: false,
         fallbackTaxPercent: fallback,
+        partyWiseUnitPrice: partyWiseByItem[line.itemId],
+        itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
+        invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
+        calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
+        useMrpForBatchTracking: _useMrpForBatchTracking,
       );
     }).toList();
 
@@ -897,8 +978,11 @@ class AddSaleForm extends _$AddSaleForm {
   void updateLineItem(int index, SaleLineItem item) {
     if (index < 0 || index >= state.items.length) return;
     final previous = state.items[index];
+    final repriced = _repriceLineForMrpIfNeeded(
+      _repriceLineForWholesaleIfNeeded(item),
+    );
     final items = [...state.items];
-    items[index] = item;
+    items[index] = repriced;
     final clearBillTax =
         item.taxPercent > 0 && isBillLevelTaxActive(state.taxOption);
     state = state.copyWith(
@@ -907,7 +991,7 @@ class AddSaleForm extends _$AddSaleForm {
       isDirty: true,
       clearSaveError: true,
     );
-    rememberInvoiceLineTaxIfChanged(ref, previous, item);
+    rememberInvoiceLineTaxIfChanged(ref, previous, repriced);
   }
 
   Future<void> selectCatalogItem(
@@ -920,12 +1004,22 @@ class AddSaleForm extends _$AddSaleForm {
     // Use cached tax only — never await remote commerce settings here.
     // Offline / unreachable API must not prevent adding a selected item.
     final fallback = ref.read(invoiceFallbackTaxPercentProvider).value;
+    final partyWisePrice = await readPartyWiseLastSaleUnitPrice(
+      ref,
+      partyId: state.partyId,
+      itemId: catalogItem.id,
+    );
     final applied = applyCatalogItemToLine(
       line,
       catalogItem,
-      partyPriceTier: _effectivePriceTier(),
+      partyPriceTier: state.partyPriceTier,
       fallbackTaxPercent: fallback,
-    ).copyWith(mrp: catalogItem.mrp);
+      partyWiseUnitPrice: partyWisePrice,
+      itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
+      invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
+      calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
+      useMrpForBatchTracking: _useMrpForBatchTracking,
+    );
     if (applied.taxPercent > 0) {
       unawaited(rememberInvoiceLineTax(ref, applied.taxPercent));
     }
@@ -1146,8 +1240,9 @@ class AddSaleForm extends _$AddSaleForm {
       final service = await ref.read(salesServiceProvider.future);
       final isGstFormal = ref.read(gstFormalDocumentProvider);
       final calculateTaxOnMrp =
-          ref.read(itemSettingsProvider).value?.calculateTaxBasedOnMrp ??
-          ItemSettings.defaults().calculateTaxBasedOnMrp;
+          _itemSettings.vyapar.mrpEnabled &&
+          _itemSettings.itemWiseTax &&
+          _itemSettings.calculateTaxBasedOnMrp;
       final document = await service.saveDraft(
         state,
         itemNameToId: _itemNameToId(),
@@ -1227,6 +1322,7 @@ class AddSaleForm extends _$AddSaleForm {
       var pointsAvailable = 0.0;
       var loyaltyPointsUsedForExpense = 0.0;
       if (finalize) {
+        final linesForCatalogPrice = List<SaleLineItem>.from(state.items);
         final invoiceTotal = _invoiceTotalAfterLoyalty();
         final loyaltyPointsUsed = state.loyaltyPointsUsed;
         loyaltyPointsUsedForExpense = loyaltyPointsUsed;
@@ -1298,10 +1394,16 @@ class AddSaleForm extends _$AddSaleForm {
           ref,
           documentId: result.document.id,
         );
+
+        await applyUpdateSalePriceFromTransaction(
+          ref,
+          lines: saleTxnPricesFromSaleLines(linesForCatalogPrice),
+        );
       } else {
         final calculateTaxOnMrp =
-            ref.read(itemSettingsProvider).value?.calculateTaxBasedOnMrp ??
-            ItemSettings.defaults().calculateTaxBasedOnMrp;
+            _itemSettings.vyapar.mrpEnabled &&
+            _itemSettings.itemWiseTax &&
+            _itemSettings.calculateTaxBasedOnMrp;
         final document = await service.saveDraft(
           state,
           itemNameToId: _itemNameToId(),

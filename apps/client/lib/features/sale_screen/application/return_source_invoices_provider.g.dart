@@ -75,7 +75,7 @@ final class ReturnSourceInvoicesProvider
 }
 
 String _$returnSourceInvoicesHash() =>
-    r'42ca669f1cea0a7f5042a1cf645db74f8d5f782f';
+    r'1385a1efdd69bfd5504a85bb6c9331b0f50ba1cc';
 
 final class ReturnSourceInvoicesFamily extends $Family
     with
@@ -249,7 +249,7 @@ final class ReturnSourceDocumentProvider
 }
 
 String _$returnSourceDocumentHash() =>
-    r'f13baa9a87cf55f8197fade8318fc79f0e5768ff';
+    r'71cdc7b17bfd9a2ff8fdd57a919f75e069b4ba93';
 
 final class ReturnSourceDocumentFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<SalesDocumentDto?>, String> {

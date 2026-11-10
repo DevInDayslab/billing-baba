@@ -14,6 +14,7 @@ export 'mobile_form_fields.dart';
 export 'mobile_form_scaffold.dart';
 export 'mobile_item_picker_sheet.dart';
 export 'mobile_line_items_editor.dart';
+export 'mobile_transaction_line_edit_fields.dart';
 export 'mobile_offline_banner.dart';
 export 'mobile_party_picker_sheet.dart';
 export 'mobile_select_spinner_dialog.dart';

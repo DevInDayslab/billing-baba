@@ -8,6 +8,7 @@ import 'package:billing_baba/features/print/models/print_request.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/document_print_actions.dart';
 import 'package:billing_baba/features/purchases/presentation/utils/transaction_form_save_flow.dart';
 import 'package:billing_baba/features/sales/application/credit_note_form_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/credit_note_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
@@ -170,6 +171,8 @@ class _MobileAddCreditNotePageState
     final confirmed = form.items
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
+    final lineTableSettings = ref.watch(saleLineItemTableSettingsProvider);
+    final lineEditFields = mobileSaleLineEditFields(ref);
 
     return MobileDocumentFormScaffold(
       title: widget.creditNoteId != null ? 'Edit Credit Note' : 'Sale Return',
@@ -292,10 +295,19 @@ class _MobileAddCreditNotePageState
                 MobileDocumentLineDisplay(
                   name: item.itemName,
                   qtyLabel:
-                      '${item.qty} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
-                  amountLabel: MobileDocumentItemsSection.formatAmount(ref, 
+                      '${item.qty} ${item.unit} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
+                  amountLabel: MobileDocumentItemsSection.formatAmount(
+                    ref,
                     item.amount,
                   ),
+                  subtitle: lineTableSettings.countColumnEnabled
+                      ? mobileSaleLineTileSubtitle(
+                          qtyLabel:
+                              '${item.qty} ${item.unit} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
+                          item: item,
+                          table: lineTableSettings,
+                        )
+                      : null,
                 ),
             ],
             onAddItems: () => unawaited(_addLine()),
@@ -312,7 +324,7 @@ class _MobileAddCreditNotePageState
               final draft = await showMobileDocumentLineEditSheet(
                 context: context,
                 itemName: item.itemName,
-                fields: MobileDocumentLineEditFields.sale,
+                fields: lineEditFields,
                 initial: MobileDocumentLineEditDraft(
                   qty: item.qty,
                   unit: item.unit,
@@ -323,6 +335,9 @@ class _MobileAddCreditNotePageState
                   batchNo: item.batchNo,
                   mrp: item.mrp,
                   description: item.description,
+                  priceIsTaxInclusive: item.priceIsTaxInclusive,
+                  freeQty: item.freeQty,
+                  packetCount: item.packetCount,
                 ),
               );
               if (draft == null || !mounted) return;
@@ -338,6 +353,9 @@ class _MobileAddCreditNotePageState
                   batchNo: draft.batchNo,
                   mrp: draft.mrp,
                   description: draft.description,
+                  priceIsTaxInclusive: draft.priceIsTaxInclusive,
+                  freeQty: draft.freeQty,
+                  packetCount: draft.packetCount,
                   priceManuallyOverridden: true,
                 ),
               );

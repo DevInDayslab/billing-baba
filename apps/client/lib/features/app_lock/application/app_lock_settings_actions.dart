@@ -97,4 +97,27 @@ abstract final class AppLockSettingsActions {
     await ref.read(appLockProvider.notifier).saveLocalPin(pin);
     return true;
   }
+
+  static Future<bool> ensureDevicePasscode(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final repo = await ref.read(appLockRepositoryProvider.future);
+    if (await repo.hasPinHash()) return true;
+    if (!context.mounted) return false;
+    final pin = await showGeneralPasscodeSetupDialog(context);
+    if (pin == null || !context.mounted) return false;
+    await repo.savePin(pin);
+    return true;
+  }
+
+  static Future<void> savePin(WidgetRef ref, String pin) async {
+    final repo = await ref.read(appLockRepositoryProvider.future);
+    await repo.savePin(pin);
+  }
+
+  static Future<void> clearPin(WidgetRef ref) async {
+    final repo = await ref.read(appLockRepositoryProvider.future);
+    await repo.clearPin();
+  }
 }

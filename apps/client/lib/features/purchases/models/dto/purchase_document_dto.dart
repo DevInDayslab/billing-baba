@@ -18,6 +18,8 @@ class PurchaseDocumentLineDto {
     required this.igstAmount,
     required this.lineTotal,
     required this.sortOrder,
+    this.freeQuantity,
+    this.packetCount,
   });
 
   factory PurchaseDocumentLineDto.fromJson(Map<String, dynamic> json) {
@@ -35,6 +37,8 @@ class PurchaseDocumentLineDto {
       igstAmount: json['igst_amount'] as String? ?? '0',
       lineTotal: json['line_total'] as String,
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      freeQuantity: json['free_quantity'] as String?,
+      packetCount: json['packet_count'] as String?,
     );
   }
 
@@ -51,6 +55,8 @@ class PurchaseDocumentLineDto {
   final String igstAmount;
   final String lineTotal;
   final int sortOrder;
+  final String? freeQuantity;
+  final String? packetCount;
 }
 
 class PurchaseDocumentDto {

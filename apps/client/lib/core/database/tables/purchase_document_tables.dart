@@ -65,6 +65,8 @@ class PurchaseDocumentLinesLocal extends Table {
   TextColumn get cessRate => text().withDefault(const Constant('0'))();
   TextColumn get cessAmount => text().withDefault(const Constant('0'))();
   TextColumn get lineTotal => text()();
+  TextColumn get freeQuantity => text().nullable()();
+  TextColumn get packetCount => text().nullable()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();

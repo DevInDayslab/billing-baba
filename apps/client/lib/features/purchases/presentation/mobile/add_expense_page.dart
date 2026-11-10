@@ -89,7 +89,7 @@ class _MobileAddExpensePageState extends ConsumerState<MobileAddExpensePage> {
   }
 
   Future<void> _addLine(AddExpenseForm notifier) async {
-    final result = await pickMobileDocumentItem(context);
+    final result = await pickMobileDocumentItem(context, isPurchase: true);
     if (result == null) return;
     final items = ref
         .read(
@@ -298,7 +298,8 @@ class _MobileAddExpensePageState extends ConsumerState<MobileAddExpensePage> {
                   name: item.itemName,
                   qtyLabel:
                       '${item.qty} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
-                  amountLabel: MobileDocumentItemsSection.formatAmount(ref, 
+                  amountLabel: MobileDocumentItemsSection.formatAmount(
+                    ref,
                     item.amount,
                   ),
                 ),
