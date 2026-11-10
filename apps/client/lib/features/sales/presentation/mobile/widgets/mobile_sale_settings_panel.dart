@@ -183,22 +183,23 @@ class _MobileSaleSettingsPanelState
                           unawaited(_setTransactionSms(value)),
                     ),
                     const SizedBox(height: AppSpacing.xl),
-                    _NavigationSettingTile(
-                      title: 'Additional Fields',
-                      description:
-                          'Add extra fields to the Sale, like License Number, PAN Number, Additional Dates etc.',
-                      onTap: () {
-                        widget.onClose();
-                        unawaited(
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  const SaleInvoiceAdditionalFieldsPage(),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                    // TODO: Re-enable when additional fields editor is ready.
+                    // _NavigationSettingTile(
+                    //   title: 'Additional Fields',
+                    //   description:
+                    //       'Add extra fields to the Sale, like License Number, PAN Number, Additional Dates etc.',
+                    //   onTap: () {
+                    //     widget.onClose();
+                    //     unawaited(
+                    //       Navigator.of(context).push(
+                    //         MaterialPageRoute<void>(
+                    //           builder: (_) =>
+                    //               const SaleInvoiceAdditionalFieldsPage(),
+                    //         ),
+                    //       ),
+                    //     );
+                    //   },
+                    // ),
                   ],
                 ),
               ),

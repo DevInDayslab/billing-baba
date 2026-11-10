@@ -179,13 +179,14 @@ class _DesktopGeneralSettingsScreenState
                       businessId: id,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  _GodownColumn(
-                    settings: settings,
-                    onGodownChanged: (v) => ref
-                        .read(generalSettingsProvider.notifier)
-                        .setGodownStockTransferEnabled(v ?? false),
-                  ),
+                  // TODO: Re-enable when godown management & stock transfer ships.
+                  // const SizedBox(height: AppSpacing.md),
+                  // _GodownColumn(
+                  //   settings: settings,
+                  //   onGodownChanged: (v) => ref
+                  //       .read(generalSettingsProvider.notifier)
+                  //       .setGodownStockTransferEnabled(v ?? false),
+                  // ),
                 ],
               );
               final col3 = Column(
@@ -481,30 +482,24 @@ class _MoreTransactionsColumn extends StatelessWidget {
           ),
           infoKey: GeneralSettingsInfoKey.deliveryChallan,
         ),
-        GeneralSettingsCheckboxRow(
-          label: 'Goods return on Delivery Challan',
-          value:
-              settings.enableDeliveryChallan &&
-              settings.deliveryChallanGoodsReturn,
-          onChanged: settings.enableDeliveryChallan
-              ? (v) => onPatch(
-                  (s) => s.copyWith(deliveryChallanGoodsReturn: v ?? false),
-                )
-              : null,
-          infoKey: GeneralSettingsInfoKey.deliveryChallanGoodsReturn,
-        ),
-        GeneralSettingsCheckboxRow(
-          label: 'Print amount in Delivery Challan',
-          value:
-              settings.enableDeliveryChallan &&
-              settings.deliveryChallanPrintAmount,
-          onChanged: settings.enableDeliveryChallan
-              ? (v) => onPatch(
-                  (s) => s.copyWith(deliveryChallanPrintAmount: v ?? false),
-                )
-              : null,
-          infoKey: GeneralSettingsInfoKey.deliveryChallanPrintAmount,
-        ),
+        if (settings.enableDeliveryChallan) ...[
+          GeneralSettingsCheckboxRow(
+            label: 'Goods return on Delivery Challan',
+            value: settings.deliveryChallanGoodsReturn,
+            onChanged: (v) => onPatch(
+              (s) => s.copyWith(deliveryChallanGoodsReturn: v ?? false),
+            ),
+            infoKey: GeneralSettingsInfoKey.deliveryChallanGoodsReturn,
+          ),
+          GeneralSettingsCheckboxRow(
+            label: 'Print amount in Delivery Challan',
+            value: settings.deliveryChallanPrintAmount,
+            onChanged: (v) => onPatch(
+              (s) => s.copyWith(deliveryChallanPrintAmount: v ?? false),
+            ),
+            infoKey: GeneralSettingsInfoKey.deliveryChallanPrintAmount,
+          ),
+        ],
       ],
     );
   }
@@ -764,14 +759,15 @@ class _BackupColumn extends StatelessWidget {
             ],
           ),
         ),
-        GeneralSettingsCheckboxRow(
-          label: 'Audit Trail',
-          value: settings.auditTrailEnabled,
-          onChanged: (v) => onPatch(
-            (s) => s.copyWith(auditTrailEnabled: v ?? false),
-          ),
-          infoKey: GeneralSettingsInfoKey.auditTrail,
-        ),
+        // TODO: Re-enable when audit trail / View History is implemented.
+        // GeneralSettingsCheckboxRow(
+        //   label: 'Audit Trail',
+        //   value: settings.auditTrailEnabled,
+        //   onChanged: (v) => onPatch(
+        //     (s) => s.copyWith(auditTrailEnabled: v ?? false),
+        //   ),
+        //   infoKey: GeneralSettingsInfoKey.auditTrail,
+        // ),
       ],
     );
   }
