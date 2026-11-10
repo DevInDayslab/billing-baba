@@ -21,6 +21,9 @@ class GeneralSettingsRepository {
 
   String get _lastBackupKey => '${StorageKeys.lastLocalBackupAt}_$_businessId';
 
+  String get _autoBackupErrorKey =>
+      '${StorageKeys.autoBackupLastError}_$_businessId';
+
   Future<GeneralSettings> load() async {
     final raw = _storage.read(_settingsKey);
     if (raw == null || raw.isEmpty) {
@@ -53,5 +56,19 @@ class GeneralSettingsRepository {
 
   Future<void> recordLastBackupAt(DateTime at) async {
     await _storage.write(_lastBackupKey, at.toUtc().toIso8601String());
+  }
+
+  String? readAutoBackupLastError() {
+    final raw = _storage.read(_autoBackupErrorKey);
+    if (raw == null || raw.isEmpty) return null;
+    return raw;
+  }
+
+  Future<void> recordAutoBackupLastError(String message) async {
+    await _storage.write(_autoBackupErrorKey, message.trim());
+  }
+
+  Future<void> clearAutoBackupLastError() async {
+    await _storage.remove(_autoBackupErrorKey);
   }
 }

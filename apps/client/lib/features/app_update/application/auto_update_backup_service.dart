@@ -38,17 +38,29 @@ class AutoUpdateBackupService {
   Future<File> createPreUpdateBackup() async {
     final export = _exportBackupFn != null
         ? await _exportBackupFn()
-        : await (await _ref!.read(backupServiceProvider.future))
-              .exportBackup();
-    final dir = await _resolveAutoBackupDirectory();
-    await dir.create(recursive: true);
-
+        : await (await _ref!.read(backupServiceProvider.future)).exportBackup();
     final packageInfo =
         _packageInfoOverride ?? await PackageInfo.fromPlatform();
     final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
     final fileName =
         'backup_${timestamp}_v${packageInfo.version}+${packageInfo.buildNumber}.biba';
-    final file = File(p.join(dir.path, fileName));
+    return saveExportToAutoBackupDirectory(
+      export,
+      fileName: fileName,
+    );
+  }
+
+  /// Writes a `.biba` export to the app auto-backup directory (same as update
+  /// backups and scheduled auto-backup).
+  Future<File> saveExportToAutoBackupDirectory(
+    BackupExportResult export, {
+    String? fileName,
+  }) async {
+    final dir = await _resolveAutoBackupDirectory();
+    await dir.create(recursive: true);
+
+    final resolvedName = fileName ?? export.suggestedFilename;
+    final file = File(p.join(dir.path, resolvedName));
     await file.writeAsBytes(export.bytes, flush: true);
 
     await pruneOldBackupsInDirectory(dir);

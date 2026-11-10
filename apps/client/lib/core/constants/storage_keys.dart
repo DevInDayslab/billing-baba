@@ -56,6 +56,7 @@ abstract final class StorageKeys {
   static const gstTaxSettings = 'gst_tax_settings';
   static const gstTaxCatalogSeeded = 'gst_tax_catalog_seeded';
   static const lastLocalBackupAt = 'last_local_backup_at';
+  static const autoBackupLastError = 'auto_backup_last_error';
   static const saleInvoiceSettings = 'sale_invoice_settings';
   static const dashboardTasks = 'dashboard_tasks';
 

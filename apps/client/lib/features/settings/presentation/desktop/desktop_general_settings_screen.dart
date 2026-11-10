@@ -6,6 +6,7 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/business/models/business_model.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/edit_business_dialog.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
+import 'package:billing_baba/features/backup/application/auto_backup_service.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/settings_save_feedback.dart';
 import 'package:billing_baba/features/settings/models/desktop_ui_scale.dart';
@@ -60,8 +61,10 @@ class _DesktopGeneralSettingsScreenState
   }
 
   Future<void> _onDecimalPlacesChanged(int value) async {
-    final current =
-        ref.read(generalSettingsProvider).requireValue.amountDecimalPlaces;
+    final current = ref
+        .read(generalSettingsProvider)
+        .requireValue
+        .amountDecimalPlaces;
     if (value == current) return;
     await _patch((s) => s.copyWith(amountDecimalPlaces: value));
   }
@@ -76,10 +79,12 @@ class _DesktopGeneralSettingsScreenState
 
   Future<void> _commitUiScaleStepIndex(int stepIndex) async {
     final percent = DesktopUiScale.percentForStepIndex(stepIndex);
-    await ref.read(generalSettingsProvider.notifier).patch(
-      (s) => s.copyWith(desktopUiScalePercent: percent),
-      silent: true,
-    );
+    await ref
+        .read(generalSettingsProvider.notifier)
+        .patch(
+          (s) => s.copyWith(desktopUiScalePercent: percent),
+          silent: true,
+        );
   }
 
   @override
@@ -87,7 +92,7 @@ class _DesktopGeneralSettingsScreenState
     final settingsAsync = ref.watch(generalSettingsProvider);
     final profile = ref.watch(businessProfileProvider).asData?.value;
     final businesses = ref.watch(businessListProvider).asData?.value ?? [];
-    final lastBackupAsync = ref.watch(lastLocalBackupAtProvider);
+    final autoBackupStatusAsync = ref.watch(autoBackupStatusProvider);
     final currencyCode = profile?.currency ?? 'INR';
 
     return settingsAsync.when(
@@ -107,9 +112,7 @@ class _DesktopGeneralSettingsScreenState
             : (ref.read(currentBusinessProvider)?.id ?? '');
         final firms = settings.multiFirmEnabled
             ? businesses
-            : businesses
-                .where((b) => b.id == selectedFirmId)
-                .toList();
+            : businesses.where((b) => b.id == selectedFirmId).toList();
         final displayFirms = firms.isEmpty && selectedFirmId.isNotEmpty
             ? [
                 BusinessModel(
@@ -125,7 +128,7 @@ class _DesktopGeneralSettingsScreenState
           settings.desktopUiScalePercent,
         );
         final scaleIndex = DesktopUiScale.stepIndexForPercent(scalePercent);
-        final lastBackup = lastBackupAsync.asData?.value;
+        final autoBackupStatus = autoBackupStatusAsync.asData?.value;
 
         return ColoredBox(
           color: AppColors.background,
@@ -142,87 +145,87 @@ class _DesktopGeneralSettingsScreenState
               }
 
               final columnCount = columnCountFor(viewportW);
-                final col1 = Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _ApplicationColumn(
-                      settings: settings,
-                      currencyCode: currencyCode,
-                      onPasscodeChanged: _onPasscodeChanged,
-                      onCurrencyChanged: _onCurrencyChanged,
-                      onDecimalPlaces: _onDecimalPlacesChanged,
-                      onPatch: _patch,
+              final col1 = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ApplicationColumn(
+                    settings: settings,
+                    currencyCode: currencyCode,
+                    onPasscodeChanged: _onPasscodeChanged,
+                    onCurrencyChanged: _onCurrencyChanged,
+                    onDecimalPlaces: _onDecimalPlacesChanged,
+                    onPatch: _patch,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _MoreTransactionsColumn(settings: settings, onPatch: _patch),
+                ],
+              );
+              final col2 = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _MultiFirmColumn(
+                    settings: settings,
+                    firms: displayFirms,
+                    selectedFirmId: selectedFirmId,
+                    onMultiFirmChanged: (v) => _patch(
+                      (s) => s.copyWith(multiFirmEnabled: v ?? false),
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    _MoreTransactionsColumn(settings: settings, onPatch: _patch),
-                  ],
-                );
-                final col2 = Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _MultiFirmColumn(
-                      settings: settings,
-                      firms: displayFirms,
-                      selectedFirmId: selectedFirmId,
-                      onMultiFirmChanged: (v) => _patch(
-                        (s) => s.copyWith(multiFirmEnabled: v ?? false),
-                      ),
-                      onSelectFirm: _selectFirm,
-                      onEditFirm: (id) => showEditBusinessModal(
-                        context,
-                        businessId: id,
-                      ),
+                    onSelectFirm: _selectFirm,
+                    onEditFirm: (id) => showEditBusinessModal(
+                      context,
+                      businessId: id,
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    _GodownColumn(
-                      settings: settings,
-                      onGodownChanged: (v) => ref
-                          .read(generalSettingsProvider.notifier)
-                          .setGodownStockTransferEnabled(v ?? false),
-                    ),
-                  ],
-                );
-                final col3 = Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _BackupColumn(
-                      settings: settings,
-                      lastBackup: lastBackup,
-                      onPatch: _patch,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _CustomizeColumn(
-                      scaleIndex: scaleIndex,
-                      scalePercent: scalePercent,
-                      onScaleCommit: (index) =>
-                          unawaited(_commitUiScaleStepIndex(index)),
-                    ),
-                  ],
-                );
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _GodownColumn(
+                    settings: settings,
+                    onGodownChanged: (v) => ref
+                        .read(generalSettingsProvider.notifier)
+                        .setGodownStockTransferEnabled(v ?? false),
+                  ),
+                ],
+              );
+              final col3 = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _BackupColumn(
+                    settings: settings,
+                    autoBackupStatus: autoBackupStatus,
+                    onPatch: _patch,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _CustomizeColumn(
+                    scaleIndex: scaleIndex,
+                    scalePercent: scalePercent,
+                    onScaleCommit: (index) =>
+                        unawaited(_commitUiScaleStepIndex(index)),
+                  ),
+                ],
+              );
 
               final columns = switch (columnCount) {
                 3 => _GeneralSettingsThreeColumnLayout(
-                    columnGap: columnGap,
-                    col1: col1,
-                    col2: col2,
-                    col3: col3,
-                  ),
+                  columnGap: columnGap,
+                  col1: col1,
+                  col2: col2,
+                  col3: col3,
+                ),
                 2 => _GeneralSettingsTwoColumnLayout(
-                    columnGap: columnGap,
-                    col1: col1,
-                    col2: col2,
-                    col3: col3,
-                  ),
+                  columnGap: columnGap,
+                  col1: col1,
+                  col2: col2,
+                  col3: col3,
+                ),
                 _ => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      col1,
-                      const SizedBox(height: columnGap),
-                      col2,
-                      const SizedBox(height: columnGap),
-                      col3,
-                    ],
-                  ),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    col1,
+                    const SizedBox(height: columnGap),
+                    col2,
+                    const SizedBox(height: columnGap),
+                    col3,
+                  ],
+                ),
               };
 
               return SingleChildScrollView(
@@ -600,8 +603,7 @@ class _FirmSelectRow extends StatelessWidget {
                         fontSize: AppTypography.bodyMediumSize,
                       ),
                     ),
-                    if (firm.isCurrent ||
-                        firm.syncStatus == SyncStatus.on) ...[
+                    if (firm.isCurrent || firm.syncStatus == SyncStatus.on) ...[
                       const SizedBox(height: AppSpacing.xs),
                       Wrap(
                         spacing: AppSpacing.xs,
@@ -711,19 +713,22 @@ class _GodownColumn extends StatelessWidget {
 class _BackupColumn extends StatelessWidget {
   const _BackupColumn({
     required this.settings,
-    required this.lastBackup,
+    required this.autoBackupStatus,
     required this.onPatch,
   });
 
   final GeneralSettings settings;
-  final DateTime? lastBackup;
+  final AutoBackupStatus? autoBackupStatus;
   final Future<void> Function(GeneralSettingsUpdater) onPatch;
 
   @override
   Widget build(BuildContext context) {
-    final backupLabel = lastBackup == null
-        ? 'No backup recorded yet'
-        : 'Last Backup ${DateFormat('dd/MM/yyyy | hh:mm a').format(lastBackup!.toLocal())}';
+    final backupLabel = autoBackupStatus?.caption() ?? 'No backup recorded yet';
+    final captionColor =
+        autoBackupStatus?.lastError != null &&
+            autoBackupStatus!.lastError!.trim().isNotEmpty
+        ? AppColors.error
+        : AppColors.textSecondary;
 
     return GeneralSettingsSectionCard(
       title: 'Backup & History',
@@ -745,7 +750,7 @@ class _BackupColumn extends StatelessWidget {
                   backupLabel,
                   style: AppTypography.inter(
                     fontSize: AppTypography.bodySmallSize,
-                    color: AppColors.textSecondary,
+                    color: captionColor,
                   ),
                 ),
               ),
@@ -801,16 +806,12 @@ class _CustomizeColumnState extends State<_CustomizeColumn> {
   }
 
   void _onSliderChanged(double value) {
-    final index = value
-        .round()
-        .clamp(0, DesktopUiScale.steps.length - 1);
+    final index = value.round().clamp(0, DesktopUiScale.steps.length - 1);
     setState(() => _dragStepIndex = index);
   }
 
   void _onSliderCommit(double value) {
-    final index = value
-        .round()
-        .clamp(0, DesktopUiScale.steps.length - 1);
+    final index = value.round().clamp(0, DesktopUiScale.steps.length - 1);
     setState(() => _dragStepIndex = null);
     widget.onScaleCommit(index);
   }
