@@ -8,7 +8,7 @@ Record significant architectural and technical decisions for Billing Baba. ADRs 
 
 Phase 1 decisions. Superseded decisions will be marked when stack changes occur.
 
-**Related docs:** [01-architecture.md](01-architecture.md) · [04-database.md](04-database.md) · [05-api.md](05-api.md) · [11-sync-api-contract.md](11-sync-api-contract.md)
+**Related docs:** [01-architecture.md](01-architecture.md) · [04-database.md](04-database.md) · [05-api.md](05-api.md) · [11-sync-api-contract.md](11-sync-api-contract.md) · [12-sync-command-row-fix-handoff.md](12-sync-command-row-fix-handoff.md) (WIP sync remediation, 2026-11-10)
 
 ## Table of Contents
 
