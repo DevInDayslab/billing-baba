@@ -63,6 +63,10 @@ class NazdikwalaIntegrationNotifier
   static const _pairingPollInterval = Duration(seconds: 3);
 
   Timer? _pairingPoll;
+  Future<void>? _ongoingRefresh;
+  int _pairingEpoch = 0;
+
+  bool _pairingCancelled(int epoch) => epoch != _pairingEpoch;
 
   @override
   NazdikwalaIntegrationState build() {
@@ -108,8 +112,16 @@ class NazdikwalaIntegrationNotifier
   void _startPairingPoll() {
     if (_pairingPoll != null) return;
     _pairingPoll = Timer.periodic(_pairingPollInterval, (_) {
-      unawaited(refresh());
+      unawaited(_pollPairingStatus());
     });
+  }
+
+  Future<void> _pollPairingStatus() async {
+    await refresh(silent: true);
+    if (state.phase == NazdikwalaIntegrationUiPhase.connected) {
+      _stopPairingPoll();
+      await refresh();
+    }
   }
 
   void _stopPairingPoll() {
@@ -138,6 +150,30 @@ class NazdikwalaIntegrationNotifier
   }
 
   Future<void> refresh({bool hydrating = false, bool silent = false}) async {
+    if (_ongoingRefresh != null) {
+      if (silent) return;
+      try {
+        await _ongoingRefresh;
+      } on Object {
+        // Surface only from the caller's own attempt below.
+      }
+    }
+    final job = _refreshImpl(hydrating: hydrating, silent: silent);
+    _ongoingRefresh = job;
+    try {
+      await job;
+    } finally {
+      if (identical(_ongoingRefresh, job)) {
+        _ongoingRefresh = null;
+      }
+    }
+  }
+
+  Future<void> _refreshImpl({
+    required bool hydrating,
+    required bool silent,
+  }) async {
+    final epoch = _pairingEpoch;
     final markHydrating = hydrating || state.isHydrating;
     if (!silent) {
       state = state.copyWith(
@@ -149,6 +185,7 @@ class NazdikwalaIntegrationNotifier
     try {
       final repo = await _repo();
       final status = await repo.getStatus();
+      if (_pairingCancelled(epoch)) return;
       final pairing = state.phase == NazdikwalaIntegrationUiPhase.pairing;
       final phase = status.connected
           ? NazdikwalaIntegrationUiPhase.connected
@@ -158,7 +195,7 @@ class NazdikwalaIntegrationNotifier
       if (status.connected) {
         _stopPairingPoll();
         await _persistStatus(status);
-      } else {
+      } else if (!pairing) {
         final businessId = _businessId();
         if (businessId != null) {
           final storage = await ref.read(storageServiceProvider.future);
@@ -168,13 +205,18 @@ class NazdikwalaIntegrationNotifier
       state = state.copyWith(
         phase: phase,
         status: status,
-        isBusy: silent && state.isBusy,
+        isBusy: false,
         isHydrating: false,
         clearError: true,
         clearChallenge: status.connected || !pairing,
       );
     } on Object catch (e) {
       if (silent) return;
+      if (state.phase == NazdikwalaIntegrationUiPhase.connected &&
+          state.status?.connected == true) {
+        state = state.copyWith(isBusy: false, isHydrating: false);
+        return;
+      }
       state = state.copyWith(
         isBusy: false,
         isHydrating: false,
@@ -191,10 +233,12 @@ class NazdikwalaIntegrationNotifier
       );
       return;
     }
+    final epoch = _pairingEpoch;
     state = state.copyWith(isBusy: true, clearError: true, isHydrating: false);
     try {
       final repo = await _repo();
       final challenge = await repo.initiateLink(businessId: businessId);
+      if (_pairingCancelled(epoch)) return;
       state = state.copyWith(
         phase: NazdikwalaIntegrationUiPhase.pairing,
         activeChallenge: challenge,
@@ -202,6 +246,7 @@ class NazdikwalaIntegrationNotifier
       );
       _startPairingPoll();
     } on Object catch (e) {
+      if (_pairingCancelled(epoch)) return;
       state = state.copyWith(
         isBusy: false,
         errorMessage: _mapError(e),
@@ -210,12 +255,14 @@ class NazdikwalaIntegrationNotifier
   }
 
   void cancelPairing() {
+    _pairingEpoch++;
     _stopPairingPoll();
     state = state.copyWith(
       phase: NazdikwalaIntegrationUiPhase.disconnected,
       clearChallenge: true,
       clearError: true,
       isHydrating: false,
+      isBusy: false,
     );
   }
 

@@ -1,5 +1,22 @@
 import { computeIntegrationHmac } from '../shared/integration-hmac';
 import { resolveIntegrationPlatformRequestUrl } from '../shared/integration-platform-url';
+
+/** ponytail: cap peer RTT so status polling stays responsive under NW slowness */
+const PEER_FETCH_TIMEOUT_MS = 8_000;
+
+async function platformPeerFetch(
+  url: string,
+  init: RequestInit,
+): Promise<Response | null> {
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(PEER_FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    return null;
+  }
+}
 export type NazdikwalaVendorDisplayProfile = {
   vendor_display_name: string;
   public_shop_id: string;
@@ -30,18 +47,16 @@ export async function fetchNazdikwalaVendorDisplay(input: {
     input.baseUrl,
     '/integrations/billing-baba/platform/vendor-display',
   );
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-integration-timestamp': timestamp,
-        'x-integration-signature': signature,
-      },
-      body: payload,
-    });
-  } catch {
+  const response = await platformPeerFetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-integration-timestamp': timestamp,
+      'x-integration-signature': signature,
+    },
+    body: payload,
+  });
+  if (!response) {
     return null;
   }
   if (!response.ok) {
@@ -91,16 +106,19 @@ export async function fetchNazdikwalaLinkState(input: {
     input.baseUrl,
     '/integrations/billing-baba/platform/link-state',
   );
+  const response = await platformPeerFetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-integration-timestamp': timestamp,
+      'x-integration-signature': signature,
+    },
+    body: payload,
+  });
+  if (!response) {
+    return null;
+  }
   try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-integration-timestamp': timestamp,
-        'x-integration-signature': signature,
-      },
-      body: payload,
-    });
     if (!response.ok) {
       return null;
     }
@@ -142,7 +160,7 @@ export async function notifyNazdikwalaPlatformDisconnect(input: {
     '/integrations/billing-baba/platform/disconnect',
   );
   try {
-    const response = await fetch(url, {
+    const response = await platformPeerFetch(url, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -151,7 +169,7 @@ export async function notifyNazdikwalaPlatformDisconnect(input: {
       },
       body: payload,
     });
-    return response.ok;
+    return response?.ok === true;
   } catch {
     return false;
   }

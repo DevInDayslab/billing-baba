@@ -32,6 +32,7 @@ import {
   type IntegrationStatus,
 } from '../shared/integration-state-machine';
 import { requireIntegrationConfig } from '../shared/integration-context';
+import { shouldBbDisconnectForPeerLinkState } from '../shared/integration-peer-reconcile';
 import { encodePairingQrPayload } from '../shared/pairing-qr-payload';
 import { PlatformSecretService } from '../shared/platform-secret.service';
 import { StorageService } from '../../storage/storage.service';
@@ -755,15 +756,7 @@ export class NazdikwalaIntegrationService {
 
     const synced = await this.syncVendorDisplayFromPeer(integration, settings);
     settings = synced.settings;
-    let vendorProfile = synced.profile;
-    if (connected && !vendorProfile && baseUrl && integration.nazdikwalaVendorId) {
-      const { platformSecret } = this.integrationPeerConfig();
-      vendorProfile = await fetchNazdikwalaVendorDisplay({
-        baseUrl,
-        platformSecret,
-        nazdikwalaVendorId: integration.nazdikwalaVendorId,
-      });
-    }
+    const vendorProfile = synced.profile;
 
     const display = mergeVendorDisplay(
       settings,
@@ -856,6 +849,30 @@ export class NazdikwalaIntegrationService {
     };
   }
 
+  async platformLinkStateForVendor(nazdikwalaVendorId: string) {
+    return this.vendorLinkStateForPlatform(nazdikwalaVendorId);
+  }
+
+  private async vendorLinkStateForPlatform(nazdikwalaVendorId: string) {
+    const integration =
+      await this.repo.findByNazdikwalaVendorId(nazdikwalaVendorId);
+    if (!integration) {
+      return {
+        schema_version: 1 as const,
+        connected: false,
+        status: 'DISCONNECTED',
+        integration_id: null,
+      };
+    }
+    const connected = integration.status === 'connected';
+    return {
+      schema_version: 1 as const,
+      connected,
+      status: integration.status.toUpperCase(),
+      integration_id: integration.integrationId,
+    };
+  }
+
   async platformDisconnectByVendor(nazdikwalaVendorId: string) {
     const integration = await this.repo.findConnectedVendorConflict(
       nazdikwalaVendorId,
@@ -898,12 +915,12 @@ export class NazdikwalaIntegrationService {
       platformSecret,
       nazdikwalaVendorId: vendorId,
     });
-    if (!peer || peer.connected) {
+    if (!shouldBbDisconnectForPeerLinkState(peer)) {
       return false;
     }
     if (
-      peer.integration_id &&
-      peer.integration_id !== integration.integrationId
+      peer!.integration_id &&
+      peer!.integration_id !== integration.integrationId
     ) {
       return false;
     }

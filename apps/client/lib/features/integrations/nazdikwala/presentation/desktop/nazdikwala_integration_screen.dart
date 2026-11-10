@@ -35,16 +35,11 @@ class _NazdikwalaIntegrationScreenState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(nazdikwalaIntegrationProvider.notifier).refresh(silent: true);
-      _statusPoll = Timer.periodic(const Duration(seconds: 12), (_) {
-        if (!mounted) return;
-        final phase = ref.read(nazdikwalaIntegrationProvider).phase;
-        if (phase == NazdikwalaIntegrationUiPhase.connected) {
-          ref
-              .read(nazdikwalaIntegrationProvider.notifier)
-              .refresh(silent: true);
-        }
-      });
+      final phase = ref.read(nazdikwalaIntegrationProvider).phase;
+      if (phase != NazdikwalaIntegrationUiPhase.pairing) {
+        ref.read(nazdikwalaIntegrationProvider.notifier).refresh(silent: true);
+      }
+      _startConnectedStatusPoll();
     });
   }
 
@@ -55,9 +50,24 @@ class _NazdikwalaIntegrationScreenState
     super.dispose();
   }
 
+  void _startConnectedStatusPoll() {
+    _statusPoll?.cancel();
+    _statusPoll = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (!mounted) return;
+      final phase = ref.read(nazdikwalaIntegrationProvider).phase;
+      if (phase == NazdikwalaIntegrationUiPhase.connected) {
+        ref
+            .read(nazdikwalaIntegrationProvider.notifier)
+            .refresh(silent: true);
+      }
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      final phase = ref.read(nazdikwalaIntegrationProvider).phase;
+      if (phase == NazdikwalaIntegrationUiPhase.pairing) return;
       ref.read(nazdikwalaIntegrationProvider.notifier).refresh(silent: true);
     }
   }
@@ -261,6 +271,18 @@ class _DisconnectedBody extends ConsumerWidget {
             label: const Text('Connect Nazdikwala'),
           ),
         ),
+        if (integration.isBusy) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => ref
+                  .read(nazdikwalaIntegrationProvider.notifier)
+                  .cancelPairing(),
+              child: const Text('Cancel'),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -382,11 +404,9 @@ class _PairingBody extends ConsumerWidget {
               label: const Text('Copy pairing link'),
             ),
             TextButton(
-              onPressed: integration.isBusy
-                  ? null
-                  : () => ref
-                      .read(nazdikwalaIntegrationProvider.notifier)
-                      .cancelPairing(),
+              onPressed: () => ref
+                  .read(nazdikwalaIntegrationProvider.notifier)
+                  .cancelPairing(),
               child: const Text('Cancel pairing'),
             ),
           ],

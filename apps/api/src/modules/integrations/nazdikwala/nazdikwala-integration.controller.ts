@@ -187,6 +187,19 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       return sendData(reply, result);
     },
 
+    platformLinkStateForVendor: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const body = request.body as { nazdikwala_vendor_id?: string };
+      const vendorId = body?.nazdikwala_vendor_id?.trim();
+      if (!vendorId) {
+        throw new AppError('VALIDATION_ERROR', 'nazdikwala_vendor_id required', 400);
+      }
+      const result = await service.platformLinkStateForVendor(vendorId);
+      return sendData(reply, result);
+    },
+
     platformDisconnectByVendor: async (
       request: FastifyRequest,
       reply: FastifyReply,

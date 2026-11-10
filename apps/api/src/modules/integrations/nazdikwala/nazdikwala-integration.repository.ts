@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../../db/client';
 import { businesses } from '../../../db/schema/business/tables';
 import {
@@ -95,6 +95,21 @@ export class NazdikwalaIntegrationRepository {
       .where(eq(businessIntegrations.integrationId, integrationId))
       .returning();
     return row ?? null;
+  }
+
+  async findByNazdikwalaVendorId(nazdikwalaVendorId: string) {
+    const rows = await this.db
+      .select()
+      .from(businessIntegrations)
+      .where(
+        and(
+          eq(businessIntegrations.nazdikwalaVendorId, nazdikwalaVendorId),
+          eq(businessIntegrations.provider, 'nazdikwala'),
+        ),
+      )
+      .orderBy(desc(businessIntegrations.updatedAt))
+      .limit(1);
+    return rows[0] ?? null;
   }
 
   async findConnectedVendorConflict(
