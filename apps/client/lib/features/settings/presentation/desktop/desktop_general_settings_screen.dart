@@ -13,6 +13,7 @@ import 'package:billing_baba/features/settings/models/desktop_ui_scale.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/settings/models/general_settings_info_catalog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
+import 'package:billing_baba/features/app_lock/application/app_lock_settings_actions.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_passcode_dialog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/settings_info_dialog.dart';
 import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
@@ -38,6 +39,7 @@ class _DesktopGeneralSettingsScreenState
 
   Future<void> _onPasscodeChanged(bool? enabled) async {
     if (enabled != true) {
+      await AppLockSettingsActions.clearPin(ref);
       await _patch(
         (s) => s.copyWith(enablePasscode: false, appPasscode: ''),
       );
@@ -45,8 +47,9 @@ class _DesktopGeneralSettingsScreenState
     }
     final code = await showGeneralPasscodeSetupDialog(context);
     if (!mounted || code == null) return;
+    await AppLockSettingsActions.savePin(ref, code);
     await _patch(
-      (s) => s.copyWith(enablePasscode: true, appPasscode: code),
+      (s) => s.copyWith(enablePasscode: true, appPasscode: ''),
     );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/export/presentation/desktop/widgets/module_export_actions.dart';
@@ -12,6 +14,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_in
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_status_badge.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_table_column_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_table_shared.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:billing_baba/shared/application/transaction_table_column_widths_provider.dart';
 import 'package:billing_baba/shared/widgets/expandable_table_search_field.dart';
@@ -39,6 +42,16 @@ const _actionsColWidth = 96.0;
 const _actionsColWidthCompact = 72.0;
 const double _cellHorizontalPadding = AppSpacing.sm;
 const double _cellHorizontalPaddingCompact = 6;
+
+Future<void> _openInvoice(
+  BuildContext context,
+  WidgetRef ref,
+  String invoiceId,
+) async {
+  if (!await requireTransactionPasscode(context, ref)) return;
+  if (!context.mounted) return;
+  await context.push('${AppRoutes.editSale}/$invoiceId');
+}
 
 class SaleInvoiceTable extends ConsumerWidget {
   const SaleInvoiceTable({super.key});
@@ -222,7 +235,7 @@ class _SaleInvoiceTransactionsTableState
                 ref
                     .read(selectedSaleInvoiceIdProvider.notifier)
                     .select(invoice.id);
-                context.push('${AppRoutes.editSale}/${invoice.id}');
+                unawaited(_openInvoice(context, ref, invoice.id));
               },
             ),
         ];

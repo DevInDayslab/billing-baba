@@ -13,6 +13,7 @@ import 'package:billing_baba/features/purchases/presentation/desktop/widgets/pay
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:intl/intl.dart';
 
 enum PurchaseFaMenuAction {
@@ -47,6 +48,14 @@ Future<void> handlePurchaseFaMenuAction({
   required PurchaseFaMenuAction action,
   required PurchaseFaModel record,
 }) async {
+  final needsPasscode = switch (action) {
+    PurchaseFaMenuAction.viewEdit || PurchaseFaMenuAction.delete => true,
+    _ => false,
+  };
+  if (needsPasscode && !await requireTransactionPasscode(context, ref)) {
+    return;
+  }
+
   switch (action) {
     case PurchaseFaMenuAction.viewEdit:
       await context.push('${AppRoutes.editPurchaseFa}/${record.batchId}');

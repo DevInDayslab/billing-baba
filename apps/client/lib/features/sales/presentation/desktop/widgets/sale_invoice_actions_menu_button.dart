@@ -8,6 +8,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/clone_a
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_cancel_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_delete_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -103,6 +104,10 @@ class SaleInvoiceTableActions {
     SaleInvoiceModel invoice,
     String action,
   ) async {
+    if (transactionActionNeedsPasscode(action)) {
+      if (!await requireTransactionPasscode(context, ref)) return;
+    }
+
     final notifier = ref.read(saleInvoicesProvider.notifier);
     final filename = SaleInvoicePrintActions.filenameFor(invoice.invoiceNo);
 

@@ -116,4 +116,12 @@ abstract final class StorageKeys {
   /// Per-business local POS session id used while offline.
   static String localPosSessionId(String businessId) =>
       'local_pos_session_$businessId';
+
+  /// Per-business, per-device app passcode hash (never synced).
+  static String appPasscodeHashFor(String businessId) =>
+      'app_passcode_hash_$businessId';
+
+  /// Salt for [appPasscodeHashFor] on this device.
+  static String appPasscodeSaltFor(String businessId) =>
+      'app_passcode_salt_$businessId';
 }
