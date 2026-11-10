@@ -120,4 +120,7 @@ abstract final class StorageKeys {
   /// Per-business local POS session id used while offline.
   static String localPosSessionId(String businessId) =>
       'local_pos_session_$businessId';
+
+  static String nazdikwalaIntegrationStatusFor(String businessId) =>
+      'nazdikwala_integration_status_$businessId';
 }

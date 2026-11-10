@@ -405,3 +405,25 @@ export const accountAdjustmentKindEnum = pgEnum('account_adjustment_kind', [
   'increase',
   'decrease',
 ]);
+
+export const integrationProviderEnum = pgEnum('integration_provider', [
+  'nazdikwala',
+]);
+
+export const integrationStatusEnum = pgEnum('integration_status', [
+  'pending',
+  'connected',
+  'disconnected',
+]);
+
+export const integrationCredentialStatusEnum = pgEnum(
+  'integration_credential_status',
+  ['active', 'rotating', 'revoked'],
+);
+
+export const integrationAuditActorEnum = pgEnum('integration_audit_actor', [
+  'user_jwt',
+  'platform_hmac',
+  'partner_hmac',
+  'system',
+]);

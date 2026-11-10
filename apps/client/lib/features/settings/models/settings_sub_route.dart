@@ -57,6 +57,10 @@ abstract final class SettingsSubRoutes {
       label: 'MULTI CURRENCY',
       showProBadge: true,
     ),
+    SettingsSubRoute(
+      route: AppRoutes.settingsIntegrationsNazdikwala,
+      label: 'NAZDIKWALA',
+    ),
   ];
 
   /// Deep link for the legacy preferences hub (business profile tab).

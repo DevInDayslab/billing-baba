@@ -2,3 +2,4 @@ node_modules/
 dist/
 .env
 .local-storage/
+scripts/integration-e2e/.acceptance.env

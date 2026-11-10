@@ -1,0 +1,115 @@
+import { Readable } from 'node:stream';
+import type { FastifyPluginAsync } from 'fastify';
+import type { AppConfig } from '../../../config/app_config';
+import { authenticate } from '../../../middleware/auth.middleware';
+import { requireBusiness } from '../../../middleware/require-business.middleware';
+import type { IntegrationRawBodyRequest } from '../shared/integration-request.types';
+import { createPartnerHmacPreHandler } from '../shared/partner-hmac.middleware';
+import { createPlatformHmacPreHandler } from '../shared/platform-hmac.middleware';
+import { requireOwnerOrManager } from '../shared/require-owner-or-manager.middleware';
+import { createNazdikwalaIntegrationController } from './nazdikwala-integration.controller';
+
+const captureRawBodyPaths = [
+  '/nazdikwala/link/preview',
+  '/nazdikwala/link/authorize',
+  '/nazdikwala/link/complete',
+  '/nazdikwala/partner/ping',
+  '/nazdikwala/platform/linked-business-display',
+  '/nazdikwala/platform/refresh-vendor-display',
+  '/nazdikwala/platform/disconnect',
+  '/nazdikwala/platform/link-state',
+];
+
+export const createNazdikwalaIntegrationRoutes = (
+  config: AppConfig,
+): FastifyPluginAsync => {
+  const controller = createNazdikwalaIntegrationController(config);
+  const platformHmac = createPlatformHmacPreHandler(config);
+  const partnerHmac = createPartnerHmacPreHandler(config);
+
+  return async (app) => {
+    app.addHook('preParsing', async (request, _reply, payload) => {
+      const path = request.url.split('?')[0] ?? '';
+      const shouldCapture = captureRawBodyPaths.some((segment) =>
+        path.endsWith(segment),
+      );
+      if (!shouldCapture) {
+        return payload;
+      }
+
+      let rawBody: Buffer;
+      if (Buffer.isBuffer(payload)) {
+        rawBody = payload;
+      } else if (typeof payload === 'string') {
+        rawBody = Buffer.from(payload);
+      } else {
+        const chunks: Buffer[] = [];
+        for await (const chunk of payload as AsyncIterable<Buffer>) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
+        rawBody = Buffer.concat(chunks);
+      }
+      (request as IntegrationRawBodyRequest).rawBody = rawBody;
+      return Readable.from([rawBody]);
+    });
+
+    const userAuth = [authenticate, requireBusiness, requireOwnerOrManager];
+    const userRead = [authenticate, requireBusiness];
+
+    app.post('/nazdikwala/link/initiate', { preHandler: userAuth }, controller.initiate);
+    app.post(
+      '/nazdikwala/link/preview',
+      { preHandler: [platformHmac] },
+      controller.preview,
+    );
+    app.post(
+      '/nazdikwala/link/authorize',
+      { preHandler: [platformHmac] },
+      controller.authorize,
+    );
+    app.post(
+      '/nazdikwala/link/complete',
+      { preHandler: [platformHmac] },
+      controller.complete,
+    );
+    app.get('/nazdikwala/status', { preHandler: userRead }, controller.status);
+    app.post('/nazdikwala/resync', { preHandler: userAuth }, controller.resync);
+    app.post('/nazdikwala/disconnect', { preHandler: userAuth }, controller.disconnect);
+    app.post(
+      '/nazdikwala/credentials/rotate',
+      { preHandler: userAuth },
+      controller.rotate,
+    );
+    app.post(
+      '/nazdikwala/platform-secret/rotate',
+      { preHandler: userAuth },
+      controller.rotatePlatformSecret,
+    );
+    app.post('/nazdikwala/reconnect', { preHandler: userAuth }, controller.reconnect);
+    app.post(
+      '/nazdikwala/partner/ping',
+      { preHandler: [partnerHmac] },
+      controller.partnerPing,
+    );
+    app.post(
+      '/nazdikwala/platform/linked-business-display',
+      { preHandler: [platformHmac] },
+      controller.platformLinkedBusinessDisplay,
+    );
+    app.post(
+      '/nazdikwala/platform/refresh-vendor-display',
+      { preHandler: [platformHmac] },
+      controller.platformRefreshVendorDisplay,
+    );
+    app.post(
+      '/nazdikwala/platform/disconnect',
+      { preHandler: [platformHmac] },
+      controller.platformDisconnectByVendor,
+    );
+    app.post(
+      '/nazdikwala/platform/link-state',
+      { preHandler: [platformHmac] },
+      controller.platformLinkStateForVendor,
+    );
+  };
+};

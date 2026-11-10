@@ -137,7 +137,13 @@ class BusinessService {
         await _cache.saveBusinesses(merged, accountId: accountId);
       }
       if (!_businessListsJsonEqual(previousCached, merged) && _ref.mounted) {
-        _ref.invalidate(businessListProvider);
+        unawaited(
+          Future.microtask(() {
+            if (_ref.mounted) {
+              unawaited(_ref.read(businessListProvider.notifier).refresh());
+            }
+          }),
+        );
       }
     } on DioException {
       // Keep showing cache.

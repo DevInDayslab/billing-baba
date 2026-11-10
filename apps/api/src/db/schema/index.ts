@@ -14,6 +14,8 @@ export * from './enums';
 export * from './generated-documents/tables';
 export * from './identity/relations';
 export * from './identity/tables';
+export * from './integrations/relations';
+export * from './integrations/tables';
 export * from './images/tables';
 export * from './inventory/relations';
 export * from './inventory/tables';

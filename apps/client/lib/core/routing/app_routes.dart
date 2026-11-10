@@ -147,6 +147,8 @@ abstract final class AppRoutes {
   static const settingsServiceReminders = '/settings/service-reminders';
   static const settingsAccounting = '/settings/accounting';
   static const settingsMultiCurrency = '/settings/multi-currency';
+  static const settingsIntegrationsNazdikwala =
+      '/settings/integrations/nazdikwala';
   static const settingsBackup = '/settings/backup';
   static const settingsNotifications = '/settings/notifications';
   static const settingsReports = '/settings/reports';

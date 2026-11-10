@@ -74,6 +74,7 @@ dependencies:
   justkawal_excel_updated: ^5.0.0
   tabler_icons_plus: ^3.44.0
   mobile_scanner: ^7.4.0
+  qr_flutter: ^4.1.0
   image_picker: ^1.2.0
   crop_your_image: ^2.0.0
   image: ^4.5.4

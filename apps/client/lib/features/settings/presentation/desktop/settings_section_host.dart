@@ -12,6 +12,7 @@ import 'package:billing_baba/features/settings/presentation/print_settings_scree
 import 'package:billing_baba/features/settings/presentation/settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/transaction_messages_screen.dart';
 import 'package:billing_baba/features/settings/presentation/transaction_settings_screen.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/desktop/nazdikwala_integration_screen.dart';
 import 'package:flutter/material.dart';
 
 /// Keeps settings sections alive on desktop so sidebar tab switches do not remount
@@ -45,6 +46,7 @@ class _SettingsSectionHostState extends State<SettingsSectionHost> {
     ComingSoonPage(title: 'Multi Currency'),
     SettingsScreen(),
     BackupRestorePage(),
+    NazdikwalaIntegrationScreen(),
   ];
 
   static const _paths = <String>[
@@ -61,6 +63,7 @@ class _SettingsSectionHostState extends State<SettingsSectionHost> {
     AppRoutes.settingsMultiCurrency,
     AppRoutes.settingsPreferences,
     AppRoutes.settingsBackup,
+    AppRoutes.settingsIntegrationsNazdikwala,
   ];
 
   static int _indexForPath(String path) {
