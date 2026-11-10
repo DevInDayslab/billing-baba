@@ -6,6 +6,7 @@ import 'package:billing_baba/core/sync/engine/sync_coordinator.dart';
 import 'package:billing_baba/core/sync/engine/sync_scheduler.dart';
 import 'package:billing_baba/core/sync/models/sync_result.dart';
 import 'package:billing_baba/core/sync/models/sync_state.dart';
+import 'package:flutter/widgets.dart';
 
 /// Owns the offline sync runtime lifecycle and triggers.
 ///
@@ -151,9 +152,13 @@ class SyncEngine {
     if (_state.connectivity == SyncConnectivityStatus.offline) return;
 
     if (trigger == SyncScheduleTrigger.manualRefresh) {
-      unawaited(syncNow());
+      if (_isAppForeground) {
+        unawaited(syncNow());
+      }
       return;
     }
+
+    if (!_isAppForeground) return;
 
     if (_coordinator.isBusy) return;
 
@@ -164,6 +169,11 @@ class SyncEngine {
     }
     _lastAutoSyncStartedAt = now;
     unawaited(syncNow());
+  }
+
+  bool get _isAppForeground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
   }
 
   void _onConnectivity(SyncConnectivityStatus status) {

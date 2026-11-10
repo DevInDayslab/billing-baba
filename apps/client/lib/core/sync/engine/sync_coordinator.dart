@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/core/network/api_error_parser.dart';
+import 'package:billing_baba/core/network/offline_utils.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
 import 'package:billing_baba/core/sync/engine/device_identity.dart';
 import 'package:billing_baba/core/sync/engine/sync_metadata_store.dart';
@@ -463,6 +465,14 @@ class SyncCoordinator {
           }
           await _queue.clearCompleted(businessId: businessId);
         } on Object catch (error) {
+          if (_isTransientSyncTransportError(error) ||
+              SyncPauseGate.instance.isStale(syncGeneration)) {
+            return _finishDeferred(
+              emit: emit,
+              businessId: businessId,
+              message: 'Sync interrupted — will retry shortly',
+            );
+          }
           for (final job in rowJobs) {
             if (job.status == SyncQueueStatus.running) {
               await _queue.markFailed(
@@ -490,6 +500,14 @@ class SyncCoordinator {
         );
         rowsDownloaded += downloaded;
       } on Object catch (error) {
+        if (_isTransientSyncTransportError(error) ||
+            SyncPauseGate.instance.isStale(syncGeneration)) {
+          return _finishDeferred(
+            emit: emit,
+            businessId: businessId,
+            message: 'Sync interrupted — will retry shortly',
+          );
+        }
         return _finishFailure(
           emit: emit,
           error: error,
@@ -1496,6 +1514,34 @@ class SyncCoordinator {
     }
   }
 
+  Future<SyncResult> _finishDeferred({
+    required SyncStateEmitter emit,
+    required String businessId,
+    required String message,
+  }) async {
+    await _queue.resetRunningToPending(businessId: businessId);
+    final pending = await _safePendingJobs(businessId: businessId);
+    try {
+      LoggingService.instance.info('SyncCoordinator: $message');
+    } on Object {
+      // Logging may be unavailable in unit tests without dotenv.
+    }
+    emit(
+      (s) => s.copyWith(
+        lifecycle: SyncLifecycleState.idle,
+        lastResultMessage: message,
+        pendingJobs: pending.length,
+        clearError: true,
+        clearRunningJob: true,
+      ),
+    );
+    return SyncResult(
+      success: true,
+      completedAt: DateTime.now().toUtc(),
+      message: message,
+    );
+  }
+
   Future<SyncResult> _finishFailure({
     required SyncStateEmitter emit,
     required Object error,
@@ -1623,6 +1669,23 @@ class SyncCoordinator {
   @visibleForTesting
   static Set<String> get clientPushableEntityTypesForTest =>
       _clientPushableEntityTypes;
+
+  @visibleForTesting
+  static bool isTransientSyncTransportErrorForTest(Object error) =>
+      _isTransientSyncTransportError(error);
+
+  static bool _isTransientSyncTransportError(Object error) {
+    if (isOfflineError(error)) return true;
+    if (error is DioException) {
+      if (error.type == DioExceptionType.cancel) return true;
+      final inner = error.error;
+      if (inner is HttpException || inner is SocketException) return true;
+    }
+    final text = error.toString().toLowerCase();
+    return text.contains('connection abort') ||
+        text.contains('connection reset') ||
+        text.contains('broken pipe');
+  }
 
   static bool _isAuthFailure(Object error) {
     if (error is DioException) {
