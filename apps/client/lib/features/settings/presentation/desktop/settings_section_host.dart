@@ -3,6 +3,8 @@ import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/features/backup/presentation/desktop/backup_restore_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/coming_soon_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/coming_soon_page.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/desktop/nazdikwala_integration_screen.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/mobile/mobile_nazdikwala_integration_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/item_settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/accounting_settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/general_settings_screen.dart';
@@ -12,7 +14,6 @@ import 'package:billing_baba/features/settings/presentation/print_settings_scree
 import 'package:billing_baba/features/settings/presentation/settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/transaction_messages_screen.dart';
 import 'package:billing_baba/features/settings/presentation/transaction_settings_screen.dart';
-import 'package:billing_baba/features/integrations/nazdikwala/presentation/desktop/nazdikwala_integration_screen.dart';
 import 'package:flutter/material.dart';
 
 /// Keeps settings sections alive on desktop so sidebar tab switches do not remount
@@ -85,6 +86,8 @@ class _SettingsSectionHostState extends State<SettingsSectionHost> {
         );
       case AppRoutes.settingsBackup:
         return const BackupRestorePage(embedded: true);
+      case AppRoutes.settingsIntegrationsNazdikwala:
+        return const MobileNazdikwalaIntegrationScreen();
       default:
         return _sections[_indexForPath(path)];
     }

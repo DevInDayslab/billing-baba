@@ -7,9 +7,9 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/notifications/application/notification_providers.dart';
 import 'package:billing_baba/features/notifications/presentation/mobile/widgets/notification_icon_button.dart';
+import 'package:billing_baba/shared/widgets/mobile/mobile_header_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Compact mobile header — profile, business selector, and icon actions.
@@ -27,13 +27,6 @@ class MobileAppHeader extends ConsumerWidget {
   final VoidCallback? onBusinessTap;
   final bool showWelcome;
 
-  static final ButtonStyle _headerIconStyle = IconButton.styleFrom(
-    padding: EdgeInsets.zero,
-    minimumSize: const Size(28, 36),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    visualDensity: VisualDensity.compact,
-  );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final business = ref.watch(sidebarBusinessProvider);
@@ -47,11 +40,10 @@ class MobileAppHeader extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.xs,
-        AppSpacing.sm,
+        AppSpacing.md,
         AppSpacing.xs,
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
               InkWell(
                 onTap: onBusinessTap,
@@ -114,8 +106,8 @@ class MobileAppHeader extends ConsumerWidget {
                           .syncNow(),
                 icon: syncing
                     ? const SizedBox(
-                        width: 22,
-                        height: 22,
+                        width: MobileHeaderIconMetrics.iconSize,
+                        height: MobileHeaderIconMetrics.iconSize,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Icon(
@@ -125,20 +117,18 @@ class MobileAppHeader extends ConsumerWidget {
                             : AppColors.textPrimary,
                       ),
                 color: AppColors.textPrimary,
-                iconSize: 22,
-                style: _headerIconStyle,
+                iconSize: MobileHeaderIconMetrics.iconSize,
+                style: MobileHeaderIconMetrics.buttonStyle(),
               ),
               if (AppConfig.showMobileNotifications)
                 NotificationIconButton(
                   onTap: onNotificationTap,
                   unreadCount: unreadCount,
                 ),
-              IconButton(
+              MobileHeaderIconButton(
+                icon: LucideIcons.settings,
                 onPressed: onSettingsTap,
-                icon: const Icon(LucideIcons.settings),
-                color: AppColors.textPrimary,
-                iconSize: 22,
-                style: _headerIconStyle,
+                tooltip: 'Settings',
               ),
             ],
       ),
