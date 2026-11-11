@@ -77,6 +77,43 @@ class _MobileBusinessListPageState
     unawaited(ref.read(mobileBusinessPickerProvider.notifier).refresh());
   }
 
+  Future<void> _onDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete account'),
+        content: const Text(
+          'This permanently deletes your account and all businesses. '
+          "You can't undo this.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ref.read(authProvider.notifier).deleteAccount();
+      ref.read(mobileBusinessSelectionProvider.notifier).reset();
+      if (!mounted) return;
+      context.go(AppRoutes.login);
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(OfflineUiMessages.messageFor(error))),
+      );
+    }
+  }
+
   Future<void> _onLogout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -332,6 +369,30 @@ class _MobileBusinessListPageState
                 iconColor: AppColors.primary,
                 backgroundColor: AppColors.tabActiveTint,
               ),
+            PopupMenuButton<String>(
+              tooltip: 'Account options',
+              icon: Icon(
+                LucideIcons.ellipsisVertical,
+                color: AppColors.textPrimary,
+                size: 22,
+              ),
+              color: AppColors.surface,
+              shape: RoundedRectangleBorder(borderRadius: AppRadius.mdBorder),
+              onSelected: (value) {
+                if (value == 'delete_account') {
+                  unawaited(_onDeleteAccount());
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem<String>(
+                  value: 'delete_account',
+                  child: Text(
+                    'Delete account',
+                    style: TextStyle(color: AppColors.error),
+                  ),
+                ),
+              ],
+            ),
             _HeaderIconButton(
               tooltip: 'Logout',
               onPressed: _onLogout,

@@ -140,6 +140,16 @@ export function createAuthController(config: AppConfig) {
       return sendData(reply, data);
     },
 
+    deleteAccount: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<{ message: string }>> => {
+      const payload = request.user as JwtAccessPayload;
+      const service = new AuthService(request.server, config);
+      await service.deleteAccount(payload);
+      return sendData(reply, { message: 'Account deleted successfully' });
+    },
+
     updateAccountContact: async (
       request: FastifyRequest,
       reply: FastifyReply,

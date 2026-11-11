@@ -127,17 +127,14 @@ bool innerShellNavigatorCanPop(GoRouter router) {
     return false;
 }
 
-/// Mobile settings hub back — pops inner shell stacks when possible, else Home.
+/// Mobile settings hub back — returns to [AppRoutes.home].
 ///
-/// Avoids [GoRouter.pop] at the root match (can eject the signed-in shell).
+/// Settings is opened with `push` from Home but lives under a nested shell whose
+/// pages are empty placeholders; `pop` often does not leave the hub. `go(home)`
+/// matches bottom-tab navigation and reliably restores the home screen.
 Future<void> navigateBackFromMobileSettingsHub(BuildContext context) async {
-  final router = GoRouter.of(context);
-  if (router.canPop()) {
-    router.pop();
-    return;
-  }
   if (!context.mounted) return;
-  router.go(AppRoutes.home);
+  GoRouter.of(context).go(AppRoutes.home);
 }
 
 /// Mobile settings section back — returns to the section menu list.

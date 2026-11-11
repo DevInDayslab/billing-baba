@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
 import { AppError } from '../../shared/errors/app-error';
+import { BusinessRepository } from '../business/business.repository';
 import { AccountAvatarService } from '../business/business-branding.service';
 import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { AuthRepository } from './auth.repository';
@@ -544,6 +545,27 @@ export class AuthService {
       },
       entitlements,
     };
+  }
+
+  async deleteAccount(payload: JwtAccessPayload): Promise<void> {
+    const accountId = payload.account_id;
+    const accountRow = await this.repository.findAccountById(accountId);
+    if (!accountRow) {
+      throw new AppError('NOT_FOUND', 'Account not found', 404);
+    }
+
+    const memberships =
+      await this.repository.findMembershipsByAccountId(accountId);
+    const businessRepo = new BusinessRepository(getDb()!);
+
+    for (const membership of memberships) {
+      if (membership.role !== 'owner') {
+        continue;
+      }
+      await businessRepo.permanentlyDelete(membership.businessId, accountId);
+    }
+
+    await this.repository.purgeAccount(accountId);
   }
 
   async updateAccountContact(
