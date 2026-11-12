@@ -23,6 +23,7 @@ class MobileSettingsSectionsMenu extends StatelessWidget {
       AppRoutes.settingsServiceReminders => LucideIcons.bell,
       AppRoutes.settingsAccounting => LucideIcons.bookOpen,
       AppRoutes.settingsMultiCurrency => LucideIcons.badgeDollarSign,
+      AppRoutes.settingsIntegrationsNazdikwala => LucideIcons.link2,
       _ => LucideIcons.settings2,
     };
   }

@@ -2,7 +2,6 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
 import 'package:flutter/material.dart';
-
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Reusable mobile scaffold for a single global settings detail screen.
@@ -25,6 +24,7 @@ class MobileSettingsDetailPage extends StatelessWidget {
     this.actions,
     this.padding,
     this.embedded = false,
+    this.onBack,
   });
 
   final String title;
@@ -42,6 +42,8 @@ class MobileSettingsDetailPage extends StatelessWidget {
 
   /// When true, omits [Scaffold]/app bar — parent shell supplies chrome.
   final bool embedded;
+
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +98,7 @@ class MobileSettingsDetailPage extends StatelessWidget {
       appBar: MobileAppBar(
         title: title,
         showBackButton: true,
+        onBack: onBack,
         showBusinessHeader: false,
         showNotification: false,
         showSettings: false,

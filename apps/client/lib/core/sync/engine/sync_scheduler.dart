@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/logging/logging_service.dart';
+import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/core/sync/models/sync_state.dart';
 import 'package:flutter/widgets.dart';
 
@@ -77,8 +78,15 @@ class SyncScheduler with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _emit(SyncScheduleTrigger.applicationResume);
+    switch (state) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+        SyncPauseGate.instance.invalidateInFlightForAppLifecycle();
+      case AppLifecycleState.resumed:
+        _emit(SyncScheduleTrigger.applicationResume);
+      case AppLifecycleState.detached:
+        break;
     }
   }
 

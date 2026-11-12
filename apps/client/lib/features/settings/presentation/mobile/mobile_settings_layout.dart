@@ -26,7 +26,8 @@ class MobileSettingsLayout extends StatelessWidget {
     final path = router.state.uri.path;
 
     // Menu hub already provides its own scaffold and title.
-    if (path == AppRoutes.settingsPreferences) {
+    if (path == AppRoutes.settingsPreferences ||
+        path == AppRoutes.settingsIntegrationsNazdikwala) {
       return child;
     }
 

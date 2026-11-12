@@ -485,6 +485,14 @@ class AuthService {
     });
   }
 
+  Future<void> deleteAccount() async {
+    final accessToken = await _storage.readSecure(StorageKeys.accessToken);
+    if (accessToken != null && !isOfflineDevToken(accessToken)) {
+      await _repository.deleteAccount(accessToken: accessToken);
+    }
+    await clearSession();
+  }
+
   Future<void> logout() async {
     final accessToken = await _storage.readSecure(StorageKeys.accessToken);
     final refreshToken = await _storage.readSecure(StorageKeys.refreshToken);

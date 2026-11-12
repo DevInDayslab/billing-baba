@@ -575,4 +575,32 @@ export class AuthRepository {
 
     return row;
   }
+
+  async purgeAccount(accountId: string): Promise<void> {
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({
+          isDeleted: true,
+          deletedAt: now,
+          updatedAt: now,
+          syncVersion: sql`${users.syncVersion} + 1`,
+        })
+        .where(
+          and(eq(users.accountId, accountId), eq(users.isDeleted, false)),
+        );
+
+      await tx
+        .update(refreshTokens)
+        .set({ revokedAt: now })
+        .where(eq(refreshTokens.accountId, accountId));
+
+      await tx
+        .delete(deviceTrustTokens)
+        .where(eq(deviceTrustTokens.accountId, accountId));
+
+      await tx.delete(accounts).where(eq(accounts.id, accountId));
+    });
+  }
 }

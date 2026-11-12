@@ -1504,6 +1504,27 @@ class Auth extends _$Auth {
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
+  Future<void> deleteAccount() async {
+    try {
+      final service = await _service();
+      await service.deleteAccount();
+      ref.read(companySessionProvider.notifier).clear();
+      Future.microtask(() {
+        if (ref.mounted) {
+          invalidateAllBusinessScopedProviders(
+            ref,
+            includeBusinessList: true,
+          );
+        }
+      });
+    } finally {
+      ref.read(companySessionProvider.notifier).clear();
+      BusinessSelectionRetryGuard.reset();
+      AuthFlowLogger.reset();
+      state = const AuthState(status: AuthStatus.unauthenticated);
+    }
+  }
+
   Future<void> logout() async {
     try {
       final service = await _service();

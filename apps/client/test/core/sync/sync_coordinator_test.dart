@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/database/database.dart';
@@ -408,6 +409,43 @@ void main() {
     final state = await runOrchestrate();
 
     expect(state.lifecycle, SyncLifecycleState.failed);
+  });
+
+  test('push connection abort → idle with jobs pending', () async {
+    await storage.write(StorageKeys.lastOpenedBusinessId, 'biz-1');
+    await storage.write(StorageKeys.syncPullCursor, 'cursor-abc');
+    await storage.write(
+      StorageKeys.syncBootstrappedAt,
+      DateTime.utc(2026).toIso8601String(),
+    );
+    await storage.write(StorageKeys.syncLastServerSchemaVersion, '1');
+
+    api.statusPayload = {
+      'schema_version': 1,
+      'protocol_version': 1,
+      'supported_entities': ['parties', 'categories', 'items'],
+    };
+
+    await queue.enqueueRowMutation(
+      businessId: 'biz-1',
+      entityType: 'parties',
+      entityId: '00000000-0000-0000-0000-0000000000p1',
+      operation: SyncQueueOperation.create,
+      payload: {'name': 'A', 'mobile': '9000000000', 'party_type': 'customer'},
+    );
+
+    api.pushError = DioException(
+      requestOptions: RequestOptions(path: '/sync/push'),
+      error: const HttpException('Software caused connection abort'),
+    );
+
+    final state = await runOrchestrate();
+
+    expect(state.lifecycle, SyncLifecycleState.idle);
+    expect(state.lastResultMessage, contains('interrupted'));
+    expect(state.errorMessage, isNull);
+    final pending = await queue.listPending(businessId: 'biz-1');
+    expect(pending, isNotEmpty);
   });
 
   test('unsupported entity types are skipped in push batch', () async {

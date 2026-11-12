@@ -199,6 +199,15 @@ class AuthRepository {
     return _parseSession(response.data);
   }
 
+  Future<void> deleteAccount({required String accessToken}) async {
+    await _dio.delete<void>(
+      '${ApiEndpoints.auth}/me',
+      options: Options(
+        headers: {'Authorization': 'Bearer $accessToken'},
+      ),
+    );
+  }
+
   Future<void> logout({
     required String accessToken,
     required String refreshToken,
