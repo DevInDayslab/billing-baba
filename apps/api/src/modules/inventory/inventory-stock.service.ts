@@ -205,7 +205,7 @@ export async function recordMovementAndUpdateStock(
   }
 
   const { scheduleNazdikwalaAvailabilityAfterStock } = await import(
-    '../integrations/nazdikwala/nazdikwala-stock-hook'
+    '../integrations/nazdikwala/nazdikwala-stock-hook.js'
   );
   scheduleNazdikwalaAvailabilityAfterStock(params.businessId, params.itemId);
 
