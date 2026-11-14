@@ -23,6 +23,37 @@ class ManualSyncVisualStateNotifier extends Notifier<ManualSyncVisualState> {
   @override
   ManualSyncVisualState build() {
     ref.onDispose(() => _resetTimer?.cancel());
+
+    ref.listen(syncStateProvider, (previous, next) {
+      next.whenData((state) {
+        final prevLifecycle = previous?.asData?.value.lifecycle;
+
+        if (state.lifecycle == SyncLifecycleState.syncing &&
+            this.state != ManualSyncVisualState.syncing) {
+          setSyncing();
+        }
+
+        if (prevLifecycle == SyncLifecycleState.syncing &&
+            state.lifecycle == SyncLifecycleState.idle) {
+          final failed = state.errorMessage?.isNotEmpty ?? false;
+          if (failed) {
+            if (this.state != ManualSyncVisualState.failed) {
+              setFailed();
+            }
+            return;
+          }
+          if (this.state == ManualSyncVisualState.syncing) {
+            setCompleted();
+          }
+        }
+
+        if (state.lifecycle == SyncLifecycleState.failed &&
+            prevLifecycle != SyncLifecycleState.failed) {
+          setFailed();
+        }
+      });
+    });
+
     return ManualSyncVisualState.idle;
   }
 

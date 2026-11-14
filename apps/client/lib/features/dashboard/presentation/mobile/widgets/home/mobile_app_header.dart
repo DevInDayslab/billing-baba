@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state_provider.dart';
+import 'package:billing_baba/core/sync/models/sync_state.dart';
+import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -33,8 +35,13 @@ class MobileAppHeader extends ConsumerWidget {
     final userName = ref.watch(authProvider).session?.user.name ?? 'User';
     final firstName = userName.split(' ').first;
     final manualState = ref.watch(manualSyncVisualStateProvider);
+    final syncLifecycle =
+        ref.watch(syncStateProvider).value?.lifecycle ??
+        SyncLifecycleState.idle;
     final unreadCount = ref.watch(notificationUnreadCountProvider).value ?? 0;
-    final syncing = manualState == ManualSyncVisualState.syncing;
+    final syncing =
+        manualState == ManualSyncVisualState.syncing ||
+        syncLifecycle == SyncLifecycleState.syncing;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -45,93 +52,127 @@ class MobileAppHeader extends ConsumerWidget {
       ),
       child: Row(
         children: [
-              InkWell(
-                onTap: onBusinessTap,
-                borderRadius: BorderRadius.circular(22),
-                child: BusinessAvatar(
-                  name: userName,
-                  seed: business.seed,
-                  diameter: 44,
-                  logoUrl: business.logoUrl,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: InkWell(
-                  onTap: onBusinessTap,
-                  borderRadius: AppRadius.smBorder,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          InkWell(
+            onTap: onBusinessTap,
+            borderRadius: BorderRadius.circular(22),
+            child: BusinessAvatar(
+              name: userName,
+              seed: business.seed,
+              diameter: 44,
+              logoUrl: business.logoUrl,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: InkWell(
+              onTap: onBusinessTap,
+              borderRadius: AppRadius.smBorder,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (showWelcome)
+                    Text(
+                      'Welcome, $firstName 👋',
+                      style: AppTypography.inter(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.2,
+                      ),
+                    ),
+                  Row(
                     children: [
-                      if (showWelcome)
-                        Text(
-                          'Welcome, $firstName 👋',
+                      Flexible(
+                        child: Text(
+                          business.name,
                           style: AppTypography.inter(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
                             height: 1.2,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              business.name,
-                              style: AppTypography.inter(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                                height: 1.2,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const Icon(
-                            LucideIcons.chevronDown,
-                            color: AppColors.textPrimary,
-                            size: 20,
-                          ),
-                        ],
+                      ),
+                      const Icon(
+                        LucideIcons.chevronDown,
+                        color: AppColors.textPrimary,
+                        size: 20,
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               IconButton(
                 onPressed: syncing
                     ? null
                     : () => ref
                           .read(manualSyncVisualStateProvider.notifier)
                           .syncNow(),
-                icon: syncing
-                    ? const SizedBox(
-                        width: MobileHeaderIconMetrics.iconSize,
-                        height: MobileHeaderIconMetrics.iconSize,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        LucideIcons.refreshCw,
-                        color: manualState == ManualSyncVisualState.failed
-                            ? AppColors.warning
-                            : AppColors.textPrimary,
-                      ),
+                icon: _syncHeaderIcon(manualState, syncing),
                 color: AppColors.textPrimary,
                 iconSize: MobileHeaderIconMetrics.iconSize,
                 style: MobileHeaderIconMetrics.buttonStyle(),
               ),
-              if (AppConfig.showMobileNotifications)
-                NotificationIconButton(
-                  onTap: onNotificationTap,
-                  unreadCount: unreadCount,
+              if (manualState == ManualSyncVisualState.completed)
+                Text(
+                  'Synced',
+                  style: AppTypography.inter(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.success,
+                    height: 1,
+                  ),
                 ),
-              MobileHeaderIconButton(
-                icon: LucideIcons.settings,
-                onPressed: onSettingsTap,
-                tooltip: 'Settings',
-              ),
             ],
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          if (AppConfig.showMobileNotifications) ...[
+            NotificationIconButton(
+              onTap: onNotificationTap,
+              unreadCount: unreadCount,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          MobileHeaderIconButton(
+            icon: LucideIcons.settings,
+            onPressed: onSettingsTap,
+            tooltip: 'Settings',
+          ),
+        ],
       ),
     );
   }
+}
+
+Widget _syncHeaderIcon(ManualSyncVisualState manualState, bool syncing) {
+  const size = MobileHeaderIconMetrics.iconSize;
+  if (syncing) {
+    return const SizedBox(
+      width: size,
+      height: size,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
+  }
+
+  return switch (manualState) {
+    ManualSyncVisualState.completed => const Icon(
+      LucideIcons.circleCheck,
+      color: AppColors.success,
+    ),
+    ManualSyncVisualState.failed => const Icon(
+      LucideIcons.refreshCw,
+      color: AppColors.warning,
+    ),
+    ManualSyncVisualState.idle || ManualSyncVisualState.syncing => const Icon(
+      LucideIcons.refreshCw,
+      color: AppColors.textPrimary,
+    ),
+  };
 }

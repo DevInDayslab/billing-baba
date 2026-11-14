@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/platform/desktop_menu_actions.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/business/presentation/mobile/application/business_selection_controller.dart';
 import 'package:billing_baba/features/collaboration/application/navigation_permission_registry.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service.dart';
 import 'package:billing_baba/features/collaboration/domain/models/permission_module.dart';
@@ -438,6 +440,7 @@ abstract final class MobileMenuNavigation {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: const Text('Logout'),
           ),
         ],
@@ -446,6 +449,7 @@ abstract final class MobileMenuNavigation {
     if (confirmed != true || !context.mounted) return;
 
     await ref.read(authProvider.notifier).logout();
+    ref.read(mobileBusinessSelectionProvider.notifier).reset();
     if (context.mounted) context.go(AppRoutes.login);
   }
 
