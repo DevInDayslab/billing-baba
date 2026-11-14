@@ -4,6 +4,8 @@ import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_integration_provider.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_integration_models.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/data/nazdikwala_integration_repository.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_catalog_import_dialog.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_online_orders_screen.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_bottom_navigation.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
@@ -17,6 +19,17 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shimmer/shimmer.dart';
+
+Future<void> _resyncWithCatalogImport(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final notifier = ref.read(nazdikwalaIntegrationProvider.notifier);
+  await notifier.resync();
+  if (!context.mounted) return;
+  final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+  await showNazdikwalaCatalogImportFlow(context, ref, repo);
+}
 
 class MobileNazdikwalaIntegrationScreen extends ConsumerStatefulWidget {
   const MobileNazdikwalaIntegrationScreen({super.key});
@@ -102,9 +115,8 @@ class _MobileNazdikwalaIntegrationScreenState
                     ) else MobileHeaderIconButton(
                       icon: LucideIcons.refreshCw,
                       tooltip: 'Sync',
-                      onPressed: () => ref
-                          .read(nazdikwalaIntegrationProvider.notifier)
-                          .resync(),
+                      onPressed: () =>
+                          _resyncWithCatalogImport(context, ref),
                     ),
             ]
           : null,
@@ -475,9 +487,7 @@ class _ConnectedBody extends ConsumerWidget {
               child: FilledButton.icon(
                 onPressed: integration.isBusy
                     ? null
-                    : () => ref
-                        .read(nazdikwalaIntegrationProvider.notifier)
-                        .resync(),
+                    : () => _resyncWithCatalogImport(context, ref),
                 icon: integration.isBusy
                     ? const SizedBox(
                         width: 18,

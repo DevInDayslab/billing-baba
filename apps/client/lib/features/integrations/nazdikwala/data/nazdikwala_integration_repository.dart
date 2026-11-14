@@ -58,6 +58,35 @@ class NazdikwalaIntegrationRepository {
     );
   }
 
+  Future<Map<String, dynamic>> listCatalogImportCandidates({
+    int limit = 100,
+    String? cursor,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/catalog/import-candidates',
+      queryParameters: {
+        'limit': limit,
+        if (cursor != null) 'cursor': cursor,
+      },
+    );
+    return _unwrap(response.data);
+  }
+
+  Future<Map<String, dynamic>> importCatalogProducts({
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final idempotencyKey = _uuid.v4();
+    final response = await _dio.post<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/catalog/import',
+      data: {
+        'schema_version': 1,
+        'idempotency_key': idempotencyKey,
+        'items': items,
+      },
+    );
+    return _unwrap(response.data);
+  }
+
   Future<NazdikwalaIntegrationStatus> resync() async {
     final idempotencyKey = _uuid.v4();
     final response = await _dio.post<Map<String, dynamic>>(

@@ -10,6 +10,8 @@ import {
   integrationSettingsPatchSchema,
   mutateIdempotencyBodySchema,
   reconnectBodySchema,
+  catalogImportBodySchema,
+  catalogImportCandidatesQuerySchema,
 } from './nazdikwala-integration.schemas';
 import { NazdikwalaIntegrationService } from './nazdikwala-integration.service';
 import { listNazdikwalaCatalogItems } from './nazdikwala-catalog.service';
@@ -277,6 +279,46 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         idempotencyKey: parsed.data.idempotency_key,
       });
       return sendData(reply, result);
+    },
+
+    listCatalogImportCandidates: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const businessId = request.businessId;
+      if (!businessId) {
+        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+      }
+      const parsed = catalogImportCandidatesQuerySchema.safeParse(request.query);
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid query', 400);
+      }
+      const result = await service.listCatalogImportCandidates({
+        businessId,
+        cursor: parsed.data.cursor,
+        limit: parsed.data.limit,
+      });
+      return sendData(reply, result.data);
+    },
+
+    importCatalogProducts: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const businessId = request.businessId;
+      if (!businessId) {
+        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+      }
+      const parsed = catalogImportBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
+      }
+      const result = await service.importCatalogProducts({
+        businessId,
+        idempotencyKey: parsed.data.idempotency_key,
+        items: parsed.data.items,
+      });
+      return sendData(reply, result.data);
     },
 
     listCatalogItems: async (request: FastifyRequest, reply: FastifyReply) => {

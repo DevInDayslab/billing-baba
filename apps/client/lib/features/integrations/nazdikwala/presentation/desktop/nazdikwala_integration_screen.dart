@@ -6,6 +6,8 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_integration_provider.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_integration_models.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/data/nazdikwala_integration_repository.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_catalog_import_dialog.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_online_orders_screen.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
 import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
@@ -560,6 +562,17 @@ class _ConnectedSkeleton extends StatelessWidget {
   }
 }
 
+Future<void> _resyncWithCatalogImport(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final notifier = ref.read(nazdikwalaIntegrationProvider.notifier);
+  await notifier.resync();
+  if (!context.mounted) return;
+  final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+  await showNazdikwalaCatalogImportFlow(context, ref, repo);
+}
+
 class _ConnectedBody extends ConsumerWidget {
   const _ConnectedBody({required this.integration});
 
@@ -598,9 +611,7 @@ class _ConnectedBody extends ConsumerWidget {
               loading: integration.isBusy,
               onPressed: integration.isBusy
                   ? null
-                  : () => ref
-                      .read(nazdikwalaIntegrationProvider.notifier)
-                      .resync(),
+                  : () => _resyncWithCatalogImport(context, ref),
             ),
             _IntegrationActionChip(
               icon: LucideIcons.shoppingBag,
@@ -738,9 +749,7 @@ class _LinkedActiveCard extends ConsumerWidget {
                   child: InkWell(
                     onTap: isBusy
                         ? null
-                        : () => ref
-                            .read(nazdikwalaIntegrationProvider.notifier)
-                            .resync(),
+                        : () => _resyncWithCatalogImport(context, ref),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,

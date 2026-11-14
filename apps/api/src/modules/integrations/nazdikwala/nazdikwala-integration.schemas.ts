@@ -68,3 +68,21 @@ export const integrationSettingsPatchSchema = z.object({
   default_marketplace_pricing_source: z.enum(['BILLING_BABA', 'NAZDIKWALA']),
   idempotency_key: idempotencySchema,
 });
+
+export const catalogImportCandidatesQuerySchema = z.object({
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+const catalogImportLineSchema = z.object({
+  billing_baba_item_id: uuidSchema,
+  price_minor: z.number().int().min(0).optional(),
+  mrp_minor: z.number().int().min(0).optional(),
+  is_available: z.boolean().optional(),
+});
+
+export const catalogImportBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: idempotencySchema,
+  items: z.array(catalogImportLineSchema).min(1).max(100),
+});

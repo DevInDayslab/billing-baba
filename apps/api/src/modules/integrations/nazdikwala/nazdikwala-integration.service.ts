@@ -39,9 +39,14 @@ import { StorageService } from '../../storage/storage.service';
 import {
   fetchNazdikwalaLinkState,
   fetchNazdikwalaVendorDisplay,
+  notifyNazdikwalaCatalogReconcile,
   notifyNazdikwalaPlatformDisconnect,
   notifyNazdikwalaRefreshLinkedBusiness,
 } from './nazdikwala-peer-client';
+import {
+  getNazdikwalaPartner,
+  postNazdikwalaPartner,
+} from './nazdikwala-outbound-peer.client';
 import { NazdikwalaIntegrationRepository } from './nazdikwala-integration.repository';
 import {
   mergeVendorDisplay,
@@ -692,6 +697,9 @@ export class NazdikwalaIntegrationService {
       await this.notifyNazdikwalaRefreshLinkedBusiness(
         integration.nazdikwalaVendorId,
       );
+      await this.notifyNazdikwalaCatalogReconcile(
+        integration.nazdikwalaVendorId,
+      );
     }
     return this.getStatus(input.businessId);
   }
@@ -766,6 +774,87 @@ export class NazdikwalaIntegrationService {
       platformSecret,
       nazdikwalaVendorId,
     });
+  }
+
+  private async notifyNazdikwalaCatalogReconcile(
+    nazdikwalaVendorId: string,
+  ): Promise<void> {
+    const { baseUrl, platformSecret } = this.integrationPeerConfig();
+    if (!baseUrl) return;
+    await notifyNazdikwalaCatalogReconcile({
+      baseUrl,
+      platformSecret,
+      nazdikwalaVendorId,
+    });
+  }
+
+  async listCatalogImportCandidates(input: {
+    businessId: string;
+    cursor?: string;
+    limit?: number;
+  }) {
+    const integration = await this.repo.findByBusinessId(input.businessId);
+    if (!integration?.integrationId || integration.status !== 'connected') {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    const params = new URLSearchParams();
+    if (input.cursor) {
+      params.set('cursor', input.cursor);
+    }
+    if (input.limit) {
+      params.set('limit', String(input.limit));
+    }
+    const query = params.toString();
+    const path = `/integrations/billing-baba/partner/catalog/import-candidates${
+      query ? `?${query}` : ''
+    }`;
+    const peer = await getNazdikwalaPartner(this.config, {
+      integrationId: integration.integrationId,
+      path,
+    });
+    if (!peer.ok) {
+      throw new AppError(
+        'NAZDIKWALA_PEER_ERROR',
+        'Could not load catalog import candidates',
+        peer.status || 502,
+      );
+    }
+    const json = peer.json as { data?: Record<string, unknown> } | undefined;
+    return { data: json?.data ?? json };
+  }
+
+  async importCatalogProducts(input: {
+    businessId: string;
+    idempotencyKey: string;
+    items: Array<{
+      billing_baba_item_id: string;
+      price_minor?: number;
+      mrp_minor?: number;
+      is_available?: boolean;
+    }>;
+  }) {
+    const integration = await this.repo.findByBusinessId(input.businessId);
+    if (!integration?.integrationId || integration.status !== 'connected') {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    const peer = await postNazdikwalaPartner(this.config, {
+      integrationId: integration.integrationId,
+      path: '/integrations/billing-baba/partner/catalog/import',
+      body: {
+        schema_version: 1,
+        idempotency_key: input.idempotencyKey,
+        items: input.items,
+      },
+    });
+    if (!peer.ok) {
+      throw new AppError(
+        'NAZDIKWALA_PEER_ERROR',
+        'Catalog import failed',
+        peer.status || 502,
+      );
+    }
+    const json = peer.json as { data?: Record<string, unknown> } | undefined;
+    return { data: json?.data ?? json };
   }
 
   async getStatus(businessId: string) {

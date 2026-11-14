@@ -76,6 +76,16 @@ export const createNazdikwalaIntegrationRoutes = (
     );
     app.get('/nazdikwala/status', { preHandler: userRead }, controller.status);
     app.post('/nazdikwala/resync', { preHandler: userAuth }, controller.resync);
+    app.get(
+      '/nazdikwala/catalog/import-candidates',
+      { preHandler: userRead },
+      controller.listCatalogImportCandidates,
+    );
+    app.post(
+      '/nazdikwala/catalog/import',
+      { preHandler: userAuth },
+      controller.importCatalogProducts,
+    );
     app.post('/nazdikwala/disconnect', { preHandler: userAuth }, controller.disconnect);
     app.post(
       '/nazdikwala/credentials/rotate',
