@@ -1344,9 +1344,7 @@ export class NazdikwalaIntegrationService {
       integrationId,
       new Date(),
     );
-    return rows.map((row) =>
-      decryptPartnerSecret(this.integrationConfig(), row.secretCiphertext),
-    );
+    return this.decryptCredentialSecrets(rows);
   }
 
   async loadSignOutboundSecrets(integrationId: string): Promise<string[]> {
@@ -1354,9 +1352,27 @@ export class NazdikwalaIntegrationService {
       integrationId,
       new Date(),
     );
-    return rows.map((row) =>
-      decryptPartnerSecret(this.integrationConfig(), row.secretCiphertext),
-    );
+    return this.decryptCredentialSecrets(rows);
+  }
+
+  private decryptCredentialSecrets(
+    rows: Array<{ secretCiphertext: string }>,
+  ): string[] {
+    const secrets: string[] = [];
+    for (const row of rows) {
+      try {
+        const secret = decryptPartnerSecret(
+          this.integrationConfig(),
+          row.secretCiphertext,
+        );
+        if (secret.trim().length > 0) {
+          secrets.push(secret);
+        }
+      } catch {
+        continue;
+      }
+    }
+    return secrets;
   }
 
   async partnerPing() {

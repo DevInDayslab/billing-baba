@@ -34,7 +34,7 @@ Future<void> showNazdikwalaCatalogImportFlow(
 ) async {
   Map<String, dynamic> payload;
   try {
-    payload = await repository.listCatalogImportCandidates(limit: 200);
+    payload = await repository.listCatalogImportCandidates(limit: 100);
   } on Object catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

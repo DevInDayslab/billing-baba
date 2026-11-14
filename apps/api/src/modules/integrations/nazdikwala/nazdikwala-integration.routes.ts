@@ -4,6 +4,7 @@ import type { AppConfig } from '../../../config/app_config';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireBusiness } from '../../../middleware/require-business.middleware';
 import type { IntegrationRawBodyRequest } from '../shared/integration-request.types';
+import { captureIntegrationRawBody } from '../shared/integration-raw-body';
 import { createPartnerHmacPreHandler } from '../shared/partner-hmac.middleware';
 import { createPlatformHmacPreHandler } from '../shared/platform-hmac.middleware';
 import { requireOwnerOrManager } from '../shared/require-owner-or-manager.middleware';
@@ -39,18 +40,7 @@ export const createNazdikwalaIntegrationRoutes = (
         return payload;
       }
 
-      let rawBody: Buffer;
-      if (Buffer.isBuffer(payload)) {
-        rawBody = payload;
-      } else if (typeof payload === 'string') {
-        rawBody = Buffer.from(payload);
-      } else {
-        const chunks: Buffer[] = [];
-        for await (const chunk of payload as AsyncIterable<Buffer>) {
-          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-        }
-        rawBody = Buffer.concat(chunks);
-      }
+      const rawBody = await captureIntegrationRawBody(payload);
       (request as IntegrationRawBodyRequest).rawBody = rawBody;
       return Readable.from([rawBody]);
     });
