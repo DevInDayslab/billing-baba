@@ -1,14 +1,16 @@
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/settings/application/mobile_menu_catalog.dart';
 import 'package:billing_baba/features/settings/models/settings_sub_route.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_bottom_navigation.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Settings section picker — one row per category (mobile shell hub).
-class MobileSettingsSectionsMenu extends StatelessWidget {
+class MobileSettingsSectionsMenu extends ConsumerWidget {
   const MobileSettingsSectionsMenu({super.key});
 
   static IconData _iconForRoute(String route) {
@@ -29,7 +31,7 @@ class MobileSettingsSectionsMenu extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final bottomPadding = MobileBottomNavigation.contentBottomPadding(context);
 
@@ -70,6 +72,44 @@ class MobileSettingsSectionsMenu extends StatelessWidget {
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
             color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        MobileCard(
+          padding: EdgeInsets.zero,
+          onTap: () => MobileMenuNavigation.confirmLogout(context, ref),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    LucideIcons.logOut,
+                    size: 20,
+                    color: AppColors.error,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    'Logout',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],
