@@ -554,6 +554,13 @@
       "when": 1790400000000,
       "tag": "0078_integration_link_challenge_code_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1790500000000,
+      "tag": "0079_integration_credential_roles",
+      "breakpoints": true
     }
   ]
 }
