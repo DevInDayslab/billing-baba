@@ -7,10 +7,16 @@ import {
   linkCompleteBodySchema,
   linkInitiateBodySchema,
   linkPreviewBodySchema,
+  integrationSettingsPatchSchema,
   mutateIdempotencyBodySchema,
   reconnectBodySchema,
 } from './nazdikwala-integration.schemas';
 import { NazdikwalaIntegrationService } from './nazdikwala-integration.service';
+import { listNazdikwalaCatalogItems } from './nazdikwala-catalog.service';
+import { listItemAvailabilityForBusiness } from './nazdikwala-item-availability';
+import { NazdikwalaOnlineOrderService } from './nazdikwala-online-order.service';
+import type { IntegrationRawBodyRequest } from '../shared/integration-request.types';
+import { requireAuthContext } from '../../inventory/inventory.controller-helpers';
 
 export function createNazdikwalaIntegrationController(config: AppConfig) {
   const service = new NazdikwalaIntegrationService(config);
@@ -78,6 +84,7 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         nazdikwalaVendorImageUrl: parsed.data.nazdikwala_vendor_image_url,
         nazdikwalaVendorVerified: parsed.data.nazdikwala_vendor_verified,
         nazdikwalaBusinessType: parsed.data.nazdikwala_business_type,
+        nazdikwalaPartnerSecret: parsed.data.nazdikwala_partner_secret,
         correlationId: request.id,
       });
       return reply.status(200).send(result);
@@ -223,6 +230,106 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         accountId: request.accountId!,
       });
       return sendData(reply, result.data);
+    },
+
+    listAvailability: async (request: FastifyRequest, reply: FastifyReply) => {
+      const raw = request as IntegrationRawBodyRequest;
+      const businessId = raw.integrationBusinessId;
+      if (!businessId) {
+        throw new AppError('INTEGRATION_NOT_FOUND', 'Integration not found', 404);
+      }
+      const query = request.query as {
+        limit?: string;
+        cursor?: string;
+        billing_baba_item_ids?: string;
+      };
+      const limit = Number(query.limit ?? '100');
+      const itemIds = query.billing_baba_item_ids
+        ? query.billing_baba_item_ids
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean)
+        : undefined;
+      const result = await listItemAvailabilityForBusiness(businessId, {
+        limit,
+        cursor: query.cursor ?? null,
+        itemIds,
+      });
+      return reply.status(200).send({
+        schema_version: 1,
+        ...result,
+      });
+    },
+
+    patchSettings: async (request: FastifyRequest, reply: FastifyReply) => {
+      const businessId = request.businessId;
+      if (!businessId) {
+        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+      }
+      const parsed = integrationSettingsPatchSchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
+      }
+      const result = await service.patchIntegrationSettings({
+        businessId,
+        defaultMarketplacePricingSource:
+          parsed.data.default_marketplace_pricing_source,
+        idempotencyKey: parsed.data.idempotency_key,
+      });
+      return sendData(reply, result);
+    },
+
+    listCatalogItems: async (request: FastifyRequest, reply: FastifyReply) => {
+      const raw = request as IntegrationRawBodyRequest;
+      const businessId = raw.integrationBusinessId;
+      if (!businessId) {
+        throw new AppError('INTEGRATION_NOT_FOUND', 'Integration not found', 404);
+      }
+      const query = request.query as {
+        limit?: string;
+        cursor?: string;
+        updated_since?: string;
+      };
+      const limit = Number(query.limit ?? '100');
+      const result = await listNazdikwalaCatalogItems({
+        businessId,
+        limit,
+        cursor: query.cursor ?? null,
+        updatedSince: query.updated_since ?? null,
+      });
+      return reply.status(200).send(result);
+    },
+
+    listOnlineOrders: async (request: FastifyRequest, reply: FastifyReply) => {
+      const businessId = request.businessId;
+      if (!businessId) {
+        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+      }
+      const query = request.query as { status?: string };
+      const orders = new NazdikwalaOnlineOrderService(config);
+      const result = await orders.list(businessId, query.status);
+      return sendData(reply, result);
+    },
+
+    patchOnlineOrder: async (request: FastifyRequest, reply: FastifyReply) => {
+      const { businessId, accountId, userId } = requireAuthContext(request);
+      const params = request.params as { onlineOrderId?: string };
+      const body = request.body as {
+        status?: 'accepted' | 'rejected';
+        finalize?: boolean;
+      };
+      const orders = new NazdikwalaOnlineOrderService(config);
+      const result = await orders.patch(
+        businessId,
+        accountId,
+        userId,
+        params.onlineOrderId!,
+        {
+          status: body.status,
+          finalize: body.finalize === true,
+        },
+      );
+      return sendData(reply, result);
     },
   };
 }

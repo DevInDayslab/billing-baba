@@ -49,6 +49,7 @@ export const linkCompleteBodySchema = z.object({
   nazdikwala_vendor_image_url: z.string().trim().min(1).max(2048).optional(),
   nazdikwala_vendor_verified: z.boolean().optional(),
   nazdikwala_business_type: z.string().trim().min(1).max(200).optional(),
+  nazdikwala_partner_secret: z.string().min(16).max(256).optional(),
 });
 
 export const reconnectBodySchema = z.object({
@@ -59,5 +60,11 @@ export const reconnectBodySchema = z.object({
 
 export const mutateIdempotencyBodySchema = z.object({
   schema_version: z.literal(1),
+  idempotency_key: idempotencySchema,
+});
+
+export const integrationSettingsPatchSchema = z.object({
+  schema_version: z.literal(1),
+  default_marketplace_pricing_source: z.enum(['BILLING_BABA', 'NAZDIKWALA']),
   idempotency_key: idempotencySchema,
 });

@@ -421,6 +421,11 @@ export const integrationCredentialStatusEnum = pgEnum(
   ['active', 'rotating', 'revoked'],
 );
 
+export const integrationCredentialRoleEnum = pgEnum(
+  'integration_credential_role',
+  ['verify_inbound', 'sign_outbound'],
+);
+
 export const integrationAuditActorEnum = pgEnum('integration_audit_actor', [
   'user_jwt',
   'platform_hmac',

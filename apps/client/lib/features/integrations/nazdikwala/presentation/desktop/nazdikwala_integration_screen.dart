@@ -6,6 +6,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_integration_provider.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_integration_models.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_online_orders_screen.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
 import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -600,6 +601,19 @@ class _ConnectedBody extends ConsumerWidget {
                   : () => ref
                       .read(nazdikwalaIntegrationProvider.notifier)
                       .resync(),
+            ),
+            _IntegrationActionChip(
+              icon: LucideIcons.shoppingBag,
+              label: 'Marketplace orders',
+              onPressed: integration.isBusy
+                  ? null
+                  : () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const NazdikwalaOnlineOrdersScreen(),
+                        ),
+                      );
+                    },
             ),
             if (status.status == 'DISCONNECTED')
               FilledButton(

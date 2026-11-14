@@ -18,6 +18,8 @@ const captureRawBodyPaths = [
   '/nazdikwala/platform/refresh-vendor-display',
   '/nazdikwala/platform/disconnect',
   '/nazdikwala/platform/link-state',
+  '/nazdikwala/catalog/items',
+  '/nazdikwala/availability',
 ];
 
 export const createNazdikwalaIntegrationRoutes = (
@@ -110,6 +112,31 @@ export const createNazdikwalaIntegrationRoutes = (
       '/nazdikwala/platform/link-state',
       { preHandler: [platformHmac] },
       controller.platformLinkStateForVendor,
+    );
+    app.get(
+      '/nazdikwala/catalog/items',
+      { preHandler: [partnerHmac] },
+      controller.listCatalogItems,
+    );
+    app.get(
+      '/nazdikwala/availability',
+      { preHandler: [partnerHmac] },
+      controller.listAvailability,
+    );
+    app.patch(
+      '/nazdikwala/settings',
+      { preHandler: userAuth },
+      controller.patchSettings,
+    );
+    app.get(
+      '/nazdikwala/online-orders',
+      { preHandler: userRead },
+      controller.listOnlineOrders,
+    );
+    app.patch(
+      '/nazdikwala/online-orders/:onlineOrderId',
+      { preHandler: userAuth },
+      controller.patchOnlineOrder,
     );
   };
 };

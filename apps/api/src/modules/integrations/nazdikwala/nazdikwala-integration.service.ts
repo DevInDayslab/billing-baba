@@ -435,6 +435,7 @@ export class NazdikwalaIntegrationService {
     nazdikwalaVendorImageUrl?: string;
     nazdikwalaVendorVerified?: boolean;
     nazdikwalaBusinessType?: string;
+    nazdikwalaPartnerSecret?: string;
     correlationId?: string;
   }) {
     this.assertConfigured();
@@ -505,7 +506,22 @@ export class NazdikwalaIntegrationService {
         secretCiphertext: ciphertext,
         keyVersion: 1,
         status: 'active',
+        credentialRole: 'verify_inbound',
       });
+      const nwSecret = input.nazdikwalaPartnerSecret?.trim();
+      if (nwSecret && nwSecret.length >= 16) {
+        const nwCiphertext = encryptPartnerSecret(
+          this.integrationConfig(),
+          nwSecret,
+        );
+        await txRepo.insertPartnerCredential({
+          integrationId: integration.integrationId,
+          secretCiphertext: nwCiphertext,
+          keyVersion: 1,
+          status: 'active',
+          credentialRole: 'sign_outbound',
+        });
+      }
       assertTransition(
         integration.status as IntegrationStatus,
         'connected',
@@ -678,6 +694,50 @@ export class NazdikwalaIntegrationService {
       );
     }
     return this.getStatus(input.businessId);
+  }
+
+  async patchIntegrationSettings(input: {
+    businessId: string;
+    defaultMarketplacePricingSource: 'BILLING_BABA' | 'NAZDIKWALA';
+    idempotencyKey: string;
+  }) {
+    const integration = await this.repo.findByBusinessId(input.businessId);
+    if (!integration || integration.status !== 'connected') {
+      throw IntegrationErrors.integrationNotFound();
+    }
+    const scope = 'nazdikwala_settings_patch';
+    const requestHash = hashRequestBody({
+      businessId: input.businessId,
+      defaultMarketplacePricingSource: input.defaultMarketplacePricingSource,
+    });
+    const cached = await findIdempotentResponse<Record<string, unknown>>(
+      scope,
+      input.idempotencyKey,
+      requestHash,
+    );
+    if (cached) {
+      return cached;
+    }
+    await this.repo.updateIntegrationStatus(integration.integrationId, 'connected', {
+      settings: {
+        default_marketplace_pricing_source: input.defaultMarketplacePricingSource,
+      },
+    });
+    const result = {
+      schema_version: 1,
+      settings: {
+        default_marketplace_pricing_source: input.defaultMarketplacePricingSource,
+      },
+    };
+    await storeIdempotentResponse({
+      scope,
+      idempotencyKey: input.idempotencyKey,
+      requestHash,
+      response: result,
+      businessId: input.businessId,
+      integrationId: integration.integrationId,
+    });
+    return result;
   }
 
   async platformResyncVendorDisplay(nazdikwalaVendorId: string) {
@@ -1192,6 +1252,16 @@ export class NazdikwalaIntegrationService {
 
   async loadPartnerSecrets(integrationId: string): Promise<string[]> {
     const rows = await this.repo.listVerifiableCredentials(
+      integrationId,
+      new Date(),
+    );
+    return rows.map((row) =>
+      decryptPartnerSecret(this.integrationConfig(), row.secretCiphertext),
+    );
+  }
+
+  async loadSignOutboundSecrets(integrationId: string): Promise<string[]> {
+    const rows = await this.repo.listSignOutboundCredentials(
       integrationId,
       new Date(),
     );

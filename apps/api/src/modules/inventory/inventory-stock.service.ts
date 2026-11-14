@@ -204,5 +204,10 @@ export async function recordMovementAndUpdateStock(
     throw new Error('Failed to update stock level');
   }
 
+  const { scheduleNazdikwalaAvailabilityAfterStock } = await import(
+    '../integrations/nazdikwala/nazdikwala-stock-hook'
+  );
+  scheduleNazdikwalaAvailabilityAfterStock(params.businessId, params.itemId);
+
   return { movementId: movement.id, stockLevelId: updated.id };
 }

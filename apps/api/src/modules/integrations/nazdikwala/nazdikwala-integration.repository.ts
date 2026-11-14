@@ -4,10 +4,12 @@ import { businesses } from '../../../db/schema/business/tables';
 import {
   businessIntegrations,
   integrationAuthorizationCodes,
+  integrationInboundEvents,
   integrationLinkChallenges,
   integrationPartnerCredentials,
   integrationRequestNonces,
 } from '../../../db/schema/integrations/tables';
+import { onlineOrders } from '../../../db/schema/sync/tables';
 import type { IntegrationStatus } from '../shared/integration-state-machine';
 
 export class NazdikwalaIntegrationRepository {
@@ -290,6 +292,7 @@ export class NazdikwalaIntegrationRepository {
     secretCiphertext: string;
     keyVersion: number;
     status: 'active' | 'rotating' | 'revoked';
+    credentialRole?: 'verify_inbound' | 'sign_outbound';
     graceExpiresAt?: Date | null;
   }) {
     const [row] = await this.db
@@ -298,6 +301,7 @@ export class NazdikwalaIntegrationRepository {
         integrationId: input.integrationId,
         secretCiphertext: input.secretCiphertext,
         keyVersion: input.keyVersion,
+        credentialRole: input.credentialRole ?? 'verify_inbound',
         status: input.status,
         graceExpiresAt: input.graceExpiresAt ?? null,
       })
@@ -331,6 +335,26 @@ export class NazdikwalaIntegrationRepository {
       .where(
         and(
           eq(integrationPartnerCredentials.integrationId, integrationId),
+          eq(integrationPartnerCredentials.credentialRole, 'verify_inbound'),
+          or(
+            eq(integrationPartnerCredentials.status, 'active'),
+            and(
+              eq(integrationPartnerCredentials.status, 'rotating'),
+              gt(integrationPartnerCredentials.graceExpiresAt, now),
+            ),
+          ),
+        ),
+      );
+  }
+
+  async listSignOutboundCredentials(integrationId: string, now: Date) {
+    return this.db
+      .select()
+      .from(integrationPartnerCredentials)
+      .where(
+        and(
+          eq(integrationPartnerCredentials.integrationId, integrationId),
+          eq(integrationPartnerCredentials.credentialRole, 'sign_outbound'),
           or(
             eq(integrationPartnerCredentials.status, 'active'),
             and(
@@ -392,5 +416,128 @@ export class NazdikwalaIntegrationRepository {
       .onConflictDoNothing()
       .returning({ nonce: integrationRequestNonces.nonce });
     return inserted.length > 0;
+  }
+
+  async tryInsertInboundEvent(input: {
+    integrationId: string;
+    eventId: string;
+    eventType: string;
+  }): Promise<boolean> {
+    const inserted = await this.db
+      .insert(integrationInboundEvents)
+      .values({
+        integrationId: input.integrationId,
+        eventId: input.eventId,
+        eventType: input.eventType,
+      })
+      .onConflictDoNothing()
+      .returning({ eventId: integrationInboundEvents.eventId });
+    return inserted.length > 0;
+  }
+
+  async findOnlineOrder(businessId: string, externalOrderId: string) {
+    const [row] = await this.db
+      .select()
+      .from(onlineOrders)
+      .where(
+        and(
+          eq(onlineOrders.businessId, businessId),
+          eq(onlineOrders.externalOrderId, externalOrderId),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  async upsertOnlineOrder(input: {
+    businessId: string;
+    externalOrderId: string;
+    status: 'pending' | 'accepted' | 'rejected' | 'completed';
+    totalAmount: string;
+    orderPayload: Record<string, unknown>;
+    partyId?: string | null;
+    salesDocumentId?: string | null;
+  }) {
+    const existing = await this.findOnlineOrder(
+      input.businessId,
+      input.externalOrderId,
+    );
+    if (existing) {
+      const [row] = await this.db
+        .update(onlineOrders)
+        .set({
+          status: input.status,
+          totalAmount: input.totalAmount,
+          orderPayload: input.orderPayload,
+          partyId: input.partyId ?? existing.partyId,
+          salesDocumentId:
+            input.salesDocumentId ?? existing.salesDocumentId ?? null,
+          updatedAt: new Date(),
+        })
+        .where(eq(onlineOrders.id, existing.id))
+        .returning();
+      return row!;
+    }
+    const [row] = await this.db
+      .insert(onlineOrders)
+      .values({
+        businessId: input.businessId,
+        externalOrderId: input.externalOrderId,
+        status: input.status,
+        totalAmount: input.totalAmount,
+        orderPayload: input.orderPayload,
+        partyId: input.partyId ?? null,
+        salesDocumentId: input.salesDocumentId ?? null,
+      })
+      .returning();
+    if (!row) {
+      throw new Error('Failed to insert online order');
+    }
+    return row;
+  }
+
+  async findOnlineOrderById(businessId: string, onlineOrderId: string) {
+    const [row] = await this.db
+      .select()
+      .from(onlineOrders)
+      .where(
+        and(
+          eq(onlineOrders.businessId, businessId),
+          eq(onlineOrders.id, onlineOrderId),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  async listOnlineOrders(businessId: string, status?: string) {
+    const filters = [eq(onlineOrders.businessId, businessId)];
+    if (status) {
+      filters.push(eq(onlineOrders.status, status as typeof onlineOrders.$inferSelect.status));
+    }
+    return this.db
+      .select()
+      .from(onlineOrders)
+      .where(and(...filters))
+      .orderBy(desc(onlineOrders.receivedAt))
+      .limit(100);
+  }
+
+  async updateOnlineOrder(
+    businessId: string,
+    onlineOrderId: string,
+    patch: Partial<typeof onlineOrders.$inferInsert>,
+  ) {
+    const [row] = await this.db
+      .update(onlineOrders)
+      .set({ ...patch, updatedAt: new Date() })
+      .where(
+        and(
+          eq(onlineOrders.businessId, businessId),
+          eq(onlineOrders.id, onlineOrderId),
+        ),
+      )
+      .returning();
+    return row ?? null;
   }
 }

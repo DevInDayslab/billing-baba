@@ -1,5 +1,6 @@
 import 'package:billing_baba/core/network/api_endpoints.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_integration_models.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
@@ -78,6 +79,43 @@ class NazdikwalaIntegrationRepository {
         'nazdikwala_vendor_id': nazdikwalaVendorId,
         'idempotency_key': idempotencyKey,
       },
+    );
+  }
+
+  Future<List<NazdikwalaOnlineOrder>> listOnlineOrders({String? status}) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/online-orders',
+      queryParameters: status == null ? null : {'status': status},
+    );
+    final envelope = _unwrap(response.data);
+    final raw = envelope['data'];
+    if (raw is! List) {
+      return [];
+    }
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(NazdikwalaOnlineOrder.fromJson)
+        .toList();
+  }
+
+  Future<void> acceptOnlineOrder(String onlineOrderId) async {
+    await _dio.patch<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId',
+      data: {'status': 'accepted'},
+    );
+  }
+
+  Future<void> rejectOnlineOrder(String onlineOrderId) async {
+    await _dio.patch<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId',
+      data: {'status': 'rejected'},
+    );
+  }
+
+  Future<void> finalizeOnlineOrder(String onlineOrderId) async {
+    await _dio.patch<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId',
+      data: {'finalize': true},
     );
   }
 }

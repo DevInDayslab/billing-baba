@@ -32,11 +32,16 @@ import type {
 } from './item.types';
 import { ItemMediaService } from './item-media.service';
 import { normalizeMasterName } from '../../shared/utils/master-name';
+import {
+  emitNazdikwalaProductItemUpsert,
+  emitNazdikwalaProductPrice,
+} from '../integrations/nazdikwala/nazdikwala-event-emitter';
 
 export class ItemService extends InventoryServiceBase {
   private readonly repository: ItemRepository;
   private readonly db: NonNullable<ReturnType<typeof getDb>>;
   private readonly media?: ItemMediaService;
+  private readonly config?: AppConfig;
 
   constructor(config?: AppConfig) {
     super();
@@ -49,6 +54,7 @@ export class ItemService extends InventoryServiceBase {
       );
     }
     this.db = db;
+    this.config = config;
     this.repository = new ItemRepository(db);
     if (config) {
       this.media = new ItemMediaService({
@@ -303,8 +309,23 @@ export class ItemService extends InventoryServiceBase {
         input.alternative_item_ids,
         userId ?? null,
       );
-      return (await this.repository.findById(businessId, itemId)) ?? created;
+      const refreshed =
+        (await this.repository.findById(businessId, itemId)) ?? created;
+      void emitNazdikwalaProductItemUpsert(this.config, {
+        businessId,
+        itemId,
+        salePrice: normalizeMoney(input.sale_price),
+        changeKind: 'CATALOG_SYNC',
+      });
+      return refreshed;
     }
+
+    void emitNazdikwalaProductItemUpsert(this.config, {
+      businessId,
+      itemId,
+      salePrice: normalizeMoney(input.sale_price),
+      changeKind: 'CATALOG_SYNC',
+    });
 
     return created;
   }
@@ -417,10 +438,16 @@ export class ItemService extends InventoryServiceBase {
       input.sale_price !== undefined &&
       normalizeMoney(input.sale_price) !== existing.salePrice
     ) {
+      const nextPrice = normalizeMoney(input.sale_price);
       await this.repository.insertPriceHistory(this.db, businessId, itemId, {
-        price: normalizeMoney(input.sale_price),
+        price: nextPrice,
         pricingTier: 'tier_1',
         changedBy: userId ?? null,
+      });
+      void emitNazdikwalaProductPrice(this.config, {
+        businessId,
+        itemId,
+        salePrice: nextPrice,
       });
     }
 

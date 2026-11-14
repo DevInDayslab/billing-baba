@@ -3,6 +3,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   uniqueIndex,
   uuid,
@@ -11,6 +12,7 @@ import { businesses } from '../business/tables';
 import { timestamptz, uuidPrimaryKey } from '../columns';
 import {
   integrationAuditActorEnum,
+  integrationCredentialRoleEnum,
   integrationCredentialStatusEnum,
   integrationProviderEnum,
   integrationStatusEnum,
@@ -108,6 +110,9 @@ export const integrationPartnerCredentials = pgTable(
       .references(() => businessIntegrations.integrationId),
     secretCiphertext: text('secret_ciphertext').notNull(),
     keyVersion: integer('key_version').notNull().default(1),
+    credentialRole: integrationCredentialRoleEnum('credential_role')
+      .notNull()
+      .default('verify_inbound'),
     status: integrationCredentialStatusEnum('status').notNull().default('active'),
     graceExpiresAt: timestamptz('grace_expires_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
@@ -119,6 +124,25 @@ export const integrationPartnerCredentials = pgTable(
       table.integrationId,
       table.status,
     ),
+  ],
+);
+
+export const integrationInboundEvents = pgTable(
+  'integration_inbound_events',
+  {
+    integrationId: uuid('integration_id')
+      .notNull()
+      .references(() => businessIntegrations.integrationId),
+    eventId: uuid('event_id').notNull(),
+    eventType: text('event_type').notNull(),
+    processedAt: timestamptz('processed_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.integrationId, table.eventId],
+      name: 'integration_inbound_events_pkey',
+    }),
+    index('idx_integration_inbound_events_integration').on(table.integrationId),
   ],
 );
 
