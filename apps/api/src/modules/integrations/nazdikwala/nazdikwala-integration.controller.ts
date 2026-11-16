@@ -360,6 +360,8 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       const body = request.body as {
         status?: 'accepted' | 'rejected';
         finalize?: boolean;
+        to_status?: 'PACKING' | 'OUT_FOR_DELIVERY' | 'DELIVERED';
+        assign_platform_delivery?: boolean;
       };
       const orders = new NazdikwalaOnlineOrderService(config);
       const result = await orders.patch(
@@ -370,6 +372,8 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         {
           status: body.status,
           finalize: body.finalize === true,
+          to_status: body.to_status,
+          assign_platform_delivery: body.assign_platform_delivery === true,
         },
       );
       return sendData(reply, result);

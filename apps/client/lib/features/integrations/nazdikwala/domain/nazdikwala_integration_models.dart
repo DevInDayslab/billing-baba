@@ -113,6 +113,49 @@ class NazdikwalaIntegrationStatus {
   final String? syncStatusMessage;
   final bool orderPopupsEnabled;
 
+  NazdikwalaIntegrationStatus copyWith({
+    bool? connected,
+    String? status,
+    String? integrationId,
+    String? nazdikwalaVendorId,
+    String? nazdikwalaShopId,
+    String? nazdikwalaVendorName,
+    String? nazdikwalaVendorCity,
+    String? nazdikwalaVendorState,
+    String? nazdikwalaVendorImageUrl,
+    bool? nazdikwalaVendorVerified,
+    String? nazdikwalaBusinessType,
+    DateTime? connectedAt,
+    DateTime? lastEventAt,
+    String? lastError,
+    String? linkHealth,
+    String? syncStatusMessage,
+    bool? orderPopupsEnabled,
+  }) {
+    return NazdikwalaIntegrationStatus(
+      connected: connected ?? this.connected,
+      status: status ?? this.status,
+      integrationId: integrationId ?? this.integrationId,
+      nazdikwalaVendorId: nazdikwalaVendorId ?? this.nazdikwalaVendorId,
+      nazdikwalaShopId: nazdikwalaShopId ?? this.nazdikwalaShopId,
+      nazdikwalaVendorName: nazdikwalaVendorName ?? this.nazdikwalaVendorName,
+      nazdikwalaVendorCity: nazdikwalaVendorCity ?? this.nazdikwalaVendorCity,
+      nazdikwalaVendorState: nazdikwalaVendorState ?? this.nazdikwalaVendorState,
+      nazdikwalaVendorImageUrl:
+          nazdikwalaVendorImageUrl ?? this.nazdikwalaVendorImageUrl,
+      nazdikwalaVendorVerified:
+          nazdikwalaVendorVerified ?? this.nazdikwalaVendorVerified,
+      nazdikwalaBusinessType:
+          nazdikwalaBusinessType ?? this.nazdikwalaBusinessType,
+      connectedAt: connectedAt ?? this.connectedAt,
+      lastEventAt: lastEventAt ?? this.lastEventAt,
+      lastError: lastError ?? this.lastError,
+      linkHealth: linkHealth ?? this.linkHealth,
+      syncStatusMessage: syncStatusMessage ?? this.syncStatusMessage,
+      orderPopupsEnabled: orderPopupsEnabled ?? this.orderPopupsEnabled,
+    );
+  }
+
   static final _uuidPattern = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );

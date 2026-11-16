@@ -86,7 +86,11 @@ class _NotificationsCenterViewState
         .read(notificationActionsProvider.notifier)
         .markRead(notification.id);
     if (!mounted) return;
-    NotificationNavigation.navigate(GoRouter.of(context), notification);
+    NotificationNavigation.navigate(
+      GoRouter.of(context),
+      notification,
+      ref: ref,
+    );
   }
 
   @override

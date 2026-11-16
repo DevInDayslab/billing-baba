@@ -11,7 +11,8 @@ class NazdikwalaOrderPopupSettingsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final integration = ref.watch(nazdikwalaIntegrationProvider);
     final enabled = integration.status?.orderPopupsEnabled ?? false;
-    final busy = integration.isBusy;
+    final canToggle =
+        integration.phase == NazdikwalaIntegrationUiPhase.connected;
 
     return GeneralSettingsSectionCard(
       title: 'Notifications',
@@ -49,11 +50,11 @@ class NazdikwalaOrderPopupSettingsSection extends ConsumerWidget {
               ),
               Switch(
                 value: enabled,
-                onChanged: busy
-                    ? null
-                    : (next) => ref
+                onChanged: canToggle
+                    ? (next) => ref
                         .read(nazdikwalaIntegrationProvider.notifier)
-                        .setOrderPopupsEnabled(next),
+                        .setOrderPopupsEnabled(next)
+                    : null,
               ),
             ],
           ),

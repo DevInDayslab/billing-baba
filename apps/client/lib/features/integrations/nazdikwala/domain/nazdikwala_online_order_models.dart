@@ -65,4 +65,51 @@ class NazdikwalaOnlineOrder {
   }
 
   bool get isPendingVendorDecision => status == 'pending';
+
+  String? get nwOrderStatus => orderPayload?['order_status']?.toString();
+
+  String get fulfillmentType =>
+      orderPayload?['fulfillment_type']?.toString() ?? 'MERCHANT_DELIVERY';
+
+  String get paymentMode => orderPayload?['payment_mode']?.toString() ?? '';
+
+  String get paymentStatus => orderPayload?['payment_status']?.toString() ?? '';
+
+  bool get needsPreparation => orderPayload?['needs_preparation'] == true;
+
+  String? get platformDeliveryStatus =>
+      orderPayload?['platform_delivery_status']?.toString();
+
+  bool get awaitsVendorAcceptance {
+    if (status == 'pending') return true;
+    return nwOrderStatus == 'PENDING_VENDOR_ACCEPTANCE';
+  }
+
+  bool get isActiveInStore {
+    if (awaitsVendorAcceptance) return true;
+    if (status == 'accepted') {
+      const inFlight = {'CONFIRMED', 'PACKING', 'OUT_FOR_DELIVERY'};
+      final nw = nwOrderStatus ?? '';
+      if (inFlight.contains(nw)) return true;
+    }
+    return false;
+  }
+
+  bool get canCreateInvoice {
+    if (status != 'accepted') return false;
+    final nw = nwOrderStatus ?? '';
+    if (nw == 'DELIVERED' || nw == 'COMPLETED') return true;
+    if (nw.isEmpty) return true;
+    return false;
+  }
+
+  List<String> get lineItemLabels {
+    final lines = orderPayload?['lines'];
+    if (lines is! List) return const [];
+    return [
+      for (final line in lines)
+        if (line is Map)
+          '${line['quantity'] ?? 1}× ${line['product_name_snapshot'] ?? 'Item'}',
+    ];
+  }
 }

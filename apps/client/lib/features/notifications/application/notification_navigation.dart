@@ -1,6 +1,10 @@
+import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
+import 'package:billing_baba/features/dashboard/application/dashboard_widget_preferences_provider.dart';
+import 'package:billing_baba/features/dashboard/models/dashboard_side_widget.dart';
 import 'package:billing_baba/features/notifications/domain/models/notification_model.dart';
 import 'package:billing_baba/features/notifications/domain/models/notification_type.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// Resolves notification tap targets into app routes.
@@ -31,10 +35,27 @@ abstract final class NotificationNavigation {
       NotificationType.outstandingReminder => AppRoutes.parties,
       NotificationType.appUpdate => AppRoutes.settingsTab('about'),
       NotificationType.welcome => AppRoutes.home,
+      NotificationType.nazdikwalaOnlineOrder => AppRoutes.home,
     };
   }
 
-  static void navigate(GoRouter router, AppNotification notification) {
+  static void navigate(
+    GoRouter router,
+    AppNotification notification, {
+    WidgetRef? ref,
+  }) {
+    if (notification.type == NotificationType.nazdikwalaOnlineOrder) {
+      if (AppPlatform.current.isDesktop) {
+        ref
+            ?.read(dashboardActiveTabProvider.notifier)
+            .select(DashboardHomeTab.myOnlineStore);
+        router.go(AppRoutes.home);
+      } else {
+        router.push(AppRoutes.settingsIntegrationsNazdikwala);
+      }
+      return;
+    }
+
     final route = resolveRoute(notification);
     if (route == null) return;
     router.push(route);

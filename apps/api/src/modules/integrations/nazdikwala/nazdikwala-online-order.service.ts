@@ -7,6 +7,7 @@ import {
   emitNazdikwalaOrderStatus,
 } from './nazdikwala-event-emitter';
 import { finalizeOnlineOrderAsSalesDocument } from './nazdikwala-online-order-sales';
+import { postNazdikwalaPartner } from './nazdikwala-outbound-peer.client';
 
 export class NazdikwalaOnlineOrderService {
   private readonly repo = new NazdikwalaIntegrationRepository(getDb()!);
@@ -29,6 +30,8 @@ export class NazdikwalaOnlineOrderService {
     input: {
       status?: 'accepted' | 'rejected';
       finalize?: boolean;
+      to_status?: 'PACKING' | 'OUT_FOR_DELIVERY' | 'DELIVERED';
+      assign_platform_delivery?: boolean;
     },
   ) {
     const row = await this.repo.findOnlineOrderById(businessId, onlineOrderId);
@@ -130,6 +133,76 @@ export class NazdikwalaOnlineOrderService {
         status: 'completed',
         sales_document_id: salesDocumentId,
         document_number: documentNumber,
+      };
+    }
+
+    if (input.to_status || input.assign_platform_delivery) {
+      if (row.status !== 'accepted') {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'Only accepted orders can be fulfilled',
+          422,
+        );
+      }
+      if (input.to_status && input.assign_platform_delivery) {
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'Provide either to_status or assign_platform_delivery',
+          400,
+        );
+      }
+
+      const peer = await postNazdikwalaPartner(this.config, {
+        integrationId: integration.integrationId,
+        path: `/integrations/billing-baba/partner/orders/${nazdikwalaOrderId}/fulfillment`,
+        body: {
+          schema_version: 1,
+          ...(input.to_status ? { to_status: input.to_status } : {}),
+          ...(input.assign_platform_delivery
+            ? { assign_platform_delivery: true }
+            : {}),
+        },
+      });
+
+      if (!peer.ok) {
+        const peerMessage =
+          peer.json &&
+          typeof peer.json === 'object' &&
+          'error' in peer.json &&
+          peer.json.error &&
+          typeof peer.json.error === 'object' &&
+          'message' in peer.json.error
+            ? String((peer.json.error as { message?: string }).message)
+            : 'Fulfillment request failed';
+        throw new AppError('INTEGRATION_PEER_ERROR', peerMessage, 502);
+      }
+
+      const peerData =
+        peer.json &&
+        typeof peer.json === 'object' &&
+        'data' in peer.json &&
+        peer.json.data &&
+        typeof peer.json.data === 'object'
+          ? (peer.json.data as Record<string, unknown>)
+          : {};
+      const nwStatus =
+        typeof peerData.order_status === 'string'
+          ? peerData.order_status
+          : undefined;
+
+      if (nwStatus) {
+        await this.repo.updateOnlineOrder(businessId, onlineOrderId, {
+          orderPayload: {
+            ...orderPayload,
+            order_status: nwStatus,
+          },
+        });
+      }
+
+      return {
+        schema_version: 1,
+        status: row.status,
+        order_status: nwStatus ?? orderPayload.order_status,
       };
     }
 

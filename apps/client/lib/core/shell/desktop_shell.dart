@@ -21,6 +21,7 @@ import 'package:billing_baba/features/dashboard/application/shell_sidebar_provid
 import 'package:billing_baba/features/dashboard/models/quick_create_action.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/app_top_bar.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/quick_create_menu.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_order_notification_watcher.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_overlay.dart';
 import 'package:billing_baba/features/other_products/models/other_product_sub_route.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
@@ -482,6 +483,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // Bootstrap is owned by [createAppRouter] (ref.watch there). Watching it
     // again here is redundant and pulled session/auth listen churn into shell
     // rebuilds during company open.
+    ref.watch(nazdikwalaOnlineOrderNotificationWatcherProvider);
     final permissions = ref.watch(permissionServiceProvider);
     final saleScreenWindowMode = ref.watch(saleScreenWindowModeProvider);
     final hideShellChrome = AppRoutes.shouldHideShellChrome(

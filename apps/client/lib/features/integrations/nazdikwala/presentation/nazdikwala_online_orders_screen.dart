@@ -1,5 +1,6 @@
-import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_integration_provider.dart';
-import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_orders_provider.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_fulfillment.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/widgets/nazdikwala_online_order_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,133 +14,124 @@ class NazdikwalaOnlineOrdersScreen extends ConsumerStatefulWidget {
 
 class _NazdikwalaOnlineOrdersScreenState
     extends ConsumerState<NazdikwalaOnlineOrdersScreen> {
-  List<NazdikwalaOnlineOrder> _orders = const [];
-  bool _loading = true;
-  String? _error;
+  String? _mutatingOrderId;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    Future.microtask(
+      () => ref.read(nazdikwalaOnlineOrdersProvider.notifier).refresh(),
+    );
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _runMutation(
+    String orderId,
+    Future<void> Function() action,
+  ) async {
+    setState(() => _mutatingOrderId = orderId);
     try {
-      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
-      final orders = await repo.listOnlineOrders();
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _orders = orders;
-        _loading = false;
-      });
+      await action();
     } catch (error) {
-      if (!mounted) {
-        return;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _mutatingOrderId = null);
       }
-      setState(() {
-        _error = error.toString();
-        _loading = false;
-      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final ordersState = ref.watch(nazdikwalaOnlineOrdersProvider);
+    final orders = ordersState.filteredOrders;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Nazdikwala marketplace orders'),
         actions: [
-          IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+          IconButton(
+            onPressed: ordersState.isRefreshing
+                ? null
+                : () =>
+                    ref.read(nazdikwalaOnlineOrdersProvider.notifier).refresh(),
+            icon: const Icon(Icons.refresh),
+          ),
         ],
       ),
-      body: _loading
+      body: ordersState.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? Center(child: Text(_error!))
-              : _orders.isEmpty
+          : ordersState.errorMessage != null && orders.isEmpty
+              ? Center(child: Text(ordersState.errorMessage!))
+              : orders.isEmpty
                   ? const Center(child: Text('No online orders yet'))
                   : ListView.separated(
-                      itemCount: _orders.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      padding: const EdgeInsets.all(16),
+                      itemCount: orders.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
-                        final order = _orders[index];
-                        return _OnlineOrderTile(
+                        final order = orders[index];
+                        final busy = _mutatingOrderId == order.id;
+                        return NazdikwalaOnlineOrderTile(
                           order: order,
-                          onAccept: () => _mutate(
-                            () => ref
-                                .read(nazdikwalaIntegrationRepositoryProvider.future)
-                                .then((repo) => repo.acceptOnlineOrder(order.id)),
-                          ),
-                          onReject: () => _mutate(
-                            () => ref
-                                .read(nazdikwalaIntegrationRepositoryProvider.future)
-                                .then((repo) => repo.rejectOnlineOrder(order.id)),
-                          ),
-                          onFinalize: () => _mutate(
-                            () => ref
-                                .read(nazdikwalaIntegrationRepositoryProvider.future)
-                                .then((repo) => repo.finalizeOnlineOrder(order.id)),
-                          ),
+                          isBusy: busy,
+                          onAccept: order.awaitsVendorAcceptance
+                              ? () => _runMutation(
+                                    order.id,
+                                    () => ref
+                                        .read(nazdikwalaOnlineOrdersProvider
+                                            .notifier)
+                                        .acceptOrder(order.id),
+                                  )
+                              : null,
+                          onReject: order.awaitsVendorAcceptance
+                              ? () => _runMutation(
+                                    order.id,
+                                    () => ref
+                                        .read(nazdikwalaOnlineOrdersProvider
+                                            .notifier)
+                                        .rejectOrder(order.id),
+                                  )
+                              : null,
+                          onFinalize: order.canCreateInvoice
+                              ? () => _runMutation(
+                                    order.id,
+                                    () => ref
+                                        .read(nazdikwalaOnlineOrdersProvider
+                                            .notifier)
+                                        .finalizeOrder(order.id),
+                                  )
+                              : null,
+                          onFulfillment: order.status == 'accepted' &&
+                                  !order.canCreateInvoice
+                              ? (action) => _runMutation(
+                                    order.id,
+                                    () {
+                                      final notifier = ref.read(
+                                        nazdikwalaOnlineOrdersProvider.notifier,
+                                      );
+                                      return switch (action.kind) {
+                                        NazdikwalaFulfillmentMutationKind
+                                            .toStatus =>
+                                          notifier.fulfillOrder(
+                                            order.id,
+                                            toStatus: action.toStatus,
+                                          ),
+                                        NazdikwalaFulfillmentMutationKind
+                                            .assignPlatformDelivery =>
+                                          notifier.fulfillOrder(
+                                            order.id,
+                                            assignPlatformDelivery: true,
+                                          ),
+                                      };
+                                    },
+                                  )
+                              : null,
                         );
                       },
                     ),
-    );
-  }
-
-  Future<void> _mutate(Future<void> Function() action) async {
-    try {
-      await action();
-      await _load();
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
-    }
-  }
-}
-
-class _OnlineOrderTile extends StatelessWidget {
-  const _OnlineOrderTile({
-    required this.order,
-    required this.onAccept,
-    required this.onReject,
-    required this.onFinalize,
-  });
-
-  final NazdikwalaOnlineOrder order;
-  final VoidCallback onAccept;
-  final VoidCallback onReject;
-  final VoidCallback onFinalize;
-
-  @override
-  Widget build(BuildContext context) {
-    final payload = order.orderPayload ?? const {};
-    final orderNumber = payload['order_number']?.toString() ?? order.externalOrderId;
-    return ListTile(
-      title: Text('Order $orderNumber'),
-      subtitle: Text(
-        'Status: ${order.status} · Total: ₹${order.totalAmount}',
-      ),
-      trailing: Wrap(
-        spacing: 8,
-        children: [
-          if (order.status == 'pending')
-            TextButton(onPressed: onAccept, child: const Text('Accept')),
-          if (order.status == 'pending')
-            TextButton(onPressed: onReject, child: const Text('Reject')),
-          if (order.status == 'accepted')
-            FilledButton(onPressed: onFinalize, child: const Text('Invoice')),
-        ],
-      ),
     );
   }
 }

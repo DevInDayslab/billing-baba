@@ -148,6 +148,20 @@ class NazdikwalaIntegrationRepository {
     );
   }
 
+  Future<void> patchOnlineOrderFulfillment(
+    String onlineOrderId, {
+    String? toStatus,
+    bool assignPlatformDelivery = false,
+  }) async {
+    await _dio.patch<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId',
+      data: {
+        if (toStatus != null) 'to_status': toStatus,
+        if (assignPlatformDelivery) 'assign_platform_delivery': true,
+      },
+    );
+  }
+
   Future<bool> patchOrderPopupsEnabled({required bool enabled}) async {
     final idempotencyKey = _uuid.v4();
     final response = await _dio.patch<Map<String, dynamic>>(

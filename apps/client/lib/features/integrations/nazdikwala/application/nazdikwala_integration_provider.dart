@@ -343,14 +343,27 @@ class NazdikwalaIntegrationNotifier
   Future<void> setOrderPopupsEnabled(bool enabled) async {
     final current = state.status;
     if (current == null || !current.connected) return;
-    state = state.copyWith(isBusy: true, clearError: true);
+    if (current.orderPopupsEnabled == enabled) return;
+
+    final previous = current.orderPopupsEnabled;
+    final optimistic = current.copyWith(orderPopupsEnabled: enabled);
+    state = state.copyWith(status: optimistic, clearError: true);
+    unawaited(_persistStatus(optimistic));
+
     try {
       final repo = await _repo();
-      await repo.patchOrderPopupsEnabled(enabled: enabled);
-      await refresh(silent: true);
-      state = state.copyWith(isBusy: false, clearError: true);
+      final confirmed = await repo.patchOrderPopupsEnabled(enabled: enabled);
+      if (confirmed != enabled) {
+        final reconciled = optimistic.copyWith(orderPopupsEnabled: confirmed);
+        state = state.copyWith(status: reconciled);
+        unawaited(_persistStatus(reconciled));
+      }
     } on Object catch (e) {
-      state = state.copyWith(isBusy: false, errorMessage: _mapError(e));
+      state = state.copyWith(
+        status: current.copyWith(orderPopupsEnabled: previous),
+        errorMessage: _mapError(e),
+      );
+      unawaited(_persistStatus(current));
     }
   }
 

@@ -1,5 +1,8 @@
+import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/dashboard/application/dashboard_widget_preferences_provider.dart';
+import 'package:billing_baba/features/dashboard/models/dashboard_side_widget.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_order_popup_provider.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_online_orders_screen.dart';
@@ -132,12 +135,19 @@ class NazdikwalaNewOrderPopupCard extends ConsumerWidget {
                         ? null
                         : () {
                             notifier.dismissActive();
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    const NazdikwalaOnlineOrdersScreen(),
-                              ),
-                            );
+                            if (AppPlatform.current.isDesktop) {
+                              ref
+                                  .read(dashboardActiveTabProvider.notifier)
+                                  .select(DashboardHomeTab.myOnlineStore);
+                              context.go(AppRoutes.home);
+                            } else {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      const NazdikwalaOnlineOrdersScreen(),
+                                ),
+                              );
+                            }
                           },
                     child: const Text('View details'),
                   ),

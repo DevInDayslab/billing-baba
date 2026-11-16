@@ -116,7 +116,11 @@ class _DesktopNotificationPopoverPanelState
         .markRead(notification.id);
     widget.onClose();
     if (!mounted) return;
-    NotificationNavigation.navigate(GoRouter.of(context), notification);
+    NotificationNavigation.navigate(
+      GoRouter.of(context),
+      notification,
+      ref: ref,
+    );
   }
 
   Future<void> _confirmDeleteAll() async {
