@@ -1,6 +1,9 @@
-import { and, asc, eq, gt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, or } from 'drizzle-orm';
+import type { AppConfig } from '../../../config/app_config';
 import { getDb } from '../../../db/client';
+import { users } from '../../../db/schema/identity/tables';
 import { items } from '../../../db/schema/inventory/tables';
+import { ItemMediaService } from '../../inventory/item-media.service';
 
 export type CatalogListQuery = {
   businessId: string;
@@ -101,4 +104,54 @@ export async function listNazdikwalaCatalogItems(
     rows.length > limit ? (page[page.length - 1]?.id ?? null) : null;
 
   return { data, next_cursor };
+}
+
+/** Partner catalog export must expose fetchable image URLs (media assets, not bare DB fields). */
+export async function enrichNazdikwalaCatalogItemImages(
+  config: AppConfig,
+  businessId: string,
+  itemsPage: CatalogItemDto[],
+): Promise<CatalogItemDto[]> {
+  if (itemsPage.length === 0) {
+    return itemsPage;
+  }
+
+  const db = getDb();
+  if (!db) {
+    return itemsPage;
+  }
+
+  const [owner] = await db
+    .select({ accountId: users.accountId })
+    .from(users)
+    .where(
+      and(
+        eq(users.businessId, businessId),
+        eq(users.role, 'owner'),
+        eq(users.isDeleted, false),
+      ),
+    )
+    .limit(1);
+
+  if (!owner?.accountId) {
+    return itemsPage;
+  }
+
+  const media = new ItemMediaService({ config });
+  return Promise.all(
+    itemsPage.map(async (item) => {
+      const fallback = item.media?.[0]?.url?.trim() || null;
+      const resolved = await media.resolvePrimaryImageUrl(
+        businessId,
+        owner.accountId,
+        item.id,
+        fallback,
+      );
+      const url = resolved?.trim();
+      if (!url) {
+        return fallback ? { ...item, media: [{ id: item.id, url: fallback }] } : item;
+      }
+      return { ...item, media: [{ id: item.id, url }] };
+    }),
+  );
 }

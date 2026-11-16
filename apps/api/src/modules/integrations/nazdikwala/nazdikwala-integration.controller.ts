@@ -14,7 +14,10 @@ import {
   catalogImportCandidatesQuerySchema,
 } from './nazdikwala-integration.schemas';
 import { NazdikwalaIntegrationService } from './nazdikwala-integration.service';
-import { listNazdikwalaCatalogItems } from './nazdikwala-catalog.service';
+import {
+  enrichNazdikwalaCatalogItemImages,
+  listNazdikwalaCatalogItems,
+} from './nazdikwala-catalog.service';
 import { listItemAvailabilityForBusiness } from './nazdikwala-item-availability';
 import { NazdikwalaOnlineOrderService } from './nazdikwala-online-order.service';
 import type { IntegrationRawBodyRequest } from '../shared/integration-request.types';
@@ -340,6 +343,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         cursor: query.cursor ?? null,
         updatedSince: query.updated_since ?? null,
       });
+      result.data = await enrichNazdikwalaCatalogItemImages(
+        config,
+        businessId,
+        result.data,
+      );
       return reply.status(200).send(result);
     },
 

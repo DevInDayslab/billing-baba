@@ -602,6 +602,8 @@ export class NazdikwalaIntegrationService {
       correlationId: input.correlationId,
     });
 
+    void this.notifyNazdikwalaCatalogReconcile(input.nazdikwalaVendorId);
+
     return summary;
   }
 
