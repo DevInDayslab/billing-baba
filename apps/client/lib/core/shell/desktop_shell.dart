@@ -21,6 +21,7 @@ import 'package:billing_baba/features/dashboard/application/shell_sidebar_provid
 import 'package:billing_baba/features/dashboard/models/quick_create_action.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/app_top_bar.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/quick_create_menu.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_overlay.dart';
 import 'package:billing_baba/features/other_products/models/other_product_sub_route.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
 import 'package:billing_baba/features/purchases/models/purchase_sub_route.dart';
@@ -490,21 +491,24 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     );
 
     if (hideShellChrome) {
-      return ShellSystemBackScope(
-        child: Scaffold(
-          body: _ShellShortcutScope(
-            quickCreateEnabled: false,
-            shortcutFocusNode: _shellShortcutFocusNode,
-            child: ColoredBox(
-              color: AppColors.background,
-              child: widget.child,
+      return NazdikwalaOrderPopupOverlay(
+        child: ShellSystemBackScope(
+          child: Scaffold(
+            body: _ShellShortcutScope(
+              quickCreateEnabled: false,
+              shortcutFocusNode: _shellShortcutFocusNode,
+              child: ColoredBox(
+                color: AppColors.background,
+                child: widget.child,
+              ),
             ),
           ),
         ),
       );
     }
 
-    return ShellSystemBackScope(
+    return NazdikwalaOrderPopupOverlay(
+      child: ShellSystemBackScope(
       child: _ShellSidebarStateScope(
         builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
           return LayoutBuilder(
@@ -601,6 +605,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
             },
           );
         },
+      ),
       ),
     );
   }

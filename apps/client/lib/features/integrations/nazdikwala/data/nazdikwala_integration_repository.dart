@@ -147,4 +147,22 @@ class NazdikwalaIntegrationRepository {
       data: {'finalize': true},
     );
   }
+
+  Future<bool> patchOrderPopupsEnabled({required bool enabled}) async {
+    final idempotencyKey = _uuid.v4();
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/settings',
+      data: {
+        'schema_version': 1,
+        'order_popups_enabled': enabled,
+        'idempotency_key': idempotencyKey,
+      },
+    );
+    final envelope = _unwrap(response.data);
+    final settings = envelope['settings'];
+    if (settings is Map<String, dynamic>) {
+      return settings['order_popups_enabled'] == true;
+    }
+    return enabled;
+  }
 }

@@ -7,6 +7,7 @@ import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/application/mobile_home_controller.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_overlay.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/application/mobile_home_models.dart';
 import 'package:billing_baba/shared/image/image_startup_warmup.dart';
@@ -145,7 +146,9 @@ class _MobileShellState extends ConsumerState<MobileShell> {
           child: Scaffold(
             backgroundColor: AppColors.background,
             extendBody: true,
-            body: _animatedTabBody(currentTab),
+            body: NazdikwalaOrderPopupOverlay(
+              child: _animatedTabBody(currentTab),
+            ),
             bottomNavigationBar: hideBottomNav
                 ? null
                 : MobileBottomNavigation(

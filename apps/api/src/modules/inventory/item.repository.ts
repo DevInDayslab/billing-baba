@@ -260,6 +260,30 @@ export class ItemRepository {
     return row ? (row as ItemRow) : null;
   }
 
+  async findActiveNameConflict(
+    businessId: string,
+    name: string,
+    excludeItemId?: string,
+  ): Promise<string | null> {
+    const conditions = [
+      eq(items.businessId, businessId),
+      eq(items.isDeleted, false),
+      sql`lower(${items.name}) = lower(${name})`,
+    ];
+
+    if (excludeItemId) {
+      conditions.push(ne(items.id, excludeItemId));
+    }
+
+    const [row] = await this.db
+      .select({ id: items.id })
+      .from(items)
+      .where(and(...conditions))
+      .limit(1);
+
+    return row?.id ?? null;
+  }
+
   async findActiveBarcodeConflict(
     businessId: string,
     barcode: string,

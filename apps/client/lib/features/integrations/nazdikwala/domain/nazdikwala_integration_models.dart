@@ -42,6 +42,7 @@ class NazdikwalaIntegrationStatus {
     this.lastError,
     this.linkHealth,
     this.syncStatusMessage,
+    this.orderPopupsEnabled = false,
   });
 
   factory NazdikwalaIntegrationStatus.fromJson(Map<String, dynamic> json) {
@@ -68,6 +69,7 @@ class NazdikwalaIntegrationStatus {
       lastError: json['last_error'] as String?,
       linkHealth: json['link_health'] as String?,
       syncStatusMessage: json['sync_status_message'] as String?,
+      orderPopupsEnabled: json['order_popups_enabled'] == true,
     );
   }
 
@@ -89,6 +91,7 @@ class NazdikwalaIntegrationStatus {
       'last_error': lastError,
       'link_health': linkHealth,
       'sync_status_message': syncStatusMessage,
+      'order_popups_enabled': orderPopupsEnabled,
     };
   }
 
@@ -108,6 +111,7 @@ class NazdikwalaIntegrationStatus {
   final String? lastError;
   final String? linkHealth;
   final String? syncStatusMessage;
+  final bool orderPopupsEnabled;
 
   static final _uuidPattern = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',

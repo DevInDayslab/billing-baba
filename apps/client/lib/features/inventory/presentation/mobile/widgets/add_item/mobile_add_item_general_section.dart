@@ -32,6 +32,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
     required this.itemCodeController,
     required this.hsnController,
     required this.itemNameError,
+    this.itemNameErrorText,
     required this.baseUnitError,
     required this.onItemNameChanged,
     required this.onItemCodeChanged,
@@ -63,6 +64,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
   final TextEditingController itemCodeController;
   final TextEditingController hsnController;
   final bool itemNameError;
+  final String? itemNameErrorText;
   final bool baseUnitError;
   final ValueChanged<String> onItemNameChanged;
   final ValueChanged<String> onItemCodeChanged;
@@ -98,7 +100,8 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
   String? get _nameFieldErrorText {
     final parts = <String>[
       if (itemNameError)
-        _isProduct ? 'Item name is required' : 'Service name is required',
+        itemNameErrorText ??
+            (_isProduct ? 'Item name is required' : 'Service name is required'),
       if (baseUnitError) 'Please select a base unit.',
     ];
     if (parts.isEmpty) return null;

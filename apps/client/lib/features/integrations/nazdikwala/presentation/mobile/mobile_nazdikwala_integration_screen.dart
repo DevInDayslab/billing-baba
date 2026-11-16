@@ -7,6 +7,7 @@ import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_
 import 'package:billing_baba/features/integrations/nazdikwala/data/nazdikwala_integration_repository.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_catalog_import_dialog.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_online_orders_screen.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_settings_section.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_bottom_navigation.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_header_icon_button.dart';
@@ -447,6 +448,8 @@ class _ConnectedBody extends ConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        const NazdikwalaOrderPopupSettingsSection(),
         const SizedBox(height: AppSpacing.md),
         FilledButton.icon(
           onPressed: integration.isBusy

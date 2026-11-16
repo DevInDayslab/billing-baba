@@ -167,6 +167,8 @@ export class ItemService extends InventoryServiceBase {
     const hasStockTracking =
       input.item_type === 'service' ? false : input.has_stock_tracking;
 
+    await this.assertNameAvailable(businessId, name);
+
     await this.assertBaseUnitValid(businessId, baseUnit);
 
     if (input.category_id) {
@@ -364,6 +366,11 @@ export class ItemService extends InventoryServiceBase {
 
     if (input.barcode) {
       await this.assertBarcodeAvailable(businessId, input.barcode, itemId);
+    }
+
+    if (input.name !== undefined) {
+      const name = normalizeMasterName(input.name);
+      await this.assertNameAvailable(businessId, name, itemId);
     }
 
     const updated = await this.repository.update(businessId, itemId, {
@@ -895,6 +902,24 @@ export class ItemService extends InventoryServiceBase {
     if (!exists) {
       throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400, {
         godown_id: ['Godown not found'],
+      });
+    }
+  }
+
+  private async assertNameAvailable(
+    businessId: string,
+    name: string,
+    excludeItemId?: string,
+  ): Promise<void> {
+    const conflictId = await this.repository.findActiveNameConflict(
+      businessId,
+      name,
+      excludeItemId,
+    );
+
+    if (conflictId) {
+      throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400, {
+        name: ['Item with this name already exists.'],
       });
     }
   }

@@ -22,6 +22,7 @@ class GeneralInformationSection extends StatelessWidget {
     required this.hsnController,
     required this.itemCodeController,
     required this.itemNameError,
+    this.itemNameErrorText,
     required this.baseUnitError,
     required this.onItemNameChanged,
     required this.onShortNameChanged,
@@ -55,6 +56,7 @@ class GeneralInformationSection extends StatelessWidget {
   final TextEditingController hsnController;
   final TextEditingController itemCodeController;
   final bool itemNameError;
+  final String? itemNameErrorText;
   final bool baseUnitError;
   final ValueChanged<String> onItemNameChanged;
   final ValueChanged<String> onShortNameChanged;
@@ -120,7 +122,12 @@ class GeneralInformationSection extends StatelessWidget {
         child: _floatingField(
           label: nameLabel,
           hasError: itemNameError,
-          errorText: 'Item name is required',
+          errorText: itemNameError
+              ? (itemNameErrorText ??
+                    (itemType == ItemType.service
+                        ? 'Service name is required'
+                        : 'Item name is required'))
+              : null,
           child: TextField(
             controller: itemNameController,
             style: saleFieldTextStyle,

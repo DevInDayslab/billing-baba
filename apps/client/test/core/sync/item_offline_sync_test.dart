@@ -17,6 +17,8 @@ import 'package:billing_baba/features/inventory/data/inventory_remote_data_sourc
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
+import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
@@ -101,6 +103,7 @@ void main() {
   late SyncState lastState;
 
   setUp(() async {
+    LicenseMutationGate.instance.setLicensed(true);
     SharedPreferences.setMockInitialValues({
       StorageKeys.lastOpenedBusinessId: 'biz-1',
     });
@@ -166,6 +169,28 @@ void main() {
     lastState = state;
     expect(result, isNotNull);
   }
+
+  test('rejects duplicate item name locally', () async {
+    await repo.create(
+      const CreateItemRequest(name: 'Widget A', baseUnit: 'piece'),
+    );
+
+    expect(
+      () => repo.create(
+        const CreateItemRequest(name: 'widget a', baseUnit: 'piece'),
+      ),
+      throwsA(
+        isA<InventoryException>().having(
+          (e) => e.message,
+          'message',
+          'Item with this name already exists.',
+        ),
+      ),
+    );
+
+    final listed = await items.listActive('biz-1');
+    expect(listed, hasLength(1));
+  });
 
   test(
     'offline create/update/delete writes Drift + pending queue jobs',

@@ -276,6 +276,7 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         businessId,
         defaultMarketplacePricingSource:
           parsed.data.default_marketplace_pricing_source,
+        orderPopupsEnabled: parsed.data.order_popups_enabled,
         idempotencyKey: parsed.data.idempotency_key,
       });
       return sendData(reply, result);

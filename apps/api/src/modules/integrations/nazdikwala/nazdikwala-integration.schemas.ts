@@ -63,11 +63,21 @@ export const mutateIdempotencyBodySchema = z.object({
   idempotency_key: idempotencySchema,
 });
 
-export const integrationSettingsPatchSchema = z.object({
-  schema_version: z.literal(1),
-  default_marketplace_pricing_source: z.enum(['BILLING_BABA', 'NAZDIKWALA']),
-  idempotency_key: idempotencySchema,
-});
+export const integrationSettingsPatchSchema = z
+  .object({
+    schema_version: z.literal(1),
+    default_marketplace_pricing_source: z
+      .enum(['BILLING_BABA', 'NAZDIKWALA'])
+      .optional(),
+    order_popups_enabled: z.boolean().optional(),
+    idempotency_key: idempotencySchema,
+  })
+  .refine(
+    (data) =>
+      data.default_marketplace_pricing_source !== undefined ||
+      data.order_popups_enabled !== undefined,
+    { message: 'At least one settings field required' },
+  );
 
 export const catalogImportCandidatesQuerySchema = z.object({
   cursor: z.string().uuid().optional(),

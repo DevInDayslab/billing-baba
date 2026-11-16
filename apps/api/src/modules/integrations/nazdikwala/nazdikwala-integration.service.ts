@@ -706,8 +706,9 @@ export class NazdikwalaIntegrationService {
 
   async patchIntegrationSettings(input: {
     businessId: string;
-    defaultMarketplacePricingSource: 'BILLING_BABA' | 'NAZDIKWALA';
     idempotencyKey: string;
+    defaultMarketplacePricingSource?: 'BILLING_BABA' | 'NAZDIKWALA';
+    orderPopupsEnabled?: boolean;
   }) {
     const integration = await this.repo.findByBusinessId(input.businessId);
     if (!integration || integration.status !== 'connected') {
@@ -717,6 +718,7 @@ export class NazdikwalaIntegrationService {
     const requestHash = hashRequestBody({
       businessId: input.businessId,
       defaultMarketplacePricingSource: input.defaultMarketplacePricingSource,
+      orderPopupsEnabled: input.orderPopupsEnabled,
     });
     const cached = await findIdempotentResponse<Record<string, unknown>>(
       scope,
@@ -726,15 +728,26 @@ export class NazdikwalaIntegrationService {
     if (cached) {
       return cached;
     }
+    const settingsPatch: Record<string, unknown> = {};
+    if (input.defaultMarketplacePricingSource !== undefined) {
+      settingsPatch.default_marketplace_pricing_source =
+        input.defaultMarketplacePricingSource;
+    }
+    if (input.orderPopupsEnabled !== undefined) {
+      settingsPatch.order_popups_enabled = input.orderPopupsEnabled;
+    }
     await this.repo.updateIntegrationStatus(integration.integrationId, 'connected', {
-      settings: {
-        default_marketplace_pricing_source: input.defaultMarketplacePricingSource,
-      },
+      settings: settingsPatch,
     });
+    const currentSettings =
+      (integration.settings as Record<string, unknown> | undefined) ?? {};
+    const merged = { ...currentSettings, ...settingsPatch };
     const result = {
       schema_version: 1,
       settings: {
-        default_marketplace_pricing_source: input.defaultMarketplacePricingSource,
+        default_marketplace_pricing_source:
+          merged.default_marketplace_pricing_source ?? 'BILLING_BABA',
+        order_popups_enabled: merged.order_popups_enabled === true,
       },
     };
     await storeIdempotentResponse({
@@ -942,6 +955,7 @@ export class NazdikwalaIntegrationService {
             'error'
           : 'degraded',
         sync_status_message: connected ? 'In sync' : null,
+        order_popups_enabled: settings.order_popups_enabled === true,
       },
     };
   }
