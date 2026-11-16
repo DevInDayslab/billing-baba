@@ -29,6 +29,9 @@ const _terminalBg = Color(0xFFF3F4F6);
 NazdikwalaOnlineOrderStatusChipData resolveNazdikwalaOnlineOrderStatusChip(
   NazdikwalaOnlineOrder order,
 ) {
+  if (order.isAcceptanceExpired) {
+    return _terminal('EXPIRED');
+  }
   final nwRaw = order.orderPayload?['order_status'];
   final nwStatus = nwRaw?.toString().trim().toUpperCase();
   if (nwStatus != null && nwStatus.isNotEmpty) {
@@ -62,6 +65,11 @@ NazdikwalaOnlineOrderStatusChipData? _chipFromNazdikwalaStatus(String nw) {
     ),
     'DELIVERED' || 'PICKED_UP' => const NazdikwalaOnlineOrderStatusChipData(
       label: 'DELIVERED',
+      accent: _deliveredAccent,
+      background: _deliveredBg,
+    ),
+    'COMPLETED' => const NazdikwalaOnlineOrderStatusChipData(
+      label: 'COMPLETED',
       accent: _deliveredAccent,
       background: _deliveredBg,
     ),

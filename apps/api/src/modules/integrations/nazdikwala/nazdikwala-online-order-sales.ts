@@ -8,8 +8,7 @@ import {
 } from '../../../shared/parties/walk-in-party';
 import { normalizeMoney } from '../../inventory/inventory.utils';
 import { SalesDocumentService } from '../../sales/sales-document.service';
-
-const NW_MARKETPLACE_SERIES = 'NW-MKT';
+import { NAZDIKWALA_MARKETPLACE_DOCUMENT_SERIES } from '../../sales/sales-finalize.service';
 
 export async function finalizeOnlineOrderAsSalesDocument(input: {
   businessId: string;
@@ -42,7 +41,7 @@ export async function finalizeOnlineOrderAsSalesDocument(input: {
     input.userId,
     {
       document_type: 'bill_of_supply',
-      document_series: NW_MARKETPLACE_SERIES,
+      document_series: NAZDIKWALA_MARKETPLACE_DOCUMENT_SERIES,
       party_id: partyId,
       is_gst_formal: false,
       notes: `Nazdikwala marketplace order ${orderNumber}`,

@@ -2,6 +2,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_fulfillment.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_status_chip.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/widgets/nazdikwala_online_order_progress_stepper.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -127,7 +128,10 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
                   ),
                   if (order.status == 'accepted' && currentStep != null) ...[
                     const SizedBox(height: 12),
-                    _FulfillmentStepper(order: order, currentStep: currentStep),
+                    NazdikwalaOnlineOrderProgressStepper(
+                      order: order,
+                      currentStep: currentStep,
+                    ),
                   ],
                 ],
               ),
@@ -226,112 +230,6 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
     final day = '${local.day.toString().padLeft(2, '0')}/'
         '${local.month.toString().padLeft(2, '0')}/${local.year}';
     return '$day · $time';
-  }
-}
-
-class _FulfillmentStepper extends StatelessWidget {
-  const _FulfillmentStepper({
-    required this.order,
-    required this.currentStep,
-  });
-
-  final NazdikwalaOnlineOrder order;
-  final NazdikwalaFulfillmentStep currentStep;
-
-  @override
-  Widget build(BuildContext context) {
-    final steps = <({String label, NazdikwalaFulfillmentStep step})>[
-      (label: 'Accepted', step: NazdikwalaFulfillmentStep.accepted),
-      if (showPreparingStep(order))
-        (
-          label: order.needsPreparation ? 'Preparing' : 'Ready',
-          step: NazdikwalaFulfillmentStep.preparing,
-        ),
-      if (showOutForDeliveryStep(order))
-        (
-          label: 'Out for delivery',
-          step: NazdikwalaFulfillmentStep.outForDelivery,
-        ),
-      (
-        label: order.fulfillmentType == 'SELF_PICKUP' ? 'Collected' : 'Delivered',
-        step: NazdikwalaFulfillmentStep.delivered,
-      ),
-    ];
-
-    return Row(
-      children: [
-        for (var i = 0; i < steps.length; i++) ...[
-          if (i > 0)
-            Expanded(
-              child: Container(
-                height: 2,
-                color: _connectorColor(steps[i - 1].step, currentStep),
-              ),
-            ),
-          _StepDot(
-            label: steps[i].label,
-            visual: stepVisualState(steps[i].step, currentStep),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Color _connectorColor(
-    NazdikwalaFulfillmentStep left,
-    NazdikwalaFulfillmentStep current,
-  ) {
-    final state = stepVisualState(left, current);
-    if (state == 'completed') return AppColors.primary.withValues(alpha: 0.45);
-    return AppColors.divider;
-  }
-}
-
-class _StepDot extends StatelessWidget {
-  const _StepDot({required this.label, required this.visual});
-
-  final String label;
-  final String visual;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (visual) {
-      'completed' => AppColors.primary,
-      'active' => AppColors.primary,
-      _ => AppColors.divider,
-    };
-  final textColor = visual == 'upcoming'
-        ? AppColors.textSecondary
-        : AppColors.primary;
-
-    return Column(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: visual == 'upcoming' ? AppColors.surface : color,
-            border: Border.all(color: color, width: 2),
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(height: 4),
-        SizedBox(
-          width: 72,
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.inter(
-              fontSize: 10,
-              color: textColor,
-              height: 1.2,
-            ),
-          ),
-        ),
-      ],
-    );
   }
 }
 

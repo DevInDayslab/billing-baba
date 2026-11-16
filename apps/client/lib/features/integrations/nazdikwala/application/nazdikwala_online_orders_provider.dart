@@ -3,7 +3,7 @@ import 'package:billing_baba/features/integrations/nazdikwala/data/nazdikwala_in
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-enum NazdikwalaOnlineStoreBucket { active, completed }
+enum NazdikwalaOnlineStoreBucket { active, newOrders, completed, all }
 
 class NazdikwalaOnlineOrdersState {
   const NazdikwalaOnlineOrdersState({
@@ -46,12 +46,17 @@ class NazdikwalaOnlineOrdersState {
 
   int get completedCount => orders.where((o) => !o.isActiveInStore).length;
 
+  int get newOrdersCount => pendingCount;
+
   List<NazdikwalaOnlineOrder> get filteredOrders {
     return switch (bucket) {
       NazdikwalaOnlineStoreBucket.active =>
         orders.where((o) => o.isActiveInStore).toList(),
+      NazdikwalaOnlineStoreBucket.newOrders =>
+        orders.where((o) => o.awaitsVendorAcceptance).toList(),
       NazdikwalaOnlineStoreBucket.completed =>
         orders.where((o) => !o.isActiveInStore).toList(),
+      NazdikwalaOnlineStoreBucket.all => List<NazdikwalaOnlineOrder>.from(orders),
     };
   }
 }

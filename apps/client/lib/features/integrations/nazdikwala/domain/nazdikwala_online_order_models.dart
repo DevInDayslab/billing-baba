@@ -1,3 +1,36 @@
+String nazdikwalaPaymentModeLabel(String mode) {
+  return switch (mode.toUpperCase()) {
+    'DIRECT_UPI' => 'UPI',
+    'COD' => 'Cash on delivery',
+    '' => '—',
+    _ => mode.replaceAll('_', ' '),
+  };
+}
+
+String nazdikwalaPaymentStatusLabel(String status) {
+  return switch (status.toUpperCase()) {
+    'PENDING' => 'Pending',
+    'VENDOR_PAYMENT_CONFIRMED' || 'VENDOR_CONFIRMED' => 'Payment confirmed',
+    'DISPUTED' => 'Disputed',
+    '' => '—',
+    _ => status.replaceAll('_', ' '),
+  };
+}
+
+class NazdikwalaOnlineOrderLineItem {
+  const NazdikwalaOnlineOrderLineItem({
+    required this.name,
+    required this.quantity,
+    required this.displayUnitPrice,
+    this.quantityLabel,
+  });
+
+  final String name;
+  final int quantity;
+  final String displayUnitPrice;
+  final String? quantityLabel;
+}
+
 class NazdikwalaOnlineOrder {
   const NazdikwalaOnlineOrder({
     required this.id,
@@ -45,6 +78,55 @@ class NazdikwalaOnlineOrder {
     return 'Customer';
   }
 
+  String get displayCustomerPhone {
+    final payload = orderPayload ?? const {};
+    final customer = payload['customer_snapshot'];
+    if (customer is Map) {
+      final phone = customer['phone']?.toString().trim();
+      if (phone != null && phone.isNotEmpty) return phone;
+    }
+    return '—';
+  }
+
+  String get displayPaymentSummary {
+    final mode = nazdikwalaPaymentModeLabel(paymentMode);
+    final status = nazdikwalaPaymentStatusLabel(paymentStatus);
+    if (mode == '—' && status == '—') return '—';
+    if (status == '—') return mode;
+    if (mode == '—') return status;
+    return '$mode — $status';
+  }
+
+  String get displayPaymentTableCell => paymentStatus.isEmpty
+      ? (paymentMode.isEmpty ? '—' : paymentMode.replaceAll('_', ' '))
+      : paymentStatus.replaceAll('_', ' ');
+
+  String get displayFulfillmentModeLabel {
+    return switch (fulfillmentType) {
+      'SELF_PICKUP' => 'Self pickup',
+      'PARTNER_DELIVERY' => 'Partner delivery',
+      'VENDOR_DELIVERY' || 'MERCHANT_DELIVERY' => 'Merchant delivery',
+      _ => fulfillmentType.replaceAll('_', ' '),
+    };
+  }
+
+  String formatMinorAmount(Object? minorRaw) {
+    final minor = int.tryParse(minorRaw?.toString() ?? '') ?? 0;
+    return '₹${(minor / 100).toStringAsFixed(2)}';
+  }
+
+  Map<String, dynamic> get _totals {
+    final totals = orderPayload?['totals'];
+    if (totals is Map<String, dynamic>) return totals;
+    if (totals is Map) return Map<String, dynamic>.from(totals);
+    return const {};
+  }
+
+  String get displayTaxAmount => formatMinorAmount(_totals['tax_minor']);
+
+  String get displayDeliveryFeeAmount =>
+      formatMinorAmount(_totals['delivery_fee_minor']);
+
   int get lineItemCount {
     final payload = orderPayload ?? const {};
     final lines = payload['lines'];
@@ -81,8 +163,27 @@ class NazdikwalaOnlineOrder {
       orderPayload?['platform_delivery_status']?.toString();
 
   bool get awaitsVendorAcceptance {
+    if (isAcceptanceExpired) return false;
     if (status == 'pending') return true;
     return nwOrderStatus == 'PENDING_VENDOR_ACCEPTANCE';
+  }
+
+  DateTime? get acceptanceExpiresAt {
+    final raw = orderPayload?['expires_at']?.toString().trim();
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  bool get isAcceptanceExpired {
+    final nw = (nwOrderStatus ?? '').toUpperCase();
+    if (nw == 'EXPIRED') return true;
+    if (status == 'pending' || nw == 'PENDING_VENDOR_ACCEPTANCE') {
+      final expiresAt = acceptanceExpiresAt;
+      if (expiresAt != null) {
+        return DateTime.now().toUtc().isAfter(expiresAt.toUtc());
+      }
+    }
+    return false;
   }
 
   bool get isActiveInStore {
@@ -110,6 +211,21 @@ class NazdikwalaOnlineOrder {
       for (final line in lines)
         if (line is Map)
           '${line['quantity'] ?? 1}× ${line['product_name_snapshot'] ?? 'Item'}',
+    ];
+  }
+
+  List<NazdikwalaOnlineOrderLineItem> get lineItems {
+    final lines = orderPayload?['lines'];
+    if (lines is! List) return const [];
+    return [
+      for (final line in lines)
+        if (line is Map)
+          NazdikwalaOnlineOrderLineItem(
+            name: line['product_name_snapshot']?.toString() ?? 'Item',
+            quantity: (line['quantity'] as num?)?.toInt() ?? 1,
+            displayUnitPrice: formatMinorAmount(line['unit_price_minor']),
+            quantityLabel: line['quantity_label']?.toString(),
+          ),
     ];
   }
 }
