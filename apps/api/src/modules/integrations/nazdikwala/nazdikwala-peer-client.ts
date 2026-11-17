@@ -175,6 +175,41 @@ export async function notifyNazdikwalaPlatformDisconnect(input: {
   }
 }
 
+export async function notifyNazdikwalaCatalogReconcile(input: {
+  baseUrl: string;
+  platformSecret: string;
+  nazdikwalaVendorId: string;
+}): Promise<void> {
+  const body = {
+    schema_version: 1,
+    nazdikwala_vendor_id: input.nazdikwalaVendorId,
+  };
+  const payload = JSON.stringify(body);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = computeIntegrationHmac(
+    input.platformSecret,
+    timestamp,
+    payload,
+  );
+  const url = resolveIntegrationPlatformRequestUrl(
+    input.baseUrl,
+    '/integrations/billing-baba/platform/catalog-reconcile',
+  );
+  try {
+    await platformPeerFetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-integration-timestamp': timestamp,
+        'x-integration-signature': signature,
+      },
+      body: payload,
+    });
+  } catch {
+    // ponytail: catalog reconcile trigger is best-effort after display resync
+  }
+}
+
 export async function notifyNazdikwalaRefreshLinkedBusiness(input: {
   baseUrl: string;
   platformSecret: string;

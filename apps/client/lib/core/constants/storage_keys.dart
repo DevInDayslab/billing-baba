@@ -123,4 +123,12 @@ abstract final class StorageKeys {
 
   static String nazdikwalaIntegrationStatusFor(String businessId) =>
       'nazdikwala_integration_status_$businessId';
+
+  /// Online order ids the user closed from the Nazdikwala new-order pop-up.
+  static String nazdikwalaDismissedOrderPopupsFor(String businessId) =>
+      'nazdikwala_dismissed_order_popups_$businessId';
+
+  /// Nazdikwala online orders that already raised an in-app notification.
+  static String nazdikwalaNotifiedOrderIdsFor(String businessId) =>
+      'nazdikwala_notified_order_ids_$businessId';
 }

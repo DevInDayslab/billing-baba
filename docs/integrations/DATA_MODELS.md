@@ -90,8 +90,9 @@ Stored on BB `business_integrations.settings` and NW `vendor_integrations.settin
 | Key | Type | Default |
 |-----|------|---------|
 | `default_marketplace_pricing_source` | `marketplace_pricing_source` | `BILLING_BABA` |
+| `order_popups_enabled` | boolean | `false` |
 
-**Backward compatibility:** missing key → treat as `BILLING_BABA` (matches pre-v5 contract behavior).
+**Backward compatibility:** missing key → treat as `BILLING_BABA` (matches pre-v5 contract behavior). Missing `order_popups_enabled` → treat as `false` (no in-app new-order pop-ups).
 
 ### Per-product (`integration_entity_mappings.metadata.pricing`)
 

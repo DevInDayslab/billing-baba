@@ -122,6 +122,29 @@ class ItemLocalSource {
     )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
+  /// Returns conflicting item id when another active row shares the same name.
+  Future<String?> findActiveNameConflict(
+    String businessId,
+    String name, {
+    String? excludeItemId,
+  }) async {
+    final normalized = Validators.normalizeMasterName(name);
+    final query = _db.select(_db.itemsLocal)
+      ..where((t) {
+        var predicate =
+            t.businessId.equals(businessId) &
+            t.isDeleted.equals(false) &
+            t.name.equals(normalized);
+        if (excludeItemId != null && excludeItemId.isNotEmpty) {
+          predicate = predicate & t.id.equals(excludeItemId).not();
+        }
+        return predicate;
+      })
+      ..limit(1);
+    final row = await query.getSingleOrNull();
+    return row?.id;
+  }
+
   Future<ItemDetailDto?> getActiveDetail(String id) async {
     final row = await getById(id);
     if (row == null || row.isDeleted) return null;

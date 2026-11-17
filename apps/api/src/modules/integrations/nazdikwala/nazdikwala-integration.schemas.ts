@@ -49,6 +49,7 @@ export const linkCompleteBodySchema = z.object({
   nazdikwala_vendor_image_url: z.string().trim().min(1).max(2048).optional(),
   nazdikwala_vendor_verified: z.boolean().optional(),
   nazdikwala_business_type: z.string().trim().min(1).max(200).optional(),
+  nazdikwala_partner_secret: z.string().min(16).max(256).optional(),
 });
 
 export const reconnectBodySchema = z.object({
@@ -60,4 +61,38 @@ export const reconnectBodySchema = z.object({
 export const mutateIdempotencyBodySchema = z.object({
   schema_version: z.literal(1),
   idempotency_key: idempotencySchema,
+});
+
+export const integrationSettingsPatchSchema = z
+  .object({
+    schema_version: z.literal(1),
+    default_marketplace_pricing_source: z
+      .enum(['BILLING_BABA', 'NAZDIKWALA'])
+      .optional(),
+    order_popups_enabled: z.boolean().optional(),
+    idempotency_key: idempotencySchema,
+  })
+  .refine(
+    (data) =>
+      data.default_marketplace_pricing_source !== undefined ||
+      data.order_popups_enabled !== undefined,
+    { message: 'At least one settings field required' },
+  );
+
+export const catalogImportCandidatesQuerySchema = z.object({
+  cursor: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+const catalogImportLineSchema = z.object({
+  billing_baba_item_id: uuidSchema,
+  price_minor: z.number().int().min(0).optional(),
+  mrp_minor: z.number().int().min(0).optional(),
+  is_available: z.boolean().optional(),
+});
+
+export const catalogImportBodySchema = z.object({
+  schema_version: z.literal(1),
+  idempotency_key: idempotencySchema,
+  items: z.array(catalogImportLineSchema).min(1).max(100),
 });

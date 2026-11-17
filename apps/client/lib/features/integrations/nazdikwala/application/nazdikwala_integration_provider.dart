@@ -340,6 +340,33 @@ class NazdikwalaIntegrationNotifier
     }
   }
 
+  Future<void> setOrderPopupsEnabled(bool enabled) async {
+    final current = state.status;
+    if (current == null || !current.connected) return;
+    if (current.orderPopupsEnabled == enabled) return;
+
+    final previous = current.orderPopupsEnabled;
+    final optimistic = current.copyWith(orderPopupsEnabled: enabled);
+    state = state.copyWith(status: optimistic, clearError: true);
+    unawaited(_persistStatus(optimistic));
+
+    try {
+      final repo = await _repo();
+      final confirmed = await repo.patchOrderPopupsEnabled(enabled: enabled);
+      if (confirmed != enabled) {
+        final reconciled = optimistic.copyWith(orderPopupsEnabled: confirmed);
+        state = state.copyWith(status: reconciled);
+        unawaited(_persistStatus(reconciled));
+      }
+    } on Object catch (e) {
+      state = state.copyWith(
+        status: current.copyWith(orderPopupsEnabled: previous),
+        errorMessage: _mapError(e),
+      );
+      unawaited(_persistStatus(current));
+    }
+  }
+
   Future<void> reconnect() async {
     final vendorId = state.status?.nazdikwalaVendorId;
     if (vendorId == null || vendorId.isEmpty) {

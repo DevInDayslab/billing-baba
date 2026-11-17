@@ -4,6 +4,7 @@ import type { AppConfig } from '../../../config/app_config';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireBusiness } from '../../../middleware/require-business.middleware';
 import type { IntegrationRawBodyRequest } from '../shared/integration-request.types';
+import { captureIntegrationRawBody } from '../shared/integration-raw-body';
 import { createPartnerHmacPreHandler } from '../shared/partner-hmac.middleware';
 import { createPlatformHmacPreHandler } from '../shared/platform-hmac.middleware';
 import { requireOwnerOrManager } from '../shared/require-owner-or-manager.middleware';
@@ -18,6 +19,8 @@ const captureRawBodyPaths = [
   '/nazdikwala/platform/refresh-vendor-display',
   '/nazdikwala/platform/disconnect',
   '/nazdikwala/platform/link-state',
+  '/nazdikwala/catalog/items',
+  '/nazdikwala/availability',
 ];
 
 export const createNazdikwalaIntegrationRoutes = (
@@ -37,18 +40,7 @@ export const createNazdikwalaIntegrationRoutes = (
         return payload;
       }
 
-      let rawBody: Buffer;
-      if (Buffer.isBuffer(payload)) {
-        rawBody = payload;
-      } else if (typeof payload === 'string') {
-        rawBody = Buffer.from(payload);
-      } else {
-        const chunks: Buffer[] = [];
-        for await (const chunk of payload as AsyncIterable<Buffer>) {
-          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-        }
-        rawBody = Buffer.concat(chunks);
-      }
+      const rawBody = await captureIntegrationRawBody(payload);
       (request as IntegrationRawBodyRequest).rawBody = rawBody;
       return Readable.from([rawBody]);
     });
@@ -74,6 +66,16 @@ export const createNazdikwalaIntegrationRoutes = (
     );
     app.get('/nazdikwala/status', { preHandler: userRead }, controller.status);
     app.post('/nazdikwala/resync', { preHandler: userAuth }, controller.resync);
+    app.get(
+      '/nazdikwala/catalog/import-candidates',
+      { preHandler: userRead },
+      controller.listCatalogImportCandidates,
+    );
+    app.post(
+      '/nazdikwala/catalog/import',
+      { preHandler: userAuth },
+      controller.importCatalogProducts,
+    );
     app.post('/nazdikwala/disconnect', { preHandler: userAuth }, controller.disconnect);
     app.post(
       '/nazdikwala/credentials/rotate',
@@ -110,6 +112,31 @@ export const createNazdikwalaIntegrationRoutes = (
       '/nazdikwala/platform/link-state',
       { preHandler: [platformHmac] },
       controller.platformLinkStateForVendor,
+    );
+    app.get(
+      '/nazdikwala/catalog/items',
+      { preHandler: [partnerHmac] },
+      controller.listCatalogItems,
+    );
+    app.get(
+      '/nazdikwala/availability',
+      { preHandler: [partnerHmac] },
+      controller.listAvailability,
+    );
+    app.patch(
+      '/nazdikwala/settings',
+      { preHandler: userAuth },
+      controller.patchSettings,
+    );
+    app.get(
+      '/nazdikwala/online-orders',
+      { preHandler: userRead },
+      controller.listOnlineOrders,
+    );
+    app.patch(
+      '/nazdikwala/online-orders/:onlineOrderId',
+      { preHandler: userAuth },
+      controller.patchOnlineOrder,
     );
   };
 };

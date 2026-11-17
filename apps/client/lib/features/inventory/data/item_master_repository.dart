@@ -10,6 +10,7 @@ import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_opening_stock_local_applier.dart';
+import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
@@ -217,9 +218,16 @@ class ItemMasterRepository {
   Future<ItemDetailDto> create(CreateItemRequest request) async {
     assertLicensedMutation();
     final businessId = _requireBusinessId();
+    final row = _rowFromCreate(request);
+    final nameConflict = await _local.findActiveNameConflict(
+      businessId,
+      row.name,
+    );
+    if (nameConflict != null) {
+      throw const InventoryException('Item with this name already exists.');
+    }
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
-    final row = _rowFromCreate(request);
     await _local.upsertRow(
       id: id,
       businessId: businessId,
@@ -292,6 +300,16 @@ class ItemMasterRepository {
     final now = DateTime.now().toUtc();
     final baseVersion = existing.syncVersion;
     final merged = _mergeUpdate(existing, request);
+    if (merged.name != existing.name) {
+      final nameConflict = await _local.findActiveNameConflict(
+        businessId,
+        merged.name,
+        excludeItemId: id,
+      );
+      if (nameConflict != null) {
+        throw const InventoryException('Item with this name already exists.');
+      }
+    }
     await _local.upsertRow(
       id: id,
       businessId: businessId,

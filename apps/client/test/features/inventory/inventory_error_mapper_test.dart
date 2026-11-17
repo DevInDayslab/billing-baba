@@ -18,6 +18,20 @@ void main() {
       );
     });
 
+    test('returns field-specific duplicate item name message', () {
+      const error = ApiValidationException(
+        message: 'Invalid request body',
+        fieldErrors: {
+          'name': 'Item with this name already exists.',
+        },
+      );
+
+      expect(
+        InventoryErrorMapper.validationMessage(error),
+        'Item name: Item with this name already exists.',
+      );
+    });
+
     test('returns multiple field messages in priority order', () {
       const error = ApiValidationException(
         message: 'Invalid request body',

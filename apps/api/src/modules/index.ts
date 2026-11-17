@@ -15,6 +15,7 @@ import {
 import { gstinModule } from './gstin';
 import { createHealthModule } from './health';
 import { createIntegrationsModule } from './integrations';
+import { createNazdikwalaWebhooksRoutes } from './integrations/webhooks/nazdikwala-webhooks.routes';
 import { hiddenLedgerModule } from './hidden-ledger';
 import { inventoryModule } from './inventory';
 import {
@@ -103,6 +104,9 @@ export async function registerModules(
       await api.register(recycleBinModule, { prefix: '/recycle-bin' });
       await api.register(createIntegrationsModule(config), {
         prefix: '/integrations',
+      });
+      await api.register(createNazdikwalaWebhooksRoutes(config), {
+        prefix: '/webhooks/nazdikwala',
       });
     },
     { prefix: config.apiPrefix },

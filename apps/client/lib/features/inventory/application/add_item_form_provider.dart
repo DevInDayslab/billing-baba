@@ -1078,6 +1078,13 @@ class AddItemForm extends Notifier<AddItemFormState> {
       state = state.copyWith(itemNameError: true);
       return true;
     }
+    if (lower.contains('already exists') && lower.contains('name')) {
+      state = state.copyWith(
+        itemNameError: true,
+        fieldErrors: {...state.fieldErrors, 'name': message},
+      );
+      return true;
+    }
     return false;
   }
 

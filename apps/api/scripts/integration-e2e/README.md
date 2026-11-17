@@ -11,6 +11,12 @@
 - `BILLING_BABA_API_BASE_URL` on Nazdikwala pointing at Billing Baba API.
 - Seeded Billing Baba owner user + business; Nazdikwala vendor owner JWT for bilateral UI-less tests.
 
+After pairing in a full E2E run, verify:
+
+- `GET $BILLING_BABA_E2E_URL/integrations/nazdikwala/catalog/items` (Partner-HMAC) returns `200`
+- `POST $BILLING_BABA_E2E_URL/webhooks/nazdikwala/orders` accepts NW outbox payloads
+- Billing Baba Flutter **Marketplace orders** can accept/reject/finalize and NW sees status webhooks
+
 ## Local acceptance
 
 ```bash
