@@ -9,6 +9,7 @@ import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/split_payment_sheet.dart';
 import 'package:billing_baba/features/pos/repositories/pos_repository.dart';
+import 'package:billing_baba/features/sale_screen/application/pos_bill_share_handler.dart';
 import 'package:billing_baba/shared/utils/debouncer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +39,7 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
   final _customerSearchController = TextEditingController();
   final _customerSearchDebouncer = Debouncer();
   String _debouncedCustomerQuery = '';
+  var _whatsAppShareInFlight = false;
 
   @override
   void initState() {
@@ -61,9 +63,29 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
   }
 
   void _selectCustomer(PosCustomer customer) {
-    ref.read(posCartProvider().notifier).setCustomerName(customer.name);
+    ref.read(posCartProvider().notifier).setCustomerName(
+          customer.name,
+          partyId: customer.id,
+        );
     _customerSearchController.text = customer.name;
     setState(() => _debouncedCustomerQuery = '');
+  }
+
+  /// Draft bill share (local WhatsApp). WhatsAppAutoNotify may send again
+  /// after Complete Sale when Twilio auto-notify is enabled.
+  Future<void> _shareOnWhatsApp() async {
+    if (_whatsAppShareInFlight) return;
+    setState(() => _whatsAppShareInFlight = true);
+    try {
+      await PosBillShareHandler.shareFromCartSession(
+        context: context,
+        ref: ref,
+        cartSessionKey: defaultPosCartSessionKey,
+        option: PosBillShareOption.whatsApp,
+      );
+    } finally {
+      if (mounted) setState(() => _whatsAppShareInFlight = false);
+    }
   }
 
   @override
@@ -209,9 +231,21 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.chat_outlined, size: 18),
-                  label: const Text('Share on WhatsApp'),
+                  onPressed: cart.items.isEmpty || _whatsAppShareInFlight
+                      ? null
+                      : _shareOnWhatsApp,
+                  icon: _whatsAppShareInFlight
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.chat_outlined, size: 18),
+                  label: Text(
+                    _whatsAppShareInFlight
+                        ? 'Preparing bill…'
+                        : 'Share on WhatsApp',
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF25D366),
                     side: const BorderSide(color: Color(0xFF25D366)),

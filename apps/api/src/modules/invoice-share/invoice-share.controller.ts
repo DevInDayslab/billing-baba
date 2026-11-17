@@ -179,6 +179,7 @@ export function createInvoiceShareController(config: AppConfig) {
           id,
           accountId,
           body.phone,
+          body.resend === true,
         );
         return sendData(reply, data);
       } catch (error) {

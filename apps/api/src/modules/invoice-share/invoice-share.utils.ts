@@ -26,6 +26,7 @@ const optionalIndianPhone = z
 
 export const sendSaleInvoiceBodySchema = z.object({
   phone: optionalIndianPhone,
+  resend: z.boolean().optional(),
 });
 
 export const sendPaymentReminderBodySchema = z.object({

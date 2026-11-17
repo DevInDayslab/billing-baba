@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/collaboration/application/collaboration_repository_provider.dart';
+import 'package:billing_baba/features/collaboration/application/company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/invitations_provider.dart';
 import 'package:billing_baba/features/collaboration/application/members_provider.dart';
 import 'package:billing_baba/features/collaboration/application/sync_share_live_sync_service.dart';
@@ -15,6 +15,7 @@ import 'package:billing_baba/features/collaboration/presentation/desktop/widgets
 import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/delete_member_dialog.dart';
 import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/member_form_dialog.dart';
 import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/members_table.dart';
+import 'package:billing_baba/features/collaboration/presentation/widgets/collaboration_invite_share_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -142,7 +143,16 @@ class CollaborationMembersSection extends ConsumerWidget {
         final invitation = await ref
             .read(invitationsProvider.notifier)
             .reinvite(invitationId);
-        ref.read(collaborationServiceProvider).shareViaWhatsApp(invitation);
+        if (!context.mounted) return;
+        final businessName =
+            ref.read(companyAccessProvider).value?.businessName ??
+            'your business';
+        await showCollaborationInviteShareDialog(
+          context: context,
+          invitation: invitation,
+          businessName: businessName,
+          memberName: member.fullName,
+        );
       },
       successMessage: 'Invitation resent to ${member.fullName}',
     );

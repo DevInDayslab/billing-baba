@@ -347,20 +347,6 @@ class _PartyHeaderActions extends ConsumerWidget {
         if (canUsePaymentReminder) ...[
           _PartyHeaderActionIcon(
             iconWidget: const FaIcon(
-              FontAwesomeIcons.commentDots,
-              size: 20,
-              color: Color.fromARGB(255, 240, 180, 64),
-            ),
-            tooltip: 'Send payment reminder (SMS)',
-            onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
-              context,
-              ref,
-              party,
-              outstanding: outstanding,
-            ),
-          ),
-          _PartyHeaderActionIcon(
-            iconWidget: const FaIcon(
               FontAwesomeIcons.whatsapp,
               size: 20,
               color: Color(0xFF25D366),

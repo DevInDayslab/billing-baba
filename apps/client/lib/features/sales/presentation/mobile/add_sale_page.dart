@@ -13,6 +13,7 @@ import 'package:billing_baba/features/inventory/application/inventory_godowns_pr
 import 'package:billing_baba/features/inventory/presentation/mobile/screens/mobile_barcode_scanner_screen.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/sale_invoice_print_actions.dart';
 import 'package:billing_baba/features/sales/application/add_sale_form_provider.dart';
+import 'package:billing_baba/features/settings/services/sale_invoice_whatsapp_actions.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_transaction_features.dart';
@@ -556,13 +557,47 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
     returnToTransactionList(context, AppRoutes.saleInvoices);
   }
 
+  Future<void> _sendOnWhatsApp(String documentId, String formPhone) async {
+    final isDraft = await SaleInvoiceWhatsAppActions.resolveIsDraft(
+      ref,
+      documentId,
+    );
+    final partyPhone = SaleInvoiceWhatsAppActions.resolvePartyPhone(
+      formPhone: formPhone,
+    );
+    final outcome = await SaleInvoiceWhatsAppActions.sendInvoiceNow(
+      context,
+      ref,
+      documentId: documentId,
+      isDraft: isDraft,
+      partyPhone: partyPhone,
+    );
+    if (outcome == null || !mounted) return;
+    await SaleInvoiceWhatsAppActions.handleOutcome(
+      context,
+      ref,
+      documentId: documentId,
+      isDraft: isDraft,
+      partyPhone: partyPhone,
+      outcome: outcome,
+    );
+  }
+
   void _showMoreOptions() {
     final form = ref.read(addSaleFormProvider(sessionKey: _sessionKey));
+    final docId = form.documentId;
+    final canWhatsApp =
+        docId != null && docId.isNotEmpty && _isEditing;
     unawaited(
       showMobileMoreActionsSheet(
         context: context,
         title: 'More Options',
         actions: [
+          if (canWhatsApp)
+            MobileSheetAction(
+              label: 'Send on WhatsApp',
+              onTap: () => unawaited(_sendOnWhatsApp(docId, form.phone)),
+            ),
           if (form.documentId != null && form.documentId!.isNotEmpty)
             MobileSheetAction(
               label: 'Share as PDF',
