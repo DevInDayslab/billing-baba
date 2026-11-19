@@ -93,7 +93,7 @@ export async function registerModules(
       await api.register(createNotificationsModule(config), {
         prefix: '/notifications',
       });
-      await api.register(createTodoRoutes(), { prefix: '/todos' });
+      await api.register(createTodoRoutes(config), { prefix: '/todos' });
       await api.register(createSubscriptionModule(config), {
         prefix: '/subscription',
       });

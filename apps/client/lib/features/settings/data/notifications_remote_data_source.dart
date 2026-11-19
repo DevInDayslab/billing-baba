@@ -132,4 +132,22 @@ class NotificationsRemoteDataSource {
       (response.data?['data'] as Map<String, dynamic>?) ?? {},
     );
   }
+
+  Future<NotifyDispatchResult> sendTodoPendingReminder({
+    required List<Map<String, dynamic>> tasks,
+    String? phone,
+    bool resend = false,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiEndpoints.todosNotifyPending,
+      data: {
+        'tasks': tasks,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (resend) 'resend': true,
+      },
+    );
+    return NotifyDispatchResult.fromJson(
+      (response.data?['data'] as Map<String, dynamic>?) ?? {},
+    );
+  }
 }

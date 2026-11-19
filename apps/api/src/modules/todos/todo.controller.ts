@@ -1,11 +1,14 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
+import type { AppConfig } from '../../config/app_config';
 import { AppError } from '../../shared/errors/app-error';
 import { sendData, sendPaginated } from '../../shared/http/response';
+import { TodoNotificationService } from './todo-notification.service';
 import {
   createTodoBodySchema,
   listTodosQuerySchema,
   todoIdParamSchema,
+  todoNotifyPendingBodySchema,
   updateTodoBodySchema,
 } from './todo.schema';
 import { TodoService } from './todo.service';
@@ -28,8 +31,21 @@ function requireBusinessId(request: FastifyRequest): string {
   return businessId;
 }
 
-export function createTodoController() {
+function requireAuthContext(request: FastifyRequest): {
+  accountId: string;
+  businessId: string;
+} {
+  const accountId = request.accountId;
+  const businessId = request.businessId;
+  if (!accountId || !businessId) {
+    throw new AppError('UNAUTHORIZED', 'Business context required', 401);
+  }
+  return { accountId, businessId };
+}
+
+export function createTodoController(config: AppConfig) {
   const service = new TodoService();
+  const notifyService = TodoNotificationService.fromConfig(config);
 
   return {
     list: async (request: FastifyRequest, reply: FastifyReply) => {
@@ -102,6 +118,29 @@ export function createTodoController() {
       const { id } = todoIdParamSchema.parse(request.params);
       await service.delete(businessId, id);
       return reply.status(204).send();
+    },
+
+    notifyPending: async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const { accountId, businessId } = requireAuthContext(request);
+        const body = todoNotifyPendingBodySchema.parse(request.body ?? {});
+        const data = await notifyService.notifyPending(
+          businessId,
+          accountId,
+          body,
+        );
+        return sendData(reply, data);
+      } catch (error) {
+        if (error instanceof ZodError) {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            'Invalid request body',
+            400,
+            formatZodError(error),
+          );
+        }
+        throw error;
+      }
     },
   };
 }

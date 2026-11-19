@@ -15,10 +15,15 @@ export {
   type SyncShareInviteNotificationInput,
 } from './sync-share-invite-notification';
 export {
+  buildTodoPendingReminderNotification,
+  type TodoPendingReminderNotificationInput,
+} from './todo-pending-reminder-notification';
+export {
   PAYMENT_RECEIVED_TEMPLATE,
   PAYMENT_REMINDER_TEMPLATE,
   SALE_INVOICE_TEMPLATE,
   SYNC_SHARE_INVITE_TEMPLATE,
+  TODO_PENDING_REMINDER_TEMPLATE,
 } from './templates';
 export {
   formatInrAmount,

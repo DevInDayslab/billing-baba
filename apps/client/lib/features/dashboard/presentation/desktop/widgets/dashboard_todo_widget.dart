@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/dashboard/application/dashboard_todo_whatsapp_actions.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_expanded_panel.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_metric_card.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_task_tile.dart';
@@ -17,7 +17,6 @@ import 'package:billing_baba/shared/layout/dashboard_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 class DashboardTodoWidget extends ConsumerStatefulWidget {
@@ -78,8 +77,8 @@ class _DashboardTodoWidgetState extends ConsumerState<DashboardTodoWidget> {
     );
   }
 
-  void _openWhatsAppSettings() {
-    context.push(AppRoutes.settingsTransactionMessages);
+  Future<void> _sharePendingOnWhatsApp() async {
+    await DashboardTodoWhatsAppActions.sharePendingTasks(context, ref);
   }
 
   Widget _emptyStateForChip() {
@@ -143,8 +142,8 @@ class _DashboardTodoWidgetState extends ConsumerState<DashboardTodoWidget> {
               ),
             ),
             IconButton(
-              tooltip: 'WhatsApp',
-              onPressed: _openWhatsAppSettings,
+              tooltip: 'Send pending tasks to your WhatsApp',
+              onPressed: () => unawaited(_sharePendingOnWhatsApp()),
               icon: const FaIcon(
                 FontAwesomeIcons.whatsapp,
                 size: 16,

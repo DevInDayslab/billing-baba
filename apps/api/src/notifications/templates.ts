@@ -31,6 +31,13 @@ Thank you for your business.
 
 {{company_name}}`;
 
+export const TODO_PENDING_REMINDER_TEMPLATE = `🏢 Billing Baba
+
+Pending to-do ({{company_name}})
+{{task_count}} tasks
+
+{{task_lines}}`;
+
 export const SALE_INVOICE_TEMPLATE = `Hello {{customer_name}},
 
 Your invoice #{{invoice_number}} has been generated.

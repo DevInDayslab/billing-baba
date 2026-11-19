@@ -5,10 +5,12 @@ import {
   buildPaymentReminderNotification,
   buildSaleInvoiceNotification,
   buildSyncShareInviteNotification,
+  buildTodoPendingReminderNotification,
   type PaymentReceivedNotificationInput,
   type PaymentReminderNotificationInput,
   type SaleInvoiceNotificationInput,
   type SyncShareInviteNotificationInput,
+  type TodoPendingReminderNotificationInput,
 } from '../../notifications';
 import {
   createNotificationProvider,
@@ -206,6 +208,26 @@ export class NotificationService {
       metadata: {
         notificationType: content.type,
         companyName: input.companyName,
+      },
+    });
+  }
+
+  async sendTodoPendingReminder(
+    recipient: NotifyRecipient,
+    input: TodoPendingReminderNotificationInput,
+    options: NotifyOptions,
+  ): Promise<NotificationSendResult> {
+    const content = buildTodoPendingReminderNotification(input);
+    return this.safeSend({
+      to: recipient.phone,
+      body: content.body,
+      notificationType: content.type,
+      idempotencyKey: options.idempotencyKey,
+      companyId: options.companyId,
+      metadata: {
+        notificationType: content.type,
+        companyName: input.companyName,
+        taskCount: input.tasks.length,
       },
     });
   }

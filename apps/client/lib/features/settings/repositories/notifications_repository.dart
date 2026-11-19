@@ -58,6 +58,18 @@ class NotificationsRepository {
   Future<NotifyDispatchResult> notifyPaymentReceived(String paymentId) =>
       _map(() => _remote.notifyPaymentReceived(paymentId));
 
+  Future<NotifyDispatchResult> sendTodoPendingReminder({
+    required List<Map<String, dynamic>> tasks,
+    String? phone,
+    bool resend = false,
+  }) => _map(
+    () => _remote.sendTodoPendingReminder(
+      tasks: tasks,
+      phone: phone,
+      resend: resend,
+    ),
+  );
+
   Future<T> _map<T>(Future<T> Function() action) async {
     try {
       return await action();

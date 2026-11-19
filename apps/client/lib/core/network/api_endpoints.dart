@@ -37,6 +37,7 @@ abstract final class ApiEndpoints {
   static const crmDeals = '/api/v1/crm/deals';
   static String crmDeal(String id) => '/api/v1/crm/deals/$id';
   static const todos = '/api/v1/todos';
+  static const todosNotifyPending = '/api/v1/todos/notify-pending';
   static String todo(String id) => '/api/v1/todos/$id';
   static const sync = '/api/v1/sync';
   static const syncDevices = '$sync/devices';

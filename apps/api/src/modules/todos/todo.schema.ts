@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidIndianMobile } from '../../shared/utils/phone-number';
 
 export const todoIdParamSchema = z.object({
   id: z.string().uuid(),
@@ -33,6 +34,24 @@ export const updateTodoBodySchema = createTodoBodySchema.partial().extend({
   completed_at: z.string().datetime().optional().nullable(),
 });
 
+export const todoNotifyTaskSchema = z.object({
+  title: z.string().trim().min(1).max(500),
+  reminder_at: z.string().datetime().optional().nullable(),
+});
+
+export const todoNotifyPendingBodySchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .optional()
+    .refine((value) => !value || isValidIndianMobile(value), {
+      message: 'Phone must be a valid Indian mobile number',
+    }),
+  tasks: z.array(todoNotifyTaskSchema).min(1).max(50),
+  resend: z.boolean().optional(),
+});
+
 export type CreateTodoBody = z.infer<typeof createTodoBodySchema>;
 export type UpdateTodoBody = z.infer<typeof updateTodoBodySchema>;
 export type ListTodosQuery = z.infer<typeof listTodosQuerySchema>;
+export type TodoNotifyPendingBody = z.infer<typeof todoNotifyPendingBodySchema>;

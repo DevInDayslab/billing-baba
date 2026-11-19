@@ -1,5 +1,6 @@
 import { and, count, desc, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
+import { businesses } from '../../db/schema/business/tables';
 import { todos } from '../../db/schema/notifications/tables';
 import type {
   ListTodosParams,
@@ -69,6 +70,19 @@ export class TodoRepository {
       rows: rows.map(mapTodoRow),
       total: Number(totalRow?.total ?? 0),
     };
+  }
+
+  async findBusinessSummary(
+    businessId: string,
+  ): Promise<{ name: string } | null> {
+    const [row] = await this.db
+      .select({ name: businesses.name })
+      .from(businesses)
+      .where(
+        and(eq(businesses.id, businessId), eq(businesses.isDeleted, false)),
+      )
+      .limit(1);
+    return row ?? null;
   }
 
   async findById(

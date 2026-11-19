@@ -773,6 +773,7 @@ Response format: JSON `data` or `Content-Type: application/csv` when `?format=cs
 | GET | `/alerts` | System alerts |
 | PATCH | `/alerts/{id}` | Mark read (`is_read: true`) |
 | GET | `/todos` | Dashboard todos |
+| POST | `/todos/notify-pending` | WhatsApp pending to-do list to signed-in user (Twilio) |
 | POST | `/todos` | Create todo |
 | GET | `/todos/{id}` | Todo detail |
 | PATCH | `/todos/{id}` | Update / complete |
