@@ -4,7 +4,7 @@ import { type NotificationContent, renderTemplate } from './types';
 export type SyncShareInviteNotificationInput = {
   companyName: string;
   inviteUrl: string;
-  expiryDays: number;
+  expiryHours: number;
   roleLabel?: string;
   phone?: string | null;
   email?: string | null;
@@ -16,7 +16,7 @@ export function buildSyncShareInviteNotification(
   const body = renderTemplate(SYNC_SHARE_INVITE_TEMPLATE, {
     company_name: input.companyName,
     invite_url: input.inviteUrl,
-    expiry_days: input.expiryDays,
+    expiry_hours: input.expiryHours,
   });
 
   return {
@@ -26,7 +26,7 @@ export function buildSyncShareInviteNotification(
     metadata: {
       companyName: input.companyName,
       roleLabel: input.roleLabel ?? null,
-      expiryDays: input.expiryDays,
+      expiryHours: input.expiryHours,
     },
     deepLinks: {
       primary: input.inviteUrl,

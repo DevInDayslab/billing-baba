@@ -48,7 +48,7 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     enableDevLogin: true,
     corsOrigins: [],
     websiteUrl: 'https://billingbaba.com',
-    invitationExpiryDays: 7,
+    invitationExpiryHours: 24,
     notificationProvider: 'console',
     invoiceShareExpiryDays: 90,
     notificationIdempotencyTtlHours: 24,

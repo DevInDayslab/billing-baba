@@ -1,19 +1,19 @@
-import { defineRailway, github, preserve, project, service } from "railway/iac";
+import { defineRailway, github, preserve, project, service } from 'railway/iac';
 
 // This repo owns only billing-baba-api in the billing-baba Railway project.
-export const partial = "billing-baba-api";
+export const partial = 'billing-baba-api';
 
 export default defineRailway(() => {
-  const billingBabaApi = service("billing-baba-api", {
-    source: github("DevInDayslab/billing-baba", {
-      branch: "develop",
+  const billingBabaApi = service('billing-baba-api', {
+    source: github('DevInDayslab/billing-baba', {
+      branch: 'develop',
       checkSuites: false,
-      rootDirectory: "/apps/api",
+      rootDirectory: '/apps/api',
     }),
-    healthcheck: "/api/v1/health",
-    preDeploy: "bun src/db/migrate.ts",
+    healthcheck: '/api/v1/health',
+    preDeploy: 'bun src/db/migrate.ts',
     deploy: { preDeployTimeoutSeconds: 300, sleepApplication: true },
-    networking: { privateNetworkEndpoint: "billing-baba" },
+    networking: { privateNetworkEndpoint: 'billing-baba' },
     env: {
       API_PREFIX: preserve(),
       APP_NAME: preserve(),
@@ -29,13 +29,14 @@ export default defineRailway(() => {
       HOST: preserve(),
       INTEGRATION_SECRET_ENCRYPTION_KEY: preserve(),
       INTEGRATION_PLATFORM_SECRET: preserve(),
-      NAZDIKWALA_API_BASE_URL: preserve(),
       INVITATION_EXPIRY_DAYS: preserve(),
+      INVITATION_EXPIRY_HOURS: preserve(),
       INVOICE_SHARE_EXPIRY_DAYS: preserve(),
       JWT_REFRESH_SECRET: preserve(),
       JWT_SECRET: preserve(),
       LOG_LEVEL: preserve(),
       MSG91_AUTH_KEY: preserve(),
+      NAZDIKWALA_API_BASE_URL: preserve(),
       NAZDIKWALA_INTEGRATION_PLATFORM_SECRET: preserve(), // deprecated; migrate to INTEGRATION_PLATFORM_SECRET
       NODE_ENV: preserve(),
       NOTIFICATION_IDEMPOTENCY_TTL_HOURS: preserve(),
@@ -60,7 +61,7 @@ export default defineRailway(() => {
     },
   });
 
-  return project("billing-baba", {
+  return project('billing-baba', {
     resources: [billingBabaApi],
   });
 });

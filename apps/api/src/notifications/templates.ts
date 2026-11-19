@@ -11,7 +11,7 @@ Accept your invitation:
 
 {{invite_url}}
 
-This invitation expires in {{expiry_days}} days.`;
+This invitation expires in {{expiry_hours}} hours.`;
 
 export const PAYMENT_REMINDER_TEMPLATE = `Dear {{customer_name}},
 

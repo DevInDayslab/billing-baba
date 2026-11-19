@@ -2,6 +2,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/collaboration/application/collaboration_invite_share_actions.dart';
 import 'package:billing_baba/features/collaboration/domain/models/invitation.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class CollaborationInviteSharePanel extends StatefulWidget {
   const CollaborationInviteSharePanel({
@@ -99,7 +100,7 @@ class _CollaborationInviteSharePanelState
                     color: Colors.white,
                   ),
                 )
-              : const Icon(Icons.chat_outlined, size: 18),
+              : const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
           label: const Text('Share via WhatsApp'),
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primary,

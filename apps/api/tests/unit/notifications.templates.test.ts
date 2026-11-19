@@ -16,12 +16,12 @@ describe('notification templates', () => {
     const content = buildSyncShareInviteNotification({
       companyName: 'Acme Traders',
       inviteUrl: 'https://billingbaba.com/invite/ABC123',
-      expiryDays: 7,
+      expiryHours: 24,
     });
     expect(content.type).toBe('sync_share_invite');
     expect(content.body).toContain('Acme Traders');
     expect(content.body).toContain('https://billingbaba.com/invite/ABC123');
-    expect(content.body).toContain('7 days');
+    expect(content.body).toContain('24 hours');
     expect(content.deepLinks.primary).toContain('/invite/');
   });
 

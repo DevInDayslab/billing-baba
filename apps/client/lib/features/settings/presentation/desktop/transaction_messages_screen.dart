@@ -428,6 +428,7 @@ class _TransactionMessagesScreenState
       'balance': '2,500',
       'invoice_url': 'https://billingbaba.com/invoice/sample',
       'due_date': '25 Jul 2026',
+      'expiry_hours': '24',
       'phone': '+91******8002',
     };
     for (final e in samples.entries) {

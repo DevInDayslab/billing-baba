@@ -143,7 +143,7 @@ class TransactionMessageSettings {
       case TransactionMessageType.syncShareInvitation:
         return const MessageTemplate(
           body:
-              '🏢 Billing Baba\n\n{{company_name}} has invited you to collaborate.\n\nAccept your invitation:\n\n{{invoice_url}}\n\nThis invitation expires in {{due_date}} days.',
+              '🏢 Billing Baba\n\n{{company_name}} has invited you to collaborate.\n\nAccept your invitation:\n\n{{invoice_url}}\n\nThis invitation expires in {{expiry_hours}} hours.',
           footer: '',
         );
       default:

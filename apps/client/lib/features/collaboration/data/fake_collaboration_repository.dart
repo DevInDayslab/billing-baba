@@ -5,6 +5,7 @@ import 'package:billing_baba/features/collaboration/data/collaboration_invitatio
 import 'package:billing_baba/features/collaboration/data/collaboration_repository.dart';
 import 'package:billing_baba/features/collaboration/data/fake_collaboration_directory.dart';
 import 'package:billing_baba/features/collaboration/data/fake_collaboration_local_store.dart';
+import 'package:billing_baba/features/collaboration/domain/collaboration_invitation_policy.dart';
 import 'package:billing_baba/features/collaboration/domain/models/business_member.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_access.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
@@ -402,8 +403,7 @@ class FakeCollaborationRepository implements CollaborationRepository {
     var changed = false;
     for (var i = 0; i < _invitations.length; i++) {
       final invite = _invitations[i];
-      if (invite.status == InvitationStatus.pending &&
-          DateTime.now().isAfter(invite.expiresAt)) {
+      if (invite.status.isPollable && DateTime.now().isAfter(invite.expiresAt)) {
         _invitations[i] = invite.copyWith(status: InvitationStatus.expired);
         changed = true;
         final memberIndex = _members.indexWhere((m) => m.id == invite.memberId);
@@ -516,7 +516,7 @@ class FakeCollaborationRepository implements CollaborationRepository {
       role: input.role,
       channel: _channelFor(input.phoneOrEmail),
       sentAt: now,
-      expiresAt: now.add(const Duration(days: 7)),
+      expiresAt: now.add(kCollaborationInvitationValidity),
       status: InvitationStatus.pending,
     );
 
@@ -829,7 +829,7 @@ class FakeCollaborationRepository implements CollaborationRepository {
       role: old.role,
       channel: old.channel,
       sentAt: now,
-      expiresAt: now.add(const Duration(days: 7)),
+      expiresAt: now.add(kCollaborationInvitationValidity),
       status: InvitationStatus.pending,
     );
     _invitations.add(newInvitation);

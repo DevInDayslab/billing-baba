@@ -21,7 +21,7 @@ import type {
   InvitationRow,
 } from './collaboration.types';
 import {
-  addDays,
+  addHours,
   isExpired,
   parseContactOrThrow,
   roleDisplayLabel,
@@ -101,15 +101,23 @@ export class InvitationService {
       email,
     );
     if (existingInvite) {
-      throw new AppError(
-        'CONFLICT',
-        'An active invitation already exists for this contact',
-        409,
-      );
+      if (
+        isExpired(existingInvite.expiresAt) &&
+        (existingInvite.status === 'pending' ||
+          existingInvite.status === 'opened')
+      ) {
+        await this.repository.markInvitationExpired(existingInvite.id);
+      } else {
+        throw new AppError(
+          'CONFLICT',
+          'An active invitation already exists for this contact',
+          409,
+        );
+      }
     }
 
     const token = await this.generateUniqueInvitationToken();
-    const expiresAt = addDays(new Date(), this.config.invitationExpiryDays);
+    const expiresAt = addHours(new Date(), this.config.invitationExpiryHours);
 
     const invitation = await this.repository.createInvitation({
       companyId: businessId,
@@ -136,7 +144,7 @@ export class InvitationService {
           phone,
           email,
           inviteUrl: buildInvitationUrl(this.config, token),
-          expiryDays: this.config.invitationExpiryDays,
+          expiryHours: this.config.invitationExpiryHours,
         },
         {
           idempotencyKey: `invite:${invitation.id}`,
@@ -351,7 +359,7 @@ export class InvitationService {
     }
 
     const token = await this.generateUniqueInvitationToken();
-    const expiresAt = addDays(new Date(), this.config.invitationExpiryDays);
+    const expiresAt = addHours(new Date(), this.config.invitationExpiryHours);
 
     const newInvitation = await this.repository.createInvitation({
       companyId: existing.companyId,
@@ -380,7 +388,7 @@ export class InvitationService {
           phone: existing.phone,
           email: existing.email,
           inviteUrl: buildInvitationUrl(this.config, token),
-          expiryDays: this.config.invitationExpiryDays,
+          expiryHours: this.config.invitationExpiryHours,
         },
         {
           idempotencyKey: `invite:${newInvitation.id}`,

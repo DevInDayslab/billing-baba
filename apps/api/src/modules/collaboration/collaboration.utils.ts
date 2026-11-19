@@ -98,6 +98,12 @@ export function addDays(date: Date, days: number): Date {
   return result;
 }
 
+export function addHours(date: Date, hours: number): Date {
+  const result = new Date(date);
+  result.setTime(result.getTime() + hours * 60 * 60 * 1000);
+  return result;
+}
+
 export function isExpired(expiresAt: Date, now = new Date()): boolean {
   return expiresAt.getTime() < now.getTime();
 }

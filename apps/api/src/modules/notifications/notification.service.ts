@@ -43,7 +43,7 @@ export class NotificationService {
     private readonly provider: NotificationProvider,
     private readonly config: Pick<
       AppConfig,
-      | 'invitationExpiryDays'
+      | 'invitationExpiryHours'
       | 'notificationIdempotencyTtlHours'
       | 'environment'
       | 'twilioContentSidPaymentReminder'
@@ -72,7 +72,7 @@ export class NotificationService {
   ): Promise<NotificationSendResult> {
     const content = buildSyncShareInviteNotification({
       ...input,
-      expiryDays: input.expiryDays ?? this.config.invitationExpiryDays,
+      expiryHours: input.expiryHours ?? this.config.invitationExpiryHours,
     });
 
     return this.safeSend({

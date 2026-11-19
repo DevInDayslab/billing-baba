@@ -31,7 +31,7 @@ describe('NotificationService idempotency', () => {
     const service = new NotificationService(
       provider,
       {
-        invitationExpiryDays: 7,
+        invitationExpiryHours: 24,
         notificationIdempotencyTtlHours: 24,
         environment: 'test',
       },
@@ -83,7 +83,7 @@ describe('NotificationService idempotency', () => {
     const service = new NotificationService(
       provider,
       {
-        invitationExpiryDays: 7,
+        invitationExpiryHours: 24,
         notificationIdempotencyTtlHours: 24,
         environment: 'test',
       },
@@ -138,7 +138,7 @@ describe('NotificationService idempotency', () => {
     const service = new NotificationService(
       provider,
       {
-        invitationExpiryDays: 7,
+        invitationExpiryHours: 24,
         notificationIdempotencyTtlHours: 24,
         environment: 'test',
       },
@@ -177,7 +177,7 @@ describe('NotificationService idempotency', () => {
     const service = new NotificationService(
       provider,
       {
-        invitationExpiryDays: 7,
+        invitationExpiryHours: 24,
         notificationIdempotencyTtlHours: 24,
         environment: 'test',
       },
@@ -189,7 +189,7 @@ describe('NotificationService idempotency', () => {
       {
         companyName: 'Acme',
         inviteUrl: 'https://billingbaba.com/invite/ABC',
-        expiryDays: 7,
+        expiryHours: 24,
       },
       { idempotencyKey: 'invite:1' },
     );

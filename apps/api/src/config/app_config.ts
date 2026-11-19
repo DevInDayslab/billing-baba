@@ -60,10 +60,17 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().url('WEBSITE_URL must be a valid URL').optional(),
   ),
+  INVITATION_EXPIRY_HOURS: z.preprocess((value) => {
+    if (value !== '' && value !== undefined) return Number(value);
+    const days = process.env.INVITATION_EXPIRY_DAYS;
+    if (days !== '' && days !== undefined) return Number(days) * 24;
+    return 24;
+  }, z.number().int().positive().default(24)),
+  /** @deprecated Prefer INVITATION_EXPIRY_HOURS (days are converted to hours at startup). */
   INVITATION_EXPIRY_DAYS: z.preprocess((value) => {
-    if (value === '' || value === undefined) return 7;
+    if (value === '' || value === undefined) return undefined;
     return Number(value);
-  }, z.number().int().positive().default(7)),
+  }, z.number().int().positive().optional()),
   NOTIFICATION_PROVIDER: z.preprocess(
     emptyToUndefined,
     z.enum(['console', 'twilio']).optional(),
@@ -167,7 +174,7 @@ export type AppConfig = {
   enableDevLogin: boolean;
   corsOrigins: string[];
   websiteUrl: string;
-  invitationExpiryDays: number;
+  invitationExpiryHours: number;
   notificationProvider: 'console' | 'twilio';
   twilioAccountSid?: string;
   twilioAuthToken?: string;
@@ -284,7 +291,7 @@ export function loadAppConfig(): AppConfig {
         .map((origin) => origin.trim())
         .filter(Boolean) ?? [],
     websiteUrl: env.WEBSITE_URL ?? 'https://billingbaba.com',
-    invitationExpiryDays: env.INVITATION_EXPIRY_DAYS,
+    invitationExpiryHours: env.INVITATION_EXPIRY_HOURS,
     notificationProvider: env.NOTIFICATION_PROVIDER ?? 'console',
     twilioAccountSid: env.TWILIO_ACCOUNT_SID,
     twilioAuthToken: env.TWILIO_AUTH_TOKEN,

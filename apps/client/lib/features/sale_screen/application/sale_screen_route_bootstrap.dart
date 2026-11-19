@@ -9,13 +9,38 @@ import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+int? saleScreenTabIndexForEditingDocument(
+  WidgetRef ref,
+  String documentId,
+) {
+  final tabs = ref.read(saleScreenTabsProvider).tabs;
+  for (var index = 0; index < tabs.length; index++) {
+    final cart = ref.read(posCartProvider(sessionKey: tabs[index].sessionKey));
+    final editingId = cart.editingDocumentId?.trim();
+    if (editingId != null && editingId == documentId) {
+      return index;
+    }
+  }
+  return null;
+}
+
 /// Loads [documentId] into the active sale-screen tab cart for editing.
 Future<void> applySaleScreenEditBootstrap({
   required WidgetRef ref,
   required String documentId,
 }) async {
+  final normalizedId = documentId.trim();
+  if (normalizedId.isEmpty) return;
+
+  final tabsNotifier = ref.read(saleScreenTabsProvider.notifier);
+  final existingTabIndex = saleScreenTabIndexForEditingDocument(ref, normalizedId);
+  if (existingTabIndex != null) {
+    tabsNotifier.selectTab(existingTabIndex);
+    return;
+  }
+
   final service = await ref.read(salesServiceProvider.future);
-  final document = await service.getSalesDocument(documentId);
+  final document = await service.getSalesDocument(normalizedId);
 
   final parties = await ref.read(partyPickerListProvider.future);
   final partyName = document.partyId == null
@@ -34,9 +59,8 @@ Future<void> applySaleScreenEditBootstrap({
     partyName: partyName,
   );
 
-  final tabsNotifier = ref.read(saleScreenTabsProvider.notifier);
   var sessionKey = ref.read(saleScreenTabsProvider).activeTab.sessionKey;
-  var cart = ref.read(posCartProvider(sessionKey: sessionKey));
+  final cart = ref.read(posCartProvider(sessionKey: sessionKey));
 
   if (cart.items.isNotEmpty || cart.isEditingExistingDocument) {
     if (tabsNotifier.canAddTab) {
