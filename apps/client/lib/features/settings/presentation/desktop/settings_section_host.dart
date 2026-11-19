@@ -11,6 +11,7 @@ import 'package:billing_baba/features/settings/presentation/general_settings_scr
 import 'package:billing_baba/features/settings/presentation/gst_tax_settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/party_settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/print_settings_screen.dart';
+import 'package:billing_baba/features/settings/presentation/reminders_settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/settings_screen.dart';
 import 'package:billing_baba/features/settings/presentation/transaction_messages_screen.dart';
 import 'package:billing_baba/features/settings/presentation/transaction_settings_screen.dart';
@@ -42,7 +43,7 @@ class _SettingsSectionHostState extends State<SettingsSectionHost> {
     TransactionMessagesScreen(),
     PartySettingsScreen(),
     ItemSettingsScreen(),
-    ComingSoonPage(title: 'Service Reminders'),
+    const RemindersSettingsScreen(embedded: true),
     AccountingSettingsScreen(),
     ComingSoonPage(title: 'Multi Currency'),
     SettingsScreen(),
@@ -75,10 +76,7 @@ class _SettingsSectionHostState extends State<SettingsSectionHost> {
   Widget _mobileSectionForPath(String path) {
     switch (path) {
       case AppRoutes.settingsServiceReminders:
-        return const MobileComingSoonPage(
-          title: 'Service Reminders',
-          embedded: true,
-        );
+        return const RemindersSettingsScreen(embedded: true);
       case AppRoutes.settingsMultiCurrency:
         return const MobileComingSoonPage(
           title: 'Multi Currency',

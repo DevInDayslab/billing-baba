@@ -101,8 +101,13 @@ class MobilePartyTransactionSettingsPanel extends ConsumerWidget {
     final dateLabel = DateFormat('dd MMM yyyy').format(schedule.nextReminderAt);
     final suffix = switch (schedule.frequency) {
       PartyReminderFrequency.once => '',
+      PartyReminderFrequency.daily => ' · Daily',
       PartyReminderFrequency.weekly => ' · Weekly',
       PartyReminderFrequency.monthly => ' · Monthly',
+      PartyReminderFrequency.custom =>
+        schedule.customIntervalDays != null
+            ? ' · Every ${schedule.customIntervalDays} days'
+            : ' · Custom',
     };
     return '$dateLabel$suffix';
   }

@@ -70,6 +70,7 @@ abstract final class StorageKeys {
   static const printSettings = 'print_settings';
   static const whatsappSettings = 'whatsapp_settings';
   static const transactionMessageSettings = 'transaction_message_settings';
+  static const reminderSettings = 'reminder_settings';
   static const partyReminderSchedule = 'party_reminder_schedule';
   static const recentSearchPageIds = 'recent_search_page_ids';
   static const collaborationMembers = 'collaboration_members';

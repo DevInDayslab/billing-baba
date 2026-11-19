@@ -1,6 +1,16 @@
-import { boolean, date, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  date,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { businesses } from '../business/tables';
-import { syncedBusinessColumns, timestamptz } from '../columns';
+import { accounts } from '../identity/tables';
+import { syncedBusinessColumns, timestamptz, uuidPrimaryKey } from '../columns';
 import { parties } from '../crm/tables';
 import { alertTypeEnum, todoPriorityEnum } from '../enums';
 
@@ -39,3 +49,32 @@ export const todos = pgTable('todos', {
     .notNull()
     .default([]),
 });
+
+export const partyReminderSchedules = pgTable(
+  'party_reminder_schedules',
+  {
+    id: uuidPrimaryKey(),
+    businessId: uuid('business_id')
+      .notNull()
+      .references(() => businesses.id, { onDelete: 'cascade' }),
+    partyId: uuid('party_id')
+      .notNull()
+      .references(() => parties.id, { onDelete: 'cascade' }),
+    frequency: text('frequency').notNull(),
+    customIntervalDays: integer('custom_interval_days'),
+    nextReminderAt: timestamptz('next_reminder_at').notNull(),
+    sendCopyToMyself: boolean('send_copy_to_myself').notNull().default(false),
+    ownerCopyNotifiedAt: timestamptz('owner_copy_notified_at'),
+    createdByAccountId: uuid('created_by_account_id').references(
+      () => accounts.id,
+    ),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_party_reminder_schedules_business_party').on(
+      table.businessId,
+      table.partyId,
+    ),
+  ],
+);

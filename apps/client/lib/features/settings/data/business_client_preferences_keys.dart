@@ -10,6 +10,7 @@ abstract final class BusinessClientPreferenceKeys {
   static const saleInvoice = StorageKeys.saleInvoiceSettings;
   static const print = StorageKeys.printSettings;
   static const transactionMessages = StorageKeys.transactionMessageSettings;
+  static const reminders = StorageKeys.reminderSettings;
 
   static const all = <String>[
     general,
@@ -20,6 +21,7 @@ abstract final class BusinessClientPreferenceKeys {
     saleInvoice,
     print,
     transactionMessages,
+    reminders,
   ];
 
   static String storageKeyFor(String preferenceKey, String businessId) {

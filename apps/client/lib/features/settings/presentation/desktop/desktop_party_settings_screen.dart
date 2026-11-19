@@ -3,9 +3,7 @@ import 'package:billing_baba/features/settings/application/party_settings_provid
 import 'package:billing_baba/features/settings/models/party_settings.dart';
 import 'package:billing_baba/features/settings/models/party_settings_info_catalog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
-import 'package:billing_baba/features/settings/presentation/desktop/widgets/party_reminder_message_dialog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/party_settings_form_widgets.dart';
-import 'package:billing_baba/features/settings/presentation/desktop/widgets/transaction_settings_form_widgets.dart';
 import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -136,40 +134,18 @@ class _PartySettingsColumn extends StatelessWidget {
           onChanged: (v) =>
               onPatch((s) => s.copyWith(hiddenLedgerEnabled: v ?? false)),
         ),
-        PartySettingsCheckboxRow(
-          label: 'Enable Payment Reminder',
-          value: settings.paymentReminderEnabled,
-          infoKey: PartySettingsInfoKey.enablePaymentReminder,
-          onChanged: (v) =>
-              onPatch((s) => s.copyWith(paymentReminderEnabled: v ?? false)),
+        Padding(
+          padding: const EdgeInsets.only(
+            left: PartySettingsRowMetrics.checkboxLeadingWidth,
+          ),
+          child: Text(
+            'Payment and scheduled WhatsApp reminders are configured under Settings → Reminders.',
+            style: AppTypography.inter(
+              fontSize: AppTypography.bodySmallSize,
+              color: AppColors.textSecondary,
+            ),
+          ),
         ),
-        if (settings.paymentReminderEnabled) ...[
-          const SizedBox(height: AppSpacing.xs),
-          _PaymentReminderDueRow(
-            days: settings.paymentReminderDueDays,
-            onDaysChanged: (days) => onPatch(
-              (s) => s.copyWith(paymentReminderDueDays: days),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(
-              left: PartySettingsRowMetrics.checkboxLeadingWidth,
-            ),
-            child: TransactionSettingsLinkButton(
-              label: 'Reminder Message >',
-              onTap: () async {
-                final saved = await showPartyReminderMessageDialog(
-                  context: context,
-                  initialAdditionalMessage: settings.reminderAdditionalMessage,
-                );
-                if (saved == null) return;
-                await onPatch(
-                  (s) => s.copyWith(reminderAdditionalMessage: saved),
-                );
-              },
-            ),
-          ),
-        ],
       ],
     );
   }

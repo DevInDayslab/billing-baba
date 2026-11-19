@@ -7,12 +7,14 @@ import 'package:billing_baba/features/parties/application/party_ledger_service.d
 import 'package:billing_baba/features/parties/application/party_reminder_schedule_provider.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
+import 'package:billing_baba/features/settings/models/reminder_settings.dart';
 import 'package:billing_baba/shared/utils/whatsapp_launcher.dart';
 import 'package:billing_baba/features/parties/repositories/party_reminder_schedule_repository.dart';
 import 'package:billing_baba/features/purchases/application/purchase_service.dart';
 import 'package:billing_baba/features/sales/application/sales_service.dart';
-import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/features/parties/utils/party_whatsapp_details_message.dart';
 import 'package:billing_baba/features/settings/application/notifications_remote_provider.dart';
+import 'package:billing_baba/features/settings/application/reminder_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/whatsapp_settings_provider.dart';
 import 'package:billing_baba/features/settings/data/notifications_remote_data_source.dart';
 import 'package:billing_baba/features/settings/repositories/notifications_repository.dart';
@@ -22,9 +24,41 @@ import 'package:intl/intl.dart';
 
 /// Party detail WhatsApp payment reminder and schedule actions.
 ///
-/// Immediate send uses `POST /parties/:id/reminders` (WhatsApp). Schedule uses
-/// the local reminder dialog until a backend schedules API exists.
+/// Party WhatsApp share (manual) and payment reminders (Twilio).
 abstract final class PartyWhatsAppActions {
+  /// Opens WhatsApp with a pre-filled party summary (phone, balance, credit limit).
+  static Future<void> sharePartyDetailsOnWhatsApp(
+    BuildContext context,
+    WidgetRef ref,
+    PartyModel party, {
+    required double receivable,
+    required double payable,
+  }) async {
+    final reminderSettings = await ref.read(reminderSettingsProvider.future);
+    final phone = PartyModel.normalizePhone(party.phone);
+    final waDigits = phone.length == 10
+        ? WhatsAppLauncher.digitsForWaMe(phone)
+        : null;
+    final businessName = ref.read(sidebarBusinessProvider).name.trim();
+
+    final message = PartyWhatsAppDetailsMessage.build(
+      party: party,
+      businessName: businessName,
+      receivable: receivable,
+      payable: payable,
+      shareSettings: reminderSettings,
+    );
+
+    final opened = await WhatsAppLauncher.openChat(
+      message: message,
+      waMePhoneDigits: waDigits,
+    );
+    if (!context.mounted) return;
+    if (!opened) {
+      _snack(context, 'Could not open WhatsApp on this device');
+    }
+  }
+
   /// Sends a WhatsApp payment reminder now via `POST /parties/:id/reminders`.
   static Future<void> sendPaymentReminderNow(
     BuildContext context,
@@ -138,20 +172,30 @@ abstract final class PartyWhatsAppActions {
     }
   }
 
-  /// Persists locally until a backend reminder-schedules API is available.
   static Future<void> showReminderDialog(
     BuildContext context,
     WidgetRef ref,
     PartyModel party, {
     required double outstanding,
   }) async {
-    if (!ref.read(partyPaymentReminderEnabledProvider)) return;
+    if (!ref.read(partyScheduledReminderGloballyEnabledProvider)) {
+      _snack(context, 'Scheduled reminders are turned off in Settings → Reminders');
+      return;
+    }
 
+    final defaults =
+        ref.read(reminderSettingsProvider).value?.partyScheduled;
     final existing = ref.read(partyNextReminderProvider(party.id));
-    var frequency = existing?.frequency ?? PartyReminderFrequency.once;
+    var frequency =
+        existing?.frequency ??
+        _defaultPartyFrequency(defaults?.cadence) ??
+        PartyReminderFrequency.once;
+    var customDays =
+        existing?.customIntervalDays ?? defaults?.customIntervalDays ?? 7;
     var date =
         existing?.nextReminderAt ?? DateTime.now().add(const Duration(days: 1));
-    var sendCopy = existing?.sendCopyToMyself ?? false;
+    var sendCopy =
+        existing?.sendCopyToMyself ?? defaults?.sendCopyToMyself ?? false;
     var saving = false;
 
     final confirmed = await showDialog<bool>(
@@ -162,8 +206,10 @@ abstract final class PartyWhatsAppActions {
             final dateLabel = DateFormat('dd MMM, yyyy').format(date);
             final freqLabel = switch (frequency) {
               PartyReminderFrequency.once => null,
+              PartyReminderFrequency.daily => 'Daily',
               PartyReminderFrequency.weekly => 'Weekly',
               PartyReminderFrequency.monthly => 'Monthly',
+              PartyReminderFrequency.custom => 'Every $customDays days',
             };
             final nextLabel = freqLabel == null
                 ? 'Next Reminder at $dateLabel'
@@ -257,6 +303,35 @@ abstract final class PartyWhatsAppActions {
                         enabled: !saving,
                         onChanged: (v) => setLocal(() => frequency = v),
                       ),
+                      if (frequency == PartyReminderFrequency.custom) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            const Text('Every '),
+                            SizedBox(
+                              width: 56,
+                              child: TextFormField(
+                                initialValue: '$customDays',
+                                enabled: !saving,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  border: OutlineInputBorder(),
+                                ),
+                                onChanged: (v) {
+                                  final parsed = int.tryParse(v);
+                                  if (parsed != null) {
+                                    setLocal(
+                                      () => customDays = parsed.clamp(1, 365),
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                            const Text(' days'),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       const Text.rich(
                         TextSpan(
@@ -369,6 +444,21 @@ abstract final class PartyWhatsAppActions {
                           TextButton(
                             onPressed: saving
                                 ? null
+                                : () async {
+                                    Navigator.pop(ctx, false);
+                                    if (!context.mounted) return;
+                                    await sendPaymentReminderNow(
+                                      context,
+                                      ref,
+                                      party,
+                                      outstanding: outstanding,
+                                    );
+                                  },
+                            child: const Text('Send now'),
+                          ),
+                          TextButton(
+                            onPressed: saving
+                                ? null
                                 : () => Navigator.pop(ctx, false),
                             style: TextButton.styleFrom(
                               foregroundColor: Colors.grey.shade800,
@@ -413,22 +503,33 @@ abstract final class PartyWhatsAppActions {
     if (confirmed != true || !context.mounted) return;
 
     final next = DateTime(date.year, date.month, date.day);
-    await ref
-        .read(partyReminderScheduleMapProvider.notifier)
-        .save(
-          PartyReminderSchedule(
-            partyId: party.id,
-            frequency: frequency,
-            nextReminderAt: next,
-            sendCopyToMyself: sendCopy,
-          ),
-        );
+    try {
+      await ref
+          .read(partyReminderScheduleMapProvider.notifier)
+          .save(
+            PartyReminderSchedule(
+              partyId: party.id,
+              frequency: frequency,
+              nextReminderAt: next,
+              sendCopyToMyself: sendCopy,
+              customIntervalDays: frequency == PartyReminderFrequency.custom
+                  ? customDays
+                  : null,
+            ),
+          );
+    } on Object catch (e) {
+      if (!context.mounted) return;
+      _snack(context, 'Could not save reminder schedule: $e');
+      return;
+    }
 
     if (!context.mounted) return;
     final freqSuffix = switch (frequency) {
       PartyReminderFrequency.once => '',
+      PartyReminderFrequency.daily => ' (Daily)',
       PartyReminderFrequency.weekly => ' (Weekly)',
       PartyReminderFrequency.monthly => ' (Monthly)',
+      PartyReminderFrequency.custom => ' (Every $customDays days)',
     };
     _snack(
       context,
@@ -610,6 +711,16 @@ abstract final class PartyWhatsAppActions {
     }
   }
 
+  static PartyReminderFrequency? _defaultPartyFrequency(ReminderCadence? cadence) {
+    return switch (cadence) {
+      ReminderCadence.daily => PartyReminderFrequency.daily,
+      ReminderCadence.weekly => PartyReminderFrequency.weekly,
+      ReminderCadence.monthly => PartyReminderFrequency.monthly,
+      ReminderCadence.custom => PartyReminderFrequency.custom,
+      null => null,
+    };
+  }
+
   static void _snack(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -633,31 +744,19 @@ class _FrequencyRadios extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<PartyReminderFrequency>(
-      segments: const [
-        ButtonSegment(
-          value: PartyReminderFrequency.once,
-          label: Text('One Time'),
-        ),
-        ButtonSegment(
-          value: PartyReminderFrequency.weekly,
-          label: Text('Weekly'),
-        ),
-        ButtonSegment(
-          value: PartyReminderFrequency.monthly,
-          label: Text('Monthly'),
-        ),
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final option in PartyReminderFrequency.values)
+          ChoiceChip(
+            label: Text(option.label),
+            selected: value == option,
+            onSelected: enabled
+                ? (_) => onChanged(option)
+                : null,
+          ),
       ],
-      selected: {value},
-      onSelectionChanged: enabled
-          ? (selected) {
-              if (selected.isNotEmpty) onChanged(selected.first);
-            }
-          : null,
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12)),
-      ),
     );
   }
 }

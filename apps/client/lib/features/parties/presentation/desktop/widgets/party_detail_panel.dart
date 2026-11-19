@@ -18,6 +18,7 @@ import 'package:billing_baba/features/parties/presentation/desktop/widgets/party
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_more_details_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_profile_image_preview_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_whatsapp_actions.dart';
+import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:billing_baba/features/parties/repositories/party_reminder_schedule_repository.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/shared/media/image_display_context.dart';
@@ -178,6 +179,11 @@ class _PartyDetailHeader extends ConsumerWidget {
       summary: ledgerSummary,
       outstandingIndex: outstandingIndex,
     );
+    final payable = resolvePartyPayableAmount(
+      party: party,
+      summary: ledgerSummary,
+      outstandingIndex: outstandingIndex,
+    );
     final showWhatsAppReminder = canUsePaymentReminder &&
         partyHasNonZeroOutstanding(
           party: party,
@@ -283,6 +289,7 @@ class _PartyDetailHeader extends ConsumerWidget {
                 canUsePaymentReminder: canUsePaymentReminder,
                 showWhatsAppReminder: showWhatsAppReminder,
                 receivable: receivable,
+                payable: payable,
                 businessName: businessName,
                 ledgerAsync: ledgerAsync,
               ),
@@ -300,8 +307,10 @@ class _PartyDetailHeader extends ConsumerWidget {
               ).format(next.nextReminderAt);
               final freqSuffix = switch (next.frequency) {
                 PartyReminderFrequency.once => '',
+                PartyReminderFrequency.daily => ' (Daily)',
                 PartyReminderFrequency.weekly => ' (Weekly)',
                 PartyReminderFrequency.monthly => ' (Monthly)',
+                PartyReminderFrequency.custom => ' (Custom)',
               };
               return Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -334,6 +343,7 @@ class _PartyHeaderActions extends ConsumerWidget {
     required this.canUsePaymentReminder,
     required this.showWhatsAppReminder,
     required this.receivable,
+    required this.payable,
     required this.businessName,
     required this.ledgerAsync,
   });
@@ -343,6 +353,7 @@ class _PartyHeaderActions extends ConsumerWidget {
   final bool canUsePaymentReminder;
   final bool showWhatsAppReminder;
   final double receivable;
+  final double payable;
   final String businessName;
   final AsyncValue<PartyLedgerModel> ledgerAsync;
 
@@ -365,12 +376,13 @@ class _PartyHeaderActions extends ConsumerWidget {
                 size: 20,
                 color: Color(0xFF25D366),
               ),
-              tooltip: 'Send payment reminder (WhatsApp)',
-              onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
+              tooltip: 'Share party details on WhatsApp',
+              onPressed: () => PartyWhatsAppActions.sharePartyDetailsOnWhatsApp(
                 context,
                 ref,
                 party,
-                outstanding: receivable,
+                receivable: receivable,
+                payable: payable,
               ),
             ),
           _PartyHeaderActionIcon(

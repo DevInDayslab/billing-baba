@@ -4,6 +4,7 @@ import { buildApp } from './app';
 import { loadAppConfig } from './config/app_config';
 import { startPaymentReconciliationWorker } from './modules/payment-gateway/payment-reconciliation.worker';
 import { resolveGeminiModel } from './modules/purchases/purchase-document-gemini.parser';
+import { startAutomatedReminderScheduler } from './modules/notifications/automated-reminder.scheduler';
 import { startSubscriptionScheduler } from './modules/subscription/subscription.scheduler';
 import {
   auditGeminiAuthEnvironment,
@@ -24,6 +25,7 @@ async function startServer(): Promise<void> {
   await app.listen({ host: config.host, port: config.port });
 
   startSubscriptionScheduler(app, config);
+  startAutomatedReminderScheduler(app, config);
   startPaymentReconciliationWorker(app, config);
 
   app.log.info(

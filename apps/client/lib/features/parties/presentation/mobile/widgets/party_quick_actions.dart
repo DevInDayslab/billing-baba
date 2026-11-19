@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/parties/application/parties_providers.dart';
+import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_whatsapp_actions.dart';
 import 'package:billing_baba/features/parties/presentation/mobile/widgets/party_payment_sheets.dart';
@@ -61,12 +66,29 @@ class MobilePartyQuickActions extends ConsumerWidget {
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
-                  context,
-                  ref,
-                  party,
-                  outstanding: outstanding,
-                ),
+                onPressed: () {
+                  final ledger = ref.read(partyLedgerProvider(party.id)).value;
+                  final index = ref.read(partyOutstandingIndexProvider).value;
+                  final receivable = resolvePartyReceivableAmount(
+                    party: party,
+                    summary: ledger?.summary,
+                    outstandingIndex: index,
+                  );
+                  final payable = resolvePartyPayableAmount(
+                    party: party,
+                    summary: ledger?.summary,
+                    outstandingIndex: index,
+                  );
+                  unawaited(
+                    PartyWhatsAppActions.sharePartyDetailsOnWhatsApp(
+                      context,
+                      ref,
+                      party,
+                      receivable: receivable,
+                      payable: payable,
+                    ),
+                  );
+                },
                 icon: const Icon(LucideIcons.messageCircle, size: 18),
                 label: const Text('WhatsApp'),
                 style: OutlinedButton.styleFrom(

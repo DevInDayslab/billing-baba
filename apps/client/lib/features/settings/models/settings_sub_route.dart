@@ -46,7 +46,7 @@ abstract final class SettingsSubRoutes {
     ),
     SettingsSubRoute(
       route: AppRoutes.settingsServiceReminders,
-      label: 'SERVICE REMINDERS',
+      label: 'REMINDERS',
     ),
     SettingsSubRoute(
       route: AppRoutes.settingsAccounting,

@@ -9,6 +9,7 @@ abstract final class SettingsSaveMessages {
   static const transactionMessages =
       'Transaction message settings have been saved successfully.';
   static const party = 'Party settings have been saved successfully.';
+  static const reminders = 'Reminder settings have been saved successfully.';
   static const item = 'Item settings have been saved successfully.';
   static const accounting = 'Accounting settings have been saved successfully.';
   static const whatsApp = 'WhatsApp settings have been saved successfully.';

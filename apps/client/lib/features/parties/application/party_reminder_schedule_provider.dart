@@ -1,5 +1,7 @@
+import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/parties/data/party_reminder_schedule_remote_data_source.dart';
 import 'package:billing_baba/features/parties/repositories/party_reminder_schedule_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -11,7 +13,15 @@ Future<PartyReminderScheduleRepository> partyReminderScheduleRepository(
 ) async {
   final storage = await ref.watch(storageServiceProvider.future);
   final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-  return PartyReminderScheduleRepository(storage, businessId);
+  final client = await ref.watch(apiClientProvider.future);
+  final remote = PartyReminderScheduleRemoteDataSource(client.dio);
+  return PartyReminderScheduleRepository(
+    storage,
+    businessId,
+    remoteUpsert: remote.upsert,
+    remoteDelete: remote.delete,
+    remoteFetchAll: remote.fetchAll,
+  );
 }
 
 @Riverpod(keepAlive: true)

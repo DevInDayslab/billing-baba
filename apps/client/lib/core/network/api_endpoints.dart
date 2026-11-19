@@ -160,6 +160,9 @@ abstract final class ApiEndpoints {
   static String salesDocumentNotify(String id) => '${salesDocument(id)}/notify';
 
   static String partyReminders(String id) => '$parties/$id/reminders';
+  static String partyReminderSchedule(String id) =>
+      '$parties/$id/reminder-schedule';
+  static const partyReminderSchedules = '$parties/reminder-schedules';
 
   static const notifications = '/api/v1/notifications';
   static const notificationsStatus = '$notifications/status';
