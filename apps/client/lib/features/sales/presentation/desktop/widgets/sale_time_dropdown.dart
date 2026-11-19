@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
+import 'package:billing_baba/shared/utils/desktop_text_selection_guard.dart';
 import 'package:flutter/material.dart';
 
 /// Formats [time] as `h:MM AM/PM` (Vyapar-style, no leading zero on hour).
@@ -92,6 +93,24 @@ int saleTimeOptionIndex(TimeOfDay time, {int intervalMinutes = 1}) {
   return time.hour * (60 ~/ intervalMinutes) + snappedMinute ~/ intervalMinutes;
 }
 
+TextSelection saleTimeHourSelection(String formatted) {
+  final colon = formatted.indexOf(':');
+  if (colon <= 0) {
+    return TextSelection(baseOffset: 0, extentOffset: formatted.length);
+  }
+  return TextSelection(baseOffset: 0, extentOffset: colon);
+}
+
+TextSelection saleTimeMinuteSelection(String formatted) {
+  final colon = formatted.indexOf(':');
+  if (colon < 0) {
+    return TextSelection(baseOffset: 0, extentOffset: formatted.length);
+  }
+  final space = formatted.indexOf(' ', colon);
+  final end = space < 0 ? formatted.length : space;
+  return TextSelection(baseOffset: colon + 1, extentOffset: end);
+}
+
 /// Scrollable time dropdown with a clock icon, matching Vyapar-style invoice forms.
 class SaleTimeDropdown extends StatefulWidget {
   const SaleTimeDropdown({
@@ -140,11 +159,22 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
   static const _itemHeight = 40.0;
   static const _defaultMinMenuWidth = 120.0;
 
+  /// While true, selection is kept on the hour segment (beats desktop tap-to-caret).
+  bool _enforceHourSegment = false;
+
+  /// First tap after focus edits hours; later taps edit minutes.
+  int _tapCountWhileFocused = 0;
+
+  String _textBeforeHourEdit = '';
+
   @override
   void initState() {
     super.initState();
     _syncTextFromValue();
     _focusNode.addListener(_onFocusChange);
+    if (widget.allowTyping) {
+      _textController.addListener(_onTextControllerChanged);
+    }
   }
 
   @override
@@ -206,28 +236,122 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
     _openMenu();
   }
 
-  void _prefillCurrentTimeIfEmpty() {
+  void _ensureTimeText() {
     if (!widget.allowTyping || _textController.text.trim().isNotEmpty) {
       return;
     }
-    final nowText = formatSaleTime(TimeOfDay.now());
-    _textController.value = TextEditingValue(
-      text: nowText,
-      selection: TextSelection(baseOffset: 0, extentOffset: nowText.length),
+    final time = widget.value ?? TimeOfDay.now();
+    _textController.text = formatSaleTime(time);
+  }
+
+  void _applyTimeSelection(TextSelection selection) {
+    final text = _textController.text;
+    if (text.isEmpty || !selection.isValid) return;
+    _textController.value = TextEditingValue(text: text, selection: selection);
+    DesktopTextSelectionGuard.persistSelectionFor(_textController, selection);
+  }
+
+  void _selectTimeSegment({required bool hour}) {
+    final text = _textController.text;
+    _applyTimeSelection(
+      hour ? saleTimeHourSelection(text) : saleTimeMinuteSelection(text),
     );
+  }
+
+  void _scheduleHourSelection() {
+    _enforceHourSegment = true;
+    _selectTimeSegment(hour: true);
+    DesktopTextSelectionGuard.scheduleReconcileBurst(_textController, frames: 4);
+    Future<void>.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      _enforceHourSegment = false;
+    });
+  }
+
+  void _onTextControllerChanged() {
+    if (!_enforceHourSegment || !_focusNode.hasFocus) return;
+
+    final text = _textController.text;
+    final colon = text.indexOf(':');
+    if (colon < 0) return;
+
+    final sel = _textController.selection;
+    if (sel.baseOffset > colon || sel.extentOffset > colon) {
+      _selectTimeSegment(hour: true);
+    }
+  }
+
+  void _scheduleBlurCommit() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _focusNode.hasFocus) return;
+      if (_menuController.isOpen) {
+        _scheduleBlurCommit();
+        return;
+      }
+      _commitTypedTime();
+    });
+  }
+
+  void _onTimeTextChanged(String value) {
+    setState(() {});
+    if (!_focusNode.hasFocus) return;
+    if (value == _textBeforeHourEdit) return;
+
+    final colon = value.indexOf(':');
+    if (colon <= 0) return;
+
+    final selection = _textController.selection;
+    if (selection.baseOffset > colon || selection.extentOffset > colon) {
+      _textBeforeHourEdit = value;
+      return;
+    }
+
+    final prev = _textBeforeHourEdit;
+    _textBeforeHourEdit = value;
+    final prevColon = prev.indexOf(':');
+    final prevHourLen = prevColon > 0 ? prevColon : 0;
+
+    final hourText = value.substring(0, colon);
+    if (hourText.length == 2 &&
+        int.tryParse(hourText) != null &&
+        prevHourLen < 2) {
+      _enforceHourSegment = false;
+      _selectTimeSegment(hour: false);
+    }
+  }
+
+  void _onTextFieldTap() {
+    if (!_focusNode.hasFocus) return;
+
+    _tapCountWhileFocused++;
+    if (_tapCountWhileFocused == 1) {
+      _scheduleHourSelection();
+      return;
+    }
+
+    _enforceHourSegment = false;
+    _selectTimeSegment(hour: false);
   }
 
   void _onFocusChange() {
     if (!mounted || !widget.allowTyping) return;
 
     if (_focusNode.hasFocus) {
-      _prefillCurrentTimeIfEmpty();
-      _textController.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _textController.text.length,
-      );
+      _tapCountWhileFocused = 0;
+      _ensureTimeText();
+      _textBeforeHourEdit = _textController.text;
+      _scheduleHourSelection();
       _openMenu();
       setState(() {});
+      return;
+    }
+
+    _enforceHourSegment = false;
+
+    // Pointer-down on a menu item unfocuses the field. Wait until the menu
+    // closes before committing so the selected option still receives the tap.
+    if (_menuController.isOpen) {
+      _scheduleBlurCommit();
       return;
     }
 
@@ -254,6 +378,9 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
 
   @override
   void dispose() {
+    if (widget.allowTyping) {
+      _textController.removeListener(_onTextControllerChanged);
+    }
     _focusNode
       ..removeListener(_onFocusChange)
       ..dispose();
@@ -286,7 +413,9 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
                     cursorHeight: widget.compact ? 13 : 14,
                     cursorColor: AppColors.primary,
                     textInputAction: TextInputAction.done,
-                    onChanged: (_) => setState(() {}),
+                    onTapAlwaysCalled: true,
+                    onTap: _onTextFieldTap,
+                    onChanged: _onTimeTextChanged,
                     onSubmitted: (_) => _commitTypedTime(),
                     decoration: InputDecoration(
                       isDense: true,
@@ -358,6 +487,9 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
       _referenceTime,
       intervalMinutes: widget.intervalMinutes,
     );
+    final exactTime =
+        (widget.allowTyping ? parseSaleTime(_textController.text) : null) ??
+        widget.value;
 
     if (widget.useDigitalTimePicker && widget.valueTextStyle != null) {
       final style = widget.valueTextStyle!;
@@ -431,7 +563,10 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
                 itemCount: _options.length,
                 itemBuilder: (context, index) {
                   final option = _options[index];
-                  final isSelected = index == highlightIndex;
+                  final isSelected = exactTime != null
+                      ? exactTime.hour == option.hour &&
+                          exactTime.minute == option.minute
+                      : index == highlightIndex;
 
                   return InkWell(
                     onTap: () => _onOptionSelected(option),
@@ -462,15 +597,19 @@ class SaleTimeDropdownState extends State<SaleTimeDropdown> {
             ),
           ],
           builder: (context, controller, child) {
+            if (widget.allowTyping) {
+              return SaleFieldChrome(
+                hasError: widget.hasError,
+                compact: widget.compact,
+                child: _buildTriggerRow(
+                  displayText,
+                  isPlaceholder: isPlaceholder,
+                ),
+              );
+            }
+
             return SaleFieldTrigger(
-              onTap: () {
-                if (widget.allowTyping) {
-                  _focusNode.requestFocus();
-                  _openMenu();
-                  return;
-                }
-                _toggleMenu();
-              },
+              onTap: _toggleMenu,
               hasError: widget.hasError,
               compact: widget.compact,
               child: _buildTriggerRow(

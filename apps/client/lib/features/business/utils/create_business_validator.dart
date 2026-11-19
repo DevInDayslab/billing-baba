@@ -23,6 +23,14 @@ abstract final class CreateBusinessValidator {
     add('phone', Validators.requiredPhone(input.phone));
     add('email', Validators.email(input.email));
     add('gstin', Validators.gstin(input.gstin));
+    final gstTrimmed = input.gstin?.trim();
+    if (entitlements != null &&
+        !entitlements.licensed &&
+        gstTrimmed != null &&
+        gstTrimmed.isNotEmpty) {
+      errors['gstin'] =
+          'An active subscription is required to register GST on a company.';
+    }
     final gstLimitError = GstCompanyLimit.validateGstAttachment(
       entitlements: entitlements,
       ownedBusinesses: ownedBusinesses,

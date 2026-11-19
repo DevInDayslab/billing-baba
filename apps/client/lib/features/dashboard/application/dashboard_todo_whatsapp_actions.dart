@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:billing_baba/features/settings/application/notifications_remote_provider.dart';
 import 'package:billing_baba/features/settings/application/whatsapp_settings_provider.dart';
 import 'package:billing_baba/features/settings/data/notifications_remote_data_source.dart';
@@ -83,12 +85,14 @@ abstract final class DashboardTodoWhatsAppActions {
     BuildContext context,
     Future<T> Function() action,
   ) async {
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const PopScope(
-        canPop: false,
-        child: Center(child: CircularProgressIndicator()),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
       ),
     );
 

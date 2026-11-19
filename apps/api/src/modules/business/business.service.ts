@@ -86,6 +86,10 @@ export class BusinessService {
       app?: FastifyInstance;
     },
   ): Promise<CreateBusinessResponse> {
+    await AccountEntitlementService.fromGlobalDb().assertCanCreateOwnedBusinessAsUnlicensed(
+      accountId,
+    );
+
     const gstin = input.gstin?.trim();
     if (gstin) {
       await AccountEntitlementService.fromGlobalDb().assertCanAddGstCompany(

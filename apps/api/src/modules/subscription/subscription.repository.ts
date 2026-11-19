@@ -87,6 +87,22 @@ export class SubscriptionRepository {
     return owner?.accountId ?? null;
   }
 
+  async countOwnedBusinessesForAccount(accountId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(distinct ${businesses.id})::int` })
+      .from(businesses)
+      .innerJoin(users, eq(users.businessId, businesses.id))
+      .where(
+        and(
+          eq(users.accountId, accountId),
+          eq(users.role, 'owner'),
+          eq(users.isDeleted, false),
+          eq(businesses.isDeleted, false),
+        ),
+      );
+    return row?.count ?? 0;
+  }
+
   async countGstCompaniesForOwner(accountId: string, excludeBusinessId?: string) {
     const conditions = [
       eq(users.accountId, accountId),

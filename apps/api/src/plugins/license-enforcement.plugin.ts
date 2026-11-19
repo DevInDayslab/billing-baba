@@ -35,7 +35,7 @@ function normalizeRoutePath(prefix: string | undefined, url: string): string {
   return `${normalizedPrefix}${normalizedUrl}`;
 }
 
-function normalizeHttpPathForLicenseCheck(urlPath: string): string {
+export function normalizeHttpPathForLicenseCheck(urlPath: string): string {
   const path = urlPath.split('?')[0] ?? '';
   const markers = ['/api/v1', '/api'];
   for (const marker of markers) {

@@ -162,3 +162,81 @@ export function isValidIndianMobile(value: string): boolean {
 export function isValidE164(value: string): boolean {
   return E164_GENERIC.test(value.trim());
 }
+
+function stripWhatsappScheme(value: string): string {
+  const trimmed = value.trim();
+  return trimmed.toLowerCase().startsWith('whatsapp:')
+    ? trimmed.slice('whatsapp:'.length).trim()
+    : trimmed;
+}
+
+/** Normalize a phone string to E.164, or null when it cannot be validated. */
+function normalizeRecipientE164(phone: string): string | null {
+  const raw = stripWhatsappScheme(phone).replace(/[\s\-]/g, '');
+
+  const indian = normalizeIndianMobile(raw);
+  if (indian.ok) {
+    return indian.e164;
+  }
+
+  let e164 = raw;
+  if (!e164.startsWith('+')) {
+    e164 = `+${e164.replace(/\D/g, '')}`;
+  }
+  if (E164_GENERIC.test(e164)) {
+    return e164;
+  }
+  return null;
+}
+
+function isWhatsappOverrideAllowed(): boolean {
+  const nodeEnv = process.env.NODE_ENV ?? 'development';
+  if (nodeEnv !== 'production') {
+    return true;
+  }
+  return process.env.ALLOW_WHATSAPP_OVERRIDE === 'true';
+}
+
+/**
+ * Resolves the WhatsApp delivery target for Twilio.
+ * In non-production (or when ALLOW_WHATSAPP_OVERRIDE=true), WHATSAPP_TEST_RECIPIENT
+ * redirects all sends without changing stored account phones.
+ */
+export function resolveWhatsappRecipient(accountPhone: string): string {
+  const accountE164 = normalizeRecipientE164(accountPhone);
+  const fallback = accountE164 ?? stripWhatsappScheme(accountPhone).trim();
+
+  const overrideRaw = process.env.WHATSAPP_TEST_RECIPIENT?.trim();
+  if (!overrideRaw) {
+    return fallback;
+  }
+
+  if (!isWhatsappOverrideAllowed()) {
+    console.warn(
+      JSON.stringify({
+        msg: 'whatsapp_test_recipient_override_ignored',
+        reason: 'production_without_ALLOW_WHATSAPP_OVERRIDE',
+      }),
+    );
+    return fallback;
+  }
+
+  const overrideE164 = normalizeRecipientE164(overrideRaw);
+  if (!overrideE164 || !E164_GENERIC.test(overrideE164)) {
+    console.warn(
+      JSON.stringify({
+        msg: 'whatsapp_test_recipient_invalid',
+        detail: 'Invalid WHATSAPP_TEST_RECIPIENT; using account phone',
+      }),
+    );
+    return fallback;
+  }
+
+  console.warn(
+    JSON.stringify({
+      msg: 'WhatsApp test recipient override active',
+      recipient: maskPhoneE164(overrideE164),
+    }),
+  );
+  return overrideE164;
+}

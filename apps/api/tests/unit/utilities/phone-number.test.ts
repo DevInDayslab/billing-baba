@@ -1,7 +1,8 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   maskPhoneE164,
   normalizeIndianMobile,
+  resolveWhatsappRecipient,
   toWhatsAppAddress,
 } from '../../../src/shared/utils/phone-number';
 
@@ -58,5 +59,54 @@ describe('toWhatsAppAddress', () => {
 
   test('allows Twilio sandbox US numbers as from', () => {
     expect(toWhatsAppAddress('+14155238886')).toBe('whatsapp:+14155238886');
+  });
+});
+
+describe('resolveWhatsappRecipient', () => {
+  const envSnapshot = {
+    WHATSAPP_TEST_RECIPIENT: process.env.WHATSAPP_TEST_RECIPIENT,
+    NODE_ENV: process.env.NODE_ENV,
+    ALLOW_WHATSAPP_OVERRIDE: process.env.ALLOW_WHATSAPP_OVERRIDE,
+  };
+
+  beforeEach(() => {
+    delete process.env.WHATSAPP_TEST_RECIPIENT;
+    process.env.NODE_ENV = 'development';
+    delete process.env.ALLOW_WHATSAPP_OVERRIDE;
+  });
+
+  afterEach(() => {
+    process.env.WHATSAPP_TEST_RECIPIENT = envSnapshot.WHATSAPP_TEST_RECIPIENT;
+    process.env.NODE_ENV = envSnapshot.NODE_ENV;
+    process.env.ALLOW_WHATSAPP_OVERRIDE = envSnapshot.ALLOW_WHATSAPP_OVERRIDE;
+  });
+
+  test('uses account phone when override unset', () => {
+    expect(resolveWhatsappRecipient('9876543210')).toBe('+919876543210');
+  });
+
+  test('uses valid override in non-production', () => {
+    process.env.WHATSAPP_TEST_RECIPIENT = '+91 97188-95977';
+    expect(resolveWhatsappRecipient('9876543210')).toBe('+919718895977');
+  });
+
+  test('falls back when override is invalid E.164', () => {
+    process.env.WHATSAPP_TEST_RECIPIENT = '+1234';
+    expect(resolveWhatsappRecipient('9876543210')).toBe('+919876543210');
+  });
+
+  test('ignores override in production without ALLOW_WHATSAPP_OVERRIDE', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.WHATSAPP_TEST_RECIPIENT = '+919718895977';
+    expect(resolveWhatsappRecipient('9876543210')).toBe('+919876543210');
+  });
+
+  test('whatsapp prefix applied once after resolution', () => {
+    process.env.WHATSAPP_TEST_RECIPIENT = '+919718895977';
+    const address = toWhatsAppAddress(
+      resolveWhatsappRecipient('whatsapp:+919876543210'),
+    );
+    expect(address).toBe('whatsapp:+919718895977');
+    expect(address.match(/whatsapp:/g)?.length).toBe(1);
   });
 });

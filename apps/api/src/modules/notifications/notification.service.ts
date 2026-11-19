@@ -152,6 +152,8 @@ export class NotificationService {
         provider_message_id: templateResult.providerMessageId ?? null,
         duration_ms: 0,
         error: templateResult.error?.code ?? null,
+        provider_code: templateResult.error?.providerCode ?? null,
+        provider_message: templateResult.error?.message ?? null,
         timestamp: new Date().toISOString(),
       });
 
@@ -400,6 +402,8 @@ export class NotificationService {
         }
       }
 
+      const providerError = result.success ? undefined : result.error;
+
       const safeResult: NotificationSendResult = result.success
         ? result
         : {
@@ -426,6 +430,8 @@ export class NotificationService {
         provider_message_id: safeResult.providerMessageId ?? null,
         duration_ms: Date.now() - started,
         error: safeResult.error?.code ?? null,
+        provider_code: providerError?.providerCode ?? null,
+        provider_message: providerError?.message ?? null,
         timestamp: new Date().toISOString(),
       });
 
@@ -539,6 +545,8 @@ export class NotificationService {
         }
       }
 
+      const providerError = result.success ? undefined : result.error;
+
       logNotificationAttempt({
         notification_type: params.notificationType,
         provider: this.provider.name,
@@ -549,6 +557,8 @@ export class NotificationService {
         provider_message_id: result.providerMessageId ?? null,
         duration_ms: Date.now() - started,
         error: result.error?.code ?? null,
+        provider_code: providerError?.providerCode ?? null,
+        provider_message: providerError?.message ?? null,
         timestamp: new Date().toISOString(),
       });
 

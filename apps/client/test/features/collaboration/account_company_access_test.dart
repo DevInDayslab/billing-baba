@@ -78,8 +78,18 @@ void main() {
           session: _session([
             const BusinessSummary(id: 'a', name: 'A', role: 'owner'),
           ]),
+          accountLicensed: true,
         ),
         isTrue,
+      );
+      expect(
+        AccountCompanyAccess.canCreateBusiness(
+          session: _session([
+            const BusinessSummary(id: 'a', name: 'A', role: 'owner'),
+          ]),
+          accountLicensed: false,
+        ),
+        isFalse,
       );
       expect(
         AccountCompanyAccess.canCreateBusiness(

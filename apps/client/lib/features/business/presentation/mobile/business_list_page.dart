@@ -346,9 +346,12 @@ class _MobileBusinessListPageState
           (entry) => entry.relationship == CompanyRelationship.pendingInvite,
         ) ??
         false;
+    final accountLicensed =
+        ref.watch(accountEntitlementsProvider)?.licensed ?? false;
     final canCreateBusiness = AccountCompanyAccess.canCreateBusiness(
       session: session,
       hasPendingInvites: hasPendingInvites,
+      accountLicensed: accountLicensed,
     );
 
     return PopScope(

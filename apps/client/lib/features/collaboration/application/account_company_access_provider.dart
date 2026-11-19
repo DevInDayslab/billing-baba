@@ -1,6 +1,7 @@
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/collaboration/application/account_company_access.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_relationship.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,12 +27,16 @@ final accountCompanyAccessProvider = Provider<AccountCompanyAccessSnapshot>((
     _ => false,
   };
 
+  final accountLicensed =
+      ref.watch(accountEntitlementsProvider)?.licensed ?? false;
+
   return AccountCompanyAccessSnapshot(
     hasOwnedBusiness: AccountCompanyAccess.hasOwnedBusiness(session),
     showCompanySwitcher: AccountCompanyAccess.showCompanySwitcher(session),
     canCreateBusiness: AccountCompanyAccess.canCreateBusiness(
       session: session,
       hasPendingInvites: hasPendingInvites,
+      accountLicensed: accountLicensed,
     ),
     shouldBlockBusinessListWhenAuthenticated:
         AccountCompanyAccess.shouldBlockBusinessListWhenAuthenticated(

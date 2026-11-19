@@ -1439,6 +1439,7 @@ Billing Baba needs a single **Pro** subscription per **account**, server-enforce
 - Subscription **`create-order` / `verify`** use **`account_id`** from JWT.
 - **`GET /auth/me`** includes **`entitlements`**; **`GET /subscription/account/entitlements`** also available.
 - **`ENFORCE_ACCOUNT_LICENSE`** (default on in production) blocks sync and mutating APIs with **`403 LICENSE_REQUIRED`** when the owner account has no active plan.
+- Unlicensed accounts may **`POST /businesses` once** to onboard a single owned company; further companies and GST registration still require an active plan.
 - GST cap enforced when setting **`gstin`** on create/update profile.
 - Collaborators use the **owner account** license; business profile/commerce writes require **owner** role.
 

@@ -2,7 +2,10 @@ import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { getDb } from '../../db/client';
 import type { UserRole } from '../../modules/auth/auth.types';
-import { GST_COMPANY_LIMIT } from '../../modules/subscription/subscription.constants';
+import {
+  GST_COMPANY_LIMIT,
+  UNLICENSED_OWNED_COMPANY_LIMIT,
+} from '../../modules/subscription/subscription.constants';
 import {
   PLAN_DISPLAY_NAMES,
 } from '../../modules/subscription/subscription.constants';
@@ -99,6 +102,24 @@ export class AccountEntitlementService {
       throw new AppError(
         'LICENSE_REQUIRED',
         'An active subscription is required to use this feature',
+        403,
+      );
+    }
+  }
+
+  async assertCanCreateOwnedBusinessAsUnlicensed(
+    accountId: string,
+  ): Promise<void> {
+    const entitlements = await this.getAccountEntitlements(accountId);
+    if (entitlements.licensed) {
+      return;
+    }
+    const ownedCount =
+      await this.repo().countOwnedBusinessesForAccount(accountId);
+    if (ownedCount >= UNLICENSED_OWNED_COMPANY_LIMIT) {
+      throw new AppError(
+        'LICENSE_REQUIRED',
+        'An active subscription is required to create another company',
         403,
       );
     }

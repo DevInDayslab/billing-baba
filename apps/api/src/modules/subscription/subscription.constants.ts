@@ -4,6 +4,9 @@ export type PurchasablePlan = (typeof PURCHASABLE_PLANS)[number];
 
 export const GST_COMPANY_LIMIT = 2;
 
+/** Owned companies an unlicensed account may create (preview onboarding). */
+export const UNLICENSED_OWNED_COMPANY_LIMIT = 1;
+
 export const SUBSCRIPTION_HISTORY_EVENTS = {
   PURCHASED: 'PURCHASED',
   UPGRADED: 'UPGRADED',

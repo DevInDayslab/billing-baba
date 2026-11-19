@@ -1,5 +1,8 @@
 import twilio, { type Twilio } from 'twilio';
-import { toWhatsAppAddress } from '../../shared/utils/phone-number';
+import {
+  resolveWhatsappRecipient,
+  toWhatsAppAddress,
+} from '../../shared/utils/phone-number';
 import type {
   NotificationErrorCode,
   NotificationProvider,
@@ -242,7 +245,8 @@ export class TwilioWhatsAppProvider implements NotificationProvider {
     }
 
     try {
-      return { ok: true, address: toWhatsAppAddress(to) };
+      const resolved = resolveWhatsappRecipient(to);
+      return { ok: true, address: toWhatsAppAddress(resolved) };
     } catch (error) {
       return {
         ok: false,

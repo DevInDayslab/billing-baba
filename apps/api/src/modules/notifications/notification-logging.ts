@@ -28,15 +28,20 @@ export type NotificationLogFields = {
   provider_message_id: string | null;
   duration_ms: number;
   error: string | null;
+  provider_code?: string | null;
   timestamp: string;
 };
 
-export function logNotificationAttempt(fields: NotificationLogFields): void {
+export function logNotificationAttempt(
+  fields: NotificationLogFields & { provider_message?: string | null },
+): void {
   // Structured single-line JSON for production log aggregation
+  const { provider_message, ...rest } = fields;
   console.info(
     JSON.stringify({
       msg: 'notification_send',
-      ...fields,
+      ...rest,
+      ...(provider_message ? { provider_message } : {}),
     }),
   );
 }

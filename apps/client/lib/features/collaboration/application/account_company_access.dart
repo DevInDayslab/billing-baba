@@ -29,14 +29,28 @@ abstract final class AccountCompanyAccess {
     return !showCompanySwitcher(session);
   }
 
+  static int ownedBusinessCount(AuthSession? session) {
+    if (session == null) return 0;
+    return session.businesses.where((b) => b.role == 'owner').length;
+  }
+
   static bool canCreateBusiness({
     required AuthSession? session,
     bool hasPendingInvites = false,
+    bool accountLicensed = false,
   }) {
     if (session == null) return false;
-    if (hasOwnedBusiness(session)) return true;
-    if (session.businesses.isEmpty && !hasPendingInvites) return true;
-    return false;
+    if (hasPendingInvites) return false;
+
+    if (ownedBusinessCount(session) > 0) {
+      return accountLicensed;
+    }
+
+    if (session.businesses.isNotEmpty && !hasOwnedBusiness(session)) {
+      return false;
+    }
+
+    return true;
   }
 
   static BusinessSummary? scopedBusinessSummary(AuthSession session) {

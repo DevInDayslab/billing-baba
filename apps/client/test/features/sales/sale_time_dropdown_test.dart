@@ -41,4 +41,46 @@ void main() {
       expect(parseSaleTime('7:99 PM'), isNull);
     });
   });
+
+  test('time segment selections target hour then minutes', () {
+    const formatted = '11:10 PM';
+    expect(
+      saleTimeHourSelection(formatted),
+      const TextSelection(baseOffset: 0, extentOffset: 2),
+    );
+    expect(
+      saleTimeMinuteSelection(formatted),
+      const TextSelection(baseOffset: 3, extentOffset: 5),
+    );
+  });
+
+  testWidgets('selects menu item when allowTyping is enabled', (tester) async {
+    TimeOfDay? selected;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 160,
+              child: SaleTimeDropdown(
+                allowTyping: true,
+                intervalMinutes: 60,
+                value: const TimeOfDay(hour: 14, minute: 34),
+                onSelected: (time) => selected = time,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(SaleTimeDropdown));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('3:00 PM'));
+    await tester.pumpAndSettle();
+
+    expect(selected, const TimeOfDay(hour: 15, minute: 0));
+  });
 }

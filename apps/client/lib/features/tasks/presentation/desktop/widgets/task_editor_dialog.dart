@@ -79,7 +79,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
     _category = task != null
         ? TaskCategoryResolver.resolve(task)
         : TaskCategory.general;
-    _dueAt = task?.reminderAt;
+    _dueAt = task == null ? DateTime.now() : task.reminderAt;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _titleFocus.requestFocus();
     });
@@ -354,6 +354,7 @@ class _TaskEditorDialogState extends State<TaskEditorDialog> {
                       Expanded(
                         child: SaleTimeDropdown(
                           allowTyping: true,
+                          intervalMinutes: 5,
                           value: _dueAt == null
                               ? null
                               : TimeOfDay(

@@ -53,6 +53,9 @@ abstract final class CreateBusinessErrorMessages {
       case 'GST_COMPANY_LIMIT_REACHED':
         return ApiErrorParser.errorMessage(error) ??
             'You have reached the GST company limit on your plan.';
+      case 'LICENSE_REQUIRED':
+        return ApiErrorParser.errorMessage(error) ??
+            'Subscribe to Billing Baba Pro to create more companies or save transactions.';
       case 'INTERNAL_SERVER_ERROR':
         return _serverFailureMessage();
       default:

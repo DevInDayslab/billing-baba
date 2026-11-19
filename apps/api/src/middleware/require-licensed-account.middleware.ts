@@ -2,7 +2,10 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../config/app_config';
 import { AppError } from '../shared/errors/app-error';
 import { AccountEntitlementService } from '../shared/entitlements/account-entitlement.service';
-import { isLicenseExemptRequest } from '../plugins/license-enforcement.plugin';
+import {
+  isLicenseExemptRequest,
+  normalizeHttpPathForLicenseCheck,
+} from '../plugins/license-enforcement.plugin';
 
 export function createRequireLicensedAccount(config: AppConfig) {
   return async function requireLicensedAccount(
@@ -29,6 +32,15 @@ export function createRequireLicensedAccount(config: AppConfig) {
         accountId,
         request.role,
       );
+      return;
+    }
+
+    const relativePath = normalizeHttpPathForLicenseCheck(request.url);
+    if (
+      request.method.toUpperCase() === 'POST' &&
+      relativePath === '/businesses'
+    ) {
+      await entitlements.assertCanCreateOwnedBusinessAsUnlicensed(accountId);
       return;
     }
 
