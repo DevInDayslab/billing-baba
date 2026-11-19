@@ -67,6 +67,7 @@ export function mapTwilioError(error: unknown): NotificationSendError {
       code = 'RATE_LIMITED';
       retryable = true;
     } else if (
+      numericCode === 21654 ||
       numericCode === 63016 ||
       numericCode === 63049 ||
       lower.includes('outside the allowed window') ||

@@ -29,6 +29,8 @@ export type NotificationLogFields = {
   duration_ms: number;
   error: string | null;
   provider_code?: string | null;
+  /** freeform sendText vs Twilio Content template retry. */
+  send_path?: 'freeform' | 'template';
   timestamp: string;
 };
 

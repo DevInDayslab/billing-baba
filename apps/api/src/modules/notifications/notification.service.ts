@@ -25,6 +25,10 @@ import {
   logNotificationAttempt,
   toSafeNotificationErrorMessage,
 } from './notification-logging';
+import {
+  isWhatsappFreeformBlockedError,
+  sanitizeNotificationTemplateVariable,
+} from './notification-template-variable';
 import { NotificationSendLogRepository } from './notification-send-log.repository';
 
 export type NotifyRecipient = {
@@ -49,6 +53,7 @@ export class NotificationService {
       | 'notificationIdempotencyTtlHours'
       | 'environment'
       | 'twilioContentSidPaymentReminder'
+      | 'twilioContentSidTodoReminder'
     >,
     private readonly sendLog: NotificationSendLogRepository | null,
   ) {}
@@ -154,6 +159,7 @@ export class NotificationService {
         error: templateResult.error?.code ?? null,
         provider_code: templateResult.error?.providerCode ?? null,
         provider_message: templateResult.error?.message ?? null,
+        send_path: 'template',
         timestamp: new Date().toISOString(),
       });
 
@@ -220,7 +226,8 @@ export class NotificationService {
     options: NotifyOptions,
   ): Promise<NotificationSendResult> {
     const content = buildTodoPendingReminderNotification(input);
-    return this.safeSend({
+
+    const freeform = await this.safeSend({
       to: recipient.phone,
       body: content.body,
       notificationType: content.type,
@@ -232,6 +239,66 @@ export class NotificationService {
         taskCount: input.tasks.length,
       },
     });
+
+    if (freeform.success) return freeform;
+
+    const contentSid = this.config.twilioContentSidTodoReminder;
+    if (
+      isWhatsappFreeformBlockedError(freeform.error) &&
+      contentSid &&
+      this.provider.sendTemplate
+    ) {
+      const templateSummary = sanitizeNotificationTemplateVariable(
+        content.body,
+      );
+      const templateResult = await this.provider.sendTemplate({
+        to: recipient.phone,
+        templateId: contentSid,
+        variables: {
+          '1': templateSummary,
+        },
+        metadata: {
+          notificationType: content.type,
+          companyName: input.companyName,
+        },
+      });
+
+      const phoneNorm = normalizeIndianMobile(recipient.phone);
+      const maskedRecipient = phoneNorm.ok
+        ? maskPhoneE164(phoneNorm.e164)
+        : '****';
+
+      logNotificationAttempt({
+        notification_type: content.type,
+        provider: this.provider.name,
+        recipient: maskedRecipient,
+        company_id: options.companyId ?? null,
+        idempotency_key: `${options.idempotencyKey}:template`,
+        status: templateResult.success ? 'success' : 'failure',
+        provider_message_id: templateResult.providerMessageId ?? null,
+        duration_ms: 0,
+        error: templateResult.error?.code ?? null,
+        provider_code: templateResult.error?.providerCode ?? null,
+        provider_message: templateResult.error?.message ?? null,
+        send_path: 'template',
+        timestamp: new Date().toISOString(),
+      });
+
+      if (templateResult.success) return templateResult;
+      return {
+        success: false,
+        error: {
+          code: templateResult.error?.code ?? 'SESSION_WINDOW',
+          message: toSafeNotificationErrorMessage(
+            templateResult.error?.code ?? 'SESSION_WINDOW',
+          ),
+          retryable: false,
+          providerCode: templateResult.error?.providerCode,
+        },
+      };
+    }
+
+    return freeform;
   }
 
   async sendSaleInvoice(
@@ -432,6 +499,7 @@ export class NotificationService {
         error: safeResult.error?.code ?? null,
         provider_code: providerError?.providerCode ?? null,
         provider_message: providerError?.message ?? null,
+        send_path: 'freeform',
         timestamp: new Date().toISOString(),
       });
 
@@ -451,6 +519,7 @@ export class NotificationService {
         provider_message_id: null,
         duration_ms: Date.now() - started,
         error: 'PROVIDER_ERROR',
+        send_path: 'freeform',
         timestamp: new Date().toISOString(),
       });
       // Do not leak raw exception text to callers

@@ -32,9 +32,20 @@ describe('mapTwilioError', () => {
     });
     expect(error.code).toBe('SESSION_WINDOW');
     expect(error.retryable).toBe(false);
+    expect(error.providerCode).toBe('63016');
     expect(toSafeNotificationErrorMessage('SESSION_WINDOW')).toContain(
       'chat window',
     );
+  });
+
+  test('maps WhatsApp session window (21654)', () => {
+    const error = mapTwilioError({
+      status: 400,
+      code: 21654,
+      message: 'Message failed to send because more than 24 hours have passed',
+    });
+    expect(error.code).toBe('SESSION_WINDOW');
+    expect(error.providerCode).toBe('21654');
   });
 
   test('maps invalid numbers', () => {

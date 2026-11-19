@@ -43,6 +43,6 @@ Sale invoice template includes an **Open Full Invoice** link (`invoice_url` → 
 | Payment reminder | `POST /parties/:id/reminders` | Text / Twilio Content template |
 | Payment received | `POST /accounting/payments/:id/notify` | Receipt PDF (when cached) |
 | Sync share invite | Collaboration module | Text |
-| Pending to-do (self) | `POST /todos/notify-pending` | Text |
+| Pending to-do (self) | `POST /todos/notify-pending` | Text / Twilio Content template |
 
 Flutter continues to call the existing notify endpoints — no new client API for invoice artifacts.

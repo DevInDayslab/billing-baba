@@ -56,6 +56,7 @@ export default defineRailway(() => {
       TWILIO_ACCOUNT_SID: preserve(),
       TWILIO_AUTH_TOKEN: preserve(),
       TWILIO_CONTENT_SID_PAYMENT_REMINDER: preserve(),
+      TWILIO_CONTENT_SID_TODO_REMINDER: preserve(),
       TWILIO_PHONE_NUMBER: preserve(),
       WEBSITE_URL: preserve(),
     },

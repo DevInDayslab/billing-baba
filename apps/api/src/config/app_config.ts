@@ -92,6 +92,11 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
+  /** Twilio Content SID for pending to-do reminders (WhatsApp utility template). */
+  TWILIO_CONTENT_SID_TODO_REMINDER: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   INVOICE_SHARE_EXPIRY_DAYS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 90;
     return Number(value);
@@ -180,6 +185,7 @@ export type AppConfig = {
   twilioAuthToken?: string;
   twilioPhoneNumber?: string;
   twilioContentSidPaymentReminder?: string;
+  twilioContentSidTodoReminder?: string;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
   /** True when all required S3 credentials are present. */
@@ -297,6 +303,7 @@ export function loadAppConfig(): AppConfig {
     twilioAuthToken: env.TWILIO_AUTH_TOKEN,
     twilioPhoneNumber: env.TWILIO_PHONE_NUMBER,
     twilioContentSidPaymentReminder: env.TWILIO_CONTENT_SID_PAYMENT_REMINDER,
+    twilioContentSidTodoReminder: env.TWILIO_CONTENT_SID_TODO_REMINDER,
     invoiceShareExpiryDays: env.INVOICE_SHARE_EXPIRY_DAYS,
     notificationIdempotencyTtlHours: env.NOTIFICATION_IDEMPOTENCY_TTL_HOURS,
     storageConfigured,
