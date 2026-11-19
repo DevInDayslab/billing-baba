@@ -196,14 +196,6 @@ class CollaborationService {
 
   String inviteLinkFor(Invitation invitation) => invitation.inviteLink;
 
-  void shareViaWhatsApp(Invitation invitation) {
-    CollaborationSimulator.shareWhatsApp(
-      phone: invitation.phoneOrEmail,
-      role: invitation.role.displayLabel,
-      link: invitation.inviteLink,
-    );
-  }
-
   void shareViaEmail(Invitation invitation) {
     const subject = 'Invitation to collaborate on Billing Baba';
     final body =

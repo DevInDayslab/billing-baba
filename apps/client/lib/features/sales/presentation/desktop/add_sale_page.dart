@@ -52,7 +52,9 @@ import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:billing_baba/shared/widgets/barcode_scan_feedback.dart';
 import 'package:billing_baba/shared/widgets/document_barcode_keyboard_host.dart';
 import 'package:billing_baba/shared/widgets/document_barcode_scan.dart';
+import 'package:billing_baba/features/settings/services/sale_invoice_whatsapp_actions.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1347,6 +1349,7 @@ class _BottomActionBar extends ConsumerStatefulWidget {
 class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
   /// Synchronous guard — blocks duplicate taps before async dialogs / isSaving.
   bool _submitInFlight = false;
+  final Map<String, bool> _draftByDocumentId = {};
 
   Future<void> _runExclusive(Future<void> Function() action) async {
     if (_submitInFlight) return;
@@ -1359,8 +1362,35 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshDraftFlag());
+  }
+
+  @override
+  void didUpdateWidget(covariant _BottomActionBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _refreshDraftFlag();
+  }
+
+  Future<void> _refreshDraftFlag() async {
+    final form = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
+    final docId = form.documentId;
+    if (docId == null || docId.isEmpty) return;
+    final isDraft = await SaleInvoiceWhatsAppActions.resolveIsDraft(ref, docId);
+    if (!mounted) return;
+    setState(() => _draftByDocumentId[docId] = isDraft);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final form = ref.watch(addSaleFormProvider(sessionKey: widget.sessionKey));
+    final docId = form.documentId;
+    if (docId != null &&
+        docId.isNotEmpty &&
+        !_draftByDocumentId.containsKey(docId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refreshDraftFlag());
+    }
     final notifier = ref.read(
       addSaleFormProvider(sessionKey: widget.sessionKey).notifier,
     );
@@ -1381,6 +1411,33 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
                   icon: const Icon(Icons.print_outlined, size: 16),
                   label: const Text(
                     'Print / Preview',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    side: const BorderSide(color: _cardBorder),
+                  ),
+                )
+              : null;
+          final draftCached = docId != null ? _draftByDocumentId[docId] : null;
+          final showWhatsApp =
+              docId != null &&
+              docId.isNotEmpty &&
+              widget.isEditing &&
+              draftCached == false;
+          final whatsAppButton = showWhatsApp
+              ? OutlinedButton.icon(
+                  onPressed: isBusy
+                      ? null
+                      : () => _runExclusive(
+                          () => _handleSendOnWhatsApp(context, docId, form.phone),
+                        ),
+                  icon: const Icon(LucideIcons.messageCircle, size: 16),
+                  label: const Text(
+                    'Send on WhatsApp',
                     style: TextStyle(fontSize: 13),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -1441,6 +1498,10 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
                 ],
                 Row(
                   children: [
+                    if (whatsAppButton != null) ...[
+                      whatsAppButton,
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     shareButton,
                     const Spacer(),
                     saveButton,
@@ -1454,6 +1515,10 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
             children: [
               ?printButton,
               const Spacer(),
+              if (whatsAppButton != null) ...[
+                whatsAppButton,
+                const SizedBox(width: AppSpacing.sm),
+              ],
               shareButton,
               const SizedBox(width: AppSpacing.sm),
               saveButton,
@@ -1473,6 +1538,36 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
     }
     final id = _documentIdForForm(form);
     return id == null ? 'invoice' : SaleInvoicePrintActions.filenameFor(id);
+  }
+
+  Future<void> _handleSendOnWhatsApp(
+    BuildContext context,
+    String documentId,
+    String formPhone,
+  ) async {
+    final isDraft = await SaleInvoiceWhatsAppActions.resolveIsDraft(
+      ref,
+      documentId,
+    );
+    final partyPhone = SaleInvoiceWhatsAppActions.resolvePartyPhone(
+      formPhone: formPhone,
+    );
+    final outcome = await SaleInvoiceWhatsAppActions.sendInvoiceNow(
+      context,
+      ref,
+      documentId: documentId,
+      isDraft: isDraft,
+      partyPhone: partyPhone,
+    );
+    if (outcome == null || !context.mounted) return;
+    await SaleInvoiceWhatsAppActions.handleOutcome(
+      context,
+      ref,
+      documentId: documentId,
+      isDraft: isDraft,
+      partyPhone: partyPhone,
+      outcome: outcome,
+    );
   }
 
   Future<void> _handlePrintPreview(BuildContext context) async {

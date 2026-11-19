@@ -13,13 +13,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-/// Party Details SMS / WhatsApp / Reminder actions (Vyapar workflow).
+/// Party detail WhatsApp payment reminder and schedule actions.
 ///
-/// SMS and WhatsApp both call the same party reminder API immediately.
-/// Only Reminder opens the schedule dialog.
+/// Immediate send uses `POST /parties/:id/reminders` (WhatsApp). Schedule uses
+/// the local reminder dialog until a backend schedules API exists.
 abstract final class PartyWhatsAppActions {
-  /// Immediate payment reminder (SMS or WhatsApp button).
-  /// Both channels reuse `POST /parties/:id/reminders`.
+  /// Sends a WhatsApp payment reminder now via `POST /parties/:id/reminders`.
   static Future<void> sendPaymentReminderNow(
     BuildContext context,
     WidgetRef ref,

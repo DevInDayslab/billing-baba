@@ -474,6 +474,7 @@ export class InvoiceShareService {
     invoiceId: string,
     accountId: string,
     phoneOverride?: string,
+    resend = false,
   ): Promise<NotifyDispatchDto> {
     const link = await this.ensureShareLink(businessId, invoiceId, accountId);
     const document = await this.repository.findSalesDocument(
@@ -593,7 +594,9 @@ export class InvoiceShareService {
         mediaUrl: previewUpload.downloadUrl,
       },
       {
-        idempotencyKey: `invoice:${invoiceId}`,
+        idempotencyKey: resend
+          ? `invoice:${invoiceId}:${crypto.randomUUID()}`
+          : `invoice:${invoiceId}`,
         companyId: businessId,
       },
     );

@@ -81,29 +81,6 @@ abstract final class CollaborationSimulator {
     log('COPY LINK', {'Invitation': link});
   }
 
-  static void shareWhatsApp({
-    required String phone,
-    required String role,
-    required String link,
-  }) {
-    debugPrint('''
-====================================
-WHATSAPP INVITE
-To:
-$phone
-
-Message:
-
-You have been invited to collaborate on Billing Baba.
-
-Role:
-$role
-
-Invitation:
-$link
-====================================''');
-  }
-
   static void sendEmail({
     required String recipient,
     required String subject,

@@ -204,9 +204,16 @@ abstract final class AppConfig {
   /// Support inbox for issue reports and mailto: actions.
   static const supportEmail = 'support@billingbaba.com';
 
-  /// Builds `https://example.com/invite/{code}` from [inviteCode].
+  /// Builds a public invite URL from [inviteCode] using [publicWebsiteUrl] so
+  /// local `WEBSITE_URL` values match links sent by the API on Twilio.
   static String inviteLinkForCode(String inviteCode) {
-    return '$_websiteBase/invite/$inviteCode';
+    return '$publicWebsiteUrl/invite/$inviteCode';
+  }
+
+  @visibleForTesting
+  static String inviteLinkForWebsite(String websiteUrl, String inviteCode) {
+    final base = PublicWebsiteUrl.resolve(websiteUrl);
+    return '$base/invite/$inviteCode';
   }
 
   /// Default OTP for local development when MSG91 is not configured.

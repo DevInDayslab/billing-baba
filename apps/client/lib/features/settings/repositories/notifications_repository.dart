@@ -50,7 +50,10 @@ class NotificationsRepository {
   Future<NotifyDispatchResult> notifySalesDocument(
     String id, {
     String? phone,
-  }) => _map(() => _remote.notifySalesDocument(id, phone: phone));
+    bool resend = false,
+  }) => _map(
+    () => _remote.notifySalesDocument(id, phone: phone, resend: resend),
+  );
 
   Future<NotifyDispatchResult> notifyPaymentReceived(String paymentId) =>
       _map(() => _remote.notifyPaymentReceived(paymentId));
