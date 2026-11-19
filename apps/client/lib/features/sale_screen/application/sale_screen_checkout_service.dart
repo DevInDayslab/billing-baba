@@ -155,6 +155,8 @@ class SaleScreenCheckoutService {
       final paymentLines = mapPosPaymentsToFinalizeCommands(
         payments: cart.payments,
         totalPayable: cart.totalPayable,
+        defaultFullPaymentWhenEmpty:
+            cart.partyId == null || cart.partyId!.isEmpty,
       );
       document = await _salesService.finalizeDocumentDraft(
         draftInput,

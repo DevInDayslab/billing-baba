@@ -30,10 +30,11 @@ export const sendSaleInvoiceBodySchema = z.object({
 });
 
 export const sendPaymentReminderBodySchema = z.object({
-  /** Optional — ignored for amount; reminders always use party outstanding. */
   sales_document_id: z.string().uuid().optional(),
   phone: optionalIndianPhone,
   due_date: z.string().min(1).optional(),
+  /** Local ledger receivable from the client; used when server balance is still 0. */
+  outstanding_amount: z.coerce.number().positive().optional(),
 });
 
 export type SendSaleInvoiceBody = z.infer<typeof sendSaleInvoiceBodySchema>;

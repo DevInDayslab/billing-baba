@@ -281,4 +281,39 @@ void main() {
       isTrue,
     );
   });
+
+  test('finalize stores summed paid_amount for split payments', () async {
+    final draft = await repo.saveDraft(
+      SalesDocumentDraftInput(
+        documentType: SalesDocumentType.taxInvoice,
+        documentSeries: SalesConstants.defaultDocumentSeries,
+        partyId: 'party-1',
+        documentDate: DateTime(2026, 7, 27),
+        items: const [
+          SaleLineItem(
+            id: 'line-1',
+            itemId: 'item-1',
+            itemName: 'Widget',
+            qty: 1,
+            unit: 'Pcs',
+            pricePerUnit: 1000,
+          ),
+        ],
+      ),
+      itemNameToId: const {'Widget': 'item-1'},
+    );
+
+    await repo.finalize(
+      documentId: draft.id,
+      localDocumentNumber: draft.documentNumber,
+      payments: const [
+        FinalizeSalePaymentCommand(amount: '400.0000', paymentMode: 'cash'),
+        FinalizeSalePaymentCommand(amount: '250.0000', paymentMode: 'upi'),
+      ],
+    );
+
+    final stored = await local.getDocument(draft.id);
+    expect(stored?.paidAmount, '650.0000');
+    expect(stored?.paymentMode, 'multi');
+  });
 }

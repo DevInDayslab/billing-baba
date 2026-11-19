@@ -36,11 +36,13 @@ class NotificationsRepository {
     required String partyId,
     String? phone,
     String? dueDate,
+    double? outstandingAmount,
   }) => _map(
     () => _remote.sendPartyReminder(
       partyId: partyId,
       phone: phone,
       dueDate: dueDate,
+      outstandingAmount: outstandingAmount,
     ),
   );
 
@@ -102,6 +104,11 @@ class NotificationsRepository {
       case 'NOT_FOUND':
         throw NotificationDispatchException(
           message ?? 'Invoice or payment not found',
+          code: code,
+        );
+      case 'NO_OUTSTANDING_BALANCE':
+        throw NotificationDispatchException(
+          message ?? 'This party has no receivable balance',
           code: code,
         );
       case 'PHONE_REQUIRED':

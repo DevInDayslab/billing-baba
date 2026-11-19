@@ -6,6 +6,7 @@ import 'package:billing_baba/features/collaboration/application/permission_servi
 import 'package:billing_baba/features/collaboration/domain/models/permission_module.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/application/mobile_home_models.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/widgets/mobile_home_transaction_card.dart';
+import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/party_error_mapper.dart';
 import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
@@ -228,15 +229,19 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
     final canEditParty = permissions.canEdit(PermissionModule.party);
     final canUsePaymentReminder =
         ref.watch(canUsePartyPaymentReminderProvider);
-    final outstanding = ledgerAsync.maybeWhen(
-      data: (ledger) => ledger.summary.outstanding,
-      orElse: () => party.balance,
+    final outstandingIndex = ref.watch(partyOutstandingIndexProvider).value;
+    final ledgerSummary = ledgerAsync.value?.summary;
+    final outstanding = resolvePartyLedgerOutstanding(
+      party: party,
+      summary: ledgerSummary,
+      outstandingIndex: outstandingIndex,
     );
-    final outstandingLabel = ledgerAsync.maybeWhen(
-      data: (ledger) =>
-          PartyModel.displayOutstanding(ledger.summary.outstanding),
-      orElse: () => PartyModel.displayOutstanding(party.balance),
+    final receivable = resolvePartyReceivableAmount(
+      party: party,
+      summary: ledgerSummary,
+      outstandingIndex: outstandingIndex,
     );
+    final outstandingLabel = PartyModel.displayOutstanding(outstanding);
     final creditLimit = ledgerAsync.maybeWhen(
       data: (ledger) => ledger.summary.creditLimit,
       orElse: () => null,
@@ -383,7 +388,7 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
                       context,
                       ref,
                       party,
-                      outstanding: outstanding,
+                      outstanding: receivable,
                     )
                   : null,
               onStatementTap: () => unawaited(
@@ -630,9 +635,7 @@ MobileHomeTransactionItem _mapLedgerTransaction({
   final total = transaction.total > 0
       ? transaction.total
       : (transaction.debit > 0 ? transaction.debit : transaction.credit);
-  final balance = transaction.balance > 0 || transaction.balanceAfter == 0
-      ? transaction.balance
-      : transaction.balanceAfter;
+  final balance = transaction.balanceAfter;
 
   final dateLabel = DateFormat(
     'dd MMM, yy · hh:mm a',

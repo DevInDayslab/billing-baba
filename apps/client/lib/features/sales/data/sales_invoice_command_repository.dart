@@ -292,8 +292,14 @@ class SalesInvoiceCommandRepository {
       settings: settings,
     );
     final now = DateTime.now().toUtc();
-    final paidAmount = payment?.amount ?? '0';
-    final paymentMode = payment?.paymentMode;
+    final paidAmount = _resolveFinalizePaidAmount(
+      payment: payment,
+      payments: payments,
+    );
+    final paymentMode = _resolveFinalizePaymentMode(
+      payment: payment,
+      payments: payments,
+    );
 
     await _local.upsertDocument(
       id: documentId,
@@ -427,5 +433,30 @@ class SalesInvoiceCommandRepository {
     if (sessionId == null || sessionId.isEmpty) return null;
     if (sessionId.startsWith('local-pos-')) return null;
     return sessionId;
+  }
+
+  String _resolveFinalizePaidAmount({
+    FinalizeSalePaymentCommand? payment,
+    List<FinalizeSalePaymentCommand>? payments,
+  }) {
+    if (payments != null && payments.isNotEmpty) {
+      final total = payments.fold<double>(
+        0,
+        (sum, entry) => sum + (double.tryParse(entry.amount) ?? 0),
+      );
+      return total.toStringAsFixed(4);
+    }
+    return payment?.amount ?? '0';
+  }
+
+  String? _resolveFinalizePaymentMode({
+    FinalizeSalePaymentCommand? payment,
+    List<FinalizeSalePaymentCommand>? payments,
+  }) {
+    if (payment != null) return payment.paymentMode;
+    if (payments == null || payments.isEmpty) return null;
+    final modes = payments.map((entry) => entry.paymentMode).toSet();
+    if (modes.length == 1) return modes.first;
+    return 'multi';
   }
 }

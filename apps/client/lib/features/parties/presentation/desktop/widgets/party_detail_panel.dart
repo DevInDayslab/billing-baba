@@ -3,6 +3,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/permission_module.dart';
+import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/party_error_mapper.dart';
 import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_reminder_schedule_provider.dart';
@@ -170,9 +171,12 @@ class _PartyDetailHeader extends ConsumerWidget {
     final canEditParty = permissions.canEdit(PermissionModule.party);
     final canUsePaymentReminder =
         ref.watch(canUsePartyPaymentReminderProvider);
-    final outstanding = ledgerAsync.maybeWhen(
-      data: (ledger) => ledger.summary.outstanding,
-      orElse: () => party.balance,
+    final outstandingIndex = ref.watch(partyOutstandingIndexProvider).value;
+    final ledgerSummary = ledgerAsync.value?.summary;
+    final receivable = resolvePartyReceivableAmount(
+      party: party,
+      summary: ledgerSummary,
+      outstandingIndex: outstandingIndex,
     );
     final nameStyle = TextStyle(
       fontSize: 15,
@@ -271,7 +275,7 @@ class _PartyDetailHeader extends ConsumerWidget {
                 party: party,
                 canEditParty: canEditParty,
                 canUsePaymentReminder: canUsePaymentReminder,
-                outstanding: outstanding,
+                receivable: receivable,
                 businessName: businessName,
                 ledgerAsync: ledgerAsync,
               ),
@@ -321,7 +325,7 @@ class _PartyHeaderActions extends ConsumerWidget {
     required this.party,
     required this.canEditParty,
     required this.canUsePaymentReminder,
-    required this.outstanding,
+    required this.receivable,
     required this.businessName,
     required this.ledgerAsync,
   });
@@ -329,7 +333,7 @@ class _PartyHeaderActions extends ConsumerWidget {
   final PartyModel party;
   final bool canEditParty;
   final bool canUsePaymentReminder;
-  final double outstanding;
+  final double receivable;
   final String businessName;
   final AsyncValue<PartyLedgerModel> ledgerAsync;
 
@@ -356,7 +360,7 @@ class _PartyHeaderActions extends ConsumerWidget {
               context,
               ref,
               party,
-              outstanding: outstanding,
+              outstanding: receivable,
             ),
           ),
           _PartyHeaderActionIcon(
@@ -370,7 +374,7 @@ class _PartyHeaderActions extends ConsumerWidget {
               context,
               ref,
               party,
-              outstanding: outstanding,
+              outstanding: receivable,
             ),
           ),
         ],

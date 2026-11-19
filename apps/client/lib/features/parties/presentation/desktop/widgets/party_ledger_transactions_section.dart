@@ -167,9 +167,7 @@ class _PartyLedgerTransactionsSectionState
       : (transaction.debit > 0 ? transaction.debit : transaction.credit);
 
   double _transactionBalance(PartyLedgerTransactionModel transaction) =>
-      transaction.balance > 0 || transaction.balanceAfter == 0
-      ? transaction.balance
-      : transaction.balanceAfter;
+      transaction.balanceAfter;
 
   String _transactionStatus(PartyLedgerTransactionModel transaction) {
     final status = transaction.status?.trim();
@@ -569,7 +567,7 @@ class _PartyLedgerTransactionsSectionState
         _DataCell(
           alignment: Alignment.centerRight,
           child: Text(
-            _currencyFormat.format(_transactionBalance(transaction)),
+            PartyModel.formatSignedCurrency(_transactionBalance(transaction)),
             style: const TextStyle(
               fontFeatures: [FontFeature.tabularFigures()],
             ),

@@ -93,9 +93,12 @@ class PosSaleService {
       itemNameToId: itemNameToId,
     );
 
+    final partyIdForSale = partyId ?? cart.partyId;
     final paymentLines = mapPosPaymentsToFinalizeCommands(
       payments: cart.payments,
       totalPayable: cart.totalPayable,
+      defaultFullPaymentWhenEmpty:
+          partyIdForSale == null || partyIdForSale.isEmpty,
     );
 
     final defaultGodownId = await _godownLocal.getDefaultGodownId(businessId);
@@ -114,7 +117,12 @@ class PosSaleService {
 
     final finalizedDto =
         await _commandRepository.getDocument(draft.id) ?? draft;
-    final resolvedPayments = _resolvePayments(cart.payments, cart.totalPayable);
+    final resolvedPayments = _resolvePayments(
+      cart.payments,
+      cart.totalPayable,
+      defaultFullPaymentWhenEmpty:
+          partyIdForSale == null || partyIdForSale.isEmpty,
+    );
 
     await _localDataSource.saveSale(
       businessId: businessId,
@@ -136,10 +144,14 @@ class PosSaleService {
 
   List<PaymentEntry> _resolvePayments(
     List<PaymentEntry> payments,
-    double totalPayable,
-  ) {
+    double totalPayable, {
+    bool defaultFullPaymentWhenEmpty = true,
+  }) {
     if (payments.isNotEmpty) {
       return payments;
+    }
+    if (!defaultFullPaymentWhenEmpty) {
+      return const [];
     }
     return [PaymentEntry(mode: PaymentMode.cash, amount: totalPayable)];
   }

@@ -112,12 +112,16 @@ SaleLineItem _mapCartItemToSaleLine(
 List<FinalizeSalePaymentCommand>? mapPosPaymentsToFinalizeCommands({
   required List<PaymentEntry> payments,
   required double totalPayable,
+  bool defaultFullPaymentWhenEmpty = true,
 }) {
   if (totalPayable <= 0) return null;
 
   final resolved = payments.isNotEmpty
       ? payments
-      : [PaymentEntry(mode: PaymentMode.cash, amount: totalPayable)];
+      : (defaultFullPaymentWhenEmpty
+            ? [PaymentEntry(mode: PaymentMode.cash, amount: totalPayable)]
+            : const <PaymentEntry>[]);
+  if (resolved.isEmpty) return null;
 
   if (resolved.length == 1) {
     final entry = resolved.first;

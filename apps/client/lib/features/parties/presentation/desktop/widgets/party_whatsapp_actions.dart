@@ -1,9 +1,16 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/parties/application/parties_providers.dart';
+import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_reminder_schedule_provider.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/settings/models/party_settings.dart';
+import 'package:billing_baba/shared/utils/whatsapp_launcher.dart';
 import 'package:billing_baba/features/parties/repositories/party_reminder_schedule_repository.dart';
+import 'package:billing_baba/features/purchases/application/purchase_service.dart';
+import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/notifications_remote_provider.dart';
 import 'package:billing_baba/features/settings/application/whatsapp_settings_provider.dart';
@@ -23,12 +30,54 @@ abstract final class PartyWhatsAppActions {
     BuildContext context,
     WidgetRef ref,
     PartyModel party, {
-    required double outstanding,
+    double? outstanding,
   }) async {
     if (!ref.read(partyPaymentReminderEnabledProvider)) return;
 
-    if (outstanding <= 0) {
-      _snack(context, 'No outstanding balance for this party');
+    final salesService = await ref.read(salesServiceProvider.future);
+    await salesService.syncReceivedPaymentsForPartyLedger();
+    final purchaseService = await ref.read(purchaseServiceProvider.future);
+    await purchaseService.syncPaidPaymentsForPartyLedger();
+    if (!context.mounted) return;
+
+    ref.invalidate(partyLedgerProvider(party.id));
+    final ledger = await ref.read(partyLedgerProvider(party.id).future);
+    if (!context.mounted) return;
+
+    final outstandingIndex = ref.read(partyOutstandingIndexProvider).value;
+
+    final receivable = resolvePartyReceivableAmount(
+      party: party,
+      summary: ledger.summary,
+      outstandingIndex: outstandingIndex,
+    );
+    final payable = resolvePartyPayableAmount(
+      party: party,
+      summary: ledger.summary,
+      outstandingIndex: outstandingIndex,
+    );
+
+    if (receivable <= 0) {
+      if (payable > 0) {
+        final phone = PartyModel.normalizePhone(party.phone);
+        if (phone.length != 10) {
+          _snack(context, 'Party has no valid phone number');
+          return;
+        }
+        await _openManualPayableNotice(context, ref, party, payable);
+        return;
+      }
+      final signed = resolvePartyLedgerOutstanding(
+        party: party,
+        summary: ledger.summary,
+        outstandingIndex: outstandingIndex,
+      );
+      _snack(
+        context,
+        signed < 0
+            ? 'This party has advance/credit — nothing to collect'
+            : 'No receivable balance for this party',
+      );
       return;
     }
 
@@ -41,21 +90,52 @@ abstract final class PartyWhatsAppActions {
     final enabled = await _ensureWhatsAppEnabled(context, ref);
     if (!enabled || !context.mounted) return;
 
-    final result = await _withLoading(context, () async {
-      final repo = await ref.read(notificationsRepositoryProvider.future);
-      return repo.sendPartyReminder(
+    final result = await _withLoading(
+      context,
+      () => _sendReceivableReminder(
+        ref,
         partyId: party.id,
         phone: phone,
-      );
-    });
-    if (!context.mounted || result == null) return;
+        receivable: receivable,
+      ),
+    );
+    if (!context.mounted) return;
+    if (result == null) return;
 
-    _showDispatchResult(
+    await _showDispatchResult(
       context,
-      result,
+      ref,
+      party: party,
+      receivable: receivable,
+      result: result,
       success: 'Payment reminder sent',
       deduped: 'Reminder already sent recently',
     );
+  }
+
+  static Future<NotifyDispatchResult?> _sendReceivableReminder(
+    WidgetRef ref, {
+    required String partyId,
+    required String phone,
+    required double receivable,
+  }) async {
+    try {
+      final repo = await ref.read(notificationsRepositoryProvider.future);
+      return repo.sendPartyReminder(
+        partyId: partyId,
+        phone: phone,
+        outstandingAmount: receivable,
+      );
+    } on NotificationDispatchException catch (e) {
+      if (e.code == 'NO_OUTSTANDING_BALANCE') {
+        return NotifyDispatchResult(
+          notified: false,
+          errorCode: e.code,
+          errorMessage: e.message,
+        );
+      }
+      rethrow;
+    }
   }
 
   /// Persists locally until a backend reminder-schedules API is available.
@@ -396,17 +476,138 @@ abstract final class PartyWhatsAppActions {
     }
   }
 
-  static void _showDispatchResult(
+  static Future<void> _showDispatchResult(
     BuildContext context,
-    NotifyDispatchResult result, {
+    WidgetRef ref, {
+    required PartyModel party,
+    required double receivable,
+    required NotifyDispatchResult result,
     required String success,
     required String deduped,
-  }) {
+  }) async {
     if (result.notified) {
       _snack(context, result.deduped ? deduped : success);
       return;
     }
+
+    if (result.errorCode == 'NO_OUTSTANDING_BALANCE') {
+      await _openManualPaymentReminder(context, ref, party, receivable);
+      return;
+    }
+
+    if (result.errorCode == 'SESSION_WINDOW') {
+      if (!context.mounted) return;
+      final manual = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('WhatsApp session expired'),
+          content: Text(
+            result.errorMessage ??
+                'Ask ${party.name} to send any message to your WhatsApp '
+                'Business number, then retry.\n\n'
+                'You can also open WhatsApp manually with a pre-filled reminder.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Open WhatsApp'),
+            ),
+          ],
+        ),
+      );
+      if (manual == true && context.mounted) {
+        await _openManualPaymentReminder(context, ref, party, receivable);
+      }
+      return;
+    }
+
     _snack(context, result.errorMessage ?? 'Failed to send reminder');
+  }
+
+  static Future<void> _openManualPayableNotice(
+    BuildContext context,
+    WidgetRef ref,
+    PartyModel party,
+    double payable,
+  ) async {
+    final phone = PartyModel.normalizePhone(party.phone);
+    final waDigits = phone.length == 10
+        ? WhatsAppLauncher.digitsForWaMe(phone)
+        : null;
+    final businessName =
+        ref.read(sidebarBusinessProvider).name.trim();
+
+    final amountText = PartyModel.displayOutstanding(payable);
+    final message = [
+      PartyPaymentPayableMessageTemplate.greetingLine.replaceAll(
+        PartyPaymentPayableMessageTemplate.partyNameToken,
+        party.name,
+      ),
+      PartyPaymentPayableMessageTemplate.pendingLine
+          .replaceAll(
+            PartyPaymentPayableMessageTemplate.amountToken,
+            amountText,
+          )
+          .replaceAll(
+            PartyPaymentPayableMessageTemplate.businessNameToken,
+            businessName.isEmpty ? 'us' : businessName,
+          ),
+      PartyPaymentPayableMessageTemplate.closingLine,
+    ].join('\n');
+
+    final opened = await WhatsAppLauncher.openChat(
+      message: message,
+      waMePhoneDigits: waDigits,
+    );
+    if (!context.mounted) return;
+    if (!opened) {
+      _snack(context, 'Could not open WhatsApp on this device');
+    }
+  }
+
+  static Future<void> _openManualPaymentReminder(
+    BuildContext context,
+    WidgetRef ref,
+    PartyModel party,
+    double receivable,
+  ) async {
+    final phone = PartyModel.normalizePhone(party.phone);
+    final waDigits = phone.length == 10
+        ? WhatsAppLauncher.digitsForWaMe(phone)
+        : null;
+  final businessName =
+        ref.read(sidebarBusinessProvider).name.trim();
+
+    final amountText = PartyModel.displayOutstanding(receivable);
+    final message = [
+      PartyPaymentReminderMessageTemplate.greetingLine.replaceAll(
+        PartyPaymentReminderMessageTemplate.partyNameToken,
+        party.name,
+      ),
+      PartyPaymentReminderMessageTemplate.pendingLine
+          .replaceAll(
+            PartyPaymentReminderMessageTemplate.amountToken,
+            amountText,
+          )
+          .replaceAll(
+            PartyPaymentReminderMessageTemplate.businessNameToken,
+            businessName.isEmpty ? 'us' : businessName,
+          ),
+      PartyPaymentReminderMessageTemplate.closingLine,
+    ].join('\n');
+
+    final opened = await WhatsAppLauncher.openChat(
+      message: message,
+      waMePhoneDigits: waDigits,
+    );
+    if (!context.mounted) return;
+    if (!opened) {
+      _snack(context, 'Could not open WhatsApp on this device');
+    }
   }
 
   static void _snack(BuildContext context, String message) {

@@ -319,6 +319,14 @@ class PartyModel {
   static String displayOutstanding(double balance) =>
       formatCurrency(balance.abs());
 
+  /// Ledger running balance (negative = you owe the party).
+  static String formatSignedCurrency(double balance) {
+    if (balance < 0) {
+      return '-${formatCurrency(balance.abs())}';
+    }
+    return formatCurrency(balance);
+  }
+
   static String displayCreditLimit({
     required bool hasCustomCreditLimit,
     required String creditLimit,

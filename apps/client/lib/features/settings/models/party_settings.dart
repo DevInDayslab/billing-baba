@@ -275,3 +275,16 @@ abstract final class PartyPaymentReminderMessageTemplate {
   static const closingLine =
       'If you have already made the payment, kindly ignore this message.';
 }
+
+/// Message when you owe the party (To Pay) — opens in WhatsApp manually.
+abstract final class PartyPaymentPayableMessageTemplate {
+  static const partyNameToken = '[Party Name]';
+  static const amountToken = '[Amount]';
+  static const businessNameToken = '[Business Name]';
+
+  static const greetingLine = 'Dear, $partyNameToken';
+  static const pendingLine =
+      '$businessNameToken has a pending payment of $amountToken to settle with you';
+  static const closingLine =
+      'We will process this payment as soon as possible. Thank you for your patience.';
+}

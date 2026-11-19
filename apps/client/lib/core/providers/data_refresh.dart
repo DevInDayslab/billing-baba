@@ -61,6 +61,7 @@ void invalidatePartyTimeline(Ref ref, String partyId) {
     debugPrint('[PartyRefresh] timeline cache: $error\n$stack');
   }
 
+  invalidatePartyOutstandingIndex(ref);
   ref
     ..invalidate(partyTimelineProvider(partyId))
     ..invalidate(partyLedgerProvider(partyId))
@@ -119,6 +120,9 @@ Future<void> _refreshDependentViews(
   ];
 
   if (partyId != null && partyId.isNotEmpty) {
+    // Party list uses partyOutstandingIndexProvider; timeline-only refresh
+    // left the sidebar amount stale after sales/POS finalize.
+    invalidatePartyOutstandingIndex(ref);
     _schedulePartyLedgerRefresh(ref, partyId, refreshTasks);
   } else {
     invalidatePartyBalances(ref);

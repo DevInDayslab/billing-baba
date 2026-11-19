@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/parties/data/party_ledger_local_data_source.dart';
+import 'package:billing_baba/features/parties/data/party_payment_ledger_local_sync.dart';
 import 'package:billing_baba/features/parties/models/party_timeline_row.dart';
 import 'package:billing_baba/features/parties/utils/party_timeline_labels.dart';
 import 'package:billing_baba/features/parties/utils/party_timeline_utils.dart';
@@ -40,11 +41,14 @@ class SalesDocumentsTimelineSource extends PartyTimelineSource {
   PartyTimelineRow _mapRow(PartyDocumentSnapshot row) {
     final total = parseTimelineMoney(row.totalAmount);
     final paid = parseTimelineMoney(row.paidAmount);
+    final isPaymentIn =
+        row.documentType == PartyPaymentLedgerLocalSync.paymentInDocumentType;
     final isInvoice = isReceivableSalesDocument(row.documentType);
     final isReturn = row.documentType == 'sales_return';
-    final balance =
-        (isInvoice || isReturn ? (total - paid).clamp(0, total) : total)
-            .toDouble();
+    final balance = isPaymentIn
+        ? 0.0
+        : (isInvoice || isReturn ? (total - paid).clamp(0, total) : total)
+              .toDouble();
 
     final paymentStatus = isInvoice || isReturn
         ? resolveInvoicePaymentStatus(total, paid)

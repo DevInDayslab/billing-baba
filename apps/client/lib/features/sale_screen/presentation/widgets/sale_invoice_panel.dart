@@ -238,52 +238,39 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
               ),
             ),
           const SizedBox(height: AppSpacing.sm),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final customerWidth = ((constraints.maxWidth -
-                          RuiMetrics.headerQuickActionsReservedWidth -
-                          RuiMetrics.headerFieldGap)
-                      .clamp(160.0, double.infinity)) *
-                  RuiMetrics.headerCustomerWidthScale;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: customerWidth,
-                    child: _CustomerMenu(
-                      parties: parties,
-                      selectedName: cart.customerName,
-                      onSelected: (name, partyId) {
-                        ref
-                            .read(
-                              posCartProvider(sessionKey: cartSessionKey)
-                                  .notifier,
-                            )
-                            .setCustomerName(name, partyId: partyId);
-                      },
-                    ),
-                  ),
-                  const Spacer(),
-                  const SizedBox(width: RuiMetrics.headerFieldGap),
-                  _InvoiceHeaderQuickActions(
-                    billActionsEnabled:
-                        cart.items.isNotEmpty && !isReturnMode,
-                    canPasteBillItems: canPasteBillItems,
-                    showHold: !isReturnMode,
-                    onBillLineSearch: _openBillLineSearch,
-                    onCopyBillItems: () => _copyBillItems(cart),
-                    onPasteBillItems: _pasteBillItems,
-                    onHold: widget.onHold,
-                    onClear: widget.onClear,
-                    onShare: () => SaleScreenShareBillDialog.show(
-                      context,
-                      cartSessionKey: cartSessionKey,
-                    ),
-                    onPrint: widget.onPrint,
-                  ),
-                ],
-              );
-            },
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: _CustomerMenu(
+                  parties: parties,
+                  selectedName: cart.customerName,
+                  onSelected: (name, partyId) {
+                    ref
+                        .read(
+                          posCartProvider(sessionKey: cartSessionKey).notifier,
+                        )
+                        .setCustomerName(name, partyId: partyId);
+                  },
+                ),
+              ),
+              const SizedBox(width: RuiMetrics.headerFieldGap),
+              _InvoiceHeaderQuickActions(
+                billActionsEnabled: cart.items.isNotEmpty && !isReturnMode,
+                canPasteBillItems: canPasteBillItems,
+                showHold: !isReturnMode,
+                onBillLineSearch: _openBillLineSearch,
+                onCopyBillItems: () => _copyBillItems(cart),
+                onPasteBillItems: _pasteBillItems,
+                onHold: widget.onHold,
+                onClear: widget.onClear,
+                onShare: () => SaleScreenShareBillDialog.show(
+                  context,
+                  cartSessionKey: cartSessionKey,
+                ),
+                onPrint: widget.onPrint,
+              ),
+            ],
           ),
           parties.maybeWhen(
             data: (list) => SaleInvoicePartyLedgerChips(

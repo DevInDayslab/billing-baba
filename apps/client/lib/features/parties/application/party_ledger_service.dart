@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/parties/application/party_projection_service.dart';
+import 'package:billing_baba/features/parties/utils/party_outstanding_sync.dart';
 import 'package:billing_baba/features/parties/data/party_ledger_local_data_source.dart';
 import 'package:billing_baba/features/parties/models/party_ledger_model.dart';
 import 'package:billing_baba/features/parties/models/party_projection_model.dart';
@@ -86,6 +87,7 @@ Future<String> partyLedgerBusinessId(Ref ref) async {
 class PartyProfileProjection extends _$PartyProfileProjection {
   @override
   Future<PartyProjection> build(String partyId) async {
+    await syncPartyLedgerPaymentDocuments(ref);
     final service = await ref.watch(partyLedgerServiceProvider.future);
     final businessId = await ref.watch(partyLedgerBusinessIdProvider.future);
     return service.fetchProjection(
@@ -109,6 +111,7 @@ class PartyTimeline extends _$PartyTimeline {
   @override
   Future<PartyLedgerModel> build(String partyId) async {
     ref.onDispose(() => _refreshGeneration++);
+    await syncPartyLedgerPaymentDocuments(ref);
     final service = await ref.watch(partyLedgerServiceProvider.future);
     final businessId = await ref.watch(partyLedgerBusinessIdProvider.future);
     return service.fetchPartyLedger(
@@ -122,6 +125,9 @@ class PartyTimeline extends _$PartyTimeline {
 
     final generation = ++_refreshGeneration;
     state = const AsyncLoading();
+
+    await syncPartyLedgerPaymentDocuments(ref);
+    if (!ref.mounted || generation != _refreshGeneration) return;
 
     final service = await ref.read(partyLedgerServiceProvider.future);
     service.invalidateCache(partyId: partyId);
@@ -148,6 +154,7 @@ class PartyLedger extends _$PartyLedger {
   @override
   Future<PartyLedgerModel> build(String partyId) async {
     ref.onDispose(() => _refreshGeneration++);
+    await syncPartyLedgerPaymentDocuments(ref);
     final service = await ref.watch(partyLedgerServiceProvider.future);
     final businessId = await ref.watch(partyLedgerBusinessIdProvider.future);
     return service.fetchPartyLedger(
@@ -161,6 +168,9 @@ class PartyLedger extends _$PartyLedger {
 
     final generation = ++_refreshGeneration;
     state = const AsyncLoading();
+
+    await syncPartyLedgerPaymentDocuments(ref);
+    if (!ref.mounted || generation != _refreshGeneration) return;
 
     final service = await ref.read(partyLedgerServiceProvider.future);
     service.invalidateCache(partyId: partyId);

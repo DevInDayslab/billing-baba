@@ -303,9 +303,11 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
                     }
                     return _PartyListTile(
                       party: party,
-                      displayBalance: projectedPartyBalance(
-                        party,
-                        outstandingIndex,
+                      displayBalance: partyListDisplayBalance(
+                        ref: ref,
+                        party: party,
+                        selectedPartyId: selectedId,
+                        outstandingIndex: outstandingIndex,
                       ),
                       index: index,
                       isSelected: party.id == selectedId,

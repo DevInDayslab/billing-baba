@@ -629,6 +629,7 @@ export class InvoiceShareService {
       salesDocumentId?: string;
       phone?: string;
       dueDate?: string;
+      outstandingAmount?: number;
     },
   ): Promise<NotifyDispatchDto> {
     const party = await this.repository.findParty(businessId, input.partyId);
@@ -648,7 +649,14 @@ export class InvoiceShareService {
       businessId,
       input.partyId,
     );
-    const balance = Number.parseFloat(balanceRaw ?? '0');
+    let balance = Number.parseFloat(balanceRaw ?? '0');
+    if (
+      !(balance > 0) &&
+      input.outstandingAmount != null &&
+      input.outstandingAmount > 0
+    ) {
+      balance = input.outstandingAmount;
+    }
     if (!(balance > 0)) {
       throw new AppError(
         'NO_OUTSTANDING_BALANCE',

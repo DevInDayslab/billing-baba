@@ -211,6 +211,7 @@ export function createInvoiceShareController(config: AppConfig) {
             salesDocumentId: body.sales_document_id,
             phone: body.phone,
             dueDate: body.due_date,
+            outstandingAmount: body.outstanding_amount,
           },
         );
         return sendData(reply, data);

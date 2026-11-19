@@ -4,6 +4,7 @@ import 'package:billing_baba/features/parties/data/party_timeline_sources.dart';
 import 'package:billing_baba/features/parties/models/party_ledger_model.dart';
 import 'package:billing_baba/features/parties/models/party_projection_model.dart';
 import 'package:billing_baba/features/parties/models/party_timeline_row.dart';
+import 'package:billing_baba/features/parties/utils/party_timeline_running_balance.dart';
 import 'package:billing_baba/features/parties/utils/party_timeline_utils.dart';
 import 'package:billing_baba/shared/utils/reporting_period_range.dart';
 
@@ -222,7 +223,11 @@ class PartyProjectionService {
       }
     }
 
-    final filteredTimeline = applyTimelineFilter(timeline, filter);
+    final timelineWithRunning = applyPartyTimelineRunningBalances(
+      openingBalance: openingBalance,
+      rows: timeline,
+    );
+    final filteredTimeline = applyTimelineFilter(timelineWithRunning, filter);
     final transactions = filteredTimeline.map(_toTransaction).toList();
 
     final creditLimit = double.tryParse(party.creditLimit);
@@ -270,10 +275,7 @@ class PartyProjectionService {
               (sum, doc) => sum + parseTimelineMoney(doc.totalAmount),
             );
 
-    final pendingAmount = timeline.fold<double>(
-      0,
-      (sum, row) => sum + row.balance,
-    );
+    final pendingAmount = outstanding > 0 ? outstanding : 0.0;
 
     final lastActivity = timeline.isEmpty
         ? null

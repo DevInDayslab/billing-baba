@@ -64,7 +64,7 @@ void main() {
       expect(projection.summary.totalPayments, 200);
       expect(projection.transactions, hasLength(1));
       expect(projection.transactions.first.referenceNumber, 'INV-1');
-      expect(projection.transactions.first.balance, 300);
+      expect(projection.transactions.first.balance, 400);
     },
   );
 

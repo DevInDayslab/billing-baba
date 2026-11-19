@@ -42,7 +42,9 @@ final partiesListProvider = Provider<List<PartyModel>>((ref) {
 final partyOutstandingIndexProvider = FutureProvider<Map<String, double>>((
   ref,
 ) async {
-  ref.watch(allPartiesListProvider);
+  ref
+    ..watch(allPartiesListProvider)
+    ..watch(partyListProvider);
   return fetchSyncedPartyOutstandingIndex(ref);
 });
 

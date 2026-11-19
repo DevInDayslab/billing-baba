@@ -51,11 +51,11 @@ class PartyMoreDetailsDialog extends ConsumerWidget {
         .watch(permissionServiceProvider)
         .canEdit(PermissionModule.party);
     final outstandingIndex = ref.watch(partyOutstandingIndexProvider).value;
-    final outstanding = ledgerAsync.maybeWhen(
-      data: (ledger) => ledger.summary.outstanding,
-      orElse: () => party.balance,
+    final outstanding = resolvePartyLedgerOutstanding(
+      party: party,
+      summary: ledgerAsync.value?.summary,
+      outstandingIndex: outstandingIndex,
     );
-    final projected = projectedPartyBalance(party, outstandingIndex);
 
     final lines = <_DetailLine>[
       _DetailLine('Party Type', party.partyTypeLabel),
@@ -73,11 +73,6 @@ class PartyMoreDetailsDialog extends ConsumerWidget {
         'Outstanding Balance',
         PartyModel.displayOutstanding(outstanding),
       ),
-      if (projected != party.balance)
-        _DetailLine(
-          'Projected Balance',
-          PartyModel.displayOutstanding(projected),
-        ),
       if (party.gstType.trim().isNotEmpty)
         _DetailLine('GST Type', party.gstType.trim()),
       if (party.state.trim().isNotEmpty)

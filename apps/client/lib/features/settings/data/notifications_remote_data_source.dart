@@ -85,12 +85,15 @@ class NotificationsRemoteDataSource {
     required String partyId,
     String? phone,
     String? dueDate,
+    double? outstandingAmount,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.partyReminders(partyId),
       data: {
         if (phone != null && phone.isNotEmpty) 'phone': phone,
         if (dueDate != null && dueDate.isNotEmpty) 'due_date': dueDate,
+        if (outstandingAmount != null && outstandingAmount > 0)
+          'outstanding_amount': outstandingAmount,
       },
     );
     return NotifyDispatchResult.fromJson(
