@@ -383,7 +383,12 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
             ),
             const SizedBox(height: AppSpacing.md),
             _MinimalActionRow(
-              onReminderTap: canUsePaymentReminder
+              onReminderTap: canUsePaymentReminder &&
+                      partyHasNonZeroOutstanding(
+                        party: party,
+                        summary: ledgerSummary,
+                        outstandingIndex: outstandingIndex,
+                      )
                   ? () => PartyWhatsAppActions.sendPaymentReminderNow(
                       context,
                       ref,

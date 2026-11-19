@@ -3,6 +3,20 @@ import 'package:billing_baba/features/parties/models/party_ledger_model.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show WidgetRef;
 
+/// True when the party has receivable or payable balance (not settled at zero).
+bool partyHasNonZeroOutstanding({
+  required PartyModel party,
+  PartyLedgerSummaryModel? summary,
+  Map<String, double>? outstandingIndex,
+}) {
+  final outstanding = resolvePartyLedgerOutstanding(
+    party: party,
+    summary: summary,
+    outstandingIndex: outstandingIndex,
+  );
+  return outstanding.abs() >= 0.005;
+}
+
 /// Primary signed outstanding: live ledger summary when loaded, else index/cache.
 double resolvePartyLedgerOutstanding({
   required PartyModel party,

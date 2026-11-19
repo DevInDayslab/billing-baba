@@ -178,6 +178,12 @@ class _PartyDetailHeader extends ConsumerWidget {
       summary: ledgerSummary,
       outstandingIndex: outstandingIndex,
     );
+    final showWhatsAppReminder = canUsePaymentReminder &&
+        partyHasNonZeroOutstanding(
+          party: party,
+          summary: ledgerSummary,
+          outstandingIndex: outstandingIndex,
+        );
     final nameStyle = TextStyle(
       fontSize: 15,
       fontWeight: FontWeight.w700,
@@ -275,6 +281,7 @@ class _PartyDetailHeader extends ConsumerWidget {
                 party: party,
                 canEditParty: canEditParty,
                 canUsePaymentReminder: canUsePaymentReminder,
+                showWhatsAppReminder: showWhatsAppReminder,
                 receivable: receivable,
                 businessName: businessName,
                 ledgerAsync: ledgerAsync,
@@ -325,6 +332,7 @@ class _PartyHeaderActions extends ConsumerWidget {
     required this.party,
     required this.canEditParty,
     required this.canUsePaymentReminder,
+    required this.showWhatsAppReminder,
     required this.receivable,
     required this.businessName,
     required this.ledgerAsync,
@@ -333,6 +341,7 @@ class _PartyHeaderActions extends ConsumerWidget {
   final PartyModel party;
   final bool canEditParty;
   final bool canUsePaymentReminder;
+  final bool showWhatsAppReminder;
   final double receivable;
   final String businessName;
   final AsyncValue<PartyLedgerModel> ledgerAsync;
@@ -349,20 +358,21 @@ class _PartyHeaderActions extends ConsumerWidget {
             onPressed: () => PartyActions.edit(context, ref, party),
           ),
         if (canUsePaymentReminder) ...[
-          _PartyHeaderActionIcon(
-            iconWidget: const FaIcon(
-              FontAwesomeIcons.whatsapp,
-              size: 20,
-              color: Color(0xFF25D366),
+          if (showWhatsAppReminder)
+            _PartyHeaderActionIcon(
+              iconWidget: const FaIcon(
+                FontAwesomeIcons.whatsapp,
+                size: 20,
+                color: Color(0xFF25D366),
+              ),
+              tooltip: 'Send payment reminder (WhatsApp)',
+              onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
+                context,
+                ref,
+                party,
+                outstanding: receivable,
+              ),
             ),
-            tooltip: 'Send payment reminder (WhatsApp)',
-            onPressed: () => PartyWhatsAppActions.sendPaymentReminderNow(
-              context,
-              ref,
-              party,
-              outstanding: receivable,
-            ),
-          ),
           _PartyHeaderActionIcon(
             iconWidget: const FaIcon(
               FontAwesomeIcons.clock,

@@ -45,6 +45,7 @@ class MobilePartyQuickActions extends ConsumerWidget {
           )
         : null;
     final canRemind = ref.watch(canUsePartyPaymentReminderProvider);
+    final hasBalance = outstanding.abs() >= 0.005;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -56,7 +57,7 @@ class MobilePartyQuickActions extends ConsumerWidget {
               onPressed: primaryAction,
             ),
           ),
-          if (canRemind) ...[
+          if (canRemind && hasBalance) ...[
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: OutlinedButton.icon(
