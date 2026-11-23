@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gt, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../../db/client';
 import { purchaseDocuments } from '../../../db/schema/purchases/tables';
 import { salesDocuments } from '../../../db/schema/sales/tables';
+import { unitDefinitions } from '../../../db/schema/inventory/tables';
 import { ensureWalkInParty } from '../../../shared/parties/walk-in-party';
 import { AppError } from '../../../shared/errors/app-error';
 import type { RowEntityDef, SyncedRowBase } from './row-entities';
@@ -88,6 +89,40 @@ export class RowApplier {
     if (definition.beforeApply) {
       const guardOutcome = await definition.beforeApply(input, existing);
       if (guardOutcome) return guardOutcome;
+    }
+
+    // Unit names and short names are unique per business. A second device can
+    // legitimately create the same unit before either device has pulled the
+    // other one. Turn that database uniqueness violation into the normal sync
+    // conflict protocol instead of leaving a permanently failing queue item.
+    if (input.entityType === 'unit_definitions' && input.operation === 'create') {
+      const name = input.payload.name;
+      const shortName = input.payload.short_name;
+      if (typeof name === 'string' || typeof shortName === 'string') {
+        const duplicate = await this.db
+          .select()
+          .from(unitDefinitions)
+          .where(
+            and(
+              eq(unitDefinitions.businessId, input.businessId),
+              eq(unitDefinitions.isDeleted, false),
+              or(
+                ...(typeof name === 'string'
+                  ? [sql`lower(${unitDefinitions.name}) = lower(${name})`]
+                  : []),
+                ...(typeof shortName === 'string'
+                  ? [
+                      sql`lower(${unitDefinitions.shortName}) = lower(${shortName})`,
+                    ]
+                  : []),
+              ),
+            ),
+          )
+          .limit(1);
+        if (duplicate[0]) {
+          return this.conflict(input, duplicate[0] as SyncedRowBase, definition);
+        }
+      }
     }
 
     if (input.entityType === 'sales_documents') {

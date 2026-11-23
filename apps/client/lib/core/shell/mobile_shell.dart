@@ -33,8 +33,6 @@ class MobileShell extends ConsumerStatefulWidget {
 }
 
 class _MobileShellState extends ConsumerState<MobileShell> {
-  MobileNavTab _visibleTab = MobileNavTab.home;
-  int _slideDirection = 1;
 
   @override
   void initState() {
@@ -82,47 +80,13 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     }
   }
 
-  /// Slides the shell body when the primary tab changes.
-  /// Nested routes under the same tab keep the router’s own transition.
-  Widget _animatedTabBody(MobileNavTab tab) {
-    final nextIndex = tab.index;
-    if (nextIndex != _visibleTab.index) {
-      _slideDirection = nextIndex > _visibleTab.index ? 1 : -1;
-      _visibleTab = tab;
-    }
-
-    return ClipRect(
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 320),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        layoutBuilder: (currentChild, previousChildren) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              ...previousChildren,
-              ?currentChild,
-            ],
-          );
-        },
-        transitionBuilder: (child, animation) {
-          final isOutgoing = animation.status == AnimationStatus.reverse;
-          final beginX = (isOutgoing ? -_slideDirection : _slideDirection) * 0.22;
-          final slide = Tween<Offset>(
-            begin: Offset(beginX, 0),
-            end: Offset.zero,
-          ).animate(animation);
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(position: slide, child: child),
-          );
-        },
-        child: KeyedSubtree(
-          key: ValueKey<MobileNavTab>(tab),
-          child: widget.child,
-        ),
-      ),
-    );
+  /// The child is owned by GoRouter and may contain a Navigator/page subtree
+  /// with global keys. Keeping the previous child alive during an
+  /// AnimatedSwitcher transition can temporarily mount the same route key
+  /// twice when switching tabs, which causes duplicate GlobalKey errors and
+  /// truncates the active form on iOS. Let GoRouter replace the child directly.
+  Widget _routeBody() {
+    return widget.child;
   }
 
   @override
@@ -149,7 +113,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
             backgroundColor: AppColors.background,
             extendBody: true,
             body: NazdikwalaOrderPopupOverlay(
-              child: _animatedTabBody(currentTab),
+              child: _routeBody(),
             ),
             bottomNavigationBar: hideBottomNav
                 ? null
