@@ -469,6 +469,53 @@ export class InvoiceShareService {
     );
   }
 
+  /** Returns the canonical public invoice PDF itself for browser/Twilio media fetches. */
+  async getPublicInvoicePdf(token: string): Promise<{
+    bytes: Buffer;
+    fileName: string;
+  }> {
+    const share = await this.repository.findTokenByValue(token);
+    if (!share) {
+      throw new AppError('INVOICE_NOT_FOUND', 'Invoice not found', 404);
+    }
+    this.assertShareTokenActive(share);
+
+    const document = await this.repository.findSalesDocument(
+      share.businessId,
+      share.invoiceId,
+    );
+    if (!document || document.status === 'draft' || document.status === 'cancelled') {
+      throw new AppError('INVOICE_NOT_FOUND', 'Invoice not found', 404);
+    }
+
+    let actorId = share.createdBy;
+    if (!actorId) {
+      const db = getDb();
+      if (!db) {
+        throw new AppError('DATABASE_NOT_CONFIGURED', 'Database is not configured', 503);
+      }
+      actorId = await new MediaAssetRepository(db).findAnyAccountId(share.businessId);
+    }
+    if (!actorId) {
+      throw new AppError('PDF_GENERATION_FAILED', 'No business member available to prepare the invoice PDF', 503);
+    }
+
+    const download = await this.artifacts.resolveCanonicalPdfDownload(
+      share.businessId,
+      actorId,
+      share.invoiceId,
+      document.documentType,
+    );
+    const response = await fetch(download.download_url);
+    if (!response.ok) {
+      throw new AppError('PDF_DOWNLOAD_FAILED', 'Invoice PDF could not be retrieved', 502);
+    }
+    return {
+      bytes: Buffer.from(await response.arrayBuffer()),
+      fileName: `invoice-${String(document.documentNumber ?? share.invoiceId).replace(/[^a-zA-Z0-9_-]/g, '-')}.pdf`,
+    };
+  }
+
   async notifySaleInvoice(
     businessId: string,
     invoiceId: string,

@@ -265,6 +265,9 @@ void refreshAfterRemotePull(Ref ref) {
   invalidateReports(ref);
   invalidateDashboard(ref);
   invalidatePartyOutstandingIndex(ref);
+  // Sync writes party masters directly into Drift. Refresh the cached
+  // Riverpod list so mobile screens show updated customer names and fields.
+  ref.invalidate(partyListProvider);
   invalidateInventoryLists(ref);
 }
 

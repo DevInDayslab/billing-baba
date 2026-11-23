@@ -5,6 +5,7 @@ import {
   buildPaymentReminderNotification,
   buildSaleInvoiceNotification,
   buildSyncShareInviteNotification,
+  formatInrAmount,
   type PaymentReceivedNotificationInput,
   type PaymentReminderNotificationInput,
   type SaleInvoiceNotificationInput,
@@ -46,7 +47,9 @@ export class NotificationService {
       | 'invitationExpiryDays'
       | 'notificationIdempotencyTtlHours'
       | 'environment'
+      | 'twilioContentSidInvoiceNotification'
       | 'twilioContentSidPaymentReminder'
+      | 'twilioContentSidBusinessInvitation'
     >,
     private readonly sendLog: NotificationSendLogRepository | null,
   ) {}
@@ -75,7 +78,7 @@ export class NotificationService {
       expiryDays: input.expiryDays ?? this.config.invitationExpiryDays,
     });
 
-    return this.safeSend({
+    const result = await this.safeSend({
       to: recipient.phone,
       body: content.body,
       notificationType: content.type,
@@ -86,6 +89,25 @@ export class NotificationService {
         companyName: input.companyName,
       },
     });
+
+    if (
+      !result.success &&
+      result.error?.code === 'SESSION_WINDOW' &&
+      this.config.twilioContentSidBusinessInvitation
+    ) {
+      return this.sendTemplateFallback(
+        recipient.phone,
+        this.config.twilioContentSidBusinessInvitation,
+        {
+          '1': input.companyName,
+          '2': input.inviteUrl,
+          '3': String(input.expiryDays),
+        },
+        content.type,
+        options,
+      );
+    }
+    return result;
   }
 
   async sendPaymentReminder(
@@ -219,7 +241,7 @@ export class NotificationService {
     const mediaUrl = input.mediaUrl?.trim();
 
     if (mediaUrl && this.provider.sendMedia) {
-      return this.safeSendMedia({
+      const result = await this.safeSendMedia({
         to: recipient.phone,
         body: content.body,
         mediaUrl,
@@ -232,9 +254,28 @@ export class NotificationService {
           hasMedia: true,
         },
       });
+      if (
+        !result.success &&
+        result.error?.code === 'SESSION_WINDOW' &&
+        this.config.twilioContentSidInvoiceNotification
+      ) {
+        return this.sendTemplateFallback(
+          recipient.phone,
+          this.config.twilioContentSidInvoiceNotification,
+          {
+            '1': input.customerName,
+            '2': input.invoiceNumber,
+            '3': formatInrAmount(input.amount),
+            '4': input.invoiceUrl,
+          },
+          content.type,
+          options,
+        );
+      }
+      return result;
     }
 
-    return this.safeSend({
+    const result = await this.safeSend({
       to: recipient.phone,
       body: content.body,
       notificationType: content.type,
@@ -245,6 +286,63 @@ export class NotificationService {
         companyName: input.companyName ?? null,
       },
     });
+    if (
+      !result.success &&
+      result.error?.code === 'SESSION_WINDOW' &&
+      this.config.twilioContentSidInvoiceNotification
+    ) {
+      return this.sendTemplateFallback(
+        recipient.phone,
+        this.config.twilioContentSidInvoiceNotification,
+        {
+          '1': input.customerName,
+          '2': input.invoiceNumber,
+          '3': formatInrAmount(input.amount),
+          '4': input.invoiceUrl,
+        },
+        content.type,
+        options,
+      );
+    }
+    return result;
+  }
+
+  private async sendTemplateFallback(
+    to: string,
+    templateId: string,
+    variables: Record<string, string>,
+    notificationType: string,
+    options: NotifyOptions,
+  ): Promise<NotificationSendResult> {
+    if (!this.provider.sendTemplate) {
+      return {
+        success: false,
+        error: {
+          code: 'UNSUPPORTED',
+          message: 'Template messaging is unavailable',
+          retryable: false,
+        },
+      };
+    }
+    const result = await this.provider.sendTemplate({
+      to,
+      templateId,
+      variables,
+    });
+    const normalized = normalizeIndianMobile(to);
+    logNotificationAttempt({
+      notification_type: notificationType,
+      provider: this.provider.name,
+      recipient: normalized.ok ? maskPhoneE164(normalized.e164) : '****',
+      company_id: options.companyId ?? null,
+      idempotency_key: `${options.idempotencyKey}:template`,
+      status: result.success ? 'success' : 'failure',
+      provider_message_id: result.providerMessageId ?? null,
+      duration_ms: 0,
+      error: result.error?.code ?? null,
+      timestamp: new Date().toISOString(),
+    });
+    return result;
   }
 
   /** Connectivity check — fixed copy, no business templates. */

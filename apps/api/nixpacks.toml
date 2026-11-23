@@ -1,3 +1,5 @@
-# Nixpacks defaults to Node 18, which was removed from nixpkgs (EOL). Pin a supported major.
+[phases.setup]
+nixPkgs = ["chromium"]
+
 [variables]
-NIXPACKS_NODE_VERSION = "22"
+PUPPETEER_SKIP_DOWNLOAD = "true"

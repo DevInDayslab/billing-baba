@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { loadIntegrationConfig, type IntegrationConfig } from './integration.config';
+import {
+  loadIntegrationConfig,
+  type IntegrationConfig,
+} from './integration.config';
 
 const emptyToUndefined = (value: unknown) =>
   value === '' || value === undefined ? undefined : value;
@@ -60,6 +63,10 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().url('WEBSITE_URL must be a valid URL').optional(),
   ),
+  PUBLIC_API_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url('PUBLIC_API_URL must be a valid URL').optional(),
+  ),
   INVITATION_EXPIRY_DAYS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 7;
     return Number(value);
@@ -80,8 +87,27 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
-  /** Twilio Content SID for payment reminders (WhatsApp utility template). */
+  TWILIO_CONTENT_SID_INVOICE_NOTIFICATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   TWILIO_CONTENT_SID_PAYMENT_REMINDER: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  TWILIO_CONTENT_SID_PAYMENT_CONFIRMATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  TWILIO_CONTENT_SID_TRANSACTION_NOTIFICATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  TWILIO_CONTENT_SID_BUSINESS_INVITATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  TWILIO_CONTENT_SID_PAYMENT_LINK: z.preprocess(
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
@@ -167,12 +193,18 @@ export type AppConfig = {
   enableDevLogin: boolean;
   corsOrigins: string[];
   websiteUrl: string;
+  publicApiUrl?: string;
   invitationExpiryDays: number;
   notificationProvider: 'console' | 'twilio';
   twilioAccountSid?: string;
   twilioAuthToken?: string;
   twilioPhoneNumber?: string;
+  twilioContentSidInvoiceNotification?: string;
   twilioContentSidPaymentReminder?: string;
+  twilioContentSidPaymentConfirmation?: string;
+  twilioContentSidTransactionNotification?: string;
+  twilioContentSidBusinessInvitation?: string;
+  twilioContentSidPaymentLink?: string;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
   /** True when all required S3 credentials are present. */
@@ -284,12 +316,22 @@ export function loadAppConfig(): AppConfig {
         .map((origin) => origin.trim())
         .filter(Boolean) ?? [],
     websiteUrl: env.WEBSITE_URL ?? 'https://billingbaba.com',
+    publicApiUrl: env.PUBLIC_API_URL ?? 'https://billing-baba-production-6b5e.up.railway.app',
     invitationExpiryDays: env.INVITATION_EXPIRY_DAYS,
     notificationProvider: env.NOTIFICATION_PROVIDER ?? 'console',
     twilioAccountSid: env.TWILIO_ACCOUNT_SID,
     twilioAuthToken: env.TWILIO_AUTH_TOKEN,
     twilioPhoneNumber: env.TWILIO_PHONE_NUMBER,
+    twilioContentSidInvoiceNotification:
+      env.TWILIO_CONTENT_SID_INVOICE_NOTIFICATION,
     twilioContentSidPaymentReminder: env.TWILIO_CONTENT_SID_PAYMENT_REMINDER,
+    twilioContentSidPaymentConfirmation:
+      env.TWILIO_CONTENT_SID_PAYMENT_CONFIRMATION,
+    twilioContentSidTransactionNotification:
+      env.TWILIO_CONTENT_SID_TRANSACTION_NOTIFICATION,
+    twilioContentSidBusinessInvitation:
+      env.TWILIO_CONTENT_SID_BUSINESS_INVITATION,
+    twilioContentSidPaymentLink: env.TWILIO_CONTENT_SID_PAYMENT_LINK,
     invoiceShareExpiryDays: env.INVOICE_SHARE_EXPIRY_DAYS,
     notificationIdempotencyTtlHours: env.NOTIFICATION_IDEMPOTENCY_TTL_HOURS,
     storageConfigured,

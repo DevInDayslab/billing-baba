@@ -105,6 +105,23 @@ export function createInvoiceShareController(config: AppConfig) {
       }
     },
 
+    downloadPublicPdfFile: async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const { token } = invoiceShareTokenParamSchema.parse(request.params);
+        const data = await service.getPublicInvoicePdf(token);
+        return reply
+          .header('Content-Type', 'application/pdf')
+          .header('Content-Disposition', `inline; filename="${data.fileName}"`)
+          .header('Cache-Control', 'private, max-age=300')
+          .send(data.bytes);
+      } catch (error) {
+        if (error instanceof ZodError) {
+          throw new AppError('VALIDATION_ERROR', 'Invalid invoice token', 400, formatZodError(error));
+        }
+        throw error;
+      }
+    },
+
     createShareLink: async (request: FastifyRequest, reply: FastifyReply) => {
       try {
         const { accountId, businessId } = requireAuthContext(request);
