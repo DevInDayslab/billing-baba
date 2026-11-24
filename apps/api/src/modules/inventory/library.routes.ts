@@ -43,7 +43,7 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
 }
 
 /** Escape LIKE wildcards in user input. */
-const likeEscape = (value: string) => value.replace(/[\%_]/g, '\$&');
+const likeEscape = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
 export const createLibraryRoutes = (): FastifyPluginAsync => {
   return async (app) => {
