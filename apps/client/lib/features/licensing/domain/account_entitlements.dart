@@ -33,6 +33,22 @@ class AccountEntitlements {
     );
   }
 
+  Map<String, dynamic> toJson() => {
+    'licensed': licensed,
+    'plan': plan,
+    'planName': planName,
+    'status': status,
+    'expiresAt': expiresAt,
+    'remainingDays': remainingDays,
+    'gstCompanyLimit': gstCompanyLimit,
+    'gstCompanyCount': gstCompanyCount,
+    'maxGstCompaniesReached': maxGstCompaniesReached,
+    'provider': provider,
+    'autoRenews': autoRenews,
+    'environment': environment,
+    'providerStatus': providerStatus,
+  };
+
   static const unlicensed = AccountEntitlements(
     licensed: false,
     plan: 'no_plan',

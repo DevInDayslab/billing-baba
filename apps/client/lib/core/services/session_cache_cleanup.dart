@@ -8,6 +8,7 @@ class SessionCacheCleanup {
   final StorageService _storage;
 
   Future<void> clearAll() async {
+    await _storage.remove(StorageKeys.cachedEntitlements);
     await clearBusinessListCache();
     await clearActiveBusinessSession();
     await _clearAllBusinessPreferenceKeys();
