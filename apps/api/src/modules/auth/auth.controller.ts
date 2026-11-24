@@ -10,6 +10,7 @@ import {
   logoutBodySchema,
   refreshBodySchema,
   reviewLoginBodySchema,
+  reviewLoginCheckBodySchema,
   updateAccountContactBodySchema,
 } from './auth.schema';
 import { AuthService } from './auth.service';
@@ -172,6 +173,18 @@ export function createAuthController(config: AppConfig) {
         }
         throw error;
       }
+    },
+
+    reviewLoginCheck: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<{ reviewer: boolean }>> => {
+      const parsed = reviewLoginCheckBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
+      }
+      const service = new AuthService(request.server, config);
+      return sendData(reply, { reviewer: service.isReviewPhone(parsed.data.phone) });
     },
 
     reviewLogin: async (

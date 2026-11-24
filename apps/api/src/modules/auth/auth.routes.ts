@@ -33,6 +33,7 @@ export function createAuthRoutes(config: AppConfig): FastifyPluginAsync {
 
     if (config.reviewLoginPhone && config.reviewLoginOtp) {
       app.post('/review-login', controller.reviewLogin);
+      app.post('/review-login/check', controller.reviewLoginCheck);
     }
 
     if (config.enableDevLogin) {

@@ -281,6 +281,9 @@ class Auth extends _$Auth {
   Future<AuthService> _service() => ref.read(authServiceProvider.future);
   OtpService get _otp => ref.read(otpServiceProvider);
 
+  /// Placeholder request id for the App Review number (no MSG91 session).
+  static const _reviewReqId = 'review-login';
+
   void _commitState(AuthState next) {
     if (next == state) return;
     state = next;
@@ -741,6 +744,14 @@ class Auth extends _$Auth {
         }
       }
 
+      // App Review number: no SMS is sent (reviewers cannot receive Indian
+      // SMS). The OTP is checked by the API in [verifyOtp].
+      if (!_otp.isMockMode && await (await _service()).isReviewPhone(phone)) {
+        stopwatch.stop();
+        _onOtpSent(_reviewReqId, phone: phone);
+        return;
+      }
+
       LoggingService.instance.info('Sending OTP request...');
       final reqId = await _otp.sendOtp(phone).timeout(_sendTimeout);
       stopwatch.stop();
@@ -910,6 +921,16 @@ class Auth extends _$Auth {
     state = state.copyWith(clearError: true);
 
     try {
+      if (reqId == _reviewReqId) {
+        if (await _tryReviewLogin(otp, generation)) return;
+        if (generation == _verifyGeneration) {
+          _setOtpPhase(OtpPhase.otpSent);
+          state = state.copyWith(
+            error: 'Invalid OTP. Please check and try again.',
+          );
+        }
+        return;
+      }
       AuthDebugLogger.log('verifyOtp: calling MSG91 SDK');
       final msg91Token = await _otp.verifyOtp(reqId: reqId, otp: otp);
 
@@ -1105,6 +1126,11 @@ class Auth extends _$Auth {
 
     try {
       String reqId;
+      if (state.reqId == _reviewReqId) {
+        // Nothing was sent for the review number; just restart the cooldown.
+        _onOtpSent(_reviewReqId, phone: phone);
+        return;
+      }
       try {
         reqId = await _otp.retryOtp(state.reqId);
       } on OtpException catch (e) {

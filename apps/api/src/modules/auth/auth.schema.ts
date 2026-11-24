@@ -57,3 +57,7 @@ export const reviewLoginBodySchema = z.object({
   phone: z.string().trim().min(10).max(20),
   otp: z.string().trim().min(4).max(8),
 });
+
+export const reviewLoginCheckBodySchema = z.object({
+  phone: z.string().trim().min(10).max(20),
+});

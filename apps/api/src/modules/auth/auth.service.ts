@@ -368,6 +368,16 @@ export class AuthService {
    * App Store review access. Accepts exactly one configured phone + OTP pair
    * (REVIEW_LOGIN_PHONE / REVIEW_LOGIN_OTP). Disabled unless both are set.
    */
+  /** True when [phone] is the configured App Review number (no SMS is sent). */
+  isReviewPhone(phone: string): boolean {
+    const expectedPhone = this.config.reviewLoginPhone;
+    if (!expectedPhone || !this.config.reviewLoginOtp) {
+      return false;
+    }
+    const digits = (value: string) => value.replace(/\D/g, '').slice(-10);
+    return digits(phone) === digits(expectedPhone);
+  }
+
   async reviewLogin(phone: string, otp: string): Promise<AuthSessionResponse> {
     const expectedPhone = this.config.reviewLoginPhone;
     const expectedOtp = this.config.reviewLoginOtp;

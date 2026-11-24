@@ -409,6 +409,16 @@ class AuthService {
     return digits;
   }
 
+  /// True only for the App Review number. Any failure means "not reviewer" so
+  /// normal users always fall through to the SMS flow.
+  Future<bool> isReviewPhone(String phone) async {
+    try {
+      return await _repository.isReviewPhone(phone);
+    } on Object {
+      return false;
+    }
+  }
+
   /// Signs in the App Review account. Returns null when [phone]/[otp] are not
   /// the configured reviewer pair (or the endpoint is disabled).
   Future<AuthSession?> tryReviewLogin({
