@@ -575,6 +575,62 @@
       "when": 1790700000000,
       "tag": "0081_apple_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1790750000000,
+      "tag": "0082_library_snacks_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1790800000000,
+      "tag": "0083_library_ready_to_eat",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1790850000000,
+      "tag": "0084_library_general_medical",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1790900000000,
+      "tag": "0085_library_vitamins_minerals",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1790950000000,
+      "tag": "0086_library_dairy",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1791000000000,
+      "tag": "0087_library_ice_cream",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1791050000000,
+      "tag": "0088_library_household_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1791100000000,
+      "tag": "0089_library_bakery_items",
+      "breakpoints": true
     }
   ]
 }

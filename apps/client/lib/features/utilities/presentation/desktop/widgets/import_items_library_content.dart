@@ -3,12 +3,12 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/utilities/application/import_items_library_provider.dart';
 import 'package:billing_baba/features/utilities/models/library_item.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _border = Color(0xFFE0E0E0);
 const _activeBlue = Color(0xFF1976D2);
 const _selectedRowBackground = Color(0xFFE3F2FD);
-const _brandChipLimit = 12;
 
 /// "Import From Billing Baba Library" — browse the master catalogue by
 /// industry / category / brand and copy selected items into the business.
@@ -35,7 +35,6 @@ class _ImportItemsLibraryContentState
     extends ConsumerState<ImportItemsLibraryContent> {
   final _searchController = TextEditingController();
   final _categorySearchController = TextEditingController();
-  bool _showAllBrands = false;
   bool _showCategorySearch = false;
 
   @override
@@ -195,20 +194,14 @@ class _ImportItemsLibraryContentState
           ),
         ),
         if (state.brands.isNotEmpty)
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              children: [
-                _brandChip('All', selected: state.brand == null, brand: null),
-                for (final brand in state.brands)
-                  _brandChip(
-                    brand,
-                    selected: state.brand == brand,
-                    brand: brand,
-                  ),
-              ],
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) =>
+                  _buildBrandChips(state, constraints.maxWidth),
             ),
           ),
         Expanded(child: _buildItemsPanel(state, showSearch: false)),
@@ -335,7 +328,6 @@ class _ImportItemsLibraryContentState
     return PopupMenuButton<String?>(
       tooltip: 'Filter by industry',
       onSelected: (value) {
-        _showAllBrands = false;
         notifier.selectIndustry(value == '' ? null : value);
       },
       itemBuilder: (context) => [
@@ -375,75 +367,101 @@ class _ImportItemsLibraryContentState
   // ── Right: brands + items ──────────────────────────────────────────────
 
   Widget _buildBrandPanel(ImportItemsLibraryState state) {
-    final visibleBrands = _showAllBrands
-        ? state.brands
-        : state.brands.take(_brandChipLimit).toList();
-    final hasMore = state.brands.length > _brandChipLimit;
-
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'SELECT BRAND',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-              letterSpacing: 0.4,
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text(
+              'BRAND',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+                letterSpacing: 0.4,
+              ),
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              _brandChip('All', selected: state.brand == null, brand: null),
-              for (final brand in visibleBrands)
-                _brandChip(brand, selected: state.brand == brand, brand: brand),
-              if (hasMore)
-                TextButton(
-                  onPressed: () =>
-                      setState(() => _showAllBrands = !_showAllBrands),
-                  child: Text(_showAllBrands ? 'View Less' : 'View More'),
-                ),
-            ],
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) =>
+                  _buildBrandChips(state, constraints.maxWidth),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _brandChip(String label, {required bool selected, String? brand}) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () =>
-            ref.read(importItemsLibraryProvider.notifier).selectBrand(brand),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected
-                ? inventoryPrimaryOrange.withValues(alpha: 0.08)
-                : null,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: selected ? inventoryPrimaryOrange : _border,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              color: selected ? inventoryPrimaryOrange : AppColors.textPrimary,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
+  /// "All" (default) plus as many brand chips as fit in [maxWidth], then a
+  /// "+N more" chip that opens the full "Select Brand" popup. The selected
+  /// brand is always kept visible, right after "All".
+  Widget _buildBrandChips(ImportItemsLibraryState state, double maxWidth) {
+    const gap = AppSpacing.sm;
+    final notifier = ref.read(importItemsLibraryProvider.notifier);
+    final ordered = [
+      if (state.brand != null) state.brand!,
+      for (final b in state.brands)
+        if (b != state.brand) b,
+    ];
+
+    var used = _BrandChip.measure('All');
+    final visible = <String>[];
+    for (var i = 0; i < ordered.length; i++) {
+      final remaining = ordered.length - i - 1;
+      final needed =
+          used +
+          gap +
+          _BrandChip.measure(ordered[i]) +
+          (remaining > 0 ? gap + _BrandChip.measure('+$remaining more') : 0);
+      if (needed > maxWidth) break;
+      used = used + gap + _BrandChip.measure(ordered[i]);
+      visible.add(ordered[i]);
+    }
+    final hidden = ordered.length - visible.length;
+
+    return Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      children: [
+        _BrandChip(
+          label: 'All',
+          selected: state.brand == null,
+          onTap: () => notifier.selectBrand(null),
         ),
-      ),
+        for (final b in visible)
+          _BrandChip(
+            label: b,
+            selected: state.brand == b,
+            onTap: () => notifier.selectBrand(b),
+          ),
+        if (hidden > 0)
+          _BrandChip(
+            label: '+$hidden more',
+            selected: false,
+            accent: true,
+            onTap: () => _showBrandDialog(state),
+          ),
+      ],
     );
+  }
+
+  Future<void> _showBrandDialog(ImportItemsLibraryState state) async {
+    final result = await showDialog<_BrandPick>(
+      context: context,
+      builder: (_) =>
+          _SelectBrandDialog(brands: state.brands, initial: state.brand),
+    );
+    if (result == null || !mounted) return;
+    await ref
+        .read(importItemsLibraryProvider.notifier)
+        .selectBrand(result.brand);
   }
 
   Widget _buildSearchField() {
@@ -503,12 +521,18 @@ class _ImportItemsLibraryContentState
               ),
               const Expanded(child: _HeaderText('ITEM NAME')),
               const SizedBox(
-                width: 110,
-                child: _HeaderText('MRP', right: true),
+                width: _priceColumnWidth,
+                child: Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: _HeaderText('MRP', right: true),
+                ),
               ),
               const SizedBox(
-                width: 120,
-                child: _HeaderText('SALE PRICE', right: true),
+                width: _priceColumnWidth,
+                child: Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: _HeaderText('SALE PRICE', right: true),
+                ),
               ),
             ],
           ),
@@ -531,12 +555,20 @@ class _ImportItemsLibraryContentState
                   itemBuilder: (context, index) {
                     final item = state.items[index];
                     final isSelected = state.selected.containsKey(item.id);
+                    final notifier = ref.read(
+                      importItemsLibraryProvider.notifier,
+                    );
                     return _ItemRow(
+                      key: ValueKey(item.id),
                       item: item,
+                      mrp: state.mrpFor(item),
+                      salePrice: state.salePriceFor(item),
                       isSelected: isSelected,
-                      onChanged: (value) => ref
-                          .read(importItemsLibraryProvider.notifier)
-                          .toggleItem(item, selected: value),
+                      onChanged: (value) =>
+                          notifier.toggleItem(item, selected: value),
+                      onMrpChanged: (value) => notifier.setMrp(item, value),
+                      onSalePriceChanged: (value) =>
+                          notifier.setSalePrice(item, value),
                     );
                   },
                 ),
@@ -614,7 +646,6 @@ class _ImportItemsLibraryContentState
   }
 
   void _selectCategory(String name) {
-    _showAllBrands = false;
     ref.read(importItemsLibraryProvider.notifier).selectCategory(name);
   }
 
@@ -668,19 +699,29 @@ class _HeaderText extends StatelessWidget {
   }
 }
 
+const double _priceColumnWidth = 130;
+
 class _ItemRow extends StatelessWidget {
   const _ItemRow({
     required this.item,
+    required this.mrp,
+    required this.salePrice,
     required this.isSelected,
     required this.onChanged,
+    required this.onMrpChanged,
+    required this.onSalePriceChanged,
+    super.key,
   });
 
   final LibraryItem item;
+
+  /// Effective prices (library value or the user's edit).
+  final double? mrp;
+  final double salePrice;
   final bool isSelected;
   final ValueChanged<bool> onChanged;
-
-  static String _money(double? value) =>
-      value == null ? '-' : '₹ ${value.toStringAsFixed(2)}';
+  final ValueChanged<double> onMrpChanged;
+  final ValueChanged<double> onSalePriceChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -721,24 +762,308 @@ class _ItemRow extends StatelessWidget {
               ),
             ),
             SizedBox(
-              width: 110,
-              child: Text(
-                _money(item.mrp),
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 14),
+              width: _priceColumnWidth,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: _PriceField(value: mrp, onChanged: onMrpChanged),
               ),
             ),
             SizedBox(
-              width: 120,
-              child: Text(
-                _money(item.salePrice),
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 14),
+              width: _priceColumnWidth,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: _PriceField(
+                  value: salePrice,
+                  onChanged: onSalePriceChanged,
+                ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Inline editable price. Edits only change the user's own copy (held in the
+/// provider's price overrides); an unparsable value is ignored and the field
+/// snaps back to the last valid price when it loses focus.
+class _PriceField extends StatefulWidget {
+  const _PriceField({required this.value, required this.onChanged});
+
+  final double? value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_PriceField> createState() => _PriceFieldState();
+}
+
+class _PriceFieldState extends State<_PriceField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: _format(widget.value),
+  );
+  final FocusNode _focus = FocusNode();
+
+  static String _format(double? value) =>
+      value == null ? '' : value.toStringAsFixed(2);
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _controller.text = _format(widget.value);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _PriceField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_focus.hasFocus) {
+      final text = _format(widget.value);
+      if (_controller.text != text) _controller.text = text;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      focusNode: _focus,
+      textAlign: TextAlign.right,
+      style: const TextStyle(fontSize: 14),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+      ],
+      onChanged: (text) {
+        final parsed = double.tryParse(text);
+        if (parsed != null) widget.onChanged(parsed);
+      },
+      decoration: const InputDecoration(
+        isDense: true,
+        prefixText: '₹ ',
+        contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        border: OutlineInputBorder(),
+      ),
+    );
+  }
+}
+
+/// Rounded brand pill used in the inline row and the "Select Brand" popup.
+class _BrandChip extends StatelessWidget {
+  const _BrandChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.accent = false,
+  });
+
+  final String label;
+  final bool selected;
+  final bool accent;
+  final VoidCallback onTap;
+
+  static const _padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
+
+  /// Rendered width of a chip with [label] (used to decide how many fit).
+  static double measure(String label) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    return painter.width + _padding.horizontal + 2;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected
+        ? inventoryPrimaryOrange
+        : accent
+        ? _activeBlue
+        : AppColors.textPrimary;
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: Container(
+        padding: _padding,
+        decoration: BoxDecoration(
+          color: selected
+              ? inventoryPrimaryOrange.withValues(alpha: 0.08)
+              : null,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? inventoryPrimaryOrange
+                : accent
+                ? _activeBlue
+                : _border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            color: color,
+            fontWeight: selected || accent ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Dialog result; a null [brand] means "All".
+class _BrandPick {
+  const _BrandPick(this.brand);
+  final String? brand;
+}
+
+/// "Select Brand" popup: searchable brand chips with Clear All / Apply.
+class _SelectBrandDialog extends StatefulWidget {
+  const _SelectBrandDialog({required this.brands, required this.initial});
+
+  final List<String> brands;
+  final String? initial;
+
+  @override
+  State<_SelectBrandDialog> createState() => _SelectBrandDialogState();
+}
+
+class _SelectBrandDialogState extends State<_SelectBrandDialog> {
+  final _search = TextEditingController();
+  late String? _selected = widget.initial;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _search.text.trim().toLowerCase();
+    final brands = [
+      for (final b in widget.brands)
+        if (query.isEmpty || b.toLowerCase().contains(query)) b,
+    ];
+    final size = MediaQuery.sizeOf(context);
+
+    return Dialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.mdBorder),
+      insetPadding: const EdgeInsets.all(AppSpacing.md),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 900,
+          maxHeight: size.height * 0.85,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Select Brand',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 220,
+                    child: TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                        hintText: 'Search Brand',
+                        prefixIcon: Icon(Icons.search),
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                    tooltip: 'Close',
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: _border),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: brands.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(AppSpacing.lg),
+                        child: Center(
+                          child: Text(
+                            'No brands found',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      )
+                    : Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: [
+                          if (query.isEmpty)
+                            _chip('All', selected: _selected == null),
+                          for (final b in brands)
+                            _chip(b, selected: _selected == b, brand: b),
+                        ],
+                      ),
+              ),
+            ),
+            const Divider(height: 1, color: _border),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => setState(() => _selected = null),
+                    child: const Text('Clear All'),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  FilledButton(
+                    onPressed: () =>
+                        Navigator.of(context).pop(_BrandPick(_selected)),
+                    child: const Text('Apply'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(String label, {required bool selected, String? brand}) {
+    return _BrandChip(
+      label: label,
+      selected: selected,
+      onTap: () => setState(() => _selected = brand),
     );
   }
 }
