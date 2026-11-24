@@ -20,7 +20,7 @@ Android/desktop show "managed through Apple"; iOS shows "active through another 
 - `POST /api/v1/subscription/apple/notifications` (public) — App Store Server Notifications V2; deduped on `notificationUUID`.
 
 ## Database
-Migration `0080_apple_subscriptions.sql`: provider columns on `subscriptions` / `subscription_payments` (`razorpay_order_id` now nullable),
+Migration `0081_apple_subscriptions.sql`: provider columns on `subscriptions` / `subscription_payments` (`razorpay_order_id` now nullable),
 new `subscription_provider_events`. **Not yet applied to any shared database** — run `bun run db:migrate` after review.
 
 ## Environment variables (API)
@@ -51,7 +51,7 @@ real Apple notifications arriving, Android/desktop reflecting an iOS purchase, r
 Signed archive currently fails: `No Account for Team "G3DXXLV4PW"` / `No profiles for 'com.billingbaba.app'`.
 
 ## TestFlight verification steps
-1. Deploy API with migration `0080` and the Apple env vars; set both ASC notification URLs; confirm `GET /subscription/plans` returns `appleProductId` for the 4 plans.
+1. Deploy API with migration `0081` and the Apple env vars; set both ASC notification URLs; confirm `GET /subscription/plans` returns `appleProductId` for the 4 plans.
 2. In Xcode: sign in to the team, archive `Runner` (Release), upload to TestFlight; install on a real iPhone and an iPad with a Sandbox tester signed in (Settings > App Store > Sandbox Account).
 3. Sign in with a test account that has **no** plan → Menu > Plans & Pricing: four options show Apple's localized prices and the renewal/Terms/Privacy disclosure.
 4. Subscribe (1 month). Expect: Apple sheet → success → plan active. In the DB: `subscriptions.provider='apple'`, one `subscription_payments` row; `GET /auth/me` → `provider: "apple"`.
