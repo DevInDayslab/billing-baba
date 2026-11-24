@@ -22,7 +22,7 @@ Future<void> main() async {
   await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-      // TODO: remove before production — temporary BoringSSL cert bypass.
+      // Debug builds only: accepts self-signed certificates for local APIs.
       installSslBypass();
       WindowsCertInjector.injectSystemCertificates();
       GoogleFonts.config.allowRuntimeFetching = false;

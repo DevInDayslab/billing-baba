@@ -145,7 +145,8 @@ class _ShellSystemBackScopeState extends State<ShellSystemBackScope> {
     final router = GoRouter.of(context);
     final path = router.state.uri.path;
     final route = ModalRoute.of(context);
-    final allowExit = !AppPlatform.current.isMobile &&
+    final allowExit =
+        !AppPlatform.current.isMobile &&
         route?.isCurrent != false &&
         path == AppRoutes.home &&
         !innerShellNavigatorCanPop(router);

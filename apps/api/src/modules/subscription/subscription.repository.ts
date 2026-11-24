@@ -87,7 +87,10 @@ export class SubscriptionRepository {
     return owner?.accountId ?? null;
   }
 
-  async countGstCompaniesForOwner(accountId: string, excludeBusinessId?: string) {
+  async countGstCompaniesForOwner(
+    accountId: string,
+    excludeBusinessId?: string,
+  ) {
     const conditions = [
       eq(users.accountId, accountId),
       eq(users.role, 'owner'),

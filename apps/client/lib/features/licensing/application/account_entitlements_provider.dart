@@ -31,8 +31,18 @@ class AccountEntitlementsNotifier extends Notifier<AccountEntitlements?> {
 
     try {
       final me = await ref.read(authRepositoryProvider).me(token);
-      return _apply(me.entitlements ?? AccountEntitlements.unlicensed);
+      final fresh = me.entitlements;
+      if (fresh == null) {
+        // The server did not answer with entitlements: never downgrade a
+        // previously verified plan because of a missing/partial response.
+        return state ?? _apply(AccountEntitlements.unlicensed);
+      }
+      return _apply(fresh);
     } on Object {
+      // Offline / server error: keep the last server-verified entitlement
+      // instead of overwriting an active plan with "unlicensed".
+      final previous = state;
+      if (previous != null) return previous;
       return _apply(AccountEntitlements.unlicensed);
     }
   }

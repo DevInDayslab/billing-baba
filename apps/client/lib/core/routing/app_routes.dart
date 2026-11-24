@@ -80,10 +80,12 @@ abstract final class AppRoutes {
   static const editExpense = '/purchase/edit-expense';
   static const editDebitNote = '/purchase/edit-debit-note';
   static const loanAccounts = '$otherProductsAccounts/loan-accounts';
-  static const loanAccountDetail = '$otherProductsAccounts/loan-accounts/detail';
+  static const loanAccountDetail =
+      '$otherProductsAccounts/loan-accounts/detail';
   static const addLoanAccount = '$otherProductsAccounts/add-loan-account';
   static const editLoanAccount = '$otherProductsAccounts/edit-loan-account';
-  static const addLoanTransaction = '$otherProductsAccounts/add-loan-transaction';
+  static const addLoanTransaction =
+      '$otherProductsAccounts/add-loan-transaction';
 
   /// Legacy sale/purchase paths (redirected in [app_route_table]).
   static const legacyOtherIncome = '/sale/other-income';

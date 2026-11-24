@@ -630,7 +630,10 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
 
   bool get _canCancel {
     final role = ref.read(authProvider).session?.user.role;
-    return !_isCancelled && role == 'owner' && !_cancelling;
+    return !_isCancelled &&
+        !entitlements.isManagedByApple &&
+        role == 'owner' &&
+        !_cancelling;
   }
 
   Future<void> _onCancelPressed() async {
@@ -736,6 +739,19 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
                       color: AppColors.textSecondary,
                     ),
                   ),
+                  if (entitlements.isManagedByApple)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 4),
+                      child: Text(
+                        'Managed through Apple. To change or cancel it, open '
+                        'Settings > Subscriptions on your iPhone or iPad.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

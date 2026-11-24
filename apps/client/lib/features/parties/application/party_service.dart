@@ -208,7 +208,6 @@ class PartyService {
       result,
       isActive: isActive,
     );
-    debugPrint('[PartyUpdate] request=${request.toJson()}');
     final extension = PartyLocalExtension.fromAddPartyResult(result);
     final updated = await _updateLocalParty(partyId, request);
     await _cache.upsertLocalExtension(businessId, partyId, extension);

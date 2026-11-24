@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/auth/presentation/shared/delete_account_flow.dart';
 import 'dart:async';
 
 import 'package:billing_baba/core/network/api_error_parser.dart';
@@ -77,42 +78,11 @@ class _MobileBusinessListPageState
     unawaited(ref.read(mobileBusinessPickerProvider.notifier).refresh());
   }
 
-  Future<void> _onDeleteAccount() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete account'),
-        content: const Text(
-          'This permanently deletes your account and all businesses. '
-          "You can't undo this.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete account'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await ref.read(authProvider.notifier).deleteAccount();
-      ref.read(mobileBusinessSelectionProvider.notifier).reset();
-      if (!mounted) return;
-      context.go(AppRoutes.login);
-    } on Object catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(OfflineUiMessages.messageFor(error))),
-      );
-    }
-  }
+  Future<void> _onDeleteAccount() => DeleteAccountFlow.start(
+    context,
+    ref,
+    onDeleted: () => ref.read(mobileBusinessSelectionProvider.notifier).reset(),
+  );
 
   Future<void> _onLogout() async {
     final confirmed = await showDialog<bool>(

@@ -294,11 +294,13 @@ class _DefaultReportListBody extends ConsumerWidget {
     }
 
     return MobileEmptyState(
-      title: requiresPartySelector &&
+      title:
+          requiresPartySelector &&
               ref.watch(reportFiltersProvider).partyId == null
           ? 'Select a party'
           : 'No records found',
-      message: requiresPartySelector &&
+      message:
+          requiresPartySelector &&
               ref.watch(reportFiltersProvider).partyId == null
           ? 'Choose a party to view their statement.'
           : 'Try changing the date range or filters.',
@@ -382,11 +384,8 @@ class _ExportActions extends StatelessWidget {
     return MobileReportExportChips(
       onPdf: () => _exportPdf(context),
       onExcel: () => _exportExcel(context),
-      onShareWithCa: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Share with CA coming soon')),
-        );
-      },
+      // The CA receives the same PDF the user exports and shares.
+      onShareWithCa: () => _exportPdf(context),
     );
   }
 

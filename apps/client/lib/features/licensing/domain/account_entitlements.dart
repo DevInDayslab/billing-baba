@@ -9,6 +9,10 @@ class AccountEntitlements {
     required this.gstCompanyLimit,
     required this.gstCompanyCount,
     required this.maxGstCompaniesReached,
+    this.provider,
+    this.autoRenews,
+    this.environment,
+    this.providerStatus,
   });
 
   factory AccountEntitlements.fromJson(Map<String, dynamic> json) {
@@ -22,6 +26,10 @@ class AccountEntitlements {
       gstCompanyLimit: json['gstCompanyLimit'] as int? ?? 2,
       gstCompanyCount: json['gstCompanyCount'] as int? ?? 0,
       maxGstCompaniesReached: json['maxGstCompaniesReached'] as bool? ?? false,
+      provider: json['provider'] as String?,
+      autoRenews: json['autoRenews'] as bool?,
+      environment: json['environment'] as String?,
+      providerStatus: json['providerStatus'] as String?,
     );
   }
 
@@ -44,4 +52,17 @@ class AccountEntitlements {
   final int gstCompanyLimit;
   final int gstCompanyCount;
   final bool maxGstCompaniesReached;
+
+  /// Billing provider of the active plan: `apple`, `razorpay` or null.
+  final String? provider;
+
+  /// Apple only: whether the subscription renews automatically.
+  final bool? autoRenews;
+  final String? environment;
+
+  /// Apple only: active | grace | billing_retry | expired | revoked.
+  final String? providerStatus;
+
+  bool get isManagedByApple => licensed && provider == 'apple';
+  bool get isManagedByRazorpay => licensed && provider == 'razorpay';
 }

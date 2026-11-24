@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/cold_start_warm_provider.dart';
 import 'package:billing_baba/core/routing/app_navigator_key.dart';
@@ -203,7 +204,8 @@ GoRouter createAppRouter({
         case AuthStatus.authenticated:
           if (onLogin || onOtp) return AppRoutes.home;
           final access = ref.read(accountCompanyAccessProvider);
-          if (onBusinessList && access.shouldBlockBusinessListWhenAuthenticated) {
+          if (onBusinessList &&
+              access.shouldBlockBusinessListWhenAuthenticated) {
             return AppRoutes.home;
           }
           final licenseRedirect = LicenseRouteGuard.redirect(ref, location);
@@ -217,14 +219,18 @@ GoRouter createAppRouter({
           final accounting =
               ref.read(accountingSettingsProvider).value ??
               AccountingSettings.defaults();
-          final accountingRedirect =
-              AccountingRouteGuard.redirect(location, accounting);
+          final accountingRedirect = AccountingRouteGuard.redirect(
+            location,
+            accounting,
+          );
           if (accountingRedirect != null) return accountingRedirect;
           final general =
               ref.read(generalSettingsProvider).value ??
               GeneralSettings.defaults();
-          final generalRedirect =
-              GeneralSettingsRouteGuard.redirect(location, general);
+          final generalRedirect = GeneralSettingsRouteGuard.redirect(
+            location,
+            general,
+          );
           if (generalRedirect != null) return generalRedirect;
           final partySettings =
               ref.read(partySettingsProvider).value ?? PartySettings.defaults();
@@ -355,6 +361,9 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.itemsStockTransfer,
+            // Not implemented: mobile has no stock-transfer screen.
+            redirect: (_, _) =>
+                AppPlatform.current.isMobile ? AppRoutes.items : null,
             builder: (context, state) =>
                 const ComingSoonPage(title: 'Stock Transfer'),
           ),
@@ -671,8 +680,7 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.legacyAddLoanTransaction,
             redirect: (context, state) {
-              final loanAccountId =
-                  state.uri.queryParameters['loanAccountId'];
+              final loanAccountId = state.uri.queryParameters['loanAccountId'];
               final type = state.uri.queryParameters['type'];
               final query = {
                 'loanAccountId': ?loanAccountId,
@@ -875,24 +883,28 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.developer,
-            redirect: (_, _) => AppRoutes.developerComponents,
+            redirect: (_, _) => _developerRedirect() ?? AppRoutes.developerComponents,
           ),
           GoRoute(
             path: AppRoutes.developerComponents,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const DeveloperComponentsPage(),
           ),
           GoRoute(
             path: AppRoutes.developerComponentsTableFilters,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const TableFiltersPlaygroundPage(),
           ),
           GoRoute(
             path: AppRoutes.developerDiagnostics,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const DiagnosticsPage(),
           ),
           for (final item in DeveloperSubRoutes.items)
             if (item.route != AppRoutes.developerComponentsTableFilters)
               GoRoute(
                 path: item.route,
+                redirect: (_, _) => _developerRedirect(),
                 builder: (context, state) => DeveloperComponentPlaceholderPage(
                   title: item.label,
                 ),
@@ -1038,6 +1050,10 @@ GoRouter createAppRouter({
     ],
   );
 }
+
+/// Developer tooling is hidden from store (mobile release) builds.
+String? _developerRedirect() =>
+    AppConfig.lockedDownRelease ? AppRoutes.home : null;
 
 /// Bridges Riverpod auth and company session changes into a [Listenable].
 class RouterRefreshListenable extends ChangeNotifier {

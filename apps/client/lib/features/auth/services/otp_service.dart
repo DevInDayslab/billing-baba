@@ -32,7 +32,7 @@ class OtpService {
   bool get isConfigured => _initialized;
 
   /// Local mock OTP when MSG91 credentials are not set in .env.
-  bool get isMockMode => !_initialized;
+  bool get isMockMode => !_initialized && AppConfig.mockAuthAllowed;
 
   static const mockReqId = 'mock-otp-req';
   static const mockAccessToken = 'mock-otp-verified';
@@ -275,6 +275,12 @@ class OtpService {
   }
 
   void _ensureReady() {
+    if (!_initialized && !AppConfig.mockAuthAllowed) {
+      throw const OtpException(
+        'OTP login is temporarily unavailable. Please try again later or '
+        'contact support@billingbaba.com.',
+      );
+    }
     if (!isSdkSupported) {
       throw const OtpException(
         'OTP login is not supported on this platform.',

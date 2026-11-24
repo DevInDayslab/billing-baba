@@ -52,3 +52,8 @@ export type LogoutBody = z.infer<typeof logoutBodySchema>;
 export type UpdateAccountContactBody = z.infer<
   typeof updateAccountContactBodySchema
 >;
+
+export const reviewLoginBodySchema = z.object({
+  phone: z.string().trim().min(10).max(20),
+  otp: z.string().trim().min(4).max(8),
+});

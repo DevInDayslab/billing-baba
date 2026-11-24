@@ -114,8 +114,7 @@ class SyncApi {
       data: body,
       options: Options(
         headers: _headers(deviceId: deviceId, appVersion: appVersion),
-        receiveTimeout:
-            isSyncPush ? AppConstants.syncPushReceiveTimeout : null,
+        receiveTimeout: isSyncPush ? AppConstants.syncPushReceiveTimeout : null,
       ),
     );
     return _unwrap(response);

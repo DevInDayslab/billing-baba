@@ -154,6 +154,23 @@ class AuthRepository {
     }
   }
 
+  /// App Review access. The API only honours this for its configured reviewer
+  /// phone/OTP pair and answers 404/401 for everyone else.
+  Future<AuthSession> reviewLogin({
+    required String phone,
+    required String otp,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '${ApiEndpoints.auth}/review-login',
+      data: {'phone': phone, 'otp': otp},
+      options: Options(
+        sendTimeout: const Duration(seconds: 120),
+        receiveTimeout: const Duration(seconds: 120),
+      ),
+    );
+    return _parseSession(response.data);
+  }
+
   Future<AuthSession> devLogin() async {
     const path = '${ApiEndpoints.auth}/dev-login';
     AuthDebugLogger.log('devLogin → POST ${AppConfig.apiBaseUrl}$path');

@@ -1,9 +1,9 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import type { AppConfig } from '../../config/app_config';
+import { authenticate } from '../../middleware/auth.middleware';
 import { AppError } from '../../shared/errors/app-error';
 import { sendData } from '../../shared/http/response';
-import { authenticate } from '../../middleware/auth.middleware';
 import {
   createOrderBodySchema,
   verifyPaymentBodySchema,
@@ -68,10 +68,7 @@ export function createSubscriptionController(config: AppConfig) {
 
     cancel: async (request: FastifyRequest, reply: FastifyReply) => {
       const accountId = requireAccountId(request);
-      const result = await service.cancelSubscription(
-        accountId,
-        request.role,
-      );
+      const result = await service.cancelSubscription(accountId, request.role);
       return sendData(reply, result);
     },
 
