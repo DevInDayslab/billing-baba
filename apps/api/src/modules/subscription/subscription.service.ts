@@ -1,9 +1,12 @@
-import type { UserRole } from '../auth/auth.types';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import {
+  AccountEntitlementService,
+  isLicensedPlan,
+} from '../../shared/entitlements/account-entitlement.service';
 import { AppError } from '../../shared/errors/app-error';
-import { AccountEntitlementService, isLicensedPlan } from '../../shared/entitlements/account-entitlement.service';
+import type { UserRole } from '../auth/auth.types';
 import { RazorpayService } from './razorpay.service';
 import {
   PLAN_DISPLAY_NAMES,
@@ -61,6 +64,17 @@ function resolvePurchaseEvent(
   return SUBSCRIPTION_HISTORY_EVENTS.PURCHASED;
 }
 
+function appleProductIdFor(
+  config: AppConfig,
+  durationDays: number,
+): string | null {
+  if (!config.apple) return null;
+  for (const [productId, days] of Object.entries(config.apple.productPlanMap)) {
+    if (days === durationDays) return productId;
+  }
+  return null;
+}
+
 export class SubscriptionService {
   private readonly razorpay: RazorpayService;
 
@@ -90,6 +104,7 @@ export class SubscriptionService {
       price: row.price,
       durationDays: row.durationDays,
       isActive: row.isActive,
+      appleProductId: appleProductIdFor(this.config, row.durationDays),
     }));
   }
 
@@ -152,6 +167,24 @@ export class SubscriptionService {
     }
 
     const repo = new SubscriptionRepository(db);
+
+    // Conflict policy: never charge twice. While an Apple plan is active the
+    // account is managed through Apple, so Razorpay checkout is refused.
+    const activeSubscription = await repo.getActiveSubscriptionForAccount(
+      input.accountId,
+    );
+    if (
+      activeSubscription?.provider === 'apple' &&
+      activeSubscription.expiresAt &&
+      activeSubscription.expiresAt > new Date()
+    ) {
+      throw new AppError(
+        'PROVIDER_CONFLICT',
+        'Your plan is managed by Apple. Manage or renew it from your iPhone or iPad (Settings > Subscriptions).',
+        409,
+      );
+    }
+
     const account = await repo.getAccountById(input.accountId);
     if (!account) {
       throw new AppError('NOT_FOUND', 'Account not found', 404);
@@ -629,6 +662,18 @@ export class SubscriptionService {
     }
 
     const repo = new SubscriptionRepository(db);
+
+    // Apple subscriptions can only be cancelled with Apple; revoking access here
+    // would leave the user paying for a plan the app no longer honours.
+    const current = await repo.getActiveSubscriptionForAccount(accountId);
+    if (current?.provider === 'apple') {
+      throw new AppError(
+        'PROVIDER_CONFLICT',
+        'This plan is managed by Apple. Cancel it in Settings > Subscriptions on your iPhone or iPad.',
+        409,
+      );
+    }
+
     const account = await repo.getAccountById(accountId);
     if (!account) {
       throw new AppError('NOT_FOUND', 'Account not found', 404);

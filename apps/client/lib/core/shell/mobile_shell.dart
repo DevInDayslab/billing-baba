@@ -33,7 +33,6 @@ class MobileShell extends ConsumerStatefulWidget {
 }
 
 class _MobileShellState extends ConsumerState<MobileShell> {
-
   @override
   void initState() {
     super.initState();

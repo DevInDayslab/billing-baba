@@ -409,6 +409,35 @@ class AuthService {
     return digits;
   }
 
+  /// True only for the App Review number. Any failure means "not reviewer" so
+  /// normal users always fall through to the SMS flow.
+  Future<bool> isReviewPhone(String phone) async {
+    try {
+      return await _repository.isReviewPhone(phone);
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Signs in the App Review account. Returns null when [phone]/[otp] are not
+  /// the configured reviewer pair (or the endpoint is disabled).
+  Future<AuthSession?> tryReviewLogin({
+    required String phone,
+    required String otp,
+  }) async {
+    try {
+      final session = await _repository.reviewLogin(phone: phone, otp: otp);
+      await persistSession(session);
+      return session;
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status == 401 || status == 404 || status == 400 || status == 429) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
   Future<AuthSession> devLogin() async {
     // Prefer the real API so desktop and mobile share the same cloud account,
     // business, parties, items, and documents. Fall back to a local-only

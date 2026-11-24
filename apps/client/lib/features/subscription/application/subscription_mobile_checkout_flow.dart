@@ -4,6 +4,7 @@ import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/features/payments/data/razorpay_checkout_gateway.dart';
 import 'package:billing_baba/features/payments/domain/models/payment_models.dart'
     hide PaymentResult;
+import 'package:billing_baba/features/subscription/application/apple/apple_checkout_flow.dart';
 import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_view_provider.dart';
 import 'package:billing_baba/features/subscription/application/purchase_history_provider.dart';
@@ -59,6 +60,11 @@ class SubscriptionMobileCheckoutFlow {
   Future<SubscriptionMobileCheckoutResult> process(
     SubscriptionCheckoutSession session,
   ) async {
+    // iOS sells subscriptions only through Apple (StoreKit 2).
+    if (AppConfig.useAppleBilling) {
+      return AppleCheckoutFlow(_ref).process(session);
+    }
+
     final planType = session.input.planType;
     if (!planType.isPurchasable) {
       return const SubscriptionMobileCheckoutResult(

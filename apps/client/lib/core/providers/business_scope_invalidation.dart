@@ -269,9 +269,11 @@ void seedBusinessProfilePreview(Ref ref, {required CompanyListEntry entry}) {
   );
   ref.read(businessProfileProvider.notifier).replaceWith(profile);
   unawaited(
-    ref.read(businessServiceProvider.future).then(
-      (service) => service.persistSavedProfile(profile),
-    ),
+    ref
+        .read(businessServiceProvider.future)
+        .then(
+          (service) => service.persistSavedProfile(profile),
+        ),
   );
 }
 

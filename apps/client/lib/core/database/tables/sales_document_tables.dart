@@ -29,8 +29,7 @@ class SalesDocumentsLocal extends Table {
   TextColumn get originalDocumentId => text().nullable()();
   TextColumn get originalDocumentNumber => text().nullable()();
   TextColumn get originalDocumentDate => text().nullable()();
-  TextColumn get supplyType =>
-      text().withDefault(const Constant('domestic'))();
+  TextColumn get supplyType => text().withDefault(const Constant('domestic'))();
   TextColumn get notes => text().nullable()();
   TextColumn get godownId => text().nullable()();
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();

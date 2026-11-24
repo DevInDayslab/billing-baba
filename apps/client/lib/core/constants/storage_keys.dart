@@ -8,6 +8,10 @@ abstract final class StorageKeys {
   /// Survives logout — used for login greeting ("Welcome" vs "Welcome Back").
   static const hasLoggedInBefore = 'has_logged_in_before';
   static const cachedBusinesses = 'cached_businesses';
+
+  /// Last server-verified plan, so a paid user stays unlocked when the app
+  /// opens offline. Cleared on logout and account deletion.
+  static const cachedEntitlements = 'cached_entitlements';
   static const cachedBusinessesAccountId = 'cached_businesses_account_id';
   static const cachedProfile = 'cached_profile';
   static const lastOpenedBusinessId = 'last_opened_business_id';
@@ -47,8 +51,7 @@ abstract final class StorageKeys {
       'sale_line_item_column_visibility';
   static const saleInvoiceTableColumnVisibility =
       'sale_invoice_table_column_visibility';
-  static const transactionTableColumnWidths =
-      'transaction_table_column_widths';
+  static const transactionTableColumnWidths = 'transaction_table_column_widths';
   static const itemSettings = 'item_settings';
   static const generalSettings = 'general_settings';
   static const partySettings = 'party_settings';

@@ -289,7 +289,8 @@ abstract final class ApiEndpoints {
   static const reportsConsumption = '$reports/consumption';
   static const reportsStockTransfer = '$reports/stock-transfer';
   static const reportsBankStatement = '$reports/bank-statement';
-  static const reportsBusinessBankStatement = '$reports/business/bank-statement';
+  static const reportsBusinessBankStatement =
+      '$reports/business/bank-statement';
   static const reportsTax = '$reports/tax';
   static const reportsTaxGstRegister = '$reportsTax/gst-register';
   static const reportsTaxGstRateSummary = '$reportsTax/gst-rate-summary';
@@ -355,6 +356,9 @@ abstract final class ApiEndpoints {
   static const subscriptionVerify = '$subscription/verify';
   static const subscriptionRefresh = '$subscription/refresh';
   static const subscriptionCancel = '$subscription/cancel';
+  static const subscriptionAppleVerify = '$subscription/apple/verify';
+  static const subscriptionAppleRestore = '$subscription/apple/restore';
+  static const subscriptionAppleEligibility = '$subscription/apple/eligibility';
 
   static const paymentGateway = '/api/v1/payments';
   static const paymentGatewayCreateOrder = '$paymentGateway/create-order';

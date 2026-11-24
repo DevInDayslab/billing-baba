@@ -5,6 +5,7 @@ import 'package:billing_baba/core/startup/startup_timing.dart';
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/platform/desktop_app_instance.dart';
+import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/business_selection_retry_guard.dart';
@@ -280,6 +281,9 @@ class Auth extends _$Auth {
   Future<AuthService> _service() => ref.read(authServiceProvider.future);
   OtpService get _otp => ref.read(otpServiceProvider);
 
+  /// Placeholder request id for the App Review number (no MSG91 session).
+  static const _reviewReqId = 'review-login';
+
   void _commitState(AuthState next) {
     if (next == state) return;
     state = next;
@@ -364,8 +368,9 @@ class Auth extends _$Auth {
 
   Future<void> _applyEntitlementsAfterLogin(AuthSession session) async {
     try {
-      final entitlements =
-          await ref.read(accountEntitlementsProvider.notifier).refresh();
+      final entitlements = await ref
+          .read(accountEntitlementsProvider.notifier)
+          .refresh();
       if (!ref.mounted) return;
 
       // Entitlements load async (often unawaited from OTP login). The user may
@@ -384,7 +389,10 @@ class Auth extends _$Auth {
       if (state.status == AuthStatus.authenticated) {
         // Do not block splash/auto-login; failures are retried from bootstrap.
         unawaited(
-          ensureCollaboratorCompanyOpened(ref).catchError((Object e, StackTrace st) {
+          ensureCollaboratorCompanyOpened(ref).catchError((
+            Object e,
+            StackTrace st,
+          ) {
             LoggingService.instance.error(
               'Collaborator company open after login failed',
               e,
@@ -394,7 +402,11 @@ class Auth extends _$Auth {
         );
       }
     } on Object catch (e, st) {
-      LoggingService.instance.error('_applyEntitlementsAfterLogin failed', e, st);
+      LoggingService.instance.error(
+        '_applyEntitlementsAfterLogin failed',
+        e,
+        st,
+      );
       if (state.status == AuthStatus.authenticated &&
           authHasBusinessScope(state)) {
         return;
@@ -732,6 +744,14 @@ class Auth extends _$Auth {
         }
       }
 
+      // App Review number: no SMS is sent (reviewers cannot receive Indian
+      // SMS). The OTP is checked by the API in [verifyOtp].
+      if (!_otp.isMockMode && await (await _service()).isReviewPhone(phone)) {
+        stopwatch.stop();
+        _onOtpSent(_reviewReqId, phone: phone);
+        return;
+      }
+
       LoggingService.instance.info('Sending OTP request...');
       final reqId = await _otp.sendOtp(phone).timeout(_sendTimeout);
       stopwatch.stop();
@@ -901,6 +921,16 @@ class Auth extends _$Auth {
     state = state.copyWith(clearError: true);
 
     try {
+      if (reqId == _reviewReqId) {
+        if (await _tryReviewLogin(otp, generation)) return;
+        if (generation == _verifyGeneration) {
+          _setOtpPhase(OtpPhase.otpSent);
+          state = state.copyWith(
+            error: 'Invalid OTP. Please check and try again.',
+          );
+        }
+        return;
+      }
       AuthDebugLogger.log('verifyOtp: calling MSG91 SDK');
       final msg91Token = await _otp.verifyOtp(reqId: reqId, otp: otp);
 
@@ -925,6 +955,10 @@ class Auth extends _$Auth {
       state = state.copyWith(msg91AccessToken: msg91Token);
       await _attemptBackendLogin(generation);
     } on OtpException catch (e, st) {
+      // App Review account: the API accepts one configured phone + OTP pair.
+      if (!e.isNetwork && await _tryReviewLogin(otp, generation)) {
+        return;
+      }
       AuthDebugLogger.log(
         'verifyOtp OtpException: ${e.message} code=${e.code}',
       );
@@ -964,6 +998,29 @@ class Auth extends _$Auth {
           state.otpPhase != OtpPhase.backendLogin) {
         _verifyInFlight = false;
       }
+    }
+  }
+
+  Future<bool> _tryReviewLogin(String otp, int generation) async {
+    try {
+      final service = await _service();
+      final session = await service.tryReviewLogin(
+        phone: state.phone,
+        otp: otp,
+      );
+      if (session == null || generation != _verifyGeneration) {
+        return false;
+      }
+      _completeOtpLogin(session);
+      if (session.businesses.length == 1 &&
+          _statusForSession(session) == AuthStatus.authenticated) {
+        await ref
+            .read(businessListProvider.notifier)
+            .openBusiness(session.businesses.first.id);
+      }
+      return true;
+    } on Object {
+      return false;
     }
   }
 
@@ -1069,6 +1126,11 @@ class Auth extends _$Auth {
 
     try {
       String reqId;
+      if (state.reqId == _reviewReqId) {
+        // Nothing was sent for the review number; just restart the cooldown.
+        _onOtpSent(_reviewReqId, phone: phone);
+        return;
+      }
       try {
         reqId = await _otp.retryOtp(state.reqId);
       } on OtpException catch (e) {
@@ -1504,25 +1566,32 @@ class Auth extends _$Auth {
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
+  /// Deletes the account on the server, then wipes all local data.
+  ///
+  /// If the server call fails this throws and leaves the session, tokens and
+  /// local data untouched so the user stays signed in and can retry.
   Future<void> deleteAccount() async {
+    final service = await _service();
+    await service.deleteAccount();
+
     try {
-      final service = await _service();
-      await service.deleteAccount();
-      ref.read(companySessionProvider.notifier).clear();
-      Future.microtask(() {
-        if (ref.mounted) {
-          invalidateAllBusinessScopedProviders(
-            ref,
-            includeBusinessList: true,
-          );
-        }
-      });
-    } finally {
-      ref.read(companySessionProvider.notifier).clear();
-      BusinessSelectionRetryGuard.reset();
-      AuthFlowLogger.reset();
-      state = const AuthState(status: AuthStatus.unauthenticated);
+      await ref.read(appDatabaseProvider).wipeAllData();
+    } on Object catch (e, st) {
+      LoggingService.instance.error(
+        'Local data wipe after deletion failed',
+        e,
+        st,
+      );
     }
+    ref.read(companySessionProvider.notifier).clear();
+    BusinessSelectionRetryGuard.reset();
+    AuthFlowLogger.reset();
+    state = const AuthState(status: AuthStatus.unauthenticated);
+    Future.microtask(() {
+      if (ref.mounted) {
+        invalidateAllBusinessScopedProviders(ref, includeBusinessList: true);
+      }
+    });
   }
 
   Future<void> logout() async {

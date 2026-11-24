@@ -2,15 +2,15 @@ import { and, eq } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { getDb } from '../../db/client';
 import type { UserRole } from '../../modules/auth/auth.types';
-import { GST_COMPANY_LIMIT } from '../../modules/subscription/subscription.constants';
 import {
+  GST_COMPANY_LIMIT,
   PLAN_DISPLAY_NAMES,
 } from '../../modules/subscription/subscription.constants';
+import { SubscriptionRepository } from '../../modules/subscription/subscription.repository';
 import type {
   AccountEntitlementsResponse,
   SubscriptionPlanCode,
 } from '../../modules/subscription/subscription.types';
-import { SubscriptionRepository } from '../../modules/subscription/subscription.repository';
 import { AppError } from '../errors/app-error';
 
 function remainingDays(expiresAt: Date | null | undefined): number | null {
@@ -80,7 +80,18 @@ export class AccountEntitlementService {
       account.planStatus,
     );
 
+    const activeSubscription = licensed
+      ? await repo.getActiveSubscriptionForAccount(accountId)
+      : null;
+    const isApple = activeSubscription?.provider === 'apple';
+
     return {
+      provider: activeSubscription ? (isApple ? 'apple' : 'razorpay') : null,
+      autoRenews: isApple ? activeSubscription.autoRenew : null,
+      environment: isApple ? (activeSubscription.environment ?? null) : null,
+      providerStatus: isApple
+        ? (activeSubscription.providerStatus ?? null)
+        : null,
       licensed,
       plan: account.currentPlan,
       planName: PLAN_DISPLAY_NAMES[account.currentPlan] ?? account.currentPlan,
@@ -133,9 +144,8 @@ export class AccountEntitlementService {
     _accountId: string,
     _userRole?: UserRole,
   ): Promise<void> {
-    const ownerAccountId = await this.resolveOwnerAccountIdForBusiness(
-      businessId,
-    );
+    const ownerAccountId =
+      await this.resolveOwnerAccountIdForBusiness(businessId);
     if (!ownerAccountId) {
       throw new AppError('BUSINESS_NOT_FOUND', 'Business not found', 404);
     }

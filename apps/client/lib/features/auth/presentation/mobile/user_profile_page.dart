@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/auth/presentation/shared/delete_account_flow.dart';
+import 'package:billing_baba/features/business/presentation/mobile/application/business_selection_controller.dart';
+import 'package:billing_baba/features/settings/application/mobile_menu_catalog.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/data/business_branding_repository.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
@@ -275,6 +278,40 @@ class _MobileUserProfilePageState extends ConsumerState<MobileUserProfilePage> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.logout),
+                    title: const Text('Log out'),
+                    onTap: () =>
+                        MobileMenuNavigation.confirmLogout(context, ref),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.delete_forever,
+                      color: AppColors.error,
+                    ),
+                    title: const Text(
+                      'Delete account',
+                      style: TextStyle(color: AppColors.error),
+                    ),
+                    subtitle: const Text(
+                      'Permanently delete your account and all data',
+                    ),
+                    onTap: () => DeleteAccountFlow.start(
+                      context,
+                      ref,
+                      onDeleted: () => ref
+                          .read(mobileBusinessSelectionProvider.notifier)
+                          .reset(),
                     ),
                   ),
                 ],

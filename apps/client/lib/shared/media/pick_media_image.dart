@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/media/safe_pick_image.dart';
 import 'dart:typed_data';
 
 import 'package:billing_baba/core/platform/app_platform.dart';
@@ -40,8 +41,8 @@ Future<({Uint8List bytes, String mimeType})?> _pickFromGallery({
   required Set<String> allowedMimes,
   required int maxBytes,
 }) async {
-  final picker = ImagePicker();
-  final picked = await picker.pickImage(
+  final picked = await pickImageSafely(
+    context,
     source: ImageSource.gallery,
     imageQuality: 92,
   );

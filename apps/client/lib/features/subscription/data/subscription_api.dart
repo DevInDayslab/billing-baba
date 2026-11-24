@@ -13,6 +13,7 @@ class PlanCatalogItemDto {
     required this.price,
     required this.durationDays,
     required this.isActive,
+    this.appleProductId,
   });
 
   factory PlanCatalogItemDto.fromJson(Map<String, dynamic> json) {
@@ -23,6 +24,7 @@ class PlanCatalogItemDto {
       price: json['price'] as String? ?? '0',
       durationDays: json['durationDays'] as int? ?? 365,
       isActive: json['isActive'] as bool? ?? true,
+      appleProductId: json['appleProductId'] as String?,
     );
   }
 
@@ -32,6 +34,9 @@ class PlanCatalogItemDto {
   final String price;
   final int durationDays;
   final bool isActive;
+
+  /// Apple product id for this plan (null when not sold through Apple).
+  final String? appleProductId;
 }
 
 class CancelSubscriptionResultDto {

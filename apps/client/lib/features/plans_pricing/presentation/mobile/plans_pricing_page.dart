@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
@@ -12,6 +13,7 @@ import 'package:billing_baba/features/plans_pricing/presentation/mobile/applicat
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_feature_comparison_sheet.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_plan_card.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_plans_pricing_more_options_sheet.dart';
+import 'package:billing_baba/features/subscription/application/apple/apple_iap_providers.dart';
 import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_service_provider.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_mapper.dart';
@@ -28,7 +30,9 @@ import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -82,6 +86,7 @@ class MobilePlansPricingPage extends ConsumerWidget {
     final canCancel =
         entitlements != null &&
         entitlements.licensed &&
+        !entitlements.isManagedByApple &&
         entitlements.status != 'cancelled' &&
         role == 'owner';
 
@@ -247,6 +252,9 @@ class _PlansPricingBody extends ConsumerWidget {
       return _ProCatalogPlansPricingBody(
         viewData: viewData,
         entitlements: ref.watch(accountEntitlementsProvider),
+        appleProducts: AppConfig.useAppleBilling
+            ? ref.watch(applePlanProductsProvider)
+            : null,
         onSubscribe: (plan) => _openProReviewOrder(context, ref, plan),
       );
     }
@@ -336,23 +344,28 @@ class _PlansPricingBody extends ConsumerWidget {
   }
 }
 
-class _ProCatalogPlansPricingBody extends StatefulWidget {
+class _ProCatalogPlansPricingBody extends ConsumerStatefulWidget {
   const _ProCatalogPlansPricingBody({
     required this.viewData,
     required this.entitlements,
     required this.onSubscribe,
+    this.appleProducts,
   });
 
   final PlansPricingViewData viewData;
   final AccountEntitlements? entitlements;
+
+  /// iOS only: StoreKit products by catalog plan id (null on other platforms).
+  final AsyncValue<Map<String, ProductDetails>>? appleProducts;
   final ValueChanged<SubscriptionPlan> onSubscribe;
 
   @override
-  State<_ProCatalogPlansPricingBody> createState() =>
+  ConsumerState<_ProCatalogPlansPricingBody> createState() =>
       _ProCatalogPlansPricingBodyState();
 }
 
-class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody> {
+class _ProCatalogPlansPricingBodyState
+    extends ConsumerState<_ProCatalogPlansPricingBody> {
   static final _priceFormat = NumberFormat.currency(
     locale: 'en_IN',
     symbol: '₹',
@@ -369,10 +382,56 @@ class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody
     );
   }
 
+  /// Why purchasing is unavailable on this platform, or null when it is allowed.
+  /// One entitlement is shared by all platforms; to avoid double charging, the
+  /// provider that owns an active plan is the only one that can renew it.
+  String? _blockedReason(AccountEntitlements? e) {
+    if (e == null || !e.licensed) return null;
+    final isIOS = AppConfig.useAppleBilling;
+    if (e.provider == 'apple') {
+      return isIOS
+          ? 'Your plan is active with Apple and renews automatically.'
+          : 'Your plan is active through Apple (iOS). Manage or cancel it in '
+                'Settings > Subscriptions on your iPhone or iPad. It renews '
+                'automatically with Apple.';
+    }
+    if (e.provider == 'razorpay' && isIOS) {
+      return 'Your plan is active through another payment method. You can '
+          'renew on iOS after it expires.';
+    }
+    return null;
+  }
+
+  Future<void> _restorePurchases() async {
+    final result = await ref.read(appleIapServiceProvider).restore();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.isSuccess
+              ? 'Subscription restored.'
+              : (result.message ?? 'Nothing to restore.'),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final periodLabel = PlansPricingMapper.billingPeriodLabel(_selectedPlan);
     final theme = Theme.of(context);
+    final isApple = widget.appleProducts != null;
+    final appleProducts = widget.appleProducts?.asData?.value;
+    final selectedApple = appleProducts?[_selectedPlan.id];
+    final blockedReason = _blockedReason(widget.entitlements);
+    final applePricesLoading = widget.appleProducts?.isLoading ?? false;
+
+    String priceFor(SubscriptionPlan plan) {
+      if (!isApple) return _priceFormat.format(plan.amount);
+      final product = appleProducts?[plan.id];
+      if (product != null) return product.price;
+      return applePricesLoading ? '…' : 'Unavailable';
+    }
 
     return Column(
       children: [
@@ -394,11 +453,19 @@ class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody
                   entitlements: widget.entitlements!,
                 ),
               ],
+              if (blockedReason != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                _ManagedElsewhereNotice(
+                  message: blockedReason,
+                  showManageApple:
+                      isApple && widget.entitlements?.provider == 'apple',
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
               for (final plan in widget.viewData.catalogPlans) ...[
                 _DurationPlanCard(
                   title: PlansPricingMapper.billingPeriodLabel(plan),
-                  price: _priceFormat.format(plan.amount),
+                  price: priceFor(plan),
                   durationMark: _durationMark(plan),
                   isSelected: plan.id == _selectedPlan.id,
                   isPopular: plan.id == _popularPlan.id,
@@ -407,18 +474,28 @@ class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody
                 const SizedBox(height: AppSpacing.md),
               ],
               const SizedBox(height: AppSpacing.sm),
+              if (isApple) ...[
+                Center(
+                  child: TextButton(
+                    onPressed: _restorePurchases,
+                    child: const Text('Restore Purchases'),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               const _WhySubscribeCard(),
             ],
           ),
         ),
-        _StickyPlanCta(
-          label: 'Subscribe Now',
-          subtitle:
-              '${SubscriptionPlanType.pro.displayName} · $periodLabel · ${_priceFormat.format(_selectedPlan.amount)}',
-          onPressed: () => widget.onSubscribe(_selectedPlan),
-          trailingArrow: true,
-          captionStyle: theme.textTheme.bodySmall,
-        ),
+        if (blockedReason == null && (!isApple || selectedApple != null))
+          _StickyPlanCta(
+            label: 'Subscribe Now',
+            subtitle:
+                '${SubscriptionPlanType.pro.displayName} · $periodLabel · ${priceFor(_selectedPlan)}',
+            onPressed: () => widget.onSubscribe(_selectedPlan),
+            trailingArrow: true,
+            captionStyle: theme.textTheme.bodySmall,
+          ),
       ],
     );
   }
@@ -430,6 +507,49 @@ class _ProCatalogPlansPricingBodyState extends State<_ProCatalogPlansPricingBody
       >= 90 => '3',
       _ => '1',
     };
+  }
+}
+
+class _ManagedElsewhereNotice extends StatelessWidget {
+  const _ManagedElsewhereNotice({
+    required this.message,
+    required this.showManageApple,
+  });
+
+  final String message;
+  final bool showManageApple;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.warningSoft,
+        borderRadius: AppRadius.mdBorder,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            message,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textPrimary,
+              height: 1.4,
+            ),
+          ),
+          if (showManageApple)
+            TextButton(
+              onPressed: () => launchUrl(
+                Uri.parse('https://apps.apple.com/account/subscriptions'),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: const Text('Manage Subscription'),
+            ),
+        ],
+      ),
+    );
   }
 }
 

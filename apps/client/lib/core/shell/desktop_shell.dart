@@ -511,103 +511,107 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
     return NazdikwalaOrderPopupOverlay(
       child: ShellSystemBackScope(
-      child: _ShellSidebarStateScope(
-        builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final useOverlaySidebar =
-                  constraints.maxWidth < _overlayBreakpoint;
-              _useOverlaySidebar = useOverlaySidebar;
+        child: _ShellSidebarStateScope(
+          builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final useOverlaySidebar =
+                    constraints.maxWidth < _overlayBreakpoint;
+                _useOverlaySidebar = useOverlaySidebar;
 
-              if (_wasOverlaySidebar == true &&
-                  !useOverlaySidebar &&
-                  isDrawerOpen) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  sidebarNotifier.closeDrawer();
-                });
-              }
-              _wasOverlaySidebar = useOverlaySidebar;
+                if (_wasOverlaySidebar == true &&
+                    !useOverlaySidebar &&
+                    isDrawerOpen) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    sidebarNotifier.closeDrawer();
+                  });
+                }
+                _wasOverlaySidebar = useOverlaySidebar;
 
-              const showTopBar = true;
-              final mainContent = _ShellShortcutScope(
-                quickCreateEnabled: showTopBar,
-                shortcutFocusNode: _shellShortcutFocusNode,
-                child: ColoredBox(
-                  color: AppColors.background,
-                  child: Column(
-                    children: [
-                      if (showTopBar)
-                        AppTopBar(showMenuButton: useOverlaySidebar),
-                      Expanded(child: _ScaledShellContent(child: widget.child)),
-                    ],
+                const showTopBar = true;
+                final mainContent = _ShellShortcutScope(
+                  quickCreateEnabled: showTopBar,
+                  shortcutFocusNode: _shellShortcutFocusNode,
+                  child: ColoredBox(
+                    color: AppColors.background,
+                    child: Column(
+                      children: [
+                        if (showTopBar)
+                          AppTopBar(showMenuButton: useOverlaySidebar),
+                        Expanded(
+                          child: _ScaledShellContent(child: widget.child),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
+                );
 
-              if (useOverlaySidebar) {
-                return Scaffold(
-                  body: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      mainContent,
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          ignoring: !isDrawerOpen,
-                          child: GestureDetector(
-                            onTap: sidebarNotifier.closeDrawer,
-                            child: AnimatedOpacity(
-                              opacity: isDrawerOpen ? 1 : 0,
-                              duration: const Duration(milliseconds: 200),
-                              child: const ColoredBox(color: Color(0x80000000)),
+                if (useOverlaySidebar) {
+                  return Scaffold(
+                    body: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        mainContent,
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            ignoring: !isDrawerOpen,
+                            child: GestureDetector(
+                              onTap: sidebarNotifier.closeDrawer,
+                              child: AnimatedOpacity(
+                                opacity: isDrawerOpen ? 1 : 0,
+                                duration: const Duration(milliseconds: 200),
+                                child: const ColoredBox(
+                                  color: Color(0x80000000),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeInOut,
-                        left: isDrawerOpen ? 0 : -_sidebarExpandedWidth,
-                        top: 0,
-                        bottom: 0,
-                        width: _sidebarExpandedWidth,
-                        child: Material(
-                          elevation: isDrawerOpen ? 8 : 0,
-                          color: _sidebarColor,
-                          child: _buildSidebarPanel(
-                            currentLocation: currentLocation,
-                            collapsed: false,
-                            showCloseButton: true,
-                            permissions: permissions,
-                            sidebarNotifier: sidebarNotifier,
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeInOut,
+                          left: isDrawerOpen ? 0 : -_sidebarExpandedWidth,
+                          top: 0,
+                          bottom: 0,
+                          width: _sidebarExpandedWidth,
+                          child: Material(
+                            elevation: isDrawerOpen ? 8 : 0,
+                            color: _sidebarColor,
+                            child: _buildSidebarPanel(
+                              currentLocation: currentLocation,
+                              collapsed: false,
+                              showCloseButton: true,
+                              permissions: permissions,
+                              sidebarNotifier: sidebarNotifier,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  );
+                }
+
+                return Scaffold(
+                  body: _PersistentSidebarLayout(
+                    sidebarExpandedWidth: _sidebarExpandedWidth,
+                    sidebarCollapsedWidth: _sidebarCollapsedWidth,
+                    isCollapsed: isCollapsed,
+                    sidebarColor: _sidebarColor,
+                    onToggle: sidebarNotifier.toggleCollapsed,
+                    onSidebarTap: isCollapsed ? sidebarNotifier.expand : null,
+                    sidebar: _buildSidebarPanel(
+                      currentLocation: currentLocation,
+                      collapsed: isCollapsed,
+                      permissions: permissions,
+                      sidebarNotifier: sidebarNotifier,
+                    ),
+                    mainContent: mainContent,
                   ),
                 );
-              }
-
-              return Scaffold(
-                body: _PersistentSidebarLayout(
-                  sidebarExpandedWidth: _sidebarExpandedWidth,
-                  sidebarCollapsedWidth: _sidebarCollapsedWidth,
-                  isCollapsed: isCollapsed,
-                  sidebarColor: _sidebarColor,
-                  onToggle: sidebarNotifier.toggleCollapsed,
-                  onSidebarTap: isCollapsed ? sidebarNotifier.expand : null,
-                  sidebar: _buildSidebarPanel(
-                    currentLocation: currentLocation,
-                    collapsed: isCollapsed,
-                    permissions: permissions,
-                    sidebarNotifier: sidebarNotifier,
-                  ),
-                  mainContent: mainContent,
-                ),
-              );
-            },
-          );
-        },
-      ),
+              },
+            );
+          },
+        ),
       ),
     );
   }

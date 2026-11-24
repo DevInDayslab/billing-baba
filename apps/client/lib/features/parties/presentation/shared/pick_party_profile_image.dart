@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/media/safe_pick_image.dart';
 import 'dart:typed_data';
 
 import 'package:billing_baba/shared/media/media_upload_client.dart';
@@ -67,11 +68,11 @@ Future<({Uint8List bytes, String mimeType})?> _pickRawPartyImage({
   switch (source) {
     case _PartyProfilePickSource.camera:
     case _PartyProfilePickSource.gallery:
-      final picker = ImagePicker();
       final imageSource = source == _PartyProfilePickSource.camera
           ? ImageSource.camera
           : ImageSource.gallery;
-      final picked = await picker.pickImage(
+      final picked = await pickImageSafely(
+        context,
         source: imageSource,
         maxWidth: _partyPhotoPickMaxSide.toDouble(),
         maxHeight: _partyPhotoPickMaxSide.toDouble(),

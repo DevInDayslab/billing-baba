@@ -1,8 +1,4 @@
 import { and, eq, exists, gt, isNull, sql } from 'drizzle-orm';
-import {
-  phoneLookupVariants,
-  toAccountPhone,
-} from './msg91-widget.service';
 import type { Database } from '../../db/client';
 import { businesses } from '../../db/schema/business/tables';
 import {
@@ -22,7 +18,9 @@ import {
 } from '../../shared/dev-demo.constants';
 import { SYSTEM_EXPENSE_CATEGORIES } from '../purchases/expense-category.constants';
 import { ensureSystemExpenseCategories } from '../purchases/expense-sync.service';
+import { type PurgedStorageObject, purgeAccountData } from './account-purge';
 import type { AccountRecord, BusinessMembership } from './auth.types';
+import { phoneLookupVariants, toAccountPhone } from './msg91-widget.service';
 
 export class AuthRepository {
   constructor(private readonly db: Database) {}
@@ -576,31 +574,8 @@ export class AuthRepository {
     return row;
   }
 
-  async purgeAccount(accountId: string): Promise<void> {
-    const now = new Date();
-    await this.db.transaction(async (tx) => {
-      await tx
-        .update(users)
-        .set({
-          isDeleted: true,
-          deletedAt: now,
-          updatedAt: now,
-          syncVersion: sql`${users.syncVersion} + 1`,
-        })
-        .where(
-          and(eq(users.accountId, accountId), eq(users.isDeleted, false)),
-        );
-
-      await tx
-        .update(refreshTokens)
-        .set({ revokedAt: now })
-        .where(eq(refreshTokens.accountId, accountId));
-
-      await tx
-        .delete(deviceTrustTokens)
-        .where(eq(deviceTrustTokens.accountId, accountId));
-
-      await tx.delete(accounts).where(eq(accounts.id, accountId));
-    });
+  /** Hard-deletes the account and all data it owns. See account-purge.ts. */
+  async purgeAccount(accountId: string): Promise<PurgedStorageObject[]> {
+    return this.db.transaction((tx) => purgeAccountData(tx, accountId));
   }
 }

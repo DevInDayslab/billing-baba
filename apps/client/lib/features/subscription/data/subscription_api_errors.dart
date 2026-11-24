@@ -24,6 +24,14 @@ Never throwSubscriptionApiError(DioException error) {
     );
   }
 
+  if (code == 'PROVIDER_CONFLICT') {
+    throw SubscriptionValidationException(
+      message.isNotEmpty
+          ? message
+          : 'Your plan is managed through another payment method.',
+    );
+  }
+
   if (statusCode == 410 || code == 'PAYMENT_UNAVAILABLE') {
     throw SubscriptionPaymentException(
       message.isNotEmpty ? message : 'Payments are temporarily unavailable.',

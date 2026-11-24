@@ -1,11 +1,12 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import { resolveStorageProvider } from '../../providers/storage/create-storage-provider';
+import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { AppError } from '../../shared/errors/app-error';
 import { BusinessRepository } from '../business/business.repository';
 import { AccountAvatarService } from '../business/business-branding.service';
-import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { AuthRepository } from './auth.repository';
 import type {
   AccountProfileResponse,
@@ -78,6 +79,9 @@ function buildProfileResponse(account: AccountRecord): AccountProfileResponse {
     language: account.language,
   };
 }
+
+/** Timestamps of recent failed review-login attempts (process-local throttle). */
+let reviewLoginFailures: number[] = [];
 
 export class AuthService {
   private readonly repository: AuthRepository;
@@ -360,6 +364,78 @@ export class AuthService {
     return this.issueSession(accountRow, memberships);
   }
 
+  /**
+   * App Store review access. Accepts exactly one configured phone + OTP pair
+   * (REVIEW_LOGIN_PHONE / REVIEW_LOGIN_OTP). Disabled unless both are set.
+   */
+  /** True when [phone] is the configured App Review number (no SMS is sent). */
+  isReviewPhone(phone: string): boolean {
+    const expectedPhone = this.config.reviewLoginPhone;
+    if (!expectedPhone || !this.config.reviewLoginOtp) {
+      return false;
+    }
+    const digits = (value: string) => value.replace(/\D/g, '').slice(-10);
+    return digits(phone) === digits(expectedPhone);
+  }
+
+  async reviewLogin(phone: string, otp: string): Promise<AuthSessionResponse> {
+    const expectedPhone = this.config.reviewLoginPhone;
+    const expectedOtp = this.config.reviewLoginOtp;
+    if (!expectedPhone || !expectedOtp) {
+      throw new AppError('NOT_FOUND', 'Not found', 404);
+    }
+
+    const now = Date.now();
+    reviewLoginFailures = reviewLoginFailures.filter((t) => now - t < 60_000);
+    if (reviewLoginFailures.length >= 10) {
+      throw new AppError('RATE_LIMITED', 'Too many attempts', 429);
+    }
+
+    const digits = (value: string) => value.replace(/\D/g, '').slice(-10);
+    const phoneOk = digits(phone) === digits(expectedPhone);
+    const a = Buffer.from(otp);
+    const b = Buffer.from(expectedOtp);
+    const otpOk = a.length === b.length && timingSafeEqual(a, b);
+    if (!phoneOk || !otpOk) {
+      reviewLoginFailures.push(now);
+      throw new AppError('UNAUTHORIZED', 'Invalid phone number or OTP', 401);
+    }
+
+    this.ensureJwtSecrets();
+    const normalized = `91${digits(expectedPhone)}`;
+    let account = await this.repository.findAccountByPhone(normalized);
+    if (!account) {
+      account = await this.repository.createAccount(normalized, 'App Review');
+    }
+
+    let memberships = await this.repository.findMembershipsByAccountId(
+      account.id,
+    );
+    if (memberships.length === 0) {
+      const membership = await this.repository.createBusinessWithOwner({
+        accountId: account.id,
+        businessName: DEV_BUSINESS_NAME,
+        ownerName: 'App Review',
+        phone: digits(expectedPhone),
+      });
+      memberships = [membership];
+    }
+
+    const db = getDb();
+    for (const membership of memberships) {
+      await this.repository.ensureInventorySeeds(membership.businessId);
+      if (db) {
+        await ensureDemoCatalogIfEmpty(db, {
+          businessId: membership.businessId,
+          accountId: account.id,
+          userId: membership.userId,
+        });
+      }
+    }
+
+    return this.issueSession(account, memberships);
+  }
+
   async devLogin(): Promise<AuthSessionResponse> {
     this.ensureJwtSecrets();
 
@@ -524,9 +600,10 @@ export class AuthService {
       }
     }
 
-    const entitlements = await AccountEntitlementService.fromGlobalDb().getAccountEntitlements(
-      payload.account_id,
-    );
+    const entitlements =
+      await AccountEntitlementService.fromGlobalDb().getAccountEntitlements(
+        payload.account_id,
+      );
 
     return {
       user,
@@ -554,18 +631,24 @@ export class AuthService {
       throw new AppError('NOT_FOUND', 'Account not found', 404);
     }
 
-    const memberships =
-      await this.repository.findMembershipsByAccountId(accountId);
-    const businessRepo = new BusinessRepository(getDb()!);
+    // One transaction: either everything is deleted or nothing is.
+    const objects = await this.repository.purgeAccount(accountId);
 
-    for (const membership of memberships) {
-      if (membership.role !== 'owner') {
-        continue;
+    // Uploaded files are removed after commit; a failure here must not
+    // resurrect the account, so it is logged for follow-up instead.
+    const storage = resolveStorageProvider(this.config);
+    if (storage) {
+      for (const object of objects) {
+        try {
+          await storage.delete(object.storageKey);
+        } catch (error) {
+          this.app.log.error(
+            { err: error, storageKey: object.storageKey },
+            'account deletion: failed to delete stored object',
+          );
+        }
       }
-      await businessRepo.permanentlyDelete(membership.businessId, accountId);
     }
-
-    await this.repository.purgeAccount(accountId);
   }
 
   async updateAccountContact(

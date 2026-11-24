@@ -91,6 +91,15 @@ part 'database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
+  /// Removes every row from every table (account deletion / full local reset).
+  Future<void> wipeAllData() async {
+    await transaction(() async {
+      for (final table in allTables) {
+        await delete(table).go();
+      }
+    });
+  }
+
   /// Drift schema version — keep in sync with [schemaVersion].
   static const currentSchemaVersion = 39;
 

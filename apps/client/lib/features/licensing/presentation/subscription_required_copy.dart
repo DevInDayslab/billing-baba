@@ -16,15 +16,12 @@ class SubscriptionRequiredCopy {
   static SubscriptionRequiredCopy fromEntitlements(
     AccountEntitlements? entitlements,
   ) {
-    final hadPaidPlan =
-        entitlements != null && entitlements.plan != 'no_plan';
+    final hadPaidPlan = entitlements != null && entitlements.plan != 'no_plan';
     final expiry = _parseExpiry(entitlements?.expiresAt);
-    final expiredByDate =
-        expiry != null && !expiry.isAfter(DateTime.now());
+    final expiredByDate = expiry != null && !expiry.isAfter(DateTime.now());
     final status = entitlements?.status.toLowerCase() ?? '';
-    final lapsed = status == 'expired' ||
-        status == 'cancelled' ||
-        expiredByDate;
+    final lapsed =
+        status == 'expired' || status == 'cancelled' || expiredByDate;
 
     if (hadPaidPlan && lapsed) {
       final planLabel = entitlements!.planName;
