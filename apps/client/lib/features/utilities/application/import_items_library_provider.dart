@@ -13,6 +13,23 @@ import 'package:billing_baba/features/utilities/models/library_item.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// User-edited prices for a library item. Lives only on the client and is
+/// applied to the business's own copy on import; the master catalogue is
+/// never modified.
+class LibraryPriceOverride {
+  const LibraryPriceOverride({this.mrp, this.salePrice});
+
+  final double? mrp;
+  final double? salePrice;
+
+  LibraryPriceOverride copyWith({double? mrp, double? salePrice}) {
+    return LibraryPriceOverride(
+      mrp: mrp ?? this.mrp,
+      salePrice: salePrice ?? this.salePrice,
+    );
+  }
+}
+
 class ImportItemsLibraryState {
   const ImportItemsLibraryState({
     this.industries = const [],
@@ -20,6 +37,7 @@ class ImportItemsLibraryState {
     this.brands = const [],
     this.items = const [],
     this.selected = const {},
+    this.priceOverrides = const {},
     this.industry,
     this.category,
     this.brand,
@@ -39,6 +57,9 @@ class ImportItemsLibraryState {
 
   /// Selected items keyed by id; kept across category / brand changes.
   final Map<String, LibraryItem> selected;
+
+  /// Edited prices keyed by library item id; kept across category changes.
+  final Map<String, LibraryPriceOverride> priceOverrides;
   final String? industry;
   final String? category;
   final String? brand;
@@ -52,6 +73,12 @@ class ImportItemsLibraryState {
 
   int get selectedCount => selected.length;
 
+  double? mrpFor(LibraryItem item) =>
+      priceOverrides[item.id]?.mrp ?? item.mrp;
+
+  double salePriceFor(LibraryItem item) =>
+      priceOverrides[item.id]?.salePrice ?? item.salePrice;
+
   bool get allVisibleSelected =>
       items.isNotEmpty && items.every((item) => selected.containsKey(item.id));
 
@@ -61,6 +88,7 @@ class ImportItemsLibraryState {
     List<String>? brands,
     List<LibraryItem>? items,
     Map<String, LibraryItem>? selected,
+    Map<String, LibraryPriceOverride>? priceOverrides,
     String? industry,
     String? category,
     String? brand,
@@ -82,6 +110,7 @@ class ImportItemsLibraryState {
       brands: brands ?? this.brands,
       items: items ?? this.items,
       selected: selected ?? this.selected,
+      priceOverrides: priceOverrides ?? this.priceOverrides,
       industry: clearIndustry ? null : (industry ?? this.industry),
       category: clearCategory ? null : (category ?? this.category),
       brand: clearBrand ? null : (brand ?? this.brand),
@@ -275,6 +304,22 @@ class ImportItemsLibraryNotifier extends Notifier<ImportItemsLibraryState> {
 
   void clearSelection() => state = state.copyWith(selected: const {});
 
+  void setMrp(LibraryItem item, double value) {
+    final next = Map<String, LibraryPriceOverride>.of(state.priceOverrides);
+    next[item.id] = (next[item.id] ?? const LibraryPriceOverride()).copyWith(
+      mrp: value,
+    );
+    state = state.copyWith(priceOverrides: next);
+  }
+
+  void setSalePrice(LibraryItem item, double value) {
+    final next = Map<String, LibraryPriceOverride>.of(state.priceOverrides);
+    next[item.id] = (next[item.id] ?? const LibraryPriceOverride()).copyWith(
+      salePrice: value,
+    );
+    state = state.copyWith(priceOverrides: next);
+  }
+
   Future<ImportItemsResult?> importSelected() async {
     if (state.selected.isEmpty || state.isImporting) return null;
 
@@ -325,8 +370,8 @@ class ImportItemsLibraryNotifier extends Notifier<ImportItemsLibraryState> {
               hsn: item.hsnCode ?? '',
               baseUnitId: unit.id,
               categoryId: categoryId,
-              mrp: item.mrp ?? 0,
-              salePrice: item.salePrice,
+              mrp: state.mrpFor(item) ?? 0,
+              salePrice: state.salePriceFor(item),
               taxRate: _taxLabel(item.taxRate),
             ),
           );
@@ -340,10 +385,14 @@ class ImportItemsLibraryNotifier extends Notifier<ImportItemsLibraryState> {
 
       final remaining = Map<String, LibraryItem>.of(state.selected)
         ..removeWhere((id, _) => importedIds.contains(id));
+      final remainingOverrides =
+          Map<String, LibraryPriceOverride>.of(state.priceOverrides)
+            ..removeWhere((id, _) => importedIds.contains(id));
       state = state.copyWith(
         isImporting: false,
         importCompleted: toImport.length,
         selected: remaining,
+        priceOverrides: remainingOverrides,
       );
       return ImportItemsResult(
         successCount: successCount,

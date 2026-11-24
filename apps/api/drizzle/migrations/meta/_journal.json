@@ -575,6 +575,13 @@
       "when": 1790750000000,
       "tag": "0082_library_snacks_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1790800000000,
+      "tag": "0083_library_ready_to_eat",
+      "breakpoints": true
     }
   ]
 }
