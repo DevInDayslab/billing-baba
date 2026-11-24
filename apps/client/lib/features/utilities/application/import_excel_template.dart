@@ -16,9 +16,8 @@ Uint8List? buildImportSampleTemplateBytes({
   excel.delete('Sheet1');
 
   for (var i = 0; i < headers.length; i++) {
-    sheet
-        .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0))
-        .value = TextCellValue(headers[i]);
+    sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0)).value =
+        TextCellValue(headers[i]);
   }
 
   for (var rowIndex = 0; rowIndex < sampleRows.length; rowIndex++) {

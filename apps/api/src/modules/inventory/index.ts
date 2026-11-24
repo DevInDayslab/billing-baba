@@ -4,6 +4,7 @@ import { createBarcodeLookupRoutes } from './barcode-lookup.routes';
 import { createBrandRoutes } from './brand.routes';
 import { createCategoryRoutes } from './category.routes';
 import { createGodownRoutes } from './godown.routes';
+import { createLibraryRoutes } from './library.routes';
 import { createItemRoutes } from './item.routes';
 import { createItemBomRoutes } from './item-bom.routes';
 import { createItemLocationRoutes } from './item-location.routes';
@@ -27,6 +28,7 @@ export const inventoryModule =
     await app.register(createItemRoutes(config), { prefix: '/items' });
     await app.register(createItemSupplierRoutes(), { prefix: '/items' });
     await app.register(createItemBomRoutes(), { prefix: '/items' });
+    await app.register(createLibraryRoutes(), { prefix: '/library' });
     await app.register(createBarcodeLookupRoutes(), { prefix: '/barcode' });
     await app.register(createItemLocationRoutes(config), {
       prefix: '/item-locations',

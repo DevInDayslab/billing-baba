@@ -138,6 +138,12 @@ abstract final class ApiEndpoints {
 
   static const barcodeGeminiLookup = '$inventory/barcode/lookup';
 
+  static const inventoryLibrary = '$inventory/library';
+  static const inventoryLibraryIndustries = '$inventoryLibrary/industries';
+  static const inventoryLibraryCategories = '$inventoryLibrary/categories';
+  static const inventoryLibraryBrands = '$inventoryLibrary/brands';
+  static const inventoryLibraryItems = '$inventoryLibrary/items';
+
   static const sales = '/api/v1/sales';
   static const salesDocuments = '$sales/sales-documents';
   static const fixedAssetSales = '$sales/fixed-asset-sales';

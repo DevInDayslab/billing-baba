@@ -780,11 +780,10 @@ class _UpdateCard extends StatelessWidget {
                                     )
                                   : ListView.separated(
                                       itemCount: items.length,
-                                      separatorBuilder: (_, _) =>
-                                          const Divider(
-                                            height: 1,
-                                            color: _cardBorder,
-                                          ),
+                                      separatorBuilder: (_, _) => const Divider(
+                                        height: 1,
+                                        color: _cardBorder,
+                                      ),
                                       itemBuilder: (context, index) {
                                         final item = items[index];
                                         return _ItemRow(
@@ -802,117 +801,121 @@ class _UpdateCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         Row(
-              children: [
-                Text(
-                  'Fields to Update',
-                  style: AppTypography.inter(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: isSaving ? null : onResetFields,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(LucideIcons.rotateCcw, size: 14),
-                  label: const Text('Reset All'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _LabeledField(
-                    label: 'Sale price',
-                    child: _MoneyField(
-                      controller: salePriceController,
-                      hint: 'Enter sale price',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _LabeledField(
-                    label: 'Purchase price',
-                    child: _MoneyField(
-                      controller: purchasePriceController,
-                      hint: 'Enter purchase price',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _LabeledField(
-                    label: 'MRP',
-                    child: _MoneyField(
-                      controller: mrpController,
-                      hint: 'Enter MRP',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _LabeledField(
-                    label: 'HSN / SAC code',
-                    child: _PlainField(
-                      controller: hsnController,
-                      hint: 'Enter HSN / SAC code',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _LabeledField(
-              label: 'Category',
-              child: DropdownButtonFormField<String>(
-                key: ValueKey(categoryValue ?? 'none'),
-                initialValue: categoryValue,
-                isExpanded: true,
-                hint: Text(
-                  'Select category',
-                  style: AppTypography.inter(
-                    fontSize: 14,
-                    color: const Color(0xFF9AA0AE),
-                  ),
-                ),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(LucideIcons.tag, size: 16),
-                  isDense: true,
-                  filled: true,
-                  fillColor: _fieldFill,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  border: _fieldBorder(),
-                  enabledBorder: _fieldBorder(),
-                  focusedBorder: _fieldBorder(color: AppColors.primary),
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: '__clear__',
-                    child: Text('Remove category'),
-                  ),
-                  const DropdownMenuItem(
-                    value: uncategorizedCategoryId,
-                    child: Text('Uncategorized'),
-                  ),
-                  for (final category in categories)
-                    DropdownMenuItem(
-                      value: category.id,
-                      child: Text(category.name),
-                    ),
-                ],
-                onChanged: onCategoryChanged,
-              ),
-            ),
+                          children: [
+                            Text(
+                              'Fields to Update',
+                              style: AppTypography.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const Spacer(),
+                            TextButton.icon(
+                              onPressed: isSaving ? null : onResetFields,
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.textSecondary,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              icon: const Icon(LucideIcons.rotateCcw, size: 14),
+                              label: const Text('Reset All'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _LabeledField(
+                                label: 'Sale price',
+                                child: _MoneyField(
+                                  controller: salePriceController,
+                                  hint: 'Enter sale price',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _LabeledField(
+                                label: 'Purchase price',
+                                child: _MoneyField(
+                                  controller: purchasePriceController,
+                                  hint: 'Enter purchase price',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _LabeledField(
+                                label: 'MRP',
+                                child: _MoneyField(
+                                  controller: mrpController,
+                                  hint: 'Enter MRP',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _LabeledField(
+                                label: 'HSN / SAC code',
+                                child: _PlainField(
+                                  controller: hsnController,
+                                  hint: 'Enter HSN / SAC code',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _LabeledField(
+                          label: 'Category',
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey(categoryValue ?? 'none'),
+                            initialValue: categoryValue,
+                            isExpanded: true,
+                            hint: Text(
+                              'Select category',
+                              style: AppTypography.inter(
+                                fontSize: 14,
+                                color: const Color(0xFF9AA0AE),
+                              ),
+                            ),
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(LucideIcons.tag, size: 16),
+                              isDense: true,
+                              filled: true,
+                              fillColor: _fieldFill,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
+                              border: _fieldBorder(),
+                              enabledBorder: _fieldBorder(),
+                              focusedBorder: _fieldBorder(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            items: [
+                              const DropdownMenuItem(
+                                value: '__clear__',
+                                child: Text('Remove category'),
+                              ),
+                              const DropdownMenuItem(
+                                value: uncategorizedCategoryId,
+                                child: Text('Uncategorized'),
+                              ),
+                              for (final category in categories)
+                                DropdownMenuItem(
+                                  value: category.id,
+                                  child: Text(category.name),
+                                ),
+                            ],
+                            onChanged: onCategoryChanged,
+                          ),
+                        ),
                       ],
                     ),
                   );
@@ -1127,78 +1130,78 @@ class _ItemRowState extends State<_ItemRow> {
       child: SizedBox(
         height: _itemRowExtent,
         child: Material(
-        color: background,
-        child: InkWell(
-          onTap: widget.onToggle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              children: [
-                Checkbox(
-                  value: widget.selected,
-                  onChanged: (_) => widget.onToggle(),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                const SizedBox(width: 8),
-                InventoryItemListThumbnail(
-                  item: widget.item,
-                  borderRadius: 8,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      if (code != null && code.isNotEmpty) ...[
-                        const SizedBox(height: 2),
+          color: background,
+          child: InkWell(
+            onTap: widget.onToggle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: widget.selected,
+                    onChanged: (_) => widget.onToggle(),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  const SizedBox(width: 8),
+                  InventoryItemListThumbnail(
+                    item: widget.item,
+                    borderRadius: 8,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          'Code: $code',
+                          widget.item.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.inter(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
                           ),
                         ),
+                        if (code != null && code.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Code: $code',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.inter(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _chipBg,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    widget.typeLabel,
-                    style: AppTypography.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _chipBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      widget.typeLabel,
+                      style: AppTypography.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

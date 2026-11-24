@@ -3,13 +3,14 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/utilities/application/import_items_excel_provider.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_excel_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_library_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
-enum ImportItemsMethod { barcode, excel }
+enum ImportItemsMethod { barcode, library, excel }
 
 class ImportItemsContent extends ConsumerStatefulWidget {
   const ImportItemsContent({super.key});
@@ -21,6 +22,7 @@ class ImportItemsContent extends ConsumerStatefulWidget {
 class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
   ImportItemsMethod _selectedMethod = ImportItemsMethod.barcode;
   bool _showExcelFlow = false;
+  bool _showLibraryFlow = false;
 
   @override
   Widget build(BuildContext context) {
@@ -30,13 +32,19 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
       );
     }
 
+    if (_showLibraryFlow) {
+      return ImportItemsLibraryContent(
+        onBack: () => setState(() => _showLibraryFlow = false),
+      );
+    }
+
     return ColoredBox(
       color: AppColors.background,
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: const BoxConstraints(maxWidth: 960),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: AppColors.surface,
@@ -119,6 +127,25 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
                                 child: _MethodCard(
                                   isSelected:
                                       _selectedMethod ==
+                                      ImportItemsMethod.library,
+                                  icon: Icons.local_library_outlined,
+                                  title: 'Import From Billing Baba Library',
+                                  description:
+                                      'Browse the Billing Baba master catalogue '
+                                      'by industry, category and brand, and add '
+                                      'ready-made items with prices to your '
+                                      'inventory in one click.',
+                                  onTap: () => setState(
+                                    () => _selectedMethod =
+                                        ImportItemsMethod.library,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: _MethodCard(
+                                  isSelected:
+                                      _selectedMethod ==
                                       ImportItemsMethod.excel,
                                   icon: Icons.table_chart_outlined,
                                   title: 'Import From Excel',
@@ -177,6 +204,8 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
     switch (_selectedMethod) {
       case ImportItemsMethod.barcode:
         context.push(AppRoutes.utilitiesAddItemsBarcode);
+      case ImportItemsMethod.library:
+        setState(() => _showLibraryFlow = true);
       case ImportItemsMethod.excel:
         ref.read(importItemsExcelProvider.notifier).reset();
         setState(() => _showExcelFlow = true);
