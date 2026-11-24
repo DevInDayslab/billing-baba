@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -327,19 +328,29 @@ class SyncCoordinator {
       final deviceId = await _identity.deviceId();
       final appVersion = await _identity.appVersion();
 
-      try {
-        await _api.registerDevice(
-          deviceId: deviceId,
-          platform: _identity.platform(),
-          appVersion: appVersion,
-          deviceName: _identity.deviceName(),
-        );
-      } on Object catch (error) {
-        return _finishFailure(
-          emit: emit,
-          error: error,
-          context: 'registerDevice',
-        );
+      final tokenBusinessId = JwtUtils.businessId(accessToken)!;
+      // Device registration is a persistent server-side upsert: do it once per
+      // business / app version / 12h instead of on every sync (saves a full
+      // round trip per pass).
+      if (!_metadata.isDeviceRegisteredRecently(
+        tokenBusinessId,
+        appVersion: appVersion,
+      )) {
+        try {
+          await _api.registerDevice(
+            deviceId: deviceId,
+            platform: _identity.platform(),
+            appVersion: appVersion,
+            deviceName: _identity.deviceName(),
+          );
+          await _metadata.markDeviceRegistered(tokenBusinessId, appVersion);
+        } on Object catch (error) {
+          return _finishFailure(
+            emit: emit,
+            error: error,
+            context: 'registerDevice',
+          );
+        }
       }
 
       late final Map<String, dynamic> statusPayload;
@@ -779,6 +790,9 @@ class SyncCoordinator {
     return downloaded;
   }
 
+  /// Server maximum is 500 (default 200): fewer pages = fewer round trips.
+  static const _pullPageLimit = 500;
+
   Future<int> _pullAll({
     required String businessId,
     required String deviceId,
@@ -805,7 +819,7 @@ class SyncCoordinator {
         deviceId: deviceId,
         appVersion: appVersion,
         cursor: cursor,
-        limit: 200,
+        limit: _pullPageLimit,
         entityTypes: _pullEntityTypes,
       );
 
@@ -1542,11 +1556,26 @@ class SyncCoordinator {
     );
   }
 
+  static bool _isDeviceNotRegistered(Object error) {
+    if (error is! DioException) return false;
+    final data = error.response?.data;
+    if (data is Map && data['error'] is Map) {
+      return (data['error'] as Map)['code'] == 'DEVICE_NOT_REGISTERED';
+    }
+    return false;
+  }
+
   Future<SyncResult> _finishFailure({
     required SyncStateEmitter emit,
     required Object error,
     required String context,
   }) {
+    if (_isDeviceNotRegistered(error)) {
+      final businessId = _storage.read(StorageKeys.lastOpenedBusinessId);
+      if (businessId != null && businessId.isNotEmpty) {
+        unawaited(_metadata.clearDeviceRegistered(businessId));
+      }
+    }
     final auth = _isAuthFailure(error);
     final lifecycle = auth
         ? SyncLifecycleState.needsAuthentication

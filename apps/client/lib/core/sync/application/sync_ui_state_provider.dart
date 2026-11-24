@@ -28,7 +28,11 @@ class ManualSyncVisualStateNotifier extends Notifier<ManualSyncVisualState> {
       next.whenData((state) {
         final prevLifecycle = previous?.asData?.value.lifecycle;
 
+        // Show the spinner for the first sync after launch only. Later
+        // background passes (every ~2 min) run silently; the spinner is for a
+        // manual tap or the initial load.
         if (state.lifecycle == SyncLifecycleState.syncing &&
+            state.lastSyncTime == null &&
             this.state != ManualSyncVisualState.syncing) {
           setSyncing();
         }

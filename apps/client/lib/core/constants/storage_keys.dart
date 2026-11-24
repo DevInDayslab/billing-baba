@@ -110,6 +110,10 @@ abstract final class StorageKeys {
   static String syncPullCursorFor(String businessId) =>
       'sync_pull_cursor_$businessId';
 
+  /// `<appVersion>|<iso8601>` of the last successful device registration.
+  static String syncDeviceRegisteredFor(String businessId) =>
+      'sync_device_registered_$businessId';
+
   static String syncBootstrappedAtFor(String businessId) =>
       'sync_bootstrapped_at_$businessId';
 

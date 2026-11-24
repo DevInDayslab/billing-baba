@@ -1,8 +1,6 @@
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state_provider.dart';
-import 'package:billing_baba/core/sync/models/sync_state.dart';
-import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -35,13 +33,8 @@ class MobileAppHeader extends ConsumerWidget {
     final userName = ref.watch(authProvider).session?.user.name ?? 'User';
     final firstName = userName.split(' ').first;
     final manualState = ref.watch(manualSyncVisualStateProvider);
-    final syncLifecycle =
-        ref.watch(syncStateProvider).value?.lifecycle ??
-        SyncLifecycleState.idle;
     final unreadCount = ref.watch(notificationUnreadCountProvider).value ?? 0;
-    final syncing =
-        manualState == ManualSyncVisualState.syncing ||
-        syncLifecycle == SyncLifecycleState.syncing;
+    final syncing = manualState == ManualSyncVisualState.syncing;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(

@@ -76,6 +76,33 @@ class SyncMetadataStore {
     return int.tryParse(migrated);
   }
 
+  /// True when this device registered for [businessId] with the same app
+  /// version within [ttl]. Registration is a server-side upsert that persists,
+  /// so repeating it on every sync only adds a round trip.
+  bool isDeviceRegisteredRecently(
+    String businessId, {
+    required String appVersion,
+    Duration ttl = const Duration(hours: 12),
+  }) {
+    final raw = _storage.read(StorageKeys.syncDeviceRegisteredFor(businessId));
+    if (raw == null || raw.isEmpty) return false;
+    final split = raw.indexOf('|');
+    if (split < 0) return false;
+    if (raw.substring(0, split) != appVersion) return false;
+    final at = DateTime.tryParse(raw.substring(split + 1));
+    if (at == null) return false;
+    return DateTime.now().toUtc().difference(at.toUtc()) < ttl;
+  }
+
+  Future<void> markDeviceRegistered(String businessId, String appVersion) =>
+      _storage.write(
+        StorageKeys.syncDeviceRegisteredFor(businessId),
+        '$appVersion|${DateTime.now().toUtc().toIso8601String()}',
+      );
+
+  Future<void> clearDeviceRegistered(String businessId) =>
+      _storage.remove(StorageKeys.syncDeviceRegisteredFor(businessId));
+
   Future<void> setPullCursorFor(String businessId, String cursor) =>
       _storage.write(StorageKeys.syncPullCursorFor(businessId), cursor);
 

@@ -35,6 +35,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -42,16 +44,14 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Billing Baba uses the camera to scan product barcodes and to take photos of items, customers and your profile. Photos are only taken when you choose to.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Billing Baba reads your contacts only when you choose to import a customer or supplier, so you don't have to type their name and phone number.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Billing Baba lets you pick photos from your library for your business logo, profile, items and customers. Only the photos you select are used.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Billing Baba can save invoice images and barcode labels to your photo library when you ask it to.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Billing Baba lets you pick photos from your library for your business logo, profile, items and customers. Only the photos you select are used.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
