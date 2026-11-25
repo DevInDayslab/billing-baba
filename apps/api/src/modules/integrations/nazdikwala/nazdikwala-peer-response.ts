@@ -1,6 +1,14 @@
 import { AppError } from '../../../shared/errors/app-error';
 
-export type PeerResponse = { ok: boolean; status: number; json?: unknown };
+/** Why a request got no response (`status` 0). */
+export type PeerFailure = 'not_configured' | 'no_credentials' | 'network';
+
+export type PeerResponse = {
+  ok: boolean;
+  status: number;
+  json?: unknown;
+  failure?: PeerFailure;
+};
 
 export function peerData(peer: PeerResponse): Record<string, unknown> {
   const data = (peer.json as { data?: unknown } | undefined)?.data;
@@ -19,6 +27,20 @@ export function peerData(peer: PeerResponse): Record<string, unknown> {
  * about the server link, so they must not reach the app as its own auth error.
  */
 export function peerError(peer: PeerResponse): AppError {
+  if (peer.failure === 'not_configured') {
+    return new AppError(
+      'INTEGRATION_PEER_NOT_CONFIGURED',
+      'The Nazdik Wala server address is not set up on Billing Baba',
+      502,
+    );
+  }
+  if (peer.failure === 'no_credentials') {
+    return new AppError(
+      'INTEGRATION_PEER_CREDENTIALS_MISSING',
+      'The Nazdik Wala link has no usable key. Disconnect and connect again.',
+      502,
+    );
+  }
   if (peer.status === 0) {
     return new AppError(
       'INTEGRATION_PEER_UNREACHABLE',
