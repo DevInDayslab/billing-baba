@@ -47,6 +47,11 @@ NazdikwalaOnlineOrderStatusChipData? _chipFromNazdikwalaStatus(String nw) {
     'EXPIRED' => _terminal('EXPIRED'),
     'CANCELLED' => _terminal('CANCELLED'),
     'REJECTED' => _terminal('REJECTED'),
+    'DISPUTED' => const NazdikwalaOnlineOrderStatusChipData(
+      label: 'PAYMENT DISPUTED',
+      accent: Color(0xFFDC2626),
+      background: Color(0xFFFEF2F2),
+    ),
     'CONFIRMED' => _accepted(),
     'PACKING' => const NazdikwalaOnlineOrderStatusChipData(
       label: 'PREPARING',

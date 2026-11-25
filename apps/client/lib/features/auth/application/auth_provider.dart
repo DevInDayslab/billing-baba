@@ -1539,9 +1539,18 @@ class Auth extends _$Auth {
       );
       final credentialsCleared =
           storedRefreshToken == null || storedRefreshToken.isEmpty;
-      if (credentialsCleared &&
-          state.status != AuthStatus.unauthenticated &&
-          state.status != AuthStatus.initializing) {
+      // Only a signed-in state can lose its session. During OTP sign-in there
+      // are no credentials yet, and a late 401 from an earlier session must
+      // not reset the flow.
+      final signedIn = switch (state.status) {
+        AuthStatus.authenticated ||
+        AuthStatus.needsBusinessSelection ||
+        AuthStatus.needsBusinessCreation => true,
+        AuthStatus.initializing ||
+        AuthStatus.unauthenticated ||
+        AuthStatus.otpSent => false,
+      };
+      if (credentialsCleared && signedIn) {
         await _transitionToUnauthenticatedAfterCredentialLoss();
       }
       return null;

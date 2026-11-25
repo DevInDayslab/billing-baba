@@ -101,6 +101,7 @@ import 'package:billing_baba/features/settings/models/accounting_settings.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
 import 'package:billing_baba/features/settings/models/settings_tab.dart';
+import 'package:billing_baba/features/settings/presentation/public_about_page.dart';
 import 'package:billing_baba/features/settings/presentation/settings_desktop_route.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_processing_page.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_success_page.dart';
@@ -156,6 +157,9 @@ GoRouter createAppRouter({
         }
         return onSplash ? null : AppRoutes.splash;
       }
+
+      // Public: users must be able to update without signing in.
+      if (location == AppRoutes.about) return null;
 
       if (onSplash) {
         // Mobile never keeps the splash route.
@@ -252,6 +256,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.verifyOtp,
         builder: (context, state) => const VerifyOtpPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.about,
+        builder: (context, state) => const PublicAboutPage(),
       ),
       GoRoute(
         path: AppRoutes.businessList,

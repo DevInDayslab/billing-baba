@@ -11,6 +11,10 @@ class BusinessCache {
 
   final StorageService _storage;
 
+  /// Set on rows seeded from the login response, which carries no logo,
+  /// scheduled deletion or dates. `GET /businesses` rows replace them.
+  static const loginSummaryKey = 'login_summary';
+
   Future<void> saveBusinesses(
     List<Map<String, dynamic>> businesses, {
     required String accountId,

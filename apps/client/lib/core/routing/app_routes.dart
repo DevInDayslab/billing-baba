@@ -3,6 +3,9 @@ abstract final class AppRoutes {
   static const splash = '/';
   static const login = '/login';
   static const verifyOtp = '/verify-otp';
+
+  /// Standalone About screen, reachable without signing in so users can update.
+  static const about = '/about';
   static const home = '/home';
   static const accountant = '/accountant';
   static const journalEntries = '/accountant/journal-entries';

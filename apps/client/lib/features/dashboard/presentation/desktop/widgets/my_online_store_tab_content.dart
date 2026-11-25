@@ -4,10 +4,11 @@ import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_integration_provider.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_orders_provider.dart';
-import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_fulfillment.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_action.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/widgets/nazdikwala_online_order_detail_view.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/widgets/nazdikwala_online_orders_table.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/widgets/nazdikwala_order_actions.dart';
 import 'package:billing_baba/shared/layout/dashboard_layout.dart';
 import 'package:billing_baba/shared/widgets/list_search_field.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +38,11 @@ class _MyOnlineStoreTabContentState
     _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       final phase = ref.read(nazdikwalaIntegrationProvider).phase;
       if (phase == NazdikwalaIntegrationUiPhase.connected) {
-        unawaited(ref.read(nazdikwalaOnlineOrdersProvider.notifier).refresh());
+        unawaited(
+          ref
+              .read(nazdikwalaOnlineOrdersProvider.notifier)
+              .refresh(fromNazdikwala: true),
+        );
       }
     });
   }
@@ -67,11 +72,32 @@ class _MyOnlineStoreTabContentState
     }
   }
 
+  Future<void> _runAction(
+    NazdikwalaOnlineOrder order,
+    NazdikwalaOrderAction action,
+  ) async {
+    final request = await collectNazdikwalaActionRequest(
+      context,
+      ref,
+      order,
+      action,
+    );
+    if (request == null || !mounted) return;
+    await _runMutation(
+      order.id,
+      () => ref
+          .read(nazdikwalaOnlineOrdersProvider.notifier)
+          .runAction(order.id, request),
+    );
+  }
+
   Future<void> _syncStore() async {
     if (_isSyncing) return;
     setState(() => _isSyncing = true);
     try {
-      await ref.read(nazdikwalaOnlineOrdersProvider.notifier).refresh();
+      await ref
+          .read(nazdikwalaOnlineOrdersProvider.notifier)
+          .refresh(fromNazdikwala: true);
       await ref.read(nazdikwalaIntegrationProvider.notifier).resync();
     } on Object catch (error) {
       if (!mounted) return;
@@ -121,44 +147,12 @@ class _MyOnlineStoreTabContentState
                     onBucket: (bucket) => ref
                         .read(nazdikwalaOnlineOrdersProvider.notifier)
                         .setBucket(bucket),
-                    onAccept: (id) => _runMutation(
-                      id,
-                      () => ref
-                          .read(nazdikwalaOnlineOrdersProvider.notifier)
-                          .acceptOrder(id),
-                    ),
-                    onReject: (id) => _runMutation(
-                      id,
-                      () => ref
-                          .read(nazdikwalaOnlineOrdersProvider.notifier)
-                          .rejectOrder(id),
-                    ),
+                    onAction: _runAction,
                     onFinalize: (id) => _runMutation(
                       id,
                       () => ref
                           .read(nazdikwalaOnlineOrdersProvider.notifier)
                           .finalizeOrder(id),
-                    ),
-                    onFulfillment: (id, action) => _runMutation(
-                      id,
-                      () {
-                        final notifier = ref.read(
-                          nazdikwalaOnlineOrdersProvider.notifier,
-                        );
-                        return switch (action.kind) {
-                          NazdikwalaFulfillmentMutationKind.toStatus =>
-                            notifier.fulfillOrder(
-                              id,
-                              toStatus: action.toStatus,
-                            ),
-                          NazdikwalaFulfillmentMutationKind
-                              .assignPlatformDelivery =>
-                            notifier.fulfillOrder(
-                              id,
-                              assignPlatformDelivery: true,
-                            ),
-                        };
-                      },
                     ),
                   ),
               },
@@ -246,10 +240,8 @@ class _ConnectedStoreView extends StatelessWidget {
     required this.onSync,
     required this.onOpenSettings,
     required this.onBucket,
-    required this.onAccept,
-    required this.onReject,
+    required this.onAction,
     required this.onFinalize,
-    required this.onFulfillment,
   });
 
   final NazdikwalaIntegrationState integration;
@@ -264,13 +256,11 @@ class _ConnectedStoreView extends StatelessWidget {
   final VoidCallback onSync;
   final VoidCallback onOpenSettings;
   final ValueChanged<NazdikwalaOnlineStoreBucket> onBucket;
-  final Future<void> Function(String id) onAccept;
-  final Future<void> Function(String id) onReject;
+  final void Function(
+    NazdikwalaOnlineOrder order,
+    NazdikwalaOrderAction action,
+  ) onAction;
   final Future<void> Function(String id) onFinalize;
-  final Future<void> Function(
-    String id,
-    NazdikwalaFulfillmentAction action,
-  ) onFulfillment;
 
   @override
   Widget build(BuildContext context) {
@@ -300,17 +290,9 @@ class _ConnectedStoreView extends StatelessWidget {
         order: order,
         isBusy: mutatingOrderId == order.id,
         onBack: onBackToOrders,
-        onAccept: order.awaitsVendorAcceptance
-            ? () => onAccept(order.id)
-            : null,
-        onReject: order.awaitsVendorAcceptance
-            ? () => onReject(order.id)
-            : null,
+        onAction: (action) => onAction(order, action),
         onFinalize:
             order.canCreateInvoice ? () => onFinalize(order.id) : null,
-        onFulfillment: order.status == 'accepted' && !order.canCreateInvoice
-            ? (action) => onFulfillment(order.id, action)
-            : null,
       );
     } else if (visibleOrders.isEmpty) {
       ordersBody = const _EmptyOrders();

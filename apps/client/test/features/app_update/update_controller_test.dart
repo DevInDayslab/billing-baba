@@ -227,8 +227,47 @@ void main() {
       await notifier.startUpdate();
       final state = container.read(updateControllerProvider);
       expect(state.status, UpdateStatus.error);
-      expect(state.errorMessage, contains('Backup failed'));
+      expect(state.errorMessage, contains('backing up your data'));
+      expect(state.errorMessage, isNot(contains('StateError')));
+      expect(state.errorMessage, isNot(contains('backup failed')));
       expect(downloadStarted, isFalse);
+      container.dispose();
+    });
+
+    test('download failure => friendly error without raw exception', () async {
+      final container = ProviderContainer(
+        overrides: [
+          ...updateSafetyGateTestOverrides(queue: syncFixture.queue),
+          updateServiceProvider.overrideWithValue(
+            UpdateService(
+              packageInfo: testPackageInfo(),
+              // Failing to resolve the folder makes the download throw.
+              resolveUpdatesDirectory: () async =>
+                  throw const FileSystemException('raw failure detail'),
+            ),
+          ),
+          autoUpdateBackupServiceProvider.overrideWithValue(
+            AutoUpdateBackupService(
+              null,
+              exportBackupFn: () async => _fakeBackup(),
+              packageInfoOverride: testPackageInfo(),
+              backupDirectoryOverride:
+                  Directory.systemTemp.createTempSync('ctrl-bk4'),
+            ),
+          ),
+        ],
+      );
+      final notifier = container.read(updateControllerProvider.notifier);
+      notifier.state = UpdateState(
+        status: UpdateStatus.updateAvailable,
+        updateInfo: sampleUpdateInfo(),
+      );
+      await notifier.startUpdate();
+      final state = container.read(updateControllerProvider);
+      expect(state.status, UpdateStatus.error);
+      expect(state.canRetry, isTrue);
+      expect(state.errorMessage, contains('downloading the update'));
+      expect(state.errorMessage, isNot(contains('raw failure detail')));
       container.dispose();
     });
   });

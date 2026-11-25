@@ -376,14 +376,20 @@ class _WarningList extends StatelessWidget {
   }
 }
 
-void showUpdateDialog({required bool isForced}) {
-  final context = rootNavigatorKey.currentContext;
-  if (context == null) return;
-  unawaited(
-    showDialog<void>(
-      context: context,
-      barrierDismissible: !isForced,
-      builder: (_) => const UpdateDialog(),
-    ),
+Route<void>? _updateDialogRoute;
+
+/// True while [showUpdateDialog] has a dialog up, so prompts never stack.
+bool get isUpdateDialogOpen => _updateDialogRoute?.isActive ?? false;
+
+/// Completes when the dialog closes.
+Future<void> showUpdateDialog({required bool isForced}) async {
+  final navigator = rootNavigatorKey.currentState;
+  if (navigator == null) return;
+  final route = DialogRoute<void>(
+    context: navigator.context,
+    barrierDismissible: !isForced,
+    builder: (_) => const UpdateDialog(),
   );
+  _updateDialogRoute = route;
+  await navigator.push(route);
 }

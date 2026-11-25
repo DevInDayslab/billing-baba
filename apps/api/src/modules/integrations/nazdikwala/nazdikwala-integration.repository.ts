@@ -489,11 +489,12 @@ export class NazdikwalaIntegrationRepository {
         partyId: input.partyId ?? null,
         salesDocumentId: input.salesDocumentId ?? null,
       })
+      .onConflictDoNothing({
+        target: [onlineOrders.businessId, onlineOrders.externalOrderId],
+      })
       .returning();
-    if (!row) {
-      throw new Error('Failed to insert online order');
-    }
-    return row;
+    // Null: another delivery of this order inserted it in the meantime.
+    return row ?? null;
   }
 
   async findOnlineOrderById(businessId: string, onlineOrderId: string) {
