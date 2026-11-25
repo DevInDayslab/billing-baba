@@ -33,6 +33,17 @@ bun test tests/unit          # fast, no DB
 bun test tests               # full suite (needs DATABASE_URL + JWT secrets)
 ```
 
+## Flutter version
+
+All Flutter workflows pin `flutter-version` instead of following the latest
+`stable`. Each Flutter SDK pins packages such as `matcher` and `test_api`
+through `flutter_test`, so a new stable release can make `flutter pub get` fail
+without any change in this repository.
+
+To upgrade, install the new SDK locally, update dependencies, and commit
+`apps/client/pubspec.lock` together with the new `flutter-version` in
+`build-demo.yml`, `release.yml`, and `flutter-ci.yml`.
+
 ## Release configuration
 
 Flutter workflows generate `apps/client/.env` at runtime via

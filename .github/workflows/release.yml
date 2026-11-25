@@ -74,6 +74,8 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Pinned: see "Flutter version" in .github/workflows/README.md.
+          flutter-version: "3.44.8"
           channel: stable
           cache: true
 
@@ -135,6 +137,8 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Pinned: see "Flutter version" in .github/workflows/README.md.
+          flutter-version: "3.44.8"
           channel: stable
           cache: true
 
