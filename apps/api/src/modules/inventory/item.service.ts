@@ -1,5 +1,6 @@
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import { libraryItemSync } from '../../db/schema/inventory/library.table';
 import { AppError } from '../../shared/errors/app-error';
 import type { PricingTier } from '../../shared/pricing/pricing-tier';
 import { InventoryServiceBase } from './inventory.base-service';
@@ -31,6 +32,7 @@ import type {
   ItemTierPriceRecord,
 } from './item.types';
 import { ItemMediaService } from './item-media.service';
+import { scheduleLibrarySync } from './library-sync.service';
 import { normalizeMasterName } from '../../shared/utils/master-name';
 import {
   emitNazdikwalaProductItemUpsert,
@@ -159,6 +161,7 @@ export class ItemService extends InventoryServiceBase {
     accountId: string,
     userId: string | undefined,
     input: CreateItemBody,
+    options: { shareWithLibrary?: boolean } = {},
   ): Promise<ItemDetailRecord> {
     await this.assertBusinessAccess(businessId, accountId);
 
@@ -291,8 +294,17 @@ export class ItemService extends InventoryServiceBase {
         });
       }
 
+      // Marked in the same transaction so the sync worker never sees it.
+      if (options.shareWithLibrary === false) {
+        await tx
+          .insert(libraryItemSync)
+          .values({ itemId: item.id, status: 'skipped' });
+      }
+
       return item.id;
     });
+
+    scheduleLibrarySync();
 
     const created = await this.repository.findById(businessId, itemId);
     if (!created) {
