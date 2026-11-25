@@ -87,10 +87,10 @@ class BusinessService {
       }
     }
 
-    if (!forceRefresh) {
+    if (!forceRefresh && !await _cacheHasLoginSummaries()) {
       final cached = await _loadFromCache(selectedId);
       if (cached.isNotEmpty) {
-        unawaited(_refreshInBackground(accountId, selectedId));
+        unawaited(_refreshInBackground(accountId));
         return cached;
       }
     }
@@ -124,10 +124,14 @@ class BusinessService {
     return id;
   }
 
-  Future<void> _refreshInBackground(
-    String? accountId,
-    String? selectedId,
-  ) async {
+  /// True right after login, before `GET /businesses` has filled the cache.
+  /// Those rows are only an offline fallback.
+  Future<bool> _cacheHasLoginSummaries() async {
+    final cached = await _cache.readBusinesses();
+    return cached.any((row) => row[BusinessCache.loginSummaryKey] == true);
+  }
+
+  Future<void> _refreshInBackground(String? accountId) async {
     try {
       final previousCached = await _cache.readBusinesses();
       final remote = await _repository.listBusinesses();
@@ -140,7 +144,11 @@ class BusinessService {
         unawaited(
           Future.microtask(() {
             if (_ref.mounted) {
-              unawaited(_ref.read(businessListProvider.notifier).refresh());
+              // The list depends on this service, so Ref.read would throw
+              // CircularDependencyError in debug builds.
+              unawaited(
+                _ref.container.read(businessListProvider.notifier).refresh(),
+              );
             }
           }),
         );

@@ -138,4 +138,7 @@ abstract final class StorageKeys {
   /// Nazdikwala online orders that already raised an in-app notification.
   static String nazdikwalaNotifiedOrderIdsFor(String businessId) =>
       'nazdikwala_notified_order_ids_$businessId';
+
+  static String nazdikwalaSeenNotificationIdsFor(String businessId) =>
+      'nazdikwala_seen_notification_ids_$businessId';
 }

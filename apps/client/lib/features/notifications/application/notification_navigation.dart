@@ -2,8 +2,11 @@ import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/features/dashboard/application/dashboard_widget_preferences_provider.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_side_widget.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_chat_provider.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/chat/nazdikwala_messages_screen.dart';
 import 'package:billing_baba/features/notifications/domain/models/notification_model.dart';
 import 'package:billing_baba/features/notifications/domain/models/notification_type.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -35,7 +38,9 @@ abstract final class NotificationNavigation {
       NotificationType.outstandingReminder => AppRoutes.parties,
       NotificationType.appUpdate => AppRoutes.settingsTab('about'),
       NotificationType.welcome => AppRoutes.home,
-      NotificationType.nazdikwalaOnlineOrder => AppRoutes.home,
+      NotificationType.nazdikwalaOnlineOrder ||
+      NotificationType.nazdikwalaMessage ||
+      NotificationType.nazdikwalaUpdate => AppRoutes.home,
     };
   }
 
@@ -53,6 +58,30 @@ abstract final class NotificationNavigation {
       } else {
         router.push(AppRoutes.settingsIntegrationsNazdikwala);
       }
+      return;
+    }
+
+    if (notification.type == NotificationType.nazdikwalaMessage) {
+      ref
+          ?.read(nazdikwalaSelectedConversationProvider.notifier)
+          .select(notification.actionPayload);
+      if (AppPlatform.current.isDesktop) {
+        ref
+            ?.read(dashboardActiveTabProvider.notifier)
+            .select(DashboardHomeTab.messages);
+        router.go(AppRoutes.home);
+      } else {
+        router.routerDelegate.navigatorKey.currentState?.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const NazdikwalaMessagesScreen(),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (notification.type == NotificationType.nazdikwalaUpdate) {
+      router.go(AppRoutes.home);
       return;
     }
 

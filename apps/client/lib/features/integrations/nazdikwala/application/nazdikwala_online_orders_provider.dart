@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_integration_provider.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/data/nazdikwala_integration_repository.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
@@ -61,14 +63,28 @@ class NazdikwalaOnlineOrdersState {
   }
 }
 
+/// A failed order change, worded for the shop.
+class NazdikwalaOrderException implements Exception {
+  const NazdikwalaOrderException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class NazdikwalaOnlineOrdersNotifier
     extends Notifier<NazdikwalaOnlineOrdersState> {
+  /// Bumped when an order changes here, so a list requested earlier cannot
+  /// overwrite it.
+  int _revision = 0;
+
   @override
   NazdikwalaOnlineOrdersState build() {
     ref.listen(nazdikwalaIntegrationProvider, (prev, next) {
       if (next.phase == NazdikwalaIntegrationUiPhase.connected) {
         if (prev?.phase != NazdikwalaIntegrationUiPhase.connected) {
-          refresh();
+          refresh(fromNazdikwala: true);
         }
       } else if (prev?.phase == NazdikwalaIntegrationUiPhase.connected) {
         state = const NazdikwalaOnlineOrdersState();
@@ -76,7 +92,7 @@ class NazdikwalaOnlineOrdersNotifier
     });
     final integration = ref.read(nazdikwalaIntegrationProvider);
     if (integration.phase == NazdikwalaIntegrationUiPhase.connected) {
-      Future.microtask(() => refresh());
+      Future.microtask(() => refresh(fromNazdikwala: true));
       return const NazdikwalaOnlineOrdersState(isLoading: true);
     }
     return const NazdikwalaOnlineOrdersState();
@@ -86,7 +102,8 @@ class NazdikwalaOnlineOrdersNotifier
     state = state.copyWith(bucket: bucket);
   }
 
-  Future<void> refresh() async {
+  /// [fromNazdikwala] also catches up on changes that never reached us.
+  Future<void> refresh({bool fromNazdikwala = false}) async {
     final integration = ref.read(nazdikwalaIntegrationProvider);
     if (integration.phase != NazdikwalaIntegrationUiPhase.connected) {
       state = const NazdikwalaOnlineOrdersState();
@@ -100,11 +117,12 @@ class NazdikwalaOnlineOrdersNotifier
       clearError: true,
     );
 
+    final revision = _revision;
     try {
       final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
-      final orders = await repo.listOnlineOrders();
+      final orders = await repo.listOnlineOrders(refresh: fromNazdikwala);
       state = state.copyWith(
-        orders: orders,
+        orders: revision == _revision ? orders : null,
         isLoading: false,
         isRefreshing: false,
         clearError: true,
@@ -113,49 +131,55 @@ class NazdikwalaOnlineOrdersNotifier
       state = state.copyWith(
         isLoading: false,
         isRefreshing: false,
-        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+        errorMessage: nazdikwalaErrorMessage(e),
       );
     }
   }
 
-  Future<void> acceptOrder(String onlineOrderId) => _mutate(
-        (repo) => repo.acceptOnlineOrder(onlineOrderId),
-      );
+  /// Brings one order up to date; the list stays as it is if that fails.
+  Future<void> refreshOrder(String onlineOrderId) async {
+    try {
+      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      _replace(await repo.getOnlineOrder(onlineOrderId));
+    } on Object {
+      // The periodic refresh reports connection problems.
+    }
+  }
 
-  Future<void> rejectOrder(String onlineOrderId) => _mutate(
-        (repo) => repo.rejectOnlineOrder(onlineOrderId),
-      );
-
-  Future<void> finalizeOrder(String onlineOrderId) => _mutate(
-        (repo) => repo.finalizeOnlineOrder(onlineOrderId),
-      );
-
-  Future<void> fulfillOrder(
-    String onlineOrderId, {
-    String? toStatus,
-    bool assignPlatformDelivery = false,
-  }) =>
-      _mutate(
-        (repo) => repo.patchOnlineOrderFulfillment(
-          onlineOrderId,
-          toStatus: toStatus,
-          assignPlatformDelivery: assignPlatformDelivery,
-        ),
-      );
-
-  Future<void> _mutate(
-    Future<void> Function(NazdikwalaIntegrationRepository repo) action,
+  Future<void> runAction(
+    String onlineOrderId,
+    Map<String, dynamic> request,
   ) async {
     try {
       final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
-      await action(repo);
-      await refresh();
+      _replace(await repo.runOnlineOrderAction(onlineOrderId, request));
     } on Object catch (e) {
-      state = state.copyWith(
-        errorMessage: e.toString().replaceFirst('Exception: ', ''),
-      );
-      rethrow;
+      // The order may have moved on (cancelled, expired): show where it is.
+      unawaited(refresh());
+      throw NazdikwalaOrderException(nazdikwalaErrorMessage(e));
     }
+  }
+
+  Future<void> finalizeOrder(String onlineOrderId) async {
+    try {
+      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      await repo.finalizeOnlineOrder(onlineOrderId);
+    } on Object catch (e) {
+      unawaited(refresh());
+      throw NazdikwalaOrderException(nazdikwalaErrorMessage(e));
+    }
+    _revision++;
+    await refresh();
+  }
+
+  void _replace(NazdikwalaOnlineOrder updated) {
+    _revision++;
+    state = state.copyWith(
+      orders: [
+        for (final order in state.orders)
+          if (order.id == updated.id) updated else order,
+      ],
+    );
   }
 }
 

@@ -78,6 +78,8 @@ class NazdikwalaOrderPopupNotifier extends Notifier<NazdikwalaOrderPopupState> {
   }
 
   bool _shouldPoll() {
+    // The integration can still read as connected after sign-out.
+    if (ref.read(authProvider).session == null) return false;
     final integration = ref.read(nazdikwalaIntegrationProvider);
     if (integration.phase != NazdikwalaIntegrationUiPhase.connected) {
       return false;
@@ -183,7 +185,7 @@ class NazdikwalaOrderPopupNotifier extends Notifier<NazdikwalaOrderPopupState> {
     } on Object catch (e) {
       state = state.copyWith(
         isMutating: false,
-        mutationError: e.toString().replaceFirst('Exception: ', ''),
+        mutationError: nazdikwalaErrorMessage(e),
       );
     }
   }

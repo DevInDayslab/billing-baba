@@ -178,32 +178,6 @@ export async function emitNazdikwalaProductItemUpsert(
   });
 }
 
-export async function emitNazdikwalaOrderStatus(
-  config: AppConfig,
-  input: {
-    integrationId: string;
-    nazdikwalaOrderId: string;
-    status: 'accepted' | 'rejected';
-  },
-): Promise<void> {
-  const body = {
-    schema_version: 1,
-    event_id: randomUUID(),
-    event_type: 'billing_baba.online_order.status_updated',
-    integration_id: input.integrationId,
-    occurred_at: new Date().toISOString(),
-    data: {
-      nazdikwala_order_id: input.nazdikwalaOrderId,
-      status: input.status,
-    },
-  };
-  await postNazdikwalaPartnerWebhook(config, {
-    integrationId: input.integrationId,
-    path: '/webhooks/billing-baba/orders',
-    body,
-  });
-}
-
 export async function emitNazdikwalaInvoiceCreated(
   config: AppConfig,
   input: {

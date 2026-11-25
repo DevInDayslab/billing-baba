@@ -60,8 +60,112 @@ class _FakeBusinessRepository extends BusinessRepository {
   }
 }
 
+class _OnlineBusinessRepository extends BusinessRepository {
+  _OnlineBusinessRepository() : super(Dio());
+
+  @override
+  Future<List<BusinessDetailDto>> listBusinesses() async => [
+    BusinessDetailDto(
+      id: 'biz-1',
+      name: 'Remote Co',
+      role: 'owner',
+      logoUrl: 'https://example.com/logo.png',
+      scheduledDeletionAt: DateTime.utc(2030),
+    ),
+  ];
+}
+
+final _signedIn = AuthState(
+  status: AuthStatus.needsBusinessSelection,
+  session: AuthSession(
+    accessToken: _jwt({'exp': 2000000000, 'account_id': 'acct-uuid'}),
+    refreshToken: 'refresh',
+    expiresIn: 0,
+    user: const AuthUser(id: 'acct-uuid', phone: '91'),
+    businesses: const [],
+  ),
+);
+
+/// Cache holding one company, plus a service wired to [repository].
+Future<(ProviderContainer, BusinessCache)> _setUp(
+  BusinessRepository repository, {
+  required bool loginSummary,
+}) async {
+  final cache = BusinessCache(_MemoryStorage());
+  await cache.saveBusinesses(
+    [
+      {
+        'id': 'biz-1',
+        'name': 'Cached Co',
+        'role': 'owner',
+        if (loginSummary) BusinessCache.loginSummaryKey: true,
+      },
+    ],
+    accountId: 'acct-uuid',
+  );
+
+  final container = ProviderContainer(
+    overrides: [
+      authProvider.overrideWithValue(_signedIn),
+      businessServiceProvider.overrideWith(
+        (ref) async => BusinessService(
+          repository: repository,
+          cache: cache,
+          ref: ref,
+        ),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  return (container, cache);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('first load after login waits for the server list', () async {
+    final (container, cache) = await _setUp(
+      _OnlineBusinessRepository(),
+      loginSummary: true,
+    );
+
+    final result = await container.read(businessListProvider.future);
+
+    expect(result.single.logoUrl, 'https://example.com/logo.png');
+    expect(result.single.scheduledDeletionAt, DateTime.utc(2030));
+    expect(
+      (await cache.readBusinesses()).single,
+      isNot(contains(BusinessCache.loginSummaryKey)),
+    );
+  });
+
+  test('first load after login falls back to the summary offline', () async {
+    final repo = _FakeBusinessRepository();
+    final (container, _) = await _setUp(repo, loginSummary: true);
+
+    final result = await container.read(businessListProvider.future);
+
+    expect(result.single.name, 'Cached Co');
+    expect(repo.listCalls, 1);
+  });
+
+  test('background refresh updates a list that was shown from cache', () async {
+    final (container, _) = await _setUp(
+      _OnlineBusinessRepository(),
+      loginSummary: false,
+    );
+    final subscription = container.listen(businessListProvider, (_, _) {});
+    addTearDown(subscription.close);
+
+    final cached = await container.read(businessListProvider.future);
+    expect(cached.single.name, 'Cached Co');
+
+    await pumpEventQueue();
+
+    final refreshed = container.read(businessListProvider).requireValue;
+    expect(refreshed.single.name, 'Remote Co');
+    expect(refreshed.single.logoUrl, 'https://example.com/logo.png');
+  });
 
   test(
     'fetchBusinesses returns SharedPreferences cache offline without wiping',

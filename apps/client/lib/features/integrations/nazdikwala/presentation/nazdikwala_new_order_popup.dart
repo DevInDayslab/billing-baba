@@ -81,7 +81,11 @@ class _NazdikwalaNewOrderPopupCardState
   void _handleAcceptanceExpired() {
     if (!mounted) return;
     setState(() => _expiredOverlayVisible = true);
-    unawaited(ref.read(nazdikwalaOnlineOrdersProvider.notifier).refresh());
+    unawaited(
+      ref
+          .read(nazdikwalaOnlineOrdersProvider.notifier)
+          .refresh(fromNazdikwala: true),
+    );
   }
 
   bool get _showExpiredOverlay =>

@@ -9,6 +9,7 @@ import { createPartnerHmacPreHandler } from '../shared/partner-hmac.middleware';
 import { createPlatformHmacPreHandler } from '../shared/platform-hmac.middleware';
 import { requireOwnerOrManager } from '../shared/require-owner-or-manager.middleware';
 import { createNazdikwalaIntegrationController } from './nazdikwala-integration.controller';
+import { createNazdikwalaMessagingController } from './nazdikwala-messaging.controller';
 
 const captureRawBodyPaths = [
   '/nazdikwala/link/preview',
@@ -27,6 +28,7 @@ export const createNazdikwalaIntegrationRoutes = (
   config: AppConfig,
 ): FastifyPluginAsync => {
   const controller = createNazdikwalaIntegrationController(config);
+  const chats = createNazdikwalaMessagingController(config);
   const platformHmac = createPlatformHmacPreHandler(config);
   const partnerHmac = createPartnerHmacPreHandler(config);
 
@@ -132,6 +134,57 @@ export const createNazdikwalaIntegrationRoutes = (
       '/nazdikwala/online-orders',
       { preHandler: userRead },
       controller.listOnlineOrders,
+    );
+    app.get(
+      '/nazdikwala/online-orders/:onlineOrderId',
+      { preHandler: userRead },
+      controller.getOnlineOrder,
+    );
+    app.post(
+      '/nazdikwala/online-orders/:onlineOrderId/actions',
+      { preHandler: userAuth },
+      controller.runOnlineOrderAction,
+    );
+    app.get(
+      '/nazdikwala/online-orders/:onlineOrderId/payment-screenshot',
+      { preHandler: userAuth },
+      controller.getOnlineOrderPaymentScreenshot,
+    );
+    app.get(
+      '/nazdikwala/delivery-contacts',
+      { preHandler: userAuth },
+      controller.listDeliveryContacts,
+    );
+    app.get(
+      '/nazdikwala/messages/conversations',
+      { preHandler: userRead },
+      chats.listConversations,
+    );
+    app.get(
+      '/nazdikwala/messages/conversations/:conversationId',
+      { preHandler: userRead },
+      chats.getThread,
+    );
+    app.post(
+      '/nazdikwala/messages/conversations/:conversationId/messages',
+      // Room for an image sent as base64.
+      { preHandler: userAuth, bodyLimit: 8 * 1024 * 1024 },
+      chats.sendMessage,
+    );
+    app.post(
+      '/nazdikwala/messages/conversations/:conversationId/read',
+      { preHandler: userAuth },
+      chats.markRead,
+    );
+    app.get(
+      '/nazdikwala/messages/conversations/:conversationId/media/:assetId',
+      { preHandler: userRead },
+      chats.getMessageImage,
+    );
+    app.get(
+      '/nazdikwala/notifications',
+      { preHandler: userRead },
+      chats.listNotifications,
     );
     app.patch(
       '/nazdikwala/online-orders/:onlineOrderId',

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/chat/nazdikwala_messages_screen.dart';
 import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_integration_provider.dart';
@@ -463,6 +464,20 @@ class _ConnectedBody extends ConsumerWidget {
                 },
           icon: const Icon(LucideIcons.shoppingBag, size: 18),
           label: const Text('Marketplace orders'),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        FilledButton.icon(
+          onPressed: integration.isBusy
+              ? null
+              : () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NazdikwalaMessagesScreen(),
+                    ),
+                  );
+                },
+          icon: const Icon(LucideIcons.messageCircleMore, size: 18),
+          label: const Text('Customer messages'),
         ),
         const SizedBox(height: AppSpacing.xl),
         Row(
