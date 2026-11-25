@@ -3,9 +3,10 @@ import {
   logGeminiApiError,
   logGeminiRequestStart,
 } from '../../shared/gemini/gemini-client';
+import { extractJsonFromText } from '../../shared/gemini/gemini-json';
 import { isEligibleForExternalLookup } from './barcode-confidence';
 
-const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
+export const GEMINI_LOOKUP_MODEL = 'gemini-3.1-flash-lite';
 const GEMINI_REQUEST_TIMEOUT_MS = 30_000;
 
 export interface BarcodeGeminiResult {
@@ -55,30 +56,6 @@ If NOT certain: return ONLY:
 { "found": false }
 
 Return ONLY valid JSON. No explanation, no markdown, no preamble.`;
-}
-
-function extractJsonFromText(text: string): unknown {
-  const trimmed = text.trim();
-  if (!trimmed) {
-    throw new Error('Gemini returned an empty response');
-  }
-
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    if (fenced?.[1]) {
-      return JSON.parse(fenced[1].trim());
-    }
-
-    const start = trimmed.indexOf('{');
-    const end = trimmed.lastIndexOf('}');
-    if (start >= 0 && end > start) {
-      return JSON.parse(trimmed.slice(start, end + 1));
-    }
-
-    throw new Error('Gemini response did not contain valid JSON');
-  }
 }
 
 function asOptionalString(value: unknown): string | undefined {
@@ -161,7 +138,7 @@ export class BarcodeGeminiService {
 
     try {
       const client = getGeminiDeveloperClient();
-      const model = DEFAULT_MODEL;
+      const model = GEMINI_LOOKUP_MODEL;
 
       logGeminiRequestStart(model);
 
