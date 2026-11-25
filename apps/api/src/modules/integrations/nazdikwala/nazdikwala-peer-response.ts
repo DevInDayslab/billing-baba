@@ -67,9 +67,12 @@ export function peerError(peer: PeerResponse): AppError {
       peer.status,
     );
   }
-  return new AppError(
-    'INTEGRATION_PEER_ERROR',
-    'Nazdik Wala could not process the request',
-    502,
-  );
+  // The status and code tell a rejected link key apart from a fault on their side.
+  const peerCode = (peer.json as { code?: unknown } | undefined)?.code;
+  const detail = [peer.status, peerCode].filter(Boolean).join(' ');
+  const summary =
+    peer.status === 401 || peer.status === 403
+      ? 'Nazdik Wala rejected the Billing Baba link'
+      : 'Nazdik Wala could not process the request';
+  return new AppError('INTEGRATION_PEER_ERROR', `${summary} (${detail})`, 502);
 }

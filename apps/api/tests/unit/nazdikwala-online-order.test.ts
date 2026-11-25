@@ -49,6 +49,21 @@ describe('Nazdik Wala peer errors', () => {
     expect(peerError({ ok: false, status: 401 }).statusCode).toBe(502);
   });
 
+  test('shows the status and code Nazdik Wala answered with', () => {
+    expect(
+      peerError({
+        ok: false,
+        status: 401,
+        json: { code: 'INTEGRATION_SIGNATURE_INVALID' },
+      }).message,
+    ).toBe(
+      'Nazdik Wala rejected the Billing Baba link (401 INTEGRATION_SIGNATURE_INVALID)',
+    );
+    expect(peerError({ ok: false, status: 500 }).message).toBe(
+      'Nazdik Wala could not process the request (500)',
+    );
+  });
+
   test('tells a setup problem apart from a network one', () => {
     const code = (failure: 'not_configured' | 'no_credentials' | 'network') =>
       peerError({ ok: false, status: 0, failure }).code;

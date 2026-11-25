@@ -366,6 +366,10 @@ export class NazdikwalaIntegrationRepository {
       );
   }
 
+  /**
+   * Rotation replaces only the key Nazdik Wala signs with. The `sign_outbound`
+   * key came from Nazdik Wala and has no replacement here, so it must not expire.
+   */
   async markOtherCredentialsRotating(
     integrationId: string,
     keepCredentialId: string,
@@ -380,6 +384,7 @@ export class NazdikwalaIntegrationRepository {
       .where(
         and(
           eq(integrationPartnerCredentials.integrationId, integrationId),
+          eq(integrationPartnerCredentials.credentialRole, 'verify_inbound'),
           sql`${integrationPartnerCredentials.id} <> ${keepCredentialId}`,
           inArray(integrationPartnerCredentials.status, ['active', 'rotating']),
         ),
