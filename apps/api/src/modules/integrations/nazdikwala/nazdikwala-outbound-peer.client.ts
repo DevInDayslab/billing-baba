@@ -64,6 +64,13 @@ async function partnerRequest(
       signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
     });
     const json = await response.json().catch(() => undefined);
+    if (!response.ok) {
+      console.warn('Nazdik Wala partner request refused', {
+        status: response.status,
+        path: input.path,
+        detail: json,
+      });
+    }
     return { ok: response.ok, status: response.status, json };
   } catch (error) {
     // fetch hides the DNS or socket reason in `cause`.

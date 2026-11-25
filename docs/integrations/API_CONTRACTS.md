@@ -140,7 +140,14 @@ signature = hex(HMAC_SHA256(partner_secret, signed_payload))
 
 **Replay protection:** Reject if `abs(now - timestamp) > 300` seconds.
 
-**Secret:** Issued at link complete; stored server-side only; rotatable via `NW-INT-012` / `BB-INT-012`.
+**Secrets:** One per direction, both exchanged at link complete and stored server-side only. Each completed link replaces both.
+
+| Direction | Signed with | Issued by |
+|-----------|-------------|-----------|
+| NW → BB | `partner_secret` (link complete response) | Billing Baba |
+| BB → NW | `nazdikwala_partner_secret` (link complete request) | Nazdikwala |
+
+Rotation (`NW-INT-012` / `BB-INT-012`) is **PROPOSED** and does not yet deliver a new secret to the other side.
 
 ---
 
@@ -523,9 +530,12 @@ Authorization code is single-use, bound to `business_id`, `integration_id`, `naz
   "authorization_code": "opaque-token",
   "nazdikwala_vendor_id": "uuid",
   "integration_id": "uuid",
-  "idempotency_key": "uuid"
+  "idempotency_key": "uuid",
+  "nazdikwala_partner_secret": "base64url, 16-256 characters"
 }
 ```
+
+Billing Baba signs its calls to Nazdikwala with `nazdikwala_partner_secret`. The field is optional in validation, but without it those calls fail with `INTEGRATION_PEER_CREDENTIALS_MISSING`.
 
 **Response (first success only includes `partner_secret`):**
 
