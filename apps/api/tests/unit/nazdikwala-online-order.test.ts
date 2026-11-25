@@ -49,6 +49,15 @@ describe('Nazdik Wala peer errors', () => {
     expect(peerError({ ok: false, status: 401 }).statusCode).toBe(502);
   });
 
+  test('tells a setup problem apart from a network one', () => {
+    const code = (failure: 'not_configured' | 'no_credentials' | 'network') =>
+      peerError({ ok: false, status: 0, failure }).code;
+
+    expect(code('not_configured')).toBe('INTEGRATION_PEER_NOT_CONFIGURED');
+    expect(code('no_credentials')).toBe('INTEGRATION_PEER_CREDENTIALS_MISSING');
+    expect(code('network')).toBe('INTEGRATION_PEER_UNREACHABLE');
+  });
+
   test('explains an unreachable or outdated server', () => {
     expect(peerError({ ok: false, status: 0 }).code).toBe(
       'INTEGRATION_PEER_UNREACHABLE',
