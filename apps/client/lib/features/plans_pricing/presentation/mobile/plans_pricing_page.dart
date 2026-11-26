@@ -256,6 +256,7 @@ class _PlansPricingBody extends ConsumerWidget {
             ? ref.watch(applePlanProductsProvider)
             : null,
         onSubscribe: (plan) => _openProReviewOrder(context, ref, plan),
+        onRetryProducts: () => ref.invalidate(applePlanProductsProvider),
       );
     }
 
@@ -350,6 +351,7 @@ class _ProCatalogPlansPricingBody extends ConsumerStatefulWidget {
     required this.entitlements,
     required this.onSubscribe,
     this.appleProducts,
+    required this.onRetryProducts,
   });
 
   final PlansPricingViewData viewData;
@@ -358,6 +360,9 @@ class _ProCatalogPlansPricingBody extends ConsumerStatefulWidget {
   /// iOS only: StoreKit products by catalog plan id (null on other platforms).
   final AsyncValue<Map<String, ProductDetails>>? appleProducts;
   final ValueChanged<SubscriptionPlan> onSubscribe;
+
+  /// Re-queries App Store products after a failed lookup.
+  final VoidCallback onRetryProducts;
 
   @override
   ConsumerState<_ProCatalogPlansPricingBody> createState() =>
@@ -425,6 +430,11 @@ class _ProCatalogPlansPricingBodyState
     final selectedApple = appleProducts?[_selectedPlan.id];
     final blockedReason = _blockedReason(widget.entitlements);
     final applePricesLoading = widget.appleProducts?.isLoading ?? false;
+    final appStoreFailed =
+        isApple &&
+        blockedReason == null &&
+        !applePricesLoading &&
+        selectedApple == null;
 
     String priceFor(SubscriptionPlan plan) {
       if (!isApple) return _priceFormat.format(plan.amount);
@@ -487,15 +497,24 @@ class _ProCatalogPlansPricingBodyState
             ],
           ),
         ),
-        if (blockedReason == null && (!isApple || selectedApple != null))
-          _StickyPlanCta(
-            label: 'Subscribe Now',
-            subtitle:
-                '${SubscriptionPlanType.pro.displayName} · $periodLabel · ${priceFor(_selectedPlan)}',
-            onPressed: () => widget.onSubscribe(_selectedPlan),
-            trailingArrow: true,
-            captionStyle: theme.textTheme.bodySmall,
-          ),
+        // Same sticky button as Android on every state. On iOS it waits for the
+        // App Store price, retries a failed lookup, and is disabled while a
+        // plan bought elsewhere is still active (no double charging).
+        _StickyPlanCta(
+          label: appStoreFailed ? 'Try again' : 'Subscribe Now',
+          subtitle: appStoreFailed
+              ? "Couldn't load prices from the App Store"
+              : '${SubscriptionPlanType.pro.displayName} · $periodLabel · ${priceFor(_selectedPlan)}',
+          onPressed: blockedReason != null
+              ? null
+              : appStoreFailed
+              ? widget.onRetryProducts
+              : (!isApple || selectedApple != null)
+              ? () => widget.onSubscribe(_selectedPlan)
+              : null,
+          trailingArrow: true,
+          captionStyle: theme.textTheme.bodySmall,
+        ),
       ],
     );
   }
@@ -1128,7 +1147,9 @@ class _StickyPlanCta extends StatelessWidget {
 
   final String label;
   final String subtitle;
-  final VoidCallback onPressed;
+
+  /// Null renders the button disabled.
+  final VoidCallback? onPressed;
   final bool trailingArrow;
   final TextStyle? captionStyle;
 

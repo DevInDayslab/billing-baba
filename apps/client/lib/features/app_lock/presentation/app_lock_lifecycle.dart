@@ -61,8 +61,12 @@ class _AppLockLifecycleState extends ConsumerState<AppLockLifecycle>
     switch (state) {
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
-      case AppLifecycleState.inactive:
         _lockIfNeeded();
+      case AppLifecycleState.inactive:
+        // On phones `inactive` also fires for system overlays (App Store
+        // purchase sheet, permission prompts, Control Centre). Leaving the app
+        // still reaches `hidden`, which locks.
+        if (AppPlatform.current.isDesktop) _lockIfNeeded();
       case AppLifecycleState.resumed:
       case AppLifecycleState.detached:
         break;

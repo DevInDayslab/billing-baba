@@ -17,7 +17,20 @@ class AppLockOverlay extends ConsumerWidget {
         ignoring: false,
         child: ColoredBox(
           color: Colors.black.withValues(alpha: 0.02),
-          child: AppLockScreen(mode: lock.status),
+          // This overlay sits beside the router, so it has no Navigator
+          // ancestor. Its own Navigator lets the lock screen open the PIN
+          // setup / forgot-PIN dialogs on top of the gate.
+          child: HeroControllerScope.none(
+            child: Navigator(
+              pages: [
+                MaterialPage<void>(
+                  key: const ValueKey('app-lock'),
+                  child: AppLockScreen(mode: lock.status),
+                ),
+              ],
+              onDidRemovePage: (_) {},
+            ),
+          ),
         ),
       ),
     );

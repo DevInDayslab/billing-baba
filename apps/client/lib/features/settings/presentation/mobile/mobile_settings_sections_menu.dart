@@ -1,5 +1,7 @@
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/auth/presentation/shared/delete_account_flow.dart';
+import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/settings/application/mobile_menu_catalog.dart';
 import 'package:billing_baba/features/settings/models/settings_sub_route.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_bottom_navigation.dart';
@@ -75,6 +77,34 @@ class MobileSettingsSectionsMenu extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
+        // Plans and account deletion must be reachable by tapping on mobile
+        // (App Store guidelines 3.1.2 and 5.1.1(v)).
+        MobileCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              if (ref.watch(permissionServiceProvider).hasFullAccess) ...[
+                _SettingsSectionRow(
+                  icon: LucideIcons.award,
+                  title: 'Plans & Pricing',
+                  onTap: () => context.push(AppRoutes.plansPricing),
+                ),
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Color(0xFFE8EAED),
+                ),
+              ],
+              _SettingsSectionRow(
+                icon: LucideIcons.userX,
+                title: 'Delete account',
+                color: AppColors.error,
+                onTap: () => DeleteAccountFlow.start(context, ref),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
         MobileCard(
           padding: EdgeInsets.zero,
           onTap: () => MobileMenuNavigation.confirmLogout(context, ref),
@@ -123,12 +153,16 @@ class _SettingsSectionRow extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.showProBadge = false,
+    this.color,
   });
 
   final IconData icon;
   final String title;
   final VoidCallback onTap;
   final bool showProBadge;
+
+  /// Overrides the icon and title colour (used for destructive rows).
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -149,10 +183,10 @@ class _SettingsSectionRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
+                  color: (color ?? AppColors.primary).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, size: 20, color: AppColors.primary),
+                child: Icon(icon, size: 20, color: color ?? AppColors.primary),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -163,7 +197,7 @@ class _SettingsSectionRow extends StatelessWidget {
                         title,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                          color: color ?? AppColors.textPrimary,
                         ),
                       ),
                     ),

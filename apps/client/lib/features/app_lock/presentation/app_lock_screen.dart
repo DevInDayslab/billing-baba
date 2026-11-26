@@ -6,6 +6,7 @@ import 'package:billing_baba/features/app_lock/application/app_lock_controller.d
 import 'package:billing_baba/features/app_lock/application/app_lock_settings_actions.dart';
 import 'package:billing_baba/features/app_lock/domain/app_lock_state.dart';
 import 'package:billing_baba/features/app_lock/presentation/app_lock_forgot_pin_dialog.dart';
+import 'package:billing_baba/features/app_lock/presentation/widgets/app_lock_pin_boxes.dart';
 import 'package:billing_baba/features/app_lock/presentation/widgets/app_lock_pin_pad.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,7 @@ class AppLockScreen extends ConsumerStatefulWidget {
 class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   final _desktopPinController = TextEditingController();
   String _mobilePin = '';
+  var _shakeCount = 0;
   Timer? _cooldownTicker;
 
   @override
@@ -54,6 +56,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
     if (!mounted) return;
     if (!ok) {
       _mobilePin = '';
+      _shakeCount++;
       _desktopPinController.clear();
       setState(() {});
     }
@@ -130,7 +133,13 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                         child: const Text('Set passcode'),
                       ),
                     ] else if (isMobile) ...[
-                      _PinDots(count: _mobilePin.length),
+                      AppLockPinBoxes(
+                        length: _mobilePin.length,
+                        active: lock.enabledForInput,
+                        hasError:
+                            _mobilePin.isEmpty && lock.errorMessage != null,
+                        shakeCount: _shakeCount,
+                      ),
                       const SizedBox(height: AppSpacing.lg),
                     ] else
                       TextField(
@@ -224,35 +233,6 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
 
 class DoNothingAndStopPropagationIntent extends Intent {
   const DoNothingAndStopPropagationIntent();
-}
-
-class _PinDots extends StatelessWidget {
-  const _PinDots({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < 4; i++)
-          Container(
-            width: 14,
-            height: 14,
-            margin: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: i < count ? AppColors.primary : Colors.transparent,
-              border: Border.all(
-                color: i < count ? AppColors.primary : AppColors.textSecondary,
-                width: 1.5,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }
 
 extension on AppLockState {

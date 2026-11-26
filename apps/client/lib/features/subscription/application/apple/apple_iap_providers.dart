@@ -59,23 +59,29 @@ final appleIapBootstrapProvider = Provider<void>((ref) {
 /// Product ids come from the backend (`appleProductId` on `GET /plans`), so
 /// they always match the server's configuration.
 final applePlanProductsProvider =
-    FutureProvider.autoDispose<Map<String, ProductDetails>>((ref) async {
-      if (!AppConfig.useAppleBilling) return const {};
-      final client = await ref.read(apiClientProvider.future);
-      final plans = await SubscriptionApi(client.dio).fetchPlans();
-      final idByPlan = <String, String>{
-        for (final plan in plans)
-          if (plan.appleProductId != null && plan.isActive)
-            plan.id: plan.appleProductId!,
-      };
-      if (idByPlan.isEmpty) return const {};
-      final products = await ref
-          .read(appleIapServiceProvider)
-          .loadProducts(idByPlan.values.toSet());
-      final byProductId = {for (final p in products) p.id: p};
-      return {
-        for (final entry in idByPlan.entries)
-          if (byProductId[entry.value] != null)
-            entry.key: byProductId[entry.value]!,
-      };
-    });
+    FutureProvider.autoDispose<Map<String, ProductDetails>>(
+      (ref) async {
+        if (!AppConfig.useAppleBilling) return const {};
+        final client = await ref.read(apiClientProvider.future);
+        final plans = await SubscriptionApi(client.dio).fetchPlans();
+        final idByPlan = <String, String>{
+          for (final plan in plans)
+            if (plan.appleProductId != null && plan.isActive)
+              plan.id: plan.appleProductId!,
+        };
+        if (idByPlan.isEmpty) return const {};
+        final products = await ref
+            .read(appleIapServiceProvider)
+            .loadProducts(idByPlan.values.toSet());
+        final byProductId = {for (final p in products) p.id: p};
+        return {
+          for (final entry in idByPlan.entries)
+            if (byProductId[entry.value] != null)
+              entry.key: byProductId[entry.value]!,
+        };
+      },
+      // Surface App Store failures at once. Riverpod's automatic retry keeps the
+      // provider "loading", which left prices stuck on "…"; the UI offers a
+      // manual "Try again" instead.
+      retry: (retryCount, error) => null,
+    );
