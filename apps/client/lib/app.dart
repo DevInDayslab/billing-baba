@@ -89,8 +89,10 @@ class _BillingBabaAppState extends ConsumerState<BillingBabaApp> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          AppThemeScope(
-                            child: child ?? const SizedBox.shrink(),
+                          AppLockFocusGuard(
+                            child: AppThemeScope(
+                              child: child ?? const SizedBox.shrink(),
+                            ),
                           ),
                           const Positioned(
                             top: 0,

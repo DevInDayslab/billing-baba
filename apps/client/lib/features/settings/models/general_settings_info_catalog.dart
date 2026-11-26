@@ -40,7 +40,7 @@ abstract final class GeneralSettingsInfoCatalog {
         SettingsInfoSection(
           title: 'How it is used?',
           body:
-              'If you have set passcode basis user role then users role passcode will be asked on priority & app level passcode will not be asked on app launch.',
+              'The passcode is asked when you open or return to the app. It applies to this device only; your other devices are not affected. If you forget it, tap "Forgot PIN?" and verify the OTP sent to your registered mobile number.',
         ),
         SettingsInfoSection(
           title: 'Why to use?',

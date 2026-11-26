@@ -147,6 +147,33 @@ class BusinessCache {
     await saveBusinesses(updated, accountId: accountId);
   }
 
+  Future<void> updateBusinessScheduledDeletion(
+    String businessId,
+    DateTime scheduledDeletionAt,
+  ) async {
+    final businesses = await readBusinesses();
+    if (businesses.isEmpty) return;
+
+    final updated = businesses.map((business) {
+      if (business['id'] != businessId) return business;
+      return {
+        ...business,
+        'scheduled_deletion_at': scheduledDeletionAt.toIso8601String(),
+      };
+    }).toList();
+
+    final accountId = readCachedBusinessesAccountId();
+    if (accountId == null || accountId.isEmpty) {
+      await _storage.write(
+        StorageKeys.cachedBusinesses,
+        jsonEncode(updated),
+      );
+      return;
+    }
+
+    await saveBusinesses(updated, accountId: accountId);
+  }
+
   Future<void> upsertBusinessEntry(Map<String, dynamic> entry) async {
     final businesses = await readBusinesses();
     final id = entry['id'];

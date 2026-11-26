@@ -2173,9 +2173,11 @@ Desktop has two ways to create sale-side documents: Vyapar-style full-page forms
 
 ---
 
-#### App-wide passcode (2026-11-09)
+#### App-wide passcode (2026-11-09, revised 2026-11-26)
 
-- **Synced:** `GeneralSettings.enablePasscode` only (unchanged schema field).
-- **Per device:** SHA-256 salted PIN hash in `StorageService.readSecure` (`app_passcode_hash_<businessId>`). Legacy `appPasscode` in preferences/JSON is stripped on load/save and never synced.
+- **Synced:** nothing. Enabling a passcode affects only the device it was enabled on.
+- **Per device:** switches for app lock and transaction edit/delete in secure storage (`device_passcode_settings_<businessId>`), sharing one SHA-256 salted PIN hash (`app_passcode_hash_<businessId>`). No PIN means both are off. Legacy `appPasscode` in preferences/JSON is stripped on load/save and never synced.
+- **Legacy fields:** `GeneralSettings.enablePasscode` and `SaleInvoiceSettings.passcodeForEditDeleteEnabled` are still carried in synced preferences for older app versions. Newer versions read them once, only on a device that already has a PIN, and never write them. `SaleInvoiceSettings.passcode` is unused.
+- **Forgot PIN:** OTP to the signed-in account's phone (MSG91 send + verify, no new login), then set a new PIN or turn the passcode off on that device. Requires internet.
 - **UI gate:** `AppLockOverlay` in `MaterialApp.builder` — sync, notifications, and background jobs are not paused.
 - **Lifecycle:** Mobile re-lock on `paused`/`hidden`/`inactive`; desktop re-lock on window blur/minimize/restore.

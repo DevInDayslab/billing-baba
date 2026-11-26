@@ -1,123 +1,108 @@
 import 'package:billing_baba/features/app_lock/application/app_lock_controller.dart';
-import 'package:billing_baba/features/app_lock/application/app_lock_providers.dart';
+import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
 import 'package:billing_baba/features/app_lock/data/app_passcode_crypto.dart';
-import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
+import 'package:billing_baba/features/app_lock/presentation/app_lock_verify_dialog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_passcode_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Enable / disable / change passcode from General settings (local hash + synced flag).
+/// Enable / disable / change the passcode from settings. All of it applies to
+/// this device only.
 abstract final class AppLockSettingsActions {
-  static Future<bool> enablePasscode(
+  static Future<void> setAppLock(
     BuildContext context,
     WidgetRef ref,
+    bool enabled,
   ) async {
-    final pin = await showGeneralPasscodeSetupDialog(context);
-    if (pin == null) return false;
-    if (!AppPasscodeCrypto.isValidPin(pin)) return false;
-
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    await repo.savePin(pin);
-    await ref.read(generalSettingsProvider.notifier).patch(
-      (s) => s.copyWith(enablePasscode: true, appPasscode: ''),
-    );
-    ref.read(appLockProvider.notifier).markUnlocked();
-    return true;
-  }
-
-  static Future<bool> disablePasscode(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final pin = await showGeneralPasscodeVerifyDialog(
-      context,
-      title: 'Enter current passcode',
-      message: 'Confirm your passcode to turn off app lock.',
-    );
-    if (pin == null) return false;
-
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    final ok = await repo.verifyPin(pin);
-    if (!ok) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Incorrect passcode')),
-        );
-      }
-      return false;
+    final passcode = ref.read(devicePasscodeProvider.notifier);
+    final lock = ref.read(appLockProvider.notifier);
+    if (enabled) {
+      if (!await _ensurePin(context, passcode)) return;
+      // Whoever just set the PIN should not be locked out immediately.
+      lock.markUnlocked();
+      await passcode.setAppLock(true);
+      return;
     }
-
-    await repo.clearPin();
-    await ref.read(generalSettingsProvider.notifier).patch(
-      (s) => s.copyWith(enablePasscode: false, appPasscode: ''),
-    );
-    await ref.read(appLockProvider.notifier).syncWithSettings();
-    return true;
+    if (!await _confirmTurnOff(context, 'turn off app lock')) return;
+    await passcode.setAppLock(false);
   }
 
-  static Future<bool> changePasscode(
+  static Future<void> setEditDelete(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final passcode = ref.read(devicePasscodeProvider.notifier);
+    if (enabled) {
+      if (!await _ensurePin(context, passcode)) return;
+      await passcode.setEditDelete(true);
+      return;
+    }
+    if (!await _confirmTurnOff(context, 'stop asking on edit/delete')) return;
+    await passcode.setEditDelete(false);
+  }
+
+  static Future<void> changePasscode(
     BuildContext context,
     WidgetRef ref,
   ) async {
-    final current = await showGeneralPasscodeVerifyDialog(
+    final passcode = ref.read(devicePasscodeProvider.notifier);
+    final check = await showAppLockVerifyDialog(
       context,
       title: 'Current passcode',
-      message: 'Enter your current passcode.',
+      subtitle: 'Enter your current passcode.',
     );
-    if (current == null) return false;
-
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    if (!await repo.verifyPin(current)) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Incorrect passcode')),
-        );
-      }
-      return false;
+    if (!context.mounted) return;
+    switch (check) {
+      case PasscodeCheckResult.cancelled:
+      case PasscodeCheckResult.turnedOff:
+        return;
+      case PasscodeCheckResult.changed:
+        break;
+      case PasscodeCheckResult.verified:
+        final next = await showGeneralPasscodeSetupDialog(context);
+        if (next == null || !AppPasscodeCrypto.isValidPin(next)) return;
+        await passcode.savePin(next);
     }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Passcode updated')),
+    );
+  }
 
-    final next = await showGeneralPasscodeSetupDialog(context);
-    if (next == null) return false;
-
-    await repo.savePin(next);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Passcode updated')),
+  /// Makes sure the person knows this device's PIN, creating one if needed.
+  static Future<bool> _ensurePin(
+    BuildContext context,
+    DevicePasscodeNotifier passcode,
+  ) async {
+    if (await passcode.hasPin()) {
+      if (!context.mounted) return false;
+      final check = await showAppLockVerifyDialog(
+        context,
+        subtitle: 'Confirm your passcode to turn this on.',
       );
+      return check == PasscodeCheckResult.verified ||
+          check == PasscodeCheckResult.changed;
     }
-    return true;
-  }
-
-  static Future<bool> completeDeviceSetup(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final pin = await showGeneralPasscodeSetupDialog(context);
-    if (pin == null) return false;
-    await ref.read(appLockProvider.notifier).saveLocalPin(pin);
-    return true;
-  }
-
-  static Future<bool> ensureDevicePasscode(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    if (await repo.hasPinHash()) return true;
     if (!context.mounted) return false;
     final pin = await showGeneralPasscodeSetupDialog(context);
-    if (pin == null || !context.mounted) return false;
-    await repo.savePin(pin);
+    if (pin == null || !AppPasscodeCrypto.isValidPin(pin)) return false;
+    await passcode.savePin(pin);
     return true;
   }
 
-  static Future<void> savePin(WidgetRef ref, String pin) async {
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    await repo.savePin(pin);
-  }
-
-  static Future<void> clearPin(WidgetRef ref) async {
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    await repo.clearPin();
+  /// `true` when the caller still has to switch the protection off.
+  static Future<bool> _confirmTurnOff(
+    BuildContext context,
+    String purpose,
+  ) async {
+    final check = await showAppLockVerifyDialog(
+      context,
+      title: 'Enter current passcode',
+      subtitle: 'Confirm your passcode to $purpose.',
+    );
+    // `turnedOff` already switched everything off.
+    return check == PasscodeCheckResult.verified ||
+        check == PasscodeCheckResult.changed;
   }
 }
