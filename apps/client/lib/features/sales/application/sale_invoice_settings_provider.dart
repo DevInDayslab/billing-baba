@@ -36,16 +36,6 @@ final saleTransactionCreateUiProvider = Provider<SaleTransactionCreateUi>((ref) 
   return settings?.transactionCreateUi ?? SaleTransactionCreateUi.classicForm;
 });
 
-/// Settings → Transaction → More → passcode before edit/delete.
-final passcodeForEditDeleteEnabledProvider = Provider<bool>((ref) {
-  return ref
-          .watch(saleInvoiceSettingsProvider)
-          .asData
-          ?.value
-          .passcodeForEditDeleteEnabled ??
-      false;
-});
-
 /// Desktop POS / sale screen window presentation.
 final saleScreenWindowModeProvider = Provider<SaleScreenWindowMode>((ref) {
   final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;

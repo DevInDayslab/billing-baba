@@ -14,6 +14,8 @@ import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/settings/models/general_settings_info_catalog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
 import 'package:billing_baba/features/app_lock/application/app_lock_settings_actions.dart';
+import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
+import 'package:billing_baba/features/app_lock/domain/device_passcode_settings.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/settings_info_dialog.dart';
 import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:billing_baba/shared/business/business_currency_options.dart';
@@ -36,11 +38,7 @@ class _DesktopGeneralSettingsScreenState
   }
 
   Future<void> _onPasscodeChanged(bool? enabled) async {
-    if (enabled == true) {
-      await AppLockSettingsActions.enablePasscode(context, ref);
-      return;
-    }
-    await AppLockSettingsActions.disablePasscode(context, ref);
+    await AppLockSettingsActions.setAppLock(context, ref, enabled == true);
   }
 
   Future<void> _onChangePasscode() async {
@@ -86,6 +84,8 @@ class _DesktopGeneralSettingsScreenState
     final profile = ref.watch(businessProfileProvider).asData?.value;
     final businesses = ref.watch(businessListProvider).asData?.value ?? [];
     final autoBackupStatusAsync = ref.watch(autoBackupStatusProvider);
+    final passcode =
+        ref.watch(devicePasscodeProvider).value ?? DevicePasscodeSettings.off;
     final currencyCode = profile?.currency ?? 'INR';
 
     return settingsAsync.when(
@@ -146,6 +146,7 @@ class _DesktopGeneralSettingsScreenState
                     _ApplicationColumn(
                       settings: settings,
                       currencyCode: currencyCode,
+                      passcode: passcode,
                       onPasscodeChanged: _onPasscodeChanged,
                       onChangePasscode: _onChangePasscode,
                       onCurrencyChanged: _onCurrencyChanged,
@@ -305,6 +306,7 @@ class _ApplicationColumn extends StatelessWidget {
   const _ApplicationColumn({
     required this.settings,
     required this.currencyCode,
+    required this.passcode,
     required this.onPasscodeChanged,
     required this.onChangePasscode,
     required this.onCurrencyChanged,
@@ -314,6 +316,7 @@ class _ApplicationColumn extends StatelessWidget {
 
   final GeneralSettings settings;
   final String currencyCode;
+  final DevicePasscodeSettings passcode;
   final ValueChanged<bool?> onPasscodeChanged;
   final Future<void> Function() onChangePasscode;
   final ValueChanged<String?> onCurrencyChanged;
@@ -329,12 +332,12 @@ class _ApplicationColumn extends StatelessWidget {
           title: 'Application',
           children: [
             GeneralSettingsCheckboxRow(
-              label: 'Enable Passcode',
-              value: settings.enablePasscode,
+              label: 'Enable Passcode (this device)',
+              value: passcode.appLock,
               onChanged: onPasscodeChanged,
               infoKey: GeneralSettingsInfoKey.enablePasscode,
             ),
-            if (settings.enablePasscode)
+            if (passcode.isAnyOn)
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(

@@ -243,27 +243,29 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
         if (!mounted || confirmed != true) return;
 
         final container = ProviderScope.containerOf(context, listen: false);
+        final messenger = ScaffoldMessenger.of(context);
         try {
-          await container
+          final deletion = container
               .read(businessListProvider.notifier)
               .scheduleBusinessDeletion(entry.id);
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             SnackBar(
               content: Text(
                 '${entry.name} scheduled for deletion in 30 days',
               ),
             ),
           );
+          await deletion;
+          if (!context.mounted) return;
           ref.invalidate(companyDirectoryProvider);
         } on Object catch (error) {
           if (!context.mounted) return;
           final message = error is DioException
               ? ApiErrorParser.userFacingMessage(error)
               : 'Could not delete company. Please try again.';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message)),
-          );
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message)));
         }
       case CompanyCardMenuAction.manageUsers:
         if (!context.mounted) return;

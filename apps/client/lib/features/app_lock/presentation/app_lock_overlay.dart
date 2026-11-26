@@ -9,17 +9,26 @@ class AppLockOverlay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lock = ref.watch(appLockProvider);
-    if (!lock.isGating) return const SizedBox.shrink();
+    final isGating = ref.watch(appLockProvider.select((s) => s.isGating));
+    if (!isGating) return const SizedBox.shrink();
 
     return Positioned.fill(
-      child: IgnorePointer(
-        ignoring: false,
-        child: ColoredBox(
-          color: Colors.black.withValues(alpha: 0.02),
-          child: AppLockScreen(mode: lock.status),
-        ),
-      ),
+      // The gate is outside the app navigator, so it needs its own Overlay
+      // for text fields.
+      child: Overlay.wrap(child: const AppLockScreen()),
     );
+  }
+}
+
+/// Keeps the keyboard away from the app underneath while the gate is up.
+class AppLockFocusGuard extends ConsumerWidget {
+  const AppLockFocusGuard({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isGating = ref.watch(appLockProvider.select((s) => s.isGating));
+    return ExcludeFocus(excluding: isGating, child: child);
   }
 }

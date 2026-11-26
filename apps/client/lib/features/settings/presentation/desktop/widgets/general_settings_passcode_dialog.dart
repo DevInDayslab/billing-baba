@@ -10,32 +10,8 @@ Future<String?> showGeneralPasscodeSetupDialog(BuildContext context) {
   );
 }
 
-Future<String?> showGeneralPasscodeVerifyDialog(
-  BuildContext context, {
-  required String title,
-  required String message,
-}) {
-  return showDialog<String>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => _GeneralPasscodeSetupDialog(
-      title: title,
-      message: message,
-      confirmLabel: 'Continue',
-    ),
-  );
-}
-
 class _GeneralPasscodeSetupDialog extends StatefulWidget {
-  const _GeneralPasscodeSetupDialog({
-    this.title = 'Set app passcode',
-    this.message = 'Choose a 4-digit passcode to protect app access.',
-    this.confirmLabel = 'Save',
-  });
-
-  final String title;
-  final String message;
-  final String confirmLabel;
+  const _GeneralPasscodeSetupDialog();
 
   @override
   State<_GeneralPasscodeSetupDialog> createState() =>
@@ -64,13 +40,13 @@ class _GeneralPasscodeSetupDialogState extends State<_GeneralPasscodeSetupDialog
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.title),
+      title: const Text('Set passcode'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            widget.message,
+            'Choose a 4-digit passcode. It applies to this device only.',
             style: AppTypography.inter(
               fontSize: AppTypography.bodySmallSize,
               color: AppColors.textSecondary,
@@ -100,7 +76,7 @@ class _GeneralPasscodeSetupDialogState extends State<_GeneralPasscodeSetupDialog
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(widget.confirmLabel),
+          child: const Text('Save'),
         ),
       ],
     );
