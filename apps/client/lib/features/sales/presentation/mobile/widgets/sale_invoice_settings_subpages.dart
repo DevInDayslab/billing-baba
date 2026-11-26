@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/application/app_lock_settings_actions.dart';
+import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_detail_page.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_tiles.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Editor for sale invoice terms and conditions text.
@@ -93,31 +96,15 @@ class _SaleInvoiceTermsSettingsPageState
   }
 }
 
-/// Passcode protection settings for editing/deleting sale invoices.
-class SaleInvoicePasscodeSettingsPage extends ConsumerStatefulWidget {
+/// Passcode protection for editing/deleting transactions on this device.
+class SaleInvoicePasscodeSettingsPage extends ConsumerWidget {
   const SaleInvoicePasscodeSettingsPage({super.key});
 
   @override
-  ConsumerState<SaleInvoicePasscodeSettingsPage> createState() =>
-      _SaleInvoicePasscodeSettingsPageState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final passcodeAsync = ref.watch(devicePasscodeProvider);
 
-class _SaleInvoicePasscodeSettingsPageState
-    extends ConsumerState<SaleInvoicePasscodeSettingsPage> {
-  late final TextEditingController _controller;
-  bool _initialized = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final settingsAsync = ref.watch(saleInvoiceSettingsProvider);
-
-    return settingsAsync.when(
+    return passcodeAsync.when(
       loading: () => const MobileSettingsDetailPage(
         title: 'Passcode for Edit/Delete',
         isLoading: true,
@@ -126,66 +113,32 @@ class _SaleInvoicePasscodeSettingsPageState
       error: (error, _) => MobileSettingsDetailPage(
         title: 'Passcode for Edit/Delete',
         errorMessage: 'Failed to load settings',
-        onRetry: () => ref.invalidate(saleInvoiceSettingsProvider),
+        onRetry: () => ref.invalidate(devicePasscodeProvider),
         body: const SizedBox.shrink(),
       ),
-      data: (settings) {
-        if (!_initialized) {
-          _controller = TextEditingController(text: settings.passcode);
-          _initialized = true;
-        } else if (_controller.text != settings.passcode &&
-            !FocusScope.of(context).hasFocus) {
-          _controller.text = settings.passcode;
-        }
-
-        return MobileSettingsDetailPage(
-          title: 'Passcode for Edit/Delete',
-          subtitle: 'Require a passcode before editing or deleting invoices',
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SettingsSection(
-                title: 'Security',
-                children: [
-                  SwitchTile(
-                    title: 'Enable Passcode',
-                    value: settings.passcodeForEditDeleteEnabled,
-                    onChanged: (value) => ref
-                        .read(saleInvoiceSettingsProvider.notifier)
-                        .updateSettings(
-                          (s) =>
-                              s.copyWith(passcodeForEditDeleteEnabled: value),
-                        ),
-                  ),
-                ],
+      data: (passcode) => MobileSettingsDetailPage(
+        title: 'Passcode for Edit/Delete',
+        subtitle: 'Require a passcode before editing or deleting invoices',
+        body: SettingsSection(
+          title: 'Security (this device only)',
+          children: [
+            SwitchTile(
+              title: 'Enable Passcode',
+              value: passcode.editDelete,
+              onChanged: (value) => unawaited(
+                AppLockSettingsActions.setEditDelete(context, ref, value),
               ),
-              if (settings.passcodeForEditDeleteEnabled) ...[
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: _controller,
-                  obscureText: true,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(4),
-                  ],
-                  decoration: InputDecoration(
-                    labelText: '4-digit passcode',
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: AppRadius.lgBorder,
-                    ),
-                  ),
-                  onChanged: (value) => ref
-                      .read(saleInvoiceSettingsProvider.notifier)
-                      .updateSettings((s) => s.copyWith(passcode: value)),
+            ),
+            if (passcode.isAnyOn)
+              SettingsTile(
+                title: 'Change PIN',
+                onTap: () => unawaited(
+                  AppLockSettingsActions.changePasscode(context, ref),
                 ),
-              ],
-            ],
-          ),
-        );
-      },
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

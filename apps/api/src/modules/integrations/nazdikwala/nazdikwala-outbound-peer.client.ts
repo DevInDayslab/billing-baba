@@ -8,8 +8,19 @@ import {
   INTEGRATION_HEADER_TIMESTAMP,
 } from '../shared/integration-request.types';
 import { NazdikwalaIntegrationService } from './nazdikwala-integration.service';
+import type { PeerFailure, PeerResponse } from './nazdikwala-peer-response';
 
 const PEER_TIMEOUT_MS = 12_000;
+
+/** The request got no response. Logged here because callers only see status 0. */
+function noResponse(
+  failure: PeerFailure,
+  path: string,
+  detail?: unknown,
+): PeerResponse {
+  console.warn('Nazdik Wala partner request failed', { failure, path, detail });
+  return { ok: false, status: 0, failure };
+}
 
 async function partnerRequest(
   config: AppConfig,
@@ -19,16 +30,16 @@ async function partnerRequest(
     path: string;
     body?: Record<string, unknown>;
   },
-): Promise<{ ok: boolean; status: number; json?: unknown }> {
+): Promise<PeerResponse> {
   const baseUrl = config.integration?.nazdikwalaApiBaseUrl?.replace(/\/$/, '');
   if (!baseUrl) {
-    return { ok: false, status: 0 };
+    return noResponse('not_configured', input.path);
   }
 
   const service = new NazdikwalaIntegrationService(config);
   const secrets = await service.loadSignOutboundSecrets(input.integrationId);
   if (secrets.length === 0) {
-    return { ok: false, status: 0 };
+    return noResponse('no_credentials', input.path);
   }
 
   const payload =
@@ -53,9 +64,18 @@ async function partnerRequest(
       signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
     });
     const json = await response.json().catch(() => undefined);
+    if (!response.ok) {
+      console.warn('Nazdik Wala partner request refused', {
+        status: response.status,
+        path: input.path,
+        detail: json,
+      });
+    }
     return { ok: response.ok, status: response.status, json };
-  } catch {
-    return { ok: false, status: 0 };
+  } catch (error) {
+    // fetch hides the DNS or socket reason in `cause`.
+    const cause = error instanceof Error ? (error.cause ?? error) : error;
+    return noResponse('network', input.path, String(cause));
   }
 }
 
@@ -65,7 +85,7 @@ export async function getNazdikwalaPartner(
     integrationId: string;
     path: string;
   },
-): Promise<{ ok: boolean; status: number; json?: unknown }> {
+): Promise<PeerResponse> {
   return partnerRequest(config, {
     integrationId: input.integrationId,
     method: 'GET',
@@ -80,7 +100,7 @@ export async function postNazdikwalaPartner(
     path: string;
     body: Record<string, unknown>;
   },
-): Promise<{ ok: boolean; status: number; json?: unknown }> {
+): Promise<PeerResponse> {
   return partnerRequest(config, {
     integrationId: input.integrationId,
     method: 'POST',

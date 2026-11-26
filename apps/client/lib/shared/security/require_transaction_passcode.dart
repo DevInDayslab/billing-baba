@@ -1,6 +1,5 @@
-import 'package:billing_baba/features/app_lock/application/app_lock_settings_actions.dart';
+import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
 import 'package:billing_baba/features/app_lock/presentation/app_lock_verify_dialog.dart';
-import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,23 +19,18 @@ bool transactionActionNeedsPasscode(String action) {
 
 /// Returns `true` when edit/delete (or similar) may proceed.
 ///
-/// When Settings → Transaction → More → passcode for edit/delete is off,
-/// returns `true` immediately.
+/// When Settings → Transaction → More → passcode for edit/delete is off on
+/// this device, returns `true` immediately.
 Future<bool> requireTransactionPasscode(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  final enabled = ref.read(passcodeForEditDeleteEnabledProvider);
-  if (!enabled) return true;
-
+  final settings = await ref.read(devicePasscodeProvider.future);
+  if (!settings.editDelete) return true;
   if (!context.mounted) return false;
-  final configured = await AppLockSettingsActions.ensureDevicePasscode(
-    context,
-    ref,
-  );
-  if (!configured || !context.mounted) return false;
 
-  return showAppLockVerifyDialog(context, ref);
+  final check = await showAppLockVerifyDialog(context);
+  return check != PasscodeCheckResult.cancelled;
 }
 
 Future<void> withTransactionPasscode(

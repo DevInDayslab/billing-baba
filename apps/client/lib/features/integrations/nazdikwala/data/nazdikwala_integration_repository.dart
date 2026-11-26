@@ -1,8 +1,14 @@
 import 'package:billing_baba/core/network/api_endpoints.dart';
+import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_integration_models.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
+
+/// What to tell the shop when an integration request fails.
+String nazdikwalaErrorMessage(Object error) => error is DioException
+    ? ApiErrorParser.userFacingMessage(error)
+    : error.toString().replaceFirst('Exception: ', '');
 
 class NazdikwalaIntegrationRepository {
   NazdikwalaIntegrationRepository(this._dio);
@@ -111,10 +117,17 @@ class NazdikwalaIntegrationRepository {
     );
   }
 
-  Future<List<NazdikwalaOnlineOrder>> listOnlineOrders({String? status}) async {
+  /// [refresh] makes the server re-read unfinished orders from Nazdik Wala.
+  Future<List<NazdikwalaOnlineOrder>> listOnlineOrders({
+    String? status,
+    bool refresh = false,
+  }) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '${ApiEndpoints.nazdikwalaIntegration}/online-orders',
-      queryParameters: status == null ? null : {'status': status},
+      queryParameters: {
+        if (status != null) 'status': status,
+        if (refresh) 'refresh': 'true',
+      },
     );
     final envelope = _unwrap(response.data);
     final raw = envelope['data'];
@@ -127,38 +140,70 @@ class NazdikwalaIntegrationRepository {
         .toList();
   }
 
-  Future<void> acceptOnlineOrder(String onlineOrderId) async {
-    await _dio.patch<Map<String, dynamic>>(
-      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId',
-      data: {'status': 'accepted'},
+  /// One order, re-read from Nazdik Wala when the server can reach it.
+  Future<NazdikwalaOnlineOrder> getOnlineOrder(String onlineOrderId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      _onlineOrderPath(onlineOrderId),
     );
+    return _onlineOrderFrom(response.data);
+  }
+
+  /// Runs an order action and returns the order as Nazdik Wala now has it.
+  Future<NazdikwalaOnlineOrder> runOnlineOrderAction(
+    String onlineOrderId,
+    Map<String, dynamic> request,
+  ) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '${_onlineOrderPath(onlineOrderId)}/actions',
+      data: request,
+    );
+    return _onlineOrderFrom(response.data);
+  }
+
+  Future<String> getPaymentScreenshotBase64(String onlineOrderId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '${_onlineOrderPath(onlineOrderId)}/payment-screenshot',
+    );
+    return _unwrap(response.data)['content_base64'] as String;
+  }
+
+  Future<List<NazdikwalaDeliveryContact>> listDeliveryContacts() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '${ApiEndpoints.nazdikwalaIntegration}/delivery-contacts',
+    );
+    final raw = _unwrap(response.data)['contacts'];
+    if (raw is! List) return const [];
+    return [
+      for (final contact in raw)
+        if (contact is Map)
+          NazdikwalaDeliveryContact(
+            name: contact['name']?.toString() ?? '',
+            phone: contact['phone']?.toString() ?? '',
+          ),
+    ];
+  }
+
+  Future<void> acceptOnlineOrder(String onlineOrderId) async {
+    await runOnlineOrderAction(onlineOrderId, {'action': 'accept'});
   }
 
   Future<void> rejectOnlineOrder(String onlineOrderId) async {
-    await _dio.patch<Map<String, dynamic>>(
-      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId',
-      data: {'status': 'rejected'},
-    );
+    await runOnlineOrderAction(onlineOrderId, {'action': 'reject'});
   }
 
   Future<void> finalizeOnlineOrder(String onlineOrderId) async {
     await _dio.patch<Map<String, dynamic>>(
-      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId',
+      _onlineOrderPath(onlineOrderId),
       data: {'finalize': true},
     );
   }
 
-  Future<void> patchOnlineOrderFulfillment(
-    String onlineOrderId, {
-    String? toStatus,
-    bool assignPlatformDelivery = false,
-  }) async {
-    await _dio.patch<Map<String, dynamic>>(
-      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId',
-      data: {
-        if (toStatus != null) 'to_status': toStatus,
-        if (assignPlatformDelivery) 'assign_platform_delivery': true,
-      },
+  String _onlineOrderPath(String onlineOrderId) =>
+      '${ApiEndpoints.nazdikwalaIntegration}/online-orders/$onlineOrderId';
+
+  NazdikwalaOnlineOrder _onlineOrderFrom(Map<String, dynamic>? body) {
+    return NazdikwalaOnlineOrder.fromJson(
+      _unwrap(body)['data'] as Map<String, dynamic>,
     );
   }
 

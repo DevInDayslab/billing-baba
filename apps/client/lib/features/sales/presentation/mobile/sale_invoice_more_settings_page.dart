@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_detail_page.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_tiles.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -251,7 +252,9 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
             ),
             SettingsTile(
               title: 'Passcode for Edit/Delete',
-              value: settings.passcodeForEditDeleteEnabled
+              value:
+                  (ref.watch(devicePasscodeProvider).value?.editDelete ??
+                      false)
                   ? 'Enabled'
                   : 'Disabled',
               onTap: () => Navigator.of(context).push(

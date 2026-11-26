@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/logging/logging_service.dart';
@@ -88,7 +89,13 @@ abstract final class DesktopMenuActions {
   }
 
   static void openAbout(WidgetRef ref) {
-    go(ref, AppRoutes.settingsTab(SettingsTab.about.id));
+    // Settings needs an open company; otherwise use the public About screen.
+    go(
+      ref,
+      canUseBusinessActions(ref.read(authProvider))
+          ? AppRoutes.settingsTab(SettingsTab.about.id)
+          : AppRoutes.about,
+    );
   }
 
   static Future<void> checkForUpdates(WidgetRef ref) async {
@@ -96,7 +103,7 @@ abstract final class DesktopMenuActions {
     await ref.read(updateControllerProvider.notifier).checkManually();
     final state = ref.read(updateControllerProvider);
     if (state.status == UpdateStatus.updateAvailable) {
-      showUpdateDialog(isForced: state.isForced);
+      unawaited(showUpdateDialog(isForced: state.isForced));
     }
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/app_lock/presentation/widgets/app_lock_pin_boxes.dart';
 import 'package:flutter/material.dart';
@@ -11,32 +13,8 @@ Future<String?> showGeneralPasscodeSetupDialog(BuildContext context) {
   );
 }
 
-Future<String?> showGeneralPasscodeVerifyDialog(
-  BuildContext context, {
-  required String title,
-  required String message,
-}) {
-  return showDialog<String>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => _GeneralPasscodeSetupDialog(
-      title: title,
-      message: message,
-      confirmLabel: 'Continue',
-    ),
-  );
-}
-
 class _GeneralPasscodeSetupDialog extends StatefulWidget {
-  const _GeneralPasscodeSetupDialog({
-    this.title = 'Set app passcode',
-    this.message = 'Choose a 4-digit passcode to protect app access.',
-    this.confirmLabel = 'Save',
-  });
-
-  final String title;
-  final String message;
-  final String confirmLabel;
+  const _GeneralPasscodeSetupDialog();
 
   @override
   State<_GeneralPasscodeSetupDialog> createState() =>
@@ -69,7 +47,7 @@ class _GeneralPasscodeSetupDialogState extends State<_GeneralPasscodeSetupDialog
   void _submit() {
     final value = _controller.text.trim();
     if (!RegExp(r'^\d{4}$').hasMatch(value)) {
-      HapticFeedback.mediumImpact();
+      unawaited(HapticFeedback.mediumImpact());
       setState(() {
         _error = 'Enter a 4-digit passcode';
         _shakeCount++;
@@ -116,7 +94,7 @@ class _GeneralPasscodeSetupDialogState extends State<_GeneralPasscodeSetupDialog
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                widget.title,
+                'Set passcode',
                 textAlign: TextAlign.center,
                 style: Theme.of(
                   context,
@@ -124,7 +102,7 @@ class _GeneralPasscodeSetupDialogState extends State<_GeneralPasscodeSetupDialog
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                widget.message,
+                'Choose a 4-digit passcode. It applies to this device only.',
                 textAlign: TextAlign.center,
                 style: AppTypography.inter(
                   fontSize: AppTypography.bodySmallSize,
@@ -157,7 +135,7 @@ class _GeneralPasscodeSetupDialogState extends State<_GeneralPasscodeSetupDialog
               const SizedBox(height: AppSpacing.lg),
               FilledButton(
                 onPressed: _isComplete ? _submit : null,
-                child: Text(widget.confirmLabel),
+                child: const Text('Save'),
               ),
               const SizedBox(height: AppSpacing.xs),
               TextButton(

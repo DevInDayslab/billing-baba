@@ -1,5 +1,9 @@
-﻿import 'package:billing_baba/core/theme/app_theme.dart';
+﻿import 'dart:async';
+
+import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
+import 'package:billing_baba/features/app_lock/application/app_lock_settings_actions.dart';
+import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/models/business_model.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
@@ -485,21 +489,13 @@ class _DesktopTransactionSettingsScreenState
               ),
             ),
             TransactionSettingsCheckboxRow(
-              label: 'Enable Passcode for transaction edit/delete',
-              value: settings.passcodeForEditDeleteEnabled,
+              label: 'Enable Passcode for transaction edit/delete (this device)',
+              value:
+                  ref.watch(devicePasscodeProvider).value?.editDelete ?? false,
               infoKey: TransactionSettingsInfoKey.passcodeEditDelete,
-              onChanged: (v) async {
-                final enabled = v ?? false;
-                await patch(
-                  (s) => s.copyWith(passcodeForEditDeleteEnabled: enabled),
-                );
-                if (enabled && context.mounted) {
-                  await DesktopTransactionSettingsScreen.openSettingsDialog(
-                    context,
-                    const SaleInvoicePasscodeSettingsPage(),
-                  );
-                }
-              },
+              onChanged: (v) => unawaited(
+                AppLockSettingsActions.setEditDelete(context, ref, v ?? false),
+              ),
             ),
             TransactionSettingsCheckboxRow(
               label: 'Discount During Payments',

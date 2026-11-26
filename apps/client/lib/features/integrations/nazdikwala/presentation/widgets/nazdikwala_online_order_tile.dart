@@ -1,31 +1,25 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_action.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_fulfillment.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_models.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/domain/nazdikwala_online_order_status_chip.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/widgets/nazdikwala_online_order_progress_stepper.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/widgets/nazdikwala_order_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-
-typedef NazdikwalaFulfillmentHandler = void Function(
-  NazdikwalaFulfillmentAction action,
-);
 
 class NazdikwalaOnlineOrderTile extends StatefulWidget {
   const NazdikwalaOnlineOrderTile({
     required this.order,
-    required this.onAccept,
-    required this.onReject,
+    required this.onAction,
     required this.onFinalize,
-    this.onFulfillment,
     this.isBusy = false,
     super.key,
   });
 
   final NazdikwalaOnlineOrder order;
-  final VoidCallback? onAccept;
-  final VoidCallback? onReject;
+  final ValueChanged<NazdikwalaOrderAction> onAction;
   final VoidCallback? onFinalize;
-  final NazdikwalaFulfillmentHandler? onFulfillment;
   final bool isBusy;
 
   @override
@@ -42,8 +36,12 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
     final statusChip = resolveNazdikwalaOnlineOrderStatusChip(order);
     final nwStatus = order.nwOrderStatus ?? '';
     final currentStep = timelineCurrentStep(nwStatus);
-    final fulfillmentActions = resolveFulfillmentActions(order);
-    final paymentBlocked = isPaymentBlockingFulfillment(order);
+    final actions = nazdikwalaOrderActions(order);
+    final blockedReason = order.fulfillmentBlockedReason.isNotEmpty
+        ? order.fulfillmentBlockedReason
+        : isPaymentBlockingFulfillment(order)
+            ? 'Confirm the customer payment before fulfilment.'
+            : null;
 
     return Container(
       decoration: BoxDecoration(
@@ -126,7 +124,9 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
                       ),
                     ],
                   ),
-                  if (order.status == 'accepted' && currentStep != null) ...[
+                  if (order.status == 'accepted' &&
+                      nwStatus != 'DISPUTED' &&
+                      currentStep != null) ...[
                     const SizedBox(height: 12),
                     NazdikwalaOnlineOrderProgressStepper(
                       order: order,
@@ -180,16 +180,25 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
                         ),
                       ),
                   ],
+                  if (NazdikwalaDeliveryCard.isNeededFor(order)) ...[
+                    const SizedBox(height: 10),
+                    NazdikwalaDeliveryCard(order: order),
+                  ],
                 ],
               ),
             ),
           ],
-          if (paymentBlocked) ...[
+          if (NazdikwalaPaymentVerificationCard.isNeededFor(order))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: NazdikwalaPaymentVerificationCard(order: order),
+            ),
+          if (order.isActiveInStore && blockedReason != null) ...[
             const Divider(height: 1, color: AppColors.divider),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Text(
-                'Confirm customer payment in Nazdikwala before fulfillment.',
+                blockedReason,
                 style: AppTypography.inter(
                   fontSize: 12,
                   color: AppColors.warning,
@@ -197,17 +206,15 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
               ),
             ),
           ],
-          if (_hasActions) ...[
+          if (actions.isNotEmpty || widget.onFinalize != null) ...[
             const Divider(height: 1, color: AppColors.divider),
             Padding(
               padding: const EdgeInsets.all(12),
               child: _ActionArea(
                 isBusy: widget.isBusy,
-                onAccept: widget.onAccept,
-                onReject: widget.onReject,
+                actions: actions,
+                onAction: widget.onAction,
                 onFinalize: widget.onFinalize,
-                onFulfillment: widget.onFulfillment,
-                fulfillmentActions: fulfillmentActions,
               ),
             ),
           ],
@@ -215,13 +222,6 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
       ),
     );
   }
-
-  bool get _hasActions =>
-      widget.onAccept != null ||
-      widget.onReject != null ||
-      widget.onFinalize != null ||
-      (widget.onFulfillment != null &&
-          resolveFulfillmentActions(widget.order).isNotEmpty);
 
   static String _formatReceived(DateTime at) {
     final local = at.toLocal();
@@ -259,90 +259,55 @@ class _MetaRow extends StatelessWidget {
 class _ActionArea extends StatelessWidget {
   const _ActionArea({
     required this.isBusy,
-    required this.onAccept,
-    required this.onReject,
+    required this.actions,
+    required this.onAction,
     required this.onFinalize,
-    required this.onFulfillment,
-    required this.fulfillmentActions,
   });
 
   final bool isBusy;
-  final VoidCallback? onAccept;
-  final VoidCallback? onReject;
+  final List<NazdikwalaOrderAction> actions;
+  final ValueChanged<NazdikwalaOrderAction> onAction;
   final VoidCallback? onFinalize;
-  final NazdikwalaFulfillmentHandler? onFulfillment;
-  final List<NazdikwalaFulfillmentAction> fulfillmentActions;
 
   @override
   Widget build(BuildContext context) {
-    if (onReject != null && onAccept != null) {
-      return Row(
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: isBusy ? null : onReject,
-              child: const Text('Decline'),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: FilledButton(
-              onPressed: isBusy ? null : onAccept,
-              style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-              child: isBusy ? _busyIndicator() : const Text('Accept order'),
-            ),
-          ),
-        ],
-      );
-    }
-
-    if (onFulfillment != null && fulfillmentActions.isNotEmpty) {
-      NazdikwalaFulfillmentAction? selectedPrimary;
-      for (final action in fulfillmentActions) {
-        if (action.isPrimary) {
-          selectedPrimary = action;
-          break;
-        }
-      }
-      final primaryAction = selectedPrimary ?? fulfillmentActions.last;
-      final secondary =
-          fulfillmentActions.where((a) => !a.isPrimary).toList();
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final primary = primaryNazdikwalaOrderAction(actions);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        if (primary != null)
           FilledButton(
-            onPressed: isBusy ? null : () => onFulfillment!(primaryAction),
+            onPressed: isBusy ? null : () => onAction(primary),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
-            child: isBusy ? _busyIndicator() : Text(primaryAction.label),
+            child: isBusy ? _busyIndicator() : Text(primary.label),
           ),
-          for (final action in secondary) ...[
-            const SizedBox(height: 8),
+        for (final action in actions)
+          if (action != primary)
             OutlinedButton(
-              onPressed: isBusy ? null : () => onFulfillment!(action),
+              onPressed: isBusy ? null : () => onAction(action),
+              style: action.type.isDestructive
+                  ? OutlinedButton.styleFrom(foregroundColor: AppColors.error)
+                  : null,
               child: Text(action.label),
             ),
-          ],
-        ],
-      );
-    }
-
-    if (onFinalize != null) {
-      return FilledButton.icon(
-        onPressed: isBusy ? null : onFinalize,
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          padding: const EdgeInsets.symmetric(vertical: 12),
-        ),
-        icon: isBusy ? _busyIndicator() : const Icon(LucideIcons.fileText, size: 18),
-        label: const Text('Create invoice'),
-      );
-    }
-
-    return const SizedBox.shrink();
+        if (onFinalize != null)
+          FilledButton.icon(
+            onPressed: isBusy ? null : onFinalize,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            icon: isBusy
+                ? _busyIndicator()
+                : const Icon(LucideIcons.fileText, size: 18),
+            label: const Text('Create invoice'),
+          ),
+      ],
+    );
   }
 
   Widget _busyIndicator() {

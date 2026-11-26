@@ -11,6 +11,9 @@ String nazdikwalaPaymentStatusLabel(String status) {
   return switch (status.toUpperCase()) {
     'PENDING' => 'Pending',
     'VENDOR_PAYMENT_CONFIRMED' || 'VENDOR_CONFIRMED' => 'Payment confirmed',
+    'CUSTOMER_MARKED_PAID' => 'Customer marked paid',
+    'CAPTURED' => 'Paid',
+    'REFUNDED' => 'Refunded',
     'DISPUTED' => 'Disputed',
     '' => '—',
     _ => status.replaceAll('_', ' '),
@@ -29,6 +32,14 @@ class NazdikwalaOnlineOrderLineItem {
   final int quantity;
   final String displayUnitPrice;
   final String? quantityLabel;
+}
+
+/// A rider the shop has used before.
+class NazdikwalaDeliveryContact {
+  const NazdikwalaDeliveryContact({required this.name, required this.phone});
+
+  final String name;
+  final String phone;
 }
 
 class NazdikwalaOnlineOrder {
@@ -186,10 +197,50 @@ class NazdikwalaOnlineOrder {
     return false;
   }
 
+  String get riderName => _text(orderPayload?['rider_name']);
+
+  String get riderPhone => _text(orderPayload?['rider_phone']);
+
+  String get customerNotes => _text(orderPayload?['customer_notes']);
+
+  String get customerAddress {
+    final customer = orderPayload?['customer_snapshot'];
+    return customer is Map ? _text(customer['address']) : '';
+  }
+
+  /// Why the next fulfilment step is unavailable, as told by Nazdik Wala.
+  String get fulfillmentBlockedReason =>
+      _text(orderPayload?['fulfillment_blocked_reason']);
+
+  bool get hasPaymentScreenshot {
+    final claim = orderPayload?['payment_confirmation'];
+    return claim is Map && claim['has_screenshot'] == true;
+  }
+
+  String get paymentClaimedAt {
+    final claim = orderPayload?['payment_confirmation'];
+    return claim is Map ? _text(claim['claimed_at']) : '';
+  }
+
+  bool get hasPendingRefund {
+    final refunds = orderPayload?['refunds'];
+    return refunds is List &&
+        refunds.any((r) => r is Map && r['status'] == 'PENDING');
+  }
+
+  static String _text(Object? value) => value?.toString().trim() ?? '';
+
   bool get isActiveInStore {
     if (awaitsVendorAcceptance) return true;
+    // A refund the shop still owes keeps the order in view.
+    if (hasPendingRefund) return true;
     if (status == 'accepted') {
-      const inFlight = {'CONFIRMED', 'PACKING', 'OUT_FOR_DELIVERY'};
+      const inFlight = {
+        'CONFIRMED',
+        'PACKING',
+        'OUT_FOR_DELIVERY',
+        'DISPUTED',
+      };
       final nw = nwOrderStatus ?? '';
       if (inFlight.contains(nw)) return true;
     }

@@ -13,6 +13,7 @@ import {
 } from '../../bank-accounts/sync-expense-movement';
 import { afterLoanTransactionRowMutation } from '../../bank-accounts/sync-loan-movement';
 import { afterOtherIncomeRowMutation } from '../../bank-accounts/sync-other-income-movement';
+import { scheduleLibrarySync } from '../../inventory/library-sync.service';
 import { getRowEntity, listRowEntities } from './row-entities';
 import { applyItemLocationFromSyncRow, applyItemOpeningStockFromSyncRow } from './sync-item-opening-stock';
 import type { ApplyOutcome, RowMutationInput } from './sync-apply.types';
@@ -168,6 +169,7 @@ export class RowApplier {
         }
       }
       if (input.entityType === 'items') {
+        if (input.operation === 'create') scheduleLibrarySync();
         try {
           await applyItemLocationFromSyncRow(this.db, input);
           await applyItemOpeningStockFromSyncRow(this.db, input);

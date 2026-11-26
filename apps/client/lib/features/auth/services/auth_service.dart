@@ -600,6 +600,7 @@ class AuthService {
               'name': b.name,
               'role': b.role,
               'gstin': b.gstin,
+              BusinessCache.loginSummaryKey: true,
             },
           )
           .toList(),

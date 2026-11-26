@@ -422,6 +422,8 @@ async function seedProduct(
       opening_cost_per_unit: isService ? undefined : product.purchasePrice,
       opening_godown_id: isService ? undefined : godownId,
     },
+    // Demo data must not reach the shared master library.
+    { shareWithLibrary: false },
   );
 
   return {

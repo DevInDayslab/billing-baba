@@ -12,6 +12,8 @@ import {
   reconnectBodySchema,
   catalogImportBodySchema,
   catalogImportCandidatesQuerySchema,
+  onlineOrderActionBodySchema,
+  onlineOrderParamsSchema,
 } from './nazdikwala-integration.schemas';
 import { NazdikwalaIntegrationService } from './nazdikwala-integration.service';
 import {
@@ -22,6 +24,14 @@ import { listItemAvailabilityForBusiness } from './nazdikwala-item-availability'
 import { NazdikwalaOnlineOrderService } from './nazdikwala-online-order.service';
 import type { IntegrationRawBodyRequest } from '../shared/integration-request.types';
 import { requireAuthContext } from '../../inventory/inventory.controller-helpers';
+
+function onlineOrderIdOf(request: FastifyRequest): string {
+  const parsed = onlineOrderParamsSchema.safeParse(request.params);
+  if (!parsed.success) {
+    throw new AppError('VALIDATION_ERROR', 'Invalid online order id', 400);
+  }
+  return parsed.data.onlineOrderId;
+}
 
 export function createNazdikwalaIntegrationController(config: AppConfig) {
   const service = new NazdikwalaIntegrationService(config);
@@ -356,10 +366,59 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       if (!businessId) {
         throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
       }
-      const query = request.query as { status?: string };
+      const query = request.query as { status?: string; refresh?: string };
       const orders = new NazdikwalaOnlineOrderService(config);
-      const result = await orders.list(businessId, query.status);
+      const result = await orders.list(businessId, query.status, {
+        refresh: query.refresh === 'true',
+      });
       return sendData(reply, result);
+    },
+
+    getOnlineOrder: async (request: FastifyRequest, reply: FastifyReply) => {
+      const { businessId } = requireAuthContext(request);
+      const orders = new NazdikwalaOnlineOrderService(config);
+      const result = await orders.get(businessId, onlineOrderIdOf(request));
+      return sendData(reply, result);
+    },
+
+    runOnlineOrderAction: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const { businessId } = requireAuthContext(request);
+      const parsed = onlineOrderActionBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
+      }
+      const orders = new NazdikwalaOnlineOrderService(config);
+      const result = await orders.runAction(
+        businessId,
+        onlineOrderIdOf(request),
+        parsed.data,
+      );
+      return sendData(reply, result);
+    },
+
+    getOnlineOrderPaymentScreenshot: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const { businessId } = requireAuthContext(request);
+      const orders = new NazdikwalaOnlineOrderService(config);
+      const result = await orders.paymentScreenshot(
+        businessId,
+        onlineOrderIdOf(request),
+      );
+      return sendData(reply, result);
+    },
+
+    listDeliveryContacts: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
+      const { businessId } = requireAuthContext(request);
+      const orders = new NazdikwalaOnlineOrderService(config);
+      return sendData(reply, await orders.deliveryContacts(businessId));
     },
 
     patchOnlineOrder: async (request: FastifyRequest, reply: FastifyReply) => {

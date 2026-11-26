@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:billing_baba/features/app_lock/application/app_lock_providers.dart';
+import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
 import 'package:billing_baba/features/app_lock/domain/app_lock_state.dart';
+import 'package:billing_baba/features/app_lock/domain/device_passcode_settings.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
-import 'package:billing_baba/features/business/application/business_service.dart';
-import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _maxAttempts = 5;
@@ -12,15 +12,14 @@ const _cooldownDuration = Duration(seconds: 30);
 
 /// Shared app lock controller — gates UI only; sync and background work continue.
 class AppLockController extends Notifier<AppLockState> {
+  var _syncGeneration = 0;
+
   @override
   AppLockState build() {
-    ref.listen(generalSettingsProvider, (_, __) {
+    ref.listen(devicePasscodeProvider, (_, _) {
       unawaited(syncWithSettings());
     });
-    ref.listen(currentBusinessProvider, (_, __) {
-      unawaited(syncWithSettings());
-    });
-    ref.listen(authProvider, (_, __) {
+    ref.listen(authProvider, (_, _) {
       unawaited(syncWithSettings());
     });
     Future.microtask(syncWithSettings);
@@ -28,47 +27,45 @@ class AppLockController extends Notifier<AppLockState> {
   }
 
   Future<void> syncWithSettings() async {
+    final generation = ++_syncGeneration;
     final auth = ref.read(authProvider);
     if (auth.status != AuthStatus.authenticated) {
       state = const AppLockState(status: AppLockStatus.disabled);
       return;
     }
 
-    final enabled =
-        ref.read(generalSettingsProvider).value?.enablePasscode ?? false;
-    if (!enabled) {
+    // Prefer the value already loaded: inside a change listener, `.future` can
+    // still hold the previous one.
+    final current = ref.read(devicePasscodeProvider);
+    final settings = current is AsyncData<DevicePasscodeSettings> &&
+            !current.isLoading
+        ? current.value
+        : await ref.read(devicePasscodeProvider.future);
+    final repo = await ref.read(appLockRepositoryProvider.future);
+    // A newer sync has started; its result wins.
+    if (generation != _syncGeneration) return;
+    // The company is briefly unknown while switching or reloading. Keep the
+    // gate as it is instead of dropping it.
+    if (repo.businessId.isEmpty) return;
+    if (!settings.appLock) {
       state = const AppLockState(status: AppLockStatus.disabled);
       return;
     }
 
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    final hasHash = await repo.hasPinHash();
-    if (!hasHash) {
-      state = state.copyWith(
-        status: AppLockStatus.needsSetup,
-        clearError: true,
-        clearCooldown: true,
-        failedAttempts: 0,
-      );
-      return;
-    }
-
-    if (state.status == AppLockStatus.unlocked) {
+    final isSameCompany = state.businessId == repo.businessId;
+    if (state.status == AppLockStatus.unlocked && isSameCompany) {
       return;
     }
 
     state = state.copyWith(
       status: AppLockStatus.locked,
+      businessId: repo.businessId,
       clearError: true,
     );
   }
 
   void lock() {
-    final enabled =
-        ref.read(generalSettingsProvider).value?.enablePasscode ?? false;
-    if (!enabled) return;
-    if (state.status == AppLockStatus.needsSetup) return;
-    if (state.status == AppLockStatus.disabled) return;
+    if (state.status != AppLockStatus.unlocked) return;
     state = state.copyWith(
       status: AppLockStatus.locked,
       clearError: true,
@@ -88,9 +85,9 @@ class AppLockController extends Notifier<AppLockState> {
       final repo = await ref.read(appLockRepositoryProvider.future);
       final ok = await repo.verifyPin(pin);
       if (ok) {
-        state = const AppLockState(
+        state = AppLockState(
           status: AppLockStatus.unlocked,
-          failedAttempts: 0,
+          businessId: repo.businessId,
         );
         return true;
       }
@@ -99,7 +96,7 @@ class AppLockController extends Notifier<AppLockState> {
       if (attempts >= _maxAttempts) {
         state = AppLockState(
           status: AppLockStatus.locked,
-          failedAttempts: 0,
+          businessId: repo.businessId,
           cooldownUntil: DateTime.now().add(_cooldownDuration),
           errorMessage: 'Too many attempts. Wait 30 seconds.',
         );
@@ -119,18 +116,6 @@ class AppLockController extends Notifier<AppLockState> {
     }
   }
 
-  Future<void> saveLocalPin(String pin) async {
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    await repo.savePin(pin);
-    state = const AppLockState(status: AppLockStatus.unlocked);
-  }
-
-  Future<void> clearLocalPin() async {
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    await repo.clearPin();
-    await syncWithSettings();
-  }
-
   void resetAttemptCounter() {
     state = state.copyWith(
       failedAttempts: 0,
@@ -139,13 +124,12 @@ class AppLockController extends Notifier<AppLockState> {
     );
   }
 
-  Future<void> completeForgotPinReset() async {
-    await clearLocalPin();
-    state = state.copyWith(status: AppLockStatus.needsSetup);
-  }
-
   void markUnlocked() {
-    state = const AppLockState(status: AppLockStatus.unlocked);
+    final repo = ref.read(appLockRepositoryProvider).value;
+    state = AppLockState(
+      status: AppLockStatus.unlocked,
+      businessId: repo?.businessId ?? '',
+    );
   }
 
   /// PIN check for transaction prompts — does not unlock the app shell.
@@ -173,7 +157,7 @@ class AppLockController extends Notifier<AppLockState> {
     if (attempts >= _maxAttempts) {
       state = AppLockState(
         status: preservedStatus,
-        failedAttempts: 0,
+        businessId: state.businessId,
         cooldownUntil: DateTime.now().add(_cooldownDuration),
         errorMessage:
             'Too many attempts. Wait ${_cooldownDuration.inSeconds} seconds.',

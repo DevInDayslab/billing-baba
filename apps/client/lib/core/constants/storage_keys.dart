@@ -92,6 +92,11 @@ abstract final class StorageKeys {
   static String appPasscodeHashFor(String businessId) =>
       'app_passcode_hash_$businessId';
 
+  /// Which passcode protections are on for this device — secure storage only,
+  /// never synced.
+  static String devicePasscodeSettingsFor(String businessId) =>
+      'device_passcode_settings_$businessId';
+
   /// Stable install-lifetime sync device id (UUID).
   static const syncDeviceId = 'sync_device_id';
 
@@ -138,4 +143,7 @@ abstract final class StorageKeys {
   /// Nazdikwala online orders that already raised an in-app notification.
   static String nazdikwalaNotifiedOrderIdsFor(String businessId) =>
       'nazdikwala_notified_order_ids_$businessId';
+
+  static String nazdikwalaSeenNotificationIdsFor(String businessId) =>
+      'nazdikwala_seen_notification_ids_$businessId';
 }
