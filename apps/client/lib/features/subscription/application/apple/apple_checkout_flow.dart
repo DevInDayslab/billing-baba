@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/subscription/application/apple/apple_iap_providers.dart';
 import 'package:billing_baba/features/subscription/application/apple/apple_iap_service.dart';
 import 'package:billing_baba/features/subscription/application/subscription_checkout_busy_provider.dart';
@@ -54,7 +55,13 @@ class AppleCheckoutFlow {
             verifyResult: VerifyPaymentResult(
               activated: true,
               plan: SubscriptionPlanType.pro,
-              expiresAt: result.expiresAt ?? DateTime.now(),
+              // A plan change returns no new expiry: show the current one.
+              expiresAt:
+                  result.expiresAt ??
+                  DateTime.tryParse(
+                    _ref.read(accountEntitlementsProvider)?.expiresAt ?? '',
+                  )?.toLocal() ??
+                  DateTime.now(),
             ),
           ),
         ),

@@ -41,16 +41,18 @@ typedef AppleApiLoader = Future<AppleSubscriptionApi> Function();
 
 /// StoreKit 2 purchase handling. Entitlement is never decided locally: every
 /// transaction's signed JWS goes to the backend, and a transaction is only
-/// **finished** after the backend has accepted it, so an interrupted
-/// activation is redelivered by StoreKit on the next launch.
+/// **finished** after the backend has accepted it (or permanently refused it).
+/// Anything left unfinished is retried by [syncPending] — on sign-in, when the
+/// app resumes, before a new purchase and from "check status".
 class AppleIapService {
   AppleIapService({
     required this.gateway,
     required this.apiLoader,
     required this.accountToken,
     required this.onEntitlementChanged,
-    this.restoreSettleDelay = const Duration(seconds: 2),
-    this.purchaseTimeout = const Duration(minutes: 15),
+    this.log,
+    this.purchaseTimeout = const Duration(minutes: 2),
+    this.planChangeGrace = const Duration(seconds: 5),
   });
 
   final AppleStoreGateway gateway;
@@ -61,23 +63,46 @@ class AppleIapService {
 
   /// Called after the backend changed the entitlement (refresh from server).
   final Future<void> Function() onEntitlementChanged;
-  final Duration restoreSettleDelay;
+
+  /// Diagnostics sink (no tokens or personal data are passed to it).
+  final void Function(String message)? log;
+
+  /// How long to wait for activation after the Apple sheet closed.
   final Duration purchaseTimeout;
+
+  /// How long to wait for the bought product before treating an update for a
+  /// sibling product as a plan change that applies at the next renewal.
+  final Duration planChangeGrace;
+
+  static const _activationPendingMessage =
+      'Your purchase went through with Apple, but we could not activate it '
+      'yet. Keep the app open with an internet connection, or tap Restore '
+      'Purchases.';
+  static const _busyResult = ApplePurchaseResult(
+    ApplePurchaseStatus.failed,
+    message: 'Another purchase is already in progress.',
+  );
+  static const _signInResult = ApplePurchaseResult(
+    ApplePurchaseStatus.failed,
+    message: 'Please sign in again before subscribing.',
+  );
 
   StreamSubscription<List<PurchaseDetails>>? _subscription;
   _ActivePurchase? _active;
-  List<PurchaseDetails>? _restoreBuffer;
+  var _busy = false;
+  Future<List<ApplePurchaseResult>>? _syncing;
+  final _processing = <String, Future<ApplePurchaseResult>>{};
 
   static final _uuid = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
 
   /// Starts listening for StoreKit transactions (renewals, ask-to-buy
-  /// approvals and anything left unfinished from a previous run).
+  /// approvals, purchases made outside the app).
   void start() {
     _subscription ??= gateway.purchaseStream.listen(
       (updates) => unawaited(_onUpdates(updates)),
-      onError: (Object _) {},
+      onError: (Object error) => log?.call('[IAP] stream error: $error'),
     );
   }
 
@@ -90,33 +115,81 @@ class AppleIapService {
     if (productIds.isEmpty) return const [];
     if (!await gateway.isAvailable()) {
       throw const AppleStoreUnavailableException(
-        'The App Store is not available right now. Please try again later.',
+        'In-app purchases are turned off or unavailable on this device.',
       );
     }
     final response = await gateway.queryProducts(productIds);
-    if (response.error != null) {
+    final error = response.error;
+    if (error != null || response.notFoundIDs.isNotEmpty) {
+      log?.call(
+        '[IAP] product query: found=${response.productDetails.length} '
+        'notFound=${response.notFoundIDs} '
+        'error=${error == null ? 'none' : '${error.code} ${error.message}'}',
+      );
+    }
+    if (error != null) {
       throw const AppleStoreUnavailableException(
         "Couldn't load subscription options from the App Store. "
         'Check your connection and try again.',
       );
     }
+    if (response.productDetails.isEmpty) {
+      throw const AppleStoreUnavailableException(
+        'Subscriptions are not available from the App Store yet. Please try '
+        'again later.',
+      );
+    }
     return response.productDetails;
   }
 
-  Future<ApplePurchaseResult> purchase(ProductDetails product) async {
-    start();
-    if (_active != null) {
-      return const ApplePurchaseResult(
-        ApplePurchaseStatus.failed,
-        message: 'Another purchase is already in progress.',
-      );
-    }
+  /// Verifies every unfinished transaction. Safe to call at any time; does
+  /// nothing while signed out, and concurrent calls share one run.
+  Future<List<ApplePurchaseResult>> syncPending() {
+    return _syncing ??= _syncPending().whenComplete(() {
+      _syncing = null;
+    });
+  }
 
+  Future<List<ApplePurchaseResult>> _syncPending() async {
+    start();
+    try {
+      if (await accountToken() == null) return const [];
+      final pending = await gateway.unfinished();
+      return [for (final details in pending) await _process(details)];
+    } on Object catch (error) {
+      log?.call('[IAP] pending sync failed: ${error.runtimeType}');
+      return const [];
+    }
+  }
+
+  Future<ApplePurchaseResult> purchase(ProductDetails product) async {
+    if (_busy) return _busyResult;
+    _busy = true;
+    try {
+      return await _purchase(product);
+    } finally {
+      _active = null;
+      _busy = false;
+    }
+  }
+
+  Future<ApplePurchaseResult> _purchase(ProductDetails product) async {
+    start();
     final token = await accountToken();
-    if (token == null || !_uuid.hasMatch(token)) {
+    if (token == null || !_uuid.hasMatch(token)) return _signInResult;
+
+    // An earlier unfinished transaction for this product may already be paid
+    // for (and StoreKit would refuse to sell it again): settle it first.
+    final earlier = (await syncPending()).where(
+      (r) => r.productId == product.id,
+    );
+    for (final result in earlier) {
+      if (result.isSuccess) return result;
+    }
+    if (earlier.any((r) => r.status == ApplePurchaseStatus.pending)) {
       return const ApplePurchaseResult(
-        ApplePurchaseStatus.failed,
-        message: 'Please sign in again before subscribing.',
+        ApplePurchaseStatus.pending,
+        message: _activationPendingMessage,
       );
     }
 
@@ -150,15 +223,39 @@ class AppleIapService {
         );
       }
       return await active.completer.future.timeout(
-        purchaseTimeout,
-        onTimeout: () => const ApplePurchaseResult(
-          ApplePurchaseStatus.pending,
-          message:
-              'Your purchase is still being processed. We will update your '
-              'plan as soon as Apple confirms it.',
-        ),
+        planChangeGrace,
+        onTimeout: () async {
+          // Switching duration inside the subscription group can report the
+          // current product; the change applies at the next renewal.
+          if (active.otherProductSucceeded) {
+            return ApplePurchaseResult(
+              ApplePurchaseStatus.success,
+              productId: product.id,
+              message: 'Your plan change applies at the next renewal.',
+            );
+          }
+          return active.completer.future.timeout(
+            purchaseTimeout,
+            onTimeout: () => const ApplePurchaseResult(
+              ApplePurchaseStatus.pending,
+              message:
+                  'Your purchase is still being processed. We will update your '
+                  'plan as soon as Apple confirms it.',
+            ),
+          );
+        },
       );
     } on PlatformException catch (error) {
+      log?.call('[IAP] purchase error: ${error.code}');
+      if (error.code.contains('cancel')) {
+        return const ApplePurchaseResult(ApplePurchaseStatus.cancelled);
+      }
+      if (error.code.contains('duplicate_product')) {
+        return const ApplePurchaseResult(
+          ApplePurchaseStatus.pending,
+          message: _activationPendingMessage,
+        );
+      }
       return ApplePurchaseResult(
         ApplePurchaseStatus.failed,
         message: describeError(error),
@@ -168,25 +265,30 @@ class AppleIapService {
         ApplePurchaseStatus.failed,
         message: describeError(error),
       );
-    } finally {
-      _active = null;
     }
   }
 
-  /// "Restore Purchases": re-syncs with the App Store, then asks the backend to
-  /// verify every transaction it finds.
+  /// "Restore Purchases": reads what the Apple ID owns (syncing with the App
+  /// Store if nothing is cached yet) and asks the backend to verify it.
   Future<ApplePurchaseResult> restore() async {
+    if (_busy) return _busyResult;
+    _busy = true;
     start();
-    _restoreBuffer = <PurchaseDetails>[];
     try {
-      await gateway.restore();
-      await Future<void>.delayed(restoreSettleDelay);
-      final found = List<PurchaseDetails>.of(_restoreBuffer ?? const []);
+      if (await accountToken() == null) return _signInResult;
+
+      var owned = await gateway.currentEntitlements();
+      var unfinished = await gateway.unfinished();
+      if (owned.isEmpty && unfinished.isEmpty) {
+        await gateway.sync();
+        owned = await gateway.currentEntitlements();
+        unfinished = await gateway.unfinished();
+      }
       final signed = <String>{
-        for (final d in found)
+        for (final d in [...owned, ...unfinished])
           if (d.verificationData.serverVerificationData.isNotEmpty)
             d.verificationData.serverVerificationData,
-      }.toList();
+      }.take(50).toList();
       if (signed.isEmpty) {
         return const ApplePurchaseResult(
           ApplePurchaseStatus.failed,
@@ -196,12 +298,9 @@ class AppleIapService {
 
       final api = await apiLoader();
       final result = await api.restore(signed);
-      if (result.restored > 0) {
-        for (final details in found) {
-          await _finish(details);
-        }
-      }
-      await onEntitlementChanged();
+      // Clears anything the restore just activated from the pending queue.
+      await syncPending();
+      await _refreshEntitlement();
       if (result.entitled) {
         return const ApplePurchaseResult(ApplePurchaseStatus.success);
       }
@@ -209,13 +308,19 @@ class AppleIapService {
         ApplePurchaseStatus.failed,
         message: 'No active subscription was found for this Apple ID.',
       );
+    } on PlatformException catch (error) {
+      log?.call('[IAP] restore error: ${error.code}');
+      return ApplePurchaseResult(
+        ApplePurchaseStatus.failed,
+        message: describeError(error),
+      );
     } on Object catch (error) {
       return ApplePurchaseResult(
         ApplePurchaseStatus.failed,
         message: describeError(error),
       );
     } finally {
-      _restoreBuffer = null;
+      _busy = false;
     }
   }
 
@@ -223,8 +328,9 @@ class AppleIapService {
     for (final details in updates) {
       try {
         await _handle(details);
-      } on Object {
+      } on Object catch (error) {
         // One bad transaction must not stop the others.
+        log?.call('[IAP] update failed: ${error.runtimeType}');
       }
     }
   }
@@ -242,13 +348,12 @@ class AppleIapService {
           ),
         );
       case PurchaseStatus.canceled:
-        await _finish(details);
         _resolve(
           details.productID,
           const ApplePurchaseResult(ApplePurchaseStatus.cancelled),
         );
-      case PurchaseStatus.error:
         await _finish(details);
+      case PurchaseStatus.error:
         final cancelled = (details.error?.code ?? '').contains('cancel');
         _resolve(
           details.productID,
@@ -259,93 +364,105 @@ class AppleIapService {
                   message: 'The purchase could not be completed.',
                 ),
         );
+        await _finish(details);
       case PurchaseStatus.purchased:
       case PurchaseStatus.restored:
-        final buffer = _restoreBuffer;
-        if (buffer != null) {
-          buffer.add(details);
-          return;
-        }
-        await _verifyAndFinish(details);
+        final result = await _process(details);
+        _resolve(details.productID, result);
     }
   }
 
-  Future<void> _verifyAndFinish(PurchaseDetails details) async {
+  /// Verifies one transaction. The same transaction arriving from the stream
+  /// and from [syncPending] at once is only sent to the backend once.
+  Future<ApplePurchaseResult> _process(PurchaseDetails details) {
+    final key = details.verificationData.serverVerificationData;
+    // A block body: returning the removed future from whenComplete would make
+    // this future wait on itself.
+    return _processing[key] ??= _verifyAndFinish(details).whenComplete(() {
+      _processing.remove(key);
+    });
+  }
+
+  Future<ApplePurchaseResult> _verifyAndFinish(PurchaseDetails details) async {
     final signed = details.verificationData.serverVerificationData;
     if (signed.isEmpty) {
-      _resolve(
-        details.productID,
-        const ApplePurchaseResult(
-          ApplePurchaseStatus.failed,
-          message: "The purchase couldn't be verified. Please try again.",
-        ),
+      return ApplePurchaseResult(
+        ApplePurchaseStatus.failed,
+        productId: details.productID,
+        message: "The purchase couldn't be verified. Please try again.",
       );
-      return;
     }
 
+    final AppleVerifyResult result;
     try {
       final api = await apiLoader();
-      final result = await api.verify(signed);
-      await _finish(details);
-      await onEntitlementChanged();
-      _resolve(
-        details.productID,
-        result.entitled
-            ? ApplePurchaseResult(
-                ApplePurchaseStatus.success,
-                expiresAt: result.expiresAt,
-                productId: details.productID,
-              )
-            : const ApplePurchaseResult(
-                ApplePurchaseStatus.failed,
-                message: 'This subscription is not active.',
-              ),
-      );
+      result = await api.verify(signed);
     } on Object catch (error) {
       final code = error is DioException ? ApiErrorParser.errorCode(error) : '';
       final permanent =
           code == AppleApiErrorCodes.ownedByOther ||
           code == AppleApiErrorCodes.accountMismatch ||
           code == AppleApiErrorCodes.rejected;
+      log?.call('[IAP] verify failed code=$code permanent=$permanent');
       if (permanent) {
-        // Valid for someone else / not sellable here: clear it from the queue.
+        // Valid for someone else / not sellable here: clear it from the queue
+        // (its owner can still use Restore Purchases).
         await _finish(details);
-        _resolve(
-          details.productID,
-          ApplePurchaseResult(
-            ApplePurchaseStatus.failed,
-            message: describeError(error),
-          ),
-        );
-      } else {
-        // Transient (offline, server error): leave the transaction unfinished
-        // so StoreKit redelivers it and the plan activates later.
-        _resolve(
-          details.productID,
-          const ApplePurchaseResult(
-            ApplePurchaseStatus.pending,
-            message:
-                'Your purchase went through with Apple, but we could not '
-                'activate it yet. Keep the app open with an internet '
-                'connection, or tap Restore Purchases.',
-          ),
+        return ApplePurchaseResult(
+          ApplePurchaseStatus.failed,
+          productId: details.productID,
+          message: describeError(error),
         );
       }
+      // Transient (offline, server error): leave it unfinished for a retry.
+      return ApplePurchaseResult(
+        ApplePurchaseStatus.pending,
+        productId: details.productID,
+        message: _activationPendingMessage,
+      );
+    }
+
+    // The backend has recorded it: failures below must not undo that.
+    await _finish(details);
+    await _refreshEntitlement();
+    return result.entitled
+        ? ApplePurchaseResult(
+            ApplePurchaseStatus.success,
+            expiresAt: result.expiresAt,
+            productId: details.productID,
+          )
+        : ApplePurchaseResult(
+            ApplePurchaseStatus.failed,
+            productId: details.productID,
+            message: 'This subscription is not active.',
+          );
+  }
+
+  Future<void> _refreshEntitlement() async {
+    try {
+      await onEntitlementChanged();
+    } on Object catch (error) {
+      log?.call('[IAP] entitlement refresh failed: ${error.runtimeType}');
     }
   }
 
   Future<void> _finish(PurchaseDetails details) async {
-    if (details.pendingCompletePurchase) {
+    if (!details.pendingCompletePurchase) return;
+    try {
       await gateway.finish(details);
+    } on Object catch (error) {
+      // Redelivered later; verification is idempotent on the server.
+      log?.call('[IAP] finish failed: ${error.runtimeType}');
     }
   }
 
   void _resolve(String productId, ApplePurchaseResult result) {
     final active = _active;
-    if (active != null &&
-        active.productId == productId &&
-        !active.completer.isCompleted) {
+    if (active == null || active.completer.isCompleted) return;
+    if (active.productId == productId) {
       active.completer.complete(result);
+    } else if (result.isSuccess) {
+      active.otherProductSucceeded = true;
     }
   }
 
@@ -396,4 +513,5 @@ class _ActivePurchase {
   final String productId;
   final Completer<ApplePurchaseResult> completer =
       Completer<ApplePurchaseResult>();
+  bool otherProductSucceeded = false;
 }

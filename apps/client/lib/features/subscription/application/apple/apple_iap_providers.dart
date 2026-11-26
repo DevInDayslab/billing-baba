@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/constants/storage_keys.dart';
+import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/subscription/application/apple/apple_iap_service.dart';
 import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
@@ -42,17 +46,26 @@ final appleIapServiceProvider = Provider<AppleIapService>((ref) {
       return JwtUtils.accountId(token)?.toLowerCase();
     },
     onEntitlementChanged: () => refreshSubscriptionFromServer(ref),
+    log: LoggingService.instance.warn,
   );
   ref.onDispose(service.dispose);
   return service;
 });
 
-/// Starts the StoreKit transaction listener on iOS (no-op elsewhere). Watched
-/// from the app root so renewals, ask-to-buy approvals and unfinished
-/// transactions are processed even when no purchase screen is open.
+/// Starts the StoreKit transaction listener on iOS (no-op elsewhere) and
+/// settles unfinished transactions whenever an account signs in. Watched from
+/// the app root so renewals, ask-to-buy approvals and interrupted purchases are
+/// processed even when no purchase screen is open.
 final appleIapBootstrapProvider = Provider<void>((ref) {
   if (!AppConfig.useAppleBilling) return;
-  ref.watch(appleIapServiceProvider).start();
+  final service = ref.watch(appleIapServiceProvider)..start();
+  ref.listen(
+    authProvider.select((auth) => auth.session?.user.id),
+    (_, accountId) {
+      if (accountId != null) unawaited(service.syncPending());
+    },
+    fireImmediately: true,
+  );
 });
 
 /// Apple products (StoreKit-localized price/title) keyed by catalog plan id.

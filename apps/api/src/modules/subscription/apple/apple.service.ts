@@ -64,6 +64,20 @@ type ApplyInput = {
   now: Date;
 };
 
+/** The stored subscription expressed as an [AppleState]. */
+function currentState(row: typeof subscriptions.$inferSelect): AppleState {
+  return {
+    status: row.status as AppleState['status'],
+    providerStatus: (row.providerStatus ??
+      'expired') as AppleState['providerStatus'],
+    effectiveExpiry: row.expiresAt,
+    graceExpiresAt: row.graceExpiresAt,
+    autoRenew: row.autoRenew,
+    refundedAt: row.refundedAt,
+    cancelledAt: row.cancelledAt,
+  };
+}
+
 export class AppleSubscriptionService {
   constructor(
     private readonly deps: {
@@ -327,7 +341,13 @@ export class AppleSubscriptionService {
     const token = transaction.appAccountToken?.toLowerCase();
     let accountId: string | null = null;
     if (input.accountId) {
-      if (token && token !== input.accountId.toLowerCase()) {
+      // A token of an account that no longer exists (deleted, then signed up
+      // again) must not lock the buyer out of the subscription they pay for.
+      if (
+        token &&
+        token !== input.accountId.toLowerCase() &&
+        (await this.accountExists(tx, token))
+      ) {
         throw new AppError(
           'APPLE_ACCOUNT_MISMATCH',
           'This purchase belongs to a different Billing Baba account',
@@ -344,13 +364,8 @@ export class AppleSubscriptionService {
       accountId = input.accountId;
     } else if (existing?.accountId) {
       accountId = existing.accountId;
-    } else if (token && UUID_RE.test(token)) {
-      const [owner] = await tx
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(eq(accounts.id, token))
-        .limit(1);
-      accountId = owner?.id ?? null;
+    } else if (token && (await this.accountExists(tx, token))) {
+      accountId = token;
     }
     if (!accountId) {
       return { applied: false, reason: 'unbound' };
@@ -364,16 +379,41 @@ export class AppleSubscriptionService {
       input.notificationType === 'REFUND' ||
       input.notificationType === 'REVOKE';
 
-    // An older transaction (e.g. an out-of-order EXPIRED for a period that has
-    // since renewed) must not downgrade a newer state.
-    if (
-      existing?.periodExpiresAt &&
-      txExpires &&
-      txExpires < existing.periodExpiresAt &&
-      !isRevocation &&
-      input.notificationType
-    ) {
-      return { applied: false, reason: 'stale', accountId };
+    const [payment] = await tx
+      .select({
+        id: subscriptionPayments.id,
+        status: subscriptionPayments.paymentStatus,
+      })
+      .from(subscriptionPayments)
+      .where(
+        and(
+          eq(subscriptionPayments.provider, 'apple'),
+          eq(subscriptionPayments.providerTransactionId, transactionId),
+        ),
+      )
+      .limit(1);
+    const refundReversed = input.notificationType === 'REFUND_REVERSED';
+
+    // An older transaction (an out-of-order EXPIRED, or the app re-sending a
+    // previous period) must not downgrade a newer state. A refunded
+    // transaction replayed from before the refund must not restore access.
+    const olderPeriod =
+      existing?.periodExpiresAt != null &&
+      txExpires !== null &&
+      txExpires < existing.periodExpiresAt;
+    const replayedRefund = payment?.status === 'refunded' && !refundReversed;
+    if (existing && !isRevocation && (olderPeriod || replayedRefund)) {
+      if (input.notificationType) {
+        return { applied: false, reason: 'stale', accountId };
+      }
+      // The app only needs to know the current state so it can finish the
+      // transaction: report it and change nothing.
+      return {
+        applied: true,
+        accountId,
+        subscriptionId: existing.id,
+        state: currentState(existing),
+      };
     }
 
     const [catalog] = await tx
@@ -418,7 +458,9 @@ export class AppleSubscriptionService {
       lastVerifiedAt: now,
       graceExpiresAt: state.graceExpiresAt,
       periodExpiresAt: txExpires ?? existing?.periodExpiresAt ?? null,
-      refundedAt: state.refundedAt ?? existing?.refundedAt ?? null,
+      refundedAt: refundReversed
+        ? null
+        : (state.refundedAt ?? existing?.refundedAt ?? null),
       cancelledAt: state.cancelledAt ?? existing?.cancelledAt ?? null,
       updatedAt: now,
     };
@@ -453,16 +495,6 @@ export class AppleSubscriptionService {
     }
 
     // One payment row per Apple transactionId (idempotent).
-    const [payment] = await tx
-      .select({ id: subscriptionPayments.id })
-      .from(subscriptionPayments)
-      .where(
-        and(
-          eq(subscriptionPayments.provider, 'apple'),
-          eq(subscriptionPayments.providerTransactionId, transactionId),
-        ),
-      )
-      .limit(1);
     const isNewTransaction = !payment;
     if (isNewTransaction) {
       await tx.insert(subscriptionPayments).values({
@@ -479,10 +511,10 @@ export class AppleSubscriptionService {
         paymentStatus: isRevocation ? 'refunded' : 'paid',
         paidAt: new Date(transaction.purchaseDate ?? now.getTime()),
       });
-    } else if (isRevocation) {
+    } else if (isRevocation || refundReversed) {
       await tx
         .update(subscriptionPayments)
-        .set({ paymentStatus: 'refunded' })
+        .set({ paymentStatus: isRevocation ? 'refunded' : 'paid' })
         .where(eq(subscriptionPayments.id, payment.id));
     }
 
@@ -530,6 +562,16 @@ export class AppleSubscriptionService {
     }
 
     return { applied: true, accountId, subscriptionId, state };
+  }
+
+  private async accountExists(tx: Tx, accountId: string): Promise<boolean> {
+    if (!UUID_RE.test(accountId)) return false;
+    const [row] = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .limit(1);
+    return row !== undefined;
   }
 
   /**

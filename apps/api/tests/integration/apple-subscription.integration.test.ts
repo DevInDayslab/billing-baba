@@ -395,6 +395,56 @@ describe.skipIf(!TEST_DB)('Apple subscriptions (integration)', () => {
     expect((await service().eligibility(appleUser)).eligible).toBe(true);
   });
 
+  test('an older period re-sent by the app does not downgrade a renewal', async () => {
+    clock = new Date();
+    const accountId = await newAccount();
+    const original = `o-${randomUUID().slice(0, 8)}`;
+    const first = txPayload(accountId, original, {
+      expiresDate: clock.getTime() + DAY,
+    });
+    await service().verifyTransaction(accountId, sign(first));
+    const renewal = txPayload(accountId, original, {
+      expiresDate: clock.getTime() + 31 * DAY,
+    });
+    await service().verifyTransaction(accountId, sign(renewal));
+
+    clock = new Date(clock.getTime() + 2 * DAY);
+    const replay = await service().verifyTransaction(accountId, sign(first));
+
+    expect(replay.entitled).toBe(true);
+    expect((await accountPlan(accountId))?.plan).toBe('pro');
+  });
+
+  test('a refunded transaction cannot be replayed to regain access', async () => {
+    clock = new Date();
+    const accountId = await newAccount();
+    const original = `o-${randomUUID().slice(0, 8)}`;
+    const tx = txPayload(accountId, original);
+    await service().verifyTransaction(accountId, sign(tx));
+    await service().handleNotification(
+      notification('REFUND', { ...tx, revocationDate: clock.getTime() }),
+    );
+
+    const replay = await service().verifyTransaction(accountId, sign(tx));
+
+    expect(replay.entitled).toBe(false);
+    expect((await accountPlan(accountId))?.plan).toBe('no_plan');
+  });
+
+  test('a subscription bought by a since-deleted account can be restored', async () => {
+    clock = new Date();
+    const accountId = await newAccount();
+    const original = `o-${randomUUID().slice(0, 8)}`;
+    const deletedAccount = randomUUID();
+
+    const result = await service().restore(accountId, [
+      sign(txPayload(deletedAccount, original)),
+    ]);
+
+    expect(result.entitled).toBe(true);
+    expect((await accountPlan(accountId))?.plan).toBe('pro');
+  });
+
   test('account deletion retains subscription records without the account link', async () => {
     clock = new Date();
     const accountId = await newAccount();

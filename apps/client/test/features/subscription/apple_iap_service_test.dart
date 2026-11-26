@@ -5,6 +5,7 @@ import 'package:billing_baba/features/subscription/application/apple/apple_iap_s
 import 'package:billing_baba/features/subscription/data/apple/apple_store_gateway.dart';
 import 'package:billing_baba/features/subscription/data/apple/apple_subscription_api.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
@@ -55,8 +56,8 @@ class _FakeGateway implements AppleStoreGateway {
   final controller = StreamController<List<PurchaseDetails>>.broadcast();
   final finished = <PurchaseDetails>[];
   List<PurchaseDetails> onBuy = const [];
-  List<PurchaseDetails> onRestore = const [];
   bool buyStarts = true;
+  Object? buyError;
   int buyCalls = 0;
 
   @override
@@ -79,17 +80,34 @@ class _FakeGateway implements AppleStoreGateway {
   }) async {
     buyCalls++;
     expect(accountToken, _accountId);
+    final error = buyError;
+    if (error != null) throw error;
     Future<void>.microtask(() => controller.add(onBuy));
     return buyStarts;
   }
 
+  List<PurchaseDetails> pending = [];
+  List<PurchaseDetails> owned = const [];
+  List<PurchaseDetails> ownedAfterSync = const [];
+  int syncCalls = 0;
+
   @override
-  Future<void> restore() async {
-    Future<void>.microtask(() => controller.add(onRestore));
+  Future<List<PurchaseDetails>> unfinished() async => List.of(pending);
+
+  @override
+  Future<List<PurchaseDetails>> currentEntitlements() async => owned;
+
+  @override
+  Future<void> sync() async {
+    syncCalls++;
+    owned = ownedAfterSync;
   }
 
   @override
-  Future<void> finish(PurchaseDetails purchase) async => finished.add(purchase);
+  Future<void> finish(PurchaseDetails purchase) async {
+    finished.add(purchase);
+    pending.remove(purchase);
+  }
 }
 
 class _FakeApi extends AppleSubscriptionApi {
@@ -143,7 +161,8 @@ void main() {
       apiLoader: () async => api,
       accountToken: () async => _accountId,
       onEntitlementChanged: () async => entitlementRefreshes++,
-      restoreSettleDelay: Duration.zero,
+      planChangeGrace: const Duration(milliseconds: 20),
+      purchaseTimeout: const Duration(milliseconds: 60),
     );
   });
 
@@ -240,13 +259,16 @@ void main() {
   );
 
   test('restore purchases: verified by backend, then finished', () async {
-    gateway.onRestore = [_purchase(PurchaseStatus.restored)];
+    gateway
+      ..owned = [_purchase(PurchaseStatus.restored)]
+      ..pending = [_purchase(PurchaseStatus.purchased)];
 
     final result = await service.restore();
 
     expect(result.status, ApplePurchaseStatus.success);
     expect(gateway.finished, hasLength(1));
-    expect(entitlementRefreshes, 1);
+    expect(gateway.syncCalls, 0, reason: 'no sign-in prompt when cached');
+    expect(entitlementRefreshes, greaterThan(0));
   });
 
   test('restore purchases with nothing to restore explains why', () async {
@@ -259,7 +281,7 @@ void main() {
   test(
     'restore purchases: expired subscription is not reported as active',
     () async {
-      gateway.onRestore = [_purchase(PurchaseStatus.restored)];
+      gateway.owned = [_purchase(PurchaseStatus.restored)];
       api.restoreResult = const AppleRestoreResult(
         restored: 1,
         failed: 0,
@@ -286,6 +308,164 @@ void main() {
       expect(entitlementRefreshes, 1);
     },
   );
+
+  group('edge cases', () {
+    test(
+      'restore syncs with the App Store only when nothing is cached',
+      () async {
+        gateway.ownedAfterSync = [_purchase(PurchaseStatus.restored)];
+
+        final result = await service.restore();
+
+        expect(gateway.syncCalls, 1);
+        expect(result.status, ApplePurchaseStatus.success);
+      },
+    );
+
+    test(
+      'an already paid, unfinished purchase is activated, not re-bought',
+      () async {
+        gateway.pending = [_purchase(PurchaseStatus.purchased)];
+
+        final result = await service.purchase(_product);
+
+        expect(result.status, ApplePurchaseStatus.success);
+        expect(gateway.buyCalls, 0, reason: 'must not charge twice');
+        expect(gateway.finished, hasLength(1));
+      },
+    );
+
+    test(
+      'an unfinished purchase that still cannot activate blocks re-buying',
+      () async {
+        gateway.pending = [_purchase(PurchaseStatus.purchased)];
+        api.verifyError = _http(500, 'SERVER_ERROR');
+
+        final result = await service.purchase(_product);
+
+        expect(result.status, ApplePurchaseStatus.pending);
+        expect(gateway.buyCalls, 0);
+        expect(gateway.finished, isEmpty);
+      },
+    );
+
+    test('syncPending does nothing while signed out', () async {
+      final signedOut = AppleIapService(
+        gateway: gateway,
+        apiLoader: () async => api,
+        accountToken: () async => null,
+        onEntitlementChanged: () async {},
+      );
+      gateway.pending = [_purchase(PurchaseStatus.purchased)];
+
+      expect(await signedOut.syncPending(), isEmpty);
+      expect(api.verified, isEmpty);
+      expect(gateway.finished, isEmpty);
+      await signedOut.dispose();
+    });
+
+    test('one transaction seen twice at once is verified once', () async {
+      final transaction = _purchase(PurchaseStatus.purchased);
+      gateway.pending = [transaction];
+      service.start();
+      gateway.controller.add([transaction]);
+
+      await service.syncPending();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(api.verified, hasLength(1));
+    });
+
+    test('a second tap while purchasing is refused', () async {
+      gateway.onBuy = [_purchase(PurchaseStatus.purchased)];
+
+      final first = service.purchase(_product);
+      final second = await service.purchase(_product);
+
+      expect(second.message, contains('already in progress'));
+      expect((await first).status, ApplePurchaseStatus.success);
+      expect(gateway.buyCalls, 1);
+    });
+
+    test('a cancellation thrown by StoreKit is a cancellation', () async {
+      gateway.buyError = PlatformException(
+        code: 'storekit2_purchase_cancelled',
+      );
+
+      final result = await service.purchase(_product);
+
+      expect(result.status, ApplePurchaseStatus.cancelled);
+    });
+
+    test(
+      'duplicate unfinished product reports pending, not an error',
+      () async {
+        gateway.buyError = PlatformException(
+          code: 'storekit_duplicate_product_object',
+        );
+
+        final result = await service.purchase(_product);
+
+        expect(result.status, ApplePurchaseStatus.pending);
+      },
+    );
+
+    test(
+      'switching duration reported on the current product succeeds',
+      () async {
+        gateway.onBuy = [
+          PurchaseDetails(
+            purchaseID: 't2',
+            productID: 'bb.pro.1y',
+            verificationData: PurchaseVerificationData(
+              localVerificationData: '',
+              serverVerificationData: 'other.jws',
+              source: 'app_store',
+            ),
+            transactionDate: '1',
+            status: PurchaseStatus.purchased,
+          )..pendingCompletePurchase = true,
+        ];
+
+        final result = await service.purchase(_product);
+
+        expect(result.status, ApplePurchaseStatus.success);
+        expect(result.message, contains('next renewal'));
+      },
+    );
+
+    test('no answer from StoreKit ends as pending, not a hang', () async {
+      final result = await service.purchase(_product);
+
+      expect(result.status, ApplePurchaseStatus.pending);
+    });
+
+    test('a failed plan refresh does not undo a verified purchase', () async {
+      final flaky = AppleIapService(
+        gateway: gateway,
+        apiLoader: () async => api,
+        accountToken: () async => _accountId,
+        onEntitlementChanged: () async => throw StateError('offline'),
+      );
+      gateway.onBuy = [_purchase(PurchaseStatus.purchased)];
+
+      final result = await flaky.purchase(_product);
+
+      expect(result.status, ApplePurchaseStatus.success);
+      expect(gateway.finished, hasLength(1));
+      await flaky.dispose();
+    });
+
+    test(
+      'no products from the App Store explains instead of loading forever',
+      () async {
+        expect(
+          service.loadProducts({'missing.product'}),
+          throwsA(isA<AppleStoreUnavailableException>()),
+        );
+      },
+    );
+  });
 
   group('entitlements shared across platforms', () {
     test('parses provider fields so Android/desktop can show Apple status', () {

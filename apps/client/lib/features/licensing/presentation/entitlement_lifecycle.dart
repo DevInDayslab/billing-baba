@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/subscription/application/apple/apple_iap_providers.dart';
@@ -45,7 +48,11 @@ class _EntitlementLifecycleState extends ConsumerState<EntitlementLifecycle>
     if (last != null && now.difference(last) < _minRefreshGap) return;
     _lastRefresh = now;
     // Failures keep the last verified entitlement (see refresh()).
-    ref.read(accountEntitlementsProvider.notifier).refresh();
+    unawaited(ref.read(accountEntitlementsProvider.notifier).refresh());
+    // Retry any purchase that could not be activated earlier (e.g. offline).
+    if (AppConfig.useAppleBilling) {
+      unawaited(ref.read(appleIapServiceProvider).syncPending());
+    }
   }
 
   @override

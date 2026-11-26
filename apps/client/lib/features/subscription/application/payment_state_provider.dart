@@ -1,4 +1,6 @@
 import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/subscription/application/apple/apple_iap_providers.dart';
 import 'package:billing_baba/features/subscription/application/mock_payment_service.dart';
 import 'package:billing_baba/features/subscription/application/subscription_checkout_session.dart';
 import 'package:billing_baba/features/subscription/application/subscription_checkout_session_provider.dart';
@@ -6,6 +8,8 @@ import 'package:billing_baba/features/subscription/application/subscription_mobi
 import 'package:billing_baba/features/subscription/application/subscription_order_pricing.dart';
 import 'package:billing_baba/features/subscription/domain/models/payment_outcome.dart';
 import 'package:billing_baba/features/subscription/domain/models/payment_result.dart';
+import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
+import 'package:billing_baba/features/subscription/domain/models/verify_payment_result.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum PaymentStatus {
@@ -130,6 +134,10 @@ class PaymentStateNotifier extends Notifier<PaymentState> {
     final session = ref.read(subscriptionCheckoutSessionProvider);
     if (session == null) return null;
 
+    // Apple has no order credentials: retry the unfinished transaction and ask
+    // the server for the current plan.
+    if (AppConfig.useAppleBilling) return _retryAppleStatus();
+
     final credentials =
         state.pendingCredentials ?? session.pendingPaymentCredentials;
     if (credentials == null) {
@@ -151,6 +159,39 @@ class PaymentStateNotifier extends Notifier<PaymentState> {
 
     state = _stateForCheckoutResult(checkoutResult);
     return checkoutResult.result;
+  }
+
+  Future<PaymentResult?> _retryAppleStatus() async {
+    if (state.isLoading) return null;
+    final previous = state.result;
+    state = state.copyWith(status: PaymentStatus.loading, clearError: true);
+
+    final synced = await ref.read(appleIapServiceProvider).syncPending();
+    final entitlements = await ref
+        .read(accountEntitlementsProvider.notifier)
+        .refresh();
+    final activated =
+        synced.any((r) => r.isSuccess) || entitlements.isManagedByApple;
+    final outcome = activated ? PaymentOutcome.success : PaymentOutcome.pending;
+    final result = PaymentResult(
+      outcome: outcome,
+      transactionId: previous?.transactionId ?? '',
+      amount: previous?.amount ?? 0,
+      verifyResult: activated
+          ? VerifyPaymentResult(
+              activated: true,
+              plan: SubscriptionPlanType.pro,
+              expiresAt:
+                  DateTime.tryParse(entitlements.expiresAt ?? '')?.toLocal() ??
+                  DateTime.now(),
+            )
+          : null,
+    );
+    state = PaymentState(
+      status: activated ? PaymentStatus.success : PaymentStatus.pending,
+      result: result,
+    );
+    return result;
   }
 
   Future<PaymentResult?> _processMockPayment(
