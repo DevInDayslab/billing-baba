@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include <wtsapi32.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -26,6 +28,12 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  device_lock_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "billing_baba/device_lock",
+          &flutter::StandardMethodCodec::GetInstance());
+  WTSRegisterSessionNotification(GetHandle(), NOTIFY_FOR_THIS_SESSION);
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     // SW_SHOWNORMAL would restore the Create() size (1180×700) and undo Dart-side
@@ -42,6 +50,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  WTSUnRegisterSessionNotification(GetHandle());
+  device_lock_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -53,6 +63,15 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Checked before plugins, which may consume the message.
+  const bool sleeping =
+      message == WM_POWERBROADCAST && wparam == PBT_APMSUSPEND;
+  const bool session_locked =
+      message == WM_WTSSESSION_CHANGE && wparam == WTS_SESSION_LOCK;
+  if ((sleeping || session_locked) && device_lock_channel_) {
+    device_lock_channel_->InvokeMethod("deviceSlept", nullptr);
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
