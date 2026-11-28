@@ -924,12 +924,21 @@ class Auth extends _$Auth {
 
     try {
       if (reqId == _reviewReqId) {
-        if (await _tryReviewLogin(otp, generation)) return;
+        var error = 'Invalid OTP. Please check and try again.';
+        try {
+          if (await _tryReviewLogin(otp, generation, reportFailures: true)) {
+            return;
+          }
+        } on DioException catch (e) {
+          // Not a wrong code: say so, or the user keeps retyping a good one.
+          error = e.response == null
+              ? "Can't reach the Billing Baba server. Check your connection "
+                    'and try again.'
+              : _messageFromError(e);
+        }
         if (generation == _verifyGeneration) {
           _setOtpPhase(OtpPhase.otpSent);
-          state = state.copyWith(
-            error: 'Invalid OTP. Please check and try again.',
-          );
+          state = state.copyWith(error: error);
         }
         return;
       }
@@ -1003,7 +1012,13 @@ class Auth extends _$Auth {
     }
   }
 
-  Future<bool> _tryReviewLogin(String otp, int generation) async {
+  /// False when [otp] is not the reviewer's code. With [reportFailures], a
+  /// request that failed for any other reason throws instead.
+  Future<bool> _tryReviewLogin(
+    String otp,
+    int generation, {
+    bool reportFailures = false,
+  }) async {
     try {
       final service = await _service();
       final session = await service.tryReviewLogin(
@@ -1022,6 +1037,7 @@ class Auth extends _$Auth {
       }
       return true;
     } on Object {
+      if (reportFailures) rethrow;
       return false;
     }
   }

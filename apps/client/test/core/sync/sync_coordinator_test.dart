@@ -261,11 +261,11 @@ void main() {
     expect(api.registerCalls, 1);
     expect(api.statusCalls, 1);
     expect(api.pushCalls, 0);
-    // bootstrap pull + steady-state pull
-    expect(api.pullCalls, 2);
+    // One download covers both bootstrap and catching up.
+    expect(api.pullCalls, 1);
     expect(
       api.lastPullEntityTypes,
-      'categories,brands,parties,items,unit_definitions,tax_rates,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,stock_levels',
+      'categories,brands,parties,items,item_suppliers,item_bom_materials,item_bom_costs,item_alternatives,item_tier_prices,unit_definitions,unit_conversions,tax_rates,bank_accounts,withholding_tax_sections,withholding_tax_entries,tax_deposits,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,expense_items,other_incomes,income_categories,income_items,loan_accounts,loan_transactions,stock_levels,todos',
     );
     // Bootstrap starts from epoch cursor (opaque base64), then stores next_cursor.
     expect(api.lastPullCursor, isNotNull);
@@ -351,7 +351,7 @@ void main() {
     expect(api.pullCalls, 1);
     expect(
       api.lastPullEntityTypes,
-      'categories,brands,parties,items,unit_definitions,tax_rates,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,stock_levels',
+      'categories,brands,parties,items,item_suppliers,item_bom_materials,item_bom_costs,item_alternatives,item_tier_prices,unit_definitions,unit_conversions,tax_rates,bank_accounts,withholding_tax_sections,withholding_tax_entries,tax_deposits,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,expense_items,other_incomes,income_categories,income_items,loan_accounts,loan_transactions,stock_levels,todos',
     );
     final mutations = api.lastPushBody!['mutations'] as List;
     expect(mutations, hasLength(3));
@@ -385,6 +385,7 @@ void main() {
   });
 
   test('401 on register → needsAuthentication', () async {
+    await storage.write(StorageKeys.lastOpenedBusinessId, 'biz-1');
     api.registerError = DioException(
       requestOptions: RequestOptions(path: '/sync/devices'),
       response: Response(

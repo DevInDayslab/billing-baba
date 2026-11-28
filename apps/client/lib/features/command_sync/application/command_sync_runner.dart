@@ -33,7 +33,10 @@ class CommandSyncRunner {
   final int maxPushMutations;
   final Uuid _uuid;
 
-  Future<SyncResult> runPending({int? maxPushMutations}) async {
+  Future<SyncResult> runPending({
+    int? maxPushMutations,
+    void Function(String entityType, String entityId, int syncVersion)? onAcked,
+  }) async {
     if (SyncPauseGate.instance.isPaused) {
       return SyncResult.noop(
         message: 'Command sync paused during business switch',
@@ -51,15 +54,7 @@ class CommandSyncRunner {
     await _queue.requeueRetryableFailures(businessId: businessId);
     await _queue.requeueFailedCommands(businessId: businessId);
 
-    final pending = await _queue.listPending(businessId: businessId);
-    final commandJobs = pending
-        .where(
-          (job) =>
-              job.kind == SyncQueueKind.command &&
-              job.businessId == businessId &&
-              job.status == SyncQueueStatus.pending,
-        )
-        .toList();
+    final commandJobs = await _readyCommands(businessId);
 
     if (commandJobs.isEmpty) {
       return SyncResult.noop(message: 'No pending command jobs');
@@ -110,11 +105,11 @@ class CommandSyncRunner {
       final byMutation = {for (final job in chunk) job.mutationId: job};
 
       for (final item in _asList(response['accepted'])) {
-        await _handleAccepted(item, byMutation);
+        await _handleAccepted(item, byMutation, onAcked: onAcked);
         uploaded += 1;
       }
       for (final item in _asList(response['replayed'])) {
-        await _handleAccepted(item, byMutation, replayed: true);
+        await _handleAccepted(item, byMutation, onAcked: onAcked);
         uploaded += 1;
       }
       for (final item in _asList(response['conflicts'])) {
@@ -138,6 +133,35 @@ class CommandSyncRunner {
     );
   }
 
+  static const _documentParents = {
+    'sales_document_lines': ('sales_documents', 'sales_document_id'),
+    'purchase_document_lines': ('purchase_documents', 'purchase_document_id'),
+  };
+
+  /// Pending commands whose rows have all reached the server.
+  ///
+  /// Finalizing a document while some of its lines are still queued would post
+  /// an incomplete bill, so such commands wait for the rows.
+  Future<List<SyncJob>> _readyCommands(String businessId) async {
+    final unresolved = await _queue.listUnresolved(businessId: businessId);
+    final waitingOn = <String>{};
+    for (final job in unresolved) {
+      if (job.kind != SyncQueueKind.row) continue;
+      waitingOn.add('${job.entityType}:${job.entityId}');
+      final parent = _documentParents[job.entityType];
+      if (parent == null) continue;
+      final parentId = job.payload[parent.$2]?.toString();
+      if (parentId != null) waitingOn.add('${parent.$1}:$parentId');
+    }
+    return [
+      for (final job in unresolved)
+        if (job.kind == SyncQueueKind.command &&
+            job.status == SyncQueueStatus.pending &&
+            !waitingOn.contains('${job.entityType}:${job.entityId}'))
+          job,
+    ];
+  }
+
   Map<String, dynamic> _commandPayload(Map<String, dynamic> payload) {
     final copy = Map<String, dynamic>.from(payload);
     copy.remove('command');
@@ -147,7 +171,7 @@ class CommandSyncRunner {
   Future<void> _handleAccepted(
     Map<String, dynamic> item,
     Map<String, SyncJob> byMutation, {
-    bool replayed = false,
+    void Function(String entityType, String entityId, int syncVersion)? onAcked,
   }) async {
     final mutationId = item['mutation_id']?.toString();
     final job = mutationId == null ? null : byMutation[mutationId];
@@ -177,8 +201,9 @@ class CommandSyncRunner {
     );
 
     await _queue.markCompleted(job.id);
-    if (replayed) {
-      // Replay still counts as success.
+    final entityId = job.entityId;
+    if (entityId != null && syncVersion > 0) {
+      onAcked?.call(job.entityType, entityId, syncVersion);
     }
   }
 
@@ -208,23 +233,22 @@ class CommandSyncRunner {
     if (job == null) return;
     final code = item['code']?.toString() ?? 'ERROR';
     final permanent = code == 'IDEMPOTENCY_PAYLOAD_MISMATCH';
+    final reason =
+        item['message']?.toString() ?? (permanent ? code : jsonEncode(item));
+    if (permanent) {
+      await _queue.markConflict(job.id, reason: reason);
+      return;
+    }
     await _queue.markFailed(
       job.id,
-      reason:
-          item['message']?.toString() ?? (permanent ? code : jsonEncode(item)),
-      nextRetryAt: permanent ? null : _nextRetryAt(job.attemptCount),
+      reason: reason,
+      nextRetryAt: SyncJob.nextRetryAfter(job.attemptCount),
     );
   }
 
   List<Map<String, dynamic>> _asList(Object? value) {
     if (value is! List) return const [];
     return value.whereType<Map>().map(Map<String, dynamic>.from).toList();
-  }
-
-  static DateTime _nextRetryAt(int attemptCount) {
-    const baseSeconds = [2, 4, 8, 16, 32];
-    final index = attemptCount.clamp(0, baseSeconds.length - 1);
-    return DateTime.now().toUtc().add(Duration(seconds: baseSeconds[index]));
   }
 
   int? _readInt(Object? value) {

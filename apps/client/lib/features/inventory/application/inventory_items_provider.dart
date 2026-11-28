@@ -141,6 +141,17 @@ class InventoryItems extends _$InventoryItems {
     return initial;
   }
 
+  /// Re-reads the rows already on screen (stock may have changed) without a
+  /// loading state or losing loaded pages.
+  Future<void> reloadQuietly() async {
+    if (state.value == null) return;
+    final service = await ref.read(inventoryServiceProvider.future);
+    if (!ref.mounted) return;
+    final page = await _startWatching(service);
+    if (!ref.mounted) return;
+    state = AsyncData(page);
+  }
+
   Future<void> loadMore() async {
     final current = state.value;
     if (current == null || current.isLoadingMore || !current.hasMore) return;

@@ -200,16 +200,24 @@ export class AuthRepository {
     phone: string;
   }): Promise<BusinessMembership> {
     return this.db.transaction(async (tx) => {
+      // GSTINs are unique. The demo one may already be taken (dev and review
+      // logins share these defaults), which must not block signing in.
+      const demoGstinFree =
+        input.businessName === DEV_BUSINESS_NAME &&
+        (
+          await tx
+            .select({ id: businesses.id })
+            .from(businesses)
+            .where(eq(businesses.gstin, DEV_BUSINESS_GSTIN))
+            .limit(1)
+        ).length === 0;
       const [business] = await tx
         .insert(businesses)
         .values({
           name: input.businessName,
           stateCode: DEV_BUSINESS_STATE_CODE,
           valuationMethod: 'average',
-          gstin:
-            input.businessName === DEV_BUSINESS_NAME
-              ? DEV_BUSINESS_GSTIN
-              : null,
+          gstin: demoGstinFree ? DEV_BUSINESS_GSTIN : null,
           phone:
             input.businessName === DEV_BUSINESS_NAME
               ? DEV_BUSINESS_PHONE
@@ -293,7 +301,11 @@ export class AuthRepository {
       if (firstGodown) {
         await this.db
           .update(godowns)
-          .set({ isDefault: true, updatedAt: new Date() })
+          .set({
+            isDefault: true,
+            updatedAt: new Date(),
+            syncVersion: sql`${godowns.syncVersion} + 1`,
+          })
           .where(eq(godowns.id, firstGodown.id));
       }
     }

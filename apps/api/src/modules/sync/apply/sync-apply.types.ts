@@ -29,6 +29,9 @@ export type ConflictRowResult = {
   server_updated_at: string;
   suggested_resolution: string;
   conflict_id: string;
+  /** Set when a different row already holds a unique value. */
+  duplicate_of?: string;
+  message?: string;
 };
 
 export type FailedRowResult = {

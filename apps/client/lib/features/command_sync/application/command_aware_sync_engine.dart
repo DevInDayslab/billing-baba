@@ -31,26 +31,12 @@ class CommandAwareSyncEngine {
 
   Future<SyncResult> syncNow() => _engine.syncNow();
 
-  /// Attaches finalize/command push to every row sync, including the scheduler.
+  /// Attaches finalize/command push to every sync pass, between the row
+  /// upload and the download.
   void attachToRowSync() {
-    _engine.afterRowSync = (rowResult) async {
-      final commandResult = await _commandRunner.runPending(
-        maxPushMutations: _engine.coordinator.lastMaxPushMutations,
-      );
-      if (commandResult.message?.contains('No pending command jobs') ?? false) {
-        return rowResult;
-      }
-      return SyncResult(
-        success: rowResult.success && commandResult.success,
-        completedAt: DateTime.now().toUtc(),
-        message:
-            '${rowResult.message ?? 'Row sync'}; ${commandResult.message ?? 'Command sync'}',
-        acceptedCount: rowResult.acceptedCount + commandResult.acceptedCount,
-        downloadedCount:
-            rowResult.downloadedCount + commandResult.downloadedCount,
-        conflictCount: rowResult.conflictCount + commandResult.conflictCount,
-        errorCount: rowResult.errorCount + commandResult.errorCount,
-      );
-    };
+    _engine.coordinator.commandPush = (onAcked) => _commandRunner.runPending(
+      maxPushMutations: _engine.coordinator.lastMaxPushMutations,
+      onAcked: onAcked,
+    );
   }
 }

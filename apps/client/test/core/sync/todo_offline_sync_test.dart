@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/sync_test_session.dart';
+
 class _FakeSyncApi extends SyncApi {
   _FakeSyncApi() : super(Dio());
 
@@ -82,9 +84,7 @@ void main() {
   late SyncCoordinator coordinator;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      StorageKeys.lastOpenedBusinessId: 'biz-1',
-    });
+    SharedPreferences.setMockInitialValues(syncTestSession('biz-1'));
     final prefs = await SharedPreferences.getInstance();
     storage = StorageService(preferences: prefs);
     db = AppDatabase(NativeDatabase.memory());

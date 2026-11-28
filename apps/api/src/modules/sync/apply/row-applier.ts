@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../../db/client';
 import { purchaseDocuments } from '../../../db/schema/purchases/tables';
 import { salesDocuments } from '../../../db/schema/sales/tables';
@@ -14,8 +14,12 @@ import {
 import { afterLoanTransactionRowMutation } from '../../bank-accounts/sync-loan-movement';
 import { afterOtherIncomeRowMutation } from '../../bank-accounts/sync-other-income-movement';
 import { scheduleLibrarySync } from '../../inventory/library-sync.service';
+import { rowWriteFailure, withDraftNumberFallback } from './row-errors';
 import { getRowEntity, listRowEntities } from './row-entities';
-import { applyItemLocationFromSyncRow, applyItemOpeningStockFromSyncRow } from './sync-item-opening-stock';
+import {
+  applyItemLocationFromSyncRow,
+  applyItemOpeningStockFromSyncRow,
+} from './sync-item-opening-stock';
 import type { ApplyOutcome, RowMutationInput } from './sync-apply.types';
 
 export type {
@@ -73,30 +77,44 @@ export class RowApplier {
       input.businessId,
       input.entityId,
     );
+    // Deleting a row the server never received is already done. Rejecting it
+    // would leave the delete stuck in the device's queue.
+    if (input.operation === 'delete' && !existing) {
+      return this.accepted(input, 0, new Date());
+    }
     const revivingTombstone =
       Boolean(existing?.isDeleted) &&
       (input.operation === 'update' || input.operation === 'create');
     if (input.entityType === 'sales_document_lines') {
       const lineGuard = await this.guardSalesLineParentDraft(input, existing);
-      if (lineGuard) return lineGuard;
+      if (lineGuard) {
+        return this.withServerRow(lineGuard, definition, existing);
+      }
     }
     if (input.entityType === 'purchase_document_lines') {
       const lineGuard = await this.guardPurchaseLineParentDraft(
         input,
         existing,
       );
-      if (lineGuard) return lineGuard;
+      if (lineGuard) {
+        return this.withServerRow(lineGuard, definition, existing);
+      }
     }
     if (definition.beforeApply) {
       const guardOutcome = await definition.beforeApply(input, existing);
-      if (guardOutcome) return guardOutcome;
+      if (guardOutcome) {
+        return this.withServerRow(guardOutcome, definition, existing);
+      }
     }
 
     // Unit names and short names are unique per business. A second device can
     // legitimately create the same unit before either device has pulled the
     // other one. Turn that database uniqueness violation into the normal sync
     // conflict protocol instead of leaving a permanently failing queue item.
-    if (input.entityType === 'unit_definitions' && input.operation === 'create') {
+    if (
+      input.entityType === 'unit_definitions' &&
+      input.operation === 'create'
+    ) {
       const name = input.payload.name;
       const shortName = input.payload.short_name;
       if (typeof name === 'string' || typeof shortName === 'string') {
@@ -121,7 +139,16 @@ export class RowApplier {
           )
           .limit(1);
         if (duplicate[0]) {
-          return this.conflict(input, duplicate[0] as SyncedRowBase, definition);
+          const outcome = this.conflict(
+            input,
+            duplicate[0] as SyncedRowBase,
+            definition,
+          );
+          if (outcome.status === 'conflict') {
+            outcome.result.duplicate_of = duplicate[0].id;
+            outcome.result.message = 'A unit with this name already exists';
+          }
+          return outcome;
         }
       }
     }
@@ -163,7 +190,11 @@ export class RowApplier {
       }
       if (input.entityType === 'loan_transactions') {
         if (!revivingTombstone) {
-          await afterLoanTransactionRowMutation(this.db, input, input.operation);
+          await afterLoanTransactionRowMutation(
+            this.db,
+            input,
+            input.operation,
+          );
         } else {
           await afterLoanTransactionRowMutation(this.db, input, 'update');
         }
@@ -206,18 +237,18 @@ export class RowApplier {
 
     const perEntityLimit = input.limit + 1;
 
-    const hasChanges = await this.anyChangesSince(
+    const changed = await this.entitiesChangedSince(
       definitions,
       input.businessId,
       input.cursorUpdatedAt,
       input.cursorId,
     );
-    if (!hasChanges) {
+    if (changed.length === 0) {
       return { changes: [], hasMore: false };
     }
 
     const rowsByDefinition = await Promise.all(
-      definitions.map((definition) =>
+      changed.map((definition) =>
         this.listSince(
           definition,
           input.businessId,
@@ -229,17 +260,20 @@ export class RowApplier {
     );
 
     const collected: PullChange[] = [];
-    for (let i = 0; i < definitions.length; i++) {
-      const definition = definitions[i]!;
+    for (let i = 0; i < changed.length; i++) {
+      const definition = changed[i]!;
       for (const row of rowsByDefinition[i]!) {
         collected.push(this.toPullChange(definition, row));
       }
     }
 
+    // Same order the keyset condition uses: (millisecond timestamp, uuid).
     collected.sort((a, b) => {
-      const t = a.updated_at.localeCompare(b.updated_at);
-      if (t !== 0) return t;
-      return a.entity_id.localeCompare(b.entity_id);
+      if (a.updated_at !== b.updated_at) {
+        return a.updated_at < b.updated_at ? -1 : 1;
+      }
+      if (a.entity_id === b.entity_id) return 0;
+      return a.entity_id < b.entity_id ? -1 : 1;
     });
 
     const hasMore = collected.length > input.limit;
@@ -283,39 +317,24 @@ export class RowApplier {
     const syncVersion = 1;
 
     try {
-      await this.db.insert(definition.table).values({
-        ...domain,
-        id: input.entityId,
-        businessId: input.businessId,
-        syncVersion,
-        deviceId: input.deviceId,
-        createdAt: now,
-        updatedAt: now,
-        isDeleted: false,
-        deletedAt: null,
-      } as never);
+      await withDraftNumberFallback(input.entityType, domain, (values) =>
+        this.db.insert(definition.table).values({
+          ...values,
+          id: input.entityId,
+          businessId: input.businessId,
+          syncVersion,
+          deviceId: input.deviceId,
+          createdAt: now,
+          updatedAt: now,
+          isDeleted: false,
+          deletedAt: null,
+        } as never),
+      );
     } catch (error) {
-      return {
-        status: 'error',
-        result: {
-          mutation_id: input.mutationId,
-          code: 'VALIDATION_FAILED',
-          message: error instanceof Error ? error.message : 'Insert failed',
-        },
-      };
+      return rowWriteFailure(input, error);
     }
 
-    return {
-      status: 'accepted',
-      result: {
-        mutation_id: input.mutationId,
-        kind: 'row',
-        entity_type: input.entityType,
-        entity_id: input.entityId,
-        sync_version: syncVersion,
-        server_updated_at: now.toISOString(),
-      },
-    };
+    return this.accepted(input, syncVersion, now);
   }
 
   private async applyUpdate(
@@ -337,7 +356,9 @@ export class RowApplier {
       if (input.baseSyncVersion !== existing.syncVersion) {
         return this.conflict(input, existing, definition);
       }
-      return this.writeUpdate(definition, input, existing, { softDelete: false });
+      return this.writeUpdate(definition, input, existing, {
+        softDelete: false,
+      });
     }
     if (input.baseSyncVersion !== existing.syncVersion) {
       return this.conflict(input, existing, definition);
@@ -351,14 +372,7 @@ export class RowApplier {
     existing: SyncedRowBase | null,
   ): Promise<ApplyOutcome> {
     if (!existing) {
-      return {
-        status: 'error',
-        result: {
-          mutation_id: input.mutationId,
-          code: 'NOT_FOUND',
-          message: 'Row not found',
-        },
-      };
+      return this.accepted(input, 0, new Date());
     }
     if (existing.isDeleted) {
       // Idempotent soft-delete when version matches.
@@ -395,26 +409,55 @@ export class RowApplier {
     const now = new Date();
     const syncVersion = existing.syncVersion + 1;
 
-    const patch = {
-      ...domain,
-      syncVersion,
-      deviceId: input.deviceId,
-      updatedAt: now,
-      ...(options.softDelete
-        ? { isDeleted: true, deletedAt: now }
-        : { isDeleted: false, deletedAt: null }),
-    };
-
-    await this.db
-      .update(definition.table)
-      .set(patch as never)
-      .where(
-        and(
-          eq(definition.businessId, input.businessId),
-          eq(definition.id, input.entityId),
-        ),
+    let updated: unknown[];
+    try {
+      updated = await withDraftNumberFallback(
+        input.entityType,
+        domain,
+        (values) =>
+          this.db
+            .update(definition.table)
+            .set({
+              ...values,
+              syncVersion,
+              deviceId: input.deviceId,
+              updatedAt: now,
+              ...(options.softDelete
+                ? { isDeleted: true, deletedAt: now }
+                : { isDeleted: false, deletedAt: null }),
+            } as never)
+            .where(
+              and(
+                eq(definition.businessId, input.businessId),
+                eq(definition.id, input.entityId),
+                // Compare-and-set: another device may have written between
+                // the read above and this update.
+                eq(definition.syncVersion, existing.syncVersion),
+              ),
+            )
+            .returning({ id: definition.id }),
       );
+    } catch (error) {
+      return rowWriteFailure(input, error);
+    }
 
+    if (updated.length === 0) {
+      const current = await this.findRow(
+        definition,
+        input.businessId,
+        input.entityId,
+      );
+      return this.conflict(input, current ?? existing, definition);
+    }
+
+    return this.accepted(input, syncVersion, now);
+  }
+
+  private accepted(
+    input: RowMutationInput,
+    syncVersion: number,
+    updatedAt: Date,
+  ): ApplyOutcome {
     return {
       status: 'accepted',
       result: {
@@ -423,7 +466,35 @@ export class RowApplier {
         entity_type: input.entityType,
         entity_id: input.entityId,
         sync_version: syncVersion,
-        server_updated_at: now.toISOString(),
+        server_updated_at: updatedAt.toISOString(),
+      },
+    };
+  }
+
+  /** Gives "server wins" conflicts the row the client should fall back to. */
+  private withServerRow(
+    outcome: ApplyOutcome,
+    definition: RowEntityDef,
+    existing: SyncedRowBase | null,
+  ): ApplyOutcome {
+    if (
+      outcome.status !== 'conflict' ||
+      outcome.result.code !== 'DOCUMENT_ALREADY_FINALIZED' ||
+      !existing
+    ) {
+      return outcome;
+    }
+    return {
+      status: 'conflict',
+      result: {
+        ...outcome.result,
+        server_sync_version: existing.syncVersion,
+        server_payload: existing.isDeleted
+          ? null
+          : definition.toPayload(
+              existing as unknown as Record<string, unknown>,
+            ),
+        server_updated_at: existing.updatedAt.toISOString(),
       },
     };
   }
@@ -468,65 +539,52 @@ export class RowApplier {
     return row ?? null;
   }
 
+  /**
+   * Rows after `(cursorUpdatedAt, cursorId)`.
+   *
+   * Cursors carry milliseconds while Postgres stores microseconds, so a row
+   * counts as "at the cursor" for the whole millisecond. Comparing raw values
+   * would redeliver the last row forever and could skip its neighbours.
+   */
   private cursorCondition(
     definition: RowEntityDef,
     businessId: string,
     cursorUpdatedAt: Date,
     cursorId: string,
   ): SQL {
+    const nextMillisecond = new Date(cursorUpdatedAt.getTime() + 1);
     return and(
       eq(definition.businessId, businessId),
       or(
-        gt(definition.updatedAt, cursorUpdatedAt),
+        gte(definition.updatedAt, nextMillisecond),
         and(
-          eq(definition.updatedAt, cursorUpdatedAt),
+          gte(definition.updatedAt, cursorUpdatedAt),
+          lt(definition.updatedAt, nextMillisecond),
           gt(definition.id, cursorId),
         ),
       ),
     )!;
   }
 
-  /** Parallel id-only probes — empty pulls skip heavy row selects. */
-  private async anyChangesSince(
+  /** One round trip: which entities have anything past the cursor. */
+  private async entitiesChangedSince(
     definitions: RowEntityDef[],
     businessId: string,
     cursorUpdatedAt: Date,
     cursorId: string,
-  ): Promise<boolean> {
-    if (definitions.length === 0) return false;
+  ): Promise<RowEntityDef[]> {
+    if (definitions.length === 0) return [];
 
-    const flags = await Promise.all(
-      definitions.map((definition) =>
-        this.hasRowSince(
-          definition,
-          businessId,
-          cursorUpdatedAt,
-          cursorId,
-        ),
-      ),
+    const probes = definitions.map(
+      (definition, index) =>
+        sql`select ${sql.raw(String(index))}::int as entity_index where exists (select 1 from ${definition.table} where ${this.cursorCondition(definition, businessId, cursorUpdatedAt, cursorId)})`,
     );
-    return flags.some(Boolean);
-  }
+    const rows = (await this.db.execute(
+      sql.join(probes, sql` union all `),
+    )) as unknown as Iterable<{ entity_index: number }>;
 
-  private async hasRowSince(
-    definition: RowEntityDef,
-    businessId: string,
-    cursorUpdatedAt: Date,
-    cursorId: string,
-  ): Promise<boolean> {
-    const rows = await this.db
-      .select({ id: definition.id })
-      .from(definition.table)
-      .where(
-        this.cursorCondition(
-          definition,
-          businessId,
-          cursorUpdatedAt,
-          cursorId,
-        ),
-      )
-      .limit(1);
-    return rows.length > 0;
+    const found = new Set(Array.from(rows, (row) => Number(row.entity_index)));
+    return definitions.filter((_, index) => found.has(index));
   }
 
   private async listSince(
@@ -540,14 +598,12 @@ export class RowApplier {
       .select()
       .from(definition.table)
       .where(
-        this.cursorCondition(
-          definition,
-          businessId,
-          cursorUpdatedAt,
-          cursorId,
-        ),
+        this.cursorCondition(definition, businessId, cursorUpdatedAt, cursorId),
       )
-      .orderBy(asc(definition.updatedAt), asc(definition.id))
+      .orderBy(
+        sql`date_trunc('milliseconds', ${definition.updatedAt})`,
+        asc(definition.id),
+      )
       .limit(limit);
 
     return rows as Array<SyncedRowBase & Record<string, unknown>>;
@@ -586,7 +642,10 @@ export class RowApplier {
         and(
           eq(salesDocuments.id, parentId),
           eq(salesDocuments.businessId, input.businessId),
-          eq(salesDocuments.isDeleted, false),
+          // A device deletes the header first, then its lines.
+          ...(input.operation === 'delete'
+            ? []
+            : [eq(salesDocuments.isDeleted, false)]),
         ),
       )
       .limit(1);
@@ -672,7 +731,10 @@ export class RowApplier {
         and(
           eq(purchaseDocuments.id, parentId),
           eq(purchaseDocuments.businessId, input.businessId),
-          eq(purchaseDocuments.isDeleted, false),
+          // A device deletes the header first, then its lines.
+          ...(input.operation === 'delete'
+            ? []
+            : [eq(purchaseDocuments.isDeleted, false)]),
         ),
       )
       .limit(1);

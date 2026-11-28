@@ -41,17 +41,55 @@ class LeadSync {
             id: entityId,
             businessId: businessId,
             name: _str(payload, 'name') ?? existing?.name ?? '',
-            company: Value(_str(payload, 'company') ?? existing?.company),
-            phone: Value(_str(payload, 'phone') ?? existing?.phone),
-            email: Value(_str(payload, 'email') ?? existing?.email),
+            company: Value(
+              pulledValue(
+                payload,
+                'company',
+                _str(payload, 'company'),
+                existing?.company,
+              ),
+            ),
+            phone: Value(
+              pulledValue(
+                payload,
+                'phone',
+                _str(payload, 'phone'),
+                existing?.phone,
+              ),
+            ),
+            email: Value(
+              pulledValue(
+                payload,
+                'email',
+                _str(payload, 'email'),
+                existing?.email,
+              ),
+            ),
             leadSource: Value(
-              _str(payload, 'lead_source') ?? existing?.leadSource,
+              pulledValue(
+                payload,
+                'lead_source',
+                _str(payload, 'lead_source'),
+                existing?.leadSource,
+              ),
             ),
             status: Value(_str(payload, 'status') ?? existing?.status ?? 'new'),
             assignedTo: Value(
-              _str(payload, 'assigned_to') ?? existing?.assignedTo,
+              pulledValue(
+                payload,
+                'assigned_to',
+                _str(payload, 'assigned_to'),
+                existing?.assignedTo,
+              ),
             ),
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
             syncVersion: Value(syncVersion),
             isDeleted: Value(isDeleted),
             updatedAt: updatedIso,
@@ -121,8 +159,22 @@ class LeadActivitySync {
             leadId: leadId,
             businessId: businessId,
             type: _str(payload, 'type') ?? existing?.type ?? 'note',
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
-            addedBy: Value(_str(payload, 'added_by') ?? existing?.addedBy),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
+            addedBy: Value(
+              pulledValue(
+                payload,
+                'added_by',
+                _str(payload, 'added_by'),
+                existing?.addedBy,
+              ),
+            ),
             syncVersion: Value(syncVersion),
             isDeleted: Value(isDeleted),
             updatedAt: updatedIso,
@@ -193,23 +245,76 @@ class ContactSync {
             businessId: businessId,
             name: _str(payload, 'name') ?? existing?.name ?? '',
             firstName: Value(
-              _str(payload, 'first_name') ?? existing?.firstName,
+              pulledValue(
+                payload,
+                'first_name',
+                _str(payload, 'first_name'),
+                existing?.firstName,
+              ),
             ),
-            lastName: Value(_str(payload, 'last_name') ?? existing?.lastName),
+            lastName: Value(
+              pulledValue(
+                payload,
+                'last_name',
+                _str(payload, 'last_name'),
+                existing?.lastName,
+              ),
+            ),
             salutation: Value(
-              _str(payload, 'salutation') ?? existing?.salutation,
+              pulledValue(
+                payload,
+                'salutation',
+                _str(payload, 'salutation'),
+                existing?.salutation,
+              ),
             ),
             accountName: Value(
-              _str(payload, 'account_name') ?? existing?.accountName,
+              pulledValue(
+                payload,
+                'account_name',
+                _str(payload, 'account_name'),
+                existing?.accountName,
+              ),
             ),
-            phone: Value(_str(payload, 'phone') ?? existing?.phone),
-            email: Value(_str(payload, 'email') ?? existing?.email),
+            phone: Value(
+              pulledValue(
+                payload,
+                'phone',
+                _str(payload, 'phone'),
+                existing?.phone,
+              ),
+            ),
+            email: Value(
+              pulledValue(
+                payload,
+                'email',
+                _str(payload, 'email'),
+                existing?.email,
+              ),
+            ),
             assignedTo: Value(
-              _str(payload, 'assigned_to') ?? existing?.assignedTo,
+              pulledValue(
+                payload,
+                'assigned_to',
+                _str(payload, 'assigned_to'),
+                existing?.assignedTo,
+              ),
             ),
-            title: Value(_str(payload, 'title') ?? existing?.title),
+            title: Value(
+              pulledValue(
+                payload,
+                'title',
+                _str(payload, 'title'),
+                existing?.title,
+              ),
+            ),
             description: Value(
-              _str(payload, 'description') ?? existing?.description,
+              pulledValue(
+                payload,
+                'description',
+                _str(payload, 'description'),
+                existing?.description,
+              ),
             ),
             syncVersion: Value(syncVersion),
             isDeleted: Value(isDeleted),
@@ -282,8 +387,22 @@ class ContactActivitySync {
             contactId: contactId,
             businessId: businessId,
             type: _str(payload, 'type') ?? existing?.type ?? 'note',
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
-            addedBy: Value(_str(payload, 'added_by') ?? existing?.addedBy),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
+            addedBy: Value(
+              pulledValue(
+                payload,
+                'added_by',
+                _str(payload, 'added_by'),
+                existing?.addedBy,
+              ),
+            ),
             syncVersion: Value(syncVersion),
             isDeleted: Value(isDeleted),
             updatedAt: updatedIso,
@@ -356,18 +475,37 @@ class DealSync {
             name: _str(payload, 'name') ?? existing?.name ?? '',
             stage: _str(payload, 'stage') ?? existing?.stage ?? 'prospecting',
             accountName: Value(
-              _str(payload, 'account_name') ?? existing?.accountName,
+              pulledValue(
+                payload,
+                'account_name',
+                _str(payload, 'account_name'),
+                existing?.accountName,
+              ),
             ),
             assignedTo: Value(
-              _str(payload, 'assigned_to') ?? existing?.assignedTo,
+              pulledValue(
+                payload,
+                'assigned_to',
+                _str(payload, 'assigned_to'),
+                existing?.assignedTo,
+              ),
             ),
             amount: Value(amount),
             expectedCloseDate: Value(
-              _str(payload, 'expected_close_date') ??
-                  existing?.expectedCloseDate,
+              pulledValue(
+                payload,
+                'expected_close_date',
+                _str(payload, 'expected_close_date'),
+                existing?.expectedCloseDate,
+              ),
             ),
             description: Value(
-              _str(payload, 'description') ?? existing?.description,
+              pulledValue(
+                payload,
+                'description',
+                _str(payload, 'description'),
+                existing?.description,
+              ),
             ),
             syncVersion: Value(syncVersion),
             isDeleted: Value(isDeleted),

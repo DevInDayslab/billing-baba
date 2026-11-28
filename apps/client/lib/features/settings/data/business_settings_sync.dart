@@ -94,7 +94,12 @@ class BusinessSettingsSync {
                   'none',
             ),
             invoiceTerms: Value(
-              _str(payload, 'invoice_terms') ?? existing?.invoiceTerms,
+              pulledValue(
+                payload,
+                'invoice_terms',
+                _str(payload, 'invoice_terms'),
+                existing?.invoiceTerms,
+              ),
             ),
             enablePriceConflictAlerts: Value(
               _bool(payload, 'enable_price_conflict_alerts') ??
@@ -110,8 +115,12 @@ class BusinessSettingsSync {
               _labelsJson(payload) ?? existing?.pricingTierLabels,
             ),
             defaultInvoiceTaxRate: Value(
-              _str(payload, 'default_invoice_tax_rate') ??
-                  existing?.defaultInvoiceTaxRate,
+              pulledValue(
+                payload,
+                'default_invoice_tax_rate',
+                _str(payload, 'default_invoice_tax_rate'),
+                existing?.defaultInvoiceTaxRate,
+              ),
             ),
             enableTds: Value(
               _bool(payload, 'enable_tds') ?? existing?.enableTds ?? false,

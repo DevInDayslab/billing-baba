@@ -69,9 +69,7 @@ export class WithholdingTaxEntryRepository {
       .orderBy(withholdingTaxEntries.entryDate);
   }
 
-  async sumPendingByParty(
-    filter: WithholdingEntryFilter,
-  ): Promise<
+  async sumPendingByParty(filter: WithholdingEntryFilter): Promise<
     {
       partyId: string | null;
       partyName: string | null;
@@ -120,7 +118,11 @@ export class WithholdingTaxEntryRepository {
     if (entryIds.length === 0) return;
     await this.db
       .update(withholdingTaxEntries)
-      .set({ depositId, updatedAt: new Date() })
+      .set({
+        depositId,
+        updatedAt: new Date(),
+        syncVersion: sql`${withholdingTaxEntries.syncVersion} + 1`,
+      })
       .where(
         and(
           eq(withholdingTaxEntries.businessId, businessId),

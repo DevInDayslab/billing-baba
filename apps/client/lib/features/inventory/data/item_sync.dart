@@ -82,14 +82,31 @@ class ItemSync {
                 ? name
                 : (existing?.name ?? ''),
             shortName: Value(
-              _str(payload, 'short_name') ?? existing?.shortName,
+              pulledValue(
+                payload,
+                'short_name',
+                _str(payload, 'short_name'),
+                existing?.shortName,
+              ),
             ),
-            alias: Value(_str(payload, 'alias') ?? existing?.alias),
+            alias: Value(
+              pulledValue(
+                payload,
+                'alias',
+                _str(payload, 'alias'),
+                existing?.alias,
+              ),
+            ),
             searchKeywords: Value(
               _keywords(payload) ?? existing?.searchKeywords,
             ),
             description: Value(
-              _str(payload, 'description') ?? existing?.description,
+              pulledValue(
+                payload,
+                'description',
+                _str(payload, 'description'),
+                existing?.description,
+              ),
             ),
             itemType: Value(
               _str(payload, 'item_type') ?? existing?.itemType ?? 'product',
@@ -100,20 +117,53 @@ class ItemSync {
                   true,
             ),
             categoryId: Value(
-              _str(payload, 'category_id') ?? existing?.categoryId,
+              pulledValue(
+                payload,
+                'category_id',
+                _str(payload, 'category_id'),
+                existing?.categoryId,
+              ),
             ),
-            brandId: Value(_str(payload, 'brand_id') ?? existing?.brandId),
-            hsnCode: Value(_str(payload, 'hsn_code') ?? existing?.hsnCode),
-            barcode: Value(_str(payload, 'barcode') ?? existing?.barcode),
+            brandId: Value(
+              pulledValue(
+                payload,
+                'brand_id',
+                _str(payload, 'brand_id'),
+                existing?.brandId,
+              ),
+            ),
+            hsnCode: Value(
+              pulledValue(
+                payload,
+                'hsn_code',
+                _str(payload, 'hsn_code'),
+                existing?.hsnCode,
+              ),
+            ),
+            barcode: Value(
+              pulledValue(
+                payload,
+                'barcode',
+                _str(payload, 'barcode'),
+                existing?.barcode,
+              ),
+            ),
             baseUnit: Value(
               _str(payload, 'base_unit') ?? existing?.baseUnit ?? 'piece',
             ),
-            mrp: Value(_str(payload, 'mrp') ?? existing?.mrp),
+            mrp: Value(
+              pulledValue(payload, 'mrp', _str(payload, 'mrp'), existing?.mrp),
+            ),
             isMrpOnly: Value(
               _bool(payload, 'is_mrp_only') ?? existing?.isMrpOnly ?? false,
             ),
             marketPrice: Value(
-              _str(payload, 'market_price') ?? existing?.marketPrice,
+              pulledValue(
+                payload,
+                'market_price',
+                _str(payload, 'market_price'),
+                existing?.marketPrice,
+              ),
             ),
             salePrice: Value(
               _str(payload, 'sale_price') ?? existing?.salePrice ?? '0',
@@ -122,13 +172,28 @@ class ItemSync {
               _str(payload, 'purchase_price') ?? existing?.purchasePrice ?? '0',
             ),
             reorderLevel: Value(
-              _str(payload, 'reorder_level') ?? existing?.reorderLevel,
+              pulledValue(
+                payload,
+                'reorder_level',
+                _str(payload, 'reorder_level'),
+                existing?.reorderLevel,
+              ),
             ),
             defaultTaxRate: Value(
-              _str(payload, 'default_tax_rate') ?? existing?.defaultTaxRate,
+              pulledValue(
+                payload,
+                'default_tax_rate',
+                _str(payload, 'default_tax_rate'),
+                existing?.defaultTaxRate,
+              ),
             ),
             primaryImageUrl: Value(
-              _str(payload, 'primary_image_url') ?? existing?.primaryImageUrl,
+              pulledValue(
+                payload,
+                'primary_image_url',
+                _str(payload, 'primary_image_url'),
+                existing?.primaryImageUrl,
+              ),
             ),
             customFields: Value(
               _customFields(payload) ?? existing?.customFields,

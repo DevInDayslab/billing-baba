@@ -431,7 +431,9 @@ class AuthService {
       return session;
     } on DioException catch (error) {
       final status = error.response?.statusCode;
-      if (status == 401 || status == 404 || status == 400 || status == 429) {
+      // Wrong code, or review login switched off. Rate limits and server
+      // errors are real failures and surface to the caller.
+      if (status == 401 || status == 404 || status == 400) {
         return null;
       }
       rethrow;

@@ -136,4 +136,15 @@ void main() {
       expect(session, isNull);
     },
   );
+
+  test('review login reports rate limits and server errors', () async {
+    for (final status in [429, 500]) {
+      repo.reviewError = _http(status);
+
+      await expectLater(
+        service.tryReviewLogin(phone: '919000000000', otp: '000000'),
+        throwsA(isA<DioException>()),
+      );
+    }
+  });
 }

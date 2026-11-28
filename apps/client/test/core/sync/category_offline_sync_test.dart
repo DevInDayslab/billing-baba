@@ -35,6 +35,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/sync_test_session.dart';
+
 class _FakeSyncApi extends SyncApi {
   _FakeSyncApi() : super(Dio());
 
@@ -105,9 +107,7 @@ void main() {
   late SyncState lastState;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      StorageKeys.lastOpenedBusinessId: 'biz-1',
-    });
+    SharedPreferences.setMockInitialValues(syncTestSession('biz-1'));
     final prefs = await SharedPreferences.getInstance();
     storage = StorageService(preferences: prefs);
     db = AppDatabase(NativeDatabase.memory());
@@ -267,7 +267,7 @@ void main() {
     expect(row.name, 'Replay');
   });
 
-  test('CONFLICT keeps local row and marks queue conflict', () async {
+  test('repeated CONFLICT keeps local row and retries later', () async {
     final created = await repo.createCategory(
       const CreateCategoryRequest(name: 'LocalWins'),
     );
@@ -299,8 +299,9 @@ void main() {
       db.syncQueue,
     )..where((t) => t.entityId.equals(created.id))).get();
     expect(jobs, hasLength(1));
-    expect(jobs.first.status, SyncQueueStatus.conflict.wire);
-    expect(lastState.lastResultMessage, contains('conflicts=1'));
+    expect(jobs.first.status, SyncQueueStatus.failed.wire);
+    expect(jobs.first.nextRetryAt, isNotNull);
+    expect(lastState.lastResultMessage, contains('failures=1'));
   });
 
   test('pull upserts, soft-deletes, and advances cursor', () async {

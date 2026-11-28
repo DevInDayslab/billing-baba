@@ -156,7 +156,7 @@ class PurchaseReturnCommandRepository {
         entityType: _purchaseDocumentLinesEntity,
         entityId: removedId,
         operation: SyncQueueOperation.delete,
-        payload: {},
+        payload: {'purchase_document_id': documentId},
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
       );
@@ -339,7 +339,7 @@ class PurchaseReturnCommandRepository {
         entityType: _purchaseDocumentLinesEntity,
         entityId: line.id,
         operation: SyncQueueOperation.delete,
-        payload: {},
+        payload: {'purchase_document_id': documentId},
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
       );

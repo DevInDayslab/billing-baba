@@ -29,12 +29,21 @@ class IncomeItemSync {
       return;
     }
 
-    await _db.into(_db.incomeItemsLocal).insertOnConflictUpdate(
+    await _db
+        .into(_db.incomeItemsLocal)
+        .insertOnConflictUpdate(
           IncomeItemsLocalCompanion.insert(
             id: entityId,
             businessId: businessId,
             name: _str(payload, 'name') ?? existing?.name ?? '',
-            hsnSac: Value(_str(payload, 'hsn_sac') ?? existing?.hsnSac),
+            hsnSac: Value(
+              pulledValue(
+                payload,
+                'hsn_sac',
+                _str(payload, 'hsn_sac'),
+                existing?.hsnSac,
+              ),
+            ),
             price: Value(_str(payload, 'price') ?? existing?.price ?? '0'),
             priceIsTaxInclusive: Value(
               payload?['price_is_tax_inclusive'] == true ||
@@ -61,9 +70,9 @@ class IncomeItemSync {
     required DateTime updatedAt,
     String? deviceId,
   }) {
-    return (_db.update(_db.incomeItemsLocal)
-          ..where((t) => t.id.equals(entityId)))
-        .write(
+    return (_db.update(
+      _db.incomeItemsLocal,
+    )..where((t) => t.id.equals(entityId))).write(
       IncomeItemsLocalCompanion(
         syncVersion: Value(syncVersion),
         updatedAt: Value(updatedAt.toUtc()),
@@ -100,7 +109,9 @@ class IncomeCategorySync {
       return;
     }
 
-    await _db.into(_db.incomeCategoriesLocal).insertOnConflictUpdate(
+    await _db
+        .into(_db.incomeCategoriesLocal)
+        .insertOnConflictUpdate(
           IncomeCategoriesLocalCompanion.insert(
             id: entityId,
             businessId: businessId,
@@ -131,9 +142,9 @@ class IncomeCategorySync {
     required DateTime updatedAt,
     String? deviceId,
   }) {
-    return (_db.update(_db.incomeCategoriesLocal)
-          ..where((t) => t.id.equals(entityId)))
-        .write(
+    return (_db.update(
+      _db.incomeCategoriesLocal,
+    )..where((t) => t.id.equals(entityId))).write(
       IncomeCategoriesLocalCompanion(
         syncVersion: Value(syncVersion),
         updatedAt: Value(updatedAt.toUtc()),
@@ -170,17 +181,31 @@ class OtherIncomeSync {
       return;
     }
 
-    await _db.into(_db.otherIncomesLocal).insertOnConflictUpdate(
+    await _db
+        .into(_db.otherIncomesLocal)
+        .insertOnConflictUpdate(
           OtherIncomesLocalCompanion.insert(
             id: entityId,
             businessId: businessId,
             categoryId:
                 _str(payload, 'category_id') ?? existing?.categoryId ?? '',
             incomeItemId: Value(
-              _str(payload, 'income_item_id') ?? existing?.incomeItemId,
+              pulledValue(
+                payload,
+                'income_item_id',
+                _str(payload, 'income_item_id'),
+                existing?.incomeItemId,
+              ),
             ),
             amount: _str(payload, 'amount') ?? existing?.amount ?? '0',
-            quantity: Value(_str(payload, 'quantity') ?? existing?.quantity),
+            quantity: Value(
+              pulledValue(
+                payload,
+                'quantity',
+                _str(payload, 'quantity'),
+                existing?.quantity,
+              ),
+            ),
             taxAmount: Value(
               _str(payload, 'tax_amount') ?? existing?.taxAmount ?? '0',
             ),
@@ -188,24 +213,64 @@ class OtherIncomeSync {
               _str(payload, 'tax_rate') ?? existing?.taxRate ?? '0',
             ),
             description: Value(
-              _str(payload, 'description') ?? existing?.description,
+              pulledValue(
+                payload,
+                'description',
+                _str(payload, 'description'),
+                existing?.description,
+              ),
             ),
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
             referenceNumber: Value(
-              _str(payload, 'reference_number') ?? existing?.referenceNumber,
+              pulledValue(
+                payload,
+                'reference_number',
+                _str(payload, 'reference_number'),
+                existing?.referenceNumber,
+              ),
             ),
-            incomeDate: _str(payload, 'income_date') ??
+            incomeDate:
+                _str(payload, 'income_date') ??
                 existing?.incomeDate ??
                 updatedAt.toUtc().toIso8601String().substring(0, 10),
             paymentMode: Value(
-              _str(payload, 'payment_mode') ?? existing?.paymentMode,
+              pulledValue(
+                payload,
+                'payment_mode',
+                _str(payload, 'payment_mode'),
+                existing?.paymentMode,
+              ),
             ),
             bankAccountId: Value(
-              _str(payload, 'bank_account_id') ?? existing?.bankAccountId,
+              pulledValue(
+                payload,
+                'bank_account_id',
+                _str(payload, 'bank_account_id'),
+                existing?.bankAccountId,
+              ),
             ),
-            dueDate: Value(_str(payload, 'due_date') ?? existing?.dueDate),
+            dueDate: Value(
+              pulledValue(
+                payload,
+                'due_date',
+                _str(payload, 'due_date'),
+                existing?.dueDate,
+              ),
+            ),
             balanceDue: Value(
-              _str(payload, 'balance_due') ?? existing?.balanceDue,
+              pulledValue(
+                payload,
+                'balance_due',
+                _str(payload, 'balance_due'),
+                existing?.balanceDue,
+              ),
             ),
             syncVersion: Value(syncVersion),
             isDeleted: Value(isDeleted),
@@ -225,9 +290,9 @@ class OtherIncomeSync {
     required DateTime updatedAt,
     String? deviceId,
   }) {
-    return (_db.update(_db.otherIncomesLocal)
-          ..where((t) => t.id.equals(entityId)))
-        .write(
+    return (_db.update(
+      _db.otherIncomesLocal,
+    )..where((t) => t.id.equals(entityId))).write(
       OtherIncomesLocalCompanion(
         syncVersion: Value(syncVersion),
         updatedAt: Value(updatedAt.toUtc()),

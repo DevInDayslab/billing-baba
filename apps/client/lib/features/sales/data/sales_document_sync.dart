@@ -150,14 +150,26 @@ class SalesDocumentSync {
                 _str(payload, 'document_series') ??
                 existing?.documentSeries ??
                 'INV',
-            partyId: Value(_str(payload, 'party_id') ?? existing?.partyId),
+            partyId: Value(
+              pulledValue(
+                payload,
+                'party_id',
+                _str(payload, 'party_id'),
+                existing?.partyId,
+              ),
+            ),
             isGstFormal: Value(
               payload?['is_gst_formal'] as bool? ??
                   existing?.isGstFormal ??
                   false,
             ),
             partyStateCode: Value(
-              _str(payload, 'party_state_code') ?? existing?.partyStateCode,
+              pulledValue(
+                payload,
+                'party_state_code',
+                _str(payload, 'party_state_code'),
+                existing?.partyStateCode,
+              ),
             ),
             subtotal: Value(
               _str(payload, 'subtotal') ?? existing?.subtotal ?? '0',
@@ -175,32 +187,70 @@ class SalesDocumentSync {
               _str(payload, 'paid_amount') ?? existing?.paidAmount ?? '0',
             ),
             paymentMode: Value(
-              _str(payload, 'payment_mode') ?? existing?.paymentMode,
+              pulledValue(
+                payload,
+                'payment_mode',
+                _str(payload, 'payment_mode'),
+                existing?.paymentMode,
+              ),
             ),
             documentDate:
                 _str(payload, 'document_date') ??
                 existing?.documentDate ??
                 updatedAt.toUtc().toIso8601String(),
             convertedFromId: Value(
-              _str(payload, 'converted_from_id') ?? existing?.convertedFromId,
+              pulledValue(
+                payload,
+                'converted_from_id',
+                _str(payload, 'converted_from_id'),
+                existing?.convertedFromId,
+              ),
             ),
             originalDocumentId: Value(
-              _str(payload, 'original_document_id') ??
-                  existing?.originalDocumentId,
+              pulledValue(
+                payload,
+                'original_document_id',
+                _str(payload, 'original_document_id'),
+                existing?.originalDocumentId,
+              ),
             ),
             originalDocumentNumber: Value(
-              _str(payload, 'original_document_number') ??
-                  existing?.originalDocumentNumber,
+              pulledValue(
+                payload,
+                'original_document_number',
+                _str(payload, 'original_document_number'),
+                existing?.originalDocumentNumber,
+              ),
             ),
             originalDocumentDate: Value(
-              _str(payload, 'original_document_date') ??
-                  existing?.originalDocumentDate,
+              pulledValue(
+                payload,
+                'original_document_date',
+                _str(payload, 'original_document_date'),
+                existing?.originalDocumentDate,
+              ),
             ),
             supplyType: Value(
-              _str(payload, 'supply_type') ?? existing?.supplyType ?? 'domestic',
+              _str(payload, 'supply_type') ??
+                  existing?.supplyType ??
+                  'domestic',
             ),
-            godownId: Value(_str(payload, 'godown_id') ?? existing?.godownId),
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
+            godownId: Value(
+              pulledValue(
+                payload,
+                'godown_id',
+                _str(payload, 'godown_id'),
+                existing?.godownId,
+              ),
+            ),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
             syncVersion: Value(syncVersion),
             createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
             updatedAt: updatedAt.toUtc(),
@@ -276,7 +326,12 @@ class SalesDocumentSync {
             unitPrice:
                 _str(payload, 'unit_price') ?? existing?.unitPrice ?? '0',
             marketPrice: Value(
-              _str(payload, 'market_price') ?? existing?.marketPrice,
+              pulledValue(
+                payload,
+                'market_price',
+                _str(payload, 'market_price'),
+                existing?.marketPrice,
+              ),
             ),
             discountAmount: Value(
               _str(payload, 'discount_amount') ??
@@ -307,13 +362,53 @@ class SalesDocumentSync {
             lineTotal:
                 _str(payload, 'line_total') ?? existing?.lineTotal ?? '0',
             serialNo: Value(
-              _str(payload, 'serial_no') ?? existing?.serialNo,
+              pulledValue(
+                payload,
+                'serial_no',
+                _str(payload, 'serial_no'),
+                existing?.serialNo,
+              ),
             ),
-            batchNo: Value(_str(payload, 'batch_no') ?? existing?.batchNo),
-            modelNo: Value(_str(payload, 'model_no') ?? existing?.modelNo),
-            expDate: Value(_str(payload, 'exp_date') ?? existing?.expDate),
-            mfgDate: Value(_str(payload, 'mfg_date') ?? existing?.mfgDate),
-            size: Value(_str(payload, 'size') ?? existing?.size),
+            batchNo: Value(
+              pulledValue(
+                payload,
+                'batch_no',
+                _str(payload, 'batch_no'),
+                existing?.batchNo,
+              ),
+            ),
+            modelNo: Value(
+              pulledValue(
+                payload,
+                'model_no',
+                _str(payload, 'model_no'),
+                existing?.modelNo,
+              ),
+            ),
+            expDate: Value(
+              pulledValue(
+                payload,
+                'exp_date',
+                _str(payload, 'exp_date'),
+                existing?.expDate,
+              ),
+            ),
+            mfgDate: Value(
+              pulledValue(
+                payload,
+                'mfg_date',
+                _str(payload, 'mfg_date'),
+                existing?.mfgDate,
+              ),
+            ),
+            size: Value(
+              pulledValue(
+                payload,
+                'size',
+                _str(payload, 'size'),
+                existing?.size,
+              ),
+            ),
             sortOrder: Value(
               (payload?['sort_order'] as num?)?.toInt() ??
                   existing?.sortOrder ??

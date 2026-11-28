@@ -172,7 +172,7 @@ class SalesReturnCommandRepository {
         entityType: _salesDocumentLinesEntity,
         entityId: removedId,
         operation: SyncQueueOperation.delete,
-        payload: {},
+        payload: {'sales_document_id': documentId},
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
       );
@@ -355,7 +355,7 @@ class SalesReturnCommandRepository {
         entityType: _salesDocumentLinesEntity,
         entityId: line.id,
         operation: SyncQueueOperation.delete,
-        payload: {},
+        payload: {'sales_document_id': documentId},
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
       );

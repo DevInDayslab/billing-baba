@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state_provider.dart';
+import 'package:billing_baba/core/sync/presentation/sync_issues_dialog.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -32,7 +35,18 @@ class MobileAppHeader extends ConsumerWidget {
     final business = ref.watch(sidebarBusinessProvider);
     final userName = ref.watch(authProvider).session?.user.name ?? 'User';
     final firstName = userName.split(' ').first;
-    final manualState = ref.watch(manualSyncVisualStateProvider);
+    // Select only what the icon shows, so background passes do not rebuild.
+    final sync = ref.watch(
+      syncUiStateProvider.select(
+        (s) => (
+          manual: s.manualSyncState,
+          cloud: s.cloudState,
+          pending: s.queueSize,
+          issues: s.issues.length,
+        ),
+      ),
+    );
+    final manualState = sync.manual;
     final unreadCount = ref.watch(notificationUnreadCountProvider).value ?? 0;
     final syncing = manualState == ManualSyncVisualState.syncing;
 
@@ -99,31 +113,34 @@ class MobileAppHeader extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                onPressed: syncing
-                    ? null
-                    : () => ref
+          IconButton(
+            tooltip: _syncTooltip(sync.cloud, sync.pending, sync.issues),
+            onPressed: syncing
+                ? null
+                : () {
+                    if (sync.issues > 0) {
+                      unawaited(showSyncIssuesDialog(context));
+                      return;
+                    }
+                    unawaited(
+                      ref
                           .read(manualSyncVisualStateProvider.notifier)
                           .syncNow(),
-                icon: _syncHeaderIcon(manualState, syncing),
-                color: AppColors.textPrimary,
-                iconSize: MobileHeaderIconMetrics.iconSize,
-                style: MobileHeaderIconMetrics.buttonStyle(),
+                    );
+                  },
+            icon: Badge(
+              isLabelVisible: sync.issues > 0 || sync.pending > 0,
+              backgroundColor: sync.issues > 0
+                  ? AppColors.error
+                  : AppColors.warning,
+              label: Text(
+                _badgeCount(sync.issues > 0 ? sync.issues : sync.pending),
               ),
-              if (manualState == ManualSyncVisualState.completed)
-                Text(
-                  'Synced',
-                  style: AppTypography.inter(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.success,
-                    height: 1,
-                  ),
-                ),
-            ],
+              child: _syncHeaderIcon(manualState, sync.cloud),
+            ),
+            color: AppColors.textPrimary,
+            iconSize: MobileHeaderIconMetrics.iconSize,
+            style: MobileHeaderIconMetrics.buttonStyle(),
           ),
           const SizedBox(width: AppSpacing.sm),
           if (AppConfig.showMobileNotifications) ...[
@@ -144,14 +161,31 @@ class MobileAppHeader extends ConsumerWidget {
   }
 }
 
-Widget _syncHeaderIcon(ManualSyncVisualState manualState, bool syncing) {
+String _badgeCount(int count) => count > 99 ? '99+' : '$count';
+
+String _syncTooltip(SyncCloudVisualState cloud, int pending, int issues) {
+  if (issues > 0) return 'Some changes have not synced';
+  if (cloud == SyncCloudVisualState.offline) {
+    return 'Offline — changes sync when you reconnect';
+  }
+  if (pending > 0) return 'Waiting to upload';
+  return 'Sync now';
+}
+
+Widget _syncHeaderIcon(
+  ManualSyncVisualState manualState,
+  SyncCloudVisualState cloud,
+) {
   const size = MobileHeaderIconMetrics.iconSize;
-  if (syncing) {
+  if (manualState == ManualSyncVisualState.syncing) {
     return const SizedBox(
       width: size,
       height: size,
       child: CircularProgressIndicator(strokeWidth: 2),
     );
+  }
+  if (cloud == SyncCloudVisualState.offline) {
+    return const Icon(LucideIcons.cloudOff, color: AppColors.textSecondary);
   }
 
   return switch (manualState) {

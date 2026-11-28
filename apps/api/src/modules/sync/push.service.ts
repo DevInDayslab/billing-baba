@@ -16,6 +16,8 @@ import {
   isPullOnlyRowEntity,
   isRegisteredRowEntity,
 } from './apply/row-entities';
+import { rowWriteFailure } from './apply/row-errors';
+import type { ApplyOutcome } from './apply/sync-apply.types';
 import { SYNC_MAX_PUSH_MUTATIONS } from './sync.constants';
 import { syncBatchTooLarge } from './sync.errors';
 import type { PushBody } from './sync.schema';
@@ -130,15 +132,28 @@ export class PushService {
           continue;
         }
 
-        const outcome = await commandApplier.apply({
-          mutationId: mutation.mutation_id,
-          command: mutation.command,
-          commandId: mutation.command_id,
-          payload: mutation.payload,
-          deviceId: body.device_id,
-          businessId,
-          userId,
-        });
+        let outcome: Awaited<ReturnType<CommandApplier['apply']>>;
+        try {
+          outcome = await commandApplier.apply({
+            mutationId: mutation.mutation_id,
+            command: mutation.command,
+            commandId: mutation.command_id,
+            payload: mutation.payload,
+            deviceId: body.device_id,
+            businessId,
+            userId,
+          });
+        } catch (error) {
+          // One broken mutation must not fail the whole batch.
+          console.error(`[sync] command ${mutation.command} failed`, error);
+          errors.push({
+            mutation_id: mutation.mutation_id,
+            command_id: mutation.command_id,
+            code: 'INTERNAL_ERROR',
+            message: 'The server could not complete this action',
+          });
+          continue;
+        }
 
         if (outcome.status === 'accepted') {
           accepted.push(outcome.result);
@@ -189,7 +204,7 @@ export class PushService {
         continue;
       }
 
-      const outcome = await applier.apply({
+      const rowInput = {
         mutationId: mutation.mutation_id,
         entityType: mutation.entity_type,
         entityId: mutation.entity_id,
@@ -198,7 +213,13 @@ export class PushService {
         payload: mutation.payload,
         deviceId: body.device_id,
         businessId,
-      });
+      };
+      let outcome: ApplyOutcome;
+      try {
+        outcome = await applier.apply(rowInput);
+      } catch (error) {
+        outcome = rowWriteFailure(rowInput, error);
+      }
 
       if (outcome.status === 'accepted') {
         accepted.push(outcome.result);

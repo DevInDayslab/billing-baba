@@ -1,8 +1,15 @@
 import 'dart:async';
 
+import 'package:billing_baba/features/bank_accounts/application/bank_account_providers.dart';
 import 'package:billing_baba/features/dashboard/application/dashboard_provider.dart';
+import 'package:billing_baba/features/inventory/application/inventory_brands_provider.dart';
+import 'package:billing_baba/features/inventory/application/inventory_categories_provider.dart';
+import 'package:billing_baba/features/inventory/application/inventory_godowns_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/loyalty/application/loyalty_service.dart';
+import 'package:billing_baba/features/other_income/application/other_incomes_provider.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
@@ -16,21 +23,22 @@ import 'package:billing_baba/features/sales/application/delivery_challan_provide
 import 'package:billing_baba/features/sales/application/estimate_quotation_provider.dart';
 import 'package:billing_baba/features/sales/application/job_work_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
+import 'package:billing_baba/features/sales/application/purchase_unit_price_history_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_fa_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_return_provider.dart';
-import 'package:billing_baba/features/sales/application/purchase_unit_price_history_provider.dart';
-import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_unit_price_history_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_documents_list_provider.dart';
-import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/tax_rate_providers.dart';
 import 'package:billing_baba/features/settings/application/transaction_message_settings_provider.dart';
+import 'package:billing_baba/features/tasks/application/tasks_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -236,11 +244,6 @@ Future<void> _refreshStockContext(
   }
 }
 
-/// After a remote pull writes SQLite on this device.
-///
-/// KeepAlive document lists do not watch Drift, so they must be invalidated
-/// when another device's changes arrive. Unlike [refreshAfterSaleMutation],
-/// this does not refresh a specific party timeline or stock item.
 void invalidateSyncedSettingsProviders(Ref ref) {
   ref.invalidate(generalSettingsProvider);
   ref.invalidate(partySettingsProvider);
@@ -252,23 +255,73 @@ void invalidateSyncedSettingsProviders(Ref ref) {
   ref.invalidate(transactionMessageSettingsProvider);
 }
 
-void refreshAfterRemotePull(Ref ref) {
+/// After a remote pull writes SQLite on this device.
+///
+/// KeepAlive lists do not watch Drift, so they must be invalidated when
+/// another device's changes arrive. Only screens showing [changed] entity
+/// types are touched, and invalidation keeps their current rows on screen
+/// while reloading. An empty set means "unknown": refresh everything.
+void refreshAfterRemotePull(Ref ref, [Set<String> changed = const {}]) {
   if (!ref.mounted) return;
-  bumpSaleUnitPriceHistoryCache(ref);
-  bumpPurchaseUnitPriceHistoryCache(ref);
-  invalidateSyncedSettingsProviders(ref);
-  invalidateSaleLists(ref);
-  invalidatePurchaseLists(ref);
-  invalidatePaymentInLists(ref);
-  invalidatePaymentOutLists(ref);
-  invalidateExpenseLists(ref);
-  invalidateReports(ref);
-  invalidateDashboard(ref);
-  invalidatePartyOutstandingIndex(ref);
-  // Sync writes party masters directly into Drift. Refresh the cached
-  // Riverpod list so mobile screens show updated customer names and fields.
-  ref.invalidate(partyListProvider);
-  invalidateInventoryLists(ref);
+  bool touched(List<String> prefixes) =>
+      changed.isEmpty || changed.any((type) => prefixes.any(type.startsWith));
+
+  final sales = touched(['sales_']);
+  final purchases = touched(['purchase_']);
+  final parties = touched(['parties', 'party_']);
+  final stock = touched([
+    'item',
+    'categories',
+    'brands',
+    'unit_',
+    'godowns',
+    'stock_levels',
+  ]);
+  final expenses = touched(['expense']);
+  final money = sales || purchases || parties || expenses;
+
+  if (touched(['business_settings'])) invalidateSyncedSettingsProviders(ref);
+  if (sales) {
+    bumpSaleUnitPriceHistoryCache(ref);
+    invalidateSaleLists(ref);
+    invalidatePaymentInLists(ref);
+  }
+  if (purchases) {
+    bumpPurchaseUnitPriceHistoryCache(ref);
+    invalidatePurchaseLists(ref);
+    invalidatePaymentOutLists(ref);
+  }
+  if (expenses) invalidateExpenseLists(ref);
+  if (touched(['other_income', 'income_'])) {
+    ref
+      ..invalidate(incomeCategoriesProvider)
+      ..invalidate(incomeCatalogItemsProvider)
+      ..invalidate(otherIncomeTransactionsProvider);
+  }
+  if (parties || sales || purchases) {
+    invalidatePartyOutstandingIndex(ref);
+    // Sync writes party masters directly into Drift. Refresh the cached
+    // Riverpod list so mobile screens show updated customer names and fields.
+    ref.invalidate(partyListProvider);
+  }
+  if (stock) {
+    ref
+      ..invalidate(inventoryCategoriesProvider)
+      ..invalidate(inventoryBrandsProvider)
+      ..invalidate(inventoryUnitsProvider)
+      ..invalidate(inventoryGodownsProvider);
+    // Keeps the pages already scrolled to, unlike invalidating the list.
+    if (ref.exists(inventoryItemsProvider)) {
+      unawaited(ref.read(inventoryItemsProvider.notifier).reloadQuietly());
+    }
+  }
+  if (touched(['tax_rates'])) ref.invalidate(taxRatesProvider);
+  if (touched(['todos'])) ref.invalidate(tasksProvider);
+  if (money || stock || touched(['other_income', 'loan_', 'bank_accounts'])) {
+    invalidateReports(ref);
+    invalidateDashboard(ref);
+    ref.invalidate(bankAccountBalancesProvider);
+  }
 }
 
 /// After sale invoice create/edit/delete/finalize or sale return.

@@ -54,26 +54,54 @@ class BankAccountSync {
       return;
     }
 
-    await _db.into(_db.bankAccountsLocal).insertOnConflictUpdate(
+    await _db
+        .into(_db.bankAccountsLocal)
+        .insertOnConflictUpdate(
           BankAccountsLocalCompanion.insert(
             id: entityId,
             businessId: businessId,
             type: _str(payload, 'type') ?? existing?.type ?? 'bank',
-            displayName: _str(payload, 'display_name') ??
-                existing?.displayName ??
-                '',
-            bankName: Value(_str(payload, 'bank_name') ?? existing?.bankName),
-            accountNumber: Value(
-              _str(payload, 'account_number') ?? existing?.accountNumber,
+            displayName:
+                _str(payload, 'display_name') ?? existing?.displayName ?? '',
+            bankName: Value(
+              pulledValue(
+                payload,
+                'bank_name',
+                _str(payload, 'bank_name'),
+                existing?.bankName,
+              ),
             ),
-            ifsc: Value(_str(payload, 'ifsc') ?? existing?.ifsc),
-            upiId: Value(_str(payload, 'upi_id') ?? existing?.upiId),
+            accountNumber: Value(
+              pulledValue(
+                payload,
+                'account_number',
+                _str(payload, 'account_number'),
+                existing?.accountNumber,
+              ),
+            ),
+            ifsc: Value(
+              pulledValue(
+                payload,
+                'ifsc',
+                _str(payload, 'ifsc'),
+                existing?.ifsc,
+              ),
+            ),
+            upiId: Value(
+              pulledValue(
+                payload,
+                'upi_id',
+                _str(payload, 'upi_id'),
+                existing?.upiId,
+              ),
+            ),
             openingBalance: Value(
               _str(payload, 'opening_balance') ??
                   existing?.openingBalance ??
                   '0',
             ),
-            openingBalanceAsOf: _str(payload, 'opening_balance_as_of') ??
+            openingBalanceAsOf:
+                _str(payload, 'opening_balance_as_of') ??
                 existing?.openingBalanceAsOf ??
                 '1970-01-01',
             isDefault: Value(
