@@ -8,6 +8,8 @@ export type WindowsReleaseManifest = {
   latest_build: number;
   min_supported_build: number;
   installer_url: string;
+  mac_installer_url?: string;
+  mac_sha256?: string;
   sha256: string;
   release_notes: string;
   force_update: boolean;
@@ -79,6 +81,14 @@ export function parseWindowsReleaseManifest(
     latest_build: requireInt(record, 'latest_build'),
     min_supported_build: requireInt(record, 'min_supported_build'),
     installer_url: installerUrl,
+    mac_installer_url:
+      typeof record.mac_installer_url === 'string' && record.mac_installer_url.trim()
+        ? record.mac_installer_url.trim()
+        : undefined,
+    mac_sha256:
+      typeof record.mac_sha256 === 'string' && record.mac_sha256.trim()
+        ? record.mac_sha256.trim()
+        : undefined,
     sha256: sha256,
     release_notes: releaseNotes,
     force_update: forceUpdate,
@@ -100,6 +110,12 @@ export function assertManifestUrlPolicy(
   }
   if (installerUri.host !== manifestUri.host) {
     throw new Error('Installer host must match manifest host');
+  }
+  if (manifest.mac_installer_url) {
+    const macInstallerUri = new URL(manifest.mac_installer_url);
+    if (macInstallerUri.protocol !== 'https:') throw new Error('Mac installer URL must use HTTPS');
+    if (macInstallerUri.host !== manifestUri.host) throw new Error('Mac installer host must match manifest host');
+    if (!macInstallerUri.pathname.toLowerCase().endsWith('.dmg')) throw new Error('Mac installer URL must point to a .dmg');
   }
 }
 

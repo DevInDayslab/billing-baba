@@ -13,6 +13,11 @@ export default defineConfig({
     },
   },
   plugins: [react(), tailwindcss(), svgr()],
+  build: {
+    // Keep Vercel's current esbuild from attempting an unsupported destructuring transform.
+    // The generated bundle still targets modern browsers supported by the marketing site.
+    target: 'esnext',
+  },
   server: {
     port: 5173,
     proxy: {
