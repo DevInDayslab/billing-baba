@@ -169,6 +169,10 @@ abstract final class AppRoutes {
 
   static const plansPricing = '/plans-pricing';
 
+  /// Plans & Pricing and the checkout pages under it.
+  static bool isPlansPricingRoute(String path) =>
+      path == plansPricing || path.startsWith('$plansPricing/');
+
   /// Fast counter billing. Kept off the `/sale` prefix so it does not expand
   /// the Sale document group in the sidebar.
   static const saleScreen = '/sale-screen';

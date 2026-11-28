@@ -50,6 +50,7 @@ import 'package:billing_baba/features/other_products/presentation/other_products
 import 'package:billing_baba/features/other_products/presentation/other_products_page.dart';
 import 'package:billing_baba/features/parties/presentation/parties_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
+import 'package:billing_baba/features/plans_pricing/presentation/standalone_plans_frame.dart';
 import 'package:billing_baba/features/purchases/presentation/add_debit_note_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_expense_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_payment_out_page.dart';
@@ -198,6 +199,9 @@ GoRouter createAppRouter({
             );
             return AppRoutes.businessList;
           }
+          // Plans belong to the account, and an account without a plan cannot
+          // create a company, so buying one must not require a company.
+          if (AppRoutes.isPlansPricingRoute(location)) return null;
           if (!onBusinessList) {
             SwitchCompanyDebugLog.nav(
               'GoRouter redirect $location → ${AppRoutes.businessList} '
@@ -284,7 +288,17 @@ GoRouter createAppRouter({
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) => shellBuilder(context, state, child),
+        builder: (context, state, child) {
+          final status = ref.read(authProvider).status;
+          final withoutCompany =
+              status == AuthStatus.needsBusinessSelection ||
+              status == AuthStatus.needsBusinessCreation;
+          if (withoutCompany &&
+              AppRoutes.isPlansPricingRoute(state.uri.path)) {
+            return StandalonePlansFrame(child: child);
+          }
+          return shellBuilder(context, state, child);
+        },
         routes: [
           GoRoute(
             path: AppRoutes.home,
