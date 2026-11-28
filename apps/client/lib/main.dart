@@ -11,6 +11,7 @@ import 'package:billing_baba/core/platform/desktop_app_instance.dart';
 import 'package:billing_baba/core/platform/desktop_window_config.dart';
 import 'package:billing_baba/core/platform/windows_webview_environment.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
+import 'package:billing_baba/core/session/session_scope_host.dart';
 import 'package:billing_baba/features/auth/services/otp_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -67,15 +68,15 @@ Future<void> main() async {
         );
       }
 
-      final container = ProviderContainer();
-      await container.read(storageServiceProvider.future);
+      final container = await _createSessionContainer();
 
       await configureDesktopWindow();
       await DesktopAppInstance.register();
 
       runApp(
-        UncontrolledProviderScope(
-          container: container,
+        SessionScopeHost(
+          initialContainer: container,
+          createContainer: _createSessionContainer,
           child: const BillingBabaApp(),
         ),
       );
@@ -85,6 +86,13 @@ Future<void> main() async {
       LoggingService.instance.error('Uncaught zone error', error, stack);
     },
   );
+}
+
+/// Fresh in-memory state for one signed-in session.
+Future<ProviderContainer> _createSessionContainer() async {
+  final container = ProviderContainer();
+  await container.read(storageServiceProvider.future);
+  return container;
 }
 
 Future<void> _logStartupDiagnostics() async {

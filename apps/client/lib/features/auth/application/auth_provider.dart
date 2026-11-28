@@ -381,7 +381,9 @@ class Auth extends _$Auth {
       }
 
       final sessionForStatus = state.session ?? session;
-      if (!entitlements.licensed) {
+      // Preview mode may browse without a plan, but never without a company:
+      // the app shell has nothing of its own to show then.
+      if (!entitlements.licensed && _hasBusinessScope(sessionForStatus)) {
         _setAuthStatus(AuthStatus.authenticated);
       } else {
         _setAuthStatus(_statusForSession(sessionForStatus));

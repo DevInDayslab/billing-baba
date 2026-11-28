@@ -1,6 +1,7 @@
 import { and, eq, exists, gt, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { businesses } from '../../db/schema/business/tables';
+import { companyMembers } from '../../db/schema/collaboration/tables';
 import {
   accounts,
   deviceTrustTokens,
@@ -347,6 +348,26 @@ export class AuthRepository {
       role: row.role,
       gstin: row.gstin,
     }));
+  }
+
+  /**
+   * True when the account has ever belonged to a company, including deleted or
+   * left ones.
+   */
+  async hasCompanyHistory(accountId: string): Promise<boolean> {
+    const [owned] = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.accountId, accountId))
+      .limit(1);
+    if (owned) return true;
+
+    const [shared] = await this.db
+      .select({ id: companyMembers.id })
+      .from(companyMembers)
+      .where(eq(companyMembers.accountId, accountId))
+      .limit(1);
+    return Boolean(shared);
   }
 
   async findAccountById(accountId: string): Promise<AccountRecord | null> {
