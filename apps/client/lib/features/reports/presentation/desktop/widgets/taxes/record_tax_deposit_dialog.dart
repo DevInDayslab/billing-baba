@@ -32,7 +32,8 @@ class RecordTaxDepositDialog extends ConsumerStatefulWidget {
       _RecordTaxDepositDialogState();
 }
 
-class _RecordTaxDepositDialogState extends ConsumerState<RecordTaxDepositDialog> {
+class _RecordTaxDepositDialogState
+    extends ConsumerState<RecordTaxDepositDialog> {
   final _bsrController = TextEditingController();
   final _serialController = TextEditingController();
   final _notesController = TextEditingController();
@@ -52,7 +53,9 @@ class _RecordTaxDepositDialogState extends ConsumerState<RecordTaxDepositDialog>
     final amount = widget.amount;
     if (amount == null || amount.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select entries with a deposit amount first')),
+        const SnackBar(
+          content: Text('Select entries with a deposit amount first'),
+        ),
       );
       return;
     }
@@ -113,7 +116,9 @@ class _RecordTaxDepositDialogState extends ConsumerState<RecordTaxDepositDialog>
             const SizedBox(height: AppSpacing.sm),
             ListTile(
               title: const Text('Deposit date'),
-              subtitle: Text(_depositDate.toLocal().toString().split(' ').first),
+              subtitle: Text(
+                _depositDate.toLocal().toString().split(' ').first,
+              ),
               trailing: const Icon(Icons.calendar_today),
               onTap: () async {
                 final picked = await showDatePicker(

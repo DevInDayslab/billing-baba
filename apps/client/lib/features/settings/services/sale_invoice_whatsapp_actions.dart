@@ -177,8 +177,7 @@ abstract final class SaleInvoiceWhatsAppActions {
       case SaleInvoiceWhatsAppOutcomeKind.pdfGenerationFailed:
         _snack(
           context,
-          outcome.message ??
-              'Could not prepare the invoice for WhatsApp',
+          outcome.message ?? 'Could not prepare the invoice for WhatsApp',
         );
         if (outcome.shareUrl != null && outcome.shareUrl!.isNotEmpty) {
           await _offerCopyShareUrl(context, outcome.shareUrl!);
@@ -187,7 +186,9 @@ abstract final class SaleInvoiceWhatsAppActions {
   }
 
   /// Maps API dispatch payload to UI outcomes (unit-tested).
-  static SaleInvoiceWhatsAppOutcome classifyDispatch(NotifyDispatchResult result) {
+  static SaleInvoiceWhatsAppOutcome classifyDispatch(
+    NotifyDispatchResult result,
+  ) {
     if (result.deduped) {
       return SaleInvoiceWhatsAppOutcome(
         kind: SaleInvoiceWhatsAppOutcomeKind.dedupedConfirmResend,
@@ -297,8 +298,7 @@ abstract final class SaleInvoiceWhatsAppActions {
   static String? _normalizePhone(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
     final normalized =
-        Validators.normalizeIndianPhone(raw) ??
-        PartyModel.normalizePhone(raw);
+        Validators.normalizeIndianPhone(raw) ?? PartyModel.normalizePhone(raw);
     return normalized.length == 10 ? normalized : null;
   }
 

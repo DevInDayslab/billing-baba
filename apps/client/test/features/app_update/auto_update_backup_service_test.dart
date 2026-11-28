@@ -98,7 +98,9 @@ void main() {
   test('unwritable directory throws', () async {
     final service = AutoUpdateBackupService(
       null,
-      backupDirectoryOverride: Directory(r'Z:\billing_baba_nonexistent_backup_root'),
+      backupDirectoryOverride: Directory(
+        r'Z:\billing_baba_nonexistent_backup_root',
+      ),
       packageInfoOverride: testPackageInfo(),
       exportBackupFn: () async => _exportResult(),
     );

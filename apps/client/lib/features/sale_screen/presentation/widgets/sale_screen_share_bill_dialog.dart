@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 const _tintPurple = Color(0xFFF5F0FF);
 const _whatsAppGreen = Color(0xFF25D366);
 const _emailBlue = Color(0xFF4285F4);
+
 /// Pick how to share the current draft bill (PDF / WhatsApp / email / more).
 class SaleScreenShareBillDialog extends ConsumerStatefulWidget {
   const SaleScreenShareBillDialog({

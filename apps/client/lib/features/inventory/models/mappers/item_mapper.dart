@@ -26,8 +26,9 @@ abstract final class ItemMapper {
       dto.customFields,
     );
     final pricingForm = ItemPricingFormCodec.readFrom(dto.customFields);
-    final openingStockBatches =
-        ItemInventoryTrackingCodec.openingBatchesFrom(dto.customFields);
+    final openingStockBatches = ItemInventoryTrackingCodec.openingBatchesFrom(
+      dto.customFields,
+    );
 
     return InventoryItem(
       id: dto.id,

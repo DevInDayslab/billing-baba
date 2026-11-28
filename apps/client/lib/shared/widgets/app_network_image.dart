@@ -79,8 +79,7 @@ class _AppNetworkImageState extends ConsumerState<AppNetworkImage> {
     if (oldWidget.sourceMediaAssetId != widget.sourceMediaAssetId) {
       return true;
     }
-    return stripUrlQuery(oldWidget.imageUrl) !=
-        stripUrlQuery(widget.imageUrl);
+    return stripUrlQuery(oldWidget.imageUrl) != stripUrlQuery(widget.imageUrl);
   }
 
   @override

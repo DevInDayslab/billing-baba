@@ -9,7 +9,10 @@ PosItem posItemFromRecommendation(
     id: recommendation.id,
     name: recommendation.name,
     sku: recommendation.barcode ?? '',
-    categoryName: recommendation.categoryName ?? reference?.categoryName ?? 'Uncategorized',
+    categoryName:
+        recommendation.categoryName ??
+        reference?.categoryName ??
+        'Uncategorized',
     price: recommendation.salePrice,
     stock: recommendation.stockQuantity.toInt(),
     unit: reference?.unit ?? 'pcs',

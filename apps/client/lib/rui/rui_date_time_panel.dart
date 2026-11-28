@@ -16,6 +16,7 @@ class RuiDateTimePanel extends StatelessWidget {
 
   final Widget date;
   final Widget time;
+
   /// When null, the panel height follows date + divider + time (no extra gap).
   final double? height;
   final double width;

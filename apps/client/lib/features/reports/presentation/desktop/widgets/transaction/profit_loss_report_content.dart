@@ -214,9 +214,11 @@ class _ProfitLossReportContentState
                               ),
                             ],
                             rows: [
-                              for (var rowIndex = 0;
-                                  rowIndex < visibleIndices.length;
-                                  rowIndex++)
+                              for (
+                                var rowIndex = 0;
+                                rowIndex < visibleIndices.length;
+                                rowIndex++
+                              )
                                 ReportAlignedRowStrip(
                                   index: rowIndex,
                                   child: _ProfitLossRow(
@@ -226,10 +228,11 @@ class _ProfitLossReportContentState
                                     isCollapsed: _collapsedHeaders.contains(
                                       visibleIndices[rowIndex],
                                     ),
-                                    onToggle: _profitLossRowHasChildren(
-                                      items,
-                                      visibleIndices[rowIndex],
-                                    )
+                                    onToggle:
+                                        _profitLossRowHasChildren(
+                                          items,
+                                          visibleIndices[rowIndex],
+                                        )
                                         ? () => _toggleHeader(
                                             visibleIndices[rowIndex],
                                           )

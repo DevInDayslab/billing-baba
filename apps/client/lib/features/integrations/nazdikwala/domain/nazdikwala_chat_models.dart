@@ -20,9 +20,11 @@ String nazdikwalaChatTimeLabel(DateTime instant) {
 String nazdikwalaChatDayLabel(DateTime instant, {DateTime? now}) {
   final at = nazdikwalaChatTime(instant);
   final today = nazdikwalaChatTime(now ?? DateTime.now());
-  final days = DateTime.utc(today.year, today.month, today.day)
-      .difference(DateTime.utc(at.year, at.month, at.day))
-      .inDays;
+  final days = DateTime.utc(
+    today.year,
+    today.month,
+    today.day,
+  ).difference(DateTime.utc(at.year, at.month, at.day)).inDays;
   if (days == 0) return 'Today';
   if (days == 1) return 'Yesterday';
   const months = [

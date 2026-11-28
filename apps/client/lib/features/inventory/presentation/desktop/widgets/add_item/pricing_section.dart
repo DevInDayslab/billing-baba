@@ -309,7 +309,10 @@ class PricingSection extends StatelessWidget {
         decoration: _controlDecoration(
           labelText: label,
           trailingSelectWidth: _taxModeSuffixWidth,
-          suffixIcon: _taxModeSuffix(value: taxMode, onChanged: onTaxModeChanged),
+          suffixIcon: _taxModeSuffix(
+            value: taxMode,
+            onChanged: onTaxModeChanged,
+          ),
         ),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: _priceFormatters,
@@ -389,8 +392,7 @@ class PricingSection extends StatelessWidget {
               infoKey: ItemSettingsInfoKey.calculateTaxBasedOnMrp,
               onChanged: onCalculateTaxBasedOnMrpChanged == null
                   ? null
-                  : (value) =>
-                      onCalculateTaxBasedOnMrpChanged!(value ?? false),
+                  : (value) => onCalculateTaxBasedOnMrpChanged!(value ?? false),
             ),
           ],
           _amountInWords(mrpAmount),

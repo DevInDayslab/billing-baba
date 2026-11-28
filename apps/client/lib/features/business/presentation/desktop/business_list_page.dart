@@ -49,7 +49,12 @@ class DesktopBusinessListPage extends ConsumerStatefulWidget {
 
 /// Preview card id removed — shared companies come from [companyDirectoryProvider].
 
-enum _CompanyScopeFilter { all, myCompanies, sharedCompanies, inactiveCompanies }
+enum _CompanyScopeFilter {
+  all,
+  myCompanies,
+  sharedCompanies,
+  inactiveCompanies,
+}
 
 class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   static const _headerColor = Color(0xFF1A1A2E);
@@ -126,9 +131,8 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
       _CompanyScopeFilter.all => entries,
       _CompanyScopeFilter.inactiveCompanies =>
         entries.where((entry) => entry.isInactiveListingEntry).toList(),
-      _CompanyScopeFilter.myCompanies => entries
-          .where((entry) => entry.relationship.isOwner)
-          .toList(),
+      _CompanyScopeFilter.myCompanies =>
+        entries.where((entry) => entry.relationship.isOwner).toList(),
       _CompanyScopeFilter.sharedCompanies =>
         entries.where((entry) => entry.isSharedTab).toList(),
     };
@@ -150,10 +154,12 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
 
   List<CompanyListEntry> _sortForDisplay(List<CompanyListEntry> entries) {
     if (_scopeFilter == _CompanyScopeFilter.inactiveCompanies) {
-      final markedInactive =
-          entries.where((entry) => entry.isMarkedInactive).toList();
-      final pendingDeletion =
-          entries.where((entry) => entry.isPendingDeletion).toList();
+      final markedInactive = entries
+          .where((entry) => entry.isMarkedInactive)
+          .toList();
+      final pendingDeletion = entries
+          .where((entry) => entry.isPendingDeletion)
+          .toList();
       return [...markedInactive, ...pendingDeletion];
     }
     final owned = entries.where((entry) => entry.relationship.isOwner).toList();
@@ -431,10 +437,12 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
     final businesses = ref.watch(businessListProvider).asData?.value;
     final phoneNumber = ref.watch(loggedInPhoneProvider);
     final localStats = ref.watch(companyListLocalStatsProvider).value ?? {};
-    final syncOverrides = ref.watch(companyListSyncOverridesProvider).value ?? {};
+    final syncOverrides =
+        ref.watch(companyListSyncOverridesProvider).value ?? {};
     final inactiveIds = ref.watch(companyListInactiveProvider).value ?? {};
-    final canCreateBusiness =
-        ref.watch(accountCompanyAccessProvider).canCreateBusiness;
+    final canCreateBusiness = ref
+        .watch(accountCompanyAccessProvider)
+        .canCreateBusiness;
 
     SwitchCompanyDebugLog.lifecycle(
       'BusinessListPage',
@@ -703,7 +711,11 @@ class _Header extends StatelessWidget {
                       const SizedBox(width: AppSpacing.md),
                       FilledButton.icon(
                         onPressed: onCreate,
-                        icon: const Icon(Icons.add, size: 18, color: Colors.white),
+                        icon: const Icon(
+                          Icons.add,
+                          size: 18,
+                          color: Colors.white,
+                        ),
                         label: const Text(
                           'Create Business',
                           style: TextStyle(color: Colors.white),
@@ -965,7 +977,8 @@ class _CompanyListBody extends ConsumerWidget {
                 menuListing: _menuListingFor(entry),
                 backupUi: backupByCompany[entry.id],
                 onOpen: () => onOpen(entry),
-                onAccept: entry.relationship.isPending &&
+                onAccept:
+                    entry.relationship.isPending &&
                         !entry.relationship.isExpired
                     ? () => onAction(entry, CompanyCardMenuAction.accept)
                     : null,

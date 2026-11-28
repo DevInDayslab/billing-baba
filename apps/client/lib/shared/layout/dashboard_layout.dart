@@ -50,6 +50,7 @@ abstract final class DashboardLayout {
   // Fixed dashboard spacing.
   /// In-card padding (unchanged when outer gutters change).
   static const double pagePadding = AppSpacing.lg;
+
   /// Outer gutter between viewport edge and dashboard grid.
   static const double pageGutterHorizontal = AppSpacing.sm;
   static const double pageGutterTop = AppSpacing.sm;

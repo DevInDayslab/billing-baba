@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
@@ -18,7 +18,8 @@ import 'package:billing_baba/features/settings/presentation/settings_scroll_inse
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-typedef _SaleSettingsUpdater = SaleInvoiceSettings Function(SaleInvoiceSettings s);
+typedef _SaleSettingsUpdater =
+    SaleInvoiceSettings Function(SaleInvoiceSettings s);
 
 enum _TransactionSettingsTab {
   document('Document'),
@@ -130,10 +131,12 @@ class _DesktopTransactionSettingsScreenState
       ),
       data: (settings) {
         Future<void> patch(_SaleSettingsUpdater update) {
-          return ref.read(saleInvoiceSettingsProvider.notifier).updateSettings(
-            update,
-            silent: false,
-          );
+          return ref
+              .read(saleInvoiceSettingsProvider.notifier)
+              .updateSettings(
+                update,
+                silent: false,
+              );
         }
 
         final businesses = ref.watch(businessListProvider).asData?.value ?? [];
@@ -182,7 +185,8 @@ class _DesktopTransactionSettingsScreenState
                 TransactionSettingsCheckboxRow(
                   label: 'Edit Date and Time',
                   value: settings.editTransactionDateAndTimeEnabled,
-                  infoKey: TransactionSettingsInfoKey.editTransactionDateAndTime,
+                  infoKey:
+                      TransactionSettingsInfoKey.editTransactionDateAndTime,
                   onChanged: (v) => patch(
                     (s) => s.copyWith(
                       editTransactionDateAndTimeEnabled: v ?? false,
@@ -237,7 +241,8 @@ class _DesktopTransactionSettingsScreenState
               selectedFirmId: selectedFirmId,
               firmName: firmName,
               settings: settings,
-              onFirmSelected: (id) => patch((s) => s.copyWith(selectedFirmId: id)),
+              onFirmSelected: (id) =>
+                  patch((s) => s.copyWith(selectedFirmId: id)),
               onPrefixSelected: (type, value) => patch(
                 (s) => s.copyWith(
                   transactionPrefixes: {...s.transactionPrefixes, type: value},
@@ -489,7 +494,8 @@ class _DesktopTransactionSettingsScreenState
               ),
             ),
             TransactionSettingsCheckboxRow(
-              label: 'Enable Passcode for transaction edit/delete (this device)',
+              label:
+                  'Enable Passcode for transaction edit/delete (this device)',
               value:
                   ref.watch(devicePasscodeProvider).value?.editDelete ?? false,
               infoKey: TransactionSettingsInfoKey.passcodeEditDelete,
@@ -553,10 +559,11 @@ class _DesktopTransactionSettingsScreenState
               infoKey: TransactionSettingsInfoKey.termsAndConditions,
               linkLabel: 'Set Terms and Conditions',
               showLink: settings.termsAndConditionsEnabled,
-              onLinkTap: () => DesktopTransactionSettingsScreen.openSettingsDialog(
-                context,
-                const SaleInvoiceTermsSettingsPage(),
-              ),
+              onLinkTap: () =>
+                  DesktopTransactionSettingsScreen.openSettingsDialog(
+                    context,
+                    const SaleInvoiceTermsSettingsPage(),
+                  ),
               onChanged: (v) => patch(
                 (s) => s.copyWith(termsAndConditionsEnabled: v ?? false),
               ),
@@ -798,7 +805,7 @@ class _TransactionPrefixesCard extends StatelessWidget {
   final SaleInvoiceSettings settings;
   final ValueChanged<String> onFirmSelected;
   final void Function(SaleTransactionPrefixType type, String value)
-      onPrefixSelected;
+  onPrefixSelected;
   final ValueChanged<String> onAddCustomPrefix;
 
   @override

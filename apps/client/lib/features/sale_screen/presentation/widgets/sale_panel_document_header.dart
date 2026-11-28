@@ -34,19 +34,24 @@ class SalePanelDocumentHeader extends ConsumerStatefulWidget {
       _SalePanelDocumentHeaderState();
 }
 
-class _SalePanelDocumentHeaderState extends ConsumerState<SalePanelDocumentHeader> {
+class _SalePanelDocumentHeaderState
+    extends ConsumerState<SalePanelDocumentHeader> {
   double get _compactHeight => RuiMetrics.compactControlHeight;
 
   @override
   Widget build(BuildContext context) {
     final cartSessionKey = widget.cartSessionKey;
     final cart = ref.watch(posCartProvider(sessionKey: cartSessionKey));
-    final notifier = ref.read(posCartProvider(sessionKey: cartSessionKey).notifier);
+    final notifier = ref.read(
+      posCartProvider(sessionKey: cartSessionKey).notifier,
+    );
     final textTheme = Theme.of(context).textTheme;
     final orderType = cart.orderType;
     final headerVisibility = ref.watch(saleTransactionHeaderVisibilityProvider);
     final showInvoiceNumber = ref.watch(saleInvoiceBillNumberVisibleProvider);
-    final allowManualInvoice = ref.watch(saleManualInvoiceNumberEnabledProvider);
+    final allowManualInvoice = ref.watch(
+      saleManualInvoiceNumberEnabledProvider,
+    );
     final allowEditDateTime = ref.watch(
       saleEditTransactionDateAndTimeEnabledProvider,
     );
@@ -167,48 +172,49 @@ class _SalePanelDocumentHeaderState extends ConsumerState<SalePanelDocumentHeade
     }
 
     return RuiPosHeaderGrid(
-        invoiceLabel: showInvoiceField ? orderType.documentNumberLabel : null,
-        invoiceControl: showInvoiceField
-            ? _InvoiceNumberValue(
-                value: fieldValue,
-                readOnly: !allowManualInvoice,
-                onChanged: allowManualInvoice
-                    ? notifier.updateInvoiceNumberFromUser
-                    : null,
-              )
-            : null,
-        orderTypeControl: RuiOutlinedSurface(
-          height: _compactHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: SaleGenericSelectDropdown(
-            value: orderType.label,
-            options: orderTypeLabels,
-            optionIcons: orderTypeIcons,
-            hintText: 'Select',
-            highlight: SaleDropdownHighlight.blue,
-            textAlign: TextAlign.start,
-            compact: true,
-            borderless: true,
-            triggerHeight: _compactHeight,
-            maxMenuHeight: 360,
-            useRootOverlay: true,
-            onSelected: (label) {
-              if (cart.isEditingExistingDocument) return;
-              final selected = SaleScreenOrderType.dropdownOptions
-                  .firstWhere((type) => type.label == label);
-              if (selected == SaleScreenOrderType.saleReturn &&
-                  !ref.canCreate(PermissionModule.creditNote)) {
-                return;
-              }
-              notifier.setOrderType(selected);
-            },
-          ),
+      invoiceLabel: showInvoiceField ? orderType.documentNumberLabel : null,
+      invoiceControl: showInvoiceField
+          ? _InvoiceNumberValue(
+              value: fieldValue,
+              readOnly: !allowManualInvoice,
+              onChanged: allowManualInvoice
+                  ? notifier.updateInvoiceNumberFromUser
+                  : null,
+            )
+          : null,
+      orderTypeControl: RuiOutlinedSurface(
+        height: _compactHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: SaleGenericSelectDropdown(
+          value: orderType.label,
+          options: orderTypeLabels,
+          optionIcons: orderTypeIcons,
+          hintText: 'Select',
+          highlight: SaleDropdownHighlight.blue,
+          textAlign: TextAlign.start,
+          compact: true,
+          borderless: true,
+          triggerHeight: _compactHeight,
+          maxMenuHeight: 360,
+          useRootOverlay: true,
+          onSelected: (label) {
+            if (cart.isEditingExistingDocument) return;
+            final selected = SaleScreenOrderType.dropdownOptions.firstWhere(
+              (type) => type.label == label,
+            );
+            if (selected == SaleScreenOrderType.saleReturn &&
+                !ref.canCreate(PermissionModule.creditNote)) {
+              return;
+            }
+            notifier.setOrderType(selected);
+          },
         ),
-        dateTimeControl: RuiDateTimePanel(
-          date: buildDateRow(),
-          time: buildTimeRow(),
-        ),
-      );
+      ),
+      dateTimeControl: RuiDateTimePanel(
+        date: buildDateRow(),
+        time: buildTimeRow(),
+      ),
+    );
   }
 }
 

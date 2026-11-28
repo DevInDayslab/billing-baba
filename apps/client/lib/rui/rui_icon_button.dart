@@ -31,21 +31,22 @@ class RuiIconButton extends StatelessWidget {
           width: RuiMetrics.iconActionSize,
           height: RuiMetrics.iconActionSize,
         ),
-        style: IconButton.styleFrom(
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ).copyWith(
-          foregroundColor: WidgetStateProperty.resolveWith((states) {
-            if (!enabled) {
-              return AppColors.textSecondary.withValues(alpha: 0.35);
-            }
-            if (states.contains(WidgetState.hovered) ||
-                states.contains(WidgetState.focused) ||
-                states.contains(WidgetState.pressed)) {
-              return AppColors.primary;
-            }
-            return AppColors.textSecondary;
-          }),
-        ),
+        style:
+            IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ).copyWith(
+              foregroundColor: WidgetStateProperty.resolveWith((states) {
+                if (!enabled) {
+                  return AppColors.textSecondary.withValues(alpha: 0.35);
+                }
+                if (states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.focused) ||
+                    states.contains(WidgetState.pressed)) {
+                  return AppColors.primary;
+                }
+                return AppColors.textSecondary;
+              }),
+            ),
       ),
     );
   }

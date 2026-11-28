@@ -34,7 +34,8 @@ class ItemSettingsVyaparPanel extends ConsumerStatefulWidget {
       _ItemSettingsVyaparPanelState();
 }
 
-class _ItemSettingsVyaparPanelState extends ConsumerState<ItemSettingsVyaparPanel>
+class _ItemSettingsVyaparPanelState
+    extends ConsumerState<ItemSettingsVyaparPanel>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
@@ -64,7 +65,8 @@ class _ItemSettingsVyaparPanelState extends ConsumerState<ItemSettingsVyaparPane
           return ref.read(itemSettingsProvider.notifier).patch(update);
         }
 
-        final units = ref.watch(inventoryUnitsProvider).value ?? const <InventoryUnit>[];
+        final units =
+            ref.watch(inventoryUnitsProvider).value ?? const <InventoryUnit>[];
 
         return ColoredBox(
           color: AppColors.background,
@@ -182,7 +184,8 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
           label: 'Enable Item',
           value: settings.enableItem,
           infoKey: ItemSettingsInfoKey.enableItem,
-          onChanged: (val) => onPatch((s) => s.copyWith(enableItem: val ?? false)),
+          onChanged: (val) =>
+              onPatch((s) => s.copyWith(enableItem: val ?? false)),
         ),
         Padding(
           padding: const EdgeInsets.only(
@@ -257,9 +260,11 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
             infoKey: ItemSettingsInfoKey.directBarcodeScan,
             onChanged: settings.enableItem
                 ? (val) => onPatch(
-                    (s) => s.copyWithVyapar(
-                      (vy) => vy.copyWith(directBarcodeScan: val ?? false),
-                    ).copyWith(mobilePosDefaultBilling: val ?? false),
+                    (s) => s
+                        .copyWithVyapar(
+                          (vy) => vy.copyWith(directBarcodeScan: val ?? false),
+                        )
+                        .copyWith(mobilePosDefaultBilling: val ?? false),
                   )
                 : null,
           ),
@@ -288,7 +293,8 @@ class _ItemSettingsInventoryTab extends StatelessWidget {
           value: settings.stockMaintenance,
           infoKey: ItemSettingsInfoKey.stockMaintenance,
           onChanged: settings.enableItem
-              ? (val) => onPatch((s) => s.copyWith(stockMaintenance: val ?? false))
+              ? (val) =>
+                    onPatch((s) => s.copyWith(stockMaintenance: val ?? false))
               : null,
         ),
         ItemSettingsVyaparCheckboxRow(
@@ -352,11 +358,13 @@ class _ItemSettingsUnitsTab extends StatelessWidget {
           trailing: settings.defaultUnitEnabled
               ? ItemSettingsVyaparLink(
                   label: 'Add Default Unit',
-                  onTap: () => _pickDefaultUnits(context, units, settings, onPatch),
+                  onTap: () =>
+                      _pickDefaultUnits(context, units, settings, onPatch),
                 )
               : null,
           onChanged: settings.enableItem
-              ? (val) => onPatch((s) => s.copyWith(defaultUnitEnabled: val ?? false))
+              ? (val) =>
+                    onPatch((s) => s.copyWith(defaultUnitEnabled: val ?? false))
               : null,
         ),
         ItemSettingsVyaparCheckboxRow(
@@ -426,7 +434,8 @@ class _ItemSettingsPricingTab extends StatelessWidget {
           value: settings.partyWiseItemRate,
           infoKey: ItemSettingsInfoKey.partyWiseItemRate,
           onChanged: settings.enableItem
-              ? (val) => onPatch((s) => s.copyWith(partyWiseItemRate: val ?? false))
+              ? (val) =>
+                    onPatch((s) => s.copyWith(partyWiseItemRate: val ?? false))
               : null,
         ),
         ItemSettingsVyaparCheckboxRow(
@@ -442,7 +451,8 @@ class _ItemSettingsPricingTab extends StatelessWidget {
           value: settings.itemWiseDiscount,
           infoKey: ItemSettingsInfoKey.itemWiseDiscount,
           onChanged: settings.enableItem
-              ? (val) => onPatch((s) => s.copyWith(itemWiseDiscount: val ?? false))
+              ? (val) =>
+                    onPatch((s) => s.copyWith(itemWiseDiscount: val ?? false))
               : null,
         ),
         ItemSettingsVyaparCheckboxRow(
@@ -450,8 +460,9 @@ class _ItemSettingsPricingTab extends StatelessWidget {
           value: settings.updateSalePriceFromTxn,
           infoKey: ItemSettingsInfoKey.updateSalePriceFromTxn,
           onChanged: settings.enableItem
-              ? (val) =>
-                  onPatch((s) => s.copyWith(updateSalePriceFromTxn: val ?? false))
+              ? (val) => onPatch(
+                  (s) => s.copyWith(updateSalePriceFromTxn: val ?? false),
+                )
               : null,
         ),
         Padding(
@@ -459,7 +470,9 @@ class _ItemSettingsPricingTab extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const SizedBox(width: ItemSettingsRowMetrics.checkboxLeadingWidth),
+              const SizedBox(
+                width: ItemSettingsRowMetrics.checkboxLeadingWidth,
+              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -517,7 +530,8 @@ class _ItemSettingsPricingTab extends StatelessWidget {
           value: settings.wholesalePrice,
           infoKey: ItemSettingsInfoKey.wholesalePrice,
           onChanged: settings.enableItem
-              ? (val) => onPatch((s) => s.copyWith(wholesalePrice: val ?? false))
+              ? (val) =>
+                    onPatch((s) => s.copyWith(wholesalePrice: val ?? false))
               : null,
         ),
       ],
@@ -559,7 +573,9 @@ class _ItemSettingsFieldsTab extends StatelessWidget {
                 );
                 if (saved == null) return;
                 await onPatch(
-                  (s) => s.copyWithVyapar((vy) => vy.copyWith(customFields: saved)),
+                  (s) => s.copyWithVyapar(
+                    (vy) => vy.copyWith(customFields: saved),
+                  ),
                 );
               },
               style: OutlinedButton.styleFrom(

@@ -48,8 +48,7 @@ class _NazdikwalaMessagesViewState
     if (!mounted) return;
     unawaited(ref.read(nazdikwalaConversationsProvider.notifier).refresh());
     final selected = ref.read(nazdikwalaSelectedConversationProvider);
-    if (selected != null &&
-        ref.exists(nazdikwalaThreadProvider(selected))) {
+    if (selected != null && ref.exists(nazdikwalaThreadProvider(selected))) {
       unawaited(
         ref.read(nazdikwalaThreadProvider(selected).notifier).refresh(),
       );

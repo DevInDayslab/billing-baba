@@ -19,7 +19,9 @@ export function transactionKind(
   return doc.documentType === 'purchase_return' ? 'debit_note' : 'purchase';
 }
 
-export function transactionLabel(kind: ReturnType<typeof transactionKind>): string {
+export function transactionLabel(
+  kind: ReturnType<typeof transactionKind>,
+): string {
   return (
     {
       sale: 'Sale',

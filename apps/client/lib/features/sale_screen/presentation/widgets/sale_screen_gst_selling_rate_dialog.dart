@@ -109,13 +109,15 @@ class _SaleScreenGstSellingRateDialogState
           itemId: line.item.id,
           gstInclusivePrice: price,
         );
-        ref.read(inventoryItemsProvider.notifier).patchItemPricingTax(
-          itemId: line.item.id,
-          purchasePriceTaxInclusive: updated.purchasePriceTaxInclusive,
-          salePriceTaxInclusive: updated.salePriceTaxInclusive,
-          gstInclusiveSalePrice: updated.gstInclusiveSalePrice,
-          salePrice: updated.salePrice,
-        );
+        ref
+            .read(inventoryItemsProvider.notifier)
+            .patchItemPricingTax(
+              itemId: line.item.id,
+              purchasePriceTaxInclusive: updated.purchasePriceTaxInclusive,
+              salePriceTaxInclusive: updated.salePriceTaxInclusive,
+              gstInclusiveSalePrice: updated.gstInclusiveSalePrice,
+              salePrice: updated.salePrice,
+            );
       }
       if (!mounted) return;
       Navigator.of(context).pop(SaleScreenGstSellingRateDialogResult.saved);
@@ -299,8 +301,8 @@ class _SaleScreenGstSellingRateDialogState
                                 ),
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
+                                      decimal: true,
+                                    ),
                                 inputFormatters: const [
                                   indianItemPriceInputFormatter,
                                 ],

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 abstract final class ItemSettingsRowMetrics {
   static const double checkboxLeadingWidth = 40;
+
   /// Aligns checkbox with single-line outlined fields and label text.
   static const double checkboxRowHeight = 44;
 }
@@ -148,14 +149,15 @@ class ItemSettingsQuantityStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTypography.inter(
-      fontSize: AppTypography.bodyMediumSize,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textPrimary,
-    ).copyWith(
-      decoration: TextDecoration.underline,
-      decorationColor: AppColors.textSecondary,
-    );
+    final style =
+        AppTypography.inter(
+          fontSize: AppTypography.bodyMediumSize,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ).copyWith(
+          decoration: TextDecoration.underline,
+          decorationColor: AppColors.textSecondary,
+        );
 
     return Row(
       mainAxisSize: MainAxisSize.min,

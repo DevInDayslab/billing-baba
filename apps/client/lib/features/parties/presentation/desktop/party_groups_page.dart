@@ -73,8 +73,10 @@ class _PartyGroupsPageState extends ConsumerState<DesktopPartyGroupsPage> {
   Widget build(BuildContext context) {
     ref.listen(selectedPartyGroupProvider, (previous, next) {
       if (next == null) return;
-      final parent = partyGroupByName(ref.read(partyGroupsProvider), next)
-          ?.parentName;
+      final parent = partyGroupByName(
+        ref.read(partyGroupsProvider),
+        next,
+      )?.parentName;
       if (parent != null) {
         ref.read(expandedPartyGroupParentsProvider.notifier).expand(parent);
       }
@@ -85,7 +87,8 @@ class _PartyGroupsPageState extends ConsumerState<DesktopPartyGroupsPage> {
       if (_registryContainsSelection(next, selected)) return;
       final rows = buildPartyGroupListRows(next);
       if (rows.isNotEmpty) {
-        ref.read(selectedPartyGroupProvider.notifier).selected = rows.first.name;
+        ref.read(selectedPartyGroupProvider.notifier).selected =
+            rows.first.name;
       } else {
         ref.read(selectedPartyGroupProvider.notifier).selected = null;
       }

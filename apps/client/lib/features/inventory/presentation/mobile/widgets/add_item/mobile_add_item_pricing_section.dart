@@ -205,7 +205,8 @@ class MobileAddItemPricingSection extends StatelessWidget {
                       ),
                       onChanged: (v) =>
                           onMrpSaleDiscountChanged(double.tryParse(v) ?? 0),
-                      hasError: ItemPricingDiscount.percentageOverMaxError(
+                      hasError:
+                          ItemPricingDiscount.percentageOverMaxError(
                             kind: mrpSaleDiscountKind,
                             value: mrpSaleDiscount,
                           ) !=
@@ -232,7 +233,8 @@ class MobileAddItemPricingSection extends StatelessWidget {
                       onChanged: (v) => onMrpWholesaleDiscountChanged(
                         double.tryParse(v) ?? 0,
                       ),
-                      hasError: ItemPricingDiscount.percentageOverMaxError(
+                      hasError:
+                          ItemPricingDiscount.percentageOverMaxError(
                             kind: mrpWholesaleDiscountKind,
                             value: mrpWholesaleDiscount,
                           ) !=
@@ -303,7 +305,8 @@ class MobileAddItemPricingSection extends StatelessWidget {
                     ),
                     onChanged: (v) =>
                         onSalePriceDiscountChanged(double.tryParse(v) ?? 0),
-                    hasError: ItemPricingDiscount.percentageOverMaxError(
+                    hasError:
+                        ItemPricingDiscount.percentageOverMaxError(
                           kind: salePriceDiscountKind,
                           value: salePriceDiscount,
                         ) !=

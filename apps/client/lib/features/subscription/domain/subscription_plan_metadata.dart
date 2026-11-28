@@ -451,7 +451,8 @@ subscriptionPlanMetadataRegistry = {
     originalPriceMultiplier: 52999 / 20129.56,
   ),
   SubscriptionPlanType.pro: SubscriptionPlanMetadata(
-    description: 'Full access to Billing Baba — billing, inventory, POS, and sync.',
+    description:
+        'Full access to Billing Baba — billing, inventory, POS, and sync.',
     durationLabel: 'Flexible',
     deviceLimit: 99,
     licenseType: 'Full access',

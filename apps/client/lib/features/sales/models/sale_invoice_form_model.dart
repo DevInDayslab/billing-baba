@@ -163,8 +163,9 @@ class SalePaymentEntry {
     return SalePaymentEntry(
       type: type ?? this.type,
       amount: amount ?? this.amount,
-      bankAccountId:
-          clearBankAccountId ? null : (bankAccountId ?? this.bankAccountId),
+      bankAccountId: clearBankAccountId
+          ? null
+          : (bankAccountId ?? this.bankAccountId),
     );
   }
 }
@@ -470,8 +471,9 @@ class AddSaleFormState {
       stateOfSupply: stateOfSupply ?? this.stateOfSupply,
       eWayBillNo: eWayBillNo ?? this.eWayBillNo,
       customerPoNumber: customerPoNumber ?? this.customerPoNumber,
-      customerPoDate:
-          clearCustomerPoDate ? null : (customerPoDate ?? this.customerPoDate),
+      customerPoDate: clearCustomerPoDate
+          ? null
+          : (customerPoDate ?? this.customerPoDate),
       paymentTerms: paymentTerms ?? this.paymentTerms,
       termsTitle: termsTitle ?? this.termsTitle,
       termsText: termsText ?? this.termsText,
@@ -507,8 +509,7 @@ class AddSaleFormState {
       hiddenLedgerBalance: clearHiddenLedgerBalance
           ? 0
           : (hiddenLedgerBalance ?? this.hiddenLedgerBalance),
-      repeatInvoiceEnabled:
-          repeatInvoiceEnabled ?? this.repeatInvoiceEnabled,
+      repeatInvoiceEnabled: repeatInvoiceEnabled ?? this.repeatInvoiceEnabled,
       repeatInvoiceFrequency:
           repeatInvoiceFrequency ?? this.repeatInvoiceFrequency,
       useWholesalePriceOnInvoice:

@@ -76,7 +76,9 @@ class _TabItem extends StatelessWidget {
                       softWrap: false,
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                        fontWeight: isActive
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                         color: isActive
                             ? MobileAddItemTheme.tabActiveRed
                             : AppColors.textSecondary,

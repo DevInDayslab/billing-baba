@@ -395,7 +395,8 @@ final filteredProductTransactionsProvider =
                       txn.transactionType.toLowerCase().contains(query) ||
                       txn.referenceNo.toLowerCase().contains(query) ||
                       txn.partyName.toLowerCase().contains(query) ||
-                      (txn.godownName?.toLowerCase().contains(query) ?? false) ||
+                      (txn.godownName?.toLowerCase().contains(query) ??
+                          false) ||
                       (txn.createdByName?.toLowerCase().contains(query) ??
                           false) ||
                       (txn.notes?.toLowerCase().contains(query) ?? false) ||
@@ -502,8 +503,9 @@ final itemStockMetricsProvider = Provider.family<ItemStockMetrics, String>((
       .watch(inventoryItemListProvider)
       .where((entry) => entry.id == itemId)
       .firstOrNull;
-  final ledgerTransactions =
-      ref.watch(productTransactionsProvider(itemId)).value;
+  final ledgerTransactions = ref
+      .watch(productTransactionsProvider(itemId))
+      .value;
   if (ledgerTransactions != null) {
     final ledgerQty = InventoryStockCalculator.ledgerQuantityFromTransactions(
       ledgerTransactions,

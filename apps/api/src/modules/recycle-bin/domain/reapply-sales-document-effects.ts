@@ -36,7 +36,10 @@ export async function applySalesDocumentStockAndLedger(
   if (!document) return;
 
   const documentType = document.documentType as SalesDocumentType;
-  const lines = await repository.listLines(params.businessId, params.documentId);
+  const lines = await repository.listLines(
+    params.businessId,
+    params.documentId,
+  );
 
   let convertedFromType: SalesDocumentType | null = null;
   if (document.convertedFromId) {

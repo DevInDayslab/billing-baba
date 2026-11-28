@@ -20,11 +20,12 @@ abstract final class DashboardTrendSeries {
     final today = DateTime(clock.year, clock.month, clock.day);
 
     return switch (period) {
-      DashboardPeriod.today => _todayHours
-          .map(
-            (hour) => DateTime(today.year, today.month, today.day, hour),
-          )
-          .toList(),
+      DashboardPeriod.today =>
+        _todayHours
+            .map(
+              (hour) => DateTime(today.year, today.month, today.day, hour),
+            )
+            .toList(),
       DashboardPeriod.thisWeek => _dailyBuckets(
         dateRangeForDashboardPeriod(period, from: from, to: to),
       ),
@@ -32,7 +33,10 @@ abstract final class DashboardTrendSeries {
         dateRangeForDashboardPeriod(period, from: from, to: to),
       ),
       DashboardPeriod.thisYear => _monthlyBucketsForYear(clock.year),
-      DashboardPeriod.allTime => _recentMonthlyBuckets(clock, _allTimeMonthCount),
+      DashboardPeriod.allTime => _recentMonthlyBuckets(
+        clock,
+        _allTimeMonthCount,
+      ),
       DashboardPeriod.custom => _customBuckets(from ?? today, to ?? today),
     };
   }
@@ -99,7 +103,11 @@ abstract final class DashboardTrendSeries {
   }
 
   static List<DateTime> _dailyBuckets(DateTimeRange range) {
-    final start = DateTime(range.start.year, range.start.month, range.start.day);
+    final start = DateTime(
+      range.start.year,
+      range.start.month,
+      range.start.day,
+    );
     final end = DateTime(range.end.year, range.end.month, range.end.day);
     final days = end.difference(start).inDays + 1;
     return List.generate(days, (index) => start.add(Duration(days: index)));
@@ -127,7 +135,10 @@ abstract final class DashboardTrendSeries {
 
     final dayCount = end.difference(start).inDays + 1;
     if (dayCount <= _maxDailyBuckets) {
-      return List.generate(dayCount, (index) => start.add(Duration(days: index)));
+      return List.generate(
+        dayCount,
+        (index) => start.add(Duration(days: index)),
+      );
     }
 
     final months = <DateTime>[];

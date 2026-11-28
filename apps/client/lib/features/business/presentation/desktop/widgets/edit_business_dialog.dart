@@ -592,12 +592,14 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       });
       patchProfileMedia(newUrl);
       unawaited(
-        ref.read(imageServiceProvider).replaceImage(
-          oldUrl: previousUrl,
-          newUrl: newUrl,
-          oldCacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
-          newCacheKey: buildImageCacheKey(fallbackUrl: newUrl),
-        ),
+        ref
+            .read(imageServiceProvider)
+            .replaceImage(
+              oldUrl: previousUrl,
+              newUrl: newUrl,
+              oldCacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
+              newCacheKey: buildImageCacheKey(fallbackUrl: newUrl),
+            ),
       );
     } on Exception catch (e) {
       if (!mounted || currentGeneration() != generation) return;
@@ -641,10 +643,12 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       if (!mounted || currentGeneration() != generation) return;
       setState(() => setUploading(false));
       unawaited(
-        ref.read(imageServiceProvider).invalidateImage(
-          url: previousUrl,
-          cacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
-        ),
+        ref
+            .read(imageServiceProvider)
+            .invalidateImage(
+              url: previousUrl,
+              cacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
+            ),
       );
     } on Exception catch (e) {
       if (!mounted || currentGeneration() != generation) return;
@@ -946,7 +950,8 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       ),
       onReplace: _uploadLogo,
       onAdjustCrop: _logoOptimisticBytes != null ? _adjustLogoCrop : null,
-      onRemove: (_logoUrl != null && _logoUrl!.trim().isNotEmpty) ||
+      onRemove:
+          (_logoUrl != null && _logoUrl!.trim().isNotEmpty) ||
               _logoOptimisticBytes != null
           ? _deleteLogo
           : null,
@@ -1019,37 +1024,37 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
 
     final shell = widget.isDialog
         ? Material(
-        color: Colors.transparent,
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth: widget.maxWidth,
-            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: AppShadows.elevated,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: SingleChildScrollView(child: content),
-          ),
-        ),
-      )
+            color: Colors.transparent,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: widget.maxWidth,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: AppShadows.elevated,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: SingleChildScrollView(child: content),
+              ),
+            ),
+          )
         : Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.only(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        top: AppSpacing.lg,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
-      ),
-      child: SingleChildScrollView(child: content),
-    );
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: EdgeInsets.only(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              top: AppSpacing.lg,
+              bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+            ),
+            child: SingleChildScrollView(child: content),
+          );
 
     return PopScope(
       canPop: !formState.isSubmitting && !_isDirty,

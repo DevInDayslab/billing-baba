@@ -50,6 +50,7 @@ class SaleSingleDatePickerAnchor extends StatefulWidget {
   final Widget child;
   final DateTime? selectedDate;
   final ValueChanged<DateTime> onDateSelected;
+
   /// Inclusive upper bound; days after this are not selectable.
   final DateTime? lastDate;
 
@@ -287,6 +288,7 @@ class SaleEditableSingleDateField extends StatefulWidget {
   final InputDecoration? decoration;
   final String hintText;
   final TextStyle? style;
+
   /// Inclusive upper bound; typed and picked dates are clamped to this day.
   final DateTime? lastDate;
 

@@ -381,7 +381,9 @@ class _BulkCatalogStatusDialogState
   Widget build(BuildContext context) {
     final allItems = ref.watch(inventoryItemListProvider);
     final eligible = _eligibleItems(allItems);
-    final selected = eligible.where((i) => _selectedIds.contains(i.id)).toList();
+    final selected = eligible
+        .where((i) => _selectedIds.contains(i.id))
+        .toList();
 
     return _BulkCatalogStatusTableShell(
       title: widget.title,
@@ -462,8 +464,9 @@ class _BulkAssignCodeDialogState extends ConsumerState<_BulkAssignCodeDialog> {
   @override
   Widget build(BuildContext context) {
     final eligible = _eligibleItems(ref.watch(inventoryItemListProvider));
-    final selected =
-        eligible.where((i) => _selectedIds.contains(i.id)).toList();
+    final selected = eligible
+        .where((i) => _selectedIds.contains(i.id))
+        .toList();
 
     return _BulkCatalogStatusTableShell(
       title: 'Bulk Assign Code',
@@ -532,8 +535,9 @@ class _BulkAssignUnitsDialogState
       return;
     }
     Navigator.of(context).pop();
-    final secondaryUnit =
-        units.where((u) => u.id == _secondaryUnitId).firstOrNull;
+    final secondaryUnit = units
+        .where((u) => u.id == _secondaryUnitId)
+        .firstOrNull;
     final secondaryLabel = secondaryUnit == null
         ? ''
         : ' with secondary unit "${secondaryUnit.shortName}"';
@@ -1054,11 +1058,12 @@ class _BulkCatalogStatusTableShellState
         _CatalogStatusSortField.quantity => _itemQuantity(a).compareTo(
           _itemQuantity(b),
         ),
-        _CatalogStatusSortField.soldLast90Days => widget.showSoldColumn
-            ? _soldQuantity(a.id, soldMap).compareTo(
-                _soldQuantity(b.id, soldMap),
-              )
-            : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        _CatalogStatusSortField.soldLast90Days =>
+          widget.showSoldColumn
+              ? _soldQuantity(a.id, soldMap).compareTo(
+                  _soldQuantity(b.id, soldMap),
+                )
+              : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
       };
       return _sortAscending ? comparison : -comparison;
     });
@@ -1120,11 +1125,10 @@ class _BulkCatalogStatusTableShellState
     final soldMap = soldAsync?.asData?.value;
 
     final media = MediaQuery.sizeOf(context);
-    final dialogWidth =
-        (media.width - _catalogStatusDialogMargin * 2).clamp(
-          _catalogStatusDialogMinWidth * widget.dialogWidthScale,
-          _catalogStatusDialogMaxWidth * widget.dialogWidthScale,
-        );
+    final dialogWidth = (media.width - _catalogStatusDialogMargin * 2).clamp(
+      _catalogStatusDialogMinWidth * widget.dialogWidthScale,
+      _catalogStatusDialogMaxWidth * widget.dialogWidthScale,
+    );
     final dialogHeight = (media.height - _catalogStatusDialogMargin * 2).clamp(
       _catalogStatusDialogMinHeight,
       _catalogStatusDialogMaxHeight,
@@ -1223,7 +1227,8 @@ class _BulkCatalogStatusTableShellState
                                 final isSelected = widget.selectedIds.contains(
                                   item.id,
                                 );
-                                final soldQty = widget.showSoldColumn &&
+                                final soldQty =
+                                    widget.showSoldColumn &&
                                         soldAsync != null &&
                                         soldAsync.isLoading
                                     ? null
@@ -1233,8 +1238,7 @@ class _BulkCatalogStatusTableShellState
                                 return _CatalogStatusItemRow(
                                   item: item,
                                   isSelected: isSelected,
-                                  showQuantityColumn:
-                                      widget.showQuantityColumn,
+                                  showQuantityColumn: widget.showQuantityColumn,
                                   showSoldColumn: widget.showSoldColumn,
                                   quantity: _itemQuantity(item),
                                   soldLast90Days: soldQty,
@@ -1248,9 +1252,11 @@ class _BulkCatalogStatusTableShellState
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Expanded(child: _BulkCatalogInfoBanner(
-                        text: widget.infoBannerText,
-                      )),
+                      Expanded(
+                        child: _BulkCatalogInfoBanner(
+                          text: widget.infoBannerText,
+                        ),
+                      ),
                       const SizedBox(width: AppSpacing.md),
                       OutlinedButton(
                         onPressed: widget.isSaving
@@ -1438,8 +1444,7 @@ class _CatalogStatusTableHeader extends StatelessWidget {
     showSoldColumn: showSoldColumn,
   );
 
-  EdgeInsets get _quantityColumnTrailingPadding =>
-      _quantityHeaderAlignEnd
+  EdgeInsets get _quantityColumnTrailingPadding => _quantityHeaderAlignEnd
       ? EdgeInsets.zero
       : const EdgeInsets.only(
           right: _catalogStatusQuantityColumnTrailingPadding,
@@ -1525,8 +1530,9 @@ class _CatalogStatusSortableHeaderCell extends StatelessWidget {
       onTap: onTap,
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment:
-            alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: alignEnd
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         children: [
           Flexible(
             child: Text(
@@ -1647,8 +1653,9 @@ class _CatalogStatusItemRow extends StatelessWidget {
                       formatQuantityValue(quantity),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      textAlign:
-                          quantityAlignEnd ? TextAlign.right : TextAlign.left,
+                      textAlign: quantityAlignEnd
+                          ? TextAlign.right
+                          : TextAlign.left,
                       style: TextStyle(fontSize: 13, color: quantityColor),
                     ),
                   ),
@@ -1921,135 +1928,134 @@ class _BulkDialogShellState extends ConsumerState<_BulkDialogShell> {
                             visualDensity: VisualDensity.compact,
                           ),
                         ),
-                        if (widget.header != null) ...[
-                          widget.header!,
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                        InventorySearchField(
-                          hint: 'Search items by name or code...',
-                          initialValue: _searchQuery,
-                          onChanged: (query) =>
-                              setState(() => _searchQuery = query),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                          child: Row(
-                            children: [
-                              Checkbox(
-                                value: allSelected,
-                                onChanged: visible.isEmpty
-                                    ? null
-                                    : (_) => _toggleAll(),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              Text(
-                                'Select all',
-                                style: AppTypography.inter(
-                                  fontSize: AppTypography.bodySmallSize,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.4,
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                '${widget.selectedIds.length} selected',
-                                style: AppTypography.inter(
-                                  fontSize: AppTypography.bodySmallSize,
-                                  height: 1.4,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border.all(color: listPanelCardBorder),
-                              borderRadius: AppRadius.mdBorder,
-                            ),
-                            child: ClipRRect(
-                              borderRadius: AppRadius.mdBorder,
-                              child: visible.isEmpty
-                                  ? Center(
-                                      child: Text(
-                                        widget.emptyMessage,
-                                        style: InventoryStyles.emptyStateStyle,
-                                      ),
-                                    )
-                                  : ListView.separated(
-                                      itemCount: visible.length,
-                                      separatorBuilder: (_, __) =>
-                                          const Divider(
-                                            height: 1,
-                                            color: listPanelCardBorder,
-                                          ),
-                                      itemBuilder: (context, index) {
-                                        final item = visible[index];
-                                        final isSelected = widget.selectedIds
-                                            .contains(item.id);
-                                        return _BulkDialogItemRow(
-                                          item: item,
-                                          isSelected: isSelected,
-                                          showQuantityBadge:
-                                              widget.showQuantityBadge,
-                                          onToggle: () => _toggleItem(item.id),
-                                        );
-                                      },
-                                    ),
-                            ),
-                          ),
-                        ),
-                        if (widget.footer != null) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          if (narrow)
-                            Flexible(
-                              child: SingleChildScrollView(
-                                child: widget.footer,
-                              ),
-                            )
-                          else
-                            widget.footer!,
-                        ],
+                      if (widget.header != null) ...[
+                        widget.header!,
                         const SizedBox(height: AppSpacing.md),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
+                      ],
+                      InventorySearchField(
+                        hint: 'Search items by name or code...',
+                        initialValue: _searchQuery,
+                        onChanged: (query) =>
+                            setState(() => _searchQuery = query),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: Row(
                           children: [
-                            OutlinedButton(
-                              onPressed: widget.isSaving ? null : _dismiss,
-                              child: Text(
-                                widget.embedded ? 'Clear' : 'Cancel',
+                            Checkbox(
+                              value: allSelected,
+                              onChanged: visible.isEmpty
+                                  ? null
+                                  : (_) => _toggleAll(),
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            Text(
+                              'Select all',
+                              style: AppTypography.inter(
+                                fontSize: AppTypography.bodySmallSize,
+                                fontWeight: FontWeight.w500,
+                                height: 1.4,
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.sm),
-                            widget.isSaving
-                                ? FilledButton(
-                                    onPressed: null,
-                                    child: const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                  )
-                                : FilledButton.icon(
-                                    onPressed: widget.onPrimary,
-                                    icon: Icon(primaryIcon, size: 18),
-                                    label: Text(widget.primaryLabel),
-                                  ),
+                            const Spacer(),
+                            Text(
+                              '${widget.selectedIds.length} selected',
+                              style: AppTypography.inter(
+                                fontSize: AppTypography.bodySmallSize,
+                                height: 1.4,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
                           ],
                         ),
+                      ),
+                      Expanded(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: listPanelCardBorder),
+                            borderRadius: AppRadius.mdBorder,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: AppRadius.mdBorder,
+                            child: visible.isEmpty
+                                ? Center(
+                                    child: Text(
+                                      widget.emptyMessage,
+                                      style: InventoryStyles.emptyStateStyle,
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    itemCount: visible.length,
+                                    separatorBuilder: (_, __) => const Divider(
+                                      height: 1,
+                                      color: listPanelCardBorder,
+                                    ),
+                                    itemBuilder: (context, index) {
+                                      final item = visible[index];
+                                      final isSelected = widget.selectedIds
+                                          .contains(item.id);
+                                      return _BulkDialogItemRow(
+                                        item: item,
+                                        isSelected: isSelected,
+                                        showQuantityBadge:
+                                            widget.showQuantityBadge,
+                                        onToggle: () => _toggleItem(item.id),
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ),
+                      ),
+                      if (widget.footer != null) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        if (narrow)
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: widget.footer,
+                            ),
+                          )
+                        else
+                          widget.footer!,
                       ],
-                    ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          OutlinedButton(
+                            onPressed: widget.isSaving ? null : _dismiss,
+                            child: Text(
+                              widget.embedded ? 'Clear' : 'Cancel',
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          widget.isSaving
+                              ? FilledButton(
+                                  onPressed: null,
+                                  child: const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : FilledButton.icon(
+                                  onPressed: widget.onPrimary,
+                                  icon: Icon(primaryIcon, size: 18),
+                                  label: Text(widget.primaryLabel),
+                                ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          );
+              ),
+            ],
+          ),
+        );
         if (widget.embedded) {
           return ClipRRect(
             borderRadius: AppRadius.lgBorder,

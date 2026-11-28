@@ -74,7 +74,9 @@ class ExpenseCategoryColumnFilters
 }
 
 final expenseCategoryColumnFiltersProvider =
-    NotifierProvider<ExpenseCategoryColumnFilters,
-        ExpenseCategoryColumnFiltersState>(
+    NotifierProvider<
+      ExpenseCategoryColumnFilters,
+      ExpenseCategoryColumnFiltersState
+    >(
       ExpenseCategoryColumnFilters.new,
     );

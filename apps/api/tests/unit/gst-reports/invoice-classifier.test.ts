@@ -12,7 +12,9 @@ const business: GstBusinessContext = {
   stateCode: '27',
 };
 
-function baseDoc(overrides: Partial<GstSalesDocumentModel>): GstSalesDocumentModel {
+function baseDoc(
+  overrides: Partial<GstSalesDocumentModel>,
+): GstSalesDocumentModel {
   return {
     id: 'd1',
     documentType: 'tax_invoice',

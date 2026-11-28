@@ -38,8 +38,9 @@ String? resolveRackShelfDefaultEmployeeLabel(
   CompanySession session,
   List<BusinessMember> members,
 ) {
-  final currentMember =
-      members.where((member) => member.isCurrentUser).firstOrNull;
+  final currentMember = members
+      .where((member) => member.isCurrentUser)
+      .firstOrNull;
   if (currentMember != null) {
     return rackShelfEmployeeLabel(currentMember);
   }

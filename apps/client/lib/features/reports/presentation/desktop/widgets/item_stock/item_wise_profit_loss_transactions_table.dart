@@ -76,7 +76,8 @@ class _ItemWiseProfitLossTransactionsTableState
                   (sum, row) => sum + row.saleAmount,
                 )
               : widget.totalSaleAmount;
-          final displayProfit = columnFilters.hasActiveFilters || _itemsHavingSale
+          final displayProfit =
+              columnFilters.hasActiveFilters || _itemsHavingSale
               ? filteredRows.fold<double>(0, (sum, row) => sum + row.profit)
               : widget.totalProfit;
 

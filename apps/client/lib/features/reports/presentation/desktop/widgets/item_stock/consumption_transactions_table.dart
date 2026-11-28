@@ -105,7 +105,9 @@ class ConsumptionTransactionsTable extends ConsumerWidget {
                         ),
                       ),
                       const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
                         child: Wrap(
                           spacing: AppSpacing.sm,
                           runSpacing: AppSpacing.sm,

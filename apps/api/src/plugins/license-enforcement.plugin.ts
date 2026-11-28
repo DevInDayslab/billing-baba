@@ -26,9 +26,7 @@ function normalizeRoutePath(prefix: string | undefined, url: string): string {
   if (!prefix) {
     return normalizedUrl;
   }
-  const normalizedPrefix = prefix.endsWith('/')
-    ? prefix.slice(0, -1)
-    : prefix;
+  const normalizedPrefix = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
   if (normalizedUrl === '/') {
     return normalizedPrefix;
   }
@@ -100,7 +98,8 @@ function routeUsesAuthenticate(preHandler: unknown): boolean {
   return list.some(
     (handler) =>
       typeof handler === 'function' &&
-      (handler.name === 'authenticate' || handler.name === 'bound authenticate'),
+      (handler.name === 'authenticate' ||
+        handler.name === 'bound authenticate'),
   );
 }
 

@@ -44,7 +44,10 @@ export class NazdikwalaWebhookService {
       throw new AppError('VALIDATION_ERROR', 'external_order_id required', 400);
     }
 
-    const existing = await this.repo.findOnlineOrder(businessId, externalOrderId);
+    const existing = await this.repo.findOnlineOrder(
+      businessId,
+      externalOrderId,
+    );
     if (!isNew && existing) {
       return {
         accepted: true,
@@ -77,7 +80,9 @@ export class NazdikwalaWebhookService {
     const isNew = await this.repo.tryInsertInboundEvent({
       integrationId,
       eventId,
-      eventType: String(body.event_type ?? 'sync.inventory.movement_intent_requested'),
+      eventType: String(
+        body.event_type ?? 'sync.inventory.movement_intent_requested',
+      ),
     });
     if (!isNew) {
       return { accepted: true, duplicate: true };
@@ -112,7 +117,13 @@ export class NazdikwalaWebhookService {
       quantity,
     );
     if (baseQty === null) {
-      throw new AppError('UNIT_NOT_MAPPED', 'Unit not mapped for item', 422, null, false);
+      throw new AppError(
+        'UNIT_NOT_MAPPED',
+        'Unit not mapped for item',
+        422,
+        null,
+        false,
+      );
     }
 
     const [godown] = await db

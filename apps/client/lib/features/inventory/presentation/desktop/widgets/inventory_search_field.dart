@@ -150,23 +150,24 @@ class _InventorySearchFieldState extends State<InventorySearchField> {
       height: 1.25,
     );
 
-    final decoration = buildSaleFieldDecoration(
-      hint: widget.hint,
-      suffixIcon: _buildSuffixIcon(),
-      filled: true,
-    ).copyWith(
-      filled: true,
-      fillColor: AppColors.surface,
-      hintStyle: TextStyle(
-        color: Colors.grey.shade400,
-        fontSize: _searchFieldFontSize,
-        height: 1.25,
-      ),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 11,
-      ),
-    );
+    final decoration =
+        buildSaleFieldDecoration(
+          hint: widget.hint,
+          suffixIcon: _buildSuffixIcon(),
+          filled: true,
+        ).copyWith(
+          filled: true,
+          fillColor: AppColors.surface,
+          hintStyle: TextStyle(
+            color: Colors.grey.shade400,
+            fontSize: _searchFieldFontSize,
+            height: 1.25,
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 11,
+          ),
+        );
 
     return Theme(
       data: Theme.of(context).copyWith(

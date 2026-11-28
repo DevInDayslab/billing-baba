@@ -11,7 +11,10 @@ abstract final class ItemInventoryTrackingCodec {
   static const modeBatch = 'batch';
   static const modeSerial = 'serial';
 
-  static void applyFormState(Map<String, String> target, AddItemFormState form) {
+  static void applyFormState(
+    Map<String, String> target,
+    AddItemFormState form,
+  ) {
     if (form.batchTrackingEnabled) {
       target[trackingModeKey] = modeBatch;
       if (form.openingStockBatches.isNotEmpty) {
@@ -62,7 +65,8 @@ abstract final class ItemInventoryTrackingCodec {
             size: m['size']?.toString() ?? '',
             mfgDate: _parseOptionalDate(m['mfg_date']?.toString()),
             expDate: _parseOptionalDate(m['exp_date']?.toString()),
-            openingQty: double.tryParse(m['opening_qty']?.toString() ?? '') ?? 0,
+            openingQty:
+                double.tryParse(m['opening_qty']?.toString() ?? '') ?? 0,
             mrp: double.tryParse(m['mrp']?.toString() ?? '') ?? 0,
           ),
         );

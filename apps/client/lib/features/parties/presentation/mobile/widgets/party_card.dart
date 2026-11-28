@@ -126,4 +126,3 @@ class MobilePartyCard extends StatelessWidget {
     return party.partyTypeLabel;
   }
 }
-

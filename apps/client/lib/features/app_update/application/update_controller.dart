@@ -190,7 +190,11 @@ class UpdateController extends Notifier<UpdateState> {
         },
       );
     } on Object catch (e, st) {
-      LoggingService.instance.error('[UPDATE] installer download failed', e, st);
+      LoggingService.instance.error(
+        '[UPDATE] installer download failed',
+        e,
+        st,
+      );
       if (!ref.mounted) return;
       state = state.copyWith(
         status: UpdateStatus.error,

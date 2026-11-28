@@ -87,7 +87,9 @@ NazdikwalaOnlineOrderStatusChipData _chipFromBillingBabaStatus(String status) {
     'pending' => _pending(),
     'accepted' => _accepted(),
     'rejected' => _terminal('DECLINED'),
-    'completed' || 'finalized' || 'invoiced' => const NazdikwalaOnlineOrderStatusChipData(
+    'completed' ||
+    'finalized' ||
+    'invoiced' => const NazdikwalaOnlineOrderStatusChipData(
       label: 'INVOICED',
       accent: _deliveredAccent,
       background: _deliveredBg,

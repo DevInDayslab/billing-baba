@@ -40,8 +40,8 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
     final blockedReason = order.fulfillmentBlockedReason.isNotEmpty
         ? order.fulfillmentBlockedReason
         : isPaymentBlockingFulfillment(order)
-            ? 'Confirm the customer payment before fulfilment.'
-            : null;
+        ? 'Confirm the customer payment before fulfilment.'
+        : null;
 
     return Container(
       decoration: BoxDecoration(
@@ -227,7 +227,8 @@ class _NazdikwalaOnlineOrderTileState extends State<NazdikwalaOnlineOrderTile> {
     final local = at.toLocal();
     final time =
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    final day = '${local.day.toString().padLeft(2, '0')}/'
+    final day =
+        '${local.day.toString().padLeft(2, '0')}/'
         '${local.month.toString().padLeft(2, '0')}/${local.year}';
     return '$day · $time';
   }

@@ -97,14 +97,12 @@ enum SaleScreenOrderType {
     SaleScreenOrderType.estimate => 'Estimate $docNumber saved',
     SaleScreenOrderType.proforma => 'Proforma $docNumber saved',
     SaleScreenOrderType.saleOrder => 'Sale order $docNumber saved',
-    SaleScreenOrderType.deliveryChallan =>
-      'Delivery challan $docNumber saved',
+    SaleScreenOrderType.deliveryChallan => 'Delivery challan $docNumber saved',
     SaleScreenOrderType.saleReturn => 'Sale return $docNumber completed',
   };
 
-  String? get partyRequiredMessage => allowsWalkInParty
-      ? null
-      : 'Select a customer for $label';
+  String? get partyRequiredMessage =>
+      allowsWalkInParty ? null : 'Select a customer for $label';
 
   SalesDocumentListScope? get listScope => switch (this) {
     SaleScreenOrderType.estimate => estimateListScope(),

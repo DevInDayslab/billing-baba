@@ -45,15 +45,15 @@ SaleInvoiceTotals computeSaleInvoiceTotals({
               sum + saleLineTax(item, options: settings.lineTaxOptions),
         );
 
-  final rawGrandTotal = settings.transactionWiseTax &&
-          isBillLevelTaxActive(form.taxOption)
+  final rawGrandTotal =
+      settings.transactionWiseTax && isBillLevelTaxActive(form.taxOption)
       ? discountedSubtotal + totalTax
       : form.items.fold<double>(
-            0,
-            (sum, item) =>
-                sum + saleLineAmount(item, options: settings.lineTaxOptions),
-          ) -
-          transactionDiscountAmount;
+              0,
+              (sum, item) =>
+                  sum + saleLineAmount(item, options: settings.lineTaxOptions),
+            ) -
+            transactionDiscountAmount;
 
   final roundEnabled = settings.roundOffTransactionAmount && form.roundOff;
   final roundOffAmount = transactionRoundOffDelta(

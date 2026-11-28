@@ -38,11 +38,8 @@ class UnitConversionSync {
               id: entityId,
               businessId: businessId,
               fromUnitId:
-                  existing?.fromUnitId ??
-                  _str(payload, 'from_unit_id') ??
-                  '',
-              toUnitId:
-                  existing?.toUnitId ?? _str(payload, 'to_unit_id') ?? '',
+                  existing?.fromUnitId ?? _str(payload, 'from_unit_id') ?? '',
+              toUnitId: existing?.toUnitId ?? _str(payload, 'to_unit_id') ?? '',
               conversionFactor:
                   existing?.conversionFactor ??
                   _str(payload, 'conversion_factor') ??

@@ -135,13 +135,15 @@ List<CartItem> sortInvoiceCartLines(
   final indexed = lines.asMap().entries.toList();
   indexed.sort((a, b) {
     final cmp = switch (sortKey) {
-      _InvoiceLineSortKey.quantity =>
-        a.value.quantity.compareTo(b.value.quantity),
+      _InvoiceLineSortKey.quantity => a.value.quantity.compareTo(
+        b.value.quantity,
+      ),
       _InvoiceLineSortKey.rate => a.value.effectiveUnitPrice.compareTo(
         b.value.effectiveUnitPrice,
       ),
-      _InvoiceLineSortKey.amount =>
-        a.value.lineTotal.compareTo(b.value.lineTotal),
+      _InvoiceLineSortKey.amount => a.value.lineTotal.compareTo(
+        b.value.lineTotal,
+      ),
     };
     if (cmp != 0) return ascending ? cmp : -cmp;
     return a.key.compareTo(b.key);
@@ -240,7 +242,8 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
           const SizedBox(height: AppSpacing.sm),
           LayoutBuilder(
             builder: (context, constraints) {
-              final customerWidth = ((constraints.maxWidth -
+              final customerWidth =
+                  ((constraints.maxWidth -
                           RuiMetrics.headerQuickActionsReservedWidth -
                           RuiMetrics.headerFieldGap)
                       .clamp(160.0, double.infinity)) *
@@ -256,8 +259,9 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
                       onSelected: (name, partyId) {
                         ref
                             .read(
-                              posCartProvider(sessionKey: cartSessionKey)
-                                  .notifier,
+                              posCartProvider(
+                                sessionKey: cartSessionKey,
+                              ).notifier,
                             )
                             .setCustomerName(name, partyId: partyId);
                       },
@@ -266,8 +270,7 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
                   const Spacer(),
                   const SizedBox(width: RuiMetrics.headerFieldGap),
                   _InvoiceHeaderQuickActions(
-                    billActionsEnabled:
-                        cart.items.isNotEmpty && !isReturnMode,
+                    billActionsEnabled: cart.items.isNotEmpty && !isReturnMode,
                     canPasteBillItems: canPasteBillItems,
                     showHold: !isReturnMode,
                     onBillLineSearch: _openBillLineSearch,
@@ -324,7 +327,9 @@ class _SaleInvoicePanelState extends ConsumerState<SaleInvoicePanel> {
         ),
         const SizedBox(height: AppSpacing.sm),
         FilledButton.icon(
-          onPressed: cart.items.isEmpty || widget.isCompleting ? null : widget.onPay,
+          onPressed: cart.items.isEmpty || widget.isCompleting
+              ? null
+              : widget.onPay,
           style: PosButtonStyles.primaryFilled.copyWith(
             minimumSize: const WidgetStatePropertyAll(
               Size(double.infinity, 48),
@@ -801,7 +806,9 @@ class _CustomerPanelState extends State<_CustomerPanel> {
 
   bool _walkInMatchesSearch() {
     if (_searchQuery.isEmpty) return true;
-    return PosConstants.walkInCustomerLabel.toLowerCase().contains(_searchQuery);
+    return PosConstants.walkInCustomerLabel.toLowerCase().contains(
+      _searchQuery,
+    );
   }
 
   List<PartyModel> _filteredCustomers() {
@@ -1063,8 +1070,10 @@ class _SaleInvoiceItemsTableState
   bool _lineSortAscending = true;
 
   void openBillLineSearch() {
-    final hasItems =
-        ref.read(posCartProvider(sessionKey: widget.cartSessionKey)).items.isNotEmpty;
+    final hasItems = ref
+        .read(posCartProvider(sessionKey: widget.cartSessionKey))
+        .items
+        .isNotEmpty;
     if (!hasItems) return;
     setState(() => _billLineSearchOpen = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1326,7 +1335,9 @@ class _SaleInvoiceEmptyState extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                isReturnMode ? LucideIcons.rotateCcw : LucideIcons.shoppingBasket,
+                isReturnMode
+                    ? LucideIcons.rotateCcw
+                    : LucideIcons.shoppingBasket,
                 size: 32,
                 color: AppColors.primary.withValues(alpha: 0.55),
               ),
@@ -1636,8 +1647,7 @@ class _LineHeader extends StatelessWidget {
 
 String _lineDiscountBreakdownLabel(CartItem line) {
   final mrp = line.item.mrp;
-  final mrpPart =
-      mrp != null && mrp > 0 ? 'MRP ${_money.format(mrp)}, ' : '';
+  final mrpPart = mrp != null && mrp > 0 ? 'MRP ${_money.format(mrp)}, ' : '';
   return '${line.item.name}: $mrpPart'
       'SP ${_money.format(line.catalogUnitPrice)} → '
       'Rate ${_money.format(line.effectiveUnitPrice)} '
@@ -2298,8 +2308,7 @@ class _SummaryMetricCell extends StatelessWidget {
       children: [
         Container(
           constraints: BoxConstraints(
-            minHeight:
-                emphasizeValue ? _grandTotalMinHeight : _metricMinHeight,
+            minHeight: emphasizeValue ? _grandTotalMinHeight : _metricMinHeight,
           ),
           padding: boxPadding,
           decoration: BoxDecoration(

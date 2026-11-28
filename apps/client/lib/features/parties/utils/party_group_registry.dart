@@ -20,7 +20,9 @@ List<PartyGroupEntry> parsePartyGroupRegistry(dynamic decoded) {
   return mergePartyGroupEntries(entries);
 }
 
-List<PartyGroupEntry> mergePartyGroupEntries(Iterable<PartyGroupEntry> entries) {
+List<PartyGroupEntry> mergePartyGroupEntries(
+  Iterable<PartyGroupEntry> entries,
+) {
   final byKey = <String, PartyGroupEntry>{};
   for (final entry in entries) {
     final trimmed = entry.name.trim();

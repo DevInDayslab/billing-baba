@@ -19,7 +19,10 @@ export async function computeItemAvailableToSell(
   }
 
   const [item] = await db
-    .select({ baseUnit: items.baseUnit, hasStockTracking: items.hasStockTracking })
+    .select({
+      baseUnit: items.baseUnit,
+      hasStockTracking: items.hasStockTracking,
+    })
     .from(items)
     .where(and(eq(items.id, itemId), eq(items.businessId, businessId)))
     .limit(1);

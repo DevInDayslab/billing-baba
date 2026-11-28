@@ -84,32 +84,31 @@ class _NazdikwalaOnlineOrdersScreenState
       body: ordersState.isLoading
           ? const Center(child: CircularProgressIndicator())
           : ordersState.errorMessage != null && orders.isEmpty
-              ? Center(child: Text(ordersState.errorMessage!))
-              : orders.isEmpty
-                  ? const Center(child: Text('No online orders yet'))
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: orders.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final order = orders[index];
-                        final busy = _mutatingOrderId == order.id;
-                        return NazdikwalaOnlineOrderTile(
-                          order: order,
-                          isBusy: busy,
-                          onAction: (action) => _runAction(order, action),
-                          onFinalize: order.canCreateInvoice
-                              ? () => _runMutation(
-                                    order.id,
-                                    () => ref
-                                        .read(nazdikwalaOnlineOrdersProvider
-                                            .notifier)
-                                        .finalizeOrder(order.id),
-                                  )
-                              : null,
-                        );
-                      },
-                    ),
+          ? Center(child: Text(ordersState.errorMessage!))
+          : orders.isEmpty
+          ? const Center(child: Text('No online orders yet'))
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: orders.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final order = orders[index];
+                final busy = _mutatingOrderId == order.id;
+                return NazdikwalaOnlineOrderTile(
+                  order: order,
+                  isBusy: busy,
+                  onAction: (action) => _runAction(order, action),
+                  onFinalize: order.canCreateInvoice
+                      ? () => _runMutation(
+                          order.id,
+                          () => ref
+                              .read(nazdikwalaOnlineOrdersProvider.notifier)
+                              .finalizeOrder(order.id),
+                        )
+                      : null,
+                );
+              },
+            ),
     );
   }
 }

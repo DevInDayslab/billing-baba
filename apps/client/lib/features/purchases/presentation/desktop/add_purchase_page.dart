@@ -377,9 +377,9 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                 child: _LabeledField(
                   label: 'State of supply',
                   child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
+                    value: form.stateOfSupply,
+                    onSelected: notifier.updateStateOfSupply,
+                  ),
                 ),
               ),
             ],

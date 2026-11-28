@@ -62,9 +62,9 @@ export async function emitNazdikwalaProductPrice(
     return;
   }
 
-  const integration = await new NazdikwalaIntegrationRepository(db).findByBusinessId(
-    input.businessId,
-  );
+  const integration = await new NazdikwalaIntegrationRepository(
+    db,
+  ).findByBusinessId(input.businessId);
   if (!integration || integration.status !== 'connected') {
     return;
   }
@@ -118,9 +118,9 @@ export async function emitNazdikwalaProductItemUpsert(
     return;
   }
 
-  const integration = await new NazdikwalaIntegrationRepository(db).findByBusinessId(
-    input.businessId,
-  );
+  const integration = await new NazdikwalaIntegrationRepository(
+    db,
+  ).findByBusinessId(input.businessId);
   if (!integration || integration.status !== 'connected') {
     return;
   }
@@ -133,7 +133,9 @@ export async function emitNazdikwalaProductItemUpsert(
       baseUnit: items.baseUnit,
     })
     .from(items)
-    .where(and(eq(items.id, input.itemId), eq(items.businessId, input.businessId)))
+    .where(
+      and(eq(items.id, input.itemId), eq(items.businessId, input.businessId)),
+    )
     .limit(1);
   if (!item) {
     return;

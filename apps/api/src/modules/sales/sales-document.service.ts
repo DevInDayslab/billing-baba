@@ -176,7 +176,8 @@ export class SalesDocumentService extends SalesServiceBase {
         : undefined,
       convertedFromId: input.converted_from_id ?? null,
       originalDocumentId: originalFromSource?.originalDocumentId ?? null,
-      originalDocumentNumber: originalFromSource?.originalDocumentNumber ?? null,
+      originalDocumentNumber:
+        originalFromSource?.originalDocumentNumber ?? null,
       originalDocumentDate: originalFromSource?.originalDocumentDate,
       posSessionId: input.pos_session_id ?? null,
       notes: input.notes ?? null,
@@ -567,8 +568,10 @@ export class SalesDocumentService extends SalesServiceBase {
         documentDate: new Date(),
         convertedFromId: documentId,
         originalDocumentId: sourceRow?.id ?? documentId,
-        originalDocumentNumber: sourceRow?.documentNumber ?? source.document_number,
-        originalDocumentDate: sourceRow?.documentDate ?? new Date(source.document_date),
+        originalDocumentNumber:
+          sourceRow?.documentNumber ?? source.document_number,
+        originalDocumentDate:
+          sourceRow?.documentDate ?? new Date(source.document_date),
         notes: source.notes,
         createdBy: userId ?? null,
         updatedBy: userId ?? null,

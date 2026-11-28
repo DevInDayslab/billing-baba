@@ -2,7 +2,10 @@ import 'dotenv/config';
 import crypto from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { FastifyInstance } from 'fastify';
-import { applyIntegrationTestEnv, signPartnerRequest } from '../helpers/integration-hmac';
+import {
+  applyIntegrationTestEnv,
+  signPartnerRequest,
+} from '../helpers/integration-hmac';
 import { createTestApp } from '../helpers/app';
 import { canRunDbTests, INTEGRATION_TIMEOUT_MS } from '../helpers/env';
 import { createInventoryFixtures } from '../helpers/fixtures';
@@ -20,7 +23,11 @@ describe.skipIf(!canRunDbTests)('Nazdikwala inbound webhooks', () => {
     const secrets = applyIntegrationTestEnv();
     app = await createTestApp();
     link = await connectNazdikwalaForTests(app, secrets.platformSecret);
-    const fixtures = await createInventoryFixtures(app, link.ownerToken, suffix);
+    const fixtures = await createInventoryFixtures(
+      app,
+      link.ownerToken,
+      suffix,
+    );
     itemId = fixtures.itemId;
     unitShortName = fixtures.unitShortName;
   });

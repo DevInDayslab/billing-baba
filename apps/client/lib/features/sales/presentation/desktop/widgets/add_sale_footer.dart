@@ -497,7 +497,8 @@ class _CashPaymentRows extends ConsumerWidget {
   final void Function(int index, String type) onPaymentTypeSelected;
   final void Function(int index, String type) onPaymentNameChanged;
   final void Function(int index, double amount) onPaymentAmountChanged;
-  final void Function(int index, String? bankAccountId) onPaymentBankAccountChanged;
+  final void Function(int index, String? bankAccountId)
+  onPaymentBankAccountChanged;
   final void Function(int index) onRemovePayment;
   final VoidCallback onAddPayment;
 
@@ -650,20 +651,20 @@ class _TermsSection extends StatelessWidget {
             children: [
               const Text(
                 'Terms & Conditions',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            SaleGenericSelectDropdown(
-              value: title,
-              options: SaleDropdownOptions.termsTitles,
-              hintText: 'Title',
-              onSelected: onTitleChanged,
-            ),
-            const SizedBox(height: 8),
+              const SizedBox(height: 8),
+              SaleGenericSelectDropdown(
+                value: title,
+                options: SaleDropdownOptions.termsTitles,
+                hintText: 'Title',
+                onSelected: onTitleChanged,
+              ),
+              const SizedBox(height: 8),
               _NotesField(
                 initialValue: notes,
                 onChanged: onNotesChanged,
@@ -1280,7 +1281,9 @@ class _RepeatInvoiceSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final form = ref.watch(addSaleFormProvider(sessionKey: sessionKey));
-    final notifier = ref.read(addSaleFormProvider(sessionKey: sessionKey).notifier);
+    final notifier = ref.read(
+      addSaleFormProvider(sessionKey: sessionKey).notifier,
+    );
 
     return DecoratedBox(
       decoration: BoxDecoration(

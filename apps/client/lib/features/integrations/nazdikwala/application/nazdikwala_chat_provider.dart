@@ -10,9 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final nazdikwalaMessagingRepositoryProvider =
     FutureProvider<NazdikwalaMessagingRepository>((ref) async {
-  final api = await ref.watch(apiClientProvider.future);
-  return NazdikwalaMessagingRepository(api.dio);
-});
+      final api = await ref.watch(apiClientProvider.future);
+      return NazdikwalaMessagingRepository(api.dio);
+    });
 
 /// The chat open on screen, or the one a notification asked to open.
 class NazdikwalaSelectedConversation extends Notifier<String?> {
@@ -24,8 +24,8 @@ class NazdikwalaSelectedConversation extends Notifier<String?> {
 
 final nazdikwalaSelectedConversationProvider =
     NotifierProvider<NazdikwalaSelectedConversation, String?>(
-  NazdikwalaSelectedConversation.new,
-);
+      NazdikwalaSelectedConversation.new,
+    );
 
 class NazdikwalaConversationsState {
   const NazdikwalaConversationsState({
@@ -38,8 +38,7 @@ class NazdikwalaConversationsState {
   final bool isLoading;
   final String? errorMessage;
 
-  int get unreadCount =>
-      conversations.fold(0, (sum, c) => sum + c.unreadCount);
+  int get unreadCount => conversations.fold(0, (sum, c) => sum + c.unreadCount);
 }
 
 class NazdikwalaConversationsNotifier
@@ -95,10 +94,13 @@ class NazdikwalaConversationsNotifier
   }
 }
 
-final nazdikwalaConversationsProvider = NotifierProvider<
-    NazdikwalaConversationsNotifier, NazdikwalaConversationsState>(
-  NazdikwalaConversationsNotifier.new,
-);
+final nazdikwalaConversationsProvider =
+    NotifierProvider<
+      NazdikwalaConversationsNotifier,
+      NazdikwalaConversationsState
+    >(
+      NazdikwalaConversationsNotifier.new,
+    );
 
 class NazdikwalaThreadState {
   const NazdikwalaThreadState({
@@ -243,15 +245,17 @@ class NazdikwalaThreadNotifier extends Notifier<NazdikwalaThreadState> {
 
 final nazdikwalaThreadProvider = NotifierProvider.autoDispose
     .family<NazdikwalaThreadNotifier, NazdikwalaThreadState, String>(
-  NazdikwalaThreadNotifier.new,
-);
+      NazdikwalaThreadNotifier.new,
+    );
 
 /// An image sent in a chat. Kept once loaded: it never changes.
 final nazdikwalaChatImageProvider = FutureProvider.autoDispose
-    .family<Uint8List, ({String conversationId, String assetId})>(
-        (ref, key) async {
-  final repo = await ref.read(nazdikwalaMessagingRepositoryProvider.future);
-  final bytes = await repo.getMessageImage(key.conversationId, key.assetId);
-  ref.keepAlive();
-  return bytes;
-});
+    .family<Uint8List, ({String conversationId, String assetId})>((
+      ref,
+      key,
+    ) async {
+      final repo = await ref.read(nazdikwalaMessagingRepositoryProvider.future);
+      final bytes = await repo.getMessageImage(key.conversationId, key.assetId);
+      ref.keepAlive();
+      return bytes;
+    });

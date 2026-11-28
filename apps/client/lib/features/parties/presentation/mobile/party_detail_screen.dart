@@ -226,8 +226,7 @@ class _PartyDetailBodyState extends ConsumerState<_PartyDetailBody> {
     final ledgerAsync = ref.watch(partyTimelineProvider(party.id));
     final permissions = ref.watch(permissionServiceProvider);
     final canEditParty = permissions.canEdit(PermissionModule.party);
-    final canUsePaymentReminder =
-        ref.watch(canUsePartyPaymentReminderProvider);
+    final canUsePaymentReminder = ref.watch(canUsePartyPaymentReminderProvider);
     final outstanding = ledgerAsync.maybeWhen(
       data: (ledger) => ledger.summary.outstanding,
       orElse: () => party.balance,
@@ -543,7 +542,7 @@ class _PartyTransactionsSection extends ConsumerWidget {
   final int filteredCount;
   final bool hasActiveQuery;
   final Future<void> Function(PartyLedgerTransactionModel transaction)
-      onOpenTransaction;
+  onOpenTransaction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

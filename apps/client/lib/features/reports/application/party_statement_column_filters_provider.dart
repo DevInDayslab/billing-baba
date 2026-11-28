@@ -97,7 +97,9 @@ class PartyStatementColumnFilters
 }
 
 final partyStatementColumnFiltersProvider =
-    NotifierProvider<PartyStatementColumnFilters,
-        PartyStatementColumnFiltersState>(
+    NotifierProvider<
+      PartyStatementColumnFilters,
+      PartyStatementColumnFiltersState
+    >(
       PartyStatementColumnFilters.new,
     );

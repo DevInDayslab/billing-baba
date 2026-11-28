@@ -59,9 +59,7 @@ class _ToastCardState extends ConsumerState<_ToastCard> {
 
   void _dismiss() {
     if (!mounted) return;
-    ref
-        .read(nazdikwalaToastsProvider.notifier)
-        .dismiss(widget.notification.id);
+    ref.read(nazdikwalaToastsProvider.notifier).dismiss(widget.notification.id);
   }
 
   void _open() {

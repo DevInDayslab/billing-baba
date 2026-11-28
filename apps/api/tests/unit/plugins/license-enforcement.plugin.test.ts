@@ -20,19 +20,15 @@ describe('isLicenseExemptRequest', () => {
 
   it('does not exempt mutating business routes', () => {
     expect(isLicenseExemptRequest('POST', '/api/v1/businesses')).toBe(false);
-    expect(
-      isLicenseExemptRequest('DELETE', '/api/v1/businesses/abc'),
-    ).toBe(false);
+    expect(isLicenseExemptRequest('DELETE', '/api/v1/businesses/abc')).toBe(
+      false,
+    );
   });
 
   it('exempts read-only inventory and sync pull without a license', () => {
-    expect(isLicenseExemptRequest('GET', '/api/v1/inventory/items')).toBe(
-      true,
-    );
+    expect(isLicenseExemptRequest('GET', '/api/v1/inventory/items')).toBe(true);
     expect(isLicenseExemptRequest('GET', '/api/v1/sync/pull')).toBe(true);
-    expect(isLicenseExemptRequest('POST', '/api/v1/sync/bootstrap')).toBe(
-      true,
-    );
+    expect(isLicenseExemptRequest('POST', '/api/v1/sync/bootstrap')).toBe(true);
     expect(isLicenseExemptRequest('POST', '/api/v1/sync/devices')).toBe(true);
     expect(isLicenseExemptRequest('POST', '/api/v1/sync/push')).toBe(false);
   });

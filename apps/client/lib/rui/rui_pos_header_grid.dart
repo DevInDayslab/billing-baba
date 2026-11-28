@@ -46,8 +46,7 @@ class RuiPosHeaderGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showInvoice =
-        invoiceLabel != null && invoiceControl != null;
+    final showInvoice = invoiceLabel != null && invoiceControl != null;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

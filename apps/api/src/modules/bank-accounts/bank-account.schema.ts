@@ -5,9 +5,7 @@ const moneyString = z
   .trim()
   .regex(/^\d+(\.\d{1,4})?$/, 'Invalid money value');
 
-const dateKey = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date');
+const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date');
 
 export const createBankAccountBodySchema = z.object({
   display_name: z.string().trim().min(1).max(120),

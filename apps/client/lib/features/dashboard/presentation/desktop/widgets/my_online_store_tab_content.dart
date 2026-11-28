@@ -129,32 +129,31 @@ class _MyOnlineStoreTabContentState
                 NazdikwalaIntegrationUiPhase.disconnected ||
                 NazdikwalaIntegrationUiPhase.pairing =>
                   _ConnectNazdikwalaPrompt(integration: integration),
-                NazdikwalaIntegrationUiPhase.connected =>
-                  _ConnectedStoreView(
-                    integration: integration,
-                    ordersState: ordersState,
-                    searchQuery: _searchQuery,
-                    selectedOrderId: _selectedOrderId,
-                    isSyncing: _isSyncing || ordersState.isRefreshing,
-                    mutatingOrderId: _mutatingOrderId,
-                    onSearchChanged: (value) =>
-                        setState(() => _searchQuery = value),
-                    onSelectOrder: (id) => setState(() => _selectedOrderId = id),
-                    onBackToOrders: () => setState(() => _selectedOrderId = null),
-                    onSync: _syncStore,
-                    onOpenSettings: () =>
-                        context.push(AppRoutes.settingsIntegrationsNazdikwala),
-                    onBucket: (bucket) => ref
+                NazdikwalaIntegrationUiPhase.connected => _ConnectedStoreView(
+                  integration: integration,
+                  ordersState: ordersState,
+                  searchQuery: _searchQuery,
+                  selectedOrderId: _selectedOrderId,
+                  isSyncing: _isSyncing || ordersState.isRefreshing,
+                  mutatingOrderId: _mutatingOrderId,
+                  onSearchChanged: (value) =>
+                      setState(() => _searchQuery = value),
+                  onSelectOrder: (id) => setState(() => _selectedOrderId = id),
+                  onBackToOrders: () => setState(() => _selectedOrderId = null),
+                  onSync: _syncStore,
+                  onOpenSettings: () =>
+                      context.push(AppRoutes.settingsIntegrationsNazdikwala),
+                  onBucket: (bucket) => ref
+                      .read(nazdikwalaOnlineOrdersProvider.notifier)
+                      .setBucket(bucket),
+                  onAction: _runAction,
+                  onFinalize: (id) => _runMutation(
+                    id,
+                    () => ref
                         .read(nazdikwalaOnlineOrdersProvider.notifier)
-                        .setBucket(bucket),
-                    onAction: _runAction,
-                    onFinalize: (id) => _runMutation(
-                      id,
-                      () => ref
-                          .read(nazdikwalaOnlineOrdersProvider.notifier)
-                          .finalizeOrder(id),
-                    ),
+                        .finalizeOrder(id),
                   ),
+                ),
               },
             ),
           ),
@@ -259,17 +258,19 @@ class _ConnectedStoreView extends StatelessWidget {
   final void Function(
     NazdikwalaOnlineOrder order,
     NazdikwalaOrderAction action,
-  ) onAction;
+  )
+  onAction;
   final Future<void> Function(String id) onFinalize;
 
   @override
   Widget build(BuildContext context) {
-    final visibleOrders = ordersState.filteredOrders
-        .where((o) => _matchesSearch(o, searchQuery))
-        .toList()
-      ..sort(
-        (a, b) => _compareOrdersForBucket(ordersState.bucket, a, b),
-      );
+    final visibleOrders =
+        ordersState.filteredOrders
+            .where((o) => _matchesSearch(o, searchQuery))
+            .toList()
+          ..sort(
+            (a, b) => _compareOrdersForBucket(ordersState.bucket, a, b),
+          );
 
     NazdikwalaOnlineOrder? selectedOrder;
     if (selectedOrderId != null) {
@@ -291,8 +292,7 @@ class _ConnectedStoreView extends StatelessWidget {
         isBusy: mutatingOrderId == order.id,
         onBack: onBackToOrders,
         onAction: (action) => onAction(order, action),
-        onFinalize:
-            order.canCreateInvoice ? () => onFinalize(order.id) : null,
+        onFinalize: order.canCreateInvoice ? () => onFinalize(order.id) : null,
       );
     } else if (visibleOrders.isEmpty) {
       ordersBody = const _EmptyOrders();
@@ -449,7 +449,10 @@ class _OrdersPageHeader extends StatelessWidget {
                     color: _accent,
                     shape: BoxShape.circle,
                   ),
-                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                  constraints: const BoxConstraints(
+                    minWidth: 18,
+                    minHeight: 18,
+                  ),
                   child: Text(
                     '$newOrderCount',
                     textAlign: TextAlign.center,
@@ -543,9 +546,7 @@ class _FilterPill extends StatelessWidget {
       color: AppColors.surface,
       shape: StadiumBorder(
         side: BorderSide(
-          color: selected
-              ? _accent.withValues(alpha: 0.55)
-              : AppColors.divider,
+          color: selected ? _accent.withValues(alpha: 0.55) : AppColors.divider,
           width: selected ? 1.5 : 1,
         ),
       ),

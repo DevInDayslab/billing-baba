@@ -580,8 +580,7 @@ class PosCart extends _$PosCart {
       qtyBySourceLineId: updatedQtys,
       itemsById: mergedItemsById,
     );
-    final shouldInferTax =
-        state.items.isEmpty && cartItems.isNotEmpty;
+    final shouldInferTax = state.items.isEmpty && cartItems.isNotEmpty;
     state = state.copyWith(
       returnSourceDocumentId: sourceDocument.id,
       returnSourceDocumentsById: updatedDocs,
@@ -713,8 +712,9 @@ class PosCart extends _$PosCart {
     }
 
     final repository = await ref.read(posRepositoryProvider.future);
-    final useSystemDocumentDateTime =
-        !ref.read(saleEditTransactionDateAndTimeEnabledProvider);
+    final useSystemDocumentDateTime = !ref.read(
+      saleEditTransactionDateAndTimeEnabledProvider,
+    );
     try {
       final itemIds = state.items.map((cartItem) => cartItem.item.id).toList();
       final sale = await repository.submitSale(

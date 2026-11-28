@@ -28,7 +28,8 @@ class RuiSingleLineValue extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedStyle = style ??
+    final resolvedStyle =
+        style ??
         const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,

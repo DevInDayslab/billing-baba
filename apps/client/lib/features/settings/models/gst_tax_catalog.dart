@@ -140,7 +140,9 @@ int compareTaxRatesForDisplay(TaxRateDto a, TaxRateDto b) {
   final pb = parseGstTaxRate(b.name, b.rate);
   final slab = pa.slab.compareTo(pb.slab);
   if (slab != 0) return slab;
-  final kindOrder = {for (var i = 0; i < gstComponentKinds.length; i++) gstComponentKinds[i]: i};
+  final kindOrder = {
+    for (var i = 0; i < gstComponentKinds.length; i++) gstComponentKinds[i]: i,
+  };
   final ka = kindOrder[pa.kind] ?? 99;
   final kb = kindOrder[pb.kind] ?? 99;
   return ka.compareTo(kb);

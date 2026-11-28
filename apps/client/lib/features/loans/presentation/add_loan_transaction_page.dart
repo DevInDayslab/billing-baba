@@ -226,8 +226,9 @@ class _AddLoanTransactionFormState
                       ? 'Principal amount *'
                       : 'Principal amount',
                 ),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 validator: (v) {
                   if (_type == LoanTransactionType.increase) {
                     final n = double.tryParse(v ?? '');
@@ -242,17 +243,21 @@ class _AddLoanTransactionFormState
               TextFormField(
                 controller: _interestController,
                 decoration: const InputDecoration(labelText: 'Interest amount'),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
             if (_type == LoanTransactionType.charges) ...[
               TextFormField(
                 controller: _chargesController,
-                decoration: const InputDecoration(labelText: 'Charges amount *'),
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Charges amount *',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 validator: (v) {
                   final n = double.tryParse(v ?? '');
                   if (n == null || n <= 0) return 'Required';

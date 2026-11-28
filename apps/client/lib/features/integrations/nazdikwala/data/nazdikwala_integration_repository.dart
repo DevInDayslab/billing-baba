@@ -21,7 +21,7 @@ class NazdikwalaIntegrationRepository {
     if (data is Map<String, dynamic>) {
       return data;
     }
-  if (body != null) {
+    if (body != null) {
       return body;
     }
     throw DioException(

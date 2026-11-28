@@ -5,8 +5,9 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Net quantity sold per item from finalized sale documents in the last 90 days.
-final itemQuantitySoldLast90DaysProvider =
-    FutureProvider<Map<String, double>>((ref) async {
+final itemQuantitySoldLast90DaysProvider = FutureProvider<Map<String, double>>((
+  ref,
+) async {
   final db = ref.watch(appDatabaseProvider);
   final businessId = ref.watch(currentBusinessProvider)?.id.trim() ?? '';
 

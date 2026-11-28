@@ -140,28 +140,28 @@ class _NazdikwalaChatListState extends State<NazdikwalaChatList> {
                     itemBuilder: (_, _) => const _ThreadSkeleton(),
                   )
                 : conversations.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'No conversations yet.',
-                          textAlign: TextAlign.center,
-                          style: AppTypography.inter(
-                            fontSize: 14,
-                            color: NazdikwalaChatColors.muted,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: conversations.length,
-                        itemBuilder: (context, index) {
-                          final conversation = conversations[index];
-                          return _ThreadRow(
-                            conversation: conversation,
-                            isActive: conversation.id == widget.selectedId,
-                            onTap: () => widget.onSelect(conversation.id),
-                          );
-                        },
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'No conversations yet.',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.inter(
+                        fontSize: 14,
+                        color: NazdikwalaChatColors.muted,
                       ),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: conversations.length,
+                    itemBuilder: (context, index) {
+                      final conversation = conversations[index];
+                      return _ThreadRow(
+                        conversation: conversation,
+                        isActive: conversation.id == widget.selectedId,
+                        onTap: () => widget.onSelect(conversation.id),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -287,13 +287,13 @@ class _ThreadSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget bar(double width, double height) => Container(
-          width: width,
-          height: height,
-          decoration: BoxDecoration(
-            color: NazdikwalaChatColors.skeleton,
-            borderRadius: BorderRadius.circular(6),
-          ),
-        );
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: NazdikwalaChatColors.skeleton,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

@@ -13,9 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// so a new claim is fetched again.
 final _paymentScreenshotProvider = FutureProvider.autoDispose
     .family<Uint8List, ({String orderId, String claimedAt})>((ref, key) async {
-  final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
-  return base64Decode(await repo.getPaymentScreenshotBase64(key.orderId));
-});
+      final repo = await ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
+      return base64Decode(await repo.getPaymentScreenshotBase64(key.orderId));
+    });
 
 /// Asks for whatever [action] needs and returns the request to send, or null
 /// when the shop backs out.
@@ -42,7 +44,8 @@ Future<Map<String, dynamic>?> collectNazdikwalaActionRequest(
       final reason = await _askReason(
         context,
         title: 'Payment not received?',
-        message: 'The order will be marked disputed. It is cancelled if the '
+        message:
+            'The order will be marked disputed. It is cancelled if the '
             'dispute is not resolved in time.',
         confirmLabel: action.label,
       );
@@ -51,7 +54,8 @@ Future<Map<String, dynamic>?> collectNazdikwalaActionRequest(
       final confirmed = await _confirm(
         context,
         title: 'Confirm payment',
-        message: 'Confirm that ${order.displayTotalAmount} for order '
+        message:
+            'Confirm that ${order.displayTotalAmount} for order '
             '${order.displayOrderNumber} has reached your account.',
         confirmLabel: action.label,
       );
@@ -60,7 +64,8 @@ Future<Map<String, dynamic>?> collectNazdikwalaActionRequest(
       final confirmed = await _confirm(
         context,
         title: 'Confirm refund',
-        message: 'Confirm that you have refunded the customer for order '
+        message:
+            'Confirm that you have refunded the customer for order '
             '${order.displayOrderNumber}.',
         confirmLabel: action.label,
       );
@@ -384,9 +389,10 @@ class NazdikwalaDeliveryCard extends StatelessWidget {
         if (order.riderName.isNotEmpty)
           _InfoRow(
             label: 'Rider',
-            value: [order.riderName, order.riderPhone]
-                .where((part) => part.isNotEmpty)
-                .join(' · '),
+            value: [
+              order.riderName,
+              order.riderPhone,
+            ].where((part) => part.isNotEmpty).join(' · '),
           ),
         if (platformStatus.isNotEmpty)
           _InfoRow(

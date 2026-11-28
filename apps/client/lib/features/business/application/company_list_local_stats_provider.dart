@@ -60,16 +60,14 @@ final companyListLocalStatsProvider =
           )
           .get();
 
-      final createdRows = await db
-          .customSelect(
-            '''
+      final createdRows = await db.customSelect(
+        '''
     SELECT business_id AS business_id, MIN(created_at) AS created_at
     FROM business_settings_local
     WHERE is_deleted = 0
     GROUP BY business_id
     ''',
-          )
-          .get();
+      ).get();
 
       final stats = <String, CompanyListLocalStats>{};
 

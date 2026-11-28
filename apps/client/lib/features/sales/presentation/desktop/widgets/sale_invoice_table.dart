@@ -97,17 +97,19 @@ class SaleInvoiceTable extends ConsumerWidget {
                       children: [
                         ExpandableTableSearchField(
                           hint: 'Search Data',
-                          initialQuery:
-                              ref.read(saleInvoiceSearchQueryProvider),
+                          initialQuery: ref.read(
+                            saleInvoiceSearchQueryProvider,
+                          ),
                           onQueryChanged: ref
                               .read(saleInvoiceSearchQueryProvider.notifier)
                               .setQuery,
                         ),
                         IconButton(
-                          onPressed: () => ModuleExportActions.exportSaleInvoices(
-                            context,
-                            ref,
-                          ),
+                          onPressed: () =>
+                              ModuleExportActions.exportSaleInvoices(
+                                context,
+                                ref,
+                              ),
                           icon: Icon(
                             Icons.bar_chart_outlined,
                             size: compactToolbar ? 18 : 20,
@@ -215,8 +217,9 @@ class _SaleInvoiceTransactionsTableState
         final columnVisibility = ref.watch(
           saleInvoiceTableColumnVisibilityProvider,
         );
-        final savedColumnWidths = ref.watch(transactionTableColumnWidthsProvider)[
-            _tableLayoutId];
+        final savedColumnWidths = ref.watch(
+          transactionTableColumnWidthsProvider,
+        )[_tableLayoutId];
 
         final rows = [
           for (var i = 0; i < widget.items.length; i++)
@@ -514,8 +517,7 @@ class _SaleInvoiceTableColumns {
     final balanceWidth = compact ? 68.0 : _balanceColWidth;
     final dueWidth = compact ? 72.0 : _dueDateColWidth;
     final statusWidth = compact ? 64.0 : _statusColWidth;
-    final actionsWidth =
-        compact ? _actionsColWidthCompact : _actionsColWidth;
+    final actionsWidth = compact ? _actionsColWidthCompact : _actionsColWidth;
     final colMin = compact ? 40.0 : 48.0;
     final filters = ref.watch(saleInvoiceFiltersProvider);
     final filtersNotifier = ref.read(saleInvoiceFiltersProvider.notifier);
@@ -600,8 +602,7 @@ class _SaleInvoiceTableColumns {
                     value: filters.transactionTypeColumnFilter!.value,
                   )
                 : null,
-            onApply: (result) =>
-                filtersNotifier.setTransactionTypeColumnFilter(
+            onApply: (result) => filtersNotifier.setTransactionTypeColumnFilter(
               FilterUtils.fromResult(result) as SelectColumnFilter?,
             ),
           ),
@@ -875,8 +876,9 @@ class _StatusColumnFilterHeaderState extends State<_StatusColumnFilterHeader> {
                   child: Icon(
                     Icons.filter_list,
                     size: 14,
-                    color:
-                        isActive ? AppColors.primary : AppColors.textSecondary,
+                    color: isActive
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
                   ),
                 ),
               ),

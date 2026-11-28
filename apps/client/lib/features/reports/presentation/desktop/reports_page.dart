@@ -166,9 +166,7 @@ class _ReportsPageState extends ConsumerState<DesktopReportsPage> {
     if (salePurchaseOrderSub == null ||
         salePurchaseOrderSub !=
             SalePurchaseOrderReportSubSection.salePurchaseOrders) {
-      ref
-          .read(salePurchaseOrdersColumnFiltersProvider.notifier)
-          .reset();
+      ref.read(salePurchaseOrdersColumnFiltersProvider.notifier).reset();
     }
     setState(() {
       _navGroup = group;

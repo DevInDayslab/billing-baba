@@ -174,7 +174,8 @@ class _ManagePartyGroupsDialogState
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
-                          color: isRoot &&
+                          color:
+                              isRoot &&
                                   partyGroupHasSubgroups(entries, group.name)
                               ? AppColors.textSecondary
                               : AppColors.textPrimary,

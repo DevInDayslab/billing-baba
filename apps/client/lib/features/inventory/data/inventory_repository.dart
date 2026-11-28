@@ -941,7 +941,9 @@ class InventoryRepository {
     assertLicensedMutation();
     final businessId = _requireBusinessId();
     final movements = await listLocalMovementsForItem(itemId);
-    final defaultGodownId = await _godowns?.local.getDefaultGodownId(businessId);
+    final defaultGodownId = await _godowns?.local.getDefaultGodownId(
+      businessId,
+    );
 
     final byGodown = <String, double>{};
     for (final movement in movements) {

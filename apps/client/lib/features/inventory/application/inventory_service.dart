@@ -941,8 +941,9 @@ class InventoryService {
 
     final shelf = RackLocationCapacity.toShelf(rackCapacity ?? 0);
     final rackValue = rack?.trim();
-    final rackPayload =
-        rackValue == null || rackValue.isEmpty ? null : rackValue;
+    final rackPayload = rackValue == null || rackValue.isEmpty
+        ? null
+        : rackValue;
 
     try {
       final remote = await _repository.refreshItemLocationsFromRemote(itemId);
@@ -1637,8 +1638,7 @@ class InventoryService {
     final movements = await _repository.listLocalMovementsForItem(itemId);
     return movements.fold<double>(
       0,
-      (sum, movement) =>
-          sum + (double.tryParse(movement.quantityDelta) ?? 0),
+      (sum, movement) => sum + (double.tryParse(movement.quantityDelta) ?? 0),
     );
   }
 

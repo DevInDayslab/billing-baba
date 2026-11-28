@@ -25,8 +25,7 @@ class DesktopHomePage extends ConsumerWidget {
             DashboardHomeTab.searchProductOnline => const ComingSoonPage(
               title: 'Search Product Online',
             ),
-            DashboardHomeTab.myOnlineStore =>
-              const MyOnlineStoreTabContent(),
+            DashboardHomeTab.myOnlineStore => const MyOnlineStoreTabContent(),
             DashboardHomeTab.messages => const NazdikwalaMessagesView(),
           },
         ),

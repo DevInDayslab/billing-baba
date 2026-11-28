@@ -71,7 +71,8 @@ class PartyBalanceSummary {
 }
 
 final partyBalanceSummaryProvider = Provider<PartyBalanceSummary>((ref) {
-  final parties = ref.watch(allPartiesListProvider).value ?? const <PartyModel>[];
+  final parties =
+      ref.watch(allPartiesListProvider).value ?? const <PartyModel>[];
   final outstandingIndex = ref.watch(partyOutstandingIndexProvider).value;
 
   var totalReceivable = 0.0;

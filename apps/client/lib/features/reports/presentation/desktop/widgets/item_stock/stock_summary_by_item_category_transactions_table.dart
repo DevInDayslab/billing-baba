@@ -285,9 +285,7 @@ class StockSummaryByItemCategoryTransactionsTable extends ConsumerWidget {
     }
 
     if (lowStockOnly) {
-      return rows
-          .where((row) => lowStockNames.contains(row.category))
-          .toList();
+      return rows.where((row) => lowStockNames.contains(row.category)).toList();
     }
 
     return rows;
@@ -320,9 +318,7 @@ class _SummaryChip extends StatelessWidget {
             : AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(
-          color: highlight
-              ? reportTeal.withValues(alpha: 0.35)
-              : _cardBorder,
+          color: highlight ? reportTeal.withValues(alpha: 0.35) : _cardBorder,
         ),
       ),
       child: Row(

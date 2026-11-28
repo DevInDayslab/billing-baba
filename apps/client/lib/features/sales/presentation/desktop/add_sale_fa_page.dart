@@ -310,9 +310,9 @@ class _PageHeaderState extends ConsumerState<_PageHeader> {
           label: 'State of supply',
           fieldWidth: 140,
           child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
+            value: form.stateOfSupply,
+            onSelected: notifier.updateStateOfSupply,
+          ),
         ),
       ],
     );

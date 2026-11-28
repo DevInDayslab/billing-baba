@@ -5,7 +5,9 @@ import 'package:billing_baba/features/auth/services/otp_service.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final appLockRepositoryProvider = FutureProvider<AppLockRepository>((ref) async {
+final appLockRepositoryProvider = FutureProvider<AppLockRepository>((
+  ref,
+) async {
   final businessId = ref.watch(
     currentBusinessProvider.select((business) => business?.id ?? ''),
   );

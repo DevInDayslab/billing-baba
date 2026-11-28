@@ -173,7 +173,8 @@ class GeneralSettingsDecimalField extends StatefulWidget {
       _GeneralSettingsDecimalFieldState();
 }
 
-class _GeneralSettingsDecimalFieldState extends State<GeneralSettingsDecimalField> {
+class _GeneralSettingsDecimalFieldState
+    extends State<GeneralSettingsDecimalField> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
 

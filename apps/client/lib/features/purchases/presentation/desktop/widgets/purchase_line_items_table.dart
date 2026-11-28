@@ -50,8 +50,9 @@ class PurchaseLineItemsTable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final form = ref.watch(addPurchaseFormProvider(billId: billId));
     final notifier = ref.read(addPurchaseFormProvider(billId: billId).notifier);
-    final showFreeQty =
-        ref.watch(purchaseLineItemTableSettingsProvider).freeItemQuantity;
+    final showFreeQty = ref
+        .watch(purchaseLineItemTableSettingsProvider)
+        .freeItemQuantity;
 
     final tableContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -216,8 +217,9 @@ class _LineItemsHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(addPurchaseFormProvider(billId: billId).notifier);
-    final showFreeQty =
-        ref.watch(purchaseLineItemTableSettingsProvider).freeItemQuantity;
+    final showFreeQty = ref
+        .watch(purchaseLineItemTableSettingsProvider)
+        .freeItemQuantity;
     final showItemWiseTax = ref.watch(itemWiseTaxOnLineItemsProvider);
 
     return Container(
@@ -232,7 +234,11 @@ class _LineItemsHeader extends ConsumerWidget {
           const Text('DESCRIPTION', style: _headerStyle),
           const Text('QTY', style: _headerStyle),
           if (showFreeQty)
-            const Text('FREE QTY', style: _headerStyle, overflow: TextOverflow.ellipsis),
+            const Text(
+              'FREE QTY',
+              style: _headerStyle,
+              overflow: TextOverflow.ellipsis,
+            ),
           const Text('UNIT', style: _headerStyle),
           const Text(
             'PRICE/UNIT',
@@ -506,8 +512,9 @@ class _LineItemRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(addPurchaseFormProvider(billId: billId).notifier);
-    final showFreeQty =
-        ref.watch(purchaseLineItemTableSettingsProvider).freeItemQuantity;
+    final showFreeQty = ref
+        .watch(purchaseLineItemTableSettingsProvider)
+        .freeItemQuantity;
     final showItemWiseTax = ref.watch(itemWiseTaxOnLineItemsProvider);
 
     return SizedBox(

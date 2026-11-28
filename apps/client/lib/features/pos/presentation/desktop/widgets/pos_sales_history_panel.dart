@@ -143,7 +143,8 @@ class _PosSalesHistorySaleRow extends StatefulWidget {
   final VoidCallback onReturn;
 
   @override
-  State<_PosSalesHistorySaleRow> createState() => _PosSalesHistorySaleRowState();
+  State<_PosSalesHistorySaleRow> createState() =>
+      _PosSalesHistorySaleRowState();
 }
 
 class _PosSalesHistorySaleRowState extends State<_PosSalesHistorySaleRow> {

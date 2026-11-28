@@ -148,8 +148,7 @@ class BusinessPaymentDetailsFields extends StatelessWidget {
   final bool dialogLayout;
   final double compactBreakpoint;
 
-  double get _fieldGap =>
-      dialogLayout ? AppSpacing.sm : AppSpacing.md;
+  double get _fieldGap => dialogLayout ? AppSpacing.sm : AppSpacing.md;
 
   EdgeInsets? get _fieldPadding =>
       dialogLayout ? _paymentDialogFieldPadding : null;
@@ -187,7 +186,9 @@ class BusinessPaymentDetailsFields extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   upi,
-                  SizedBox(height: dialogLayout ? AppSpacing.md : AppSpacing.lg),
+                  SizedBox(
+                    height: dialogLayout ? AppSpacing.md : AppSpacing.lg,
+                  ),
                   bank,
                 ],
               );
@@ -208,8 +209,9 @@ class BusinessPaymentDetailsFields extends StatelessWidget {
   }
 
   Widget _buildUpiColumn() {
-    final qrHeight =
-        dialogLayout ? _upiQrUploadHeightDialog : _upiQrUploadHeight;
+    final qrHeight = dialogLayout
+        ? _upiQrUploadHeightDialog
+        : _upiQrUploadHeight;
     final qrField = BusinessUpiQrUploadField(
       previewBytes: upiQrPreviewBytes,
       imageUrl: upiQrImageUrl,
@@ -349,8 +351,7 @@ class BusinessUpiQrUploadField extends StatelessWidget {
   final double height;
 
   bool get _hasPreview =>
-      previewBytes != null ||
-      (imageUrl != null && imageUrl!.trim().isNotEmpty);
+      previewBytes != null || (imageUrl != null && imageUrl!.trim().isNotEmpty);
 
   @override
   Widget build(BuildContext context) {

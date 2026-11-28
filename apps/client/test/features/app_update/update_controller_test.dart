@@ -54,7 +54,10 @@ void main() {
     test('happy path states in order', () async {
       final statuses = <UpdateStatus>[];
       var shutdownCalls = 0;
-      final info = sampleUpdateInfo(sha256: 'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855');
+      final info = sampleUpdateInfo(
+        sha256:
+            'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855',
+      );
       final container = ProviderContainer(
         overrides: [
           ...updateSafetyGateTestOverrides(queue: syncFixture.queue),
@@ -72,8 +75,9 @@ void main() {
               null,
               exportBackupFn: () async => _fakeBackup(),
               packageInfoOverride: testPackageInfo(buildNumber: '1'),
-              backupDirectoryOverride:
-                  Directory.systemTemp.createTempSync('ctrl-bk'),
+              backupDirectoryOverride: Directory.systemTemp.createTempSync(
+                'ctrl-bk',
+              ),
             ),
           ),
           shutdownForUpdateProvider.overrideWithValue((ref) async {
@@ -130,8 +134,9 @@ void main() {
               null,
               exportBackupFn: () async => _fakeBackup(),
               packageInfoOverride: testPackageInfo(),
-              backupDirectoryOverride:
-                  Directory.systemTemp.createTempSync('ctrl-bk2'),
+              backupDirectoryOverride: Directory.systemTemp.createTempSync(
+                'ctrl-bk2',
+              ),
             ),
           ),
           shutdownForUpdateProvider.overrideWithValue((_) async {}),
@@ -153,7 +158,8 @@ void main() {
     test('UAC declined => error and shutdown not called', () async {
       var shutdownCalls = 0;
       final info = sampleUpdateInfo(
-        sha256: 'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855',
+        sha256:
+            'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855',
       );
       final container = ProviderContainer(
         overrides: [
@@ -173,8 +179,9 @@ void main() {
               null,
               exportBackupFn: () async => _fakeBackup(),
               packageInfoOverride: testPackageInfo(),
-              backupDirectoryOverride:
-                  Directory.systemTemp.createTempSync('ctrl-bk3'),
+              backupDirectoryOverride: Directory.systemTemp.createTempSync(
+                'ctrl-bk3',
+              ),
             ),
           ),
           shutdownForUpdateProvider.overrideWithValue((_) async {
@@ -251,8 +258,9 @@ void main() {
               null,
               exportBackupFn: () async => _fakeBackup(),
               packageInfoOverride: testPackageInfo(),
-              backupDirectoryOverride:
-                  Directory.systemTemp.createTempSync('ctrl-bk4'),
+              backupDirectoryOverride: Directory.systemTemp.createTempSync(
+                'ctrl-bk4',
+              ),
             ),
           ),
         ],

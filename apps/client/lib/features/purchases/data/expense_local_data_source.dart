@@ -68,9 +68,7 @@ class ExpenseLocalDataSource {
               )
               ..orderBy([(t) => OrderingTerm.asc(t.name)]))
             .get();
-    return rows
-        .map((row) => _categoryToDto(row, aggregates[row.id]))
-        .toList();
+    return rows.map((row) => _categoryToDto(row, aggregates[row.id])).toList();
   }
 
   Future<List<ExpenseDto>> listExpenses(

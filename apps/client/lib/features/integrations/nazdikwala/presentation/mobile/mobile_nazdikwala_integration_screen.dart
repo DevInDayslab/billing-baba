@@ -101,25 +101,27 @@ class _MobileNazdikwalaIntegrationScreenState
       onBack: () => unawaited(navigateBackFromMobileSettingsSection(context)),
       actions: isConnected
           ? [
-              if (integration.isBusy) const Padding(
-                      padding: EdgeInsets.only(right: AppSpacing.sm),
+              if (integration.isBusy)
+                const Padding(
+                  padding: EdgeInsets.only(right: AppSpacing.sm),
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Center(
                       child: SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Center(
-                          child: SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       ),
-                    ) else MobileHeaderIconButton(
-                      icon: LucideIcons.refreshCw,
-                      tooltip: 'Sync',
-                      onPressed: () =>
-                          _resyncWithCatalogImport(context, ref),
                     ),
+                  ),
+                )
+              else
+                MobileHeaderIconButton(
+                  icon: LucideIcons.refreshCw,
+                  tooltip: 'Sync',
+                  onPressed: () => _resyncWithCatalogImport(context, ref),
+                ),
             ]
           : null,
       padding: EdgeInsets.fromLTRB(
@@ -136,10 +138,12 @@ class _MobileNazdikwalaIntegrationScreenState
             const SizedBox(height: AppSpacing.md),
           ],
           switch (integration.phase) {
-            NazdikwalaIntegrationUiPhase.disconnected =>
-              _DisconnectedBody(integration: integration),
-            NazdikwalaIntegrationUiPhase.pairing =>
-              _PairingBody(integration: integration),
+            NazdikwalaIntegrationUiPhase.disconnected => _DisconnectedBody(
+              integration: integration,
+            ),
+            NazdikwalaIntegrationUiPhase.pairing => _PairingBody(
+              integration: integration,
+            ),
             NazdikwalaIntegrationUiPhase.connected =>
               integration.isHydrating && integration.status == null
                   ? const _ConnectedSkeleton()
@@ -215,8 +219,8 @@ class _DisconnectedBody extends ConsumerWidget {
             onPressed: integration.isBusy
                 ? null
                 : () => ref
-                    .read(nazdikwalaIntegrationProvider.notifier)
-                    .startPairing(),
+                      .read(nazdikwalaIntegrationProvider.notifier)
+                      .startPairing(),
             icon: integration.isBusy
                 ? const SizedBox(
                     width: 18,
@@ -536,8 +540,8 @@ class _ConnectedBody extends ConsumerWidget {
               onPressed: integration.isBusy
                   ? null
                   : () => ref
-                      .read(nazdikwalaIntegrationProvider.notifier)
-                      .reconnect(),
+                        .read(nazdikwalaIntegrationProvider.notifier)
+                        .reconnect(),
               child: const Text('Reconnect'),
             ),
           ),
@@ -586,7 +590,6 @@ abstract final class _NazdikwalaVisuals {
     Color(0xFFE8F7EB),
     Color(0xFFF2FBF4),
   ];
-
 }
 
 class _LinkedActiveBadge extends StatelessWidget {

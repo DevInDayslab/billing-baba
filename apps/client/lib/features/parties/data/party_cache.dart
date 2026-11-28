@@ -362,7 +362,9 @@ class PartyCache {
 
   @Deprecated('Use readPartyGroupRegistry')
   List<String> readPartyGroupNames(String businessId) {
-    return readPartyGroupRegistry(businessId).map((entry) => entry.name).toList();
+    return readPartyGroupRegistry(
+      businessId,
+    ).map((entry) => entry.name).toList();
   }
 
   @Deprecated('Use savePartyGroupRegistry')

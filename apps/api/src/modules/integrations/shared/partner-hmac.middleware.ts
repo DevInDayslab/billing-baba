@@ -39,7 +39,10 @@ export function createPartnerHmacPreHandler(config: AppConfig) {
 
     assertTimestampSkew(timestamp);
 
-    const integration = await service.verifyPartnerRequest(integrationId, nonce);
+    const integration = await service.verifyPartnerRequest(
+      integrationId,
+      nonce,
+    );
     const secrets = await service.loadPartnerSecrets(integrationId);
     if (secrets.length === 0) {
       throw IntegrationErrors.disconnected();
@@ -57,9 +60,7 @@ export function createPartnerHmacPreHandler(config: AppConfig) {
   };
 }
 
-function headerValue(
-  value: string | string[] | undefined,
-): string | undefined {
+function headerValue(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) {
     return value[0];
   }

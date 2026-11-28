@@ -75,9 +75,11 @@ class _SaleInvoiceSettingsPanelState
     if (_isSavingDueDates) return;
     setState(() => _isSavingDueDates = true);
     try {
-      await ref.read(saleInvoiceSettingsProvider.notifier).updateSettings(
-        (settings) => settings.copyWith(dueDatesAndPaymentTerms: enabled),
-      );
+      await ref
+          .read(saleInvoiceSettingsProvider.notifier)
+          .updateSettings(
+            (settings) => settings.copyWith(dueDatesAndPaymentTerms: enabled),
+          );
     } finally {
       if (mounted) setState(() => _isSavingDueDates = false);
     }
@@ -200,35 +202,34 @@ class _SaleInvoiceSettingsPanelState
                                   unawaited(_setDueDatesAndPaymentTerms(value)),
                             ),
                             TextButton(
-                                onPressed: () => showPaymentTermsEditor(
-                                  context: context,
-                                  initial: settings.formExtras.paymentTerms,
-                                  onSave: (terms) => ref
-                                      .read(
-                                        saleInvoiceSettingsProvider.notifier,
-                                      )
-                                      .updateSettings(
-                                        (s) => s.copyWith(
-                                          formExtras: s.formExtras.copyWith(
-                                            paymentTerms: terms,
-                                          ),
+                              onPressed: () => showPaymentTermsEditor(
+                                context: context,
+                                initial: settings.formExtras.paymentTerms,
+                                onSave: (terms) => ref
+                                    .read(
+                                      saleInvoiceSettingsProvider.notifier,
+                                    )
+                                    .updateSettings(
+                                      (s) => s.copyWith(
+                                        formExtras: s.formExtras.copyWith(
+                                          paymentTerms: terms,
                                         ),
                                       ),
-                                ),
-                                style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: Size.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                child: Text(
-                                  'Set Payment Terms',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.primary,
-                                  ),
+                                    ),
+                              ),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Set Payment Terms',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
                                 ),
                               ),
+                            ),
                           ],
                         ),
                       ),

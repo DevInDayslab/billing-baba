@@ -83,7 +83,11 @@ const defaultInventoryUnitSeeds = <DefaultInventoryUnitSeed>[
   ),
   DefaultInventoryUnitSeed(key: 'day', fullName: 'DAY', shortName: 'Day'),
   DefaultInventoryUnitSeed(key: 'dozens', fullName: 'DOZENS', shortName: 'Dzn'),
-  DefaultInventoryUnitSeed(key: 'grammes', fullName: 'GRAMMES', shortName: 'Gm'),
+  DefaultInventoryUnitSeed(
+    key: 'grammes',
+    fullName: 'GRAMMES',
+    shortName: 'Gm',
+  ),
   DefaultInventoryUnitSeed(key: 'hour', fullName: 'HOUR', shortName: 'Hur'),
   DefaultInventoryUnitSeed(
     key: 'kilograms',
@@ -102,13 +106,25 @@ const defaultInventoryUnitSeeds = <DefaultInventoryUnitSeed>[
     fullName: 'MILILITRE',
     shortName: 'Ml',
   ),
-  DefaultInventoryUnitSeed(key: 'numbers', fullName: 'NUMBERS', shortName: 'Nos'),
+  DefaultInventoryUnitSeed(
+    key: 'numbers',
+    fullName: 'NUMBERS',
+    shortName: 'Nos',
+  ),
   DefaultInventoryUnitSeed(key: 'packs', fullName: 'PACKS', shortName: 'Pac'),
   DefaultInventoryUnitSeed(key: 'pairs', fullName: 'PAIRS', shortName: 'Prs'),
   DefaultInventoryUnitSeed(key: 'pcs', fullName: 'PIECES', shortName: 'Pcs'),
-  DefaultInventoryUnitSeed(key: 'quintal', fullName: 'QUINTAL', shortName: 'Qtl'),
+  DefaultInventoryUnitSeed(
+    key: 'quintal',
+    fullName: 'QUINTAL',
+    shortName: 'Qtl',
+  ),
   DefaultInventoryUnitSeed(key: 'rolls', fullName: 'ROLLS', shortName: 'Rol'),
-  DefaultInventoryUnitSeed(key: 'service', fullName: 'SERVICE', shortName: 'Ser'),
+  DefaultInventoryUnitSeed(
+    key: 'service',
+    fullName: 'SERVICE',
+    shortName: 'Ser',
+  ),
   DefaultInventoryUnitSeed(key: 'set', fullName: 'SET', shortName: 'Set'),
   DefaultInventoryUnitSeed(
     key: 'square_feet',
@@ -120,7 +136,11 @@ const defaultInventoryUnitSeeds = <DefaultInventoryUnitSeed>[
     fullName: 'SQUARE METERS',
     shortName: 'Sqm',
   ),
-  DefaultInventoryUnitSeed(key: 'tablets', fullName: 'TABLETS', shortName: 'Tbs'),
+  DefaultInventoryUnitSeed(
+    key: 'tablets',
+    fullName: 'TABLETS',
+    shortName: 'Tbs',
+  ),
   DefaultInventoryUnitSeed(
     key: 'ton',
     fullName: 'TON / METRIC TON',

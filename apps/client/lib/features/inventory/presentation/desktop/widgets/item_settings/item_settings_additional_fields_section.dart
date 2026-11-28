@@ -193,7 +193,8 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
             ),
           ),
           onFormat: (id) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(batchExpDateFormatId: id)),
+            (s) =>
+                s.copyWithVyapar((vy) => vy.copyWith(batchExpDateFormatId: id)),
           ),
         ),
         _BatchDateFieldRow(
@@ -224,7 +225,8 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
             ),
           ),
           onFormat: (id) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.copyWith(batchMfgDateFormatId: id)),
+            (s) =>
+                s.copyWithVyapar((vy) => vy.copyWith(batchMfgDateFormatId: id)),
           ),
         ),
         _BatchFieldRow(
@@ -364,7 +366,9 @@ class _LabeledFieldRowState extends State<_LabeledFieldRow> {
             child: TextField(
               controller: _controller,
               enabled: widget.enabled,
-              decoration: additionalItemFieldLabelDecoration(widget.defaultHint),
+              decoration: additionalItemFieldLabelDecoration(
+                widget.defaultHint,
+              ),
               onChanged: widget.onLabel,
             ),
           ),
@@ -445,7 +449,9 @@ class _BatchFieldRowState extends State<_BatchFieldRow> {
             child: TextField(
               controller: _controller,
               enabled: widget.enabled,
-              decoration: additionalItemFieldLabelDecoration(widget.defaultHint),
+              decoration: additionalItemFieldLabelDecoration(
+                widget.defaultHint,
+              ),
               onChanged: widget.onLabel,
             ),
           ),

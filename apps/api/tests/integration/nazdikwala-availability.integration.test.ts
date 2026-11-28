@@ -87,7 +87,8 @@ describe.skipIf(!canRunDbTests)('Nazdikwala availability integration', () => {
       payload: completeSigned.payload,
     });
     const completeJson = completeRes.json() as { partner_secret?: string };
-    partnerSecret = completeJson.partner_secret ?? `test-partner-${integrationId}`;
+    partnerSecret =
+      completeJson.partner_secret ?? `test-partner-${integrationId}`;
   });
 
   afterAll(async () => {

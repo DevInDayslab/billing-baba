@@ -247,7 +247,9 @@ class _StockSummaryTableColumns {
 
   static List<ResizableDataColumn> build({required WidgetRef ref}) {
     final filters = ref.watch(stockSummaryColumnFiltersProvider);
-    final filtersNotifier = ref.read(stockSummaryColumnFiltersProvider.notifier);
+    final filtersNotifier = ref.read(
+      stockSummaryColumnFiltersProvider.notifier,
+    );
 
     return [
       const ResizableDataColumn(

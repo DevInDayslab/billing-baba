@@ -1,5 +1,12 @@
-import { addPaise, parseMoneyToPaise, type MoneyPaise } from '../../gst-reports/core/gst-money';
-import { signedPaiseForMovement, type MovementDirection } from './signed-amount';
+import {
+  addPaise,
+  parseMoneyToPaise,
+  type MoneyPaise,
+} from '../../gst-reports/core/gst-money';
+import {
+  signedPaiseForMovement,
+  type MovementDirection,
+} from './signed-amount';
 
 export type BalanceMovementRow = {
   occurredAt: Date;

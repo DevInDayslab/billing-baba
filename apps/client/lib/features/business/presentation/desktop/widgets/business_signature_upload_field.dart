@@ -31,8 +31,7 @@ class BusinessSignatureUploadField extends StatelessWidget {
   final VoidCallback? onAdjustCrop;
 
   bool get _hasPreview =>
-      previewBytes != null ||
-      (imageUrl != null && imageUrl!.trim().isNotEmpty);
+      previewBytes != null || (imageUrl != null && imageUrl!.trim().isNotEmpty);
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +68,8 @@ class BusinessSignatureUploadField extends StatelessWidget {
                                     )
                                   : AppNetworkImage(
                                       imageUrl: imageUrl!,
-                                      displayContext: ImageDisplayContext.detail,
+                                      displayContext:
+                                          ImageDisplayContext.detail,
                                       fit: BoxFit.contain,
                                     ),
                             ),
@@ -96,7 +96,8 @@ class BusinessSignatureUploadField extends StatelessWidget {
                                   value: _SignatureMenuAction.replace,
                                   child: Text('Replace signature'),
                                 ),
-                                if (previewBytes != null && onAdjustCrop != null)
+                                if (previewBytes != null &&
+                                    onAdjustCrop != null)
                                   const PopupMenuItem(
                                     value: _SignatureMenuAction.adjust,
                                     child: Text('Adjust crop'),

@@ -240,14 +240,15 @@ class _PaymentReminderDaysStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final valueStyle = AppTypography.inter(
-      fontSize: AppTypography.bodyMediumSize,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textPrimary,
-    ).copyWith(
-      decoration: TextDecoration.underline,
-      decorationColor: AppColors.textSecondary,
-    );
+    final valueStyle =
+        AppTypography.inter(
+          fontSize: AppTypography.bodyMediumSize,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ).copyWith(
+          decoration: TextDecoration.underline,
+          decorationColor: AppColors.textSecondary,
+        );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -349,7 +350,9 @@ class _AdditionalFieldRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDateField = index == 3;
-    final defaultLabel = PartyAdditionalFieldCatalog.defaultLabelForIndex(index);
+    final defaultLabel = PartyAdditionalFieldCatalog.defaultLabelForIndex(
+      index,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -396,8 +399,7 @@ class _AdditionalFieldRowWide extends StatelessWidget {
           children: [
             Checkbox(
               value: config.enabled,
-              onChanged: (v) =>
-                  onChanged(config.copyWith(enabled: v ?? false)),
+              onChanged: (v) => onChanged(config.copyWith(enabled: v ?? false)),
               activeColor: AppColors.primary,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
@@ -461,8 +463,7 @@ class _AdditionalFieldRowCompact extends StatelessWidget {
           children: [
             Checkbox(
               value: config.enabled,
-              onChanged: (v) =>
-                  onChanged(config.copyWith(enabled: v ?? false)),
+              onChanged: (v) => onChanged(config.copyWith(enabled: v ?? false)),
               activeColor: AppColors.primary,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
@@ -479,7 +480,9 @@ class _AdditionalFieldRowCompact extends StatelessWidget {
         if (isDateField) ...[
           const SizedBox(height: AppSpacing.sm),
           Padding(
-            padding: const EdgeInsets.only(left: PartySettingsRowMetrics.checkboxLeadingWidth),
+            padding: const EdgeInsets.only(
+              left: PartySettingsRowMetrics.checkboxLeadingWidth,
+            ),
             child: _AdditionalFieldDateFormatDropdown(
               config: config,
               onChanged: onChanged,

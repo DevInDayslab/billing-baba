@@ -22,12 +22,14 @@ Future<bool> confirmSaleLowStockBeforeFinalize(
   if (result == null || !result.proceed) return false;
 
   if (result.doNotShowAgain) {
-    await ref.read(itemSettingsProvider.notifier).patch(
-      (settings) => settings.copyWithVyapar(
-        (vy) => vy.copyWith(lowStockDialogSuppressed: true),
-      ),
-      silent: true,
-    );
+    await ref
+        .read(itemSettingsProvider.notifier)
+        .patch(
+          (settings) => settings.copyWithVyapar(
+            (vy) => vy.copyWith(lowStockDialogSuppressed: true),
+          ),
+          silent: true,
+        );
   }
 
   return true;

@@ -30,8 +30,7 @@ Future<T?> showMobileBottomSheet<T>({
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       final modalTopInset = MediaQuery.viewPaddingOf(sheetContext).top;
-      final topInset =
-          openerTopInset > 0 ? openerTopInset : modalTopInset;
+      final topInset = openerTopInset > 0 ? openerTopInset : modalTopInset;
 
       final sheet = MobileBottomSheet(
         title: title,

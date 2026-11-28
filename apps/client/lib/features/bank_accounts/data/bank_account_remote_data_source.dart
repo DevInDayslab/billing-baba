@@ -37,7 +37,10 @@ class BankAccountRemoteDataSource {
     );
   }
 
-  Future<BankAccountDto> updateBank(String id, Map<String, dynamic> body) async {
+  Future<BankAccountDto> updateBank(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
     final response = await _dio.patch<Map<String, dynamic>>(
       '${ApiEndpoints.bankAccounts}/$id',
       data: body,

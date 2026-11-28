@@ -197,10 +197,12 @@ String? productTransactionDocumentRoute(ProductTransaction transaction) {
   }
 
   return switch (transaction.movementType) {
-    'purchase' || 'purchase_document' || 'purchase_return' =>
-      '${AppRoutes.editPurchase}/$documentId',
-    'sale' || 'sales_document' || 'sales_return' =>
-      '${AppRoutes.editSale}/$documentId',
+    'purchase' ||
+    'purchase_document' ||
+    'purchase_return' => '${AppRoutes.editPurchase}/$documentId',
+    'sale' ||
+    'sales_document' ||
+    'sales_return' => '${AppRoutes.editSale}/$documentId',
     _ => null,
   };
 }
@@ -236,7 +238,8 @@ class _DetailRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: valueStyle ??
+              style:
+                  valueStyle ??
                   const TextStyle(
                     fontSize: 13,
                     color: AppColors.textPrimary,

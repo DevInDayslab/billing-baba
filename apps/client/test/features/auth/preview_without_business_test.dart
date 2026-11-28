@@ -25,7 +25,10 @@ class _EmptyStorage extends StorageService {
 /// A restored session for an account that has no company.
 class _NoBusinessAuthService extends AuthService {
   _NoBusinessAuthService(StorageService storage)
-    : super(repository: AuthRepository(dio: Dio()), storage: storage);
+    : super(
+        repository: AuthRepository(dio: Dio()),
+        storage: storage,
+      );
 
   @override
   Future<AuthSession?> loadStoredSession() async => const AuthSession(
@@ -47,29 +50,32 @@ void main() {
 
   setUpAll(() => dotenv.loadFromString(envString: 'FILE_LOGGING=false'));
 
-  test('an unlicensed account without a company stays out of the app', () async {
-    final storage = _EmptyStorage();
-    final container = ProviderContainer(
-      overrides: [
-        storageServiceProvider.overrideWith((ref) async => storage),
-        authServiceProvider.overrideWith(
-          (ref) async => _NoBusinessAuthService(storage),
-        ),
-        accountEntitlementsProvider.overrideWith(_Unlicensed.new),
-      ],
-    );
-    addTearDown(container.dispose);
+  test(
+    'an unlicensed account without a company stays out of the app',
+    () async {
+      final storage = _EmptyStorage();
+      final container = ProviderContainer(
+        overrides: [
+          storageServiceProvider.overrideWith((ref) async => storage),
+          authServiceProvider.overrideWith(
+            (ref) async => _NoBusinessAuthService(storage),
+          ),
+          accountEntitlementsProvider.overrideWith(_Unlicensed.new),
+        ],
+      );
+      addTearDown(container.dispose);
 
-    await Future.doWhile(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      final status = container.read(authProvider).status;
-      return status == AuthStatus.initializing ||
-          status == AuthStatus.unauthenticated;
-    }).timeout(const Duration(seconds: 20));
+      await Future.doWhile(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        final status = container.read(authProvider).status;
+        return status == AuthStatus.initializing ||
+            status == AuthStatus.unauthenticated;
+      }).timeout(const Duration(seconds: 20));
 
-    expect(
-      container.read(authProvider).status,
-      AuthStatus.needsBusinessSelection,
-    );
-  });
+      expect(
+        container.read(authProvider).status,
+        AuthStatus.needsBusinessSelection,
+      );
+    },
+  );
 }

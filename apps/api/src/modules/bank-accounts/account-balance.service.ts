@@ -1,7 +1,14 @@
 import { and, eq, gte, lt, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
-import { accountMovements, bankAccounts } from '../../db/schema/bank-accounts/tables';
-import { parseMoneyToPaise, formatPaise, addPaise } from '../gst-reports/core/gst-money';
+import {
+  accountMovements,
+  bankAccounts,
+} from '../../db/schema/bank-accounts/tables';
+import {
+  parseMoneyToPaise,
+  formatPaise,
+  addPaise,
+} from '../gst-reports/core/gst-money';
 import { startOfDayIstFromDateKey } from './domain/balance-at';
 
 export class AccountBalanceService {
@@ -57,7 +64,10 @@ export class AccountBalanceService {
     return results;
   }
 
-  async totalBankBalance(businessId: string, asOf = new Date()): Promise<string> {
+  async totalBankBalance(
+    businessId: string,
+    asOf = new Date(),
+  ): Promise<string> {
     const rows = await this.balancesForBusiness(businessId, asOf);
     let total = parseMoneyToPaise('0');
     for (const row of rows) {

@@ -11,7 +11,9 @@ final accountingSettingsRepositoryProvider =
     FutureProvider<AccountingSettingsRepository>((ref) async {
       final storage = await ref.watch(storageServiceProvider.future);
       final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-      final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
+      final cloudSync = await ref.watch(
+        businessClientPreferencesSyncProvider.future,
+      );
       return AccountingSettingsRepository(
         storage,
         businessId,
@@ -25,10 +27,7 @@ final accountingSettingsProvider =
     );
 
 final accountingModuleEnabledProvider = Provider<bool>((ref) {
-  return ref
-          .watch(accountingSettingsProvider)
-          .value
-          ?.enableAccountingModule ??
+  return ref.watch(accountingSettingsProvider).value?.enableAccountingModule ??
       false;
 });
 

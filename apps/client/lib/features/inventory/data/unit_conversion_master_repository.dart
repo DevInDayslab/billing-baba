@@ -67,7 +67,9 @@ class UnitConversionMasterRepository {
     );
   }
 
-  Future<PaginatedUnitConversionsDto> list(UnitConversionListQuery query) async {
+  Future<PaginatedUnitConversionsDto> list(
+    UnitConversionListQuery query,
+  ) async {
     final businessId = _requireBusinessId();
     final all = await _local.listFiltered(
       businessId: businessId,
@@ -162,7 +164,8 @@ class UnitConversionMasterRepository {
     final now = DateTime.now().toUtc();
     final fromUnitId = request.fromUnitId ?? existing.fromUnitId;
     final toUnitId = request.toUnitId ?? existing.toUnitId;
-    final factor = request.conversionFactor?.trim() ?? existing.conversionFactor;
+    final factor =
+        request.conversionFactor?.trim() ?? existing.conversionFactor;
 
     if (fromUnitId != existing.fromUnitId || toUnitId != existing.toUnitId) {
       final duplicate = await _local.findActivePair(

@@ -586,8 +586,7 @@ class _MobileAddSalePageState extends ConsumerState<MobileAddSalePage> {
   void _showMoreOptions() {
     final form = ref.read(addSaleFormProvider(sessionKey: _sessionKey));
     final docId = form.documentId;
-    final canWhatsApp =
-        docId != null && docId.isNotEmpty && _isEditing;
+    final canWhatsApp = docId != null && docId.isNotEmpty && _isEditing;
     unawaited(
       showMobileMoreActionsSheet(
         context: context,

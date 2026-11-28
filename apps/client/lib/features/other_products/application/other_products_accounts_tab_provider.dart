@@ -32,8 +32,8 @@ String otherProductsAccountsRouteForTabIndex(int index) {
 
 final otherProductsAccountsTabIndexProvider =
     NotifierProvider<OtherProductsAccountsTabIndex, int>(
-  OtherProductsAccountsTabIndex.new,
-);
+      OtherProductsAccountsTabIndex.new,
+    );
 
 class OtherProductsAccountsTabIndex extends Notifier<int> {
   @override

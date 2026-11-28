@@ -126,7 +126,10 @@ class ItemCustomFieldSetting {
     );
   }
 
-  factory ItemCustomFieldSetting.fromJson(Map<String, dynamic> json, int index) {
+  factory ItemCustomFieldSetting.fromJson(
+    Map<String, dynamic> json,
+    int index,
+  ) {
     final defaults = ItemFieldCatalog.defaultCustomField(index);
     return ItemCustomFieldSetting(
       enabled: json['enabled'] as bool? ?? defaults.enabled,
@@ -256,8 +259,10 @@ class ItemVyaparExtension {
         ItemVyaparDefaultLabels.serial,
       ),
       batchTrackingEnabled:
-          json['batchTrackingEnabled'] as bool? ?? defaults.batchTrackingEnabled,
-      batchNoEnabled: json['batchNoEnabled'] as bool? ?? defaults.batchNoEnabled,
+          json['batchTrackingEnabled'] as bool? ??
+          defaults.batchTrackingEnabled,
+      batchNoEnabled:
+          json['batchNoEnabled'] as bool? ?? defaults.batchNoEnabled,
       batchNoLabel: ItemVyaparLabelCodec.fromJsonValue(
         json['batchNoLabel'],
         ItemVyaparDefaultLabels.batchNo,

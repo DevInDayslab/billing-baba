@@ -58,8 +58,9 @@ List<InventoryItem> sortInventoryListPanelItems(
         InventoryListPanelSortColumn.name => a.name.toLowerCase().compareTo(
           b.name.toLowerCase(),
         ),
-        InventoryListPanelSortColumn.quantity =>
-          (a.quantity ?? 0).compareTo(b.quantity ?? 0),
+        InventoryListPanelSortColumn.quantity => (a.quantity ?? 0).compareTo(
+          b.quantity ?? 0,
+        ),
       };
       return ascending ? comparison : -comparison;
     });

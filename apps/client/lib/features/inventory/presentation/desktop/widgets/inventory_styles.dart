@@ -29,6 +29,7 @@ BorderRadius inventoryWorkspacePanelInnerRadius() {
 }
 
 const inventoryTabActiveColor = Color(0xFF1565C0);
+
 /// Desktop inventory primary CTA (matches parties Add Party button).
 const inventoryPrimaryOrange = Color(0xFFE53935);
 const Color inventorySelectedRowColor = listPanelSelectedRowColor;

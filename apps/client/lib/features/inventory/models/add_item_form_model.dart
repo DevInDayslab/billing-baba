@@ -486,7 +486,8 @@ class AddItemFormState {
           : (fieldErrors ?? this.fieldErrors),
       isDirty: isDirty ?? this.isDirty,
       batchTrackingEnabled: batchTrackingEnabled ?? this.batchTrackingEnabled,
-      serialTrackingEnabled: serialTrackingEnabled ?? this.serialTrackingEnabled,
+      serialTrackingEnabled:
+          serialTrackingEnabled ?? this.serialTrackingEnabled,
       openingStockBatches: clearOpeningStockBatches
           ? const []
           : (openingStockBatches ?? this.openingStockBatches),

@@ -27,7 +27,9 @@ class PartyGroupEntry {
     final parent = json['parent'] as String?;
     return PartyGroupEntry(
       name: (json['name'] as String? ?? '').trim(),
-      parentName: parent == null || parent.trim().isEmpty ? null : parent.trim(),
+      parentName: parent == null || parent.trim().isEmpty
+          ? null
+          : parent.trim(),
     );
   }
 }

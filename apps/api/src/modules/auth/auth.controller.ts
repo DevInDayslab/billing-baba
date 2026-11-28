@@ -184,7 +184,9 @@ export function createAuthController(config: AppConfig) {
         throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
       }
       const service = new AuthService(request.server, config);
-      return sendData(reply, { reviewer: service.isReviewPhone(parsed.data.phone) });
+      return sendData(reply, {
+        reviewer: service.isReviewPhone(parsed.data.phone),
+      });
     },
 
     reviewLogin: async (

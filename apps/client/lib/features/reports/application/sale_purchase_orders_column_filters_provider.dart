@@ -152,9 +152,11 @@ class SalePurchaseOrdersColumnFilters
   }
 }
 
-final salePurchaseOrdersColumnFiltersProvider = NotifierProvider<
-    SalePurchaseOrdersColumnFilters,
-    SalePurchaseOrdersColumnFiltersState>(SalePurchaseOrdersColumnFilters.new);
+final salePurchaseOrdersColumnFiltersProvider =
+    NotifierProvider<
+      SalePurchaseOrdersColumnFilters,
+      SalePurchaseOrdersColumnFiltersState
+    >(SalePurchaseOrdersColumnFilters.new);
 
 const salePurchaseOrderReportStatusFilterOptions = [
   'Open',

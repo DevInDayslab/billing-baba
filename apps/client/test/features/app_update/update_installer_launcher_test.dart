@@ -19,18 +19,21 @@ void main() {
   });
 
   group('buildWindowsUpdateApplyScript', () {
-    test('escapes apostrophes and waits for app exit before silent install', () {
-      const path = r"C:\Apps\Billing Baba's\setup.exe";
-      final script = buildWindowsUpdateApplyScript(path);
-      expect(script, contains("Billing Baba''s"));
-      expect(script, contains('billing_baba'));
-      expect(script, contains('/SILENT'));
-      expect(script, contains('/SUPPRESSMSGBOXES'));
-      expect(script, contains('/NORESTART'));
-      expect(script, contains('/CLOSEAPPLICATIONS'));
-      expect(script, contains('-Wait'));
-      expect(script, contains('-Verb RunAs'));
-    });
+    test(
+      'escapes apostrophes and waits for app exit before silent install',
+      () {
+        const path = r"C:\Apps\Billing Baba's\setup.exe";
+        final script = buildWindowsUpdateApplyScript(path);
+        expect(script, contains("Billing Baba''s"));
+        expect(script, contains('billing_baba'));
+        expect(script, contains('/SILENT'));
+        expect(script, contains('/SUPPRESSMSGBOXES'));
+        expect(script, contains('/NORESTART'));
+        expect(script, contains('/CLOSEAPPLICATIONS'));
+        expect(script, contains('-Wait'));
+        expect(script, contains('-Verb RunAs'));
+      },
+    );
   });
 
   group('launchUpdateInstaller', () {
@@ -42,12 +45,13 @@ void main() {
       List<String>? capturedArgs;
       final result = await launchUpdateInstaller(
         file,
-        windowsProcessRunner: (executable, arguments, {runInShell = false}) async {
-          expect(executable, 'powershell.exe');
-          expect(runInShell, isFalse);
-          capturedArgs = arguments;
-          return 0;
-        },
+        windowsProcessRunner:
+            (executable, arguments, {runInShell = false}) async {
+              expect(executable, 'powershell.exe');
+              expect(runInShell, isFalse);
+              capturedArgs = arguments;
+              return 0;
+            },
       );
 
       expect(result, InstallLaunchResult.started);

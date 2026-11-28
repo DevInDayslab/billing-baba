@@ -58,9 +58,7 @@ class _MobileReportStatementSummaryCardState
                       ),
                     ),
                     Icon(
-                      _expanded
-                          ? Icons.expand_less
-                          : Icons.expand_more,
+                      _expanded ? Icons.expand_less : Icons.expand_more,
                       color: AppColors.textSecondary,
                     ),
                   ],

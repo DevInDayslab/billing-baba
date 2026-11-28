@@ -122,14 +122,17 @@ class _SalesActionMenuButtonState extends State<SalesActionMenuButton> {
               widget.iconButtonConstraints ??
               const BoxConstraints(minWidth: 32, minHeight: 32),
           tooltip: widget.tooltip ?? '',
-          style: IconButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: AppColors.textSecondary,
-          ).copyWith(
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-            splashFactory: NoSplash.splashFactory,
-          ),
+          style:
+              IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: AppColors.textSecondary,
+              ).copyWith(
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                backgroundColor: const WidgetStatePropertyAll(
+                  Colors.transparent,
+                ),
+                splashFactory: NoSplash.splashFactory,
+              ),
         );
       },
     );

@@ -103,7 +103,10 @@ class _ProCatalogPlansPricingViewState
     var best = _sortedPlans.first;
     var bestDiscount = 0;
     for (final plan in _sortedPlans) {
-      final discount = ProTierPricing.compute(plan, _sortedPlans).discountPercent;
+      final discount = ProTierPricing.compute(
+        plan,
+        _sortedPlans,
+      ).discountPercent;
       if (discount > bestDiscount) {
         bestDiscount = discount;
         best = plan;
@@ -620,7 +623,8 @@ class _ActivePlanExpiryBanner extends ConsumerStatefulWidget {
       _ActivePlanExpiryBannerState();
 }
 
-class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner> {
+class _ActivePlanExpiryBannerState
+    extends ConsumerState<_ActivePlanExpiryBanner> {
   bool _hovering = false;
   bool _cancelling = false;
 
@@ -655,9 +659,11 @@ class _ActivePlanExpiryBannerState extends ConsumerState<_ActivePlanExpiryBanner
       final service = await ref.read(subscriptionServiceProvider.future);
       await service.cancelSubscription();
       await ref.read(accountEntitlementsProvider.notifier).refresh();
-      await ref.read(currentSubscriptionStateProvider.notifier).reload(
-        showLoading: false,
-      );
+      await ref
+          .read(currentSubscriptionStateProvider.notifier)
+          .reload(
+            showLoading: false,
+          );
       unawaited(ref.read(plansPricingViewProvider.notifier).reload());
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -875,8 +881,7 @@ class _PricingSummaryCard extends StatelessWidget {
                     Align(
                       alignment: Alignment.centerRight,
                       child: _SavingsPill(
-                        savedAmount:
-                            pricing.originalAmount - pricing.amount,
+                        savedAmount: pricing.originalAmount - pricing.amount,
                         discountPercent: pricing.discountPercent,
                       ),
                     ),
@@ -1011,112 +1016,112 @@ class _HeroPreview extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-            Expanded(
-              flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  12,
-                  AppSpacing.md,
-                  10,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Image.asset(
-                          'assets/images/logo.png',
-                          width: 40,
-                          height: 40,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        const Flexible(
-                          child: Text(
-                            'Billing Baba',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+              Expanded(
+                flex: 3,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    12,
+                    AppSpacing.md,
+                    10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Image.asset(
+                            'assets/images/logo.png',
+                            width: 40,
+                            height: 40,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          const Flexible(
+                            child: Text(
+                              'Billing Baba',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Works on every device',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        ],
                       ),
-                    ),
-                    const Text(
-                      'One subscription — sync across your team.',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Works on every device',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    const Row(
-                      children: [
-                        Expanded(
-                          child: _DevicePlatformTile(
-                            icon: LucideIcons.laptop,
-                            label: 'Desktop',
-                          ),
+                      const Text(
+                        'One subscription — sync across your team.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
                         ),
-                        SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: _DevicePlatformTile(
-                            icon: LucideIcons.tablet,
-                            label: 'Tablet',
+                      ),
+                      const Spacer(),
+                      const Row(
+                        children: [
+                          Expanded(
+                            child: _DevicePlatformTile(
+                              icon: LucideIcons.laptop,
+                              label: 'Desktop',
+                            ),
                           ),
-                        ),
-                        SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: _DevicePlatformTile(
-                            icon: LucideIcons.smartphone,
-                            label: 'Mobile',
+                          SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: _DevicePlatformTile(
+                              icon: LucideIcons.tablet,
+                              label: 'Tablet',
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: AppRadius.cardBorder,
-                    border: Border.all(
-                      color: AppColors.divider.withValues(alpha: 0.8),
-                    ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: AppRadius.cardBorder,
-                    child: Image.asset(
-                      'assets/images/login.png',
-                      fit: BoxFit.cover,
-                      alignment: const Alignment(0.85, 0.5),
-                    ),
+                          SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: _DevicePlatformTile(
+                              icon: LucideIcons.smartphone,
+                              label: 'Mobile',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                flex: 2,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: AppRadius.cardBorder,
+                      border: Border.all(
+                        color: AppColors.divider.withValues(alpha: 0.8),
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: AppRadius.cardBorder,
+                      child: Image.asset(
+                        'assets/images/login.png',
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.85, 0.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1355,8 +1360,7 @@ class ProTierPricing {
   final int discountPercent;
   final double perMonth;
 
-  bool get showOriginal =>
-      discountPercent > 0 && originalAmount > amount;
+  bool get showOriginal => discountPercent > 0 && originalAmount > amount;
 
   static double _monthlyBaseline(List<SubscriptionPlan> plans) {
     final shortest = plans.reduce(

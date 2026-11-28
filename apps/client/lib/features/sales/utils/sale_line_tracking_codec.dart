@@ -18,7 +18,10 @@ abstract final class SaleLineTrackingCodec {
     };
   }
 
-  static SaleLineItem applyFromLineDto(SaleLineItem line, SalesDocumentLineDto dto) {
+  static SaleLineItem applyFromLineDto(
+    SaleLineItem line,
+    SalesDocumentLineDto dto,
+  ) {
     return line.copyWith(
       serialNo: dto.serialNo ?? '',
       batchNo: dto.batchNo ?? '',

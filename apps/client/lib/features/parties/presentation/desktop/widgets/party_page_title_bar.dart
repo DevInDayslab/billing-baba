@@ -137,7 +137,10 @@ class _AddPartyButton extends StatelessWidget {
           vertical: AppSpacing.sm + 2,
         ),
         minimumSize: const Size(0, PartyPageTitleBar._controlHeight),
-        maximumSize: const Size(double.infinity, PartyPageTitleBar._controlHeight),
+        maximumSize: const Size(
+          double.infinity,
+          PartyPageTitleBar._controlHeight,
+        ),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: VisualDensity.compact,
         shape: RoundedRectangleBorder(

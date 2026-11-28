@@ -6,10 +6,11 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_ge
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_line_items_table_layout.dart';
 import 'package:flutter/material.dart';
 
-typedef SaleLineItemRateChanged = void Function({
-  required double pricePerUnit,
-  required bool priceIsTaxInclusive,
-});
+typedef SaleLineItemRateChanged =
+    void Function({
+      required double pricePerUnit,
+      required bool priceIsTaxInclusive,
+    });
 
 typedef SaleLineItemTaxChanged = void Function(double taxPercent);
 

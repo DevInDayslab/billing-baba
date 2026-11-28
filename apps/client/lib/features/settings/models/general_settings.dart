@@ -56,7 +56,8 @@ class GeneralSettings {
   factory GeneralSettings.fromJson(Map<String, dynamic> json) {
     final defaults = GeneralSettings.defaults();
     return GeneralSettings(
-      enablePasscode: json['enablePasscode'] as bool? ?? defaults.enablePasscode,
+      enablePasscode:
+          json['enablePasscode'] as bool? ?? defaults.enablePasscode,
       appPasscode: json['appPasscode'] as String? ?? defaults.appPasscode,
       amountDecimalPlaces:
           (json['amountDecimalPlaces'] as num?)?.toInt() ??

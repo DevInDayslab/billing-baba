@@ -1,8 +1,4 @@
-import {
-  addPaise,
-  formatPaise,
-  parseMoneyToPaise,
-} from '../core/gst-money';
+import { addPaise, formatPaise, parseMoneyToPaise } from '../core/gst-money';
 import { classifyOutwardSale } from '../core/invoice-classifier';
 import { lineTaxablePaise } from '../core/line-taxable';
 import { resolvePlaceOfSupplyState } from '../core/place-of-supply';
@@ -143,10 +139,7 @@ export function buildGstr1Report(
       });
     } else {
       existing.taxable_value = formatPaise(
-        addPaise(
-          parseMoneyToPaise(existing.taxable_value as string),
-          taxable,
-        ),
+        addPaise(parseMoneyToPaise(existing.taxable_value as string), taxable),
       );
     }
   }
@@ -191,7 +184,10 @@ export function buildGstr1Report(
   }
   sections.push(hsn.section);
 
-  const issuedBySeries = new Map<string, { from: string; to: string; count: number }>();
+  const issuedBySeries = new Map<
+    string,
+    { from: string; to: string; count: number }
+  >();
   for (const doc of dataset.sales.filter((d) => !d.isCreditNote)) {
     const series = doc.documentSeries;
     const num = doc.documentNumber ?? '';

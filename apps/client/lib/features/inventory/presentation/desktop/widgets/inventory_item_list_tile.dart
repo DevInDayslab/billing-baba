@@ -87,10 +87,12 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
     if (rowContentWidth < 48) return 0;
     if (rowContentWidth < 72) return 24;
     if (rowContentWidth < 96) return 28;
-    return math.min(
-      inventoryItemListThumbSize,
-      rowContentWidth * 0.22,
-    ).toDouble();
+    return math
+        .min(
+          inventoryItemListThumbSize,
+          rowContentWidth * 0.22,
+        )
+        .toDouble();
   }
 
   Widget _buildLeading(double thumbSize) {
@@ -140,15 +142,16 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final rowWidth = constraints.maxWidth;
-                final nameColumnWidth = math.max(
-                  0,
-                  rowWidth -
-                      inventoryListCompactTrailingClusterReserve -
-                      inventoryListRowMenuTrailingWidth,
-                ).toDouble();
+                final nameColumnWidth = math
+                    .max(
+                      0,
+                      rowWidth -
+                          inventoryListCompactTrailingClusterReserve -
+                          inventoryListRowMenuTrailingWidth,
+                    )
+                    .toDouble();
                 final thumbSize = _resolveThumbSize(nameColumnWidth);
-                final thumbGap =
-                    thumbSize > 0 ? AppSpacing.xs.toDouble() : 0.0;
+                final thumbGap = thumbSize > 0 ? AppSpacing.xs.toDouble() : 0.0;
 
                 Widget rowTapTarget(Widget child) {
                   return GestureDetector(

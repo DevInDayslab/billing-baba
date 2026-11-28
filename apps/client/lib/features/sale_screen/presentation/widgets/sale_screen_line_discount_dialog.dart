@@ -103,10 +103,9 @@ class _SaleScreenLineDiscountDialogState
     super.dispose();
   }
 
-  double get _maxBulkAmount =>
-      PosLineDiscountDistribution.sumPositiveGross(
-        widget.lines.map((l) => l.lineDiscountBaseGross).toList(),
-      );
+  double get _maxBulkAmount => PosLineDiscountDistribution.sumPositiveGross(
+    widget.lines.map((l) => l.lineDiscountBaseGross).toList(),
+  );
 
   String _lineControllerText(CartItem line) {
     final percent = _discountPercentByItemId[line.item.id] ?? 0;
@@ -153,7 +152,8 @@ class _SaleScreenLineDiscountDialogState
     setState(() {
       _errorMessage = null;
       if (_bulkMode == _BulkDiscountMode.percent) {
-        final percent = double.tryParse(_bulkPercentController.text.trim()) ?? 0;
+        final percent =
+            double.tryParse(_bulkPercentController.text.trim()) ?? 0;
         if (percent <= 0) return;
         final clamped = percent.clamp(0, 100).toDouble();
         for (final line in widget.lines) {
@@ -175,7 +175,9 @@ class _SaleScreenLineDiscountDialogState
         return;
       }
 
-      final grossList = widget.lines.map((l) => l.lineDiscountBaseGross).toList();
+      final grossList = widget.lines
+          .map((l) => l.lineDiscountBaseGross)
+          .toList();
       final shares = PosLineDiscountDistribution.distributeAmountByGrossWeights(
         grossList,
         total,
@@ -197,8 +199,9 @@ class _SaleScreenLineDiscountDialogState
       _errorMessage = null;
       if (_lineEntryMode == _LineDiscountEntryMode.percent) {
         final percent = double.tryParse(value.trim()) ?? 0;
-        _discountPercentByItemId[line.item.id] =
-            percent.clamp(0, 100).toDouble();
+        _discountPercentByItemId[line.item.id] = percent
+            .clamp(0, 100)
+            .toDouble();
         return;
       }
       final amount = SalePriceInput.parse(value.trim());

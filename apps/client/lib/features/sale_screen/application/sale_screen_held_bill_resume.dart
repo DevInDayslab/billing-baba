@@ -49,16 +49,20 @@ void syncSaleScreenHeldBills(WidgetRef ref) {
 
 void updateSaleScreenTabLabelForSession(WidgetRef ref, String sessionKey) {
   final tabsState = ref.read(saleScreenTabsProvider);
-  final index = tabsState.tabs.indexWhere((tab) => tab.sessionKey == sessionKey);
+  final index = tabsState.tabs.indexWhere(
+    (tab) => tab.sessionKey == sessionKey,
+  );
   if (index < 0) return;
 
   final tab = tabsState.tabs[index];
   final cart = ref.read(posCartProvider(sessionKey: sessionKey));
-  ref.read(saleScreenTabsProvider.notifier).updateTabLabel(
-    index,
-    saleScreenTabLabelForCart(
-      posNumber: tab.posNumber,
-      customerName: cart.customerName,
-    ),
-  );
+  ref
+      .read(saleScreenTabsProvider.notifier)
+      .updateTabLabel(
+        index,
+        saleScreenTabLabelForCart(
+          posNumber: tab.posNumber,
+          customerName: cart.customerName,
+        ),
+      );
 }

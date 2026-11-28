@@ -227,7 +227,9 @@ abstract final class InventoryProductTransactionTableActions {
         .deleteInvoice(documentId);
     if (!context.mounted) return;
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
       return;
     }
     await ref
@@ -268,7 +270,9 @@ abstract final class InventoryProductTransactionTableActions {
         .deleteBill(documentId);
     if (!context.mounted) return;
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
       return;
     }
     await ref
@@ -323,12 +327,14 @@ abstract final class InventoryProductTransactionTableActions {
     if (movement == 'adjustment' || movement == 'manual_adjustment') {
       return true;
     }
-    final referenceType = (transaction.referenceDocumentType ?? '').toLowerCase();
+    final referenceType = (transaction.referenceDocumentType ?? '')
+        .toLowerCase();
     return referenceType == 'stock_adjustment';
   }
 
   static bool isPurchaseDocument(ProductTransaction transaction) {
-    final referenceType = (transaction.referenceDocumentType ?? '').toLowerCase();
+    final referenceType = (transaction.referenceDocumentType ?? '')
+        .toLowerCase();
     final movement = transaction.movementType.toLowerCase();
     return referenceType.contains('purchase') ||
         movement == 'purchase' ||
@@ -337,7 +343,8 @@ abstract final class InventoryProductTransactionTableActions {
   }
 
   static bool isSalesDocument(ProductTransaction transaction) {
-    final referenceType = (transaction.referenceDocumentType ?? '').toLowerCase();
+    final referenceType = (transaction.referenceDocumentType ?? '')
+        .toLowerCase();
     final movement = transaction.movementType.toLowerCase();
     return referenceType.contains('sale') ||
         movement == 'sale' ||

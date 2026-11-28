@@ -31,17 +31,18 @@ async function runMigrations() {
       )
     `);
 
-    const migrations = readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER });
-    const [lastApplied] = await sql<
-      { created_at: string | number | null }[]
-    >`
+    const migrations = readMigrationFiles({
+      migrationsFolder: MIGRATIONS_FOLDER,
+    });
+    const [lastApplied] = await sql<{ created_at: string | number | null }[]>`
       SELECT created_at
       FROM drizzle.__drizzle_migrations
       ORDER BY created_at DESC
       LIMIT 1
     `;
 
-    const lastMillis = lastApplied?.created_at != null ? Number(lastApplied.created_at) : 0;
+    const lastMillis =
+      lastApplied?.created_at != null ? Number(lastApplied.created_at) : 0;
 
     for (const migration of migrations) {
       if (migration.folderMillis <= lastMillis) {

@@ -91,7 +91,9 @@ export class NazdikwalaIntegrationRepository {
         ...(extra?.lastEventAt !== undefined
           ? { lastEventAt: extra.lastEventAt }
           : {}),
-        ...(extra?.lastError !== undefined ? { lastError: extra.lastError } : {}),
+        ...(extra?.lastError !== undefined
+          ? { lastError: extra.lastError }
+          : {}),
         ...(settingsPatch ? { settings: settingsPatch } : {}),
       })
       .where(eq(businessIntegrations.integrationId, integrationId))
@@ -218,9 +220,7 @@ export class NazdikwalaIntegrationRepository {
       .update(integrationLinkChallenges)
       .set({
         verificationAttemptCount: sql`${integrationLinkChallenges.verificationAttemptCount} + 1`,
-        ...(invalidate
-          ? { invalidatedAt: new Date() }
-          : {}),
+        ...(invalidate ? { invalidatedAt: new Date() } : {}),
       })
       .where(eq(integrationLinkChallenges.linkChallengeId, linkChallengeId));
   }
@@ -256,10 +256,7 @@ export class NazdikwalaIntegrationRepository {
     return row ?? null;
   }
 
-  async consumeAuthorizationCode(
-    id: string,
-    reason?: string,
-  ) {
+  async consumeAuthorizationCode(id: string, reason?: string) {
     await this.db
       .update(integrationAuthorizationCodes)
       .set({
@@ -519,7 +516,12 @@ export class NazdikwalaIntegrationRepository {
   async listOnlineOrders(businessId: string, status?: string) {
     const filters = [eq(onlineOrders.businessId, businessId)];
     if (status) {
-      filters.push(eq(onlineOrders.status, status as typeof onlineOrders.$inferSelect.status));
+      filters.push(
+        eq(
+          onlineOrders.status,
+          status as typeof onlineOrders.$inferSelect.status,
+        ),
+      );
     }
     return this.db
       .select()

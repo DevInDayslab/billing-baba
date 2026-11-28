@@ -52,7 +52,10 @@ class ItemLocationLocalSource {
     required String businessId,
     required ItemDetailDto detail,
   }) async {
-    final locations = await listForItem(businessId: businessId, itemId: detail.id);
+    final locations = await listForItem(
+      businessId: businessId,
+      itemId: detail.id,
+    );
     if (locations.isEmpty) return detail;
     return detail.copyWith(
       locations: locations
@@ -81,27 +84,29 @@ class ItemLocationLocalSource {
       godownId: location.godownId,
     );
     final id = existing?.id ?? _uuid.v4();
-    final existingRow =
-        await (_db.select(_db.itemLocationsLocal)..where((t) => t.id.equals(id)))
-            .getSingleOrNull();
+    final existingRow = await (_db.select(
+      _db.itemLocationsLocal,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     final createdAt = existingRow?.createdAt ?? at;
-    await _db.into(_db.itemLocationsLocal).insertOnConflictUpdate(
-      ItemLocationsLocalCompanion.insert(
-        id: id,
-        businessId: businessId,
-        itemId: itemId,
-        godownId: location.godownId,
-        rack: Value(_emptyToNull(location.rack)),
-        shelf: Value(_emptyToNull(location.shelf)),
-        photoUrl: Value(existing?.photoUrl),
-        photoTakenAt: Value(existing?.photoTakenAt),
-        syncVersion: const Value(0),
-        isDeleted: const Value(false),
-        createdAt: createdAt,
-        updatedAt: at,
-        deviceId: Value(deviceId),
-      ),
-    );
+    await _db
+        .into(_db.itemLocationsLocal)
+        .insertOnConflictUpdate(
+          ItemLocationsLocalCompanion.insert(
+            id: id,
+            businessId: businessId,
+            itemId: itemId,
+            godownId: location.godownId,
+            rack: Value(_emptyToNull(location.rack)),
+            shelf: Value(_emptyToNull(location.shelf)),
+            photoUrl: Value(existing?.photoUrl),
+            photoTakenAt: Value(existing?.photoTakenAt),
+            syncVersion: const Value(0),
+            isDeleted: const Value(false),
+            createdAt: createdAt,
+            updatedAt: at,
+            deviceId: Value(deviceId),
+          ),
+        );
     return (await findForGodown(
       businessId: businessId,
       itemId: itemId,
@@ -123,35 +128,37 @@ class ItemLocationLocalSource {
           godownId: dto.godownId,
         );
         if (existing != null && existing.id != dto.id) {
-          await (_db.delete(_db.itemLocationsLocal)
-                ..where((t) => t.id.equals(existing.id)))
-              .go();
+          await (_db.delete(
+            _db.itemLocationsLocal,
+          )..where((t) => t.id.equals(existing.id))).go();
         }
         final created =
             DateTime.tryParse(dto.createdAt)?.toUtc() ??
             existing?.updatedAt ??
             now;
         final updated = DateTime.tryParse(dto.updatedAt)?.toUtc() ?? now;
-        await _db.into(_db.itemLocationsLocal).insertOnConflictUpdate(
-          ItemLocationsLocalCompanion.insert(
-            id: dto.id,
-            businessId: businessId,
-            itemId: dto.itemId,
-            godownId: dto.godownId,
-            rack: Value(_emptyToNull(dto.rack)),
-            shelf: Value(_emptyToNull(dto.shelf)),
-            photoUrl: Value(_emptyToNull(dto.photoUrl)),
-            photoTakenAt: Value(
-              dto.photoTakenAt == null
-                  ? null
-                  : DateTime.tryParse(dto.photoTakenAt!)?.toUtc(),
-            ),
-            syncVersion: const Value(0),
-            isDeleted: const Value(false),
-            createdAt: created,
-            updatedAt: updated,
-          ),
-        );
+        await _db
+            .into(_db.itemLocationsLocal)
+            .insertOnConflictUpdate(
+              ItemLocationsLocalCompanion.insert(
+                id: dto.id,
+                businessId: businessId,
+                itemId: dto.itemId,
+                godownId: dto.godownId,
+                rack: Value(_emptyToNull(dto.rack)),
+                shelf: Value(_emptyToNull(dto.shelf)),
+                photoUrl: Value(_emptyToNull(dto.photoUrl)),
+                photoTakenAt: Value(
+                  dto.photoTakenAt == null
+                      ? null
+                      : DateTime.tryParse(dto.photoTakenAt!)?.toUtc(),
+                ),
+                syncVersion: const Value(0),
+                isDeleted: const Value(false),
+                createdAt: created,
+                updatedAt: updated,
+              ),
+            );
       }
     });
   }
@@ -164,20 +171,22 @@ class ItemLocationLocalSource {
   }) async {
     if (summaries.isEmpty) return;
     for (final summary in summaries) {
-      await _db.into(_db.itemLocationsLocal).insertOnConflictUpdate(
-        ItemLocationsLocalCompanion.insert(
-          id: summary.id,
-          businessId: businessId,
-          itemId: itemId,
-          godownId: summary.godownId,
-          rack: Value(_emptyToNull(summary.rack)),
-          shelf: Value(_emptyToNull(summary.shelf)),
-          syncVersion: const Value(0),
-          isDeleted: const Value(false),
-          createdAt: at,
-          updatedAt: at,
-        ),
-      );
+      await _db
+          .into(_db.itemLocationsLocal)
+          .insertOnConflictUpdate(
+            ItemLocationsLocalCompanion.insert(
+              id: summary.id,
+              businessId: businessId,
+              itemId: itemId,
+              godownId: summary.godownId,
+              rack: Value(_emptyToNull(summary.rack)),
+              shelf: Value(_emptyToNull(summary.shelf)),
+              syncVersion: const Value(0),
+              isDeleted: const Value(false),
+              createdAt: at,
+              updatedAt: at,
+            ),
+          );
     }
   }
 
@@ -187,8 +196,9 @@ class ItemLocationLocalSource {
     DateTime? photoTakenAt,
   }) async {
     final now = DateTime.now().toUtc();
-    await (_db.update(_db.itemLocationsLocal)..where((t) => t.id.equals(locationId)))
-        .write(
+    await (_db.update(
+      _db.itemLocationsLocal,
+    )..where((t) => t.id.equals(locationId))).write(
       ItemLocationsLocalCompanion(
         photoUrl: Value(_emptyToNull(photoUrl)),
         photoTakenAt: Value(photoTakenAt?.toUtc()),
@@ -203,11 +213,14 @@ class ItemLocationLocalSource {
     String? shelf,
   }) async {
     final now = DateTime.now().toUtc();
-    await (_db.update(_db.itemLocationsLocal)..where((t) => t.id.equals(locationId)))
-        .write(
+    await (_db.update(
+      _db.itemLocationsLocal,
+    )..where((t) => t.id.equals(locationId))).write(
       ItemLocationsLocalCompanion(
         rack: rack == null ? const Value.absent() : Value(_emptyToNull(rack)),
-        shelf: shelf == null ? const Value.absent() : Value(_emptyToNull(shelf)),
+        shelf: shelf == null
+            ? const Value.absent()
+            : Value(_emptyToNull(shelf)),
         updatedAt: Value(now),
       ),
     );

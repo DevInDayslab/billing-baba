@@ -107,7 +107,8 @@ class TransactionPrefixField extends ConsumerStatefulWidget {
       _TransactionPrefixFieldState();
 }
 
-class _TransactionPrefixFieldState extends ConsumerState<TransactionPrefixField> {
+class _TransactionPrefixFieldState
+    extends ConsumerState<TransactionPrefixField> {
   final _menuController = MenuController();
   final _addController = TextEditingController();
 
@@ -422,8 +423,8 @@ class _PaymentTermsDialogState extends State<_PaymentTermsDialog> {
                                     vertical: 10,
                                   ),
                                 ),
-                                onChanged: (v) => _terms[i] = _terms[i]
-                                    .copyWith(name: v),
+                                onChanged: (v) =>
+                                    _terms[i] = _terms[i].copyWith(name: v),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -440,9 +441,10 @@ class _PaymentTermsDialogState extends State<_PaymentTermsDialog> {
                                     vertical: 10,
                                   ),
                                 ),
-                                onChanged: (v) => _terms[i] = _terms[i].copyWith(
-                                  days: int.tryParse(v) ?? 0,
-                                ),
+                                onChanged: (v) =>
+                                    _terms[i] = _terms[i].copyWith(
+                                      days: int.tryParse(v) ?? 0,
+                                    ),
                               ),
                             ),
                             SizedBox(
@@ -514,8 +516,7 @@ Future<void> showTransportationEditor({
 }) {
   return showDialog<void>(
     context: context,
-    builder: (context) =>
-        _TransportDialog(initial: initial, onSave: onSave),
+    builder: (context) => _TransportDialog(initial: initial, onSave: onSave),
   );
 }
 
@@ -653,7 +654,8 @@ class _AdditionalChargesDialogState
 
   @override
   Widget build(BuildContext context) {
-    final rates = ref.watch(taxRatesProvider).asData?.value ?? const <TaxRateDto>[];
+    final rates =
+        ref.watch(taxRatesProvider).asData?.value ?? const <TaxRateDto>[];
     return AlertDialog(
       title: const Text('Additional Charges'),
       content: SizedBox(

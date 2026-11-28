@@ -2,13 +2,16 @@ import { relations } from 'drizzle-orm';
 import { bankAccounts } from '../bank-accounts/tables';
 import { loanAccounts, loanTransactions } from './tables';
 
-export const loanAccountsRelations = relations(loanAccounts, ({ one, many }) => ({
-  receivedBankAccount: one(bankAccounts, {
-    fields: [loanAccounts.receivedBankAccountId],
-    references: [bankAccounts.id],
+export const loanAccountsRelations = relations(
+  loanAccounts,
+  ({ one, many }) => ({
+    receivedBankAccount: one(bankAccounts, {
+      fields: [loanAccounts.receivedBankAccountId],
+      references: [bankAccounts.id],
+    }),
+    transactions: many(loanTransactions),
   }),
-  transactions: many(loanTransactions),
-}));
+);
 
 export const loanTransactionsRelations = relations(
   loanTransactions,

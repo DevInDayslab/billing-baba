@@ -106,9 +106,11 @@ class MobileBusinessPicker extends AsyncNotifier<List<CompanyListEntry>> {
     void publish() {
       if (!ref.mounted || generation != _generation) return;
       final current = state.asData?.value ?? const <CompanyListEntry>[];
-      final owned = remoteOwned ??
+      final owned =
+          remoteOwned ??
           current.where((entry) => entry.relationship.isOwner).toList();
-      final shared = remoteShared ??
+      final shared =
+          remoteShared ??
           current.where((entry) => !entry.relationship.isOwner).toList();
       state = AsyncData([...owned, ...shared]);
     }

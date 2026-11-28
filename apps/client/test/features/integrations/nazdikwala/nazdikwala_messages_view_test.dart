@@ -14,8 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 class _Connected extends NazdikwalaIntegrationNotifier {
   @override
   NazdikwalaIntegrationState build() => const NazdikwalaIntegrationState(
-        phase: NazdikwalaIntegrationUiPhase.connected,
-      );
+    phase: NazdikwalaIntegrationUiPhase.connected,
+  );
 }
 
 const _customer = NazdikwalaChatCustomer(
@@ -42,20 +42,19 @@ class _FakeRepository extends NazdikwalaMessagingRepository {
 
   @override
   Future<List<NazdikwalaConversation>> listConversations() async => [
-        NazdikwalaConversation(
-          id: 'c1',
-          customer: _customer,
-          lastMessagePreview: 'Is the milk fresh?',
-          timeLabel: '2m',
-          unreadCount: unread,
-        ),
-      ];
+    NazdikwalaConversation(
+      id: 'c1',
+      customer: _customer,
+      lastMessagePreview: 'Is the milk fresh?',
+      timeLabel: '2m',
+      unreadCount: unread,
+    ),
+  ];
 
   @override
   Future<(NazdikwalaChatCustomer, List<NazdikwalaChatMessage>)> getThread(
     String conversationId,
-  ) async =>
-      (_customer, List.of(messages));
+  ) async => (_customer, List.of(messages));
 
   @override
   Future<NazdikwalaChatMessage> sendMessage(
@@ -208,7 +207,10 @@ void main() {
       nazdikwalaChatDayLabel(DateTime.utc(2026, 2, 1), now: now),
       '1 February',
     );
-    expect(nazdikwalaChatTimeLabel(DateTime.utc(2026, 3, 5, 6, 35)), '12:05 pm');
+    expect(
+      nazdikwalaChatTimeLabel(DateTime.utc(2026, 3, 5, 6, 35)),
+      '12:05 pm',
+    );
   });
 
   test('only images the chat accepts are recognised', () {

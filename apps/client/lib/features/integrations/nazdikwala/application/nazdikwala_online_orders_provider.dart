@@ -39,8 +39,7 @@ class NazdikwalaOnlineOrdersState {
     );
   }
 
-  int get pendingCount =>
-      orders.where((o) => o.awaitsVendorAcceptance).length;
+  int get pendingCount => orders.where((o) => o.awaitsVendorAcceptance).length;
 
   int get activeCount => orders.where((o) => o.isActiveInStore).length;
 
@@ -58,7 +57,9 @@ class NazdikwalaOnlineOrdersState {
         orders.where((o) => o.awaitsVendorAcceptance).toList(),
       NazdikwalaOnlineStoreBucket.completed =>
         orders.where((o) => !o.isActiveInStore).toList(),
-      NazdikwalaOnlineStoreBucket.all => List<NazdikwalaOnlineOrder>.from(orders),
+      NazdikwalaOnlineStoreBucket.all => List<NazdikwalaOnlineOrder>.from(
+        orders,
+      ),
     };
   }
 }
@@ -119,7 +120,9 @@ class NazdikwalaOnlineOrdersNotifier
 
     final revision = _revision;
     try {
-      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      final repo = await ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
       final orders = await repo.listOnlineOrders(refresh: fromNazdikwala);
       state = state.copyWith(
         orders: revision == _revision ? orders : null,
@@ -139,7 +142,9 @@ class NazdikwalaOnlineOrdersNotifier
   /// Brings one order up to date; the list stays as it is if that fails.
   Future<void> refreshOrder(String onlineOrderId) async {
     try {
-      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      final repo = await ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
       _replace(await repo.getOnlineOrder(onlineOrderId));
     } on Object {
       // The periodic refresh reports connection problems.
@@ -151,7 +156,9 @@ class NazdikwalaOnlineOrdersNotifier
     Map<String, dynamic> request,
   ) async {
     try {
-      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      final repo = await ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
       _replace(await repo.runOnlineOrderAction(onlineOrderId, request));
     } on Object catch (e) {
       // The order may have moved on (cancelled, expired): show where it is.
@@ -162,7 +169,9 @@ class NazdikwalaOnlineOrdersNotifier
 
   Future<void> finalizeOrder(String onlineOrderId) async {
     try {
-      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      final repo = await ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
       await repo.finalizeOnlineOrder(onlineOrderId);
     } on Object catch (e) {
       unawaited(refresh());
@@ -184,6 +193,9 @@ class NazdikwalaOnlineOrdersNotifier
 }
 
 final nazdikwalaOnlineOrdersProvider =
-    NotifierProvider<NazdikwalaOnlineOrdersNotifier, NazdikwalaOnlineOrdersState>(
-  NazdikwalaOnlineOrdersNotifier.new,
-);
+    NotifierProvider<
+      NazdikwalaOnlineOrdersNotifier,
+      NazdikwalaOnlineOrdersState
+    >(
+      NazdikwalaOnlineOrdersNotifier.new,
+    );

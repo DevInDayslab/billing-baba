@@ -58,7 +58,8 @@ class OptimisticMediaUploader extends ConsumerStatefulWidget {
       _OptimisticMediaUploaderState();
 }
 
-class _OptimisticMediaUploaderState extends ConsumerState<OptimisticMediaUploader> {
+class _OptimisticMediaUploaderState
+    extends ConsumerState<OptimisticMediaUploader> {
   bool _hoveringEmpty = false;
 
   double get _w => widget.width ?? widget.size;

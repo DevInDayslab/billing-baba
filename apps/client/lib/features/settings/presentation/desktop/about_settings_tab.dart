@@ -115,7 +115,9 @@ class AboutSettingsTab extends ConsumerWidget {
                                   .checkManually();
                               final next = ref.read(updateControllerProvider);
                               if (next.status == UpdateStatus.updateAvailable) {
-                                unawaited(showUpdateDialog(isForced: next.isForced));
+                                unawaited(
+                                  showUpdateDialog(isForced: next.isForced),
+                                );
                               } else if (next.status == UpdateStatus.upToDate) {
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(

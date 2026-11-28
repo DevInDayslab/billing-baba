@@ -73,8 +73,7 @@ class ImportItemsLibraryState {
 
   int get selectedCount => selected.length;
 
-  double? mrpFor(LibraryItem item) =>
-      priceOverrides[item.id]?.mrp ?? item.mrp;
+  double? mrpFor(LibraryItem item) => priceOverrides[item.id]?.mrp ?? item.mrp;
 
   double salePriceFor(LibraryItem item) =>
       priceOverrides[item.id]?.salePrice ?? item.salePrice;
@@ -385,9 +384,9 @@ class ImportItemsLibraryNotifier extends Notifier<ImportItemsLibraryState> {
 
       final remaining = Map<String, LibraryItem>.of(state.selected)
         ..removeWhere((id, _) => importedIds.contains(id));
-      final remainingOverrides =
-          Map<String, LibraryPriceOverride>.of(state.priceOverrides)
-            ..removeWhere((id, _) => importedIds.contains(id));
+      final remainingOverrides = Map<String, LibraryPriceOverride>.of(
+        state.priceOverrides,
+      )..removeWhere((id, _) => importedIds.contains(id));
       state = state.copyWith(
         isImporting: false,
         importCompleted: toImport.length,

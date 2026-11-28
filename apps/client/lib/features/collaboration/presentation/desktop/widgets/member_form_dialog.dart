@@ -160,7 +160,8 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog> {
   }
 
   String get _businessName {
-    return ref.watch(companyAccessProvider).value?.businessName ?? 'your business';
+    return ref.watch(companyAccessProvider).value?.businessName ??
+        'your business';
   }
 
   @override

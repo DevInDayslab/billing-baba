@@ -477,13 +477,14 @@ class _LineItemRow extends ConsumerWidget {
               index,
               item.copyWith(assetName: value),
             ),
-            onItemSelected: (SaleItemOption catalogItem) => notifier.updateLineItem(
-              index,
-              item.copyWith(
-                assetName: catalogItem.name,
-                pricePerUnit: catalogItem.purchasePrice,
-              ),
-            ),
+            onItemSelected: (SaleItemOption catalogItem) =>
+                notifier.updateLineItem(
+                  index,
+                  item.copyWith(
+                    assetName: catalogItem.name,
+                    pricePerUnit: catalogItem.purchasePrice,
+                  ),
+                ),
           ),
           _CompactTextField(
             initialValue: item.description,

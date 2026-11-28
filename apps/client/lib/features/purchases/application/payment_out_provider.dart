@@ -885,7 +885,10 @@ class PaymentOutForm extends _$PaymentOutForm {
             settings,
             paymentOutDocumentSeries,
           );
-          receiptNo = formatDocumentNumberPreview(prefix: prefix, nextNumber: 1);
+          receiptNo = formatDocumentNumberPreview(
+            prefix: prefix,
+            nextNumber: 1,
+          );
         }
       }
 

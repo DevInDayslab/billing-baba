@@ -31,10 +31,11 @@ void main() {
         items: [CartItem(item: posItem, quantity: 1)],
       );
 
-      final lines = SaleScreenGstSellingRateGuard.cartLinesMissingGstSellingRate(
-        cart: cart,
-        inventoryItems: [inventoryItem],
-      );
+      final lines =
+          SaleScreenGstSellingRateGuard.cartLinesMissingGstSellingRate(
+            cart: cart,
+            inventoryItems: [inventoryItem],
+          );
 
       expect(lines, hasLength(1));
     });
@@ -46,12 +47,13 @@ void main() {
         items: [CartItem(item: posItem, quantity: 1)],
       );
 
-      final lines = SaleScreenGstSellingRateGuard.cartLinesMissingGstSellingRate(
-        cart: cart,
-        inventoryItems: [
-          inventoryItem.copyWith(gstInclusiveSalePrice: 118),
-        ],
-      );
+      final lines =
+          SaleScreenGstSellingRateGuard.cartLinesMissingGstSellingRate(
+            cart: cart,
+            inventoryItems: [
+              inventoryItem.copyWith(gstInclusiveSalePrice: 118),
+            ],
+          );
 
       expect(lines, isEmpty);
     });
@@ -63,10 +65,11 @@ void main() {
         items: [CartItem(item: posItem, quantity: 1)],
       );
 
-      final lines = SaleScreenGstSellingRateGuard.cartLinesMissingGstSellingRate(
-        cart: cart,
-        inventoryItems: [inventoryItem],
-      );
+      final lines =
+          SaleScreenGstSellingRateGuard.cartLinesMissingGstSellingRate(
+            cart: cart,
+            inventoryItems: [inventoryItem],
+          );
 
       expect(lines, isEmpty);
     });

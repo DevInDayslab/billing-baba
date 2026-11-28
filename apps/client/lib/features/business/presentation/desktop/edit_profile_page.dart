@@ -1082,7 +1082,10 @@ class _EditProfilePageState extends ConsumerState<DesktopEditProfilePage> {
                             gstFieldLocked: gstFieldLocked,
                             gstLimitHint: gstLimitHint,
                           );
-                          final more = _buildMoreDetailsColumn(formState, profile);
+                          final more = _buildMoreDetailsColumn(
+                            formState,
+                            profile,
+                          );
 
                           if (stacked) {
                             return Column(

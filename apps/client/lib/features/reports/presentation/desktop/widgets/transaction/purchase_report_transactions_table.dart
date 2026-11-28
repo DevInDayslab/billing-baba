@@ -185,7 +185,9 @@ class _PurchaseReportTableColumns {
     required List<ReportPurchaseRow> rows,
   }) {
     final filters = ref.watch(purchaseReportColumnFiltersProvider);
-    final filtersNotifier = ref.read(purchaseReportColumnFiltersProvider.notifier);
+    final filtersNotifier = ref.read(
+      purchaseReportColumnFiltersProvider.notifier,
+    );
     final paymentOptions = _uniqueSortedValues([
       ...SaleDropdownOptions.paymentTypes,
       ...rows.map((row) => row.paymentType),

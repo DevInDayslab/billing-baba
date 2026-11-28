@@ -21,7 +21,10 @@ export const linkPreviewBodySchema = z
   .object({
     schema_version: z.literal(1),
     link_challenge_id: uuidSchema.optional(),
-    challenge_code: z.string().regex(/^\d{6}$/).optional(),
+    challenge_code: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
   })
   .refine(
     (data) =>

@@ -7,7 +7,10 @@ const enums = await sql`
   JOIN pg_type t ON e.enumtypid = t.oid
   WHERE t.typname = 'subscription_plan'
 `;
-console.log('enum values:', enums.map((r) => r.enumlabel));
+console.log(
+  'enum values:',
+  enums.map((r) => r.enumlabel),
+);
 const migrations = await sql`
   SELECT id, hash, created_at FROM drizzle.__drizzle_migrations
   ORDER BY created_at DESC LIMIT 8

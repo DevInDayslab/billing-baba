@@ -22,7 +22,9 @@ bool shouldSuppressPosCartClipboardShortcuts() {
 
 bool _isModifierHeld(KeyDownEvent event) {
   final useMeta = AppPlatform.current.isMacOS;
-  return useMeta ? HardwareKeyboard.instance.isMetaPressed : HardwareKeyboard.instance.isControlPressed;
+  return useMeta
+      ? HardwareKeyboard.instance.isMetaPressed
+      : HardwareKeyboard.instance.isControlPressed;
 }
 
 bool isPosCartClipboardCopyKey(KeyDownEvent event) {
@@ -70,11 +72,13 @@ Map<ShortcutActivator, VoidCallback> buildPosCartClipboardShortcutBindings({
       LogicalKeyboardKey.keyC,
       control: !useMeta,
       meta: useMeta,
-    ): () => guarded(onCopyBillItems),
+    ): () =>
+        guarded(onCopyBillItems),
     SingleActivator(
       LogicalKeyboardKey.keyV,
       control: !useMeta,
       meta: useMeta,
-    ): () => guarded(onPasteBillItems),
+    ): () =>
+        guarded(onPasteBillItems),
   };
 }

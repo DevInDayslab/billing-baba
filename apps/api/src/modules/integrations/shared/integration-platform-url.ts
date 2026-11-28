@@ -9,10 +9,7 @@ export function resolveIntegrationPlatformRequestUrl(
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   let base = baseUrl.replace(/\/$/, '');
 
-  if (
-    normalizedPath.startsWith('/integrations/') &&
-    !base.endsWith('/v1')
-  ) {
+  if (normalizedPath.startsWith('/integrations/') && !base.endsWith('/v1')) {
     return `${base}/v1${normalizedPath}`;
   }
 

@@ -64,7 +64,10 @@ class _TableHeaderRow extends StatelessWidget {
           Expanded(flex: 14, child: _HeaderCell('Total')),
           Expanded(flex: 18, child: _HeaderCell('Status')),
           Expanded(flex: 16, child: _HeaderCell('Payment')),
-          SizedBox(width: 72, child: _HeaderCell('Action', align: TextAlign.end)),
+          SizedBox(
+            width: 72,
+            child: _HeaderCell('Action', align: TextAlign.end),
+          ),
         ],
       ),
     );

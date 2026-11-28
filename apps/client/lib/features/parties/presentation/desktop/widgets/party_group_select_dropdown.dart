@@ -46,8 +46,7 @@ class _PartyGroupSelectDropdownState extends State<PartyGroupSelectDropdown> {
     super.didUpdateWidget(oldWidget);
     if (_menuParentName != null &&
         !widget.entries.any(
-          (entry) =>
-              entry.name.toLowerCase() == _menuParentName!.toLowerCase(),
+          (entry) => entry.name.toLowerCase() == _menuParentName!.toLowerCase(),
         )) {
       _menuParentName = null;
     }
@@ -190,7 +189,9 @@ class _PartyGroupSelectDropdownState extends State<PartyGroupSelectDropdown> {
                     root.name,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
                       color: AppColors.textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -302,9 +303,7 @@ class _PartyGroupSelectDropdownState extends State<PartyGroupSelectDropdown> {
               EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
             backgroundColor: WidgetStatePropertyAll(
-              isSelected
-                  ? AppColors.primary.withValues(alpha: 0.08)
-                  : null,
+              isSelected ? AppColors.primary.withValues(alpha: 0.08) : null,
             ),
           ),
           child: Row(
@@ -316,8 +315,9 @@ class _PartyGroupSelectDropdownState extends State<PartyGroupSelectDropdown> {
                     subgroup.name,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.normal,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
                       color: AppColors.textPrimary,
                     ),
                     overflow: TextOverflow.ellipsis,

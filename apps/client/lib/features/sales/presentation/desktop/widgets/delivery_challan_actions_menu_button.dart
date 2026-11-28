@@ -188,8 +188,7 @@ class DeliveryChallanTableActions {
     DeliveryChallans notifier,
     String documentId,
   ) async {
-    final goodsReturn =
-        ref.read(deliveryChallanGoodsReturnEnabledProvider);
+    final goodsReturn = ref.read(deliveryChallanGoodsReturnEnabledProvider);
     ChallanBillQtyByItemId? billQtyByItemId;
     if (goodsReturn) {
       billQtyByItemId = await showDeliveryChallanGoodsReturnConvertDialog(

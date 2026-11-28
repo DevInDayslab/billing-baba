@@ -1,10 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { bankAccounts } from '../bank-accounts/tables';
-import {
-  incomeCategories,
-  incomeItems,
-  otherIncomes,
-} from './tables';
+import { incomeCategories, incomeItems, otherIncomes } from './tables';
 
 export const incomeCategoriesRelations = relations(
   incomeCategories,

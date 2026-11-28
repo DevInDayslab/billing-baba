@@ -29,7 +29,9 @@ final itemWiseDiscountOnLineItemsProvider = Provider<bool>((ref) {
   final settings =
       ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
   if (!settings.itemWiseDiscount) return false;
-  if (ref.watch(saleTransactionTotalsSettingsProvider).transactionWiseDiscount) {
+  if (ref
+      .watch(saleTransactionTotalsSettingsProvider)
+      .transactionWiseDiscount) {
     return false;
   }
   return true;

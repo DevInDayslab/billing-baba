@@ -112,6 +112,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const _cardBorder = Color(0xFFE0E0E0);
 const _upperSectionCollapseDuration = Duration(milliseconds: 250);
 const _upperSectionCollapseCurve = Curves.easeInOut;
+
 /// Tab row + underline indicator + divider (TabBar divider disabled).
 const _desktopPinnedTabBarExtent = 44.0;
 const _tabActiveColor = Color(0xFFD32F2F);
@@ -213,6 +214,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   bool _allowPop = false;
   bool _isClosing = false;
   bool _formDetailsExpanded = true;
+
   /// Set after first successful save in Add Item flow when the dialog stays open.
   String? _savedItemId;
   String? _rackLocationId;
@@ -295,7 +297,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     final signature = _tabLayoutSignatureFor(settings, type);
     final tabs = _visibleTabs(settings, type);
     if (tabs.isEmpty) return;
-    if (_tabLayoutSignature == signature && _tabController.length == tabs.length) {
+    if (_tabLayoutSignature == signature &&
+        _tabController.length == tabs.length) {
       return;
     }
     _tabLayoutSignature = signature;
@@ -554,8 +557,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       }
       _syncMrpSaleDiscountController();
 
-      final tierMap =
-          ref.read(itemTierPricesProvider.notifier).tierPricesFor(item.id);
+      final tierMap = ref
+          .read(itemTierPricesProvider.notifier)
+          .tierPricesFor(item.id);
       var tiers = const <TierPriceModel>[];
       try {
         tiers = await service.fetchItemTierPrices(item.id);
@@ -563,7 +567,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         // Tier prices may be unavailable offline; form still opens from local item.
       }
 
-      final wholesaleFromTiers = tiers
+      final wholesaleFromTiers =
+          tiers
               .where((tier) => tier.pricingTier == 'tier_2')
               .map((tier) => tier.price)
               .firstOrNull ??
@@ -607,8 +612,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           _syncMinStockController(
             reorderLevel,
             ref.read(unitsProvider),
-            quantityDecimalPlaces:
-                ref.read(itemQuantityDecimalPlacesProvider),
+            quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
           );
         }
       }
@@ -804,10 +808,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   Future<void> _patchCalculateTaxBasedOnMrp(bool value) async {
-    await ref.read(itemSettingsProvider.notifier).patch(
-      (settings) => settings.copyWith(calculateTaxBasedOnMrp: value),
-      silent: true,
-    );
+    await ref
+        .read(itemSettingsProvider.notifier)
+        .patch(
+          (settings) => settings.copyWith(calculateTaxBasedOnMrp: value),
+          silent: true,
+        );
   }
 
   Widget _buildMaintainedTabPanel({
@@ -902,7 +908,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     if (normalized != raw) {
       _itemNameController.text = normalized;
     }
-    ref.read(addItemFormProvider.notifier).setItemNameFromController(normalized);
+    ref
+        .read(addItemFormProvider.notifier)
+        .setItemNameFromController(normalized);
   }
 
   void _syncPricingFieldsFromControllers(AddItemForm notifier) {
@@ -1243,11 +1251,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     final capacityChanged = form.rackCapacity != _initialRackCapacity;
     final hasWork =
         rackShelfHasPendingWork(
-      rack: rack,
-      initialRack: _initialRackLocation,
-      employee: employee,
-      pendingPhoto: _pendingRackPhoto,
-      locationId: _rackLocationId,
+          rack: rack,
+          initialRack: _initialRackLocation,
+          employee: employee,
+          pendingPhoto: _pendingRackPhoto,
+          locationId: _rackLocationId,
         ) ||
         capacityChanged;
 
@@ -1758,7 +1766,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           quantityDecimalPlaces: settings.quantityDecimalPlaces,
         );
       }
-      if (!settings.vyapar.serialTrackingEnabled && form.serialTrackingEnabled) {
+      if (!settings.vyapar.serialTrackingEnabled &&
+          form.serialTrackingEnabled) {
         notifier.clearSerialTracking();
       }
     });
@@ -2021,7 +2030,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             pinned: true,
             delegate: _AddItemPinnedTabBarDelegate(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: FormSpacing.page),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: FormSpacing.page,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -2100,7 +2111,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MobileAddItemImageStrip(
-          pendingPhotos: _pendingItemPhotos.map((media) => media.bytes).toList(),
+          pendingPhotos: _pendingItemPhotos
+              .map((media) => media.bytes)
+              .toList(),
           onAddPhoto: () => unawaited(_addItemPhoto()),
           onTapPendingPhoto: (index) => unawaited(_openPendingPhoto(index)),
           itemId: widget.editItem?.id,
@@ -2416,11 +2429,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                 ),
         ),
       ),
-      AddItemTabId.productDescription =>
-        MobileAddItemProductDescriptionSection(
-          descriptionController: _onlineStoreDescriptionController,
-          onDescriptionChanged: notifier.updateOnlineStoreDescription,
-        ),
+      AddItemTabId.productDescription => MobileAddItemProductDescriptionSection(
+        descriptionController: _onlineStoreDescriptionController,
+        onDescriptionChanged: notifier.updateOnlineStoreDescription,
+      ),
       AddItemTabId.manufacturing => Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: _buildManufacturingTab(form, notifier),
@@ -2536,7 +2548,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
               closeHostOnMoreSettings: true,
             ),
           ),
-          icon: const Icon(Icons.settings_outlined, color: AppColors.textSecondary),
+          icon: const Icon(
+            Icons.settings_outlined,
+            color: AppColors.textSecondary,
+          ),
           tooltip: 'Item settings',
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
@@ -2762,8 +2777,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       _minStockController.text = '';
       return;
     }
-    _minStockController.text =
-        IndianDecimalInputFormatter.formatCleanedDecimal(plain);
+    _minStockController.text = IndianDecimalInputFormatter.formatCleanedDecimal(
+      plain,
+    );
   }
 
   void _syncRackCapacityController(
@@ -2888,7 +2904,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       secondaryUnitId: form.secondaryUnitId,
       baseToSecondaryRate: baseToSecondaryRate,
     );
-    _rackCapacityController.text = _formatAddItemRackCapacityDisplay(newDisplay);
+    _rackCapacityController.text = _formatAddItemRackCapacityDisplay(
+      newDisplay,
+    );
     notifier.updateRackCapacity(baseQty.round());
   }
 

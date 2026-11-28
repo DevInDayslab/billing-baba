@@ -31,7 +31,9 @@ final saleEditTransactionDateAndTimeEnabledProvider = Provider<bool>((ref) {
 });
 
 /// Desktop: new sale documents open on the unified counter when enabled.
-final saleTransactionCreateUiProvider = Provider<SaleTransactionCreateUi>((ref) {
+final saleTransactionCreateUiProvider = Provider<SaleTransactionCreateUi>((
+  ref,
+) {
   final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
   return settings?.transactionCreateUi ?? SaleTransactionCreateUi.classicForm;
 });
@@ -53,7 +55,9 @@ Future<SaleInvoiceSettingsRepository> saleInvoiceSettingsRepository(
 ) async {
   final storage = await ref.watch(storageServiceProvider.future);
   final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-  final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
+  final cloudSync = await ref.watch(
+    businessClientPreferencesSyncProvider.future,
+  );
   return SaleInvoiceSettingsRepository(
     storage,
     businessId,

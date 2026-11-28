@@ -38,7 +38,9 @@ class _LoanAccountsListBody extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: showMobileAppBar ? AppBar(title: const Text('Loan accounts')) : null,
+      appBar: showMobileAppBar
+          ? AppBar(title: const Text('Loan accounts'))
+          : null,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.addLoanAccount),
         icon: const Icon(Icons.add),

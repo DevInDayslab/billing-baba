@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 ///
 /// Source: converted CBIC/GST directory (see `assets/data/hsn_sac_master.json`).
 class HsnSacCatalogLoader {
-  const HsnSacCatalogLoader({this.assetPath = 'assets/data/hsn_sac_master.json'});
+  const HsnSacCatalogLoader({
+    this.assetPath = 'assets/data/hsn_sac_master.json',
+  });
 
   final String assetPath;
 
@@ -30,8 +32,7 @@ class HsnSacCatalogLoader {
   ) {
     return switch (scope) {
       HsnSacPickerScope.goods => source.where((e) => e.isGoods).toList(),
-      HsnSacPickerScope.services =>
-        source.where((e) => e.isService).toList(),
+      HsnSacPickerScope.services => source.where((e) => e.isService).toList(),
       HsnSacPickerScope.all => source,
     };
   }
@@ -52,15 +53,17 @@ class HsnSacCatalogLoader {
       return source;
     }
 
-    return source.where((entry) {
-      final haystack = '${entry.code} ${entry.description}'.toLowerCase();
-      for (final token in tokens) {
-        if (!haystack.contains(token)) {
-          return false;
-        }
-      }
-      return true;
-    }).toList(growable: false);
+    return source
+        .where((entry) {
+          final haystack = '${entry.code} ${entry.description}'.toLowerCase();
+          for (final token in tokens) {
+            if (!haystack.contains(token)) {
+              return false;
+            }
+          }
+          return true;
+        })
+        .toList(growable: false);
   }
 }
 

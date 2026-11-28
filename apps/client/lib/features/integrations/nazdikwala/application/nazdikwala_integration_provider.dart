@@ -12,9 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final nazdikwalaIntegrationRepositoryProvider =
     FutureProvider<NazdikwalaIntegrationRepository>((ref) async {
-  final api = await ref.watch(apiClientProvider.future);
-  return NazdikwalaIntegrationRepository(api.dio);
-});
+      final api = await ref.watch(apiClientProvider.future);
+      return NazdikwalaIntegrationRepository(api.dio);
+    });
 
 enum NazdikwalaIntegrationUiPhase { disconnected, pairing, connected }
 
@@ -32,6 +32,7 @@ class NazdikwalaIntegrationState {
   final NazdikwalaIntegrationStatus? status;
   final NazdikwalaLinkChallenge? activeChallenge;
   final bool isBusy;
+
   /// True while the first remote status load runs after restoring local cache.
   final bool isHydrating;
   final String? errorMessage;
@@ -49,8 +50,9 @@ class NazdikwalaIntegrationState {
     return NazdikwalaIntegrationState(
       phase: phase ?? this.phase,
       status: status ?? this.status,
-      activeChallenge:
-          clearChallenge ? null : (activeChallenge ?? this.activeChallenge),
+      activeChallenge: clearChallenge
+          ? null
+          : (activeChallenge ?? this.activeChallenge),
       isBusy: isBusy ?? this.isBusy,
       isHydrating: isHydrating ?? this.isHydrating,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -190,8 +192,8 @@ class NazdikwalaIntegrationNotifier
       final phase = status.connected
           ? NazdikwalaIntegrationUiPhase.connected
           : pairing
-              ? NazdikwalaIntegrationUiPhase.pairing
-              : NazdikwalaIntegrationUiPhase.disconnected;
+          ? NazdikwalaIntegrationUiPhase.pairing
+          : NazdikwalaIntegrationUiPhase.disconnected;
       if (status.connected) {
         _stopPairingPoll();
         await _persistStatus(status);
@@ -399,5 +401,5 @@ class NazdikwalaIntegrationNotifier
 
 final nazdikwalaIntegrationProvider =
     NotifierProvider<NazdikwalaIntegrationNotifier, NazdikwalaIntegrationState>(
-  NazdikwalaIntegrationNotifier.new,
-);
+      NazdikwalaIntegrationNotifier.new,
+    );

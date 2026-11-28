@@ -426,7 +426,8 @@ class IncomeCategorySearchQuery extends _$IncomeCategorySearchQuery {
 }
 
 @riverpod
-class OtherIncomeTransactionSearchQuery extends _$OtherIncomeTransactionSearchQuery {
+class OtherIncomeTransactionSearchQuery
+    extends _$OtherIncomeTransactionSearchQuery {
   @override
   String build() => '';
 

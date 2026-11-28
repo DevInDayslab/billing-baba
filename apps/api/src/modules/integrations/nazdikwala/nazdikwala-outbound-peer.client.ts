@@ -148,7 +148,10 @@ export async function postNazdikwalaPartnerWebhook(
       body: payload,
       signal: AbortSignal.timeout(PEER_TIMEOUT_MS),
     });
-    return { ok: response.ok || response.status === 202, status: response.status };
+    return {
+      ok: response.ok || response.status === 202,
+      status: response.status,
+    };
   } catch {
     return { ok: false, status: 0 };
   }

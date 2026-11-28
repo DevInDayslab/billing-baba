@@ -104,11 +104,7 @@ export class AccountTransferService {
       if (!deleted) {
         throw new AppError('NOT_FOUND', 'Transfer not found', 404);
       }
-      await movement.voidForSource(
-        businessId,
-        'account_transfer',
-        transferId,
-      );
+      await movement.voidForSource(businessId, 'account_transfer', transferId);
     });
   }
 }

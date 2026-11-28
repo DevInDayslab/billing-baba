@@ -47,9 +47,11 @@ Future<void> applySaleScreenEditBootstrap({
     }
   }
 
-  ref.read(posCartProvider(sessionKey: sessionKey).notifier).applyHydratedState(
-    hydrated,
-  );
+  ref
+      .read(posCartProvider(sessionKey: sessionKey).notifier)
+      .applyHydratedState(
+        hydrated,
+      );
 }
 
 /// Handles `/sale-screen` query params for create and edit deep links.

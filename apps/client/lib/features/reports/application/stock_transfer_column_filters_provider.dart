@@ -63,7 +63,8 @@ class StockTransferColumnFiltersState {
   }
 }
 
-class StockTransferColumnFilters extends Notifier<StockTransferColumnFiltersState> {
+class StockTransferColumnFilters
+    extends Notifier<StockTransferColumnFiltersState> {
   @override
   StockTransferColumnFiltersState build() =>
       const StockTransferColumnFiltersState();
@@ -110,6 +111,9 @@ class StockTransferColumnFilters extends Notifier<StockTransferColumnFiltersStat
 }
 
 final stockTransferColumnFiltersProvider =
-    NotifierProvider<StockTransferColumnFilters, StockTransferColumnFiltersState>(
+    NotifierProvider<
+      StockTransferColumnFilters,
+      StockTransferColumnFiltersState
+    >(
       StockTransferColumnFilters.new,
     );

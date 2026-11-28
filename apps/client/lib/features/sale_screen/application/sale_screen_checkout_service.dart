@@ -74,9 +74,9 @@ class SaleScreenCheckoutService {
     required PosSaleService posSaleService,
     required PosSessionService sessionService,
     required SalesService salesService,
-  })  : _posSaleService = posSaleService,
-        _sessionService = sessionService,
-        _salesService = salesService;
+  }) : _posSaleService = posSaleService,
+       _sessionService = sessionService,
+       _salesService = salesService;
 
   final Ref ref;
   final PosSaleService _posSaleService;
@@ -114,8 +114,9 @@ class SaleScreenCheckoutService {
     }
 
     if (orderType == SaleScreenOrderType.pos) {
-      final useSystemDocumentDateTime =
-          !ref.read(saleEditTransactionDateAndTimeEnabledProvider);
+      final useSystemDocumentDateTime = !ref.read(
+        saleEditTransactionDateAndTimeEnabledProvider,
+      );
       final sale = await _posSaleService.completeSale(
         businessId: businessId,
         cart: cart,
@@ -137,8 +138,9 @@ class SaleScreenCheckoutService {
     }
 
     final session = await _sessionService.getOrOpenSession();
-    final useSystemDocumentDateTime =
-        !ref.read(saleEditTransactionDateAndTimeEnabledProvider);
+    final useSystemDocumentDateTime = !ref.read(
+      saleEditTransactionDateAndTimeEnabledProvider,
+    );
     final draftInput = mapPosCartToDraftInput(
       cart: cart,
       posSessionId: session.id,
@@ -317,7 +319,9 @@ class SaleScreenCheckoutService {
       final sourceId =
           item.returnSourceDocumentId ?? cart.returnSourceDocumentId;
       if (sourceId == null || sourceId.isEmpty) continue;
-      byDocument.putIfAbsent(sourceId, () => []).add(_returnItemFromCartLine(item));
+      byDocument
+          .putIfAbsent(sourceId, () => [])
+          .add(_returnItemFromCartLine(item));
     }
     return [
       for (final entry in byDocument.entries)

@@ -140,7 +140,8 @@ class NazdikwalaIntegrationStatus {
       nazdikwalaShopId: nazdikwalaShopId ?? this.nazdikwalaShopId,
       nazdikwalaVendorName: nazdikwalaVendorName ?? this.nazdikwalaVendorName,
       nazdikwalaVendorCity: nazdikwalaVendorCity ?? this.nazdikwalaVendorCity,
-      nazdikwalaVendorState: nazdikwalaVendorState ?? this.nazdikwalaVendorState,
+      nazdikwalaVendorState:
+          nazdikwalaVendorState ?? this.nazdikwalaVendorState,
       nazdikwalaVendorImageUrl:
           nazdikwalaVendorImageUrl ?? this.nazdikwalaVendorImageUrl,
       nazdikwalaVendorVerified:
@@ -178,7 +179,8 @@ class NazdikwalaIntegrationStatus {
 
   String? get displayLocation {
     final parts = <String>[
-      if (nazdikwalaVendorCity != null && nazdikwalaVendorCity!.trim().isNotEmpty)
+      if (nazdikwalaVendorCity != null &&
+          nazdikwalaVendorCity!.trim().isNotEmpty)
         nazdikwalaVendorCity!.trim(),
       if (nazdikwalaVendorState != null &&
           nazdikwalaVendorState!.trim().isNotEmpty)

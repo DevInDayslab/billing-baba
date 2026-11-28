@@ -9,8 +9,8 @@ import 'package:uuid/uuid.dart';
 
 final transactionLifecycleServiceProvider =
     Provider<TransactionLifecycleService>((ref) {
-  return TransactionLifecycleService(ref);
-});
+      return TransactionLifecycleService(ref);
+    });
 
 class TransactionLifecycleService {
   TransactionLifecycleService(this._ref);
@@ -57,9 +57,9 @@ class TransactionLifecycleService {
     final db = _ref.read(appDatabaseProvider);
     switch (entityType) {
       case 'sales_document':
-        await (db.update(db.salesDocumentsLocal)
-              ..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.salesDocumentsLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           SalesDocumentsLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),
@@ -67,9 +67,9 @@ class TransactionLifecycleService {
           ),
         );
       case 'purchase_document':
-        await (db.update(db.purchaseDocumentsLocal)
-              ..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.purchaseDocumentsLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           PurchaseDocumentsLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),
@@ -77,8 +77,9 @@ class TransactionLifecycleService {
           ),
         );
       case 'expense':
-        await (db.update(db.expensesLocal)..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.expensesLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           ExpensesLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),
@@ -86,9 +87,9 @@ class TransactionLifecycleService {
           ),
         );
       case 'other_income':
-        await (db.update(db.otherIncomesLocal)
-              ..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.otherIncomesLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           OtherIncomesLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),
@@ -96,9 +97,9 @@ class TransactionLifecycleService {
           ),
         );
       case 'loan_transaction':
-        await (db.update(db.loanTransactionsLocal)
-              ..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.loanTransactionsLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           LoanTransactionsLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),

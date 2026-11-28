@@ -56,6 +56,7 @@ class _InventoryListPanelToolbarState extends State<InventoryListPanelToolbar> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   Timer? _debounce;
+
   /// Inline search field visible (not collapsed to icon-only).
   late bool _searchFieldExpanded;
 
@@ -282,7 +283,8 @@ class _InventoryListPanelToolbarState extends State<InventoryListPanelToolbar> {
     const labeledAddMinWidth = 88.0;
     const dropdownWidth = inventoryDropdownWidth + 1;
     const gap = 4.0;
-    final required = _toolbarControlHeight +
+    final required =
+        _toolbarControlHeight +
         labeledAddMinWidth +
         dropdownWidth +
         menuWidth +

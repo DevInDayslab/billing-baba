@@ -274,8 +274,9 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
   Widget build(BuildContext context) {
     final form = ref.watch(paymentInFormProvider);
     final notifier = ref.read(paymentInFormProvider.notifier);
-    final showDiscount =
-        ref.watch(saleTransactionFeaturesProvider).discountDuringPayment;
+    final showDiscount = ref
+        .watch(saleTransactionFeaturesProvider)
+        .discountDuringPayment;
     final closingBalance = form.partyId != null
         ? form.projectedBalanceAfterPayment
         : 0.0;
@@ -361,8 +362,9 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
                             ),
                           ),
                           PaymentAccountField(
-                            paymentMode:
-                                SalesPaymentModes.toApi(form.paymentType),
+                            paymentMode: SalesPaymentModes.toApi(
+                              form.paymentType,
+                            ),
                             selectedAccountId: form.bankAccountId,
                             onChanged: notifier.updateBankAccountId,
                           ),

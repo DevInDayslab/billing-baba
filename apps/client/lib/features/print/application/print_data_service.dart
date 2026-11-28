@@ -117,8 +117,8 @@ class PrintDataService {
       assetsFuture.then((value) => assets = value),
     ]);
 
-    final showChallanPricing = request.kind !=
-            PrintableDocumentKind.deliveryChallan ||
+    final showChallanPricing =
+        request.kind != PrintableDocumentKind.deliveryChallan ||
         deliveryChallanPrintAmount;
 
     return PrintableDocument(

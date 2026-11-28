@@ -110,10 +110,11 @@ class PartyPaymentLedgerLocalSync {
   String _documentDateFromPayment(String paymentDate) {
     final parsed = DateTime.tryParse(paymentDate);
     if (parsed != null) {
-      return DateTime(parsed.year, parsed.month, parsed.day)
-          .toIso8601String()
-          .split('T')
-          .first;
+      return DateTime(
+        parsed.year,
+        parsed.month,
+        parsed.day,
+      ).toIso8601String().split('T').first;
     }
     final trimmed = paymentDate.trim();
     if (trimmed.length >= 10) return trimmed.substring(0, 10);

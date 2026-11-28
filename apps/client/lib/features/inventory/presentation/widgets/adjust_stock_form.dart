@@ -98,7 +98,9 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
       if (current == null || current.isEmpty) {
         unawaited(ref.read(inventoryGodownsProvider.notifier).refresh());
       }
-      _hydrateUnitIds(ref.read(inventoryUnitsProvider).value ?? catalogInventoryUnits());
+      _hydrateUnitIds(
+        ref.read(inventoryUnitsProvider).value ?? catalogInventoryUnits(),
+      );
       unawaited(_hydrateBaseUnitFromDetail());
     });
   }
@@ -178,7 +180,8 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
     );
     secondaryId ??= conversions
         .map((conversion) {
-          if (conversion.toUnitId != null && conversion.toUnitId != baseUnitId) {
+          if (conversion.toUnitId != null &&
+              conversion.toUnitId != baseUnitId) {
             return conversion.toUnitId;
           }
           if (conversion.fromUnitId != null &&
@@ -193,7 +196,8 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
       baseUnitId: baseUnitId,
       conversions: conversions,
     );
-    if (listEquals(linkedIds, _linkedUnitIds) && secondaryId == _secondaryUnitId) {
+    if (listEquals(linkedIds, _linkedUnitIds) &&
+        secondaryId == _secondaryUnitId) {
       return;
     }
     setState(() {

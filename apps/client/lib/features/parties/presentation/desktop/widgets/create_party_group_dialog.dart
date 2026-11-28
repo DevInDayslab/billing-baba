@@ -47,7 +47,8 @@ class _CreatePartyGroupDialog extends ConsumerStatefulWidget {
       _CreatePartyGroupDialogState();
 }
 
-class _CreatePartyGroupDialogState extends ConsumerState<_CreatePartyGroupDialog> {
+class _CreatePartyGroupDialogState
+    extends ConsumerState<_CreatePartyGroupDialog> {
   late final TextEditingController _nameController;
   var _asSubgroup = false;
   String _parentName = '';
@@ -191,10 +192,12 @@ Future<String?> createPartyGroupFromDialog(
   );
   if (result == null || !context.mounted) return null;
 
-  final added = ref.read(partyGroupsProvider.notifier).addGroup(
-    result.name,
-    parentName: result.parentName,
-  );
+  final added = ref
+      .read(partyGroupsProvider.notifier)
+      .addGroup(
+        result.name,
+        parentName: result.parentName,
+      );
   if (added && result.parentName != null) {
     ref
         .read(expandedPartyGroupParentsProvider.notifier)

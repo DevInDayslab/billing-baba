@@ -333,7 +333,8 @@ class _BusinessCardState extends State<BusinessCard> {
               syncOn: syncOn,
               backupUi: backupUi,
               onPressed: widget.onSyncToggle,
-              enabled: widget.onSyncToggle != null &&
+              enabled:
+                  widget.onSyncToggle != null &&
                   !(isInvitePending && !isExpired) &&
                   !isExpired,
             ),
@@ -404,7 +405,8 @@ class _CompanySyncCloudButton extends StatelessWidget {
   String get _tooltipMessage {
     final phase = backupUi.phase;
     if (phase == CompanyBackupPhase.syncing) return 'Backing up…';
-    if (phase == CompanyBackupPhase.failed) return 'Backup failed · Tap to turn sync on';
+    if (phase == CompanyBackupPhase.failed)
+      return 'Backup failed · Tap to turn sync on';
     if (phase == CompanyBackupPhase.succeeded && backupUi.completedAt != null) {
       final at = _timeFormat.format(backupUi.completedAt!);
       return 'Backed up · $at';

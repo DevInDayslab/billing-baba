@@ -50,7 +50,11 @@ export const createNazdikwalaIntegrationRoutes = (
     const userAuth = [authenticate, requireBusiness, requireOwnerOrManager];
     const userRead = [authenticate, requireBusiness];
 
-    app.post('/nazdikwala/link/initiate', { preHandler: userAuth }, controller.initiate);
+    app.post(
+      '/nazdikwala/link/initiate',
+      { preHandler: userAuth },
+      controller.initiate,
+    );
     app.post(
       '/nazdikwala/link/preview',
       { preHandler: [platformHmac] },
@@ -78,7 +82,11 @@ export const createNazdikwalaIntegrationRoutes = (
       { preHandler: userAuth },
       controller.importCatalogProducts,
     );
-    app.post('/nazdikwala/disconnect', { preHandler: userAuth }, controller.disconnect);
+    app.post(
+      '/nazdikwala/disconnect',
+      { preHandler: userAuth },
+      controller.disconnect,
+    );
     app.post(
       '/nazdikwala/credentials/rotate',
       { preHandler: userAuth },
@@ -89,7 +97,11 @@ export const createNazdikwalaIntegrationRoutes = (
       { preHandler: userAuth },
       controller.rotatePlatformSecret,
     );
-    app.post('/nazdikwala/reconnect', { preHandler: userAuth }, controller.reconnect);
+    app.post(
+      '/nazdikwala/reconnect',
+      { preHandler: userAuth },
+      controller.reconnect,
+    );
     app.post(
       '/nazdikwala/partner/ping',
       { preHandler: [partnerHmac] },

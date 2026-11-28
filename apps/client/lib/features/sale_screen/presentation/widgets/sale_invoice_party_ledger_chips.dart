@@ -44,7 +44,8 @@ class SaleInvoicePartyLedgerChips extends ConsumerWidget {
         ? ref.watch(partyHiddenLedgerSummaryProvider(party.id))
         : null;
 
-    final hiddenBalance = hiddenSummary?.maybeWhen(
+    final hiddenBalance =
+        hiddenSummary?.maybeWhen(
           data: (summary) => summary.hiddenLedgerBalance,
           orElse: () => party.unrecoveredAmount,
         ) ??

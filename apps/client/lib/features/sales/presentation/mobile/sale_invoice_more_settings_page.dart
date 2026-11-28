@@ -253,8 +253,7 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
             SettingsTile(
               title: 'Passcode for Edit/Delete',
               value:
-                  (ref.watch(devicePasscodeProvider).value?.editDelete ??
-                      false)
+                  (ref.watch(devicePasscodeProvider).value?.editDelete ?? false)
                   ? 'Enabled'
                   : 'Disabled',
               onTap: () => Navigator.of(context).push(

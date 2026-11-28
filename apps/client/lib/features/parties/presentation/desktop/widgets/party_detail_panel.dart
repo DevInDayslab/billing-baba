@@ -168,8 +168,7 @@ class _PartyDetailHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final permissions = ref.watch(permissionServiceProvider);
     final canEditParty = permissions.canEdit(PermissionModule.party);
-    final canUsePaymentReminder =
-        ref.watch(canUsePartyPaymentReminderProvider);
+    final canUsePaymentReminder = ref.watch(canUsePartyPaymentReminderProvider);
     final outstanding = ledgerAsync.maybeWhen(
       data: (ledger) => ledger.summary.outstanding,
       orElse: () => party.balance,

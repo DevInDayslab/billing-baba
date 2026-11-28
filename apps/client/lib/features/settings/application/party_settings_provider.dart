@@ -9,13 +9,16 @@ import 'package:billing_baba/features/settings/application/business_client_prefe
 import 'package:billing_baba/features/settings/repositories/party_settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final partySettingsRepositoryProvider =
-    FutureProvider<PartySettingsRepository>((ref) async {
-      final storage = await ref.watch(storageServiceProvider.future);
-      final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-      final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
-      return PartySettingsRepository(storage, businessId, cloudSync: cloudSync);
-    });
+final partySettingsRepositoryProvider = FutureProvider<PartySettingsRepository>(
+  (ref) async {
+    final storage = await ref.watch(storageServiceProvider.future);
+    final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
+    final cloudSync = await ref.watch(
+      businessClientPreferencesSyncProvider.future,
+    );
+    return PartySettingsRepository(storage, businessId, cloudSync: cloudSync);
+  },
+);
 
 final partySettingsProvider =
     AsyncNotifierProvider<PartySettingsNotifier, PartySettings>(
@@ -31,10 +34,7 @@ final partyShippingAddressEnabledProvider = Provider<bool>((ref) {
 });
 
 final partyPrintShippingAddressEnabledProvider = Provider<bool>((ref) {
-  return ref
-          .watch(partySettingsProvider)
-          .value
-          ?.printShippingAddressEnabled ??
+  return ref.watch(partySettingsProvider).value?.printShippingAddressEnabled ??
       true;
 });
 
@@ -52,8 +52,7 @@ final partyHiddenLedgerEnabledProvider = Provider<bool>((ref) {
 });
 
 final partyPaymentReminderEnabledProvider = Provider<bool>((ref) {
-  return ref.watch(partySettingsProvider).value?.paymentReminderEnabled ??
-      true;
+  return ref.watch(partySettingsProvider).value?.paymentReminderEnabled ?? true;
 });
 
 /// Send / schedule payment reminders (party setting + share permission).

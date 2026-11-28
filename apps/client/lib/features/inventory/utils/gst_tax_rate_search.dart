@@ -197,7 +197,9 @@ abstract final class GstTaxRateSearch {
     String haystack,
     String title,
   ) {
-    if (haystack.split(' ').any((word) => word == token || word.startsWith(token))) {
+    if (haystack
+        .split(' ')
+        .any((word) => word == token || word.startsWith(token))) {
       return true;
     }
     return title.contains(token) || haystack.contains(token);

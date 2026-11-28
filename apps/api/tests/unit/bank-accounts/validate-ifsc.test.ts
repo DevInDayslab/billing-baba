@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { normalizeIfsc, validateIfsc } from '../../../src/modules/bank-accounts/domain/validate-ifsc';
+import {
+  normalizeIfsc,
+  validateIfsc,
+} from '../../../src/modules/bank-accounts/domain/validate-ifsc';
 
 describe('validateIfsc', () => {
   test('accepts valid IFSC', () => {

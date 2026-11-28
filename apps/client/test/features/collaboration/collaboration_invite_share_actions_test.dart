@@ -35,16 +35,16 @@ void main() {
     dotenv.loadFromString(envString: 'WEBSITE_URL=https://billingbaba.com\n');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      switch (call.method) {
-        case 'Clipboard.setData':
-          clipboardText = call.arguments['text'] as String?;
-          return null;
-        case 'Clipboard.getData':
-          return <String, dynamic>{'text': clipboardText};
-        default:
-          return null;
-      }
-    });
+          switch (call.method) {
+            case 'Clipboard.setData':
+              clipboardText = call.arguments['text'] as String?;
+              return null;
+            case 'Clipboard.getData':
+              return <String, dynamic>{'text': clipboardText};
+            default:
+              return null;
+          }
+        });
   });
 
   setUp(() {
@@ -62,7 +62,9 @@ void main() {
 
     test('waMeDigitsForContact returns null for email', () {
       expect(
-        CollaborationInviteShareActions.waMeDigitsForContact('user@example.com'),
+        CollaborationInviteShareActions.waMeDigitsForContact(
+          'user@example.com',
+        ),
         isNull,
       );
     });
@@ -78,12 +80,18 @@ void main() {
       final invite = _invitation(
         expiresAt: DateTime.now().subtract(const Duration(days: 1)),
       );
-      expect(CollaborationInviteShareActions.canShareInvitation(invite), isFalse);
+      expect(
+        CollaborationInviteShareActions.canShareInvitation(invite),
+        isFalse,
+      );
     });
 
     test('canShareInvitation blocks accepted invite', () {
       final invite = _invitation(status: InvitationStatus.accepted);
-      expect(CollaborationInviteShareActions.canShareInvitation(invite), isFalse);
+      expect(
+        CollaborationInviteShareActions.canShareInvitation(invite),
+        isFalse,
+      );
     });
 
     test('buildInviteMessage contains invite link', () {
@@ -117,11 +125,12 @@ void main() {
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
-                onPressed: () => CollaborationInviteShareActions.finishShareAttempt(
-                  context,
-                  invitation: invite,
-                  opened: false,
-                ),
+                onPressed: () =>
+                    CollaborationInviteShareActions.finishShareAttempt(
+                      context,
+                      invitation: invite,
+                      opened: false,
+                    ),
                 child: const Text('fail'),
               ),
             ),

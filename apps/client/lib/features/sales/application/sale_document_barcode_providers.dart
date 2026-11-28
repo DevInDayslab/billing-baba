@@ -24,13 +24,13 @@ class _SaleDocumentBarcodeSerialRowMap extends Notifier<Map<String, int?>> {
 
 final _saleDocumentBarcodeItemRowMapProvider =
     NotifierProvider<_SaleDocumentBarcodeItemRowMap, Map<String, int?>>(
-  _SaleDocumentBarcodeItemRowMap.new,
-);
+      _SaleDocumentBarcodeItemRowMap.new,
+    );
 
 final _saleDocumentBarcodeSerialRowMapProvider =
     NotifierProvider<_SaleDocumentBarcodeSerialRowMap, Map<String, int?>>(
-  _SaleDocumentBarcodeSerialRowMap.new,
-);
+      _SaleDocumentBarcodeSerialRowMap.new,
+    );
 
 int? saleDocumentBarcodeItemRow(WidgetRef ref, String sessionKey) {
   return ref

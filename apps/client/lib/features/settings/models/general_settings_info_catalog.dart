@@ -34,8 +34,7 @@ abstract final class GeneralSettingsInfoCatalog {
       GeneralSettingsInfoKey.enablePasscode => const [
         SettingsInfoSection(
           title: 'What is this?',
-          body:
-              'Enabling this will ask you to set up passcode for the app.',
+          body: 'Enabling this will ask you to set up passcode for the app.',
         ),
         SettingsInfoSection(
           title: 'How it is used?',

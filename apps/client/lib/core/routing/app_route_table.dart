@@ -293,8 +293,7 @@ GoRouter createAppRouter({
           final withoutCompany =
               status == AuthStatus.needsBusinessSelection ||
               status == AuthStatus.needsBusinessCreation;
-          if (withoutCompany &&
-              AppRoutes.isPlansPricingRoute(state.uri.path)) {
+          if (withoutCompany && AppRoutes.isPlansPricingRoute(state.uri.path)) {
             return StandalonePlansFrame(child: child);
           }
           return shellBuilder(context, state, child);
@@ -905,7 +904,8 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.developer,
-            redirect: (_, _) => _developerRedirect() ?? AppRoutes.developerComponents,
+            redirect: (_, _) =>
+                _developerRedirect() ?? AppRoutes.developerComponents,
           ),
           GoRoute(
             path: AppRoutes.developerComponents,

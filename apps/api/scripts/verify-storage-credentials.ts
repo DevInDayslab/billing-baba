@@ -5,7 +5,11 @@
  *   railway service billing-baba-api
  *   railway run -- bun scripts/verify-storage-credentials.ts
  */
-import { ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { RailwayS3Provider } from '../src/providers/storage/railway-s3-provider';
 
 function requireEnv(name: string): string {
@@ -94,7 +98,10 @@ async function main(): Promise<void> {
   });
   if (!presignedPut.ok) {
     const text = await presignedPut.text();
-    console.error(`FAIL presigned PUT (${presignedPut.status})`, text.slice(0, 200));
+    console.error(
+      `FAIL presigned PUT (${presignedPut.status})`,
+      text.slice(0, 200),
+    );
     process.exit(1);
   }
   console.log('OK  presigned PUT (client upload path)');

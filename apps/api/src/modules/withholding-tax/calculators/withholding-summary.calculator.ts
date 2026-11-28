@@ -44,7 +44,9 @@ export function buildWithholdingSummaryRows(rows: EntryRow[]) {
   }));
 }
 
-export function summaryTotals(rows: ReturnType<typeof buildWithholdingSummaryRows>) {
+export function summaryTotals(
+  rows: ReturnType<typeof buildWithholdingSummaryRows>,
+) {
   const base = rows.reduce((sum, r) => sum + Number(r.base_amount), 0);
   const tax = rows.reduce((sum, r) => sum + Number(r.tax_amount), 0);
   const pending = rows.reduce((sum, r) => sum + Number(r.pending), 0);

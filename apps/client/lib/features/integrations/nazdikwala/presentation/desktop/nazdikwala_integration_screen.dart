@@ -21,6 +21,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shimmer/shimmer.dart';
+
 class NazdikwalaIntegrationScreen extends ConsumerStatefulWidget {
   const NazdikwalaIntegrationScreen({super.key});
 
@@ -60,9 +61,7 @@ class _NazdikwalaIntegrationScreenState
       if (!mounted) return;
       final phase = ref.read(nazdikwalaIntegrationProvider).phase;
       if (phase == NazdikwalaIntegrationUiPhase.connected) {
-        ref
-            .read(nazdikwalaIntegrationProvider.notifier)
-            .refresh(silent: true);
+        ref.read(nazdikwalaIntegrationProvider.notifier).refresh(silent: true);
       }
     });
   }
@@ -109,10 +108,12 @@ class _NazdikwalaIntegrationScreenState
           ],
           const SizedBox(height: AppSpacing.lg),
           switch (integration.phase) {
-            NazdikwalaIntegrationUiPhase.disconnected =>
-              _DisconnectedBody(integration: integration),
-            NazdikwalaIntegrationUiPhase.pairing =>
-              _PairingBody(integration: integration),
+            NazdikwalaIntegrationUiPhase.disconnected => _DisconnectedBody(
+              integration: integration,
+            ),
+            NazdikwalaIntegrationUiPhase.pairing => _PairingBody(
+              integration: integration,
+            ),
             NazdikwalaIntegrationUiPhase.connected =>
               integration.isHydrating && integration.status == null
                   ? const _ConnectedSkeleton()
@@ -263,8 +264,8 @@ class _DisconnectedBody extends ConsumerWidget {
             onPressed: integration.isBusy
                 ? null
                 : () => ref
-                    .read(nazdikwalaIntegrationProvider.notifier)
-                    .startPairing(),
+                      .read(nazdikwalaIntegrationProvider.notifier)
+                      .startPairing(),
             icon: integration.isBusy
                 ? const SizedBox(
                     width: 18,
@@ -434,7 +435,7 @@ class _ConnectedSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-  return Shimmer.fromColors(
+    return Shimmer.fromColors(
       baseColor: _cardGreen,
       highlightColor: AppColors.surface,
       child: Container(
@@ -634,8 +635,8 @@ class _ConnectedBody extends ConsumerWidget {
                 onPressed: integration.isBusy
                     ? null
                     : () => ref
-                        .read(nazdikwalaIntegrationProvider.notifier)
-                        .reconnect(),
+                          .read(nazdikwalaIntegrationProvider.notifier)
+                          .reconnect(),
                 child: const Text('Reconnect'),
               ),
           ],
@@ -849,7 +850,7 @@ class _LinkedActiveCard extends ConsumerWidget {
     final local = at.toLocal();
     final now = DateTime.now();
     final time = DateFormat.jm().format(local);
-  if (local.year == now.year &&
+    if (local.year == now.year &&
         local.month == now.month &&
         local.day == now.day) {
       return 'Today, $time';
@@ -1142,13 +1143,11 @@ class _IntegrationActionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground =
-        destructive ? AppColors.error : AppColors.primary;
+    final foreground = destructive ? AppColors.error : AppColors.primary;
     final border = destructive
         ? AppColors.error.withValues(alpha: 0.35)
         : AppColors.divider;
-    final background =
-        destructive ? AppColors.dangerSoft : AppColors.surface;
+    final background = destructive ? AppColors.dangerSoft : AppColors.surface;
 
     final button = OutlinedButton.icon(
       onPressed: onPressed,

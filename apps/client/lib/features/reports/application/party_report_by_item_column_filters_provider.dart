@@ -47,8 +47,7 @@ class PartyReportByItemColumnFiltersState {
           : (saleAmountColumnFilter ?? this.saleAmountColumnFilter),
       purchaseQuantityColumnFilter: clearPurchaseQuantityColumnFilter
           ? null
-          : (purchaseQuantityColumnFilter ??
-                this.purchaseQuantityColumnFilter),
+          : (purchaseQuantityColumnFilter ?? this.purchaseQuantityColumnFilter),
       purchaseAmountColumnFilter: clearPurchaseAmountColumnFilter
           ? null
           : (purchaseAmountColumnFilter ?? this.purchaseAmountColumnFilter),

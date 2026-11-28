@@ -357,8 +357,10 @@ class _PartyDetailPhoneDropdownState extends State<_PartyDetailPhoneDropdown> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxPhoneWidth = constraints.maxWidth.isFinite
-            ? (constraints.maxWidth - _chevronWidth - _gapAfterPhone)
-                .clamp(0.0, double.infinity)
+            ? (constraints.maxWidth - _chevronWidth - _gapAfterPhone).clamp(
+                0.0,
+                double.infinity,
+              )
             : double.infinity;
 
         return MenuAnchor(

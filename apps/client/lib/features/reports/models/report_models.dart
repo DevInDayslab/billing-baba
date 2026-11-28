@@ -536,14 +536,14 @@ class ReportExpenseCategoryRow {
 
   final String categoryId;
   final String category;
+
   /// `direct` or `indirect` from expense category master.
   final String categoryType;
   final double amount;
   final int count;
 
-  String get categoryTypeLabel => categoryType == 'indirect'
-      ? 'Indirect Expense'
-      : 'Direct Expense';
+  String get categoryTypeLabel =>
+      categoryType == 'indirect' ? 'Indirect Expense' : 'Direct Expense';
 }
 
 class ReportExpenseItemRow {

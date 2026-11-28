@@ -7,6 +7,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_da
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_filter_dropdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 /// Date range picker for reports — days after today cannot be selected.
 class ReportDateRangePickerAnchor extends StatelessWidget {
   const ReportDateRangePickerAnchor({
@@ -31,8 +32,7 @@ class ReportDateRangePickerAnchor extends StatelessWidget {
       initialRange: initialRange,
       lastSelectableDate: reportLastSelectableDay(),
       singleDate: singleDate,
-      onRangeSelected: (range) =>
-          onRangeSelected(clampReportDateRange(range)),
+      onRangeSelected: (range) => onRangeSelected(clampReportDateRange(range)),
       child: child,
     );
   }

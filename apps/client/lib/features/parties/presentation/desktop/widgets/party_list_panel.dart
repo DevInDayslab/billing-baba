@@ -399,9 +399,7 @@ class _PartyListTile extends StatelessWidget {
                 party: party,
                 searchQuery: searchQuery,
                 nameStyle: InventoryStyles.listCellStyle.copyWith(
-                  fontWeight: isSelected
-                      ? FontWeight.w600
-                      : FontWeight.w500,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: party.isActive
                       ? AppColors.textPrimary
                       : AppColors.textSecondary,

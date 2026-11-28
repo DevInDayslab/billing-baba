@@ -744,7 +744,9 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
           unawaited(showSubscriptionRequiredDialog(context, ref: ref));
         } else {
           _showCreateErrorDialog(message);
-          ref.read(createBusinessFormProvider.notifier).acknowledgeErrorDialog();
+          ref
+              .read(createBusinessFormProvider.notifier)
+              .acknowledgeErrorDialog();
         }
       }
     });
@@ -783,15 +785,15 @@ class _CreateBusinessSheetState extends ConsumerState<_CreateBusinessSheet> {
       },
       signaturePreviewBytes: _signaturePreviewBytes,
       onPickSignature: _pickSignature,
-      onAdjustSignature:
-          _signaturePreviewBytes != null ? _recropSignature : null,
+      onAdjustSignature: _signaturePreviewBytes != null
+          ? _recropSignature
+          : null,
       hasPaymentDetails: _hasPaymentDetails,
       onOpenPaymentDetails: _openPaymentDetailsDialog,
       onCancel: formState.isSubmitting ? null : _requestClose,
       onSubmit: _submit,
       gstinClientError: _gstinClientError,
-      onClearSignature:
-          _signaturePreviewBytes != null ? _clearSignature : null,
+      onClearSignature: _signaturePreviewBytes != null ? _clearSignature : null,
       gstinReadOnly: gstFieldLocked,
       gstCompanyLimitHint: gstFieldLocked
           ? GstCompanyLimit.fieldBlockedHint(gstLimit)

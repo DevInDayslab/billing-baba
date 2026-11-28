@@ -21,7 +21,8 @@ class _GeneralPasscodeSetupDialog extends StatefulWidget {
       _GeneralPasscodeSetupDialogState();
 }
 
-class _GeneralPasscodeSetupDialogState extends State<_GeneralPasscodeSetupDialog> {
+class _GeneralPasscodeSetupDialogState
+    extends State<_GeneralPasscodeSetupDialog> {
   final _controller = TextEditingController();
   String? _error;
   var _shakeCount = 0;

@@ -6,6 +6,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/add_item_settings_flow.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 const _panelBorder = Color(0xFFE0E0E0);
 
 /// Slide-in item settings while adding or editing an item (desktop).
@@ -73,20 +74,20 @@ class _ItemSettingsSidePanel extends StatelessWidget {
           child: SizedBox(
             width: panelWidth,
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Divider(height: 1, color: _panelBorder),
-              Expanded(
-                child: AddItemSettingsFlow(
-                  layout: AddItemSettingsLayout.desktop,
-                  onClose: onClose,
-                  onMoreSettings: onMoreSettings,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Divider(height: 1, color: _panelBorder),
+                Expanded(
+                  child: AddItemSettingsFlow(
+                    layout: AddItemSettingsLayout.desktop,
+                    onClose: onClose,
+                    onMoreSettings: onMoreSettings,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }

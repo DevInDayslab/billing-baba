@@ -285,10 +285,9 @@ class _MobileHomeTransactionDetailsTabState
                     hasScrollBody: false,
                     child: Padding(
                       padding: EdgeInsets.only(
-                        bottom:
-                            MobileBottomNavigation.homeTabScrollBottomInset(
-                              context,
-                            ),
+                        bottom: MobileBottomNavigation.homeTabScrollBottomInset(
+                          context,
+                        ),
                       ),
                       child: const MobileEmptyState(
                         title: 'No transactions found',

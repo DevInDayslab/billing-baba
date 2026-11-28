@@ -28,10 +28,11 @@ abstract final class GstinVerificationErrorMapper {
         'GST_VERIFY_RATE_LIMITED' => rateLimited,
         'GST_VERIFY_UNAVAILABLE' ||
         'GST_VERIFY_NOT_CONFIGURED' ||
-        'GST_VERIFY_AUTH_FAILED' =>
-          _preferApiMessage(apiMessage, unavailable),
-        'VALIDATION_ERROR' =>
-          _preferApiMessage(apiMessage, 'Please enter a valid GSTIN.'),
+        'GST_VERIFY_AUTH_FAILED' => _preferApiMessage(apiMessage, unavailable),
+        'VALIDATION_ERROR' => _preferApiMessage(
+          apiMessage,
+          'Please enter a valid GSTIN.',
+        ),
         _ => _preferApiMessage(apiMessage, genericFailure),
       };
     }

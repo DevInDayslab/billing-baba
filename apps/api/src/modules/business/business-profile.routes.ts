@@ -15,7 +15,11 @@ export const createBusinessProfileRoutes = (
 
   return async (app) => {
     app.get('/profile', { preHandler: withBusiness }, controller.getProfile);
-    app.put('/profile', { preHandler: ownerBusiness }, controller.updateProfile);
+    app.put(
+      '/profile',
+      { preHandler: ownerBusiness },
+      controller.updateProfile,
+    );
     app.get(
       '/commerce-settings',
       { preHandler: withBusiness },

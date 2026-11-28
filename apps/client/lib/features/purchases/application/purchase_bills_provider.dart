@@ -464,7 +464,9 @@ class PurchaseBills extends _$PurchaseBills {
     }
     if (bill != null && !bill.isDraft) {
       try {
-        await ref.read(transactionLifecycleServiceProvider).deleteTransaction(
+        await ref
+            .read(transactionLifecycleServiceProvider)
+            .deleteTransaction(
               entityType: 'purchase_document',
               entityId: documentId,
             );

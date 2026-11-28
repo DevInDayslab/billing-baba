@@ -19,8 +19,9 @@ class MobileMenuBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final permissions = ref.watch(permissionServiceProvider);
-    final showCompanySwitcher =
-        ref.watch(accountCompanyAccessProvider).showCompanySwitcher;
+    final showCompanySwitcher = ref
+        .watch(accountCompanyAccessProvider)
+        .showCompanySwitcher;
     final enableOtherIncome =
         ref.watch(generalSettingsProvider).value?.enableOtherIncome ?? true;
     final expandedSectionId = ref.watch(mobileMenuExpandedSectionProvider);

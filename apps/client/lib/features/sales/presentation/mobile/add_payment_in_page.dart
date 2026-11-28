@@ -256,12 +256,16 @@ class _MobileAddPaymentInPageState
               notifier.updateReceivedAmount(double.tryParse(value) ?? 0);
             },
           ),
-          if (ref.watch(saleTransactionFeaturesProvider).discountDuringPayment) ...[
+          if (ref
+              .watch(saleTransactionFeaturesProvider)
+              .discountDuringPayment) ...[
             const SizedBox(height: AppSpacing.lg),
             MobileSaleFormField(
               label: 'Discount',
               controller: _discountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
               ],

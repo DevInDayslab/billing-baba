@@ -116,8 +116,7 @@ Future<ProviderContainer> _pumpApp(
         appRouterProvider.overrideWithValue(router),
         companyDirectoryProvider.overrideWith((ref) async => []),
         appLockRepositoryProvider.overrideWith(
-          (ref) async =>
-              AppLockRepository(storage, ref.watch(_currentCompany)),
+          (ref) async => AppLockRepository(storage, ref.watch(_currentCompany)),
         ),
         legacyPasscodeSettingsProvider.overrideWithValue(
           () async => DevicePasscodeSettings.off,

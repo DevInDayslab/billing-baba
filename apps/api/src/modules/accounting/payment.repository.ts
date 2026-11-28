@@ -177,10 +177,7 @@ export class PaymentRepository {
       .select()
       .from(payments)
       .where(
-        and(
-          eq(payments.id, paymentId),
-          eq(payments.businessId, businessId),
-        ),
+        and(eq(payments.id, paymentId), eq(payments.businessId, businessId)),
       )
       .limit(1);
 

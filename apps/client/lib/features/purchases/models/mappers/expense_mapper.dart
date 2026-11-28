@@ -76,7 +76,8 @@ class ExpenseMapper {
       id: dto.id,
       categoryId: dto.categoryId,
       expenseItemId: expenseItemId,
-      itemId: expenseItemId ??
+      itemId:
+          expenseItemId ??
           itemGroupKey(
             categoryId: dto.categoryId,
             description: description,

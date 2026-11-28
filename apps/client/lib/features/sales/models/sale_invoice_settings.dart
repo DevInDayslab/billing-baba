@@ -385,8 +385,7 @@ class SaleInvoiceSettings {
           wholesalePriceToggleOnInvoice ?? this.wholesalePriceToggleOnInvoice,
       billingFormMode: billingFormMode ?? this.billingFormMode,
       transactionCreateUi: transactionCreateUi ?? this.transactionCreateUi,
-      saleScreenWindowMode:
-          saleScreenWindowMode ?? this.saleScreenWindowMode,
+      saleScreenWindowMode: saleScreenWindowMode ?? this.saleScreenWindowMode,
       shareTransactionAs: shareTransactionAs ?? this.shareTransactionAs,
       passcodeForEditDeleteEnabled:
           passcodeForEditDeleteEnabled ?? this.passcodeForEditDeleteEnabled,

@@ -14,10 +14,12 @@ void _applyPartyToCart({
   final hasName = trimmedName != null && trimmedName.isNotEmpty;
   if (!hasPartyId && !hasName) return;
 
-  ref.read(posCartProvider(sessionKey: sessionKey).notifier).setCustomerName(
-    hasName ? trimmedName : null,
-    partyId: hasPartyId ? partyId : null,
-  );
+  ref
+      .read(posCartProvider(sessionKey: sessionKey).notifier)
+      .setCustomerName(
+        hasName ? trimmedName : null,
+        partyId: hasPartyId ? partyId : null,
+      );
 }
 
 /// Applies deep-link / redirect query params to the active sale-screen tab cart.
@@ -53,7 +55,9 @@ void applySaleScreenCreateBootstrap({
   }
 
   cart = ref.read(posCartProvider(sessionKey: sessionKey));
-  final cartNotifier = ref.read(posCartProvider(sessionKey: sessionKey).notifier);
+  final cartNotifier = ref.read(
+    posCartProvider(sessionKey: sessionKey).notifier,
+  );
 
   if (cart.items.isNotEmpty) {
     cartNotifier.prepareNewDocument(orderType);

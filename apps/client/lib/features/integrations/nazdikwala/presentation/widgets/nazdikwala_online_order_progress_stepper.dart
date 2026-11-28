@@ -28,7 +28,9 @@ class NazdikwalaOnlineOrderProgressStepper extends StatelessWidget {
           step: NazdikwalaFulfillmentStep.outForDelivery,
         ),
       (
-        label: order.fulfillmentType == 'SELF_PICKUP' ? 'Collected' : 'Delivered',
+        label: order.fulfillmentType == 'SELF_PICKUP'
+            ? 'Collected'
+            : 'Delivered',
         step: NazdikwalaFulfillmentStep.delivered,
       ),
     ];

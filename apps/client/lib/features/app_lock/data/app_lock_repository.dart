@@ -17,8 +17,7 @@ class AppLockRepository {
 
   String get _secureKey => StorageKeys.appPasscodeHashFor(businessId);
 
-  String get _settingsKey =>
-      StorageKeys.devicePasscodeSettingsFor(businessId);
+  String get _settingsKey => StorageKeys.devicePasscodeSettingsFor(businessId);
 
   /// Reads this device's passcode switches. Everything is off without a PIN.
   ///
@@ -74,7 +73,11 @@ class AppLockRepository {
       final salt = decoded['salt'] as String?;
       final hash = decoded['hash'] as String?;
       if (salt == null || hash == null) return false;
-      return AppPasscodeCrypto.verifyPin(pin: pin, salt: salt, expectedHash: hash);
+      return AppPasscodeCrypto.verifyPin(
+        pin: pin,
+        salt: salt,
+        expectedHash: hash,
+      );
     } on Object {
       return false;
     }

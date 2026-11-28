@@ -854,8 +854,7 @@ class _BusinessSearchableDropdownControlState
                                               child: Padding(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                      horizontal:
-                                                          AppSpacing.md,
+                                                      horizontal: AppSpacing.md,
                                                       vertical:
                                                           AppSpacing.sm + 2,
                                                     ),
@@ -930,13 +929,13 @@ class _BusinessSearchableDropdownControlState
         : widget.value != null && widget.value!.isNotEmpty;
     final displayText = widget.multiSelect
         ? (hasValue
-              ? widget.selectedValues.map(_labelFor).join(
-                  kBusinessTypeStorageSeparator,
-                )
+              ? widget.selectedValues
+                    .map(_labelFor)
+                    .join(
+                      kBusinessTypeStorageSeparator,
+                    )
               : 'Select ${widget.hintText}')
-        : (hasValue
-              ? _labelFor(widget.value!)
-              : 'Select ${widget.hintText}');
+        : (hasValue ? _labelFor(widget.value!) : 'Select ${widget.hintText}');
     final border = widget.hasError
         ? _outlinedFieldErrorBorder
         : _outlinedFieldBorder;

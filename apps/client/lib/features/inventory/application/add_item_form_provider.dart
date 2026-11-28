@@ -34,7 +34,11 @@ final NotifierProvider<AddItemForm, AddItemFormState> addItemFormProvider =
 
 class AddItemForm extends Notifier<AddItemFormState> {
   bool get _deriveSalePriceFromMrp =>
-      ref.read(itemSettingsProvider).value?.vyapar.calculateSalePriceFromMrpDisc ??
+      ref
+          .read(itemSettingsProvider)
+          .value
+          ?.vyapar
+          .calculateSalePriceFromMrpDisc ??
       ItemSettings.defaults().vyapar.calculateSalePriceFromMrpDisc;
 
   @override

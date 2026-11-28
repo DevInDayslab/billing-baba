@@ -91,8 +91,7 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
         nazdikwalaVendorId: parsed.data.nazdikwala_vendor_id,
         integrationId: parsed.data.integration_id,
         idempotencyKey: parsed.data.idempotency_key,
-        nazdikwalaVendorDisplayName:
-          parsed.data.nazdikwala_vendor_display_name,
+        nazdikwalaVendorDisplayName: parsed.data.nazdikwala_vendor_display_name,
         nazdikwalaPublicShopId: parsed.data.nazdikwala_public_shop_id,
         nazdikwalaVendorCity: parsed.data.nazdikwala_vendor_city,
         nazdikwalaVendorState: parsed.data.nazdikwala_vendor_state,
@@ -108,7 +107,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
     status: async (request: FastifyRequest, reply: FastifyReply) => {
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const result = await service.getStatus(businessId);
       return sendData(reply, result.data);
@@ -121,7 +124,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       }
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const result = await service.resyncVendorDisplay({
         businessId,
@@ -134,7 +141,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
     disconnect: async (request: FastifyRequest, reply: FastifyReply) => {
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const result = await service.disconnect({
         businessId,
@@ -150,7 +161,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       }
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const result = await service.rotateCredentials({
         businessId,
@@ -167,7 +182,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       }
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const result = await service.reconnect({
         businessId,
@@ -190,7 +209,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       const body = request.body as { nazdikwala_vendor_id?: string };
       const vendorId = body?.nazdikwala_vendor_id?.trim();
       if (!vendorId) {
-        throw new AppError('VALIDATION_ERROR', 'nazdikwala_vendor_id required', 400);
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'nazdikwala_vendor_id required',
+          400,
+        );
       }
       const result = await service.linkedBusinessDisplayForVendor(vendorId);
       return sendData(reply, result);
@@ -203,7 +226,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       const body = request.body as { nazdikwala_vendor_id?: string };
       const vendorId = body?.nazdikwala_vendor_id?.trim();
       if (!vendorId) {
-        throw new AppError('VALIDATION_ERROR', 'nazdikwala_vendor_id required', 400);
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'nazdikwala_vendor_id required',
+          400,
+        );
       }
       const result = await service.platformResyncVendorDisplay(vendorId);
       return sendData(reply, result);
@@ -216,7 +243,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       const body = request.body as { nazdikwala_vendor_id?: string };
       const vendorId = body?.nazdikwala_vendor_id?.trim();
       if (!vendorId) {
-        throw new AppError('VALIDATION_ERROR', 'nazdikwala_vendor_id required', 400);
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'nazdikwala_vendor_id required',
+          400,
+        );
       }
       const result = await service.platformLinkStateForVendor(vendorId);
       return sendData(reply, result);
@@ -229,16 +260,27 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       const body = request.body as { nazdikwala_vendor_id?: string };
       const vendorId = body?.nazdikwala_vendor_id?.trim();
       if (!vendorId) {
-        throw new AppError('VALIDATION_ERROR', 'nazdikwala_vendor_id required', 400);
+        throw new AppError(
+          'VALIDATION_ERROR',
+          'nazdikwala_vendor_id required',
+          400,
+        );
       }
       const result = await service.platformDisconnectByVendor(vendorId);
       return sendData(reply, result);
     },
 
-    rotatePlatformSecret: async (request: FastifyRequest, reply: FastifyReply) => {
+    rotatePlatformSecret: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ) => {
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const result = await service.rotateInboundPlatformSecret({
         businessId,
@@ -251,7 +293,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       const raw = request as IntegrationRawBodyRequest;
       const businessId = raw.integrationBusinessId;
       if (!businessId) {
-        throw new AppError('INTEGRATION_NOT_FOUND', 'Integration not found', 404);
+        throw new AppError(
+          'INTEGRATION_NOT_FOUND',
+          'Integration not found',
+          404,
+        );
       }
       const query = request.query as {
         limit?: string;
@@ -279,7 +325,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
     patchSettings: async (request: FastifyRequest, reply: FastifyReply) => {
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const parsed = integrationSettingsPatchSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -301,9 +351,15 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
     ) => {
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
-      const parsed = catalogImportCandidatesQuerySchema.safeParse(request.query);
+      const parsed = catalogImportCandidatesQuerySchema.safeParse(
+        request.query,
+      );
       if (!parsed.success) {
         throw new AppError('VALIDATION_ERROR', 'Invalid query', 400);
       }
@@ -321,7 +377,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
     ) => {
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const parsed = catalogImportBodySchema.safeParse(request.body);
       if (!parsed.success) {
@@ -339,7 +399,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
       const raw = request as IntegrationRawBodyRequest;
       const businessId = raw.integrationBusinessId;
       if (!businessId) {
-        throw new AppError('INTEGRATION_NOT_FOUND', 'Integration not found', 404);
+        throw new AppError(
+          'INTEGRATION_NOT_FOUND',
+          'Integration not found',
+          404,
+        );
       }
       const query = request.query as {
         limit?: string;
@@ -364,7 +428,11 @@ export function createNazdikwalaIntegrationController(config: AppConfig) {
     listOnlineOrders: async (request: FastifyRequest, reply: FastifyReply) => {
       const businessId = request.businessId;
       if (!businessId) {
-        throw new AppError('BUSINESS_NOT_SELECTED', 'Business not selected', 400);
+        throw new AppError(
+          'BUSINESS_NOT_SELECTED',
+          'Business not selected',
+          400,
+        );
       }
       const query = request.query as { status?: string; refresh?: string };
       const orders = new NazdikwalaOnlineOrderService(config);

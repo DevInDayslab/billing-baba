@@ -138,7 +138,10 @@ List<InventoryUnit> itemStockQtyUnitOptions({
     }
 
     final byId = {for (final unit in allUnits) unit.id: unit};
-    final options = orderedIds.map((id) => byId[id]).whereType<InventoryUnit>().toList();
+    final options = orderedIds
+        .map((id) => byId[id])
+        .whereType<InventoryUnit>()
+        .toList();
     if (options.isNotEmpty) return options;
 
     final label = baseUnitShortName?.trim();

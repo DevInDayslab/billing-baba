@@ -27,11 +27,9 @@ abstract final class SaleScreenGstSellingRateGuard {
     if (!isGstBill(cart)) return const [];
 
     final byId = {for (final item in inventoryItems) item.id: item};
-    return cart.items
-        .where((line) {
-          final master = byId[line.item.id];
-          return master != null && itemNeedsGstSellingRate(master);
-        })
-        .toList();
+    return cart.items.where((line) {
+      final master = byId[line.item.id];
+      return master != null && itemNeedsGstSellingRate(master);
+    }).toList();
   }
 }

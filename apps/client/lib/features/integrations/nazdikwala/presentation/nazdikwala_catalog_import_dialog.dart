@@ -47,11 +47,13 @@ Future<void> showNazdikwalaCatalogImportFlow(
   final raw = payload['data'];
   final candidates = raw is List
       ? raw
-          .whereType<Map>()
-          .map((row) => NazdikwalaCatalogImportCandidate.fromJson(
+            .whereType<Map>()
+            .map(
+              (row) => NazdikwalaCatalogImportCandidate.fromJson(
                 Map<String, dynamic>.from(row),
-              ))
-          .toList()
+              ),
+            )
+            .toList()
       : <NazdikwalaCatalogImportCandidate>[];
 
   if (candidates.isEmpty) {
@@ -124,9 +126,11 @@ class _NazdikwalaCatalogImportDialogState
     );
   }
 
-  String _formatMinor(int minor) =>
-      NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0)
-          .format(minor / 100);
+  String _formatMinor(int minor) => NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
+    decimalDigits: 0,
+  ).format(minor / 100);
 
   Future<void> _import() async {
     if (_selected.isEmpty) return;
@@ -143,7 +147,9 @@ class _NazdikwalaCatalogImportDialogState
             },
           )
           .toList();
-      final result = await widget.repository.importCatalogProducts(items: items);
+      final result = await widget.repository.importCatalogProducts(
+        items: items,
+      );
       if (!mounted) return;
       final count = (result['imported_count'] as num?)?.toInt() ?? items.length;
       Navigator.pop(context);
@@ -182,8 +188,9 @@ class _NazdikwalaCatalogImportDialogState
                               _selected
                                 ..clear()
                                 ..addAll(
-                                  widget.candidates
-                                      .map((c) => c.billingBabaItemId),
+                                  widget.candidates.map(
+                                    (c) => c.billingBabaItemId,
+                                  ),
                                 );
                             } else {
                               _selected.clear();
@@ -232,8 +239,8 @@ class _NazdikwalaCatalogImportDialogState
                             onChanged: (value) {
                               final parsed = double.tryParse(value);
                               if (parsed != null) {
-                                row.suggestedPriceMinor =
-                                    (parsed * 100).round();
+                                row.suggestedPriceMinor = (parsed * 100)
+                                    .round();
                               }
                             },
                           ),

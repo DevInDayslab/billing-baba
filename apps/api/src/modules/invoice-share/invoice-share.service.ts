@@ -484,7 +484,11 @@ export class InvoiceShareService {
       share.businessId,
       share.invoiceId,
     );
-    if (!document || document.status === 'draft' || document.status === 'cancelled') {
+    if (
+      !document ||
+      document.status === 'draft' ||
+      document.status === 'cancelled'
+    ) {
       throw new AppError('INVOICE_NOT_FOUND', 'Invoice not found', 404);
     }
 
@@ -492,12 +496,22 @@ export class InvoiceShareService {
     if (!actorId) {
       const db = getDb();
       if (!db) {
-        throw new AppError('DATABASE_NOT_CONFIGURED', 'Database is not configured', 503);
+        throw new AppError(
+          'DATABASE_NOT_CONFIGURED',
+          'Database is not configured',
+          503,
+        );
       }
-      actorId = await new MediaAssetRepository(db).findAnyAccountId(share.businessId);
+      actorId = await new MediaAssetRepository(db).findAnyAccountId(
+        share.businessId,
+      );
     }
     if (!actorId) {
-      throw new AppError('PDF_GENERATION_FAILED', 'No business member available to prepare the invoice PDF', 503);
+      throw new AppError(
+        'PDF_GENERATION_FAILED',
+        'No business member available to prepare the invoice PDF',
+        503,
+      );
     }
 
     const download = await this.artifacts.resolveCanonicalPdfDownload(
@@ -508,7 +522,11 @@ export class InvoiceShareService {
     );
     const response = await fetch(download.download_url);
     if (!response.ok) {
-      throw new AppError('PDF_DOWNLOAD_FAILED', 'Invoice PDF could not be retrieved', 502);
+      throw new AppError(
+        'PDF_DOWNLOAD_FAILED',
+        'Invoice PDF could not be retrieved',
+        502,
+      );
     }
     return {
       bytes: Buffer.from(await response.arrayBuffer()),

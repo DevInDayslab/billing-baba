@@ -127,7 +127,9 @@ class NazdikwalaOrderPopupNotifier extends Notifier<NazdikwalaOrderPopupState> {
       return;
     }
     try {
-      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      final repo = await ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
       final pending = await repo.listOnlineOrders(status: 'pending');
       for (final order in pending) {
         if (!order.isPendingVendorDecision) continue;
@@ -160,24 +162,27 @@ class NazdikwalaOrderPopupNotifier extends Notifier<NazdikwalaOrderPopupState> {
   }
 
   Future<void> acceptActive() => _mutateActive(
-        (repo, orderId) => repo.acceptOnlineOrder(orderId),
-      );
+    (repo, orderId) => repo.acceptOnlineOrder(orderId),
+  );
 
   Future<void> rejectActive() => _mutateActive(
-        (repo, orderId) => repo.rejectOnlineOrder(orderId),
-      );
+    (repo, orderId) => repo.rejectOnlineOrder(orderId),
+  );
 
   Future<void> _mutateActive(
     Future<void> Function(
       NazdikwalaIntegrationRepository repo,
       String onlineOrderId,
-    ) action,
+    )
+    action,
   ) async {
     final order = state.activeOrder;
     if (order == null || state.isMutating) return;
     state = state.copyWith(isMutating: true, clearMutationError: true);
     try {
-      final repo = await ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      final repo = await ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
       await action(repo, order.id);
       _handledOrderIds.add(order.id);
       state = const NazdikwalaOrderPopupState();
@@ -193,5 +198,5 @@ class NazdikwalaOrderPopupNotifier extends Notifier<NazdikwalaOrderPopupState> {
 
 final nazdikwalaOrderPopupProvider =
     NotifierProvider<NazdikwalaOrderPopupNotifier, NazdikwalaOrderPopupState>(
-  NazdikwalaOrderPopupNotifier.new,
-);
+      NazdikwalaOrderPopupNotifier.new,
+    );

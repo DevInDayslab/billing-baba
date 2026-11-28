@@ -45,7 +45,8 @@ class PlansPricingMapper {
     final sortedCatalog = [...plans]
       ..sort((a, b) => a.durationDays.compareTo(b.durationDays));
 
-    final isProCatalog = sortedCatalog.isNotEmpty &&
+    final isProCatalog =
+        sortedCatalog.isNotEmpty &&
         sortedCatalog.every(
           (plan) => plan.planType == SubscriptionPlanType.pro,
         );

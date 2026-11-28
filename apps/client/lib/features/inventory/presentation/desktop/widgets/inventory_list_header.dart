@@ -115,9 +115,9 @@ class InventoryListHeader extends StatelessWidget {
             final filterLeft = itemListFilter == null
                 ? 0.0
                 : primaryWidth -
-                    inventoryListItemFilterIconWidth -
-                    inventoryListItemFilterIconGap +
-                    filterIconShift;
+                      inventoryListItemFilterIconWidth -
+                      inventoryListItemFilterIconGap +
+                      filterIconShift;
 
             final row = InventoryListRowLayout(
               flexValues: [for (final column in columns) column.flex],
@@ -201,7 +201,8 @@ class InventoryListRowLayout extends StatelessWidget {
     return alignEnd ? Alignment.centerRight : Alignment.centerLeft;
   }
 
-  bool _isShrinkWrapColumn(int index) => shrinkWrapColumnIndices.contains(index);
+  bool _isShrinkWrapColumn(int index) =>
+      shrinkWrapColumnIndices.contains(index);
 
   Widget _columnChild({
     required int index,
@@ -356,7 +357,9 @@ class _HeaderCell extends StatelessWidget {
     if (trailing != null) {
       return Row(
         children: [
-          Expanded(child: _sortableTapTarget(column: column, child: label)),
+          Expanded(
+            child: _sortableTapTarget(column: column, child: label),
+          ),
           const SizedBox(width: 4),
           trailing,
         ],

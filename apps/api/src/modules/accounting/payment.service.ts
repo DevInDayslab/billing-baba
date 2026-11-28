@@ -235,7 +235,8 @@ export class PaymentService {
 
       const tdsAmount = parseMoney(input.tds_amount ?? '0');
       if (tdsAmount > 0) {
-        const tdsDebit = input.direction === 'paid' ? normalizeMoney(tdsAmount) : '0';
+        const tdsDebit =
+          input.direction === 'paid' ? normalizeMoney(tdsAmount) : '0';
         const tdsCredit =
           input.direction === 'received' ? normalizeMoney(tdsAmount) : '0';
         await repo.createLedgerEntry({
@@ -255,12 +256,13 @@ export class PaymentService {
         });
       }
 
-      await new WithholdingTaxEntryService(tx as unknown as typeof this.db)
-        .syncFromPayment(tx, {
-          businessId,
-          paymentId: payment.id,
-          userId,
-        });
+      await new WithholdingTaxEntryService(
+        tx as unknown as typeof this.db,
+      ).syncFromPayment(tx, {
+        businessId,
+        paymentId: payment.id,
+        userId,
+      });
 
       await recordPaymentMovement(tx as unknown as typeof this.db, {
         businessId,
@@ -277,9 +279,8 @@ export class PaymentService {
       });
 
       if (isHiddenLedgerRoute && shortfallAmount > 0) {
-        const salesDocumentId = resolveHiddenLedgerSalesAllocation(
-          allocations,
-        )?.sales_document_id;
+        const salesDocumentId =
+          resolveHiddenLedgerSalesAllocation(allocations)?.sales_document_id;
 
         if (!salesDocumentId) {
           throw new AppError(
@@ -420,7 +421,10 @@ export class PaymentService {
   ): Promise<void> {
     await this.assertBusinessAccess(businessId, accountId);
 
-    const purged = await this.repository.purgeFromRecycle(businessId, paymentId);
+    const purged = await this.repository.purgeFromRecycle(
+      businessId,
+      paymentId,
+    );
     if (!purged) {
       throw new AppError('NOT_FOUND', 'Deleted payment not found', 404);
     }
@@ -450,7 +454,11 @@ export class PaymentService {
         throw new AppError('NOT_FOUND', 'Payment not found', 404);
       }
 
-      await voidPaymentMovement(tx as unknown as typeof this.db, businessId, paymentId);
+      await voidPaymentMovement(
+        tx as unknown as typeof this.db,
+        businessId,
+        paymentId,
+      );
     });
   }
 

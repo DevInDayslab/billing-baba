@@ -48,7 +48,8 @@ class _GstReportScaffoldState extends ConsumerState<GstReportScaffold> {
 
     return ReportAsyncBody(
       value: reportAsync,
-      onRetry: () => ref.read(gstReportProvider(widget.type).notifier).refresh(),
+      onRetry: () =>
+          ref.read(gstReportProvider(widget.type).notifier).refresh(),
       data: (envelope) {
         final sections = envelope.sections.isNotEmpty
             ? envelope.sections
@@ -201,8 +202,9 @@ class _GstReportScaffoldState extends ConsumerState<GstReportScaffold> {
   ) {
     if (section.rows.isEmpty) return sectionDef.columns;
     final keys = section.rows.first.keys.toSet();
-    final ordered =
-        sectionDef.columns.where((c) => keys.contains(c.key)).toList();
+    final ordered = sectionDef.columns
+        .where((c) => keys.contains(c.key))
+        .toList();
     if (ordered.isNotEmpty) return ordered;
     return section.rows.first.keys
         .map((k) => GstReportColumnDef(k, k))
@@ -270,8 +272,7 @@ ReportSimpleCell _gstReportColumnCell({
   final key = column.key;
   final numeric = _gstColumnIsNumeric(key);
   final flexLabel = _gstColumnUsesFlexWidth(key);
-  final alignment =
-      numeric ? Alignment.centerRight : Alignment.centerLeft;
+  final alignment = numeric ? Alignment.centerRight : Alignment.centerLeft;
 
   final child = Text(
     text,

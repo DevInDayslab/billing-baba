@@ -117,7 +117,11 @@ export class RecycleBinLifecycleService {
     businessId: string,
     entityId: string,
   ): Promise<void> {
-    const deletedAt = await this.readDeletedAt(entityType, businessId, entityId);
+    const deletedAt = await this.readDeletedAt(
+      entityType,
+      businessId,
+      entityId,
+    );
     if (!deletedAt) {
       throw new AppError('NOT_FOUND', 'Deleted item not found', 404);
     }
@@ -137,10 +141,9 @@ export class RecycleBinLifecycleService {
   ): Promise<Date | null> {
     switch (entityType) {
       case 'sales_document': {
-        const row = await new SalesDocumentRepository(this.db).findRowByIdIncludingDeleted(
-          businessId,
-          entityId,
-        );
+        const row = await new SalesDocumentRepository(
+          this.db,
+        ).findRowByIdIncludingDeleted(businessId, entityId);
         return row?.deletedAt ?? null;
       }
       case 'purchase_document': {
@@ -229,17 +232,14 @@ export class RecycleBinLifecycleService {
     }
 
     await this.db.transaction(async (tx) => {
-      const txRepo = new SalesDocumentRepository(tx as unknown as typeof this.db);
-      await reverseSalesDocumentStockAndLedger(
-        this.db,
-        tx as never,
-        txRepo,
-        {
-          businessId: ctx.businessId,
-          documentId,
-          userId: ctx.userId,
-        },
+      const txRepo = new SalesDocumentRepository(
+        tx as unknown as typeof this.db,
       );
+      await reverseSalesDocumentStockAndLedger(this.db, tx as never, txRepo, {
+        businessId: ctx.businessId,
+        documentId,
+        userId: ctx.userId,
+      });
       const deleted = await txRepo.softDeleteToRecycle(
         ctx.businessId,
         documentId,
@@ -256,25 +256,26 @@ export class RecycleBinLifecycleService {
     documentId: string,
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
-      const txRepo = new SalesDocumentRepository(tx as unknown as typeof this.db);
+      const txRepo = new SalesDocumentRepository(
+        tx as unknown as typeof this.db,
+      );
       const restored = await txRepo.restoreFromRecycle(
         ctx.businessId,
         documentId,
         ctx.userId ?? null,
       );
       if (!restored) {
-        throw new AppError('NOT_FOUND', 'Deleted sales document not found', 404);
+        throw new AppError(
+          'NOT_FOUND',
+          'Deleted sales document not found',
+          404,
+        );
       }
-      await applySalesDocumentStockAndLedger(
-        this.db,
-        tx as never,
-        txRepo,
-        {
-          businessId: ctx.businessId,
-          documentId,
-          userId: ctx.userId,
-        },
-      );
+      await applySalesDocumentStockAndLedger(this.db, tx as never, txRepo, {
+        businessId: ctx.businessId,
+        documentId,
+        userId: ctx.userId,
+      });
     });
   }
 
@@ -364,16 +365,11 @@ export class RecycleBinLifecycleService {
           404,
         );
       }
-      await applyPurchaseDocumentStockAndLedger(
-        this.db,
-        tx as never,
-        txRepo,
-        {
-          businessId: ctx.businessId,
-          documentId,
-          userId: ctx.userId,
-        },
-      );
+      await applyPurchaseDocumentStockAndLedger(this.db, tx as never, txRepo, {
+        businessId: ctx.businessId,
+        documentId,
+        userId: ctx.userId,
+      });
     });
   }
 
@@ -381,12 +377,15 @@ export class RecycleBinLifecycleService {
     ctx: LifecycleContext,
     documentId: string,
   ): Promise<void> {
-    const purged = await new PurchaseDocumentRepository(this.db).purgeFromRecycle(
-      ctx.businessId,
-      documentId,
-    );
+    const purged = await new PurchaseDocumentRepository(
+      this.db,
+    ).purgeFromRecycle(ctx.businessId, documentId);
     if (!purged) {
-      throw new AppError('NOT_FOUND', 'Deleted purchase document not found', 404);
+      throw new AppError(
+        'NOT_FOUND',
+        'Deleted purchase document not found',
+        404,
+      );
     }
   }
 

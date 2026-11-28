@@ -29,8 +29,7 @@ class PosStockLimitDialog extends ConsumerWidget {
   final Future<void> Function() onContinueAnyway;
 
   String get _warningMessage {
-    final atLimit =
-        quantityInBill >= availableStock && availableStock > 0;
+    final atLimit = quantityInBill >= availableStock && availableStock > 0;
     if (atLimit) {
       final inBill = quantityInBill == 1
           ? 'it is already in this bill'

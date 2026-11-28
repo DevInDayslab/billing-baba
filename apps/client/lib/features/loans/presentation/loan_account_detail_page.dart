@@ -18,7 +18,9 @@ class LoanAccountDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final accountAsync = ref.watch(loanAccountByIdProvider(loanAccountId));
-    final txnsAsync = ref.watch(loanTransactionsForAccountProvider(loanAccountId));
+    final txnsAsync = ref.watch(
+      loanTransactionsForAccountProvider(loanAccountId),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,

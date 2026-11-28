@@ -37,10 +37,12 @@ class DesktopAddOtherIncomePage extends ConsumerStatefulWidget {
   final String? incomeId;
 
   @override
-  ConsumerState<DesktopAddOtherIncomePage> createState() => _AddOtherIncomePageState();
+  ConsumerState<DesktopAddOtherIncomePage> createState() =>
+      _AddOtherIncomePageState();
 }
 
-class _AddOtherIncomePageState extends ConsumerState<DesktopAddOtherIncomePage> {
+class _AddOtherIncomePageState
+    extends ConsumerState<DesktopAddOtherIncomePage> {
   @override
   void initState() {
     super.initState();
@@ -51,7 +53,9 @@ class _AddOtherIncomePageState extends ConsumerState<DesktopAddOtherIncomePage> 
 
   @override
   Widget build(BuildContext context) {
-    final form = ref.watch(addOtherIncomeFormProvider(incomeId: widget.incomeId));
+    final form = ref.watch(
+      addOtherIncomeFormProvider(incomeId: widget.incomeId),
+    );
 
     return Stack(
       children: [
@@ -195,7 +199,9 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
 
   @override
   Widget build(BuildContext context) {
-    final form = ref.watch(addOtherIncomeFormProvider(incomeId: widget.incomeId));
+    final form = ref.watch(
+      addOtherIncomeFormProvider(incomeId: widget.incomeId),
+    );
     final notifier = ref.read(
       addOtherIncomeFormProvider(incomeId: widget.incomeId).notifier,
     );
@@ -330,9 +336,9 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                 child: _LabeledField(
                   label: 'State of supply',
                   child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
+                    value: form.stateOfSupply,
+                    onSelected: notifier.updateStateOfSupply,
+                  ),
                 ),
               ),
             ],

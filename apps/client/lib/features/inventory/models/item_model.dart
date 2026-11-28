@@ -136,7 +136,8 @@ class InventoryItem {
       alternativeItemIds: alternativeItemIds ?? this.alternativeItemIds,
       purchasePriceTaxInclusive:
           purchasePriceTaxInclusive ?? this.purchasePriceTaxInclusive,
-      salePriceTaxInclusive: salePriceTaxInclusive ?? this.salePriceTaxInclusive,
+      salePriceTaxInclusive:
+          salePriceTaxInclusive ?? this.salePriceTaxInclusive,
       gstInclusiveSalePrice:
           gstInclusiveSalePrice ?? this.gstInclusiveSalePrice,
       minWholesaleQty: minWholesaleQty ?? this.minWholesaleQty,

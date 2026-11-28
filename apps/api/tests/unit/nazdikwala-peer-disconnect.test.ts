@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import {
-  notifyNazdikwalaPlatformDisconnect,
-} from '../../src/modules/integrations/nazdikwala/nazdikwala-peer-client';
+import { notifyNazdikwalaPlatformDisconnect } from '../../src/modules/integrations/nazdikwala/nazdikwala-peer-client';
 
 describe('notifyNazdikwalaPlatformDisconnect', () => {
   test('returns false when fetch fails', async () => {

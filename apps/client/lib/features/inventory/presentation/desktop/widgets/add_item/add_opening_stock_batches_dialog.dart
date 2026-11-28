@@ -76,8 +76,7 @@ class _AddOpeningStockBatchesDialogState
         : List<OpeningStockBatchRow>.from(widget.initialRows);
   }
 
-  OpeningStockBatchRow _emptyRow() =>
-      OpeningStockBatchRow(id: _uuid.v4());
+  OpeningStockBatchRow _emptyRow() => OpeningStockBatchRow(id: _uuid.v4());
 
   double get _totalQty => OpeningStockBatchRow.totalQty(_rows);
 
@@ -120,9 +119,7 @@ class _AddOpeningStockBatchesDialogState
         : DateTime(picked.year, picked.month, picked.day);
     _updateRow(
       rowIndex,
-      isMfg
-          ? row.copyWith(mfgDate: stored)
-          : row.copyWith(expDate: stored),
+      isMfg ? row.copyWith(mfgDate: stored) : row.copyWith(expDate: stored),
     );
   }
 
@@ -283,14 +280,14 @@ class _BatchTable extends StatelessWidget {
     required int rowIndex,
     required bool isMfg,
     required String? formatId,
-  }) onPickDate;
+  })
+  onPickDate;
 
   @override
   Widget build(BuildContext context) {
     return Table(
       columnWidths: {
-        for (var i = 0; i < columns.length; i++)
-          i: const FlexColumnWidth(1.2),
+        for (var i = 0; i < columns.length; i++) i: const FlexColumnWidth(1.2),
         columns.length: const FixedColumnWidth(44),
       },
       border: TableBorder.all(color: AppColors.divider),
@@ -301,7 +298,10 @@ class _BatchTable extends StatelessWidget {
           children: [
             for (final col in columns)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
                 child: Text(
                   col.label,
                   style: AppTypography.inter(

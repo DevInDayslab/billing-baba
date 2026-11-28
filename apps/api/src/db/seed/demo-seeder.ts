@@ -819,12 +819,7 @@ export async function seedDemoData(db: Database): Promise<SeedContext> {
   return ctx;
 }
 
-const SAMPLE_PRODUCT_CATEGORIES = [
-  'Groceries',
-  'Beverages',
-  'Snacks',
-  'Dairy',
-];
+const SAMPLE_PRODUCT_CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Dairy'];
 const SAMPLE_PRODUCTS_PER_CATEGORY = 2;
 
 /**

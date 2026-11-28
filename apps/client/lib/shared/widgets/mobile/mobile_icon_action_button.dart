@@ -27,10 +27,9 @@ class MobileIconActionButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       style: MobileHeaderIconMetrics.buttonStyle().copyWith(
-        backgroundColor:
-            backgroundColor != null
-                ? WidgetStatePropertyAll(backgroundColor)
-                : null,
+        backgroundColor: backgroundColor != null
+            ? WidgetStatePropertyAll(backgroundColor)
+            : null,
         foregroundColor: WidgetStatePropertyAll(
           iconColor ?? AppColors.textPrimary,
         ),

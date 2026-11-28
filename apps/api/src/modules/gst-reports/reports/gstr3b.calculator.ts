@@ -6,11 +6,7 @@ import type { GstDataset } from '../core/models';
 import type { GstReportEnvelope } from '../gst-reports.types';
 import { WarningCollector } from '../core/warning-collector';
 import { isValid as isValidGstin } from '../../../shared/utils/gstin-validator';
-import {
-  formatTaxPools,
-  utiliseItc,
-  type TaxPools,
-} from './itc-utilisation';
+import { formatTaxPools, utiliseItc, type TaxPools } from './itc-utilisation';
 
 export type Gstr3bOptions = { nonTaxAsExempt: boolean };
 
@@ -100,10 +96,7 @@ export function buildGstr3bReport(
 
   const b2csUnreg = new Map<string, bigint>();
   for (const doc of dataset.sales.filter((d) => !d.isCreditNote)) {
-    const pos = resolvePlaceOfSupplyState(
-      dataset.business,
-      doc.partyStateCode,
-    );
+    const pos = resolvePlaceOfSupplyState(dataset.business, doc.partyStateCode);
     const taxable = doc.lines.reduce(
       (s, l) => addPaise(s, lineTaxablePaise(l)),
       BigInt(0),

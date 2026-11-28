@@ -13,8 +13,9 @@ class OtherIncomeRepository {
   final OtherIncomeRemoteDataSource _remote;
   final OtherIncomeMasterRepository? _master;
 
-  Future<PaginatedOtherIncomesDto> listOtherIncomes(OtherIncomeListQuery query) =>
-      _master?.listOtherIncomes(query) ?? _remote.listOtherIncomes(query);
+  Future<PaginatedOtherIncomesDto> listOtherIncomes(
+    OtherIncomeListQuery query,
+  ) => _master?.listOtherIncomes(query) ?? _remote.listOtherIncomes(query);
 
   Future<OtherIncomeDto> getOtherIncome(String id) =>
       _master?.getOtherIncome(id) ?? _remote.getOtherIncome(id);
@@ -22,8 +23,12 @@ class OtherIncomeRepository {
   Future<OtherIncomeDto> createOtherIncome(CreateOtherIncomeRequest request) =>
       _master?.createOtherIncome(request) ?? _remote.createOtherIncome(request);
 
-  Future<OtherIncomeDto> updateOtherIncome(String id, UpdateOtherIncomeRequest request) =>
-      _master?.updateOtherIncome(id, request) ?? _remote.updateOtherIncome(id, request);
+  Future<OtherIncomeDto> updateOtherIncome(
+    String id,
+    UpdateOtherIncomeRequest request,
+  ) =>
+      _master?.updateOtherIncome(id, request) ??
+      _remote.updateOtherIncome(id, request);
 
   Future<void> deleteOtherIncome(String id) =>
       _master?.deleteOtherIncome(id) ?? _remote.deleteOtherIncome(id);
@@ -62,7 +67,9 @@ class OtherIncomeRepository {
   Future<IncomeItemDto> getOtherIncomeItem(String id) =>
       _master?.getOtherIncomeItem(id) ?? _remote.getOtherIncomeItem(id);
 
-  Future<IncomeItemDto> createOtherIncomeItem(CreateIncomeItemRequest request) =>
+  Future<IncomeItemDto> createOtherIncomeItem(
+    CreateIncomeItemRequest request,
+  ) =>
       _master?.createOtherIncomeItem(request) ??
       _remote.createOtherIncomeItem(request);
 

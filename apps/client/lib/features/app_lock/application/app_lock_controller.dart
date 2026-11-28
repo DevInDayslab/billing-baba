@@ -37,8 +37,8 @@ class AppLockController extends Notifier<AppLockState> {
     // Prefer the value already loaded: inside a change listener, `.future` can
     // still hold the previous one.
     final current = ref.read(devicePasscodeProvider);
-    final settings = current is AsyncData<DevicePasscodeSettings> &&
-            !current.isLoading
+    final settings =
+        current is AsyncData<DevicePasscodeSettings> && !current.isLoading
         ? current.value
         : await ref.read(devicePasscodeProvider.future);
     final repo = await ref.read(appLockRepositoryProvider.future);
@@ -192,8 +192,9 @@ class AppLockController extends Notifier<AppLockState> {
   }
 }
 
-final appLockProvider =
-    NotifierProvider<AppLockController, AppLockState>(AppLockController.new);
+final appLockProvider = NotifierProvider<AppLockController, AppLockState>(
+  AppLockController.new,
+);
 
 /// Alias used by transaction passcode prompts.
 final appLockControllerProvider = appLockProvider;

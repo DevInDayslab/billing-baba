@@ -172,8 +172,8 @@ class _AddItemSettingsFlowState extends ConsumerState<AddItemSettingsFlow> {
                         layout: widget.layout,
                         onPatch: _patch,
                         onClose: widget.onClose,
-                        onOpenAdditional: () =>
-                            _navigatorKey.currentState!.pushNamed('/additional'),
+                        onOpenAdditional: () => _navigatorKey.currentState!
+                            .pushNamed('/additional'),
                         onOpenCustom: () =>
                             _navigatorKey.currentState!.pushNamed('/custom'),
                       ),
@@ -412,8 +412,7 @@ class _MobileMainBody extends StatelessWidget {
         const ItemSettingsMobileDivider(),
         ItemSettingsMobileCheckboxTile(
           label: 'Barcode Scan',
-          infoTooltip:
-              'Allow barcode scanning when adding or selling items.',
+          infoTooltip: 'Allow barcode scanning when adding or selling items.',
           value: settings.barcodeScanningEnabled,
           onChanged: (value) => onPatch(
             (s) => s.copyWith(barcodeScanningEnabled: value ?? false),
@@ -456,7 +455,8 @@ class _BarcodeScannerOptions extends StatelessWidget {
         value: settings.barcodeScannerType,
         options: BarcodeScannerType.values,
         labelBuilder: (type) => type.label,
-        onChanged: (type) => onPatch((s) => s.copyWith(barcodeScannerType: type)),
+        onChanged: (type) =>
+            onPatch((s) => s.copyWith(barcodeScannerType: type)),
       );
     }
 
@@ -561,10 +561,12 @@ class _CustomFieldsPageState extends ConsumerState<_CustomFieldsPage> {
   }
 
   Future<void> _save() async {
-    await ref.read(itemSettingsProvider.notifier).patch(
-      (s) => s.copyWithVyapar((vy) => vy.copyWith(customFields: _fields)),
-      silent: false,
-    );
+    await ref
+        .read(itemSettingsProvider.notifier)
+        .patch(
+          (s) => s.copyWithVyapar((vy) => vy.copyWith(customFields: _fields)),
+          silent: false,
+        );
     if (!mounted) return;
     widget.onBack();
   }
@@ -637,8 +639,9 @@ class _CustomFieldEditorState extends State<_CustomFieldEditor> {
   @override
   void initState() {
     super.initState();
-    final example =
-        ItemFieldCatalog.defaultCustomFieldPlaceholder(widget.index);
+    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
+      widget.index,
+    );
     _placeholderController = TextEditingController(
       text: ItemVyaparLabelCodec.editorText(widget.config.placeholder, example),
     );
@@ -647,8 +650,9 @@ class _CustomFieldEditorState extends State<_CustomFieldEditor> {
   @override
   void didUpdateWidget(covariant _CustomFieldEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final example =
-        ItemFieldCatalog.defaultCustomFieldPlaceholder(widget.index);
+    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
+      widget.index,
+    );
     final nextText = ItemVyaparLabelCodec.editorText(
       widget.config.placeholder,
       example,

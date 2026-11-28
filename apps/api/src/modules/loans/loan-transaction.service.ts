@@ -87,10 +87,17 @@ export class LoanTransactionService extends LoansServiceBase {
     const principal = input.principal_amount ?? '0';
     const interest = input.interest_amount ?? '0';
     const charges = input.charges_amount ?? '0';
-    this.assertAmountsForType(input.transaction_type, principal, interest, charges);
+    this.assertAmountsForType(
+      input.transaction_type,
+      principal,
+      interest,
+      charges,
+    );
 
     return this.db.transaction(async (tx) => {
-      const repo = new LoanTransactionRepository(tx as unknown as typeof this.db);
+      const repo = new LoanTransactionRepository(
+        tx as unknown as typeof this.db,
+      );
       const txn = await repo.create({
         businessId,
         loanAccountId: input.loan_account_id,
@@ -143,7 +150,9 @@ export class LoanTransactionService extends LoansServiceBase {
     }
 
     return this.db.transaction(async (tx) => {
-      const repo = new LoanTransactionRepository(tx as unknown as typeof this.db);
+      const repo = new LoanTransactionRepository(
+        tx as unknown as typeof this.db,
+      );
       const updated = await repo.update(businessId, transactionId, {
         ...(input.loan_account_id !== undefined
           ? { loanAccountId: input.loan_account_id }
@@ -202,7 +211,9 @@ export class LoanTransactionService extends LoansServiceBase {
     }
 
     await this.db.transaction(async (tx) => {
-      const repo = new LoanTransactionRepository(tx as unknown as typeof this.db);
+      const repo = new LoanTransactionRepository(
+        tx as unknown as typeof this.db,
+      );
       const deleted = await repo.softDelete(
         businessId,
         transactionId,
@@ -301,7 +312,9 @@ export class LoanTransactionService extends LoansServiceBase {
     await this.assertBusinessAccess(businessId, accountId);
 
     return this.db.transaction(async (tx) => {
-      const repo = new LoanTransactionRepository(tx as unknown as typeof this.db);
+      const repo = new LoanTransactionRepository(
+        tx as unknown as typeof this.db,
+      );
       const restored = await repo.restoreFromRecycle(
         businessId,
         transactionId,
@@ -335,7 +348,11 @@ export class LoanTransactionService extends LoansServiceBase {
       transactionId,
     );
     if (!purged) {
-      throw new AppError('NOT_FOUND', 'Deleted loan transaction not found', 404);
+      throw new AppError(
+        'NOT_FOUND',
+        'Deleted loan transaction not found',
+        404,
+      );
     }
   }
 }

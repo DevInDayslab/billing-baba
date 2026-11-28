@@ -119,8 +119,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
       // Reported below if this company is still open.
     }
     if (!mounted) return;
-    final stillOpen =
-        ref.read(authProvider).status == AuthStatus.authenticated;
+    final stillOpen = ref.read(authProvider).status == AuthStatus.authenticated;
     setState(() {
       _switchingCompany = false;
       _switchError = stillOpen

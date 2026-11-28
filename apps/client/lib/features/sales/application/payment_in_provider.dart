@@ -598,7 +598,8 @@ class PaymentInFormState {
   final String? saveError;
   final bool isSaving;
 
-  bool get isEditing => editingPaymentId != null && editingPaymentId!.isNotEmpty;
+  bool get isEditing =>
+      editingPaymentId != null && editingPaymentId!.isNotEmpty;
 
   double get remainingBalance =>
       projectedBalanceAfterPayment > 0 ? projectedBalanceAfterPayment : 0;
@@ -1013,19 +1014,26 @@ class PaymentInForm extends _$PaymentInForm {
             documentSeries: paymentInDocumentSeries,
             settings: settings,
           );
-          ref.invalidate(nextDocumentNumberPreviewProvider(paymentInDocumentSeries));
+          ref.invalidate(
+            nextDocumentNumberPreviewProvider(paymentInDocumentSeries),
+          );
         } else {
           final settings = ref.read(saleInvoiceSettingsProvider).asData?.value;
           final prefix = prefixForDocumentSeries(
             settings,
             paymentInDocumentSeries,
           );
-          receiptNo = formatDocumentNumberPreview(prefix: prefix, nextNumber: 1);
+          receiptNo = formatDocumentNumberPreview(
+            prefix: prefix,
+            nextNumber: 1,
+          );
         }
       }
 
       final service = await ref.read(salesServiceProvider.future);
-      final invoiceSettings = await ref.read(saleInvoiceSettingsProvider.future);
+      final invoiceSettings = await ref.read(
+        saleInvoiceSettingsProvider.future,
+      );
       final routeToHiddenLedger =
           shortPaymentHandling == 'unrecovered' &&
           shortfallAmount != null &&
@@ -1063,9 +1071,7 @@ class PaymentInForm extends _$PaymentInForm {
         paymentMode: SalesPaymentModes.toApi(payment.paymentType),
         paymentDate: payment.date.toUtc().toIso8601String(),
         referenceNumber: receiptNo,
-        notes: payment.description.trim().isEmpty
-            ? null
-            : payment.description,
+        notes: payment.description.trim().isEmpty ? null : payment.description,
         discountAmount: payment.discount > 0
             ? payment.discount.toStringAsFixed(4)
             : null,

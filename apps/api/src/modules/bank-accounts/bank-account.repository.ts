@@ -7,7 +7,10 @@ export type BankAccountRow = typeof bankAccounts.$inferSelect;
 export class BankAccountRepository {
   constructor(private readonly db: Database) {}
 
-  async findById(businessId: string, id: string): Promise<BankAccountRow | null> {
+  async findById(
+    businessId: string,
+    id: string,
+  ): Promise<BankAccountRow | null> {
     const [row] = await this.db
       .select()
       .from(bankAccounts)

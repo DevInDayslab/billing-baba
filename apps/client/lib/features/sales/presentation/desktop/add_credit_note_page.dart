@@ -413,8 +413,7 @@ class _CreditNoteMetaFields extends ConsumerWidget {
 
   final String sessionKey;
   final GlobalKey<SaleSingleDatePickerAnchorState> returnDatePickerKey;
-  final GlobalKey<SaleSingleDatePickerAnchorState>
-  originalInvoiceDatePickerKey;
+  final GlobalKey<SaleSingleDatePickerAnchorState> originalInvoiceDatePickerKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -505,9 +504,9 @@ class _CreditNoteMetaFields extends ConsumerWidget {
         _LabeledField(
           label: 'State of supply',
           child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
+            value: form.stateOfSupply,
+            onSelected: notifier.updateStateOfSupply,
+          ),
         ),
       ],
     );

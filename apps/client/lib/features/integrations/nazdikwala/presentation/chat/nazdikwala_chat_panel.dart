@@ -70,8 +70,8 @@ class _NazdikwalaChatPanelState extends ConsumerState<NazdikwalaChatPanel> {
     final problem = nazdikwalaChatImageType(bytes) == null
         ? 'Choose a PNG, JPG or WebP image.'
         : bytes.length > nazdikwalaMaxChatImageBytes
-            ? 'The image must be 5 MB or smaller.'
-            : null;
+        ? 'The image must be 5 MB or smaller.'
+        : null;
     if (problem != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(problem)),
@@ -88,10 +88,10 @@ class _NazdikwalaChatPanelState extends ConsumerState<NazdikwalaChatPanel> {
     final subtitle = customer?.isOnline ?? false
         ? 'Online'
         : (customer?.orderNumber ?? '').isNotEmpty
-            ? 'Order ${customer!.orderNumber}'
-            : state.isLoading
-                ? 'Loading…'
-                : 'Customer chat';
+        ? 'Order ${customer!.orderNumber}'
+        : state.isLoading
+        ? 'Loading…'
+        : 'Customer chat';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,7 +232,8 @@ class _MessageLog extends StatelessWidget {
           itemBuilder: (context, reversedIndex) {
             final index = messages.length - 1 - reversedIndex;
             final message = messages[index];
-            final startsDay = index == 0 ||
+            final startsDay =
+                index == 0 ||
                 !isSameNazdikwalaChatDay(
                   messages[index - 1].createdAt,
                   message.createdAt,
@@ -395,7 +396,9 @@ class _RemoteChatImage extends ConsumerWidget {
     final provider = nazdikwalaChatImageProvider(
       (conversationId: conversationId, assetId: assetId),
     );
-    return ref.watch(provider).when(
+    return ref
+        .watch(provider)
+        .when(
           loading: () => const SizedBox(
             width: 280,
             height: 160,
@@ -539,17 +542,17 @@ class _ChatSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget bubble(Alignment alignment, double width, double height) => Align(
-          alignment: alignment,
-          child: Container(
-            width: width,
-            height: height,
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        );
+      alignment: alignment,
+      child: Container(
+        width: width,
+        height: height,
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

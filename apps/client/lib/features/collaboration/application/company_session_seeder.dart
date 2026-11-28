@@ -95,8 +95,7 @@ abstract final class CompanySessionSeeder {
     required BusinessSummary? scopedSummary,
   }) {
     final isOwner =
-        scopedSummary?.role == 'owner' ||
-        entry.relationship.isOwner;
+        scopedSummary?.role == 'owner' || entry.relationship.isOwner;
 
     if (isOwner) {
       return CompanySession.owner(

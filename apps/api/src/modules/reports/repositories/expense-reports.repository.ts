@@ -91,9 +91,7 @@ export class ExpenseReportsRepository {
         payment_mode: row.paymentMode,
         amount: row.amount ?? '0',
         balance_due: String(balanceDue),
-        due_date: row.dueDate
-          ? new Date(row.dueDate).toISOString()
-          : null,
+        due_date: row.dueDate ? new Date(row.dueDate).toISOString() : null,
         status: resolveMoneyEntryStatus(
           row.amount,
           row.balanceDue,

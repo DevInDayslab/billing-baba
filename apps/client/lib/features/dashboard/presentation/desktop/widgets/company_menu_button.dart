@@ -41,8 +41,9 @@ class _CompanyMenuButtonState extends ConsumerState<CompanyMenuButton> {
 
   void _showMenu() {
     final business = ref.read(sidebarBusinessProvider);
-    final showSwitchCompany =
-        ref.read(accountCompanyAccessProvider).showCompanySwitcher;
+    final showSwitchCompany = ref
+        .read(accountCompanyAccessProvider)
+        .showCompanySwitcher;
     final overlay = Overlay.of(context);
     _menuOverlay = OverlayEntry(
       builder: (overlayContext) => Stack(

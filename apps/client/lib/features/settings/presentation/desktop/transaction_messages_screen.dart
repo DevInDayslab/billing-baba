@@ -94,7 +94,8 @@ class _TransactionMessagesScreenState
 
     // Embedded in Settings IndexedStack — avoid nested Scaffold (blank body).
     if (widget.embedded) {
-      final useScrollFooterLayout = SettingsScrollInsets.maybeBottom(context) > 0;
+      final useScrollFooterLayout =
+          SettingsScrollInsets.maybeBottom(context) > 0;
       if (useScrollFooterLayout) {
         return ColoredBox(
           color: AppColors.surface,
@@ -204,36 +205,36 @@ class _TransactionMessagesScreenState
       child: Align(
         alignment: Alignment.centerRight,
         child: FilledButton(
-            onPressed: _draft == null || _saving ? null : _save,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.4),
-              disabledForegroundColor: Colors.white70,
-              elevation: 0,
-              minimumSize: const Size(96, 40),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl,
-                vertical: 10,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              textStyle: AppTypography.inter(
-                fontSize: AppTypography.bodyMediumSize,
-                fontWeight: FontWeight.w600,
-              ),
+          onPressed: _draft == null || _saving ? null : _save,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.4),
+            disabledForegroundColor: Colors.white70,
+            elevation: 0,
+            minimumSize: const Size(96, 40),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl,
+              vertical: 10,
             ),
-            child: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Save'),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+            ),
+            textStyle: AppTypography.inter(
+              fontSize: AppTypography.bodyMediumSize,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          child: _saving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Save'),
         ),
       ),
     );

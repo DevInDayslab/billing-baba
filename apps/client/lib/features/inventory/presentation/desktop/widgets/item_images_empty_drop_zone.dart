@@ -37,7 +37,9 @@ class ItemImagesEmptyDropZone extends StatelessWidget {
               Icon(
                 LucideIcons.imagePlus,
                 size: 28,
-                color: AppColors.primary.withValues(alpha: enabled ? 0.9 : 0.45),
+                color: AppColors.primary.withValues(
+                  alpha: enabled ? 0.9 : 0.45,
+                ),
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(

@@ -542,7 +542,9 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
       builder: (dialogContext) => Dialog(
         insetPadding: const EdgeInsets.all(AppSpacing.lg),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _rackPhotoDetailDialogWidth),
+          constraints: const BoxConstraints(
+            maxWidth: _rackPhotoDetailDialogWidth,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -595,7 +597,8 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
                                 sourceMediaAssetId: photo.mediaAssetId,
                                 displayContext: ImageDisplayContext.zoom,
                                 fit: BoxFit.contain,
-                                width: _rackPhotoDetailDialogWidth -
+                                width:
+                                    _rackPhotoDetailDialogWidth -
                                     AppSpacing.md * 2,
                                 height: _rackPhotoDetailImageHeight,
                                 loadWhenVisible: false,
@@ -856,8 +859,9 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     try {
       final itemId = widget.itemId?.trim();
       final godownRaw = widget.godownId?.trim();
-      final godownId =
-          godownRaw == null || godownRaw.isEmpty ? null : godownRaw;
+      final godownId = godownRaw == null || godownRaw.isEmpty
+          ? null
+          : godownRaw;
       final rack = widget.locationController.text.trim();
       final service = await ref.read(inventoryServiceProvider.future);
 

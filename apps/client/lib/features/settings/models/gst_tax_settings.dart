@@ -52,8 +52,7 @@ class GstTaxSettings {
           defaults.additionalCessOnItem,
       reverseCharge: json['reverseCharge'] as bool? ?? defaults.reverseCharge,
       enablePlaceOfSupply:
-          json['enablePlaceOfSupply'] as bool? ??
-          defaults.enablePlaceOfSupply,
+          json['enablePlaceOfSupply'] as bool? ?? defaults.enablePlaceOfSupply,
       compositeScheme:
           json['compositeScheme'] as bool? ?? defaults.compositeScheme,
       compositeCategory: CompositeBusinessCategory.fromStorage(

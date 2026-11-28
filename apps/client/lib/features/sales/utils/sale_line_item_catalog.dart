@@ -39,8 +39,8 @@ SaleLineItem applyCatalogItemToLine(
       minWholesaleQty: item.minWholesaleQty,
       tierPrices: item.tierPrices,
     );
-    final useTierPrice = effectiveTier == PriceTier.wholesale ||
-        calculateSalePriceFromMrpDisc;
+    final useTierPrice =
+        effectiveTier == PriceTier.wholesale || calculateSalePriceFromMrpDisc;
     if (!useTierPrice) {
       price = partyWiseUnitPrice;
     }
@@ -68,8 +68,7 @@ SaleLineItem applyCatalogItemToLine(
     taxPercent: taxPercent,
     unitCost: unitCost,
     mrp: lineMrp > 0 ? lineMrp : (item.mrp > 0 ? item.mrp : line.mrp),
-    priceIsTaxInclusive:
-        item.salePriceTaxInclusive ?? line.priceIsTaxInclusive,
+    priceIsTaxInclusive: item.salePriceTaxInclusive ?? line.priceIsTaxInclusive,
   );
 }
 

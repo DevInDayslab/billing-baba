@@ -103,10 +103,7 @@ export function createBankAccountController() {
       }
     },
 
-    updateCashOpening: async (
-      request: FastifyRequest,
-      reply: FastifyReply,
-    ) => {
+    updateCashOpening: async (request: FastifyRequest, reply: FastifyReply) => {
       try {
         const { businessId, userId } = requireAuthContext(request);
         const body = updateCashOpeningBodySchema.parse(request.body);
@@ -139,7 +136,10 @@ export function createBankAccountController() {
         userId,
         movementRepo,
       );
-      return sendData(reply, result ? toBankAccountDto(result) : { deleted: true });
+      return sendData(
+        reply,
+        result ? toBankAccountDto(result) : { deleted: true },
+      );
     },
 
     createTransfer: async (request: FastifyRequest, reply: FastifyReply) => {

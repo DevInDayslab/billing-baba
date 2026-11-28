@@ -1,19 +1,19 @@
-import { defineRailway, github, preserve, project, service } from "railway/iac";
+import { defineRailway, github, preserve, project, service } from 'railway/iac';
 
 // This repo owns only billing-baba-api in the billing-baba Railway project.
-export const partial = "billing-baba-api";
+export const partial = 'billing-baba-api';
 
 export default defineRailway(() => {
-  const billingBabaApi = service("billing-baba-api", {
-    source: github("DevInDayslab/billing-baba", {
-      branch: "develop",
+  const billingBabaApi = service('billing-baba-api', {
+    source: github('DevInDayslab/billing-baba', {
+      branch: 'develop',
       checkSuites: false,
-      rootDirectory: "/apps/api",
+      rootDirectory: '/apps/api',
     }),
-    healthcheck: "/api/v1/health",
-    preDeploy: "bun src/db/migrate.ts",
+    healthcheck: '/api/v1/health',
+    preDeploy: 'bun src/db/migrate.ts',
     deploy: { preDeployTimeoutSeconds: 300, sleepApplication: true },
-    networking: { privateNetworkEndpoint: "billing-baba" },
+    networking: { privateNetworkEndpoint: 'billing-baba' },
     env: {
       API_PREFIX: preserve(),
       APP_NAME: preserve(),
@@ -68,7 +68,7 @@ export default defineRailway(() => {
     },
   });
 
-  return project("billing-baba", {
+  return project('billing-baba', {
     resources: [billingBabaApi],
   });
 });

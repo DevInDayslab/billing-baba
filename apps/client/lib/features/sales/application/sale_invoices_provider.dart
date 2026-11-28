@@ -601,7 +601,9 @@ class SaleInvoices extends _$SaleInvoices {
         final service = await ref.read(salesServiceProvider.future);
         await service.deleteDraft(invoice.id);
       } else {
-        await ref.read(transactionLifecycleServiceProvider).deleteTransaction(
+        await ref
+            .read(transactionLifecycleServiceProvider)
+            .deleteTransaction(
               entityType: 'sales_document',
               entityId: invoice.id,
             );
@@ -624,7 +626,9 @@ class SaleInvoices extends _$SaleInvoices {
     }
     if (invoice != null && !invoice.isDraft) {
       try {
-        await ref.read(transactionLifecycleServiceProvider).deleteTransaction(
+        await ref
+            .read(transactionLifecycleServiceProvider)
+            .deleteTransaction(
               entityType: 'sales_document',
               entityId: documentId,
             );

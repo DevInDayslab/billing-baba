@@ -44,7 +44,8 @@ PosCartState hydratePosCartFromSalesDocument({
         : 0.0;
 
     final catalogItem = posItemsById[line.itemId];
-    final posItem = catalogItem ??
+    final posItem =
+        catalogItem ??
         PosItem(
           id: line.itemId,
           name: line.itemId,
@@ -54,8 +55,9 @@ PosCartState hydratePosCartFromSalesDocument({
           unit: line.unit.trim().isEmpty ? 'pcs' : line.unit,
         );
 
-    final unitPriceOverride =
-        (unitPrice - posItem.price).abs() > 0.0001 ? unitPrice : null;
+    final unitPriceOverride = (unitPrice - posItem.price).abs() > 0.0001
+        ? unitPrice
+        : null;
 
     items.add(
       CartItem(

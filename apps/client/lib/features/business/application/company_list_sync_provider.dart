@@ -22,9 +22,14 @@ Map<String, SyncStatus> _parseSyncMap(String? raw) {
   }
 }
 
-Future<void> _persistSyncMap(StorageService storage, Map<String, SyncStatus> map) {
+Future<void> _persistSyncMap(
+  StorageService storage,
+  Map<String, SyncStatus> map,
+) {
   final encoded = jsonEncode(
-    map.map((key, value) => MapEntry(key, value == SyncStatus.off ? 'off' : 'on')),
+    map.map(
+      (key, value) => MapEntry(key, value == SyncStatus.off ? 'off' : 'on'),
+    ),
   );
   return storage.write(StorageKeys.companyListSyncByBusinessId, encoded);
 }
@@ -47,7 +52,9 @@ class CompanyListSyncOverrides extends AsyncNotifier<Map<String, SyncStatus>> {
     final updated = {...?state.asData?.value, entry.id: next};
     state = AsyncData(updated);
     await _persistSyncMap(storage, updated);
-    await ref.read(businessListProvider.notifier).applySyncStatus(entry.id, next);
+    await ref
+        .read(businessListProvider.notifier)
+        .applySyncStatus(entry.id, next);
   }
 }
 

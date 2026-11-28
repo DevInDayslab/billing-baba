@@ -58,8 +58,7 @@ class MobileSettingsLayout extends StatelessWidget {
         showBusinessHeader: false,
         showNotification: false,
         showSettings: false,
-        onBack: () =>
-            unawaited(navigateBackFromMobileSettingsSection(context)),
+        onBack: () => unawaited(navigateBackFromMobileSettingsSection(context)),
       ),
       body: ColoredBox(
         color: AppColors.background,

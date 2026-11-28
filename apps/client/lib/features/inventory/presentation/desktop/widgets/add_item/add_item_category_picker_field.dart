@@ -228,8 +228,7 @@ class _AddItemCategoryPickerFieldState
         (widget.borderless
             ? saleFloatingLabelInputLineHeight
             : saleFieldHeight);
-    final shellHeight =
-        _isOpen ? FormSpacing.inputHeight : closedHeight;
+    final shellHeight = _isOpen ? FormSpacing.inputHeight : closedHeight;
     final display = widget.selectedCategoryName ?? '';
 
     return CompositedTransformTarget(

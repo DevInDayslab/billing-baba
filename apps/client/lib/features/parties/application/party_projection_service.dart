@@ -327,7 +327,8 @@ class PartyProjectionService {
     for (final doc in salesDocs) {
       if (doc.status != 'finalized') continue;
 
-      if (doc.documentType == PartyPaymentLedgerLocalSync.paymentInDocumentType) {
+      if (doc.documentType ==
+          PartyPaymentLedgerLocalSync.paymentInDocumentType) {
         final amount = parseTimelineMoney(doc.totalAmount);
         if (amount <= 0) continue;
         entries.add(
@@ -383,7 +384,8 @@ class PartyProjectionService {
     for (final doc in purchaseDocs) {
       if (doc.status != 'finalized') continue;
 
-      if (doc.documentType == PartyPaymentLedgerLocalSync.paymentOutDocumentType) {
+      if (doc.documentType ==
+          PartyPaymentLedgerLocalSync.paymentOutDocumentType) {
         final amount = parseTimelineMoney(doc.totalAmount);
         if (amount <= 0) continue;
         entries.add(

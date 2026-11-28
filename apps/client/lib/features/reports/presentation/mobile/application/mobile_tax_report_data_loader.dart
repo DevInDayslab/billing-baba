@@ -29,9 +29,7 @@ abstract final class MobileTaxReportDataLoader {
         rows,
         (row) {
           final value = gstRowAmount(row, 'value');
-          return value != 0
-              ? value
-              : gstRowAmount(row, 'taxable_value');
+          return value != 0 ? value : gstRowAmount(row, 'taxable_value');
         },
         config: config,
       ),

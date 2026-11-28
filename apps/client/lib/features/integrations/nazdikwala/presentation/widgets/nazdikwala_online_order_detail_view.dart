@@ -62,7 +62,8 @@ class _NazdikwalaOnlineOrderDetailViewState
   void didUpdateWidget(covariant NazdikwalaOnlineOrderDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.order.id != widget.order.id ||
-        oldWidget.order.acceptanceExpiresAt != widget.order.acceptanceExpiresAt ||
+        oldWidget.order.acceptanceExpiresAt !=
+            widget.order.acceptanceExpiresAt ||
         oldWidget.order.nwOrderStatus != widget.order.nwOrderStatus) {
       if (widget.order.isAcceptanceExpired && !_expiredOverlayVisible) {
         setState(() => _expiredOverlayVisible = true);
@@ -116,8 +117,8 @@ class _NazdikwalaOnlineOrderDetailViewState
     final blockedReason = order.fulfillmentBlockedReason.isNotEmpty
         ? order.fulfillmentBlockedReason
         : isPaymentBlockingFulfillment(order)
-            ? 'Confirm the customer payment before fulfilment.'
-            : null;
+        ? 'Confirm the customer payment before fulfilment.'
+        : null;
     final isOpen = order.isActiveInStore;
 
     return Stack(
@@ -394,7 +395,8 @@ class _HeaderFact extends StatelessWidget {
         else
           Text(
             value,
-            style: valueStyle ??
+            style:
+                valueStyle ??
                 AppTypography.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -413,11 +415,11 @@ class _ProgressCard extends StatelessWidget {
 
   /// Orders that left the fulfilment path show where they ended, not a stepper.
   static String? _closedLabel(String? nwStatus) => switch (nwStatus) {
-        'CANCELLED' => 'Cancelled',
-        'REJECTED' => 'Rejected',
-        'DISPUTED' => 'On hold: payment disputed',
-        _ => null,
-      };
+    'CANCELLED' => 'Cancelled',
+    'REJECTED' => 'Rejected',
+    'DISPUTED' => 'On hold: payment disputed',
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -624,8 +626,8 @@ class _FloatingActionsBar extends StatelessWidget {
           variant: action == primary
               ? _BarButtonVariant.primary
               : action.type.isDestructive
-                  ? _BarButtonVariant.dangerOutline
-                  : _BarButtonVariant.secondaryOutline,
+              ? _BarButtonVariant.dangerOutline
+              : _BarButtonVariant.secondaryOutline,
           onPressed: isBusy ? null : () => onAction(action),
           showSpinner: isBusy && action == primary,
         ),
@@ -693,29 +695,29 @@ class _BarButton extends StatelessWidget {
 
     return switch (variant) {
       _BarButtonVariant.primary => FilledButton(
-          onPressed: onPressed,
-          style: FilledButton.styleFrom(
-            backgroundColor: _accent,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          ),
-          child: child,
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: _accent,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         ),
+        child: child,
+      ),
       _BarButtonVariant.dangerOutline => OutlinedButton(
-          onPressed: onPressed,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.error,
-            side: const BorderSide(color: AppColors.error),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          ),
-          child: child,
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.error,
+          side: const BorderSide(color: AppColors.error),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         ),
+        child: child,
+      ),
       _BarButtonVariant.secondaryOutline => OutlinedButton(
-          onPressed: onPressed,
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          ),
-          child: child,
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         ),
+        child: child,
+      ),
     };
   }
 }

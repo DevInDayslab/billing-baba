@@ -13,8 +13,7 @@ extension GstTaxSettingsBehavior on GstTaxSettings {
   /// Formal GST document metadata (HSN, tax breakup on prints when applicable).
   bool get isGstFormalDocument => enableGst;
 
-  bool get showPlaceOfSupplyOnTransactions =>
-      enableGst && enablePlaceOfSupply;
+  bool get showPlaceOfSupplyOnTransactions => enableGst && enablePlaceOfSupply;
 
   bool get showHsnSacOnItems => enableGst && enableHsnSac;
 
@@ -31,14 +30,11 @@ extension GstTaxSettingsBehavior on GstTaxSettings {
   bool isTaxesReportSubSectionVisible(TaxesReportSubSection sub) {
     return switch (sub) {
       TaxesReportSubSection.gstReport ||
-      TaxesReportSubSection.gstRateReport =>
-        enableGst,
+      TaxesReportSubSection.gstRateReport => enableGst,
       TaxesReportSubSection.formNo27Eq ||
-      TaxesReportSubSection.tcsReceivable =>
-        enableGst && enableTcs,
+      TaxesReportSubSection.tcsReceivable => enableGst && enableTcs,
       TaxesReportSubSection.tdsPayable ||
-      TaxesReportSubSection.tdsReceivable =>
-        enableTds,
+      TaxesReportSubSection.tdsReceivable => enableTds,
     };
   }
 }

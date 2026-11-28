@@ -103,7 +103,9 @@ class BusinessService {
         final merged = _mergeCachedBrandingFields(previousCached, remoteJson);
         await _cache.saveBusinesses(merged, accountId: accountId);
         return merged
-            .map((json) => _toModel(BusinessDetailDto.fromJson(json), selectedId))
+            .map(
+              (json) => _toModel(BusinessDetailDto.fromJson(json), selectedId),
+            )
             .toList();
       }
       return remote.map((b) => _toModel(b, selectedId)).toList();
@@ -166,8 +168,7 @@ class BusinessService {
     if (previousCached.isEmpty) return remoteJson;
 
     final previousById = {
-      for (final business in previousCached)
-        business['id'] as String: business,
+      for (final business in previousCached) business['id'] as String: business,
     };
 
     return remoteJson.map((remote) {
@@ -177,12 +178,20 @@ class BusinessService {
       if (previous == null) return remote;
 
       var merged = remote;
-      for (final field in ['logo_url', 'owner_name', 'phone', 'email', 'address']) {
+      for (final field in [
+        'logo_url',
+        'owner_name',
+        'phone',
+        'email',
+        'address',
+      ]) {
         final remoteValue = remote[field];
         final cachedValue = previous[field];
-        final remoteEmpty = remoteValue == null ||
+        final remoteEmpty =
+            remoteValue == null ||
             (remoteValue is String && remoteValue.trim().isEmpty);
-        final cachedPresent = cachedValue != null &&
+        final cachedPresent =
+            cachedValue != null &&
             (cachedValue is! String || cachedValue.trim().isNotEmpty);
         if (remoteEmpty && cachedPresent) {
           merged = {...merged, field: cachedValue};
@@ -1014,7 +1023,9 @@ class BusinessList extends _$BusinessList {
         ),
       );
 
-      state = AsyncData(_mergeCreatedBusiness(state.asData?.value ?? [], model));
+      state = AsyncData(
+        _mergeCreatedBusiness(state.asData?.value ?? [], model),
+      );
     } finally {
       SyncPauseGate.instance.resume();
     }

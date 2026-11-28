@@ -486,4 +486,3 @@ class _CompactTextFieldState extends State<_CompactTextField> {
     );
   }
 }
-

@@ -30,7 +30,9 @@ final businessSettingsMasterRepositoryProvider =
 
 final businessClientPreferencesSyncProvider =
     FutureProvider<BusinessClientPreferencesSync>((ref) async {
-      final master = await ref.watch(businessSettingsMasterRepositoryProvider.future);
+      final master = await ref.watch(
+        businessSettingsMasterRepositoryProvider.future,
+      );
       final db = ref.watch(appDatabaseProvider);
       final storage = await ref.watch(storageServiceProvider.future);
       return BusinessClientPreferencesSync(

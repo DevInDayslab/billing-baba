@@ -37,8 +37,8 @@ class NazdikwalaToasts extends Notifier<List<AppNotification>> {
 
 final nazdikwalaToastsProvider =
     NotifierProvider<NazdikwalaToasts, List<AppNotification>>(
-  NazdikwalaToasts.new,
-);
+      NazdikwalaToasts.new,
+    );
 
 /// The entries of [inbox] that have not been announced yet, oldest first.
 List<NazdikwalaVendorNotification> unseenNazdikwalaNotifications(
@@ -53,11 +53,11 @@ List<NazdikwalaVendorNotification> unseenNazdikwalaNotifications(
 /// on) into Billing Baba notifications.
 final nazdikwalaVendorNotificationWatcherProvider =
     Provider<NazdikwalaVendorNotificationWatcher>((ref) {
-  final watcher = NazdikwalaVendorNotificationWatcher(ref);
-  ref.onDispose(watcher.dispose);
-  watcher.start();
-  return watcher;
-});
+      final watcher = NazdikwalaVendorNotificationWatcher(ref);
+      ref.onDispose(watcher.dispose);
+      watcher.start();
+      return watcher;
+    });
 
 class NazdikwalaVendorNotificationWatcher {
   NazdikwalaVendorNotificationWatcher(this._ref);
@@ -75,9 +75,7 @@ class NazdikwalaVendorNotificationWatcher {
           _businessIdFrom(next.session?.accessToken)) {
         // Never show one company's alerts or chat inside another.
         _ref.read(nazdikwalaToastsProvider.notifier).clear();
-        _ref
-            .read(nazdikwalaSelectedConversationProvider.notifier)
-            .select(null);
+        _ref.read(nazdikwalaSelectedConversationProvider.notifier).select(null);
       }
       _syncPolling();
     });
@@ -158,8 +156,8 @@ class NazdikwalaVendorNotificationWatcher {
     final type = conversationId != null
         ? NotificationType.nazdikwalaMessage
         : source.orderId != null
-            ? NotificationType.nazdikwalaOnlineOrder
-            : NotificationType.nazdikwalaUpdate;
+        ? NotificationType.nazdikwalaOnlineOrder
+        : NotificationType.nazdikwalaUpdate;
     try {
       final service = await _ref.read(notificationServiceProvider.future);
       final created = await service.createNotification(
@@ -173,7 +171,8 @@ class NazdikwalaVendorNotificationWatcher {
       );
       // No pop-up for the chat the shop is already looking at.
       final openChat = _ref.read(nazdikwalaSelectedConversationProvider);
-      final isOnScreen = conversationId != null &&
+      final isOnScreen =
+          conversationId != null &&
           conversationId == openChat &&
           _ref.exists(nazdikwalaThreadProvider(conversationId));
       if (!isOnScreen) {

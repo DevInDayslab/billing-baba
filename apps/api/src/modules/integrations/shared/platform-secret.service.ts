@@ -171,7 +171,10 @@ export class PlatformSecretService {
       eventType: 'integration.platform_secret.rotated',
       actor: 'user_jwt',
       accountId: input.accountId,
-      metadata: { direction: DIRECTION_INBOUND, counterpart: INBOUND_COUNTERPART },
+      metadata: {
+        direction: DIRECTION_INBOUND,
+        counterpart: INBOUND_COUNTERPART,
+      },
     });
 
     return {

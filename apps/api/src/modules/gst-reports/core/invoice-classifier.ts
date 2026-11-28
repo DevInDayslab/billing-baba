@@ -1,8 +1,5 @@
 import { isValid as isValidGstin } from '../../../shared/utils/gstin-validator';
-import {
-  B2CL_THRESHOLD_PAISE,
-  EXPORT_SUPPLY_TYPES,
-} from './constants';
+import { B2CL_THRESHOLD_PAISE, EXPORT_SUPPLY_TYPES } from './constants';
 import { isInterStateSupply } from './place-of-supply';
 import { parseMoneyToPaise } from './gst-money';
 import type { GstBusinessContext, GstSalesDocumentModel } from './models';
@@ -63,11 +60,7 @@ export function classifyOutwardSale(
   const hasIgst = doc.lines.some(
     (l) => parseMoneyToPaise(l.igstAmount) > BigInt(0),
   );
-  const interState = isInterStateSupply(
-    business,
-    doc.partyStateCode,
-    hasIgst,
-  );
+  const interState = isInterStateSupply(business, doc.partyStateCode, hasIgst);
   const invoicePaise = parseMoneyToPaise(doc.totalAmount);
 
   if (interState && invoicePaise > B2CL_THRESHOLD_PAISE) {

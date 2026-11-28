@@ -15,14 +15,15 @@ final accountCompanyAccessProvider = Provider<AccountCompanyAccessSnapshot>((
   final hasPendingInvites = switch (auth.status) {
     AuthStatus.needsBusinessSelection ||
     AuthStatus.needsBusinessCreation ||
-    AuthStatus.authenticated when session != null => ref
-        .watch(companyDirectoryProvider)
-        .maybeWhen(
-          data: (entries) => entries.any(
-            (e) => e.relationship == CompanyRelationship.pendingInvite,
+    AuthStatus.authenticated when session != null =>
+      ref
+          .watch(companyDirectoryProvider)
+          .maybeWhen(
+            data: (entries) => entries.any(
+              (e) => e.relationship == CompanyRelationship.pendingInvite,
+            ),
+            orElse: () => false,
           ),
-          orElse: () => false,
-        ),
     _ => false,
   };
 
@@ -38,7 +39,8 @@ final accountCompanyAccessProvider = Provider<AccountCompanyAccessSnapshot>((
           session: session,
           hasBusinessScope: hasScope,
         ),
-    isSingleNonOwnerMembership:
-        AccountCompanyAccess.isSingleNonOwnerMembership(session),
+    isSingleNonOwnerMembership: AccountCompanyAccess.isSingleNonOwnerMembership(
+      session,
+    ),
   );
 });

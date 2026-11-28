@@ -166,6 +166,8 @@ class AllTransactionsColumnFilters
   }
 }
 
-final allTransactionsColumnFiltersProvider = NotifierProvider<
-    AllTransactionsColumnFilters,
-    AllTransactionsColumnFiltersState>(AllTransactionsColumnFilters.new);
+final allTransactionsColumnFiltersProvider =
+    NotifierProvider<
+      AllTransactionsColumnFilters,
+      AllTransactionsColumnFiltersState
+    >(AllTransactionsColumnFilters.new);

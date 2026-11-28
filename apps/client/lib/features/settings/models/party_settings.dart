@@ -26,7 +26,8 @@ abstract final class PartyAdditionalFieldCatalog {
     PartyAdditionalFieldDateFormatOption(id: 'MM/dd/yyyy', label: 'mm/dd/yyyy'),
   ];
 
-  static String defaultLabelForIndex(int index) => 'Additional Field ${index + 1}';
+  static String defaultLabelForIndex(int index) =>
+      'Additional Field ${index + 1}';
 
   static PartyAdditionalFieldConfig defaultField(int index) {
     return PartyAdditionalFieldConfig(
@@ -153,7 +154,8 @@ class PartySettings {
     }
     return PartySettings(
       partyGroupingEnabled:
-          json['partyGroupingEnabled'] as bool? ?? defaults.partyGroupingEnabled,
+          json['partyGroupingEnabled'] as bool? ??
+          defaults.partyGroupingEnabled,
       shippingAddressEnabled:
           json['shippingAddressEnabled'] as bool? ??
           defaults.shippingAddressEnabled,
@@ -174,7 +176,8 @@ class PartySettings {
           json['reminderAdditionalMessage'] as String? ??
           defaults.reminderAdditionalMessage,
       loyaltyPointsEnabled:
-          json['loyaltyPointsEnabled'] as bool? ?? defaults.loyaltyPointsEnabled,
+          json['loyaltyPointsEnabled'] as bool? ??
+          defaults.loyaltyPointsEnabled,
       hiddenLedgerEnabled:
           json['hiddenLedgerEnabled'] as bool? ?? defaults.hiddenLedgerEnabled,
       additionalFields: fields,

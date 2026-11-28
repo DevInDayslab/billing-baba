@@ -92,8 +92,8 @@ class MobileDocumentHeader extends StatelessWidget {
           children: [
             if (visibility.showDocumentNumber)
               Expanded(
-                child: documentNumberEditable &&
-                        documentNumberController != null
+                child:
+                    documentNumberEditable && documentNumberController != null
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -102,7 +102,8 @@ class MobileDocumentHeader extends StatelessWidget {
                               label: documentNumberLabel,
                               controller: documentNumberController,
                               hintText: documentNumberLabel,
-                              readOnly: showInvoiceNumberManualToggle &&
+                              readOnly:
+                                  showInvoiceNumberManualToggle &&
                                   !invoiceNumberManual,
                               onChanged: onDocumentNumberChanged,
                             ),

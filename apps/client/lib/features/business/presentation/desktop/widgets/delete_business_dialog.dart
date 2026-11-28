@@ -54,8 +54,7 @@ class _DeleteBusinessDialog extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           const _DeleteBullet(
-            text:
-                'Open the company before 30 days to cancel deletion.',
+            text: 'Open the company before 30 days to cancel deletion.',
           ),
           const SizedBox(height: AppSpacing.sm),
           const _DeleteBullet(

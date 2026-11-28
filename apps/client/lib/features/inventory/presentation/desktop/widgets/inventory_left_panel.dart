@@ -279,8 +279,7 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
                   onDoubleTap: widget.onItemDoubleTap == null
                       ? null
                       : () => widget.onItemDoubleTap!(item),
-                  onMenuSelected: (value) =>
-                      widget.onMenuSelected(value, item),
+                  onMenuSelected: (value) => widget.onMenuSelected(value, item),
                 );
               },
             ),

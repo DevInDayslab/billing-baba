@@ -14,10 +14,12 @@ class DashboardTabBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeTab = ref.watch(dashboardActiveTabProvider);
-    final pendingOnlineOrders =
-        ref.watch(nazdikwalaOnlineOrdersProvider).pendingCount;
-    final unreadMessages =
-        ref.watch(nazdikwalaConversationsProvider).unreadCount;
+    final pendingOnlineOrders = ref
+        .watch(nazdikwalaOnlineOrdersProvider)
+        .pendingCount;
+    final unreadMessages = ref
+        .watch(nazdikwalaConversationsProvider)
+        .unreadCount;
 
     return Container(
       width: double.infinity,
@@ -33,7 +35,8 @@ class DashboardTabBar extends ConsumerWidget {
               child: _DashboardTabItem(
                 label: tab.label,
                 isActive: activeTab == tab,
-                showAttentionDot: (tab == DashboardHomeTab.myOnlineStore &&
+                showAttentionDot:
+                    (tab == DashboardHomeTab.myOnlineStore &&
                         pendingOnlineOrders > 0) ||
                     (tab == DashboardHomeTab.messages && unreadMessages > 0),
                 onTap: () =>
@@ -103,8 +106,9 @@ class _DashboardTabItemState extends State<_DashboardTabItem> {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   style: DashboardTypography.tabLabel.copyWith(
-                    fontWeight:
-                        widget.isActive ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: widget.isActive
+                        ? FontWeight.w600
+                        : FontWeight.w500,
                     color: widget.isActive
                         ? AppColors.textPrimary
                         : AppColors.textSecondary,

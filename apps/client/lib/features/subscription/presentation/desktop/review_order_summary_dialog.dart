@@ -104,8 +104,7 @@ class _ReviewOrderSummaryDialogState
     required String hintText,
     bool focused = false,
   }) {
-    final borderColor =
-        focused ? AppColors.primary : AppColors.divider;
+    final borderColor = focused ? AppColors.primary : AppColors.divider;
     return InputDecoration(
       hintText: hintText,
       hintStyle: const TextStyle(
@@ -186,8 +185,8 @@ class _ReviewOrderSummaryDialogState
         }
       }
 
-      final cachedPhone =
-          (businessProfile?.phone ?? cached?.phone ?? '').trim();
+      final cachedPhone = (businessProfile?.phone ?? cached?.phone ?? '')
+          .trim();
       if (cachedPhone.isNotEmpty) {
         _phoneController.text = Validators.sanitizePhoneInput(cachedPhone);
       }
@@ -207,8 +206,7 @@ class _ReviewOrderSummaryDialogState
 
   Future<void> _saveContactIfNeeded() async {
     final email = _emailController.text.trim();
-    final phone =
-        Validators.normalizeIndianPhone(_phoneController.text.trim());
+    final phone = Validators.normalizeIndianPhone(_phoneController.text.trim());
     if (phone == null) {
       throw StateError('Invalid phone');
     }
@@ -219,11 +217,13 @@ class _ReviewOrderSummaryDialogState
       throw StateError('Not signed in');
     }
 
-    await ref.read(authRepositoryProvider).updateAccountContact(
-      accessToken: accessToken,
-      email: email,
-      phone: phone,
-    );
+    await ref
+        .read(authRepositoryProvider)
+        .updateAccountContact(
+          accessToken: accessToken,
+          email: email,
+          phone: phone,
+        );
   }
 
   Future<void> _handleCompletePurchase() async {
@@ -444,7 +444,9 @@ class _SelectedPlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = isGold ? _goldTint : _orderSummaryTint;
-    final borderColor = isGold ? const Color(0xFFFFE0B2) : _orderSummaryTintBorder;
+    final borderColor = isGold
+        ? const Color(0xFFFFE0B2)
+        : _orderSummaryTintBorder;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -471,12 +473,9 @@ class _SelectedPlanCard extends StatelessWidget {
                         borderRadius: AppRadius.smBorder,
                       ),
                       child: Icon(
-                        isGold
-                            ? Icons.change_history
-                            : LucideIcons.flag,
+                        isGold ? Icons.change_history : LucideIcons.flag,
                         size: 22,
-                        color:
-                            isGold ? _goldIconColor : _orderSummaryIconColor,
+                        color: isGold ? _goldIconColor : _orderSummaryIconColor,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -616,7 +615,8 @@ class _ContactDetailsSection extends StatelessWidget {
   final InputDecoration Function({
     required String hintText,
     bool focused,
-  }) buildFieldDecoration;
+  })
+  buildFieldDecoration;
 
   @override
   Widget build(BuildContext context) {

@@ -232,8 +232,9 @@ class InventoryTransactionTableRows {
     required bool isOdd,
     required VoidCallback onTap,
   }) {
-    final quantityColor =
-        transaction.isInbound ? AppColors.success : AppColors.error;
+    final quantityColor = transaction.isInbound
+        ? AppColors.success
+        : AppColors.error;
     final signedPrefix = transaction.isInbound ? '+' : '-';
     final unit = transaction.unit ?? unitLabel;
     final quantityText =

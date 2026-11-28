@@ -877,7 +877,8 @@ class BankStatementPayloadDto {
             (json['period'] as Map<String, dynamic>?) ??
             {},
       ),
-      accountName: account?['display_name'] as String? ??
+      accountName:
+          account?['display_name'] as String? ??
           json['bank_name'] as String? ??
           '',
       summary: summaryJson == null

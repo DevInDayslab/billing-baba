@@ -203,8 +203,7 @@ class PrintSettingsRepository {
       printPhone: json['printPhone'] as bool? ?? true,
       printGstin: json['printGstin'] as bool? ?? true,
       printBankDetails: json['printBankDetails'] as bool? ?? true,
-      printTermsAndConditions:
-          json['printTermsAndConditions'] as bool? ?? true,
+      printTermsAndConditions: json['printTermsAndConditions'] as bool? ?? true,
       termsAndConditions:
           json['termsAndConditions'] as String? ??
           const PrintSettings.defaults().termsAndConditions,

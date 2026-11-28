@@ -46,8 +46,7 @@ class _PartyContactImportPreviewDialogState
     _rows = List<ImportPartyPreviewRow>.from(widget.initialRows);
   }
 
-  int get _selectedValidCount =>
-      _rows.where((row) => row.canImport).length;
+  int get _selectedValidCount => _rows.where((row) => row.canImport).length;
 
   Future<void> _import() async {
     if (_importing || _selectedValidCount == 0) return;
@@ -128,8 +127,7 @@ class _PartyContactImportPreviewDialogState
                         : null,
                     title: Text(row.partyName),
                     subtitle: Text(
-                      row.issueMessage ??
-                          '${row.mobile} · ${row.typeLabel}',
+                      row.issueMessage ?? '${row.mobile} · ${row.typeLabel}',
                       style: TextStyle(
                         color: row.status == ImportRowStatus.error
                             ? AppColors.error

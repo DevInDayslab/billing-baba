@@ -200,11 +200,7 @@ export class WithholdingTaxEntryService {
     const section = payment.tdsSectionId
       ? await this.sections.findById(params.businessId, payment.tdsSectionId)
       : null;
-    const party = await this.loadParty(
-      tx,
-      params.businessId,
-      payment.partyId,
-    );
+    const party = await this.loadParty(tx, params.businessId, payment.partyId);
 
     const grossBase = normalizeMoney(
       parseMoney(payment.amount) + parseMoney(tdsAmount),

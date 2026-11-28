@@ -67,8 +67,12 @@ export const integrationLinkChallenges = pgTable(
   },
   (table) => [
     index('idx_integration_link_challenges_business').on(table.businessId),
-    index('idx_integration_link_challenges_integration').on(table.integrationId),
-    index('idx_integration_link_challenges_code_lookup').on(table.codeLookupHash),
+    index('idx_integration_link_challenges_integration').on(
+      table.integrationId,
+    ),
+    index('idx_integration_link_challenges_code_lookup').on(
+      table.codeLookupHash,
+    ),
   ],
 );
 
@@ -113,7 +117,9 @@ export const integrationPartnerCredentials = pgTable(
     credentialRole: integrationCredentialRoleEnum('credential_role')
       .notNull()
       .default('verify_inbound'),
-    status: integrationCredentialStatusEnum('status').notNull().default('active'),
+    status: integrationCredentialStatusEnum('status')
+      .notNull()
+      .default('active'),
     graceExpiresAt: timestamptz('grace_expires_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     revokedAt: timestamptz('revoked_at'),
@@ -193,7 +199,9 @@ export const integrationPlatformSecrets = pgTable(
     direction: text('direction').notNull(),
     secretCiphertext: text('secret_ciphertext').notNull(),
     keyVersion: integer('key_version').notNull().default(1),
-    status: integrationCredentialStatusEnum('status').notNull().default('active'),
+    status: integrationCredentialStatusEnum('status')
+      .notNull()
+      .default('active'),
     graceExpiresAt: timestamptz('grace_expires_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     revokedAt: timestamptz('revoked_at'),

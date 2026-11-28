@@ -52,25 +52,28 @@ void main() {
       );
     });
 
-    test('shouldBlockBusinessListWhenAuthenticated for single shared member', () {
-      final session = _session([
-        const BusinessSummary(id: 'a', name: 'A', role: 'staff'),
-      ]);
-      expect(
-        AccountCompanyAccess.shouldBlockBusinessListWhenAuthenticated(
-          session: session,
-          hasBusinessScope: true,
-        ),
-        isTrue,
-      );
-      expect(
-        AccountCompanyAccess.shouldBlockBusinessListWhenAuthenticated(
-          session: session,
-          hasBusinessScope: false,
-        ),
-        isFalse,
-      );
-    });
+    test(
+      'shouldBlockBusinessListWhenAuthenticated for single shared member',
+      () {
+        final session = _session([
+          const BusinessSummary(id: 'a', name: 'A', role: 'staff'),
+        ]);
+        expect(
+          AccountCompanyAccess.shouldBlockBusinessListWhenAuthenticated(
+            session: session,
+            hasBusinessScope: true,
+          ),
+          isTrue,
+        );
+        expect(
+          AccountCompanyAccess.shouldBlockBusinessListWhenAuthenticated(
+            session: session,
+            hasBusinessScope: false,
+          ),
+          isFalse,
+        );
+      },
+    );
 
     test('canCreateBusiness rules', () {
       expect(

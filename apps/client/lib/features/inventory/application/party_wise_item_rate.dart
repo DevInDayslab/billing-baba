@@ -11,7 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Item Settings → Party wise item rate.
 final partyWiseItemRateEnabledProvider = Provider<bool>((ref) {
   final settings = ref.watch(itemSettingsProvider).value;
-  return settings?.partyWiseItemRate ?? ItemSettings.defaults().partyWiseItemRate;
+  return settings?.partyWiseItemRate ??
+      ItemSettings.defaults().partyWiseItemRate;
 });
 
 /// Last finalized sale unit price for [partyId] + [itemId], or null if unknown.
@@ -77,7 +78,10 @@ Future<Map<String, double>> readPartyWiseLastSaleUnitPricesForItems(
   final trimmedParty = partyId.trim();
   if (trimmedParty.isEmpty) return const {};
 
-  final ids = itemIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+  final ids = itemIds
+      .map((id) => id.trim())
+      .where((id) => id.isNotEmpty)
+      .toSet();
   if (ids.isEmpty) return const {};
 
   final businessId = ref.read(currentBusinessProvider)?.id;

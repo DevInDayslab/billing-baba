@@ -10,8 +10,7 @@ import 'package:http/http.dart' as http;
 class GoogleContactsImportService {
   static const _connectionsUrl =
       'https://people.googleapis.com/v1/people/me/connections';
-  static const _personFields =
-      'names,phoneNumbers,emailAddresses,addresses';
+  static const _personFields = 'names,phoneNumbers,emailAddresses,addresses';
 
   Future<List<ContactImportRow>> fetchContactsAfterSignIn() async {
     final accessToken = await GoogleContactsOAuth.signInAndGetAccessToken();
