@@ -7,6 +7,7 @@ import { AccountEntitlementService } from '../../shared/entitlements/account-ent
 import { AppError } from '../../shared/errors/app-error';
 import { BusinessRepository } from '../business/business.repository';
 import { AccountAvatarService } from '../business/business-branding.service';
+import { CollaborationRepository } from '../collaboration/collaboration.repository';
 import { AuthRepository } from './auth.repository';
 import type {
   AccountProfileResponse,
@@ -29,6 +30,7 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const DEVICE_TRUST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 import { ensureDemoCatalogIfEmpty } from '../../db/seed/demo-seeder';
+import { createSampleBusiness } from '../../db/seed/sample-business';
 import {
   DEV_ACCOUNT_NAME,
   DEV_BUSINESS_NAME,
@@ -158,6 +160,36 @@ export class AuthService {
     }
 
     return this.repository.createAccount(canonicalPhone, tenDigit);
+  }
+
+  /**
+   * Gives a new account a sample business to explore. Accounts that have ever
+   * had a company, or are waiting on an invitation, get nothing. Never blocks
+   * sign-in.
+   */
+  private async provisionSampleBusiness(account: {
+    id: string;
+    phone: string;
+  }): ReturnType<AuthRepository['findMembershipsByAccountId']> {
+    const db = getDb();
+    if (!db) return [];
+    try {
+      if (await this.repository.hasCompanyHistory(account.id)) return [];
+
+      const invitations = await new CollaborationRepository(
+        db,
+      ).listPendingInvitationsForAccount(account.phone, null);
+      if (invitations.length > 0) return [];
+
+      await createSampleBusiness(db, account);
+    } catch (error) {
+      this.app.log.warn(
+        { err: error, accountId: account.id },
+        'Sample business setup failed',
+      );
+    }
+    // Also picks up a business whose sample catalog failed part-way.
+    return this.repository.findMembershipsByAccountId(account.id);
   }
 
   private signAccessToken(payload: JwtAccessPayload): string {
@@ -307,9 +339,12 @@ export class AuthService {
     const account = await this.findOrCreateAccountByPhone(phone);
     await this.repository.ensureAccountProfile(account.id, account.phone);
 
-    const memberships = await this.repository.findMembershipsByAccountId(
+    let memberships = await this.repository.findMembershipsByAccountId(
       account.id,
     );
+    if (memberships.length === 0) {
+      memberships = await this.provisionSampleBusiness(account);
+    }
 
     if (rememberFor30Days && deviceId) {
       const deviceTrust = await this.issueDeviceTrust(account, deviceId);
