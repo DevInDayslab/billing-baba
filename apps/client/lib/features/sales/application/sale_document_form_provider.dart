@@ -1,5 +1,7 @@
 import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/parties/application/parties_providers.dart';
+import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/sales/application/estimate_quotation_provider.dart';
 import 'package:billing_baba/features/sales/application/invoice_tax_fallback_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_documents_list_provider.dart';
@@ -150,6 +152,8 @@ class SaleDocumentFormNotifier extends _$SaleDocumentFormNotifier {
           discountPercent: line.discountPercent,
           taxPercent: line.taxPercent,
           isConfirmed: true,
+          freeQty: line.freeQty,
+          packetCount: line.packetCount,
         ),
       SaleLineItem.empty(id: _nextDocumentLineItemId()),
     ];
@@ -182,11 +186,65 @@ class SaleDocumentFormNotifier extends _$SaleDocumentFormNotifier {
   }
 
   void updatePartyWithId({required String partyId, required String partyName}) {
+    final party = ref
+        .read(partiesListProvider)
+        .where((item) => item.id == partyId)
+        .firstOrNull;
+    if (party != null) {
+      linkPartyFromModel(party);
+      return;
+    }
+
     state = state.copyWith(
       partyId: partyId,
       party: partyName,
       clearSaveError: true,
     );
+  }
+
+  void linkPartyFromModel(PartyModel party) {
+    final fields = partyFieldsFromModel(
+      party,
+      currentStateOfSupply: state.stateOfSupply,
+    );
+    state = state.copyWith(
+      partyId: fields.partyId,
+      party: fields.partyName,
+      stateOfSupply: fields.stateOfSupply,
+      clearSaveError: true,
+    );
+  }
+
+  Future<String?> _ensurePartyLinked() async {
+    var parties = ref.read(partiesListProvider);
+    var resolved = resolveTransactionParty(
+      parties: parties,
+      partyId: state.partyId,
+      partyName: state.party,
+    );
+
+    if (resolved == null) {
+      try {
+        parties = await ref.read(partyPickerListProvider.future);
+        resolved = resolveTransactionParty(
+          parties: parties,
+          partyId: state.partyId,
+          partyName: state.party,
+        );
+      } on Object {
+        // Best-effort refresh before save.
+      }
+    }
+
+    if (resolved == null) {
+      if (state.party.trim().isEmpty) return kPartyValidationMessage;
+      return 'Select a valid party from the list.';
+    }
+
+    if (resolved.id != state.partyId || resolved.name != state.party) {
+      linkPartyFromModel(resolved);
+    }
+    return null;
   }
 
   void updateRefNo(String value) {
@@ -321,7 +379,8 @@ class SaleDocumentFormNotifier extends _$SaleDocumentFormNotifier {
       ref,
       line,
       catalogItem,
-    )).copyWith(mrp: catalogItem.salePrice);
+      partyId: state.partyId,
+    )).copyWith(mrp: catalogItem.mrp);
     final targetIndex = resolveSaleLineIndex(
       state.items,
       fallbackIndex: index,
@@ -394,6 +453,11 @@ class SaleDocumentFormNotifier extends _$SaleDocumentFormNotifier {
 
   Future<String?> saveDraft() async {
     if (state.isSaving) return null;
+    final partyError = await _ensurePartyLinked();
+    if (partyError != null) {
+      state = state.copyWith(showValidationErrors: true, saveError: partyError);
+      return partyError;
+    }
     if (!validate()) return _validationError();
 
     state = state.copyWith(isSaving: true, clearSaveError: true);
@@ -428,6 +492,11 @@ class SaleDocumentFormNotifier extends _$SaleDocumentFormNotifier {
 
   Future<String?> save({bool finalize = false}) async {
     if (state.isSaving) return null;
+    final partyError = await _ensurePartyLinked();
+    if (partyError != null) {
+      state = state.copyWith(showValidationErrors: true, saveError: partyError);
+      return partyError;
+    }
     if (!validate()) return _validationError();
 
     state = state.copyWith(isSaving: true, clearSaveError: true);

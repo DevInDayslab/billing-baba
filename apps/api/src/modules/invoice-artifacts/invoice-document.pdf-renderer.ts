@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import type { Browser } from 'puppeteer-core' with {
   'resolution-mode': 'import',
@@ -599,8 +600,14 @@ async function getBrowser(): Promise<Browser> {
           ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
           : process.platform === 'linux'
             ? await (async () => {
-                const chromium = await import('@sparticuz/chromium');
-                return chromium.default.executablePath();
+                try {
+                  return execFileSync('which', ['chromium'], {
+                    encoding: 'utf8',
+                  }).trim();
+                } catch {
+                  const chromium = await import('@sparticuz/chromium');
+                  return chromium.default.executablePath();
+                }
               })()
             : undefined);
 

@@ -187,6 +187,7 @@ export const createItemBodySchema = z.object({
   opening_cost_per_unit: optionalMoneyField,
   opening_godown_id: z.uuid('Invalid godown ID').optional(),
   location: locationSchema.optional(),
+  custom_fields: z.record(z.string(), z.string()).optional(),
 });
 
 export type CreateItemBody = z.infer<typeof createItemBodySchema>;
@@ -250,6 +251,7 @@ export const updateItemBodySchema = z
     opening_cost_per_unit: optionalMoneyField,
     opening_godown_id: z.uuid('Invalid godown ID').optional(),
     location: locationSchema.optional(),
+    custom_fields: z.record(z.string(), z.string()).nullable().optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one field is required',

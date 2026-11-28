@@ -4,7 +4,7 @@ import 'package:billing_baba/features/inventory/application/inventory_units_prov
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
-import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_searchable_select_dropdown.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +33,7 @@ class AddConversionDialog extends ConsumerStatefulWidget {
 }
 
 class _AddConversionDialogState extends ConsumerState<AddConversionDialog> {
-  final _rateController = TextEditingController(text: '0');
+  final _rateController = TextEditingController();
   final _rateFocusNode = FocusNode();
 
   late String _baseUnitId;
@@ -47,10 +47,6 @@ class _AddConversionDialogState extends ConsumerState<AddConversionDialog> {
     _baseUnitId = widget.initialBaseUnitId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _rateFocusNode.requestFocus();
-      _rateController.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _rateController.text.length,
-      );
     });
   }
 
@@ -68,13 +64,9 @@ class _AddConversionDialogState extends ConsumerState<AddConversionDialog> {
   }
 
   void _resetForm() {
-    _rateController.text = '0';
+    _rateController.clear();
     _secondaryUnitId = null;
     _rateFocusNode.requestFocus();
-    _rateController.selection = const TextSelection(
-      baseOffset: 0,
-      extentOffset: 1,
-    );
   }
 
   Future<void> _save({required bool saveAndNew}) async {
@@ -243,11 +235,12 @@ class _AddConversionDialogState extends ConsumerState<AddConversionDialog> {
                       child: _ConversionField(
                         label: 'BASE UNIT',
                         labelColor: AppColors.primary,
-                        child: SaleGenericSelectDropdown(
+                        child: SaleSearchableSelectDropdown(
                           value: _baseUnitSelectedLabel(units),
                           options: _baseUnitOptions(units),
                           onSelected: (label) =>
                               _onBaseUnitSelected(units, label),
+                          searchHint: 'Search base unit',
                         ),
                       ),
                     ),
@@ -298,11 +291,12 @@ class _AddConversionDialogState extends ConsumerState<AddConversionDialog> {
                       child: _ConversionField(
                         label: 'SECONDARY UNIT',
                         labelColor: AppColors.textSecondary,
-                        child: SaleGenericSelectDropdown(
+                        child: SaleSearchableSelectDropdown(
                           value: _secondaryUnitSelectedLabel(units),
                           options: _secondaryUnitOptions(units),
                           onSelected: (label) =>
                               _onSecondaryUnitSelected(units, label),
+                          searchHint: 'Search unit',
                         ),
                       ),
                     ),

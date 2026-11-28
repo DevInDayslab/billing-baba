@@ -1,3 +1,6 @@
+import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_form_codec.dart';
+
 enum ItemType { product, service }
 
 class InventoryItem {
@@ -26,6 +29,12 @@ class InventoryItem {
     this.searchKeywords = const [],
     this.defaultTaxRate,
     this.alternativeItemIds = const [],
+    this.purchasePriceTaxInclusive,
+    this.salePriceTaxInclusive,
+    this.gstInclusiveSalePrice,
+    this.minWholesaleQty,
+    this.pricingForm = const PricingFormSnapshot(),
+    this.openingStockBatches = const [],
   });
 
   final String id;
@@ -53,6 +62,21 @@ class InventoryItem {
   final double? defaultTaxRate;
   final List<String> alternativeItemIds;
 
+  /// `false` when purchase price is stored excluding tax; `null` if unknown.
+  final bool? purchasePriceTaxInclusive;
+
+  /// `true` when sale price includes tax; `null` if unknown.
+  final bool? salePriceTaxInclusive;
+
+  /// GST-inclusive selling rate when sale price is ex-tax.
+  final double? gstInclusiveSalePrice;
+
+  /// Minimum qty on the sale line before [PriceTier.wholesale] applies.
+  final double? minWholesaleQty;
+
+  final PricingFormSnapshot pricingForm;
+  final List<OpeningStockBatchRow> openingStockBatches;
+
   InventoryItem copyWith({
     String? id,
     String? name,
@@ -78,6 +102,12 @@ class InventoryItem {
     List<String>? searchKeywords,
     double? defaultTaxRate,
     List<String>? alternativeItemIds,
+    bool? purchasePriceTaxInclusive,
+    bool? salePriceTaxInclusive,
+    double? gstInclusiveSalePrice,
+    double? minWholesaleQty,
+    PricingFormSnapshot? pricingForm,
+    List<OpeningStockBatchRow>? openingStockBatches,
   }) {
     return InventoryItem(
       id: id ?? this.id,
@@ -104,6 +134,15 @@ class InventoryItem {
       searchKeywords: searchKeywords ?? this.searchKeywords,
       defaultTaxRate: defaultTaxRate ?? this.defaultTaxRate,
       alternativeItemIds: alternativeItemIds ?? this.alternativeItemIds,
+      purchasePriceTaxInclusive:
+          purchasePriceTaxInclusive ?? this.purchasePriceTaxInclusive,
+      salePriceTaxInclusive:
+          salePriceTaxInclusive ?? this.salePriceTaxInclusive,
+      gstInclusiveSalePrice:
+          gstInclusiveSalePrice ?? this.gstInclusiveSalePrice,
+      minWholesaleQty: minWholesaleQty ?? this.minWholesaleQty,
+      pricingForm: pricingForm ?? this.pricingForm,
+      openingStockBatches: openingStockBatches ?? this.openingStockBatches,
     );
   }
 }

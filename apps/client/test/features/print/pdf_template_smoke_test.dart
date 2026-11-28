@@ -12,6 +12,7 @@ import 'package:billing_baba/features/print/models/printable_tax_summary.dart';
 import 'package:billing_baba/features/print/models/printable_totals.dart';
 import 'package:billing_baba/features/print/templates/a4_commercial_document_template.dart';
 import 'package:billing_baba/features/print/templates/a4_voucher_template.dart';
+import 'package:billing_baba/features/print/templates/commercial_document_layout_config.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
 import 'package:billing_baba/features/settings/services/invoice_print_document_service.dart';
@@ -143,6 +144,36 @@ void main() {
       expect(bytes, isNotEmpty);
       expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     });
+
+    test(
+      'delivery challan without pricing omits commercial pricing layout',
+      () {
+        final invoice = _commercialFixture();
+        final document = PrintableDocument(
+          kind: PrintableDocumentKind.deliveryChallan,
+          request: const PrintRequest.deliveryChallan('dc-1'),
+          company: invoice.company,
+          party: invoice.party,
+          lines: invoice.lines,
+          metadata: const PrintableMetadata(
+            documentNumber: 'DC-001',
+            documentSeries: 'DC',
+            documentDate: '2026-07-05',
+            status: 'finalized',
+          ),
+          totals: invoice.totals,
+          taxSummary: invoice.taxSummary,
+          assets: invoice.assets,
+          deliveryChallanShowPricing: false,
+        );
+
+        final config = CommercialDocumentLayoutConfig.forDocument(document);
+
+        expect(config.showLinePricing, isFalse);
+        expect(config.showTaxSummary, isFalse);
+        expect(config.showAmountInWords, isFalse);
+      },
+    );
 
     test('A4CommercialDocumentTemplate paginates 100+ line items', () async {
       final lines = List<PrintableLineItem>.generate(120, (index) {

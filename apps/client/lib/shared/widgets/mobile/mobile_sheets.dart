@@ -93,8 +93,13 @@ Future<void> showMobileAddOptionsSheet({
               option: option,
               onTap: option.enabled
                   ? () {
+                      final action = option.onTap;
                       Navigator.of(sheetContext).pop();
-                      option.onTap();
+                      // Let the add-options sheet finish its pop before opening
+                      // the next route/sheet (avoids layout + semantics crashes).
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        action();
+                      });
                     }
                   : null,
             ),

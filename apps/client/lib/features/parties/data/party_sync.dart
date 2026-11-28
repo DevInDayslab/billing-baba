@@ -46,6 +46,7 @@ class PartySync {
               areaCode: Value(existing?.areaCode),
               partyType: Value(existing?.partyType ?? 'customer'),
               partyCategory: Value(existing?.partyCategory),
+              partyStatus: Value(existing?.partyStatus ?? 'regular'),
               pricingTier: Value(existing?.pricingTier ?? 'tier_1'),
               gstin: Value(existing?.gstin),
               stateCode: Value(existing?.stateCode),
@@ -80,31 +81,98 @@ class PartySync {
                 ? name
                 : (existing?.name ?? ''),
             legalName: Value(
-              _str(payload, 'legal_name') ?? existing?.legalName,
+              pulledValue(
+                payload,
+                'legal_name',
+                _str(payload, 'legal_name'),
+                existing?.legalName,
+              ),
             ),
-            alias: Value(_str(payload, 'alias') ?? existing?.alias),
-            mobile: Value(_str(payload, 'mobile') ?? existing?.mobile),
-            email: Value(_str(payload, 'email') ?? existing?.email),
+            alias: Value(
+              pulledValue(
+                payload,
+                'alias',
+                _str(payload, 'alias'),
+                existing?.alias,
+              ),
+            ),
+            mobile: Value(
+              pulledValue(
+                payload,
+                'mobile',
+                _str(payload, 'mobile'),
+                existing?.mobile,
+              ),
+            ),
+            email: Value(
+              pulledValue(
+                payload,
+                'email',
+                _str(payload, 'email'),
+                existing?.email,
+              ),
+            ),
             partyGroup: Value(
-              _str(payload, 'party_group') ?? existing?.partyGroup,
+              pulledValue(
+                payload,
+                'party_group',
+                _str(payload, 'party_group'),
+                existing?.partyGroup,
+              ),
             ),
-            areaCode: Value(_str(payload, 'area_code') ?? existing?.areaCode),
+            areaCode: Value(
+              pulledValue(
+                payload,
+                'area_code',
+                _str(payload, 'area_code'),
+                existing?.areaCode,
+              ),
+            ),
             partyType: Value(
               _str(payload, 'party_type') ?? existing?.partyType ?? 'customer',
             ),
             partyCategory: Value(
-              _str(payload, 'party_category') ?? existing?.partyCategory,
+              pulledValue(
+                payload,
+                'party_category',
+                _str(payload, 'party_category'),
+                existing?.partyCategory,
+              ),
+            ),
+            partyStatus: Value(
+              _str(payload, 'party_status') ??
+                  existing?.partyStatus ??
+                  'regular',
             ),
             pricingTier: Value(
               _str(payload, 'pricing_tier') ??
                   existing?.pricingTier ??
                   'tier_1',
             ),
-            gstin: Value(_str(payload, 'gstin') ?? existing?.gstin),
-            stateCode: Value(
-              _str(payload, 'state_code') ?? existing?.stateCode,
+            gstin: Value(
+              pulledValue(
+                payload,
+                'gstin',
+                _str(payload, 'gstin'),
+                existing?.gstin,
+              ),
             ),
-            areaId: Value(_str(payload, 'area_id') ?? existing?.areaId),
+            stateCode: Value(
+              pulledValue(
+                payload,
+                'state_code',
+                _str(payload, 'state_code'),
+                existing?.stateCode,
+              ),
+            ),
+            areaId: Value(
+              pulledValue(
+                payload,
+                'area_id',
+                _str(payload, 'area_id'),
+                existing?.areaId,
+              ),
+            ),
             creditLimit: Value(
               _str(payload, 'credit_limit') ?? existing?.creditLimit ?? '0',
             ),
@@ -119,16 +187,37 @@ class PartySync {
                   '0',
             ),
             profileImageUrl: Value(
-              _str(payload, 'profile_image_url') ?? existing?.profileImageUrl,
+              pulledValue(
+                payload,
+                'profile_image_url',
+                _str(payload, 'profile_image_url'),
+                existing?.profileImageUrl,
+              ),
             ),
             profileMediaAssetId: Value(
-              _str(payload, 'profile_media_asset_id') ??
-                  existing?.profileMediaAssetId,
+              pulledValue(
+                payload,
+                'profile_media_asset_id',
+                _str(payload, 'profile_media_asset_id'),
+                existing?.profileMediaAssetId,
+              ),
             ),
             connectedSince: Value(
-              _str(payload, 'connected_since') ?? existing?.connectedSince,
+              pulledValue(
+                payload,
+                'connected_since',
+                _str(payload, 'connected_since'),
+                existing?.connectedSince,
+              ),
             ),
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
             isActive: Value(
               _bool(payload, 'is_active') ?? existing?.isActive ?? true,
             ),

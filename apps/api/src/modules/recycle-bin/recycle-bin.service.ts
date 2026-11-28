@@ -46,7 +46,10 @@ export class RecycleBinService {
     businessId: string,
     accountId: string,
     query: RecycleBinListQuery,
-  ): Promise<{ data: RecycleBinItemRecord[]; meta: { page: number; limit: number; total: number } }> {
+  ): Promise<{
+    data: RecycleBinItemRecord[];
+    meta: { page: number; limit: number; total: number };
+  }> {
     await this.assertBusinessAccess(businessId, accountId);
     const result = await this.repository.list(businessId, {
       page: query.page,
@@ -71,11 +74,15 @@ export class RecycleBinService {
     entityId: string,
   ): Promise<void> {
     await this.assertBusinessAccess(businessId, accountId);
-    await this.lifecycle.restoreEntity(entityType, {
-      businessId,
-      accountId,
-      userId,
-    }, entityId);
+    await this.lifecycle.restoreEntity(
+      entityType,
+      {
+        businessId,
+        accountId,
+        userId,
+      },
+      entityId,
+    );
   }
 
   async purge(
@@ -86,11 +93,15 @@ export class RecycleBinService {
     entityId: string,
   ): Promise<void> {
     await this.assertBusinessAccess(businessId, accountId);
-    await this.lifecycle.purgeEntity(entityType, {
-      businessId,
-      accountId,
-      userId,
-    }, entityId);
+    await this.lifecycle.purgeEntity(
+      entityType,
+      {
+        businessId,
+        accountId,
+        userId,
+      },
+      entityId,
+    );
   }
 
   async deleteEntity(
@@ -101,10 +112,14 @@ export class RecycleBinService {
     entityId: string,
   ): Promise<void> {
     await this.assertBusinessAccess(businessId, accountId);
-    await this.lifecycle.deleteEntity(entityType, {
-      businessId,
-      accountId,
-      userId,
-    }, entityId);
+    await this.lifecycle.deleteEntity(
+      entityType,
+      {
+        businessId,
+        accountId,
+        userId,
+      },
+      entityId,
+    );
   }
 }

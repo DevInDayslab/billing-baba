@@ -208,8 +208,9 @@ class _SalePurchaseOrdersTableColumns {
     required List<ReportOrderRow> rows,
   }) {
     final filters = ref.watch(salePurchaseOrdersColumnFiltersProvider);
-    final filtersNotifier =
-        ref.read(salePurchaseOrdersColumnFiltersProvider.notifier);
+    final filtersNotifier = ref.read(
+      salePurchaseOrdersColumnFiltersProvider.notifier,
+    );
     final statusOptions = reportUniqueSortedValues([
       ...salePurchaseOrderReportStatusFilterOptions,
       ...rows.map((row) => salePurchaseOrderStatusLabel(row.status)),

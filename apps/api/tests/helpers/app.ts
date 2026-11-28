@@ -31,8 +31,11 @@ export async function login(app: FastifyInstance): Promise<string> {
 export async function createTestApp(): Promise<FastifyInstance> {
   process.env.ENABLE_DEV_LOGIN = 'true';
   process.env.NODE_ENV = process.env.NODE_ENV ?? 'test';
+  process.env.ENFORCE_ACCOUNT_LICENSE = 'false';
   // Integration tests must not hit live Twilio (awaitDelivery / session window).
   process.env.NOTIFICATION_PROVIDER = 'console';
+  // ...or let the background library sync call live Gemini.
+  process.env.LIBRARY_AUTO_SYNC = 'false';
   resetSharedNotificationService();
   const config = loadAppConfig();
   const app = await buildApp(config);

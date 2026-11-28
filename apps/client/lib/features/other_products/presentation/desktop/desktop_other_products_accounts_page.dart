@@ -1,9 +1,12 @@
+import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/bank_accounts/presentation/cash_and_bank_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/loans/presentation/loan_accounts_page.dart';
 import 'package:billing_baba/features/other_income/presentation/desktop/other_incomes_page.dart';
 import 'package:billing_baba/features/other_products/application/other_products_accounts_tab_provider.dart';
+import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
+import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -23,23 +26,46 @@ class _AccountsTabSpec {
   final int tabIndex;
 }
 
-const _accountsTabs = [
-  _AccountsTabSpec(
-    icon: LucideIcons.circlePlus,
-    label: 'Other Income',
-    tabIndex: otherProductsAccountsTabOtherIncomeIndex,
-  ),
-  _AccountsTabSpec(
-    icon: LucideIcons.landmark,
-    label: 'Cash & Bank',
-    tabIndex: otherProductsAccountsTabCashAndBankIndex,
-  ),
-  _AccountsTabSpec(
-    icon: LucideIcons.handCoins,
-    label: 'Loan Accounts',
-    tabIndex: otherProductsAccountsTabLoanAccountsIndex,
-  ),
-];
+const _otherIncomeTab = _AccountsTabSpec(
+  icon: LucideIcons.circlePlus,
+  label: 'Other Income',
+  tabIndex: otherProductsAccountsTabOtherIncomeIndex,
+);
+
+const _cashAndBankTab = _AccountsTabSpec(
+  icon: LucideIcons.landmark,
+  label: 'Cash & Bank',
+  tabIndex: otherProductsAccountsTabCashAndBankIndex,
+);
+
+const _loanAccountsTab = _AccountsTabSpec(
+  icon: LucideIcons.handCoins,
+  label: 'Loan Accounts',
+  tabIndex: otherProductsAccountsTabLoanAccountsIndex,
+);
+
+List<_AccountsTabSpec> _visibleAccountsTabs(GeneralSettings settings) {
+  return [
+    if (settings.enableOtherIncome) _otherIncomeTab,
+    _cashAndBankTab,
+    _loanAccountsTab,
+  ];
+}
+
+Widget _tabBodyForIndex(int tabIndex) {
+  return switch (tabIndex) {
+    otherProductsAccountsTabOtherIncomeIndex => const DesktopOtherIncomesPage(
+      embeddedInAccountsHub: true,
+    ),
+    otherProductsAccountsTabCashAndBankIndex => const CashAndBankPage(
+      embeddedInAccountsHub: true,
+    ),
+    otherProductsAccountsTabLoanAccountsIndex => const LoanAccountsPage(
+      embeddedInAccountsHub: true,
+    ),
+    _ => const SizedBox.shrink(),
+  };
+}
 
 class DesktopOtherProductsAccountsPage extends ConsumerStatefulWidget {
   const DesktopOtherProductsAccountsPage({super.key});
@@ -51,37 +77,65 @@ class DesktopOtherProductsAccountsPage extends ConsumerStatefulWidget {
 
 class _DesktopOtherProductsAccountsPageState
     extends ConsumerState<DesktopOtherProductsAccountsPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+    with TickerProviderStateMixin {
+  TabController? _tabController;
+  int _tabControllerLength = 0;
   String? _lastRouteLocation;
 
   @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: _accountsTabs.length, vsync: this);
-    _tabController.addListener(_onTabChanged);
-  }
-
-  @override
   void dispose() {
-    _tabController
-      ..removeListener(_onTabChanged)
-      ..dispose();
+    _tabController?.removeListener(_onTabChanged);
+    _tabController?.dispose();
     super.dispose();
   }
 
-  void _onTabChanged() {
-    if (_tabController.indexIsChanging) return;
+  void _ensureTabController(int length, {int initialIndex = 0}) {
+    if (_tabController != null && _tabControllerLength == length) return;
+    _tabController?.removeListener(_onTabChanged);
+    _tabController?.dispose();
+    _tabControllerLength = length;
+    final safeIndex = initialIndex.clamp(0, length - 1);
+    _tabController = TabController(
+      length: length,
+      vsync: this,
+      initialIndex: safeIndex,
+    );
+    _tabController!.addListener(_onTabChanged);
+  }
 
-    final tab = _accountsTabs[_tabController.index];
+  void _onTabChanged() {
+    final controller = _tabController;
+    if (controller == null || controller.indexIsChanging) return;
+
+    final settings =
+        ref.read(generalSettingsProvider).value ?? GeneralSettings.defaults();
+    final tabs = _visibleAccountsTabs(settings);
+    if (controller.index >= tabs.length) return;
+
+    final tab = tabs[controller.index];
     ref.read(otherProductsAccountsTabIndexProvider.notifier).tabIndex =
         tab.tabIndex;
   }
 
   @override
   Widget build(BuildContext context) {
+    final settings =
+        ref.watch(generalSettingsProvider).value ?? GeneralSettings.defaults();
+    final tabs = _visibleAccountsTabs(settings);
     final location = GoRouterState.of(context).uri.path;
     final routeTabIndex = otherProductsAccountsTabIndexForRoute(location);
+
+    if (!settings.enableOtherIncome &&
+        routeTabIndex == otherProductsAccountsTabOtherIncomeIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        context.go(AppRoutes.saleCashAndBank);
+      });
+    }
+
+    final targetIndex = tabs.indexWhere((tab) => tab.tabIndex == routeTabIndex);
+    final initialIndex = targetIndex >= 0 ? targetIndex : 0;
+    _ensureTabController(tabs.length, initialIndex: initialIndex);
 
     if (_lastRouteLocation != location) {
       _lastRouteLocation = location;
@@ -89,24 +143,25 @@ class _DesktopOtherProductsAccountsPageState
         if (!mounted) return;
         ref.read(otherProductsAccountsTabIndexProvider.notifier).tabIndex =
             routeTabIndex;
-        final targetIndex = _accountsTabs.indexWhere(
-          (tab) => tab.tabIndex == routeTabIndex,
-        );
-        if (targetIndex >= 0 && _tabController.index != targetIndex) {
-          _tabController.animateTo(targetIndex);
+        final index = tabs.indexWhere((tab) => tab.tabIndex == routeTabIndex);
+        if (index >= 0 &&
+            _tabController != null &&
+            _tabController!.index != index) {
+          _tabController!.animateTo(index);
         }
       });
     }
 
     ref.listen<int>(otherProductsAccountsTabIndexProvider, (previous, next) {
       if (!mounted) return;
-      final targetIndex =
-          _accountsTabs.indexWhere((tab) => tab.tabIndex == next);
-      if (targetIndex < 0) return;
-      if (_tabController.index != targetIndex) {
-        _tabController.animateTo(targetIndex);
+      final index = tabs.indexWhere((tab) => tab.tabIndex == next);
+      if (index < 0) return;
+      if (_tabController != null && _tabController!.index != index) {
+        _tabController!.animateTo(index);
       }
     });
+
+    final controller = _tabController!;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -121,16 +176,16 @@ class _DesktopOtherProductsAccountsPageState
             child: SizedBox(
               height: DashboardSpacing.topBarHeight,
               child: AnimatedBuilder(
-                animation: _tabController,
+                animation: controller,
                 builder: (context, _) {
                   return Row(
                     children: [
-                      for (var i = 0; i < _accountsTabs.length; i++)
+                      for (var i = 0; i < tabs.length; i++)
                         Expanded(
                           child: _AccountsTabButton(
-                            spec: _accountsTabs[i],
-                            isSelected: _tabController.index == i,
-                            onTap: () => _tabController.animateTo(i),
+                            spec: tabs[i],
+                            isSelected: controller.index == i,
+                            onTap: () => controller.animateTo(i),
                           ),
                         ),
                     ],
@@ -141,18 +196,13 @@ class _DesktopOtherProductsAccountsPageState
           ),
           Expanded(
             child: TabBarView(
-              controller: _tabController,
+              controller: controller,
               physics: const NeverScrollableScrollPhysics(),
-              children: const [
-                _AccountsTabKeepAlive(
-                  child: DesktopOtherIncomesPage(embeddedInAccountsHub: true),
-                ),
-                _AccountsTabKeepAlive(
-                  child: CashAndBankPage(embeddedInAccountsHub: true),
-                ),
-                _AccountsTabKeepAlive(
-                  child: LoanAccountsPage(embeddedInAccountsHub: true),
-                ),
+              children: [
+                for (final tab in tabs)
+                  _AccountsTabKeepAlive(
+                    child: _tabBodyForIndex(tab.tabIndex),
+                  ),
               ],
             ),
           ),
@@ -198,8 +248,9 @@ class _AccountsTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color =
-        isSelected ? _accountsTabActiveColor : AppColors.textSecondary;
+    final color = isSelected
+        ? _accountsTabActiveColor
+        : AppColors.textSecondary;
 
     return Material(
       color: Colors.transparent,
@@ -213,7 +264,9 @@ class _AccountsTabButton extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected ? _accountsTabActiveColor : Colors.transparent,
+                color: isSelected
+                    ? _accountsTabActiveColor
+                    : Colors.transparent,
                 width: 2,
               ),
             ),

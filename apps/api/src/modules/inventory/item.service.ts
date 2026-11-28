@@ -1,5 +1,6 @@
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import { libraryItemSync } from '../../db/schema/inventory/library.table';
 import { AppError } from '../../shared/errors/app-error';
 import type { PricingTier } from '../../shared/pricing/pricing-tier';
 import { InventoryServiceBase } from './inventory.base-service';
@@ -31,11 +32,18 @@ import type {
   ItemTierPriceRecord,
 } from './item.types';
 import { ItemMediaService } from './item-media.service';
+import { scheduleLibrarySync } from './library-sync.service';
+import { normalizeMasterName } from '../../shared/utils/master-name';
+import {
+  emitNazdikwalaProductItemUpsert,
+  emitNazdikwalaProductPrice,
+} from '../integrations/nazdikwala/nazdikwala-event-emitter';
 
 export class ItemService extends InventoryServiceBase {
   private readonly repository: ItemRepository;
   private readonly db: NonNullable<ReturnType<typeof getDb>>;
   private readonly media?: ItemMediaService;
+  private readonly config?: AppConfig;
 
   constructor(config?: AppConfig) {
     super();
@@ -48,6 +56,7 @@ export class ItemService extends InventoryServiceBase {
       );
     }
     this.db = db;
+    this.config = config;
     this.repository = new ItemRepository(db);
     if (config) {
       this.media = new ItemMediaService({
@@ -152,13 +161,16 @@ export class ItemService extends InventoryServiceBase {
     accountId: string,
     userId: string | undefined,
     input: CreateItemBody,
+    options: { shareWithLibrary?: boolean } = {},
   ): Promise<ItemDetailRecord> {
     await this.assertBusinessAccess(businessId, accountId);
 
-    const name = input.name.trim();
+    const name = normalizeMasterName(input.name);
     const baseUnit = input.base_unit.trim();
     const hasStockTracking =
       input.item_type === 'service' ? false : input.has_stock_tracking;
+
+    await this.assertNameAvailable(businessId, name);
 
     await this.assertBaseUnitValid(businessId, baseUnit);
 
@@ -226,6 +238,7 @@ export class ItemService extends InventoryServiceBase {
         reorderLevel: input.reorder_level ?? null,
         defaultTaxRate: input.default_tax_rate ?? null,
         primaryImageUrl: input.primary_image_url ?? null,
+        customFields: input.custom_fields ?? null,
         createdBy: userId ?? null,
         updatedBy: userId ?? null,
       });
@@ -281,8 +294,17 @@ export class ItemService extends InventoryServiceBase {
         });
       }
 
+      // Marked in the same transaction so the sync worker never sees it.
+      if (options.shareWithLibrary === false) {
+        await tx
+          .insert(libraryItemSync)
+          .values({ itemId: item.id, status: 'skipped' });
+      }
+
       return item.id;
     });
+
+    scheduleLibrarySync();
 
     const created = await this.repository.findById(businessId, itemId);
     if (!created) {
@@ -301,8 +323,23 @@ export class ItemService extends InventoryServiceBase {
         input.alternative_item_ids,
         userId ?? null,
       );
-      return (await this.repository.findById(businessId, itemId)) ?? created;
+      const refreshed =
+        (await this.repository.findById(businessId, itemId)) ?? created;
+      void emitNazdikwalaProductItemUpsert(this.config, {
+        businessId,
+        itemId,
+        salePrice: normalizeMoney(input.sale_price),
+        changeKind: 'CATALOG_SYNC',
+      });
+      return refreshed;
     }
+
+    void emitNazdikwalaProductItemUpsert(this.config, {
+      businessId,
+      itemId,
+      salePrice: normalizeMoney(input.sale_price),
+      changeKind: 'CATALOG_SYNC',
+    });
 
     return created;
   }
@@ -343,8 +380,15 @@ export class ItemService extends InventoryServiceBase {
       await this.assertBarcodeAvailable(businessId, input.barcode, itemId);
     }
 
+    if (input.name !== undefined) {
+      const name = normalizeMasterName(input.name);
+      await this.assertNameAvailable(businessId, name, itemId);
+    }
+
     const updated = await this.repository.update(businessId, itemId, {
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.name !== undefined
+        ? { name: normalizeMasterName(input.name) }
+        : {}),
       ...(input.short_name !== undefined
         ? { shortName: input.short_name?.trim() || null }
         : {}),
@@ -387,6 +431,9 @@ export class ItemService extends InventoryServiceBase {
       ...(input.primary_image_url !== undefined
         ? { primaryImageUrl: input.primary_image_url }
         : {}),
+      ...(input.custom_fields !== undefined
+        ? { customFields: input.custom_fields }
+        : {}),
       updatedBy: userId ?? null,
     });
 
@@ -410,10 +457,16 @@ export class ItemService extends InventoryServiceBase {
       input.sale_price !== undefined &&
       normalizeMoney(input.sale_price) !== existing.salePrice
     ) {
+      const nextPrice = normalizeMoney(input.sale_price);
       await this.repository.insertPriceHistory(this.db, businessId, itemId, {
-        price: normalizeMoney(input.sale_price),
+        price: nextPrice,
         pricingTier: 'tier_1',
         changedBy: userId ?? null,
+      });
+      void emitNazdikwalaProductPrice(this.config, {
+        businessId,
+        itemId,
+        salePrice: nextPrice,
       });
     }
 
@@ -427,9 +480,25 @@ export class ItemService extends InventoryServiceBase {
           openingQuantity: input.opening_quantity,
           openingCostPerUnit: input.opening_cost_per_unit,
           openingGodownId: input.opening_godown_id,
-          location: input.location,
         },
       );
+    }
+
+    if (input.location) {
+      await this.assertGodownValid(businessId, input.location.godown_id);
+      await this.repository.runTransaction(async (tx) => {
+        await this.repository.upsertLocation(
+          tx,
+          businessId,
+          itemId,
+          {
+            godownId: input.location!.godown_id,
+            rack: input.location!.rack ?? null,
+            shelf: input.location!.shelf ?? null,
+          },
+          userId ?? null,
+        );
+      });
     }
 
     if (input.alternative_item_ids !== undefined) {
@@ -463,11 +532,6 @@ export class ItemService extends InventoryServiceBase {
       openingQuantity?: string;
       openingCostPerUnit?: string;
       openingGodownId?: string;
-      location?: {
-        godown_id: string;
-        rack?: string;
-        shelf?: string;
-      };
     },
   ): Promise<void> {
     const openingQty = parseMoney(input.openingQuantity ?? '0');
@@ -478,31 +542,6 @@ export class ItemService extends InventoryServiceBase {
         opening_quantity: [
           'Opening quantity is not allowed for items without stock tracking',
         ],
-      });
-    }
-
-    if (input.location) {
-      await this.assertGodownValid(businessId, input.location.godown_id);
-      await this.repository.runTransaction(async (tx) => {
-        const hasLocation = await this.repository.hasItemLocation(
-          tx,
-          businessId,
-          itemId,
-          input.location!.godown_id,
-        );
-        if (!hasLocation) {
-          await this.repository.insertLocation(
-            tx,
-            businessId,
-            itemId,
-            {
-              godownId: input.location!.godown_id,
-              rack: input.location!.rack ?? null,
-              shelf: input.location!.shelf ?? null,
-            },
-            userId ?? null,
-          );
-        }
       });
     }
 
@@ -875,6 +914,24 @@ export class ItemService extends InventoryServiceBase {
     if (!exists) {
       throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400, {
         godown_id: ['Godown not found'],
+      });
+    }
+  }
+
+  private async assertNameAvailable(
+    businessId: string,
+    name: string,
+    excludeItemId?: string,
+  ): Promise<void> {
+    const conflictId = await this.repository.findActiveNameConflict(
+      businessId,
+      name,
+      excludeItemId,
+    );
+
+    if (conflictId) {
+      throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400, {
+        name: ['Item with this name already exists.'],
       });
     }
   }

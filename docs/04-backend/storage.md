@@ -107,6 +107,13 @@ Max size: `STORAGE_MAX_FILE_BYTES` (default 10 MB).
 
 If **any** of the four required credentials is set, **all** must be set or the process fails at startup. If **none** are set, storage is disabled and `/storage/*` returns `503 STORAGE_NOT_CONFIGURED`.
 
+**Railway production:** On `billing-baba-api`, wire `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_ENDPOINT`, and `S3_REGION` as **variable references** to `billing-baba-storage-bucket` (Credentials tab → inject AWS SDK preset). A stale copied `S3_SECRET_ACCESS_KEY` causes client PUT `403 SignatureDoesNotMatch` even when the intent API returns `201`. Verify with:
+
+```bash
+railway service billing-baba-api
+railway run -- bun scripts/verify-storage-credentials.ts
+```
+
 **Client uploads vs display URLs:**
 
 - Presigned **upload** URLs are signed against `S3_PUBLIC_ENDPOINT` when set, otherwise `S3_ENDPOINT`. Desktop/mobile clients PUT bytes directly to that host — it must be reachable from the internet.

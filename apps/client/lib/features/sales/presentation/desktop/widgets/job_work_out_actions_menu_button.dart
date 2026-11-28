@@ -4,6 +4,7 @@ import 'package:billing_baba/features/sales/application/job_work_orders_provider
 import 'package:billing_baba/features/sales/models/job_work_out_form_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/job_work_out_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _menuMinWidth = 200.0;
@@ -81,6 +82,10 @@ class JobWorkOutActionsMenuButton extends ConsumerWidget {
     WidgetRef ref,
     String action,
   ) async {
+    if (transactionActionNeedsPasscode(action)) {
+      if (!await requireTransactionPasscode(context, ref)) return;
+    }
+
     final listNotifier = ref.read(jobWorkOrdersListProvider.notifier);
     final filename = VoucherPrintActions.filenameFor(
       item.jobId.isNotEmpty ? item.jobId : item.id,

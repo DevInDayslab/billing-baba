@@ -48,19 +48,28 @@ class GstinDetails {
     final nature = json['nature_of_business'];
     return GstinDetails(
       gstin: json['gstin'] as String? ?? '',
-      legalName: json['legal_name'] as String? ?? '',
+      legalName: (json['legal_name'] ?? json['legalName']) as String? ?? '',
       tradeName: json['trade_name'] as String? ?? '',
       status: json['status'] as String? ?? '',
       constitution: json['constitution'] as String? ?? '',
-      taxpayerType: json['taxpayer_type'] as String? ?? '',
+      taxpayerType:
+          (json['taxpayer_type'] ?? json['taxpayerType']) as String? ?? '',
       registrationDate: json['registration_date'] as String? ?? '',
       state: json['state'] as String? ?? '',
       pan: json['pan'] as String? ?? '',
       address: json['address'] as String? ?? '',
-      natureOfBusiness: nature is List
-          ? nature.map((item) => item.toString()).toList()
-          : const [],
+      natureOfBusiness: _parseNatureOfBusiness(nature),
     );
+  }
+
+  static List<String> _parseNatureOfBusiness(Object? nature) {
+    if (nature == null) return const [];
+    if (nature is List) {
+      return nature.map((item) => item.toString()).toList();
+    }
+    final asString = nature.toString().trim();
+    if (asString.isEmpty) return const [];
+    return [asString];
   }
 
   final String gstin;

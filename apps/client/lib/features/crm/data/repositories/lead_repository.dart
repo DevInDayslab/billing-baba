@@ -4,6 +4,7 @@ import 'package:billing_baba/features/crm/data/sources/lead_local_source.dart';
 import 'package:billing_baba/features/crm/data/sources/lead_remote_source.dart';
 import 'package:billing_baba/features/crm/domain/models/lead.dart';
 import 'package:billing_baba/features/crm/domain/models/lead_activity.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 class LeadRepository {
   LeadRepository({
@@ -36,6 +37,7 @@ class LeadRepository {
   ) => _local.watchActivities(businessId, leadId);
 
   Future<Lead> saveLead(Lead lead, {required String operation}) async {
+    assertLicensedMutation();
     await _local.upsertLead(lead);
     await _enqueue(
       businessId: lead.businessId,
@@ -51,6 +53,7 @@ class LeadRepository {
     LeadActivity activity, {
     required String operation,
   }) async {
+    assertLicensedMutation();
     await _local.upsertActivity(activity);
     await _enqueue(
       businessId: activity.businessId,

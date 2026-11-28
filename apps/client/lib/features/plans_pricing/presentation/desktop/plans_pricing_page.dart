@@ -7,11 +7,14 @@ import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets
 import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/license_info_dialog.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/plan_card.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/plan_card_compact.dart';
+import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/pro_catalog_plans_pricing_view.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/upgrade_plan_dialog.dart';
+import 'package:billing_baba/features/subscription/application/plans_pricing_mapper.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_view_provider.dart';
 import 'package:billing_baba/features/subscription/application/purchase_history_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
 import 'package:billing_baba/features/subscription/domain/models/purchase_history.dart';
+import 'package:billing_baba/features/subscription/domain/models/subscription_plan.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
 import 'package:billing_baba/features/subscription/domain/subscription_plan_metadata.dart';
 import 'package:billing_baba/features/subscription/presentation/desktop/review_order_summary_dialog.dart';
@@ -69,6 +72,28 @@ class _PlansPricingPageState extends ConsumerState<DesktopPlansPricingPage> {
     );
   }
 
+  Future<void> _openProReviewOrder(SubscriptionPlan plan) async {
+    if (!mounted) return;
+
+    final metadata = metadataFor(SubscriptionPlanType.pro);
+    await showReviewOrderSummaryDialog(
+      context,
+      ref,
+      input: ReviewOrderSummaryInput(
+        planType: SubscriptionPlanType.pro,
+        planName: SubscriptionPlanType.pro.displayName,
+        platform: PlanPlatform.desktopMobile,
+        duration: PlanDuration.oneYear,
+        discountedPrice: plan.amount,
+        originalPrice: plan.amount,
+        licenseType: metadata.licenseType,
+        deviceLimit: metadata.deviceLimit,
+        durationLabel: PlansPricingMapper.billingPeriodLabel(plan),
+        catalogPlanId: plan.id,
+      ),
+    );
+  }
+
   void _openUpgradeDialog(double upgradeAmount) {
     unawaited(
       showUpgradePlanDialog(
@@ -111,6 +136,27 @@ class _PlansPricingPageState extends ConsumerState<DesktopPlansPricingPage> {
         ),
       ),
       data: (viewData) {
+        if (viewData.isProCatalog) {
+          if (viewData.catalogPlans.isEmpty) {
+            return const Scaffold(
+              backgroundColor: AppColors.background,
+              body: Center(
+                child: Text(
+                  'No subscription plans are available right now.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+            );
+          }
+          return Scaffold(
+            backgroundColor: AppColors.background,
+            body: ProCatalogPlansPricingView(
+              catalogPlans: viewData.catalogPlans,
+              onSubscribe: _openProReviewOrder,
+            ),
+          );
+        }
+
         final plans = viewData.plans;
         final features = viewData.comparisonFeatures;
         final goldPlan = plans.firstWhere((p) => p.isGold);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/logging/logging_service.dart';
@@ -11,6 +12,7 @@ import 'package:billing_baba/features/app_update/application/update_controller.d
 import 'package:billing_baba/features/app_update/application/update_state.dart';
 import 'package:billing_baba/features/app_update/presentation/update_dialog.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
 import 'package:billing_baba/features/settings/models/settings_tab.dart';
 import 'package:flutter/foundation.dart';
@@ -63,6 +65,11 @@ abstract final class DesktopMenuActions {
   }
 
   static Future<void> switchBusiness(WidgetRef ref) async {
+    final session = ref.read(authProvider).session;
+    if (!AccountCompanyAccess.showCompanySwitcher(session)) {
+      SwitchCompanyDebugLog.action('DesktopMenu.switchBusiness blocked');
+      return;
+    }
     SwitchCompanyDebugLog.action('DesktopMenu.switchBusiness');
     await switchToBusinessSelection(
       ref,
@@ -82,7 +89,13 @@ abstract final class DesktopMenuActions {
   }
 
   static void openAbout(WidgetRef ref) {
-    go(ref, AppRoutes.settingsTab(SettingsTab.about.id));
+    // Settings needs an open company; otherwise use the public About screen.
+    go(
+      ref,
+      canUseBusinessActions(ref.read(authProvider))
+          ? AppRoutes.settingsTab(SettingsTab.about.id)
+          : AppRoutes.about,
+    );
   }
 
   static Future<void> checkForUpdates(WidgetRef ref) async {
@@ -90,7 +103,7 @@ abstract final class DesktopMenuActions {
     await ref.read(updateControllerProvider.notifier).checkManually();
     final state = ref.read(updateControllerProvider);
     if (state.status == UpdateStatus.updateAvailable) {
-      showUpdateDialog(isForced: state.isForced);
+      unawaited(showUpdateDialog(isForced: state.isForced));
     }
   }
 

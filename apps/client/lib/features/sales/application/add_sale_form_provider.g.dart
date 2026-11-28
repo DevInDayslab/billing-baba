@@ -58,7 +58,7 @@ final class AddSaleFormProvider
   }
 }
 
-String _$addSaleFormHash() => r'4ed951349254b0e1be3266dc2d4a2c198886848e';
+String _$addSaleFormHash() => r'24dbe433868f9eb43f192d661fb0b18357f662df';
 
 final class AddSaleFormFamily extends $Family
     with

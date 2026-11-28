@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_selector.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_items_provider.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
@@ -8,6 +9,7 @@ import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/split_payment_sheet.dart';
 import 'package:billing_baba/features/pos/repositories/pos_repository.dart';
+import 'package:billing_baba/features/sale_screen/application/pos_bill_share_handler.dart';
 import 'package:billing_baba/shared/utils/debouncer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +39,7 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
   final _customerSearchController = TextEditingController();
   final _customerSearchDebouncer = Debouncer();
   String _debouncedCustomerQuery = '';
+  var _whatsAppShareInFlight = false;
 
   @override
   void initState() {
@@ -60,9 +63,31 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
   }
 
   void _selectCustomer(PosCustomer customer) {
-    ref.read(posCartProvider().notifier).setCustomerName(customer.name);
+    ref
+        .read(posCartProvider().notifier)
+        .setCustomerName(
+          customer.name,
+          partyId: customer.id,
+        );
     _customerSearchController.text = customer.name;
     setState(() => _debouncedCustomerQuery = '');
+  }
+
+  /// Draft bill share (local WhatsApp). WhatsAppAutoNotify may send again
+  /// after Complete Sale when Twilio auto-notify is enabled.
+  Future<void> _shareOnWhatsApp() async {
+    if (_whatsAppShareInFlight) return;
+    setState(() => _whatsAppShareInFlight = true);
+    try {
+      await PosBillShareHandler.shareFromCartSession(
+        context: context,
+        ref: ref,
+        cartSessionKey: defaultPosCartSessionKey,
+        option: PosBillShareOption.whatsApp,
+      );
+    } finally {
+      if (mounted) setState(() => _whatsAppShareInFlight = false);
+    }
   }
 
   @override
@@ -208,9 +233,21 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 OutlinedButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.chat_outlined, size: 18),
-                  label: const Text('Share on WhatsApp'),
+                  onPressed: cart.items.isEmpty || _whatsAppShareInFlight
+                      ? null
+                      : _shareOnWhatsApp,
+                  icon: _whatsAppShareInFlight
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.chat_outlined, size: 18),
+                  label: Text(
+                    _whatsAppShareInFlight
+                        ? 'Preparing bill…'
+                        : 'Share on WhatsApp',
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF25D366),
                     side: const BorderSide(color: Color(0xFF25D366)),
@@ -221,7 +258,7 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
                 FilledButton.icon(
                   onPressed: widget.onCompleteSale,
                   icon: const Icon(Icons.check_circle_outline, size: 20),
-                  label: const Text('Complete Sale (F9)'),
+                  label: const Text('Complete Sale (F2)'),
                   style: PosButtonStyles.primaryFilled.copyWith(
                     padding: const WidgetStatePropertyAll(
                       EdgeInsets.symmetric(vertical: 16),
@@ -315,6 +352,9 @@ class _CustomerSearchResults extends StatelessWidget {
                         style: PosStyles.metadataStyle,
                       )
                     : null,
+                trailing: PartyRelationshipStatusSelectorById(
+                  partyId: customer.id,
+                ),
                 onTap: () => onSelect(customer),
               );
             },

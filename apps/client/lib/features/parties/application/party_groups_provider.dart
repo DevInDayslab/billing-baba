@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
+import 'package:billing_baba/features/parties/models/party_group_entry.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
-import 'package:billing_baba/features/parties/utils/party_group_names.dart';
+import 'package:billing_baba/features/parties/utils/party_group_registry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final partyGroupsProvider = NotifierProvider<PartyGroups, List<String>>(
-  PartyGroups.new,
-);
+final partyGroupsProvider =
+    NotifierProvider<PartyGroups, List<PartyGroupEntry>>(PartyGroups.new);
 
 /// Set to `true` after party group names finish their first sync.
 final partyGroupsStorageReadyProvider =
@@ -25,12 +25,12 @@ class PartyGroupsStorageReady extends Notifier<bool> {
   void reset() => state = false;
 }
 
-class PartyGroups extends Notifier<List<String>> {
+class PartyGroups extends Notifier<List<PartyGroupEntry>> {
   String? _activeBusinessId;
   var _synced = false;
 
   @override
-  List<String> build() {
+  List<PartyGroupEntry> build() {
     ref.keepAlive();
 
     ref.listen(
@@ -92,16 +92,16 @@ class PartyGroups extends Notifier<List<String>> {
       final service = await ref.read(partyServiceProvider.future);
       if (!ref.mounted) return;
 
-      final stored = await service.readPartyGroupNames();
+      final stored = await service.readPartyGroupRegistry();
       if (!ref.mounted) return;
 
       final parties = await service.loadPartiesForGroupDiscovery();
       if (!ref.mounted) return;
 
-      _applyMergedNames([
+      _applyMergedEntries([
         ...stored,
         ...state,
-        ..._groupNamesFromParties(parties),
+        ..._entriesFromParties(parties),
       ]);
     } on Object {
       // Keep in-memory state; groups can still be added manually.
@@ -123,33 +123,47 @@ class PartyGroups extends Notifier<List<String>> {
       final parties = await service.loadPartiesForGroupDiscovery();
       if (!ref.mounted) return;
 
-      _applyMergedNames([...state, ..._groupNamesFromParties(parties)]);
+      _applyMergedEntries([...state, ..._entriesFromParties(parties)]);
     } on Object {
       // Ignore merge errors; in-memory groups remain.
     }
   }
 
-  Iterable<String> _groupNamesFromParties(List<PartyModel> parties) sync* {
+  Iterable<PartyGroupEntry> _entriesFromParties(
+    List<PartyModel> parties,
+  ) sync* {
     for (final party in parties) {
       final group = party.partyGroup.trim();
-      if (group.isNotEmpty) yield group;
+      if (group.isNotEmpty) yield PartyGroupEntry(name: group);
     }
   }
 
-  void _applyMergedNames(Iterable<String> names) {
-    final next = mergePartyGroupNames(names);
-    if (partyGroupNamesEqual(next, state)) return;
+  void _applyMergedEntries(Iterable<PartyGroupEntry> entries) {
+    final next = mergePartyGroupEntries(entries);
+    if (partyGroupEntriesEqual(next, state)) return;
     state = next;
     if (_synced) {
       unawaited(_persist());
     }
   }
 
-  bool addGroup(String name) {
+  bool addGroup(String name, {String? parentName}) {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return false;
-    if (partyGroupNameExists(state, trimmed)) return false;
-    state = mergePartyGroupNames([...state, trimmed]);
+    if (partyGroupEntryNameExists(state, trimmed)) return false;
+
+    final parent = parentName?.trim();
+    if (parent != null && parent.isNotEmpty) {
+      if (partyGroupByName(state, parent) == null) return false;
+    }
+
+    state = mergePartyGroupEntries([
+      ...state,
+      PartyGroupEntry(
+        name: trimmed,
+        parentName: parent == null || parent.isEmpty ? null : parent,
+      ),
+    ]);
     unawaited(_persist());
     return true;
   }
@@ -157,10 +171,10 @@ class PartyGroups extends Notifier<List<String>> {
   bool renameGroup(String oldName, String newName) {
     final trimmed = newName.trim();
     if (trimmed.isEmpty || trimmed == oldName) return false;
-    if (partyGroupNameExists(
+    if (partyGroupEntryNameExists(
       [
         for (final group in state)
-          if (group != oldName) group,
+          if (group.name != oldName) group,
       ],
       trimmed,
     )) {
@@ -168,7 +182,13 @@ class PartyGroups extends Notifier<List<String>> {
     }
 
     state = [
-      for (final group in state) group == oldName ? trimmed : group,
+      for (final group in state)
+        if (group.name == oldName)
+          group.copyWith(name: trimmed)
+        else if (group.parentName == oldName)
+          group.copyWith(parentName: trimmed)
+        else
+          group,
     ];
     ref.read(partyListProvider.notifier).renamePartyGroup(oldName, trimmed);
     unawaited(_persist());
@@ -176,22 +196,37 @@ class PartyGroups extends Notifier<List<String>> {
   }
 
   bool deleteGroup(String name) {
-    if (!state.contains(name)) return false;
-    state = state.where((group) => group != name).toList();
-    ref.read(partyListProvider.notifier).clearPartyGroup(name);
+    if (partyGroupByName(state, name) == null) return false;
+
+    final toRemove = <String>{name};
+    for (final subgroup in subgroupsOf(state, name)) {
+      toRemove.add(subgroup.name);
+    }
+
+    state = state.where((group) => !toRemove.contains(group.name)).toList();
+    for (final removed in toRemove) {
+      ref.read(partyListProvider.notifier).clearPartyGroup(removed);
+    }
     unawaited(_persist());
     return true;
+  }
+
+  bool containsSelectableName(String name) {
+    final entry = partyGroupByName(state, name);
+    if (entry == null) return false;
+    if (entry.parentName != null) return true;
+    return !partyGroupHasSubgroups(state, name);
   }
 
   Future<void> _persist() async {
     if (!ref.mounted) return;
     try {
       final service = await ref.read(partyServiceProvider.future);
-      final names = mergePartyGroupNames(state);
-      if (!partyGroupNamesEqual(names, state)) {
-        state = names;
+      final entries = mergePartyGroupEntries(state);
+      if (!partyGroupEntriesEqual(entries, state)) {
+        state = entries;
       }
-      await service.savePartyGroupNames(names);
+      await service.savePartyGroupRegistry(entries);
     } on Object {
       // Ignore persistence errors; groups remain in memory.
     }

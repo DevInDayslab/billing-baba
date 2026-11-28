@@ -6,43 +6,23 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/party_groups_provider.dart';
+import 'package:billing_baba/features/parties/models/party_group_entry.dart';
+import 'package:billing_baba/features/parties/utils/party_group_registry.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_group_detail_panel.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_group_list_panel.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/parties_desktop_layout.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_page_title_bar.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_settings_side_panel.dart';
-import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
-import 'package:billing_baba/shared/widgets/text_input_dialog.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_group_dialog_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _compactBreakpoint = 800.0;
 
-Future<void> openDesktopAddGroupDialog(
-  BuildContext context,
-  WidgetRef ref,
-) async {
-  final name = await showTextInputDialog(
-    context,
-    title: 'New Party Group',
-    hint: 'Group name',
-    confirmLabel: 'Add',
-    textCapitalization: TextCapitalization.words,
-    decoration: buildSaleFieldDecoration(hint: 'Group name'),
-    textStyle: saleFieldTextStyle,
-  );
-  if (name == null || !context.mounted) return;
-
-  final added = ref.read(partyGroupsProvider.notifier).addGroup(name);
-  if (!added && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Group "$name" already exists')),
-    );
-    return;
-  }
-
-  ref.read(selectedPartyGroupProvider.notifier).selected = name.trim();
+bool _registryContainsSelection(List<PartyGroupEntry> entries, String? name) {
+  if (name == null) return false;
+  return entries.any((entry) => entry.name == name);
 }
 
 class DesktopPartyGroupsPage extends ConsumerStatefulWidget {
@@ -78,9 +58,10 @@ class _PartyGroupsPageState extends ConsumerState<DesktopPartyGroupsPage> {
   void _ensureSelection() {
     final selected = ref.read(selectedPartyGroupProvider);
     final groups = ref.read(partyGroupsProvider);
-    if (selected != null && groups.contains(selected)) return;
-    if (groups.isNotEmpty) {
-      ref.read(selectedPartyGroupProvider.notifier).selected = groups.first;
+    if (_registryContainsSelection(groups, selected)) return;
+    final rows = buildPartyGroupListRows(groups);
+    if (rows.isNotEmpty) {
+      ref.read(selectedPartyGroupProvider.notifier).selected = rows.first.name;
     }
   }
 
@@ -90,11 +71,24 @@ class _PartyGroupsPageState extends ConsumerState<DesktopPartyGroupsPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(selectedPartyGroupProvider, (previous, next) {
+      if (next == null) return;
+      final parent = partyGroupByName(
+        ref.read(partyGroupsProvider),
+        next,
+      )?.parentName;
+      if (parent != null) {
+        ref.read(expandedPartyGroupParentsProvider.notifier).expand(parent);
+      }
+    });
+
     ref.listen(partyGroupsProvider, (previous, next) {
       final selected = ref.read(selectedPartyGroupProvider);
-      if (selected != null && next.contains(selected)) return;
-      if (next.isNotEmpty) {
-        ref.read(selectedPartyGroupProvider.notifier).selected = next.first;
+      if (_registryContainsSelection(next, selected)) return;
+      final rows = buildPartyGroupListRows(next);
+      if (rows.isNotEmpty) {
+        ref.read(selectedPartyGroupProvider.notifier).selected =
+            rows.first.name;
       } else {
         ref.read(selectedPartyGroupProvider.notifier).selected = null;
       }

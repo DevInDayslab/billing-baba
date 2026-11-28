@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class MobileItemSettingsScreen extends ConsumerStatefulWidget {
-  const MobileItemSettingsScreen({super.key});
+  const MobileItemSettingsScreen({this.embedded = false, super.key});
+
+  final bool embedded;
 
   @override
   ConsumerState<MobileItemSettingsScreen> createState() =>
@@ -50,16 +52,22 @@ class _MobileItemSettingsScreenState
     final settingsAsync = ref.watch(itemSettingsProvider);
 
     return settingsAsync.when(
-      loading: () => const MobileSettingsDetailPage(
+      loading: () => MobileSettingsDetailPage(
         title: 'Item Settings',
-        subtitle: 'Configure how items work across your business',
+        subtitle: widget.embedded
+            ? null
+            : 'Configure how items work across your business',
+        embedded: widget.embedded,
         isLoading: true,
         padding: EdgeInsets.zero,
-        body: SizedBox.shrink(),
+        body: const SizedBox.shrink(),
       ),
       error: (error, _) => MobileSettingsDetailPage(
         title: 'Item Settings',
-        subtitle: 'Configure how items work across your business',
+        subtitle: widget.embedded
+            ? null
+            : 'Configure how items work across your business',
+        embedded: widget.embedded,
         errorMessage: 'Failed to load item settings',
         onRetry: () => ref.invalidate(itemSettingsProvider),
         padding: EdgeInsets.zero,
@@ -70,7 +78,10 @@ class _MobileItemSettingsScreenState
 
         return MobileSettingsDetailPage(
           title: 'Item Settings',
-          subtitle: 'Configure how items work across your business',
+          subtitle: widget.embedded
+              ? null
+              : 'Configure how items work across your business',
+          embedded: widget.embedded,
           saveLabel: 'Save',
           onSave: _save,
           isSaving: _saving,

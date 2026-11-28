@@ -15,11 +15,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 const _panelBlue = AppColors.primary;
 const _badgeRed = Color(0xFFE53935);
 
-enum MobileSaleBillingType {
-  fullSale,
-  mobilePos,
-}
-
 /// Vyapar-style slide-in settings panel for the mobile sale form.
 Future<void> showMobileSaleSettingsPanel({
   required BuildContext context,
@@ -70,7 +65,6 @@ class _MobileSaleSettingsPanel extends ConsumerStatefulWidget {
 
 class _MobileSaleSettingsPanelState
     extends ConsumerState<_MobileSaleSettingsPanel> {
-  MobileSaleBillingType _billingType = MobileSaleBillingType.fullSale;
   bool _isSavingSms = false;
   bool _isSavingPrefix = false;
 
@@ -189,48 +183,23 @@ class _MobileSaleSettingsPanelState
                           unawaited(_setTransactionSms(value)),
                     ),
                     const SizedBox(height: AppSpacing.xl),
-                    _NavigationSettingTile(
-                      title: 'Additional Fields',
-                      description:
-                          'Add extra fields to the Sale, like License Number, PAN Number, Additional Dates etc.',
-                      onTap: () {
-                        widget.onClose();
-                        unawaited(
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  const SaleInvoiceAdditionalFieldsPage(),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    Text(
-                      'Billing Type',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _BillingTypeOption(
-                      label: 'Full Sale',
-                      isSelected:
-                          _billingType == MobileSaleBillingType.fullSale,
-                      onTap: () => setState(
-                        () => _billingType = MobileSaleBillingType.fullSale,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _BillingTypeOption(
-                      label: 'Mobile POS',
-                      isSelected:
-                          _billingType == MobileSaleBillingType.mobilePos,
-                      onTap: () => setState(
-                        () => _billingType = MobileSaleBillingType.mobilePos,
-                      ),
-                    ),
+                    // TODO: Re-enable when additional fields editor is ready.
+                    // _NavigationSettingTile(
+                    //   title: 'Additional Fields',
+                    //   description:
+                    //       'Add extra fields to the Sale, like License Number, PAN Number, Additional Dates etc.',
+                    //   onTap: () {
+                    //     widget.onClose();
+                    //     unawaited(
+                    //       Navigator.of(context).push(
+                    //         MaterialPageRoute<void>(
+                    //           builder: (_) =>
+                    //               const SaleInvoiceAdditionalFieldsPage(),
+                    //         ),
+                    //       ),
+                    //     );
+                    //   },
+                    // ),
                   ],
                 ),
               ),
@@ -391,52 +360,6 @@ class _NavigationSettingTile extends StatelessWidget {
               Icon(
                 LucideIcons.chevronRight,
                 color: AppColors.textSecondary.withValues(alpha: 0.55),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BillingTypeOption extends StatelessWidget {
-  const _BillingTypeOption({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.smBorder,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-          child: Row(
-            children: [
-              Icon(
-                isSelected ? LucideIcons.circleDot : LucideIcons.circle,
-                color: isSelected
-                    ? _panelBlue
-                    : AppColors.textSecondary.withValues(alpha: 0.45),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Text(
-                label,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
               ),
             ],
           ),

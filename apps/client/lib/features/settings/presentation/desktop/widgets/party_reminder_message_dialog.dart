@@ -27,7 +27,8 @@ class _PartyReminderMessageDialog extends StatefulWidget {
       _PartyReminderMessageDialogState();
 }
 
-class _PartyReminderMessageDialogState extends State<_PartyReminderMessageDialog> {
+class _PartyReminderMessageDialogState
+    extends State<_PartyReminderMessageDialog> {
   late final TextEditingController _additionalController;
   late String _draft;
 

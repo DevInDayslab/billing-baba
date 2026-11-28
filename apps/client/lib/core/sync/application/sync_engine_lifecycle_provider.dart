@@ -1,16 +1,31 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/sync/application/remote_pull_refresh_provider.dart';
 import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Stops the periodic sync runtime when the session loses business scope.
+Future<void> stopSyncEngineIfRunning(Ref ref) async {
+  if (!ref.mounted) return;
+  try {
+    final engine = ref.read(commandAwareSyncEngineProvider).value;
+    if (engine != null && engine.isRunning) {
+      await engine.stop();
+    }
+  } on Object {
+    // Engine provider may not be initialized yet.
+  }
+}
+
 /// Starts the sync engine when a business-scoped session is active.
 ///
 /// Covers cold start (stored JWT), company open, and provider invalidation
 /// after a company switch.
 final syncEngineLifecycleProvider = Provider<void>((ref) {
+  ref.watch(remotePullRefreshProvider);
   var startInFlight = false;
 
   Future<void> tryStart() async {
@@ -29,7 +44,18 @@ final syncEngineLifecycleProvider = Provider<void>((ref) {
     }
   }
 
-  ref.listen(authProvider, (_, _) => unawaited(tryStart()));
+  ref.listen(authProvider, (previous, next) {
+    final hadScope =
+        previous != null &&
+        previous.status == AuthStatus.authenticated &&
+        authHasBusinessScope(previous);
+    final hasScope =
+        next.status == AuthStatus.authenticated && authHasBusinessScope(next);
+    if (hadScope && !hasScope) {
+      unawaited(stopSyncEngineIfRunning(ref));
+    }
+    unawaited(tryStart());
+  });
   ref.listen(commandAwareSyncEngineProvider, (_, _) => unawaited(tryStart()));
 
   unawaited(Future.microtask(tryStart));

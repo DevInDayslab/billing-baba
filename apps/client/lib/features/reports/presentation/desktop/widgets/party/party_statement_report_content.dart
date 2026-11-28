@@ -122,12 +122,14 @@ class _PartyStatementReportContentState
                       ),
                     )
                   : SaleFilterDropdown(
-                      label: selectedParty?.name ??
+                      label:
+                          selectedParty?.name ??
                           (partyNames.isNotEmpty
                               ? partyNames.first
                               : 'Select Party'),
                       options: partyNames,
-                      selected: selectedParty?.name ??
+                      selected:
+                          selectedParty?.name ??
                           (partyNames.isNotEmpty ? partyNames.first : ''),
                       showSearchField: true,
                       onSelected: (name) {

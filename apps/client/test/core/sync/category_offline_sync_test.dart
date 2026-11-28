@@ -13,12 +13,14 @@ import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/inventory/data/category_local_source.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
 import 'package:billing_baba/features/inventory/data/godown_sync.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_movement_projector.dart';
 import 'package:billing_baba/features/inventory/data/inventory_repository.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
@@ -32,6 +34,8 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/sync_test_session.dart';
 
 class _FakeSyncApi extends SyncApi {
   _FakeSyncApi() : super(Dio());
@@ -103,9 +107,7 @@ void main() {
   late SyncState lastState;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      StorageKeys.lastOpenedBusinessId: 'biz-1',
-    });
+    SharedPreferences.setMockInitialValues(syncTestSession('biz-1'));
     final prefs = await SharedPreferences.getInstance();
     storage = StorageService(preferences: prefs);
     db = AppDatabase(NativeDatabase.memory());
@@ -130,6 +132,9 @@ void main() {
         businessIdReader: () =>
             storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
         deviceIdReader: () => '22222222-2222-2222-2222-222222222222',
+        stockLocal: InventoryStockLocalDataSource(db),
+        godowns: GodownLocalSource(db),
+        itemLocations: ItemLocationLocalSource(db),
       ),
     );
 
@@ -262,7 +267,7 @@ void main() {
     expect(row.name, 'Replay');
   });
 
-  test('CONFLICT keeps local row and marks queue conflict', () async {
+  test('repeated CONFLICT keeps local row and retries later', () async {
     final created = await repo.createCategory(
       const CreateCategoryRequest(name: 'LocalWins'),
     );
@@ -294,8 +299,9 @@ void main() {
       db.syncQueue,
     )..where((t) => t.entityId.equals(created.id))).get();
     expect(jobs, hasLength(1));
-    expect(jobs.first.status, SyncQueueStatus.conflict.wire);
-    expect(lastState.lastResultMessage, contains('conflicts=1'));
+    expect(jobs.first.status, SyncQueueStatus.failed.wire);
+    expect(jobs.first.nextRetryAt, isNotNull);
+    expect(lastState.lastResultMessage, contains('failures=1'));
   });
 
   test('pull upserts, soft-deletes, and advances cursor', () async {
@@ -379,6 +385,9 @@ void main() {
         syncQueue: queue1,
         remote: InventoryRemoteDataSource(Dio()),
         businessIdReader: () => 'biz-1',
+        stockLocal: InventoryStockLocalDataSource(db1),
+        godowns: GodownLocalSource(db1),
+        itemLocations: ItemLocationLocalSource(db1),
       ),
     );
 

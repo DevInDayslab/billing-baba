@@ -1,6 +1,7 @@
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
+import 'package:collection/collection.dart';
 
 /// Party-related field values extracted from a linked [PartyModel].
 class TransactionPartyFields {
@@ -44,6 +45,33 @@ class ClearedPartyLinkFields {
   final String partyName;
   final bool clearPartyId;
   final bool clearPartyPriceTier;
+}
+
+/// Resolves a party from the local catalog using id and/or display name.
+PartyModel? resolveTransactionParty({
+  required Iterable<PartyModel> parties,
+  String? partyId,
+  required String partyName,
+}) {
+  final catalog = parties.toList();
+  if (partyId != null && partyId.isNotEmpty) {
+    final byId = catalog.where((party) => party.id == partyId).firstOrNull;
+    if (byId != null) return byId;
+  }
+
+  final normalizedName = partyName.trim().toLowerCase();
+  if (normalizedName.isEmpty) return null;
+
+  final byName = catalog
+      .where((party) => party.name.trim().toLowerCase() == normalizedName)
+      .toList();
+  if (byName.isEmpty) return null;
+  if (byName.length == 1) return byName.first;
+
+  if (partyId != null && partyId.isNotEmpty) {
+    return byName.where((party) => party.id == partyId).firstOrNull;
+  }
+  return null;
 }
 
 /// Whether a free-text party name edit should unlink the current [partyId].

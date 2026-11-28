@@ -12,6 +12,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/godown_
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_order_footer.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_order_line_items_table.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_order_tabs_bar.dart';
@@ -30,6 +31,7 @@ const _sectionGap = 16.0;
 const _orderMetaWidth = 200.0;
 const _partyRowFlex = 3;
 const _partyRowTrailingSpacerFlex = 9;
+
 /// Phone sits under party at 60% of the party field width (40% narrower).
 const _phoneWidthFactor = 0.6;
 
@@ -137,8 +139,7 @@ class _AddSaleOrderPageState extends ConsumerState<DesktopAddSaleOrderPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_supportsTabs)
-              SaleOrderTabsBar(onFormClose: _handleClose),
+            if (_supportsTabs) SaleOrderTabsBar(onFormClose: _handleClose),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -320,11 +321,10 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
         emptyPlaceholder: 'Search Party Name',
         errorMessage: 'Party is required',
         onSelected: notifier.updateParty,
-        onPartySelectedWithId: (partyId, name) =>
-            notifier.updatePartyWithId(
-              partyId: partyId,
-              partyName: name,
-            ),
+        onPartySelectedWithId: (partyId, name) => notifier.updatePartyWithId(
+          partyId: partyId,
+          partyName: name,
+        ),
         onPartyCreated: (party) {
           notifier.updateParty(party.partyName);
           if (party.phone.isNotEmpty) {
@@ -484,12 +484,8 @@ class _OrderDetailsFields extends ConsumerWidget {
         const SizedBox(height: _sectionGap),
         _LabeledField(
           label: 'State of supply',
-          child: SaleGenericSelectDropdown(
+          child: SaleIndianStateSelectDropdown(
             value: form.stateOfSupply,
-            options: SaleDropdownOptions.indianStates,
-            hintText: 'Select state',
-            maxMenuHeight: 280,
-            compact: true,
             onSelected: notifier.updateStateOfSupply,
           ),
         ),

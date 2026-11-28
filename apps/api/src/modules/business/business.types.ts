@@ -13,6 +13,7 @@ export type BusinessListItem = {
   is_shared: boolean;
   logo_url: string | null;
   scheduled_deletion_at: string | null;
+  created_at: string;
 };
 
 export type BusinessDetail = BusinessListItem;
@@ -32,6 +33,7 @@ export type BusinessProfile = {
   business_category: string | null;
   state: string | null;
   pincode: string | null;
+  account_books_beginning_date: string | null;
   currency: string;
   address: string | null;
   timezone: string;

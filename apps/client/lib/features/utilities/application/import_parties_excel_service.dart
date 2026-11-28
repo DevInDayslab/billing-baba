@@ -22,8 +22,7 @@ abstract final class ImportPartiesExcelService {
     };
     final existingGstins = {
       for (final party in existingParties)
-        if (party.gstin.trim().isNotEmpty)
-          party.gstin.trim().toUpperCase(),
+        if (party.gstin.trim().isNotEmpty) party.gstin.trim().toUpperCase(),
     };
 
     final seenNames = <String>{};
@@ -143,7 +142,7 @@ abstract final class ImportPartiesExcelService {
           Validators.normalizeDecimalString(row.openingBalance) ?? '0.00';
 
       final importResult = AddPartyResult(
-        partyName: row.partyName.trim(),
+        partyName: Validators.normalizeMasterName(row.partyName),
         partyType: _parsePartyType(row.partyType),
         phone: normalizedPhone,
         email: email,

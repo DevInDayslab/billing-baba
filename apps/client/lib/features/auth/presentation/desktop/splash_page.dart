@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/startup/startup_timing.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
@@ -23,7 +24,7 @@ class _SplashPageState extends State<DesktopSplashPage>
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: kStartupSplashMinDuration,
     );
 
     _fadeAnim = CurvedAnimation(

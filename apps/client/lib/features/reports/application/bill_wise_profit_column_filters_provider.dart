@@ -55,7 +55,8 @@ class BillWiseProfitColumnFiltersState {
   }
 }
 
-class BillWiseProfitColumnFilters extends Notifier<BillWiseProfitColumnFiltersState> {
+class BillWiseProfitColumnFilters
+    extends Notifier<BillWiseProfitColumnFiltersState> {
   @override
   BillWiseProfitColumnFiltersState build() =>
       const BillWiseProfitColumnFiltersState();
@@ -96,6 +97,9 @@ class BillWiseProfitColumnFilters extends Notifier<BillWiseProfitColumnFiltersSt
 }
 
 final billWiseProfitColumnFiltersProvider =
-    NotifierProvider<BillWiseProfitColumnFilters, BillWiseProfitColumnFiltersState>(
+    NotifierProvider<
+      BillWiseProfitColumnFilters,
+      BillWiseProfitColumnFiltersState
+    >(
       BillWiseProfitColumnFilters.new,
     );

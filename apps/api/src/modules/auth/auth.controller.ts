@@ -9,9 +9,13 @@ import {
   loginBodySchema,
   logoutBodySchema,
   refreshBodySchema,
+  reviewLoginBodySchema,
+  reviewLoginCheckBodySchema,
+  updateAccountContactBodySchema,
 } from './auth.schema';
 import { AuthService } from './auth.service';
 import type {
+  AccountProfileResponse,
   AuthSessionResponse,
   JwtAccessPayload,
   MeResponse,
@@ -135,6 +139,69 @@ export function createAuthController(config: AppConfig) {
       const payload = request.user as JwtAccessPayload;
       const service = new AuthService(request.server, config);
       const data = await service.getMe(payload);
+      return sendData(reply, data);
+    },
+
+    deleteAccount: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<{ message: string }>> => {
+      const payload = request.user as JwtAccessPayload;
+      const service = new AuthService(request.server, config);
+      await service.deleteAccount(payload);
+      return sendData(reply, { message: 'Account deleted successfully' });
+    },
+
+    updateAccountContact: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<AccountProfileResponse>> => {
+      try {
+        const payload = request.user as JwtAccessPayload;
+        const body = updateAccountContactBodySchema.parse(request.body);
+        const service = new AuthService(request.server, config);
+        const data = await service.updateAccountContact(payload, body);
+        return sendData(reply, data);
+      } catch (error) {
+        if (error instanceof ZodError) {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            'Invalid request body',
+            400,
+            formatZodError(error),
+          );
+        }
+        throw error;
+      }
+    },
+
+    reviewLoginCheck: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<{ reviewer: boolean }>> => {
+      const parsed = reviewLoginCheckBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
+      }
+      const service = new AuthService(request.server, config);
+      return sendData(reply, {
+        reviewer: service.isReviewPhone(parsed.data.phone),
+      });
+    },
+
+    reviewLogin: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<AuthSessionResponse>> => {
+      const parsed = reviewLoginBodySchema.safeParse(request.body);
+      if (!parsed.success) {
+        throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400);
+      }
+      const service = new AuthService(request.server, config);
+      const data = await service.reviewLogin(
+        parsed.data.phone,
+        parsed.data.otp,
+      );
       return sendData(reply, data);
     },
 

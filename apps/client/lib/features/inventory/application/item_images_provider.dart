@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/application/inventory_service.dart';
 import 'package:billing_baba/features/inventory/models/item_image_model.dart';
+import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'item_images_provider.g.dart';
@@ -78,6 +79,28 @@ class ItemImages extends _$ItemImages {
     state = AsyncData(_withPrimary(_current, imageId));
   }
 
+  /// Optimistic reorder — first id becomes primary; sort_order matches list index.
+  void reorderLocal(List<String> orderedIds) {
+    if (orderedIds.isEmpty) return;
+    final byId = {for (final image in _current) image.id: image};
+    final next = <ItemImageModel>[];
+    for (var i = 0; i < orderedIds.length; i++) {
+      final id = orderedIds[i];
+      final image = byId[id];
+      if (image == null || isSeedItemImageId(id)) continue;
+      next.add(
+        image.copyWith(sortOrder: i, isPrimary: i == 0),
+      );
+    }
+    for (final image in _current) {
+      if (orderedIds.contains(image.id) || isSeedItemImageId(image.id)) {
+        continue;
+      }
+      next.add(image);
+    }
+    state = AsyncData(next);
+  }
+
   /// Reconcile with server without flashing a loading state.
   Future<void> refreshInBackground() async {
     final previous = _current;
@@ -85,11 +108,54 @@ class ItemImages extends _$ItemImages {
       final service = await ref.read(inventoryServiceProvider.future);
       final fresh = await service.fetchItemImages(_itemId);
       if (!ref.mounted) return;
-      state = AsyncData(fresh);
+      state = AsyncData(_mergeGalleryRefresh(previous, fresh));
     } on Object {
       if (ref.mounted && previous.isNotEmpty) {
         state = AsyncData(previous);
       }
     }
   }
+}
+
+List<ItemImageModel> _mergeGalleryRefresh(
+  List<ItemImageModel> previous,
+  List<ItemImageModel> fresh,
+) {
+  if (previous.isEmpty) return fresh;
+  final previousById = {for (final image in previous) image.id: image};
+  return [
+    for (final image in fresh)
+      _preserveStableGalleryUrls(previousById[image.id], image),
+  ];
+}
+
+ItemImageModel _preserveStableGalleryUrls(
+  ItemImageModel? previous,
+  ItemImageModel fresh,
+) {
+  if (previous == null || !_sameGalleryAsset(previous, fresh)) {
+    return fresh;
+  }
+  return fresh.copyWith(
+    imageUrl: previous.imageUrl,
+    thumbnailUrl: previous.thumbnailUrl,
+    mediumUrl: previous.mediumUrl,
+    mediaAssetId: previous.mediaAssetId ?? fresh.mediaAssetId,
+  );
+}
+
+bool _sameGalleryAsset(ItemImageModel a, ItemImageModel b) {
+  final aAsset = a.mediaAssetId?.trim();
+  final bAsset = b.mediaAssetId?.trim();
+  if (aAsset != null &&
+      bAsset != null &&
+      aAsset.isNotEmpty &&
+      bAsset.isNotEmpty &&
+      aAsset != bAsset) {
+    return false;
+  }
+  if (aAsset != null && aAsset.isNotEmpty && aAsset == bAsset) {
+    return true;
+  }
+  return stripUrlQuery(a.urlForGrid()) == stripUrlQuery(b.urlForGrid());
 }

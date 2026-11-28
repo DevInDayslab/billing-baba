@@ -25,6 +25,7 @@ export type ItemMediaAssetResponse = {
   sort_order: number;
   is_primary: boolean;
   media_asset_id: string | null;
+  mime_type?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -153,9 +154,25 @@ export class ItemMediaService extends InventoryServiceBase {
     );
 
     const existingCount = await this.items.countImages(businessId, itemId);
-    const isPrimary = options.isPrimary ?? existingCount === 0;
-    const sortOrder =
+    let isPrimary = options.isPrimary ?? existingCount === 0;
+    let sortOrder =
       options.sortOrder ?? (existingCount > 0 ? existingCount : 0);
+
+    if (options.replacesImageId) {
+      const replaced = await this.items.findImageById(
+        businessId,
+        itemId,
+        options.replacesImageId,
+      );
+      if (replaced) {
+        if (options.isPrimary === undefined && replaced.is_primary) {
+          isPrimary = true;
+        }
+        if (options.sortOrder === undefined) {
+          sortOrder = replaced.sort_order;
+        }
+      }
+    }
 
     const image = await this.items.addImage(businessId, itemId, {
       imageUrl: url,
@@ -177,7 +194,7 @@ export class ItemMediaService extends InventoryServiceBase {
       );
     }
 
-    return this.toMediaResponse(image, asset.id);
+    return this.toMediaResponse(image, asset.id, asset.mimeType);
   }
 
   async deleteItemImageMedia(
@@ -270,6 +287,11 @@ export class ItemMediaService extends InventoryServiceBase {
         if (!mediaAssetId) return image;
 
         try {
+          const asset = await this.storage.getAsset(
+            businessId,
+            accountId,
+            mediaAssetId,
+          );
           const [url, thumbnailUrl, mediumUrl] = await Promise.all([
             this.storage.resolveBusinessAssetUrl(
               businessId,
@@ -294,6 +316,7 @@ export class ItemMediaService extends InventoryServiceBase {
             image_url: url,
             thumbnail_url: thumbnailUrl,
             medium_url: mediumUrl,
+            mime_type: asset.mimeType,
           };
         } catch {
           return image;
@@ -398,10 +421,22 @@ export class ItemMediaService extends InventoryServiceBase {
       intentId,
     );
 
-    if (asset.purpose !== 'items' || asset.ownerType !== 'rack') {
+    const rackOwnerTypes = new Set(['rack', 'item_location', 'location']);
+    if (
+      asset.purpose !== 'items' ||
+      !rackOwnerTypes.has(asset.ownerType ?? '')
+    ) {
       throw new AppError(
         'VALIDATION_ERROR',
         'Upload intent does not match rack photo',
+        400,
+      );
+    }
+
+    if (asset.ownerId != null && asset.ownerId !== locationId) {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        'Upload intent does not match this rack location',
         400,
       );
     }
@@ -505,6 +540,7 @@ export class ItemMediaService extends InventoryServiceBase {
   private toMediaResponse(
     image: ItemImageRecord,
     mediaAssetId: string,
+    mimeType?: string | null,
   ): ItemMediaAssetResponse {
     return {
       id: image.id,
@@ -514,6 +550,7 @@ export class ItemMediaService extends InventoryServiceBase {
       sort_order: image.sort_order,
       is_primary: image.is_primary,
       media_asset_id: mediaAssetId,
+      mime_type: mimeType ?? null,
       created_at: image.created_at,
       updated_at: image.updated_at,
     };

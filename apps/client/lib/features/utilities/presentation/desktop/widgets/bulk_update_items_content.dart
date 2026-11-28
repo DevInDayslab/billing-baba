@@ -9,6 +9,7 @@ import 'package:billing_baba/features/inventory/inventory_constants.dart';
 import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/bulk_update_items_grid_panel.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_bulk_item_dialogs.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_item_list_thumbnail.dart';
 import 'package:flutter/material.dart';
@@ -158,30 +159,6 @@ class _BulkUpdateItemsContentState
 
   @override
   Widget build(BuildContext context) {
-    final categories =
-        ref.watch(inventoryCategoriesProvider).value ??
-        const <InventoryCategory>[];
-    final itemsAsync = ref.watch(inventoryItemsProvider);
-    final eligible = _eligibleItems(itemsAsync.value?.items ?? const []);
-    final engine = ref.watch(inventorySearchEngineProvider);
-    final searched = searchInventoryItems(
-      engine,
-      eligible,
-      query: _searchQuery,
-    );
-    final visible = _viewSelectedOnly
-        ? searched.where((item) => _selectedIds.contains(item.id)).toList()
-        : searched;
-    final selected = eligible
-        .where((item) => _selectedIds.contains(item.id))
-        .toList();
-    final allVisibleSelected =
-        visible.isNotEmpty &&
-        visible.every((item) => _selectedIds.contains(item.id));
-    final someVisibleSelected = visible.any(
-      (item) => _selectedIds.contains(item.id),
-    );
-
     return ColoredBox(
       color: AppColors.background,
       child: Padding(
@@ -196,7 +173,7 @@ class _BulkUpdateItemsContentState
               const SizedBox(height: 2),
             ],
             Text(
-              'Choose items and fill only the fields you want to overwrite.',
+              'Edit items in the grid and update only the fields you change.',
               style: AppTypography.inter(
                 fontSize: 14,
                 height: 1.3,
@@ -213,82 +190,9 @@ class _BulkUpdateItemsContentState
             ),
             const SizedBox(height: 10),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final stacked = constraints.maxWidth < 980;
-                  final form = _UpdateCard(
-                    items: visible,
-                    eligibleCount: eligible.length,
-                    selectedCount: _selectedIds.length,
-                    selectedIds: _selectedIds,
-                    viewSelectedOnly: _viewSelectedOnly,
-                    allVisibleSelected: allVisibleSelected,
-                    someVisibleSelected: someVisibleSelected,
-                    searchController: _searchController,
-                    isLoading: itemsAsync.isLoading && eligible.isEmpty,
-                    isSaving: _isSaving,
-                    itemType: _itemType,
-                    categories: categories,
-                    categoryValue: _clearCategory
-                        ? '__clear__'
-                        : _categoryId,
-                    salePriceController: _salePriceController,
-                    purchasePriceController: _purchasePriceController,
-                    mrpController: _mrpController,
-                    hsnController: _hsnController,
-                    onSearchChanged: (value) =>
-                        setState(() => _searchQuery = value),
-                    onToggleViewSelected: () => setState(() {
-                      _viewSelectedOnly = !_viewSelectedOnly;
-                    }),
-                    onToggleAll: () {
-                      setState(() {
-                        if (allVisibleSelected) {
-                          for (final item in visible) {
-                            _selectedIds.remove(item.id);
-                          }
-                        } else {
-                          _selectedIds.addAll(visible.map((item) => item.id));
-                        }
-                      });
-                    },
-                    onToggleItem: (id) => setState(() {
-                      if (!_selectedIds.add(id)) _selectedIds.remove(id);
-                    }),
-                    onCategoryChanged: (value) => setState(() {
-                      if (value == null) {
-                        _categoryTouched = false;
-                        _clearCategory = false;
-                        _categoryId = null;
-                      } else if (value == '__clear__') {
-                        _categoryTouched = true;
-                        _clearCategory = true;
-                        _categoryId = null;
-                      } else {
-                        _categoryTouched = true;
-                        _clearCategory = false;
-                        _categoryId = value;
-                      }
-                    }),
-                    onResetFields: _resetFields,
-                    onClear: _isSaving ? null : _resetForm,
-                    onUpdate: _isSaving ? null : () => _apply(selected),
-                  );
-
-                  if (stacked) return form;
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(
-                        width: _leftPanelWidth,
-                        child: _GuidePanel(),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(child: form),
-                    ],
-                  );
-                },
+              child: BulkUpdateItemsGridPanel(
+                itemType: _itemType,
+                embedded: true,
               ),
             ),
           ],
@@ -876,11 +780,10 @@ class _UpdateCard extends StatelessWidget {
                                     )
                                   : ListView.separated(
                                       itemCount: items.length,
-                                      separatorBuilder: (_, _) =>
-                                          const Divider(
-                                            height: 1,
-                                            color: _cardBorder,
-                                          ),
+                                      separatorBuilder: (_, _) => const Divider(
+                                        height: 1,
+                                        color: _cardBorder,
+                                      ),
                                       itemBuilder: (context, index) {
                                         final item = items[index];
                                         return _ItemRow(
@@ -898,117 +801,121 @@ class _UpdateCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         Row(
-              children: [
-                Text(
-                  'Fields to Update',
-                  style: AppTypography.inter(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: isSaving ? null : onResetFields,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.textSecondary,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(LucideIcons.rotateCcw, size: 14),
-                  label: const Text('Reset All'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _LabeledField(
-                    label: 'Sale price',
-                    child: _MoneyField(
-                      controller: salePriceController,
-                      hint: 'Enter sale price',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _LabeledField(
-                    label: 'Purchase price',
-                    child: _MoneyField(
-                      controller: purchasePriceController,
-                      hint: 'Enter purchase price',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _LabeledField(
-                    label: 'MRP',
-                    child: _MoneyField(
-                      controller: mrpController,
-                      hint: 'Enter MRP',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: _LabeledField(
-                    label: 'HSN / SAC code',
-                    child: _PlainField(
-                      controller: hsnController,
-                      hint: 'Enter HSN / SAC code',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _LabeledField(
-              label: 'Category',
-              child: DropdownButtonFormField<String>(
-                key: ValueKey(categoryValue ?? 'none'),
-                initialValue: categoryValue,
-                isExpanded: true,
-                hint: Text(
-                  'Select category',
-                  style: AppTypography.inter(
-                    fontSize: 14,
-                    color: const Color(0xFF9AA0AE),
-                  ),
-                ),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(LucideIcons.tag, size: 16),
-                  isDense: true,
-                  filled: true,
-                  fillColor: _fieldFill,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  border: _fieldBorder(),
-                  enabledBorder: _fieldBorder(),
-                  focusedBorder: _fieldBorder(color: AppColors.primary),
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: '__clear__',
-                    child: Text('Remove category'),
-                  ),
-                  const DropdownMenuItem(
-                    value: uncategorizedCategoryId,
-                    child: Text('Uncategorized'),
-                  ),
-                  for (final category in categories)
-                    DropdownMenuItem(
-                      value: category.id,
-                      child: Text(category.name),
-                    ),
-                ],
-                onChanged: onCategoryChanged,
-              ),
-            ),
+                          children: [
+                            Text(
+                              'Fields to Update',
+                              style: AppTypography.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const Spacer(),
+                            TextButton.icon(
+                              onPressed: isSaving ? null : onResetFields,
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.textSecondary,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              icon: const Icon(LucideIcons.rotateCcw, size: 14),
+                              label: const Text('Reset All'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _LabeledField(
+                                label: 'Sale price',
+                                child: _MoneyField(
+                                  controller: salePriceController,
+                                  hint: 'Enter sale price',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _LabeledField(
+                                label: 'Purchase price',
+                                child: _MoneyField(
+                                  controller: purchasePriceController,
+                                  hint: 'Enter purchase price',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _LabeledField(
+                                label: 'MRP',
+                                child: _MoneyField(
+                                  controller: mrpController,
+                                  hint: 'Enter MRP',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: _LabeledField(
+                                label: 'HSN / SAC code',
+                                child: _PlainField(
+                                  controller: hsnController,
+                                  hint: 'Enter HSN / SAC code',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _LabeledField(
+                          label: 'Category',
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey(categoryValue ?? 'none'),
+                            initialValue: categoryValue,
+                            isExpanded: true,
+                            hint: Text(
+                              'Select category',
+                              style: AppTypography.inter(
+                                fontSize: 14,
+                                color: const Color(0xFF9AA0AE),
+                              ),
+                            ),
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(LucideIcons.tag, size: 16),
+                              isDense: true,
+                              filled: true,
+                              fillColor: _fieldFill,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                              ),
+                              border: _fieldBorder(),
+                              enabledBorder: _fieldBorder(),
+                              focusedBorder: _fieldBorder(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            items: [
+                              const DropdownMenuItem(
+                                value: '__clear__',
+                                child: Text('Remove category'),
+                              ),
+                              const DropdownMenuItem(
+                                value: uncategorizedCategoryId,
+                                child: Text('Uncategorized'),
+                              ),
+                              for (final category in categories)
+                                DropdownMenuItem(
+                                  value: category.id,
+                                  child: Text(category.name),
+                                ),
+                            ],
+                            onChanged: onCategoryChanged,
+                          ),
+                        ),
                       ],
                     ),
                   );
@@ -1223,78 +1130,78 @@ class _ItemRowState extends State<_ItemRow> {
       child: SizedBox(
         height: _itemRowExtent,
         child: Material(
-        color: background,
-        child: InkWell(
-          onTap: widget.onToggle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              children: [
-                Checkbox(
-                  value: widget.selected,
-                  onChanged: (_) => widget.onToggle(),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                const SizedBox(width: 8),
-                InventoryItemListThumbnail(
-                  item: widget.item,
-                  borderRadius: 8,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      if (code != null && code.isNotEmpty) ...[
-                        const SizedBox(height: 2),
+          color: background,
+          child: InkWell(
+            onTap: widget.onToggle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: widget.selected,
+                    onChanged: (_) => widget.onToggle(),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  const SizedBox(width: 8),
+                  InventoryItemListThumbnail(
+                    item: widget.item,
+                    borderRadius: 8,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          'Code: $code',
+                          widget.item.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTypography.inter(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
                           ),
                         ),
+                        if (code != null && code.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Code: $code',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.inter(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _chipBg,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    widget.typeLabel,
-                    style: AppTypography.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _chipBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      widget.typeLabel,
+                      style: AppTypography.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

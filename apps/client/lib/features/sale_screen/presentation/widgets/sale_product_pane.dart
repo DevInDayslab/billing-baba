@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
@@ -8,10 +10,14 @@ import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_item_thumbnail.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_panel.dart';
 import 'package:billing_baba/features/pos/presentation/desktop/widgets/pos_styles.dart';
+import 'package:billing_baba/features/pos/presentation/widgets/pos_product_detail_dialog.dart';
+import 'package:billing_baba/features/sale_screen/application/pos_cart_clipboard_shortcuts.dart';
+import 'package:billing_baba/shared/widgets/desktop_scrollbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 final _currency = NumberFormat.currency(
   locale: 'en_IN',
@@ -98,12 +104,16 @@ class SaleProductPane extends ConsumerWidget {
     required this.highlightIndex,
     required this.searchController,
     required this.searchFocus,
+    required this.cartSessionKey,
     required this.onQueryChanged,
     required this.onMoveHighlight,
     required this.onSubmitSearch,
     required this.onClearQuery,
     required this.onCategoryChanged,
     required this.onItemSelected,
+    this.onAddedToCart,
+    this.onCopyBillItems,
+    this.onPasteBillItems,
     super.key,
   });
 
@@ -112,12 +122,16 @@ class SaleProductPane extends ConsumerWidget {
   final int highlightIndex;
   final TextEditingController searchController;
   final FocusNode searchFocus;
+  final String cartSessionKey;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<int> onMoveHighlight;
   final VoidCallback onSubmitSearch;
   final VoidCallback onClearQuery;
   final ValueChanged<String?> onCategoryChanged;
   final ValueChanged<PosItem> onItemSelected;
+  final VoidCallback? onAddedToCart;
+  final VoidCallback? onCopyBillItems;
+  final VoidCallback? onPasteBillItems;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -148,6 +162,8 @@ class SaleProductPane extends ConsumerWidget {
             onMoveHighlight: onMoveHighlight,
             onSubmitted: onSubmitSearch,
             onClear: onClearQuery,
+            onCopyBillItems: onCopyBillItems,
+            onPasteBillItems: onPasteBillItems,
           ),
           const SizedBox(height: AppSpacing.md),
           _CategoryStrip(
@@ -177,40 +193,87 @@ class SaleProductPane extends ConsumerWidget {
                   );
                 }
 
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final columns = saleProductColumnCount(
-                      constraints.maxWidth,
-                    );
-                    final gap = AppSpacing.sm;
-                    final cardWidth =
-                        (constraints.maxWidth - gap * (columns - 1)) / columns;
-
-                    return GridView.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        mainAxisSpacing: gap,
-                        crossAxisSpacing: gap,
-                        mainAxisExtent: cardWidth * _saleProductCardHeightFactor,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return _SaleProductCard(
-                          item: item,
-                          rank: searching ? index + 1 : null,
-                          highlighted: searching && index == highlightIndex,
-                          onTap: () => onItemSelected(item),
-                        );
-                      },
-                    );
-                  },
+                return _SaleProductGrid(
+                  items: items,
+                  searching: searching,
+                  highlightIndex: highlightIndex,
+                  cartSessionKey: cartSessionKey,
+                  onItemSelected: onItemSelected,
+                  onAddedToCart: onAddedToCart,
                 );
               },
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SaleProductGrid extends StatefulWidget {
+  const _SaleProductGrid({
+    required this.items,
+    required this.searching,
+    required this.highlightIndex,
+    required this.cartSessionKey,
+    required this.onItemSelected,
+    this.onAddedToCart,
+  });
+
+  final List<PosItem> items;
+  final bool searching;
+  final int highlightIndex;
+  final String cartSessionKey;
+  final ValueChanged<PosItem> onItemSelected;
+  final VoidCallback? onAddedToCart;
+
+  @override
+  State<_SaleProductGrid> createState() => _SaleProductGridState();
+}
+
+class _SaleProductGridState extends State<_SaleProductGrid> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = saleProductColumnCount(constraints.maxWidth);
+        final gap = AppSpacing.sm;
+        final cardWidth =
+            (constraints.maxWidth - gap * (columns - 1)) / columns;
+
+        return DesktopScrollbar(
+          controller: _scrollController,
+          child: GridView.builder(
+            controller: _scrollController,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisSpacing: gap,
+              crossAxisSpacing: gap,
+              mainAxisExtent: cardWidth * _saleProductCardHeightFactor,
+            ),
+            itemCount: widget.items.length,
+            itemBuilder: (context, index) {
+              final item = widget.items[index];
+              return _SaleProductCard(
+                item: item,
+                rank: widget.searching ? index + 1 : null,
+                highlighted: widget.searching && index == widget.highlightIndex,
+                cartSessionKey: widget.cartSessionKey,
+                onTap: () => widget.onItemSelected(item),
+                onAddedToCart: widget.onAddedToCart,
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }
@@ -223,6 +286,8 @@ class _SaleSearchBar extends StatelessWidget {
     required this.onMoveHighlight,
     required this.onSubmitted,
     required this.onClear,
+    this.onCopyBillItems,
+    this.onPasteBillItems,
   });
 
   final TextEditingController controller;
@@ -231,114 +296,151 @@ class _SaleSearchBar extends StatelessWidget {
   final ValueChanged<int> onMoveHighlight;
   final VoidCallback onSubmitted;
   final VoidCallback onClear;
+  final VoidCallback? onCopyBillItems;
+  final VoidCallback? onPasteBillItems;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final stackSearch = constraints.maxWidth < 520;
-        final searchField = Expanded(
-          child: Focus(
-            onKeyEvent: (node, event) {
-              if (event is! KeyDownEvent) return KeyEventResult.ignored;
-              if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-                onMoveHighlight(1);
-                return KeyEventResult.handled;
-              }
-              if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-                onMoveHighlight(-1);
-                return KeyEventResult.handled;
-              }
-              return KeyEventResult.ignored;
-            },
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
-              onChanged: onChanged,
-              onSubmitted: (_) => onSubmitted(),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppColors.textPrimary,
-              ),
-              decoration: InputDecoration(
-                hintText: 'Search products, brand, or barcode',
-                filled: true,
-                fillColor: AppColors.surface,
-                prefixIcon: const Icon(
-                  Icons.search,
+    return SaleProductSearchField(
+      controller: controller,
+      focusNode: focusNode,
+      onChanged: onChanged,
+      onMoveHighlight: onMoveHighlight,
+      onSubmitted: onSubmitted,
+      onClear: onClear,
+      onCopyBillItems: onCopyBillItems,
+      onPasteBillItems: onPasteBillItems,
+      autofocus: true,
+    );
+  }
+}
+
+/// Product catalog search field (shared by catalog pane and invoice header).
+class SaleProductSearchField extends StatelessWidget {
+  const SaleProductSearchField({
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onMoveHighlight,
+    required this.onSubmitted,
+    required this.onClear,
+    this.onCopyBillItems,
+    this.onPasteBillItems,
+    this.autofocus = false,
+    this.compact = false,
+    this.trailing,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<int> onMoveHighlight;
+  final VoidCallback onSubmitted;
+  final VoidCallback onClear;
+  final VoidCallback? onCopyBillItems;
+  final VoidCallback? onPasteBillItems;
+  final bool autofocus;
+  final bool compact;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final verticalPadding = compact ? AppSpacing.sm : AppSpacing.lg;
+    final textStyle = compact
+        ? Theme.of(context).textTheme.bodyMedium
+        : Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: AppColors.textPrimary,
+          );
+
+    final field = Focus(
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final onCopy = onCopyBillItems;
+        final onPaste = onPasteBillItems;
+        if (onCopy != null && onPaste != null) {
+          if (handlePosCartClipboardKeyEvent(
+            event,
+            onCopyBillItems: onCopy,
+            onPasteBillItems: onPaste,
+          )) {
+            return KeyEventResult.handled;
+          }
+        }
+        if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          onMoveHighlight(1);
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+          onMoveHighlight(-1);
+          return KeyEventResult.handled;
+        }
+        if (event.logicalKey == LogicalKeyboardKey.escape) {
+          onClear();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        textInputAction: TextInputAction.search,
+        onChanged: onChanged,
+        onSubmitted: (_) => onSubmitted(),
+        style: textStyle,
+        decoration: InputDecoration(
+          hintText: 'Search products, brand, or barcode',
+          filled: true,
+          fillColor: AppColors.surface,
+          prefixIcon: const Icon(
+            Icons.search,
+            color: AppColors.textSecondary,
+          ),
+          suffixIcon: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              if (controller.text.isEmpty) return const SizedBox.shrink();
+              return IconButton(
+                tooltip: 'Clear',
+                onPressed: onClear,
+                icon: const Icon(
+                  Icons.close,
                   color: AppColors.textSecondary,
                 ),
-                suffixIcon: ListenableBuilder(
-                  listenable: controller,
-                  builder: (context, _) {
-                    if (controller.text.isEmpty) return const SizedBox.shrink();
-                    return IconButton(
-                      tooltip: 'Clear',
-                      onPressed: onClear,
-                      icon: const Icon(
-                        Icons.close,
-                        color: AppColors.textSecondary,
-                      ),
-                    );
-                  },
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.lg,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: AppRadius.lgBorder,
-                  borderSide: const BorderSide(color: posCardBorder),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: AppRadius.lgBorder,
-                  borderSide: const BorderSide(color: posCardBorder),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: AppRadius.lgBorder,
-                  borderSide: const BorderSide(
-                    color: AppColors.primary,
-                    width: 1.5,
-                  ),
-                ),
-              ),
+              );
+            },
+          ),
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: verticalPadding,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: AppRadius.lgBorder,
+            borderSide: const BorderSide(color: posCardBorder),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: AppRadius.lgBorder,
+            borderSide: const BorderSide(color: posCardBorder),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: AppRadius.lgBorder,
+            borderSide: const BorderSide(
+              color: AppColors.primary,
+              width: 1.5,
             ),
           ),
-        );
-        final searchButton = stackSearch
-            ? FilledButton(
-                onPressed: onSubmitted,
-                child: const Icon(Icons.search),
-              )
-            : FilledButton.icon(
-                onPressed: onSubmitted,
-                icon: const Icon(Icons.search),
-                label: const Text('Search'),
-              );
+        ),
+      ),
+    );
 
-        if (stackSearch) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              searchField,
-              const SizedBox(height: AppSpacing.sm),
-              Align(
-                alignment: Alignment.centerRight,
-                child: searchButton,
-              ),
-            ],
-          );
-        }
+    if (trailing == null) return field;
 
-        return Row(
-          children: [
-            searchField,
-            const SizedBox(width: AppSpacing.sm),
-            searchButton,
-          ],
-        );
-      },
+    return Row(
+      children: [
+        Expanded(child: field),
+        const SizedBox(width: AppSpacing.sm),
+        trailing!,
+      ],
     );
   }
 }
@@ -424,21 +526,45 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
-class _SaleProductCard extends ConsumerWidget {
+class _SaleProductCard extends ConsumerStatefulWidget {
   const _SaleProductCard({
     required this.item,
     required this.highlighted,
+    required this.cartSessionKey,
     required this.onTap,
     this.rank,
+    this.onAddedToCart,
   });
 
   final PosItem item;
   final int? rank;
   final bool highlighted;
+  final String cartSessionKey;
   final VoidCallback onTap;
+  final VoidCallback? onAddedToCart;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SaleProductCard> createState() => _SaleProductCardState();
+}
+
+class _SaleProductCardState extends ConsumerState<_SaleProductCard> {
+  bool _hovered = false;
+
+  void _openDetail(BuildContext context) {
+    unawaited(
+      showPosProductDetailDialog(
+        context,
+        ref: ref,
+        item: widget.item,
+        cartSessionKey: widget.cartSessionKey,
+        onAddedToCart: widget.onAddedToCart,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
     final locations =
         ref.watch(itemLocationsProvider(item.id)).value ?? const [];
 
@@ -455,128 +581,157 @@ class _SaleProductCard extends ConsumerWidget {
         : 'Qty Left: ${item.stock}';
     final textTheme = Theme.of(context).textTheme;
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: AppRadius.lgBorder,
-      child: InkWell(
-        onTap: onTap,
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: AppColors.surface,
         borderRadius: AppRadius.lgBorder,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.lgBorder,
-            border: Border.all(
-              color: highlighted ? AppColors.primary : posCardBorder,
-              width: highlighted ? 2 : 1,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: AppRadius.lgBorder,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.lgBorder,
+              border: Border.all(
+                color: widget.highlighted ? AppColors.primary : posCardBorder,
+                width: widget.highlighted ? 2 : 1,
+              ),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Expanded(
-                  flex: 3,
-                  child: Stack(
-                    fit: StackFit.expand,
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ClipRRect(
-                        borderRadius: AppRadius.mdBorder,
-                        child: ColoredBox(
-                          color: AppColors.iconBackground,
-                          child: PosItemThumbnail(item: item),
+                      Expanded(
+                        flex: 3,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ClipRRect(
+                              borderRadius: AppRadius.mdBorder,
+                              child: ColoredBox(
+                                color: AppColors.iconBackground,
+                                child: PosItemThumbnail(item: item),
+                              ),
+                            ),
+                            if (widget.rank != null)
+                              Positioned(
+                                left: AppSpacing.sm,
+                                top: AppSpacing.sm,
+                                child: _Badge(
+                                  label: '#${widget.rank}',
+                                  background: AppColors.primary,
+                                  foreground: Colors.white,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      if (rank != null)
-                        Positioned(
-                          left: AppSpacing.sm,
-                          top: AppSpacing.sm,
-                          child: _Badge(
-                            label: '#$rank',
-                            background: AppColors.primary,
-                            foreground: Colors.white,
+                      const SizedBox(height: AppSpacing.sm),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            item.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
-                        ),
+                          if (brand != null && brand.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              brand,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.labelMedium?.copyWith(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: AppSpacing.xs),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _Badge(
+                              label: inStock ? 'In Stock' : 'Out of Stock',
+                              background: inStock
+                                  ? AppColors.successSoft
+                                  : AppColors.dangerSoft,
+                              foreground: inStock
+                                  ? AppColors.success
+                                  : AppColors.danger,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Row(
+                            children: [
+                              if (hasMrp) ...[
+                                Text(
+                                  _currency.format(mrp),
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.xs),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  _currency.format(selling),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  qtyFooter,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              _SaleProductInfoButton(
+                                tooltip: _saleProductInfoTooltip(
+                                  item,
+                                  locations,
+                                ),
+                                onTap: () => _openDetail(context),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  item.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                if (brand != null && brand.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    brand,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
+                if (_hovered)
+                  Positioned(
+                    top: AppSpacing.xs,
+                    right: AppSpacing.xs,
+                    child: _SaleProductDetailButton(
+                      onTap: () => _openDetail(context),
                     ),
                   ),
-                ],
-                const SizedBox(height: AppSpacing.xs),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: _Badge(
-                    label: inStock ? 'In Stock' : 'Out of Stock',
-                    background: inStock
-                        ? AppColors.successSoft
-                        : AppColors.dangerSoft,
-                    foreground: inStock ? AppColors.success : AppColors.danger,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    if (hasMrp) ...[
-                      Text(
-                        _currency.format(mrp),
-                        style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
-                          decoration: TextDecoration.lineThrough,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                    ],
-                    Flexible(
-                      child: Text(
-                        _currency.format(selling),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        qtyFooter,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.labelSmall?.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    _SaleProductInfoButton(
-                      tooltip: _saleProductInfoTooltip(item, locations),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -587,9 +742,13 @@ class _SaleProductCard extends ConsumerWidget {
 }
 
 class _SaleProductInfoButton extends StatelessWidget {
-  const _SaleProductInfoButton({required this.tooltip});
+  const _SaleProductInfoButton({
+    required this.tooltip,
+    required this.onTap,
+  });
 
   final String tooltip;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -600,7 +759,7 @@ class _SaleProductInfoButton extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: AppRadius.smBorder,
-          onTap: () {},
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(2),
             child: Icon(
@@ -608,6 +767,36 @@ class _SaleProductInfoButton extends StatelessWidget {
               size: 16,
               color: AppColors.textSecondary.withValues(alpha: 0.85),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SaleProductDetailButton extends StatelessWidget {
+  const _SaleProductDetailButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.62),
+      elevation: 2,
+      shadowColor: Colors.black45,
+      borderRadius: AppRadius.smBorder,
+      child: InkWell(
+        borderRadius: AppRadius.smBorder,
+        onTap: onTap,
+        splashColor: Colors.white24,
+        highlightColor: Colors.white12,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xxs),
+          child: Icon(
+            LucideIcons.arrowUpRight,
+            size: 20,
+            color: Colors.white,
           ),
         ),
       ),

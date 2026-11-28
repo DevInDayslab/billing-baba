@@ -158,7 +158,12 @@ class PurchaseDocumentSync {
                   false,
             ),
             partyStateCode: Value(
-              _str(payload, 'party_state_code') ?? existing?.partyStateCode,
+              pulledValue(
+                payload,
+                'party_state_code',
+                _str(payload, 'party_state_code'),
+                existing?.partyStateCode,
+              ),
             ),
             subtotal: Value(
               _str(payload, 'subtotal') ?? existing?.subtotal ?? '0',
@@ -177,20 +182,55 @@ class PurchaseDocumentSync {
                 existing?.documentDate ??
                 updatedAt.toUtc().toIso8601String(),
             convertedFromId: Value(
-              _str(payload, 'converted_from_id') ?? existing?.convertedFromId,
+              pulledValue(
+                payload,
+                'converted_from_id',
+                _str(payload, 'converted_from_id'),
+                existing?.convertedFromId,
+              ),
             ),
             supplierInvoiceNumber: Value(
-              _str(payload, 'supplier_invoice_number') ??
-                  existing?.supplierInvoiceNumber,
+              pulledValue(
+                payload,
+                'supplier_invoice_number',
+                _str(payload, 'supplier_invoice_number'),
+                existing?.supplierInvoiceNumber,
+              ),
             ),
-            dueDate: Value(_str(payload, 'due_date') ?? existing?.dueDate),
-            godownId: Value(_str(payload, 'godown_id') ?? existing?.godownId),
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
+            dueDate: Value(
+              pulledValue(
+                payload,
+                'due_date',
+                _str(payload, 'due_date'),
+                existing?.dueDate,
+              ),
+            ),
+            godownId: Value(
+              pulledValue(
+                payload,
+                'godown_id',
+                _str(payload, 'godown_id'),
+                existing?.godownId,
+              ),
+            ),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
             paidAmount: Value(
               _str(payload, 'paid_amount') ?? existing?.paidAmount ?? '0',
             ),
             paymentMode: Value(
-              _str(payload, 'payment_mode') ?? existing?.paymentMode,
+              pulledValue(
+                payload,
+                'payment_mode',
+                _str(payload, 'payment_mode'),
+                existing?.paymentMode,
+              ),
             ),
             syncVersion: Value(syncVersion),
             createdAt: (existing?.createdAt ?? updatedAt).toUtc(),

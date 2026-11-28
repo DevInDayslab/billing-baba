@@ -243,8 +243,7 @@ class InventoryStockLocalDataSource {
     required String businessId,
   }) {
     return (_db.select(_db.stockLevelsLocal)..where(
-          (t) =>
-              t.businessId.equals(businessId) & t.isDeleted.equals(false),
+          (t) => t.businessId.equals(businessId) & t.isDeleted.equals(false),
         ))
         .get();
   }
@@ -257,19 +256,20 @@ class InventoryStockLocalDataSource {
     String? itemId,
   }) {
     return (_db.select(_db.inventoryMovementsLocal)..where((t) {
-      var predicate =
-          t.businessId.equals(businessId) &
-          t.isDeleted.equals(false) &
-          t.createdAt.isBiggerOrEqualValue(from) &
-          t.createdAt.isSmallerThanValue(to);
-      if (godownId != null && godownId.isNotEmpty) {
-        predicate = predicate & t.godownId.equals(godownId);
-      }
-      if (itemId != null && itemId.isNotEmpty) {
-        predicate = predicate & t.itemId.equals(itemId);
-      }
-      return predicate;
-    })).get();
+          var predicate =
+              t.businessId.equals(businessId) &
+              t.isDeleted.equals(false) &
+              t.createdAt.isBiggerOrEqualValue(from) &
+              t.createdAt.isSmallerThanValue(to);
+          if (godownId != null && godownId.isNotEmpty) {
+            predicate = predicate & t.godownId.equals(godownId);
+          }
+          if (itemId != null && itemId.isNotEmpty) {
+            predicate = predicate & t.itemId.equals(itemId);
+          }
+          return predicate;
+        }))
+        .get();
   }
 
   Future<Map<String, double>> quantitiesByItem({
@@ -384,6 +384,24 @@ class InventoryStockLocalDataSource {
     return row != null;
   }
 
+  Future<bool> hasNonOpeningMovements({
+    required String businessId,
+    required String itemId,
+  }) async {
+    final row =
+        await (_db.select(_db.inventoryMovementsLocal)
+              ..where(
+                (t) =>
+                    t.businessId.equals(businessId) &
+                    t.itemId.equals(itemId) &
+                    t.isDeleted.equals(false) &
+                    t.movementType.equals('opening').not(),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   Future<InventoryMovementLocalData> recordAdjustment({
     required String movementId,
     required String businessId,
@@ -465,6 +483,43 @@ class InventoryStockLocalDataSource {
     return movement;
   }
 
+  /// Soft-deletes a locally recorded stock adjustment and rebuilds stock levels.
+  Future<bool> softDeleteStockAdjustment({
+    required String businessId,
+    required String movementId,
+  }) async {
+    final existing =
+        await (_db.select(_db.inventoryMovementsLocal)..where(
+              (t) =>
+                  t.id.equals(movementId) &
+                  t.businessId.equals(businessId) &
+                  t.isDeleted.equals(false),
+            ))
+            .getSingleOrNull();
+    if (existing == null) return false;
+
+    final movementType = existing.movementType.toLowerCase();
+    final referenceType = existing.referenceType?.toLowerCase() ?? '';
+    final isAdjustment =
+        movementType == 'adjustment' ||
+        movementType == 'manual_adjustment' ||
+        referenceType == 'stock_adjustment';
+    if (!isAdjustment) return false;
+
+    final now = DateTime.now().toUtc();
+    await (_db.update(
+      _db.inventoryMovementsLocal,
+    )..where((t) => t.id.equals(movementId))).write(
+      InventoryMovementsLocalCompanion(
+        isDeleted: const Value(true),
+        updatedAt: Value(now),
+      ),
+    );
+
+    await reconcileItemStock(businessId: businessId, itemId: existing.itemId);
+    return true;
+  }
+
   Future<void> upsertMovementFromDto({
     required String businessId,
     required MovementDto dto,
@@ -509,49 +564,50 @@ class InventoryStockLocalDataSource {
   }) async {
     final rows =
         await (_db.select(_db.inventoryMovementsLocal).join([
-              leftOuterJoin(
-                _db.godownsLocal,
-                _db.godownsLocal.id.equalsExp(
-                      _db.inventoryMovementsLocal.godownId,
+                leftOuterJoin(
+                  _db.godownsLocal,
+                  _db.godownsLocal.id.equalsExp(
+                        _db.inventoryMovementsLocal.godownId,
+                      ) &
+                      _db.godownsLocal.businessId.equalsExp(
+                        _db.inventoryMovementsLocal.businessId,
+                      ),
+                ),
+                leftOuterJoin(
+                  _db.itemsLocal,
+                  _db.itemsLocal.id.equalsExp(
+                        _db.inventoryMovementsLocal.itemId,
+                      ) &
+                      _db.itemsLocal.businessId.equalsExp(
+                        _db.inventoryMovementsLocal.businessId,
+                      ),
+                ),
+              ])
+              ..where(
+                _db.inventoryMovementsLocal.businessId.equals(businessId) &
+                    _db.inventoryMovementsLocal.isDeleted.equals(false) &
+                    _db.inventoryMovementsLocal.createdAt.isBiggerOrEqualValue(
+                      fromInclusive,
                     ) &
-                    _db.godownsLocal.businessId.equalsExp(
-                      _db.inventoryMovementsLocal.businessId,
-                    ),
-              ),
-              leftOuterJoin(
-                _db.itemsLocal,
-                _db.itemsLocal.id.equalsExp(
-                      _db.inventoryMovementsLocal.itemId,
+                    _db.inventoryMovementsLocal.createdAt.isSmallerThanValue(
+                      toExclusive,
                     ) &
-                    _db.itemsLocal.businessId.equalsExp(
-                      _db.inventoryMovementsLocal.businessId,
-                    ),
-              ),
-            ])
-            ..where(
-              _db.inventoryMovementsLocal.businessId.equals(businessId) &
-                  _db.inventoryMovementsLocal.isDeleted.equals(false) &
-                  _db.inventoryMovementsLocal.createdAt.isBiggerOrEqualValue(
-                    fromInclusive,
-                  ) &
-                  _db.inventoryMovementsLocal.createdAt.isSmallerThanValue(
-                    toExclusive,
-                  ) &
-                  (_db.inventoryMovementsLocal.referenceType.equals(
-                        'stock_transfer',
-                      ) |
-                      (_db.inventoryMovementsLocal.movementType.equals(
-                            'adjustment',
-                          ) &
-                          _db.inventoryMovementsLocal.referenceId.isNotNull()) |
-                      _db.inventoryMovementsLocal.movementType.equals(
-                        'transfer',
-                      )),
-            )
-            ..orderBy([
-              OrderingTerm.desc(_db.inventoryMovementsLocal.createdAt),
-            ]))
-          .get();
+                    (_db.inventoryMovementsLocal.referenceType.equals(
+                          'stock_transfer',
+                        ) |
+                        (_db.inventoryMovementsLocal.movementType.equals(
+                              'adjustment',
+                            ) &
+                            _db.inventoryMovementsLocal.referenceId
+                                .isNotNull()) |
+                        _db.inventoryMovementsLocal.movementType.equals(
+                          'transfer',
+                        )),
+              )
+              ..orderBy([
+                OrderingTerm.desc(_db.inventoryMovementsLocal.createdAt),
+              ]))
+            .get();
 
     return [
       for (final row in rows)

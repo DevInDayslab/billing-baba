@@ -88,7 +88,7 @@ InventoryUnit? resolveDefaultServiceUnit(List<InventoryUnit> units) {
     for (final unit in units) unit.shortName.toLowerCase(): unit,
   };
 
-  for (final shortName in ['svc', 'pcs']) {
+  for (final shortName in ['ser', 'svc', 'pcs']) {
     final unit = byShortName[shortName];
     if (unit != null) return unit;
   }

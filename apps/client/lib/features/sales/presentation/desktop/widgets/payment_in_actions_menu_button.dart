@@ -1,8 +1,10 @@
 import 'package:billing_baba/features/print/presentation/desktop/widgets/voucher_print_actions.dart';
 import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
 import 'package:billing_baba/features/sales/models/payment_in_model.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/payment_in_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
 import 'package:flutter/material.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class PaymentInMenuEntry {
@@ -60,30 +62,45 @@ class PaymentInTableActions {
     PaymentInModel record,
     String action,
   ) async {
+    if (transactionActionNeedsPasscode(action)) {
+      if (!await requireTransactionPasscode(context, ref)) return;
+    }
+
     final filename = VoucherPrintActions.filenameFor(record.receiptNo);
     final notifier = ref.read(paymentInRecordsProvider.notifier);
 
-    switch (action) {
-      case 'view_edit':
-      case 'duplicate':
-      case 'view_history':
-        _showComingSoon(context, action);
-      case 'open_pdf':
-        await VoucherPrintActions.previewPaymentIn(
-          context,
-          ref,
-          record.id,
-          filename: filename,
-        );
-      case 'print':
-        await VoucherPrintActions.printPaymentIn(
-          context,
-          ref,
-          record.id,
-          filename: filename,
-        );
-      case 'delete':
-        await _confirmDelete(context, ref, record, notifier);
+    if (action == 'view_edit') {
+      await showPaymentInDialog(
+        context,
+        paymentId: record.id,
+        existingRecord: record,
+      );
+      return;
+    }
+    if (action == 'duplicate' || action == 'view_history') {
+      _showComingSoon(context, action);
+      return;
+    }
+    if (action == 'open_pdf') {
+      await VoucherPrintActions.previewPaymentIn(
+        context,
+        ref,
+        record.id,
+        filename: filename,
+      );
+      return;
+    }
+    if (action == 'print') {
+      await VoucherPrintActions.printPaymentIn(
+        context,
+        ref,
+        record.id,
+        filename: filename,
+      );
+      return;
+    }
+    if (action == 'delete') {
+      await _confirmDelete(context, ref, record, notifier);
     }
   }
 

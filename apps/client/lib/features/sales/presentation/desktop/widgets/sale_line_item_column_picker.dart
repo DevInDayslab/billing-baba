@@ -26,8 +26,8 @@ class SaleLineItemColumnPickerButton extends StatelessWidget {
     final settings = itemSettings;
     if (settings == null) return true;
     return switch (column) {
-      SaleLineItemColumn.taxPercent || SaleLineItemColumn.taxAmount =>
-        settings.itemWiseTax,
+      SaleLineItemColumn.taxPercent ||
+      SaleLineItemColumn.taxAmount => settings.itemWiseTax,
       SaleLineItemColumn.discount => settings.itemWiseDiscount,
       _ => true,
     };

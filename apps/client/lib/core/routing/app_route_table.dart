@@ -1,35 +1,30 @@
+import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/cold_start_warm_provider.dart';
 import 'package:billing_baba/core/routing/app_navigator_key.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/sync/application/sync_engine_lifecycle_provider.dart';
-import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/accounting/application/accounting_route_guard.dart';
 import 'package:billing_baba/features/accounting/presentation/accountant_hub_page.dart';
 import 'package:billing_baba/features/accounting/presentation/journal_entries_page.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/auth/presentation/login_page.dart';
 import 'package:billing_baba/features/auth/presentation/splash_page.dart';
 import 'package:billing_baba/features/auth/presentation/user_profile_page.dart';
 import 'package:billing_baba/features/auth/presentation/verify_otp_page.dart';
-import 'package:billing_baba/features/backup/presentation/desktop/backup_restore_page.dart';
 import 'package:billing_baba/features/business/presentation/business_list_page.dart';
 import 'package:billing_baba/features/business/presentation/edit_profile_page.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_bootstrap_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_session.dart';
 import 'package:billing_baba/features/collaboration/guards/access_denied_page.dart';
 import 'package:billing_baba/features/collaboration/guards/permission_guard.dart';
-import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
-import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
-import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
-import 'package:billing_baba/features/settings/models/accounting_settings.dart';
-import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/collaboration/presentation/sync_share_page.dart';
 import 'package:billing_baba/features/crm/presentation/crm_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/coming_soon_page.dart';
-import 'package:billing_baba/features/other_products/presentation/other_products_accounts_page.dart';
-import 'package:billing_baba/features/other_products/presentation/other_products_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/home_page.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/dashboard_page.dart';
 import 'package:billing_baba/features/developer/models/developer_sub_route.dart';
@@ -41,33 +36,34 @@ import 'package:billing_baba/features/inventory/presentation/brands_screen.dart'
 import 'package:billing_baba/features/inventory/presentation/categories_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/godowns_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/item_details_screen.dart';
-import 'package:billing_baba/features/inventory/presentation/item_settings_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/items_page.dart';
 import 'package:billing_baba/features/inventory/presentation/units_screen.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/guards/license_route_guard.dart';
+import 'package:billing_baba/features/loans/presentation/add_loan_account_page.dart';
+import 'package:billing_baba/features/loans/presentation/add_loan_transaction_page.dart';
+import 'package:billing_baba/features/loans/presentation/loan_account_detail_page.dart';
 import 'package:billing_baba/features/notifications/presentation/mobile/notification_settings_screen.dart';
 import 'package:billing_baba/features/notifications/presentation/notifications_page.dart';
-import 'package:billing_baba/features/parties/presentation/mobile/party_contact_import_session_page.dart';
+import 'package:billing_baba/features/other_income/presentation/add_other_income_page.dart';
+import 'package:billing_baba/features/other_products/presentation/other_products_accounts_page.dart';
+import 'package:billing_baba/features/other_products/presentation/other_products_page.dart';
 import 'package:billing_baba/features/parties/presentation/parties_page.dart';
-import 'package:billing_baba/features/plans_pricing/application/plans_pricing_license_constants.dart';
-import 'package:billing_baba/features/plans_pricing/presentation/mobile/mobile_license_info_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
-import 'package:billing_baba/features/sale_screen/presentation/sale_screen_page.dart';
+import 'package:billing_baba/features/plans_pricing/presentation/standalone_plans_frame.dart';
 import 'package:billing_baba/features/purchases/presentation/add_debit_note_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_expense_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_payment_out_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_purchase_fa_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_purchase_order_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_purchase_page.dart';
-import 'package:billing_baba/features/other_income/presentation/add_other_income_page.dart';
 import 'package:billing_baba/features/purchases/presentation/expenses_page.dart';
 import 'package:billing_baba/features/purchases/presentation/payment_out_page.dart';
 import 'package:billing_baba/features/purchases/presentation/purchase_bills_page.dart';
 import 'package:billing_baba/features/purchases/presentation/purchase_fa_page.dart';
 import 'package:billing_baba/features/purchases/presentation/purchase_order_page.dart';
 import 'package:billing_baba/features/purchases/presentation/purchase_return_page.dart';
-import 'package:billing_baba/features/loans/presentation/add_loan_account_page.dart';
-import 'package:billing_baba/features/loans/presentation/add_loan_transaction_page.dart';
-import 'package:billing_baba/features/loans/presentation/loan_account_detail_page.dart';
+import 'package:billing_baba/features/recycle_bin/presentation/recycle_bin_page.dart';
 import 'package:billing_baba/features/reports/presentation/mobile/models/stock_summary_mobile_filters.dart';
 import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile_item_detail_report_screen.dart';
 import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile_report_group_screen.dart';
@@ -75,6 +71,9 @@ import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile
 import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile_reports_hub_screen.dart';
 import 'package:billing_baba/features/reports/presentation/mobile/screens/mobile_stock_summary_screen.dart';
 import 'package:billing_baba/features/reports/presentation/reports_page.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_create_route_redirect.dart';
+import 'package:billing_baba/features/sale_screen/application/sale_edit_route_redirect.dart';
+import 'package:billing_baba/features/sale_screen/presentation/sale_screen_entry_page.dart';
 import 'package:billing_baba/features/sales/presentation/add_credit_note_page.dart';
 import 'package:billing_baba/features/sales/presentation/add_delivery_challan_page.dart';
 import 'package:billing_baba/features/sales/presentation/add_estimate_page.dart';
@@ -94,23 +93,23 @@ import 'package:billing_baba/features/sales/presentation/sale_fa_page.dart';
 import 'package:billing_baba/features/sales/presentation/sale_invoices_page.dart';
 import 'package:billing_baba/features/sales/presentation/sale_order_page.dart';
 import 'package:billing_baba/features/sales/presentation/sale_return_page.dart';
+import 'package:billing_baba/features/settings/application/accounting_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_route_guard.dart';
+import 'package:billing_baba/features/settings/models/accounting_settings.dart';
+import 'package:billing_baba/features/settings/models/general_settings.dart';
+import 'package:billing_baba/features/settings/models/party_settings.dart';
 import 'package:billing_baba/features/settings/models/settings_tab.dart';
-import 'package:billing_baba/features/settings/presentation/print_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/general_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/accounting_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/party_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/gst_tax_settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/transaction_settings_screen.dart';
+import 'package:billing_baba/features/settings/presentation/public_about_page.dart';
 import 'package:billing_baba/features/settings/presentation/settings_desktop_route.dart';
-import 'package:billing_baba/features/settings/presentation/settings_screen.dart';
-import 'package:billing_baba/features/settings/presentation/transaction_messages_screen.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_processing_page.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_success_page.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/review_order_summary_page.dart';
 import 'package:billing_baba/features/utilities/presentation/barcode_generator_page.dart';
 import 'package:billing_baba/features/utilities/presentation/bulk_update_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/export_items_page.dart';
-import 'package:billing_baba/features/recycle_bin/presentation/recycle_bin_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_parties_page.dart';
 import 'package:flutter/material.dart';
@@ -123,6 +122,11 @@ typedef AppShellBuilder =
       GoRouterState state,
       Widget child,
     );
+
+/// Matched only for URL/deep links; content is rendered in [settingsShell].
+Page<void> _settingsSectionPage(BuildContext context, GoRouterState state) {
+  return const NoTransitionPage<void>(child: SizedBox.shrink());
+}
 
 /// Shared GoRouter configuration used by desktop and mobile routers.
 GoRouter createAppRouter({
@@ -154,6 +158,9 @@ GoRouter createAppRouter({
         }
         return onSplash ? null : AppRoutes.splash;
       }
+
+      // Public: users must be able to update without signing in.
+      if (location == AppRoutes.about) return null;
 
       if (onSplash) {
         // Mobile never keeps the splash route.
@@ -192,6 +199,9 @@ GoRouter createAppRouter({
             );
             return AppRoutes.businessList;
           }
+          // Plans belong to the account, and an account without a plan cannot
+          // create a company, so buying one must not require a company.
+          if (AppRoutes.isPlansPricingRoute(location)) return null;
           if (!onBusinessList) {
             SwitchCompanyDebugLog.nav(
               'GoRouter redirect $location → ${AppRoutes.businessList} '
@@ -201,6 +211,13 @@ GoRouter createAppRouter({
           }
         case AuthStatus.authenticated:
           if (onLogin || onOtp) return AppRoutes.home;
+          final access = ref.read(accountCompanyAccessProvider);
+          if (onBusinessList &&
+              access.shouldBlockBusinessListWhenAuthenticated) {
+            return AppRoutes.home;
+          }
+          final licenseRedirect = LicenseRouteGuard.redirect(ref, location);
+          if (licenseRedirect != null) return licenseRedirect;
           final permission = ref.read(permissionServiceProvider);
           final permissionRedirect = PermissionGuard.redirect(
             location,
@@ -210,13 +227,22 @@ GoRouter createAppRouter({
           final accounting =
               ref.read(accountingSettingsProvider).value ??
               AccountingSettings.defaults();
-          final accountingRedirect =
-              AccountingRouteGuard.redirect(location, accounting);
+          final accountingRedirect = AccountingRouteGuard.redirect(
+            location,
+            accounting,
+          );
           if (accountingRedirect != null) return accountingRedirect;
           final general =
               ref.read(generalSettingsProvider).value ??
               GeneralSettings.defaults();
-          return GeneralSettingsRouteGuard.redirect(location, general);
+          final generalRedirect = GeneralSettingsRouteGuard.redirect(
+            location,
+            general,
+          );
+          if (generalRedirect != null) return generalRedirect;
+          final partySettings =
+              ref.read(partySettingsProvider).value ?? PartySettings.defaults();
+          return PartySettingsRouteGuard.redirect(location, partySettings);
         case AuthStatus.initializing:
           return showSplash ? AppRoutes.splash : AppRoutes.login;
       }
@@ -236,8 +262,24 @@ GoRouter createAppRouter({
         builder: (context, state) => const VerifyOtpPage(),
       ),
       GoRoute(
+        path: AppRoutes.about,
+        builder: (context, state) => const PublicAboutPage(),
+      ),
+      GoRoute(
         path: AppRoutes.businessList,
-        builder: (context, state) => const BusinessListPage(),
+        pageBuilder: (context, state) {
+          const child = BusinessListPage();
+          if (AppPlatform.current.isMobile) {
+            // Cupertino transitions ignore pointers until the animation
+            // finishes. This page's first load was long enough that taps
+            // landed in that window and felt frozen.
+            return const NoTransitionPage<void>(child: child);
+          }
+          return MaterialPage<void>(
+            key: state.pageKey,
+            child: child,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.accessDenied,
@@ -246,7 +288,16 @@ GoRouter createAppRouter({
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) => shellBuilder(context, state, child),
+        builder: (context, state, child) {
+          final status = ref.read(authProvider).status;
+          final withoutCompany =
+              status == AuthStatus.needsBusinessSelection ||
+              status == AuthStatus.needsBusinessCreation;
+          if (withoutCompany && AppRoutes.isPlansPricingRoute(state.uri.path)) {
+            return StandalonePlansFrame(child: child);
+          }
+          return shellBuilder(context, state, child);
+        },
         routes: [
           GoRoute(
             path: AppRoutes.home,
@@ -281,12 +332,6 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.partyHiddenLedger,
             builder: (context, state) => const PartiesPage(),
-          ),
-          GoRoute(
-            path: '/parties/import-contacts/:token',
-            builder: (context, state) => PartyContactImportSessionPage(
-              token: state.pathParameters['token']!,
-            ),
           ),
           GoRoute(
             path: AppRoutes.crm,
@@ -337,13 +382,11 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.itemsStockTransfer,
+            // Not implemented: mobile has no stock-transfer screen.
+            redirect: (_, _) =>
+                AppPlatform.current.isMobile ? AppRoutes.items : null,
             builder: (context, state) =>
                 const ComingSoonPage(title: 'Stock Transfer'),
-          ),
-          GoRoute(
-            path: AppRoutes.itemsSettings,
-            builder: (context, state) =>
-                settingsDesktopRoute(const ItemSettingsScreen()),
           ),
           GoRoute(
             path: AppRoutes.sale,
@@ -360,6 +403,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.addSale,
             name: 'addSale',
+            redirect: (context, state) =>
+                redirectCreatePathToSaleScreen(ref, state),
             builder: (context, state) => AddSalePage(
               attachOrderIds: state.extra is List<String>
                   ? state.extra! as List<String>
@@ -376,6 +421,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editSale}/:invoiceId',
             name: 'editSale',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddSalePage(
               invoiceId: state.pathParameters['invoiceId'],
             ),
@@ -394,6 +441,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.addEstimate,
             name: 'addEstimate',
+            redirect: (context, state) =>
+                redirectCreatePathToSaleScreen(ref, state),
             builder: (context, state) => const AddEstimatePage(),
           ),
           GoRoute(
@@ -406,6 +455,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editEstimate}/:estimateId',
             name: 'editEstimate',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddEstimatePage(
               estimateId: state.pathParameters['estimateId'],
             ),
@@ -417,11 +468,15 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.addProforma,
             name: 'addProforma',
+            redirect: (context, state) =>
+                redirectCreatePathToSaleScreen(ref, state),
             builder: (context, state) => const AddProformaPage(),
           ),
           GoRoute(
             path: '${AppRoutes.editProforma}/:proformaId',
             name: 'editProforma',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddProformaPage(
               proformaId: state.pathParameters['proformaId'],
             ),
@@ -432,7 +487,14 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.otherProductsAccounts,
-            redirect: (_, _) => AppRoutes.otherIncome,
+            redirect: (_, _) {
+              final general =
+                  ref.read(generalSettingsProvider).value ??
+                  GeneralSettings.defaults();
+              return general.enableOtherIncome
+                  ? AppRoutes.otherIncome
+                  : AppRoutes.saleCashAndBank;
+            },
           ),
           GoRoute(
             path: AppRoutes.otherIncome,
@@ -460,7 +522,14 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.legacyOtherIncome,
-            redirect: (_, _) => AppRoutes.otherIncome,
+            redirect: (_, _) {
+              final general =
+                  ref.read(generalSettingsProvider).value ??
+                  GeneralSettings.defaults();
+              return general.enableOtherIncome
+                  ? AppRoutes.otherIncome
+                  : AppRoutes.saleCashAndBank;
+            },
           ),
           GoRoute(
             path: AppRoutes.legacySaleCashAndBank,
@@ -491,11 +560,15 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.addSaleOrder,
             name: 'addSaleOrder',
+            redirect: (context, state) =>
+                redirectCreatePathToSaleScreen(ref, state),
             builder: (context, state) => const AddSaleOrderPage(),
           ),
           GoRoute(
             path: '${AppRoutes.editSaleOrder}/:orderId',
             name: 'editSaleOrder',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddSaleOrderPage(
               orderId: state.pathParameters['orderId'],
             ),
@@ -507,11 +580,15 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.addDeliveryChallan,
             name: 'addDeliveryChallan',
+            redirect: (context, state) =>
+                redirectCreatePathToSaleScreen(ref, state),
             builder: (context, state) => const AddDeliveryChallanPage(),
           ),
           GoRoute(
             path: '${AppRoutes.editDeliveryChallan}/:challanId',
             name: 'editDeliveryChallan',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddDeliveryChallanPage(
               challanId: state.pathParameters['challanId'],
             ),
@@ -562,6 +639,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.addCreditNote,
             name: 'addCreditNote',
+            redirect: (context, state) =>
+                redirectCreatePathToSaleScreen(ref, state),
             builder: (context, state) => AddCreditNotePage(
               fromInvoiceId: state.uri.queryParameters['fromInvoice'],
             ),
@@ -569,6 +648,8 @@ GoRouter createAppRouter({
           GoRoute(
             path: '${AppRoutes.editCreditNote}/:creditNoteId',
             name: 'editCreditNote',
+            redirect: (context, state) =>
+                redirectEditPathToSaleScreen(ref, state),
             builder: (context, state) => AddCreditNotePage(
               creditNoteId: state.pathParameters['creditNoteId'],
             ),
@@ -620,12 +701,11 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.legacyAddLoanTransaction,
             redirect: (context, state) {
-              final loanAccountId =
-                  state.uri.queryParameters['loanAccountId'];
+              final loanAccountId = state.uri.queryParameters['loanAccountId'];
               final type = state.uri.queryParameters['type'];
               final query = {
-                if (loanAccountId != null) 'loanAccountId': loanAccountId,
-                if (type != null) 'type': type,
+                'loanAccountId': ?loanAccountId,
+                'type': ?type,
               };
               return Uri(
                 path: AppRoutes.addLoanTransaction,
@@ -824,101 +904,112 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.developer,
-            redirect: (_, _) => AppRoutes.developerComponents,
+            redirect: (_, _) =>
+                _developerRedirect() ?? AppRoutes.developerComponents,
           ),
           GoRoute(
             path: AppRoutes.developerComponents,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const DeveloperComponentsPage(),
           ),
           GoRoute(
             path: AppRoutes.developerComponentsTableFilters,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const TableFiltersPlaygroundPage(),
           ),
           GoRoute(
             path: AppRoutes.developerDiagnostics,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const DiagnosticsPage(),
           ),
           for (final item in DeveloperSubRoutes.items)
             if (item.route != AppRoutes.developerComponentsTableFilters)
               GoRoute(
                 path: item.route,
+                redirect: (_, _) => _developerRedirect(),
                 builder: (context, state) => DeveloperComponentPlaceholderPage(
                   title: item.label,
                 ),
               ),
-          GoRoute(
-            path: AppRoutes.settings,
-            redirect: (context, state) => AppRoutes.settingsGeneral,
-          ),
-          GoRoute(
-            path: '/settings/users',
-            redirect: (context, state) => AppRoutes.settingsPreferences,
-          ),
-          GoRoute(
-            path: '/settings/invoice-templates',
-            redirect: (context, state) => AppRoutes.settingsPreferences,
-          ),
-          GoRoute(
-            path: '/settings/whatsapp',
-            redirect: (context, state) =>
-                AppRoutes.settingsTab(SettingsTab.transactionMessages.id),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsGeneral,
-            builder: (context, state) =>
-                settingsDesktopRoute(const GeneralSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsTransaction,
-            builder: (context, state) =>
-                settingsDesktopRoute(const TransactionSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsTaxes,
-            builder: (context, state) =>
-                settingsDesktopRoute(const GstTaxSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsParty,
-            builder: (context, state) =>
-                settingsDesktopRoute(const PartySettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsServiceReminders,
-            builder: (context, state) => settingsDesktopRoute(
-              const ComingSoonPage(title: 'Service Reminders'),
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsAccounting,
-            builder: (context, state) =>
-                settingsDesktopRoute(const AccountingSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsMultiCurrency,
-            builder: (context, state) => settingsDesktopRoute(
-              const ComingSoonPage(title: 'Multi Currency'),
-            ),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsPreferences,
-            builder: (context, state) =>
-                settingsDesktopRoute(const SettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsPrint,
-            builder: (context, state) =>
-                settingsDesktopRoute(const PrintSettingsScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsTransactionMessages,
-            builder: (context, state) =>
-                settingsDesktopRoute(const TransactionMessagesScreen()),
-          ),
-          GoRoute(
-            path: AppRoutes.settingsBackup,
-            builder: (context, state) =>
-                settingsDesktopRoute(const BackupRestorePage()),
+          ShellRoute(
+            builder: settingsShell,
+            routes: [
+              GoRoute(
+                path: AppRoutes.settings,
+                redirect: (context, state) => AppPlatform.current.isMobile
+                    ? AppRoutes.settingsMenu
+                    : AppRoutes.settingsGeneral,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsMenu,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: '/settings/users',
+                redirect: (context, state) => AppRoutes.settingsPreferences,
+              ),
+              GoRoute(
+                path: '/settings/invoice-templates',
+                redirect: (context, state) => AppRoutes.settingsPreferences,
+              ),
+              GoRoute(
+                path: '/settings/whatsapp',
+                redirect: (context, state) =>
+                    AppRoutes.settingsTab(SettingsTab.transactionMessages.id),
+              ),
+              GoRoute(
+                path: AppRoutes.settingsGeneral,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsTransaction,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsTaxes,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsParty,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsServiceReminders,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsAccounting,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsMultiCurrency,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsPreferences,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsPrint,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsTransactionMessages,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsBackup,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.settingsIntegrationsNazdikwala,
+                pageBuilder: _settingsSectionPage,
+              ),
+              GoRoute(
+                path: AppRoutes.itemsSettings,
+                pageBuilder: _settingsSectionPage,
+              ),
+            ],
           ),
           GoRoute(
             path: AppRoutes.settingsNotifications,
@@ -966,18 +1057,7 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.saleScreen,
-            builder: (context, state) => const SaleScreenPage(),
-          ),
-          GoRoute(
-            path: AppRoutes.plansPricingLicenseInfo,
-            builder: (context, state) {
-              final sectionParam = state.uri.queryParameters['section'];
-              final section = MobileLicenseInfoSection.values.firstWhere(
-                (value) => value.name == sectionParam,
-                orElse: () => MobileLicenseInfoSection.none,
-              );
-              return MobileLicenseInfoPage(initialSection: section);
-            },
+            builder: (context, state) => const SaleScreenEntryPage(),
           ),
           GoRoute(
             path: AppRoutes.editProfile,
@@ -993,6 +1073,10 @@ GoRouter createAppRouter({
   );
 }
 
+/// Developer tooling is hidden from store (mobile release) builds.
+String? _developerRedirect() =>
+    AppConfig.lockedDownRelease ? AppRoutes.home : null;
+
 /// Bridges Riverpod auth and company session changes into a [Listenable].
 class RouterRefreshListenable extends ChangeNotifier {
   RouterRefreshListenable(Ref ref) {
@@ -1000,6 +1084,8 @@ class RouterRefreshListenable extends ChangeNotifier {
       ..listen<AuthState>(authProvider, (_, _) => notifyListeners())
       ..listen<CompanySession?>(companySessionProvider, (_, _) {
         notifyListeners();
-      });
+      })
+      ..listen(partySettingsProvider, (_, _) => notifyListeners())
+      ..listen(accountEntitlementsProvider, (_, _) => notifyListeners());
   }
 }

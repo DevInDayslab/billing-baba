@@ -42,7 +42,7 @@ final productsProvider = Provider<List<InventoryItem>>((ref) {
       .watch(inventoryItemListProvider)
       .where((item) => item.type == ItemType.product);
 
-  return searchInventoryItems(engine, products, query: query)
+  return filterInventoryItemsForSearch(engine, products, query: query)
       .where(
         (item) => InventoryItemFilterService.matches(item, filters: filters),
       )
@@ -58,7 +58,7 @@ final servicesProvider = Provider<List<InventoryItem>>((ref) {
       .watch(inventoryItemListProvider)
       .where((item) => item.type == ItemType.service);
 
-  return searchInventoryItems(engine, services, query: query)
+  return filterInventoryItemsForSearch(engine, services, query: query)
       .where(
         (item) => InventoryItemFilterService.matches(item, filters: filters),
       )
@@ -395,7 +395,8 @@ final filteredProductTransactionsProvider =
                       txn.transactionType.toLowerCase().contains(query) ||
                       txn.referenceNo.toLowerCase().contains(query) ||
                       txn.partyName.toLowerCase().contains(query) ||
-                      (txn.godownName?.toLowerCase().contains(query) ?? false) ||
+                      (txn.godownName?.toLowerCase().contains(query) ??
+                          false) ||
                       (txn.createdByName?.toLowerCase().contains(query) ??
                           false) ||
                       (txn.notes?.toLowerCase().contains(query) ?? false) ||
@@ -502,8 +503,9 @@ final itemStockMetricsProvider = Provider.family<ItemStockMetrics, String>((
       .watch(inventoryItemListProvider)
       .where((entry) => entry.id == itemId)
       .firstOrNull;
-  final ledgerTransactions =
-      ref.watch(productTransactionsProvider(itemId)).value;
+  final ledgerTransactions = ref
+      .watch(productTransactionsProvider(itemId))
+      .value;
   if (ledgerTransactions != null) {
     final ledgerQty = InventoryStockCalculator.ledgerQuantityFromTransactions(
       ledgerTransactions,
@@ -549,15 +551,19 @@ final productStockSummaryProvider =
 
       final available = metrics.availableForSale;
       final reserved = metrics.reservedQuantity;
-      final stockValue =
-          item?.stockValue ??
-          stockLevels.fold<double>(
-            0,
-            (sum, level) =>
-                sum +
-                ((parseDecimal(level.quantity) ?? 0) *
-                    (parseDecimal(level.averageCost) ?? 0)),
-          );
+      final stockValueFromLevels = stockLevels.fold<double>(
+        0,
+        (sum, level) =>
+            sum +
+            ((parseDecimal(level.quantity) ?? 0) *
+                (parseDecimal(level.averageCost) ?? 0)),
+      );
+      final stockValue = InventoryStockCalculator.resolveStockValue(
+        quantity: metrics.physicalQuantity,
+        stockValueFromLevels: stockValueFromLevels,
+        itemStockValue: item?.stockValue,
+        purchasePrice: lastPurchase ?? item?.purchasePrice,
+      );
 
       final reorder =
           item?.reorderLevel ??
@@ -573,7 +579,7 @@ final productStockSummaryProvider =
       return ProductStockSummary(
         availableStock: available,
         reservedStock: reserved,
-        stockValue: stockValue > 0 ? stockValue : item?.stockValue,
+        stockValue: stockValue,
         averagePurchasePrice: averageCost,
         lastPurchasePrice: lastPurchase,
         reorderLevel: reorder,

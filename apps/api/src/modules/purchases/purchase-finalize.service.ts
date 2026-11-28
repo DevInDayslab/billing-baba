@@ -54,8 +54,8 @@ async function isPurchaseDocumentNumberAvailable(
   const filters = [
     eq(purchaseDocuments.businessId, params.businessId),
     eq(purchaseDocuments.documentSeries, params.documentSeries),
+    // The unique index also covers deleted documents.
     eq(purchaseDocuments.documentNumber, params.documentNumber),
-    eq(purchaseDocuments.isDeleted, false),
   ];
 
   if (params.excludeDocumentId) {

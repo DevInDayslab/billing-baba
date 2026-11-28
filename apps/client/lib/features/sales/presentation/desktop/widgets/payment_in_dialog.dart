@@ -2,13 +2,15 @@ import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/hidden_ledger/models/short_payment_handling.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/widgets/short_payment_handling_dialog.dart';
-import 'package:billing_baba/features/payments/presentation/shared/payment_flow_launcher.dart';
-import 'package:billing_baba/features/payments/presentation/shared/payment_intent_builder.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/voucher_print_actions.dart';
 import 'package:billing_baba/features/documents/application/document_number_preview.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
+import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_transaction_features.dart';
+import 'package:billing_baba/features/sales/models/payment_in_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/billing_name_party_search_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_attachments_section.dart';
@@ -33,16 +35,21 @@ const _sectionGap = 16.0;
 /// Shows the Payment-In modal from the Payment-In page filter bar.
 Future<void> showPaymentInDialog(
   BuildContext context, {
+  String? paymentId,
+  PaymentInModel? existingRecord,
   String? initialPartyId,
   String? initialPartyName,
 }) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
+    useRootNavigator: true,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: PaymentInDialog(
+        paymentId: paymentId ?? existingRecord?.id,
+        existingRecord: existingRecord,
         initialPartyId: initialPartyId,
         initialPartyName: initialPartyName,
       ),
@@ -53,10 +60,14 @@ Future<void> showPaymentInDialog(
 class PaymentInDialog extends ConsumerStatefulWidget {
   const PaymentInDialog({
     super.key,
+    this.paymentId,
+    this.existingRecord,
     this.initialPartyId,
     this.initialPartyName,
   });
 
+  final String? paymentId;
+  final PaymentInModel? existingRecord;
   final String? initialPartyId;
   final String? initialPartyName;
 
@@ -70,23 +81,48 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
   final _discountController = TextEditingController();
   final _receiptNoController = TextEditingController();
   String? _savedPaymentId;
-  bool _showUpiBanner = true;
 
   static final _amountFormat = NumberFormat('#,##0.00', 'en_IN');
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final notifier = ref.read(paymentInFormProvider.notifier);
       notifier.reset();
+
+      final existing = widget.existingRecord;
+      final paymentId = widget.paymentId?.trim();
+      if (existing != null) {
+        await notifier.loadForEdit(existing);
+        _savedPaymentId = existing.id;
+        if (mounted) _syncControllersFromForm();
+        return;
+      }
+      if (paymentId != null && paymentId.isNotEmpty) {
+        await notifier.loadForEditById(paymentId);
+        _savedPaymentId = paymentId;
+        if (mounted) _syncControllersFromForm();
+        return;
+      }
+
       if (widget.initialPartyId != null && widget.initialPartyId!.isNotEmpty) {
-        notifier.updateParty(
+        await notifier.updateParty(
           widget.initialPartyName ?? '',
           partyId: widget.initialPartyId,
         );
       }
     });
+  }
+
+  void _syncControllersFromForm() {
+    final form = ref.read(paymentInFormProvider);
+    _receivedController.text = form.receivedAmount > 0
+        ? form.receivedAmount.toStringAsFixed(2)
+        : '';
+    if (form.discount > 0) {
+      _discountController.text = form.discount.toStringAsFixed(2);
+    }
   }
 
   @override
@@ -109,6 +145,7 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
       context,
       paidAmount: form.receivedAmount + form.discount,
       targetAmount: form.balanceDue,
+      allowHiddenLedger: ref.read(canUseHiddenLedgerProvider),
     );
   }
 
@@ -117,10 +154,18 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
     final payment = notifier.buildPaymentModel();
     if (payment == null) return;
 
-    final form = ref.read(paymentInFormProvider);
     final handling = await _resolveShortPaymentHandling();
-    if (!mounted || handling == null) return;
+    if (!mounted) return;
+    if (handling == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose how to record the shortfall to continue.'),
+        ),
+      );
+      return;
+    }
 
+    final form = ref.read(paymentInFormProvider);
     final shortfall = form.hasShortPayment
         ? (form.balanceDue - form.receivedAmount - form.discount)
               .clamp(0, double.infinity)
@@ -142,6 +187,7 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
       return;
     }
 
+    final wasEditing = ref.read(paymentInFormProvider).isEditing;
     final paymentId = result.paymentId;
     if (paymentId != null) {
       _savedPaymentId = paymentId;
@@ -159,7 +205,11 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Payment ${payment.receiptNo} saved successfully'),
+        content: Text(
+          wasEditing
+              ? 'Payment ${payment.receiptNo} updated successfully'
+              : 'Payment ${payment.receiptNo} saved successfully',
+        ),
       ),
     );
     Navigator.of(context).pop();
@@ -175,9 +225,17 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
         VoucherPrintActions.showSaveBeforePrinting(context);
         return;
       }
-      final form = ref.read(paymentInFormProvider);
       final handling = await _resolveShortPaymentHandling();
-      if (!mounted || handling == null) return;
+      if (!mounted) return;
+      if (handling == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Choose how to record the shortfall to continue.'),
+          ),
+        );
+        return;
+      }
+      final form = ref.read(paymentInFormProvider);
       final shortfall = form.hasShortPayment
           ? (form.balanceDue - form.receivedAmount - form.discount)
                 .clamp(0, double.infinity)
@@ -212,36 +270,34 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
     );
   }
 
-  Future<void> _startOnlinePayment() async {
-    final form = ref.read(paymentInFormProvider);
-    final intent = paymentIntentFromPaymentInForm(form);
-    if (intent == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Select a party and enter a received amount first'),
-        ),
-      );
-      return;
-    }
-    await PaymentFlowLauncher.start(context, ref, intent: intent);
-  }
-
   @override
   Widget build(BuildContext context) {
     final form = ref.watch(paymentInFormProvider);
     final notifier = ref.read(paymentInFormProvider.notifier);
-    final showDiscount =
-        ref.watch(saleTransactionFeaturesProvider).discountDuringPayment;
-    final totalAmount = showDiscount
-        ? form.receivedAmount + form.discount
-        : form.receivedAmount;
+    final showDiscount = ref
+        .watch(saleTransactionFeaturesProvider)
+        .discountDuringPayment;
+    final closingBalance = form.partyId != null
+        ? form.projectedBalanceAfterPayment
+        : 0.0;
+    final closingLabel = switch (closingBalance.compareTo(0)) {
+      > 0 => 'To Receive',
+      < 0 => 'To Pay',
+      _ => 'Balance',
+    };
+    final closingColor = closingBalance > 0
+        ? inventoryPositiveColor
+        : closingBalance < 0
+        ? inventoryNegativeColor
+        : AppColors.textSecondary;
+    final closingAmountText = PartyModel.displayOutstanding(closingBalance);
 
     final receiptPreview = watchDocumentNumberPreview(
       ref,
       paymentInDocumentSeries,
     );
     final displayReceiptNo = resolveDocumentNumberDisplay(
-      documentId: null,
+      documentId: form.editingPaymentId,
       currentNumber: form.receiptNo,
       preview: receiptPreview,
       forceAuto: isUnsetDocumentNumber(form.receiptNo),
@@ -264,11 +320,6 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _DialogHeader(onClose: () => Navigator.of(context).pop()),
-            if (_showUpiBanner)
-              _UpiBanner(
-                onDismiss: () => setState(() => _showUpiBanner = false),
-                onPayOnline: () => unawaited(_startOnlinePayment()),
-              ),
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(_sectionGap),
@@ -311,8 +362,9 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
                             ),
                           ),
                           PaymentAccountField(
-                            paymentMode:
-                                SalesPaymentModes.toApi(form.paymentType),
+                            paymentMode: SalesPaymentModes.toApi(
+                              form.paymentType,
+                            ),
                             selectedAccountId: form.bankAccountId,
                             onChanged: notifier.updateBankAccountId,
                           ),
@@ -517,14 +569,16 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
                             ),
                           ),
                           const SizedBox(height: _sectionGap * 2),
-                          if (form.partyId != null && form.balanceDue > 0)
+                          if (form.partyId != null) ...[
                             _AmountRow(
                               label: 'Balance Due',
                               value: _amountFormat.format(form.balanceDue),
-                              valueColor: AppColors.textSecondary,
+                              valueColor: form.balanceDue > 0
+                                  ? inventoryPositiveColor
+                                  : AppColors.textSecondary,
                             ),
-                          if (form.partyId != null && form.balanceDue > 0)
                             const SizedBox(height: AppSpacing.sm),
+                          ],
                           _AmountRow(
                             label: 'Received',
                             child: SizedBox(
@@ -586,12 +640,23 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
                             ),
                           ],
                           const SizedBox(height: AppSpacing.sm),
-                          _AmountRow(
-                            label: 'Total',
-                            value: _amountFormat.format(totalAmount),
-                            valueColor: AppColors.primary,
-                            isBold: true,
-                          ),
+                          if (form.partyId != null)
+                            _AmountRow(
+                              label: closingLabel,
+                              value: closingAmountText,
+                              valueColor: closingColor,
+                              isBold: true,
+                            )
+                          else
+                            _AmountRow(
+                              label: 'Total',
+                              value: _amountFormat.format(
+                                form.receivedAmount +
+                                    (showDiscount ? form.discount : 0),
+                              ),
+                              valueColor: AppColors.primary,
+                              isBold: true,
+                            ),
                         ],
                       ),
                     ),
@@ -632,71 +697,6 @@ class _PaymentInDialogState extends ConsumerState<PaymentInDialog> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _UpiBanner extends StatelessWidget {
-  const _UpiBanner({
-    required this.onDismiss,
-    required this.onPayOnline,
-  });
-
-  final VoidCallback onDismiss;
-  final VoidCallback onPayOnline;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        _sectionGap,
-        _sectionGap,
-        _sectionGap,
-        0,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE3F2FD),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFBBDEFB)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Accept UPI, debit cards, credit cards, and net banking payments '
-              'to boost revenue and reconcile incoming payments with invoices directly.',
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.blue.shade900,
-                height: 1.4,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          FilledButton(
-            onPressed: onPayOnline,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text(
-              'Accept Payments Online',
-              style: TextStyle(fontSize: 12),
-            ),
-          ),
-          IconButton(
-            onPressed: onDismiss,
-            icon: const Icon(Icons.close, size: 16),
-            color: AppColors.textSecondary,
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-          ),
-        ],
       ),
     );
   }

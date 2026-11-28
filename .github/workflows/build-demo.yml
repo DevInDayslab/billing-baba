@@ -6,10 +6,10 @@
 #   SHA256SUMS.txt                     — checksums for the above
 #
 # Triggers:
-#   Branch push (demo, develop, main)  → build + publish update (when GitHub vars set) + Artifacts
+#   Branch push (demo, develop, main)  → build + publish update (when GitHub vars set); no GH artifact (quota)
 #   Tag push v*                      → build + publish update + GitHub Release
 #   desktop-auto-tag.yml on develop/main pubspec change → force-pushes v* tag (GitHub Release backup)
-#   workflow_dispatch            → build + publish update (when vars set) + Artifacts
+#   workflow_dispatch            → build + publish update (when vars set) + optional GH artifact
 #
 # Re-pushing the same tag updates the existing release; assets with matching names are
 # replaced (softprops/action-gh-release overwrite_files, default true).
@@ -105,9 +105,11 @@ jobs:
 
       # ── Flutter build ─────────────────────────────────────────────────────────
 
-      - name: Set up Flutter (stable, with SDK + pub cache)
+      - name: Set up Flutter (pinned version, with SDK + pub cache)
         uses: subosito/flutter-action@v2
         with:
+          # Pinned: see "Flutter version" in .github/workflows/README.md.
+          flutter-version: "3.44.8"
           channel: stable
           cache: true
 
@@ -370,10 +372,14 @@ jobs:
           files: ${{ env.DIST_DIR }}/*
 
       # ── GitHub Artifacts ──────────────────────────────────────────────────────
+      # Branch pushes publish to Railway; skip Actions artifacts to avoid storage quota failures.
+      # Tags (GitHub Release assets) and manual workflow_dispatch still upload artifacts.
 
       - name: Upload Windows release artifacts
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: BillingBaba-Windows-v${{ steps.version.outputs.version }}
           path: ${{ env.DIST_DIR }}/
-          retention-days: 30
+          retention-days: 7
+          overwrite: true

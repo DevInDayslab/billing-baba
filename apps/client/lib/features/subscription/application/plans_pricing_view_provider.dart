@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_mapper.dart';
 import 'package:billing_baba/features/subscription/application/subscription_local_catalog.dart';
@@ -18,7 +21,7 @@ class PlansPricingView extends _$PlansPricingView {
   @override
   Future<PlansPricingViewData> build() async {
     // Rebuild when the active business changes without awaiting invalidated [.future].
-    ref.watch(currentBusinessProvider)?.id;
+    ref.watch(currentBusinessProvider);
     return _loadViewData();
   }
 
@@ -39,6 +42,7 @@ class PlansPricingView extends _$PlansPricingView {
   }
 
   Future<PlansPricingViewData> _loadViewData() async {
+    unawaited(ref.read(accountEntitlementsProvider.notifier).refresh());
     final service = await ref.read(subscriptionServiceProvider.future);
 
     final results = await Future.wait([

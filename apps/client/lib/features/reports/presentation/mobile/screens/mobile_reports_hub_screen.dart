@@ -26,9 +26,10 @@ class MobileReportsHubScreen extends ConsumerWidget {
     final gst = ref.watch(effectiveGstTaxSettingsProvider);
     final groups = ReportsNavCatalog.groups
         .where(
-          (group) =>
-              ReportsNavCatalog.subsectionsFor(group, gstSettings: gst)
-                  .isNotEmpty,
+          (group) => ReportsNavCatalog.subsectionsFor(
+            group,
+            gstSettings: gst,
+          ).isNotEmpty,
         )
         .toList(growable: false);
     final bottomPadding = MobileBottomNavigation.contentBottomPadding(context);
@@ -37,6 +38,7 @@ class MobileReportsHubScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: const MobileAppBar(
         title: 'Reports',
+        showBackButton: false,
         showBusinessHeader: false,
         showNotification: false,
         showSettings: false,

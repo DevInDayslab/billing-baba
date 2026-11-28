@@ -9,6 +9,7 @@ import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:go_router/go_router.dart';
 
 const _menuMinWidth = 220.0;
@@ -139,6 +140,10 @@ class DeliveryChallanTableActions {
     SaleInvoiceModel challan,
     String action,
   ) async {
+    if (transactionActionNeedsPasscode(action)) {
+      if (!await requireTransactionPasscode(context, ref)) return;
+    }
+
     final notifier = ref.read(deliveryChallansProvider.notifier);
     final filename = DocumentPrintActions.filenameFor(challan.invoiceNo);
 
@@ -183,8 +188,7 @@ class DeliveryChallanTableActions {
     DeliveryChallans notifier,
     String documentId,
   ) async {
-    final goodsReturn =
-        ref.read(deliveryChallanGoodsReturnEnabledProvider);
+    final goodsReturn = ref.read(deliveryChallanGoodsReturnEnabledProvider);
     ChallanBillQtyByItemId? billQtyByItemId;
     if (goodsReturn) {
       billQtyByItemId = await showDeliveryChallanGoodsReturnConvertDialog(

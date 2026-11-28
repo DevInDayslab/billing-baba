@@ -59,7 +59,7 @@ final class SaleOrderFormNotifierProvider
 }
 
 String _$saleOrderFormNotifierHash() =>
-    r'f2c5b7ff5b15a666ff39817009ceec75db61563c';
+    r'c72e0dee55758eb532888a5c1aa39c91efc47314';
 
 final class SaleOrderFormNotifierFamily extends $Family
     with

@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
@@ -18,17 +21,23 @@ import 'package:billing_baba/features/dashboard/application/shell_sidebar_provid
 import 'package:billing_baba/features/dashboard/models/quick_create_action.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/app_top_bar.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/quick_create_menu.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_order_notification_watcher.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_vendor_notification_watcher.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_overlay.dart';
 import 'package:billing_baba/features/other_products/models/other_product_sub_route.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
 import 'package:billing_baba/features/purchases/models/purchase_sub_route.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/models/sale_sub_route.dart';
 import 'package:billing_baba/features/search/application/search_dialog_provider.dart';
 import 'package:billing_baba/features/search/application/search_route_observer.dart';
 import 'package:billing_baba/features/search/application/search_shortcuts_handler.dart';
+import 'package:billing_baba/features/search/presentation/desktop/search_dialog.dart';
+import 'package:billing_baba/features/search/presentation/desktop/widgets/sidebar_search_field.dart';
 import 'package:billing_baba/features/tasks/application/task_completion_undo_redo_provider.dart';
 import 'package:billing_baba/features/tasks/presentation/task_undo_redo_snackbar.dart';
 import 'package:billing_baba/features/tasks/presentation/task_undo_redo_shortcuts.dart';
-import 'package:billing_baba/features/search/presentation/desktop/search_dialog.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/utilities/models/utilities_sub_route.dart';
 import 'package:billing_baba/shared/image/image_startup_warmup.dart';
@@ -64,9 +73,9 @@ abstract final class _SidebarTokens {
   static const plans = Color(0xFFF472B6);
   static const saleScreen = Color(0xFF60A5FA);
 
-  static const activeGradient = LinearGradient(
-    colors: [Color(0xFF6338E0), Color(0xFF5B4FCF)],
-  );
+  /// Solid selection fill for nav tiles. Painted with [ColoredBox] (no gradient,
+  /// Material, or InkWell) so Windows never falls back to the light app surface.
+  static const activeBackground = Color(0xFF6338E0);
 
   static const activeGlow = [
     BoxShadow(
@@ -75,6 +84,20 @@ abstract final class _SidebarTokens {
       offset: Offset(0, 2),
     ),
   ];
+
+  /// Isolates sidebar chrome from the light [AppTheme] so InkWell/Material
+  /// children (search field, profile footer) never splash with white overlays.
+  static ThemeData chromeTheme(BuildContext context) {
+    return Theme.of(context).copyWith(
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
+      canvasColor: background,
+      cardColor: background,
+    );
+  }
 }
 
 String _searchShortcutBadge() {
@@ -366,6 +389,45 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         location.startsWith('${AppRoutes.sale}/');
   }
 
+  void _setOnlyExpandedSidebarSection({
+    bool sale = false,
+    bool purchase = false,
+    bool utilities = false,
+    bool collaboration = false,
+  }) {
+    _isSaleExpanded = sale;
+    _isPurchaseExpanded = purchase;
+    _isUtilitiesExpanded = utilities;
+    _isCollaborationExpanded = collaboration;
+  }
+
+  void _toggleSidebarSectionExpansion({
+    required bool sale,
+    required bool purchase,
+    required bool utilities,
+    required bool collaboration,
+    required bool isCurrentlyExpanded,
+  }) {
+    if (isCurrentlyExpanded) {
+      if (sale) {
+        _isSaleExpanded = false;
+      } else if (purchase) {
+        _isPurchaseExpanded = false;
+      } else if (utilities) {
+        _isUtilitiesExpanded = false;
+      } else if (collaboration) {
+        _isCollaborationExpanded = false;
+      }
+      return;
+    }
+    _setOnlyExpandedSidebarSection(
+      sale: sale,
+      purchase: purchase,
+      utilities: utilities,
+      collaboration: collaboration,
+    );
+  }
+
   void _navigateTo(String route) {
     final overlayLayout = _useOverlaySidebar;
     final sidebarNotifier = ref.read(shellSidebarProvider.notifier);
@@ -375,10 +437,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     }
 
     setState(() {
-      _isSaleExpanded = _isSaleGroupLocation(route);
-      _isPurchaseExpanded = route.startsWith(AppRoutes.purchase);
-      _isUtilitiesExpanded = route.startsWith(AppRoutes.utilities);
-      _isCollaborationExpanded = route.startsWith(AppRoutes.collaboration);
+      _setOnlyExpandedSidebarSection(
+        sale: _isSaleGroupLocation(route),
+        purchase: route.startsWith(AppRoutes.purchase),
+        utilities: route.startsWith(AppRoutes.utilities),
+        collaboration: route.startsWith(AppRoutes.collaboration),
+      );
     });
     context.go(route);
     _scheduleSidebarCloseAfterNavigation(
@@ -420,116 +484,137 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // Bootstrap is owned by [createAppRouter] (ref.watch there). Watching it
     // again here is redundant and pulled session/auth listen churn into shell
     // rebuilds during company open.
+    ref.watch(nazdikwalaOnlineOrderNotificationWatcherProvider);
+    ref.watch(nazdikwalaVendorNotificationWatcherProvider);
     final permissions = ref.watch(permissionServiceProvider);
+    final saleScreenWindowMode = ref.watch(saleScreenWindowModeProvider);
+    final hideShellChrome = AppRoutes.shouldHideShellChrome(
+      currentLocation,
+      saleScreenUsesFullWindow:
+          saleScreenWindowMode == SaleScreenWindowMode.fullScreen,
+    );
 
-    if (AppRoutes.isSaleInvoiceFormRoute(currentLocation)) {
-      return Scaffold(
-        body: _ShellShortcutScope(
-          quickCreateEnabled: false,
-          shortcutFocusNode: _shellShortcutFocusNode,
-          child: ColoredBox(
-            color: AppColors.background,
-            child: widget.child,
+    if (hideShellChrome) {
+      return NazdikwalaOrderPopupOverlay(
+        child: ShellSystemBackScope(
+          child: Scaffold(
+            body: _ShellShortcutScope(
+              quickCreateEnabled: false,
+              shortcutFocusNode: _shellShortcutFocusNode,
+              child: ColoredBox(
+                color: AppColors.background,
+                child: widget.child,
+              ),
+            ),
           ),
         ),
       );
     }
 
-    return _ShellSidebarStateScope(
-      builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final useOverlaySidebar = constraints.maxWidth < _overlayBreakpoint;
-            _useOverlaySidebar = useOverlaySidebar;
+    return NazdikwalaOrderPopupOverlay(
+      child: ShellSystemBackScope(
+        child: _ShellSidebarStateScope(
+          builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final useOverlaySidebar =
+                    constraints.maxWidth < _overlayBreakpoint;
+                _useOverlaySidebar = useOverlaySidebar;
 
-            if (_wasOverlaySidebar == true &&
-                !useOverlaySidebar &&
-                isDrawerOpen) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                sidebarNotifier.closeDrawer();
-              });
-            }
-            _wasOverlaySidebar = useOverlaySidebar;
+                if (_wasOverlaySidebar == true &&
+                    !useOverlaySidebar &&
+                    isDrawerOpen) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    sidebarNotifier.closeDrawer();
+                  });
+                }
+                _wasOverlaySidebar = useOverlaySidebar;
 
-            const showTopBar = true;
-            final mainContent = _ShellShortcutScope(
-              quickCreateEnabled: showTopBar,
-              shortcutFocusNode: _shellShortcutFocusNode,
-              child: ColoredBox(
-                color: AppColors.background,
-                child: Column(
-                  children: [
-                    if (showTopBar)
-                      AppTopBar(showMenuButton: useOverlaySidebar),
-                    Expanded(child: _ScaledShellContent(child: widget.child)),
-                  ],
-                ),
-              ),
-            );
+                const showTopBar = true;
+                final mainContent = _ShellShortcutScope(
+                  quickCreateEnabled: showTopBar,
+                  shortcutFocusNode: _shellShortcutFocusNode,
+                  child: ColoredBox(
+                    color: AppColors.background,
+                    child: Column(
+                      children: [
+                        if (showTopBar)
+                          AppTopBar(showMenuButton: useOverlaySidebar),
+                        Expanded(
+                          child: _ScaledShellContent(child: widget.child),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
 
-            if (useOverlaySidebar) {
-              return Scaffold(
-                body: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    mainContent,
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        ignoring: !isDrawerOpen,
-                        child: GestureDetector(
-                          onTap: sidebarNotifier.closeDrawer,
-                          child: AnimatedOpacity(
-                            opacity: isDrawerOpen ? 1 : 0,
-                            duration: const Duration(milliseconds: 200),
-                            child: const ColoredBox(color: Color(0x80000000)),
+                if (useOverlaySidebar) {
+                  return Scaffold(
+                    body: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        mainContent,
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            ignoring: !isDrawerOpen,
+                            child: GestureDetector(
+                              onTap: sidebarNotifier.closeDrawer,
+                              child: AnimatedOpacity(
+                                opacity: isDrawerOpen ? 1 : 0,
+                                duration: const Duration(milliseconds: 200),
+                                child: const ColoredBox(
+                                  color: Color(0x80000000),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeInOut,
-                      left: isDrawerOpen ? 0 : -_sidebarExpandedWidth,
-                      top: 0,
-                      bottom: 0,
-                      width: _sidebarExpandedWidth,
-                      child: Material(
-                        elevation: isDrawerOpen ? 8 : 0,
-                        color: _sidebarColor,
-                        child: _buildSidebarPanel(
-                          currentLocation: currentLocation,
-                          collapsed: false,
-                          showCloseButton: true,
-                          permissions: permissions,
-                          sidebarNotifier: sidebarNotifier,
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 250),
+                          curve: Curves.easeInOut,
+                          left: isDrawerOpen ? 0 : -_sidebarExpandedWidth,
+                          top: 0,
+                          bottom: 0,
+                          width: _sidebarExpandedWidth,
+                          child: Material(
+                            elevation: isDrawerOpen ? 8 : 0,
+                            color: _sidebarColor,
+                            child: _buildSidebarPanel(
+                              currentLocation: currentLocation,
+                              collapsed: false,
+                              showCloseButton: true,
+                              permissions: permissions,
+                              sidebarNotifier: sidebarNotifier,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              );
-            }
+                  );
+                }
 
-            return Scaffold(
-              body: _PersistentSidebarLayout(
-                sidebarExpandedWidth: _sidebarExpandedWidth,
-                sidebarCollapsedWidth: _sidebarCollapsedWidth,
-                isCollapsed: isCollapsed,
-                sidebarColor: _sidebarColor,
-                onToggle: sidebarNotifier.toggleCollapsed,
-                onSidebarTap: isCollapsed ? sidebarNotifier.expand : null,
-                sidebar: _buildSidebarPanel(
-                  currentLocation: currentLocation,
-                  collapsed: isCollapsed,
-                  permissions: permissions,
-                  sidebarNotifier: sidebarNotifier,
-                ),
-                mainContent: mainContent,
-              ),
+                return Scaffold(
+                  body: _PersistentSidebarLayout(
+                    sidebarExpandedWidth: _sidebarExpandedWidth,
+                    sidebarCollapsedWidth: _sidebarCollapsedWidth,
+                    isCollapsed: isCollapsed,
+                    sidebarColor: _sidebarColor,
+                    onToggle: sidebarNotifier.toggleCollapsed,
+                    onSidebarTap: isCollapsed ? sidebarNotifier.expand : null,
+                    sidebar: _buildSidebarPanel(
+                      currentLocation: currentLocation,
+                      collapsed: isCollapsed,
+                      permissions: permissions,
+                      sidebarNotifier: sidebarNotifier,
+                    ),
+                    mainContent: mainContent,
+                  ),
+                );
+              },
             );
           },
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -547,7 +632,8 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           constraints.maxWidth,
         );
 
-        return _SidebarHoverRegion(
+        return Theme(
+          data: _SidebarTokens.chromeTheme(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -616,61 +702,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                     ),
                   ),
                 Expanded(
-                  child: Material(
-                    color: _SidebarTokens.searchField,
-                    borderRadius: AppRadius.searchBorder,
-                    child: InkWell(
-                      onTap: () =>
-                          ref.read(searchDialogProvider.notifier).open(context),
-                      borderRadius: AppRadius.searchBorder,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.sm,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              LucideIcons.search,
-                              color: _SidebarTokens.textMuted,
-                              size: AppIconSize.sm,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            const Expanded(
-                              child: Text(
-                                'Search',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: _SidebarTokens.textMuted,
-                                  fontSize: 13,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                _searchShortcutBadge(),
-                                style: const TextStyle(
-                                  color: _SidebarTokens.textMuted,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  child: SidebarSearchField(
+                    fieldColor: _SidebarTokens.searchField,
+                    iconColor: _SidebarTokens.textMuted,
+                    labelColor: _SidebarTokens.textMuted,
+                    shortcutBadgeLabel: _searchShortcutBadge(),
+                    shortcutBadgeTextColor: _SidebarTokens.textActive,
                   ),
                 ),
               ],
@@ -728,6 +765,14 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           ? _isCollaborationExpanded
           : false;
 
+      final hasActiveSubRoute = item.subItems.any(
+        (sub) => _isSubItemActive(
+          routePrefix: routePrefix,
+          subRoute: sub.route,
+          currentLocation: currentLocation,
+        ),
+      );
+
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -735,31 +780,27 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           _SidebarExpandableNavTile(
             item: item,
             collapsed: collapsed,
-            isActive: isParentActive,
+            isActive: isParentActive && !hasActiveSubRoute,
+            isSectionActive: isParentActive,
             isExpanded: isExpanded,
             onToggle: () => setState(() {
-              if (isSale) {
-                _isSaleExpanded = !_isSaleExpanded;
-              } else if (isPurchase) {
-                _isPurchaseExpanded = !_isPurchaseExpanded;
-              } else if (isUtilities) {
-                _isUtilitiesExpanded = !_isUtilitiesExpanded;
-              } else if (isCollaboration) {
-                _isCollaborationExpanded = !_isCollaborationExpanded;
-              }
+              _toggleSidebarSectionExpansion(
+                sale: isSale,
+                purchase: isPurchase,
+                utilities: isUtilities,
+                collaboration: isCollaboration,
+                isCurrentlyExpanded: isExpanded,
+              );
             }),
             onCollapsedTap: () {
               _expandSidebarIfCollapsed();
               setState(() {
-                if (isSale) {
-                  _isSaleExpanded = true;
-                } else if (isPurchase) {
-                  _isPurchaseExpanded = true;
-                } else if (isUtilities) {
-                  _isUtilitiesExpanded = true;
-                } else if (isCollaboration) {
-                  _isCollaborationExpanded = true;
-                }
+                _setOnlyExpandedSidebarSection(
+                  sale: isSale,
+                  purchase: isPurchase,
+                  utilities: isUtilities,
+                  collaboration: isCollaboration,
+                );
               });
             },
           ),
@@ -833,7 +874,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       }
       if (subRoute == AppRoutes.saleDeliveryChallan &&
           (currentLocation == AppRoutes.addDeliveryChallan ||
-              currentLocation.startsWith('${AppRoutes.editDeliveryChallan}/'))) {
+              currentLocation.startsWith(
+                '${AppRoutes.editDeliveryChallan}/',
+              ))) {
         return true;
       }
       if (subRoute == AppRoutes.saleReturnCreditNote &&
@@ -881,12 +924,16 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
   Widget _buildSidebarFooter({required bool collapsed}) {
     final sidebarBusiness = ref.watch(sidebarBusinessProvider);
+    final showSwitchCompany = ref
+        .watch(accountCompanyAccessProvider)
+        .showCompanySwitcher;
 
     return _SidebarProfileFooter(
       collapsed: collapsed,
       companyName: sidebarBusiness.name,
       avatarSeed: sidebarBusiness.seed,
       logoUrl: sidebarBusiness.logoUrl,
+      showSwitchCompany: showSwitchCompany,
       onExpand: _expandSidebarIfCollapsed,
       onEditProfile: () => _navigateTo(AppRoutes.editProfile),
       onSwitchCompany: () async {
@@ -909,53 +956,6 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   }
 }
 
-/// Tracks pointer hover anywhere on the sidebar panel (nav scrollbar visibility).
-class _SidebarHoverScope extends InheritedWidget {
-  const _SidebarHoverScope({
-    required this.isHovered,
-    required super.child,
-  });
-
-  final bool isHovered;
-
-  static bool isHoveredOf(BuildContext context) {
-    return context
-            .dependOnInheritedWidgetOfExactType<_SidebarHoverScope>()
-            ?.isHovered ??
-        false;
-  }
-
-  @override
-  bool updateShouldNotify(_SidebarHoverScope oldWidget) {
-    return isHovered != oldWidget.isHovered;
-  }
-}
-
-class _SidebarHoverRegion extends StatefulWidget {
-  const _SidebarHoverRegion({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_SidebarHoverRegion> createState() => _SidebarHoverRegionState();
-}
-
-class _SidebarHoverRegionState extends State<_SidebarHoverRegion> {
-  var _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: _SidebarHoverScope(
-        isHovered: _isHovered,
-        child: widget.child,
-      ),
-    );
-  }
-}
-
 class _SidebarNavScroll extends StatefulWidget {
   const _SidebarNavScroll({required this.child});
 
@@ -965,20 +965,14 @@ class _SidebarNavScroll extends StatefulWidget {
   State<_SidebarNavScroll> createState() => _SidebarNavScrollState();
 }
 
-/// Suppresses the platform scrollbar on the sidebar nav; we paint our own on hover.
-class _SidebarNavScrollBehavior extends MaterialScrollBehavior {
-  @override
-  Widget buildScrollbar(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) {
-    return child;
-  }
+/// Suppresses the platform scrollbar on the sidebar nav; we paint our own.
+class _SidebarNavScrollBehavior
+    extends SuppressPlatformScrollbarScrollBehavior {
+  const _SidebarNavScrollBehavior();
 }
 
 class _SidebarNavScrollState extends State<_SidebarNavScroll> {
-  static const _thicknessHovered = 10.0;
+  static const _thickness = 10.0;
 
   /// Ignore sub-pixel layout noise that would show a scrollbar with nothing to scroll.
   static const _scrollExtentEpsilon = 1.0;
@@ -1016,9 +1010,6 @@ class _SidebarNavScrollState extends State<_SidebarNavScroll> {
 
   @override
   Widget build(BuildContext context) {
-    final hovered = _SidebarHoverScope.isHoveredOf(context);
-    final showScrollbar = hovered && _hasOverflow;
-
     final scrollView = NotificationListener<ScrollMetricsNotification>(
       onNotification: (_) {
         _syncOverflowState();
@@ -1034,27 +1025,37 @@ class _SidebarNavScrollState extends State<_SidebarNavScroll> {
       ),
     );
 
+    if (!_hasOverflow) {
+      return ScrollConfiguration(
+        behavior: const _SidebarNavScrollBehavior(),
+        child: scrollView,
+      );
+    }
+
     return ScrollConfiguration(
-      behavior: _SidebarNavScrollBehavior(),
-      child: showScrollbar
-          ? ScrollbarTheme(
-              data: ScrollbarThemeData(
-                thickness: WidgetStateProperty.all(_thicknessHovered),
-                radius: const Radius.circular(6),
-                thumbColor: WidgetStateProperty.all(const Color(0x8FFFFFFF)),
-                trackColor: WidgetStateProperty.all(const Color(0x14FFFFFF)),
-                thumbVisibility: WidgetStateProperty.all(true),
-                trackVisibility: WidgetStateProperty.all(true),
-                interactive: true,
-              ),
-              child: Scrollbar(
-                controller: _scrollController,
-                thumbVisibility: true,
-                trackVisibility: true,
-                child: scrollView,
-              ),
-            )
-          : scrollView,
+      behavior: const _SidebarNavScrollBehavior(),
+      child: ScrollbarTheme(
+        data: ScrollbarThemeData(
+          thickness: WidgetStateProperty.all(_thickness),
+          radius: const Radius.circular(6),
+          thumbColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.dragged)) {
+              return AppColors.sidebarScrollbarThumbDragged;
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return AppColors.sidebarScrollbarThumbHovered;
+            }
+            return AppColors.sidebarScrollbarThumb;
+          }),
+          thumbVisibility: WidgetStateProperty.all(true),
+          trackVisibility: WidgetStateProperty.all(false),
+          interactive: true,
+        ),
+        child: AppScrollbar(
+          controller: _scrollController,
+          child: scrollView,
+        ),
+      ),
     );
   }
 }
@@ -1091,7 +1092,7 @@ class _NavSubItem {
   final String label;
 }
 
-class _SidebarTileSurface extends StatelessWidget {
+class _SidebarTileSurface extends StatefulWidget {
   const _SidebarTileSurface({
     required this.isActive,
     required this.child,
@@ -1107,7 +1108,35 @@ class _SidebarTileSurface extends StatelessWidget {
   final double? verticalPadding;
 
   @override
+  State<_SidebarTileSurface> createState() => _SidebarTileSurfaceState();
+}
+
+class _SidebarTileSurfaceState extends State<_SidebarTileSurface> {
+  var _hovered = false;
+  var _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final borderRadius = AppRadius.mdBorder;
+    final isActive = widget.isActive;
+
+    Color? interactionOverlay;
+    if (!isActive && _hovered) {
+      interactionOverlay = _SidebarTokens.hover;
+    } else if (isActive && _pressed) {
+      interactionOverlay = Colors.white.withValues(alpha: 0.08);
+    } else if (!isActive && _pressed) {
+      interactionOverlay = _SidebarTokens.hover;
+    }
+
+    final content = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: widget.horizontalPadding ?? _sidebarNavPaddingH,
+        vertical: widget.verticalPadding ?? AppSpacing.sm + 2,
+      ),
+      child: widget.child,
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: _sidebarTileMarginH,
@@ -1115,31 +1144,40 @@ class _SidebarTileSurface extends StatelessWidget {
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: AppRadius.mdBorder,
+          borderRadius: borderRadius,
           boxShadow: isActive ? _SidebarTokens.activeGlow : null,
         ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: AppRadius.mdBorder,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: AppRadius.mdBorder,
-            hoverColor: isActive ? Colors.transparent : _SidebarTokens.hover,
-            splashColor: isActive
-                ? Colors.white.withValues(alpha: 0.08)
-                : _SidebarTokens.hover,
-            highlightColor: Colors.transparent,
-            child: Ink(
-              decoration: BoxDecoration(
-                gradient: isActive ? _SidebarTokens.activeGradient : null,
-                borderRadius: AppRadius.mdBorder,
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: horizontalPadding ?? _sidebarNavPaddingH,
-                  vertical: verticalPadding ?? AppSpacing.sm + 2,
-                ),
-                child: child,
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: MouseRegion(
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() {
+              _hovered = false;
+              _pressed = false;
+            }),
+            child: GestureDetector(
+              onTap: widget.onTap,
+              onTapDown: widget.onTap != null
+                  ? (_) => setState(() => _pressed = true)
+                  : null,
+              onTapUp: (_) => setState(() => _pressed = false),
+              onTapCancel: () => setState(() => _pressed = false),
+              behavior: HitTestBehavior.opaque,
+              child: Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  if (isActive)
+                    ColoredBox(
+                      color: _SidebarTokens.activeBackground,
+                      child: content,
+                    )
+                  else
+                    content,
+                  if (interactionOverlay != null)
+                    Positioned.fill(
+                      child: ColoredBox(color: interactionOverlay),
+                    ),
+                ],
               ),
             ),
           ),
@@ -1154,6 +1192,7 @@ class _SidebarExpandableNavTile extends StatelessWidget {
     required this.item,
     required this.collapsed,
     required this.isActive,
+    required this.isSectionActive,
     required this.isExpanded,
     required this.onToggle,
     this.onCollapsedTap,
@@ -1162,14 +1201,17 @@ class _SidebarExpandableNavTile extends StatelessWidget {
   final _NavItem item;
   final bool collapsed;
   final bool isActive;
+  final bool isSectionActive;
   final bool isExpanded;
   final VoidCallback onToggle;
   final VoidCallback? onCollapsedTap;
 
   @override
   Widget build(BuildContext context) {
-    final iconColor = isActive ? _SidebarTokens.textActive : item.iconColor;
-    final labelColor = isActive
+    final iconColor = isSectionActive
+        ? _SidebarTokens.textActive
+        : item.iconColor;
+    final labelColor = isSectionActive
         ? _SidebarTokens.textActive
         : _SidebarTokens.text;
 
@@ -1214,7 +1256,7 @@ class _SidebarExpandableNavTile extends StatelessWidget {
                   duration: const Duration(milliseconds: 200),
                   child: Icon(
                     LucideIcons.chevronDown,
-                    color: isActive
+                    color: isSectionActive
                         ? _SidebarTokens.textActive
                         : _SidebarTokens.text,
                     size: AppIconSize.md,
@@ -1248,9 +1290,7 @@ class _SidebarNavSubTile extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: isActive
-                ? _SidebarTokens.textActive
-                : _SidebarTokens.text,
+            color: isActive ? _SidebarTokens.textActive : _SidebarTokens.text,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.4,
@@ -1348,6 +1388,7 @@ class _SidebarProfileFooter extends StatefulWidget {
     required this.onEditProfile,
     required this.onSwitchCompany,
     required this.onLogout,
+    required this.showSwitchCompany,
     this.logoUrl,
   });
 
@@ -1355,6 +1396,7 @@ class _SidebarProfileFooter extends StatefulWidget {
   final String companyName;
   final String avatarSeed;
   final String? logoUrl;
+  final bool showSwitchCompany;
   final VoidCallback onExpand;
   final VoidCallback onEditProfile;
   final VoidCallback onSwitchCompany;
@@ -1405,6 +1447,7 @@ class _SidebarProfileFooterState extends State<_SidebarProfileFooter> {
             offset: const Offset(AppSpacing.sm, -AppSpacing.xs),
             child: _ProfileMenuCard(
               companyName: widget.companyName,
+              showSwitchCompany: widget.showSwitchCompany,
               onEditProfile: () {
                 _removeMenu();
                 widget.onEditProfile();
@@ -1523,12 +1566,14 @@ class _ProfileMenuCard extends StatelessWidget {
     required this.onEditProfile,
     required this.onSwitchCompany,
     required this.onLogout,
+    required this.showSwitchCompany,
   });
 
   final String companyName;
   final VoidCallback onEditProfile;
   final VoidCallback onSwitchCompany;
   final Future<void> Function() onLogout;
+  final bool showSwitchCompany;
 
   @override
   Widget build(BuildContext context) {
@@ -1579,11 +1624,13 @@ class _ProfileMenuCard extends StatelessWidget {
               label: 'Edit Profile',
               onTap: onEditProfile,
             ),
-            _ProfileMenuItem(
-              icon: Icons.autorenew,
-              label: 'Switch Company',
-              onTap: onSwitchCompany,
-            ),
+            if (showSwitchCompany) ...[
+              _ProfileMenuItem(
+                icon: Icons.autorenew,
+                label: 'Switch Company',
+                onTap: onSwitchCompany,
+              ),
+            ],
             const Divider(height: 1, color: Color(0xFFE0E0E0)),
             _ProfileMenuItem(
               icon: Icons.logout,
@@ -1899,10 +1946,7 @@ class _ScaledShellContent extends ConsumerWidget {
       builder: (context, constraints) {
         final viewW = constraints.maxWidth;
         final viewH = constraints.maxHeight;
-        if (viewW <= 0 ||
-            viewH <= 0 ||
-            !viewW.isFinite ||
-            !viewH.isFinite) {
+        if (viewW <= 0 || viewH <= 0 || !viewW.isFinite || !viewH.isFinite) {
           return child;
         }
 

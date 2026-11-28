@@ -56,7 +56,8 @@ class GeneralSettings {
   factory GeneralSettings.fromJson(Map<String, dynamic> json) {
     final defaults = GeneralSettings.defaults();
     return GeneralSettings(
-      enablePasscode: json['enablePasscode'] as bool? ?? defaults.enablePasscode,
+      enablePasscode:
+          json['enablePasscode'] as bool? ?? defaults.enablePasscode,
       appPasscode: json['appPasscode'] as String? ?? defaults.appPasscode,
       amountDecimalPlaces:
           (json['amountDecimalPlaces'] as num?)?.toInt() ??
@@ -266,6 +267,10 @@ class GeneralSettings {
     if (path == AppRoutes.addPurchaseFa) {
       return AppRoutes.purchaseFa;
     }
+    if (path == AppRoutes.addOtherIncome ||
+        path.startsWith('${AppRoutes.editOtherIncome}/')) {
+      return AppRoutes.otherIncome;
+    }
     return switch (path) {
       AppRoutes.saleEstimateQuotation => AppRoutes.saleEstimateQuotation,
       AppRoutes.saleProformaInvoice => AppRoutes.saleProformaInvoice,
@@ -275,6 +280,7 @@ class GeneralSettings {
       AppRoutes.saleFa => AppRoutes.saleFa,
       AppRoutes.purchaseFa => AppRoutes.purchaseFa,
       AppRoutes.purchaseExpenses => AppRoutes.purchaseExpenses,
+      AppRoutes.otherIncome => AppRoutes.otherIncome,
       _ => null,
     };
   }
@@ -282,8 +288,8 @@ class GeneralSettings {
   /// Whether [path] is allowed (list pages and their add/edit flows).
   bool isTransactionPathEnabled(String path) {
     final listRoute = listRouteForTransactionPath(path);
-    if (listRoute == null) return true;
-    return isNavRouteVisible(listRoute);
+    final routeToCheck = listRoute ?? path;
+    return isNavRouteVisible(routeToCheck);
   }
 
   bool get deliveryChallanPrintAmountEnabled =>

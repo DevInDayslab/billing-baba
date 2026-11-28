@@ -668,6 +668,12 @@ export class SalesDocumentRepository {
         cessAmount: values.cessAmount ?? '0',
         lineTotal: values.lineTotal,
         sortOrder: values.sortOrder ?? 0,
+        serialNo: values.serialNo ?? null,
+        batchNo: values.batchNo ?? null,
+        modelNo: values.modelNo ?? null,
+        expDate: values.expDate ?? null,
+        mfgDate: values.mfgDate ?? null,
+        size: values.size ?? null,
         createdBy: values.createdBy ?? null,
         updatedBy: values.updatedBy ?? null,
       })
@@ -717,6 +723,12 @@ export class SalesDocumentRepository {
         ...(values.sortOrder !== undefined
           ? { sortOrder: values.sortOrder }
           : {}),
+        ...(values.serialNo !== undefined ? { serialNo: values.serialNo } : {}),
+        ...(values.batchNo !== undefined ? { batchNo: values.batchNo } : {}),
+        ...(values.modelNo !== undefined ? { modelNo: values.modelNo } : {}),
+        ...(values.expDate !== undefined ? { expDate: values.expDate } : {}),
+        ...(values.mfgDate !== undefined ? { mfgDate: values.mfgDate } : {}),
+        ...(values.size !== undefined ? { size: values.size } : {}),
         ...(values.updatedBy !== undefined
           ? { updatedBy: values.updatedBy }
           : {}),

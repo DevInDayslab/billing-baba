@@ -1,7 +1,9 @@
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/documents/data/local_document_number_service.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/inventory/data/inventory_document_stock_applier.dart';
 import 'package:billing_baba/features/sales/data/sales_document_payload_builder.dart';
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
@@ -9,8 +11,11 @@ import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sales_document_draft_input.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _salesDocumentsEntity = 'sales_documents';
@@ -23,6 +28,7 @@ class SalesReturnCommandRepository {
     required this._syncQueue,
     required this._numbering,
     required this._businessIdReader,
+    this._settingsReader,
     this._deviceIdReader,
     this._stockApplier,
   });
@@ -30,6 +36,7 @@ class SalesReturnCommandRepository {
   final SalesLocalDataSource _local;
   final SyncQueue _syncQueue;
   final LocalDocumentNumberService _numbering;
+  final Future<SaleInvoiceSettings?> Function()? _settingsReader;
   final String Function() _businessIdReader;
   final String? Function()? _deviceIdReader;
   final InventoryDocumentStockApplier? _stockApplier;
@@ -46,6 +53,7 @@ class SalesReturnCommandRepository {
     SalesDocumentDraftInput input, {
     required Map<String, String> itemNameToId,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final documentId = input.documentId ?? _uuid.v4();
@@ -56,16 +64,25 @@ class SalesReturnCommandRepository {
         ? <String>{}
         : existing.lines.map((line) => line.id).toSet();
 
-    final documentNumber =
-        existing?.documentNumber ??
-        await _numbering.allocate(
-          businessId: businessId,
-          documentSeries: input.documentSeries,
-        );
+    String? documentNumber = existing?.documentNumber;
+    if (documentNumber == null) {
+      final settings = await _settingsReader?.call();
+      documentNumber = await allocateFormattedDocumentNumber(
+        numbering: _numbering,
+        businessId: businessId,
+        documentSeries: input.documentSeries,
+        settings: settings,
+      );
+    }
+
+    final lineTaxOptions = SaleLineTaxOptions(
+      calculateTaxBasedOnMrp: input.calculateTaxBasedOnMrp,
+    );
 
     final totals = computeSalesTotals(
       items: input.items,
       taxOption: input.taxOption,
+      lineTaxOptions: lineTaxOptions,
     );
     final documentDate = apiDocumentDateFromInput(
       documentDate: input.documentDate,
@@ -107,6 +124,7 @@ class SalesReturnCommandRepository {
       final itemId = item.itemId ?? itemNameToId[item.itemName];
       if (itemId == null || itemId.isEmpty) continue;
       final lineId = ensureDocumentLineId(item.serverLineId ?? item.id);
+      final tracking = SaleLineTrackingCodec.localStorageFields(item);
       lineRows.add(
         SalesDocumentLineLocalData(
           id: lineId,
@@ -122,12 +140,20 @@ class SalesReturnCommandRepository {
           ),
           taxType: item.taxPercent > 0 ? 'gst' : 'none',
           taxRate: money(item.taxPercent),
-          cgstAmount: money(item.lineTax / 2),
-          sgstAmount: money(item.lineTax / 2),
+          cgstAmount: money(saleLineTax(item, options: lineTaxOptions) / 2),
+          sgstAmount: money(saleLineTax(item, options: lineTaxOptions) / 2),
           igstAmount: '0',
           cessRate: '0',
           cessAmount: '0',
-          lineTotal: money(item.amount),
+          lineTotal: money(saleLineAmount(item, options: lineTaxOptions)),
+          serialNo: tracking.serialNo,
+          batchNo: tracking.batchNo,
+          modelNo: tracking.modelNo,
+          expDate: tracking.expDate,
+          mfgDate: tracking.mfgDate,
+          size: tracking.size,
+          freeQuantity: SaleLineTrackingCodec.freeQuantityStorage(item),
+          packetCount: SaleLineTrackingCodec.packetCountStorage(item),
           sortOrder: sortOrder++,
           syncVersion: 0,
           isDeleted: false,
@@ -146,7 +172,7 @@ class SalesReturnCommandRepository {
         entityType: _salesDocumentLinesEntity,
         entityId: removedId,
         operation: SyncQueueOperation.delete,
-        payload: {},
+        payload: {'sales_document_id': documentId},
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
       );
@@ -206,6 +232,7 @@ class SalesReturnCommandRepository {
           item: item,
           sortOrder: lineRows.indexWhere((l) => l.id == lineId),
           taxOption: input.taxOption,
+          lineTaxOptions: lineTaxOptions,
         ),
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
@@ -221,14 +248,20 @@ class SalesReturnCommandRepository {
     String? godownId,
     FinalizeSalePaymentCommand? payment,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final document = await _local.getDocument(documentId);
     if (document == null) {
       throw StateError('Sales return not found locally');
     }
 
-    final localNumber =
-        localDocumentNumber ?? document.documentNumber ?? 'LOCAL-000001';
+    final settings = await _settingsReader?.call();
+    final localNumber = resolveLocalDocumentNumberForSync(
+      explicit: localDocumentNumber,
+      storedDocumentNumber: document.documentNumber,
+      documentSeries: document.documentSeries,
+      settings: settings,
+    );
     final now = DateTime.now().toUtc();
     final paidAmount = payment?.amount ?? '0';
     final paymentMode = payment?.paymentMode;
@@ -292,6 +325,7 @@ class SalesReturnCommandRepository {
   }
 
   Future<void> deleteDraft(String documentId) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final document = await _local.getDocument(documentId);
     if (document == null) {
@@ -321,7 +355,7 @@ class SalesReturnCommandRepository {
         entityType: _salesDocumentLinesEntity,
         entityId: line.id,
         operation: SyncQueueOperation.delete,
-        payload: {},
+        payload: {'sales_document_id': documentId},
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
       );

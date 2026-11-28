@@ -2,14 +2,15 @@ import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 final transactionLifecycleServiceProvider =
     Provider<TransactionLifecycleService>((ref) {
-  return TransactionLifecycleService(ref);
-});
+      return TransactionLifecycleService(ref);
+    });
 
 class TransactionLifecycleService {
   TransactionLifecycleService(this._ref);
@@ -21,6 +22,7 @@ class TransactionLifecycleService {
     required String entityType,
     required String entityId,
   }) async {
+    assertLicensedMutation();
     final businessId = _ref.read(currentBusinessProvider)?.id;
     if (businessId == null) return;
 
@@ -55,9 +57,9 @@ class TransactionLifecycleService {
     final db = _ref.read(appDatabaseProvider);
     switch (entityType) {
       case 'sales_document':
-        await (db.update(db.salesDocumentsLocal)
-              ..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.salesDocumentsLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           SalesDocumentsLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),
@@ -65,9 +67,9 @@ class TransactionLifecycleService {
           ),
         );
       case 'purchase_document':
-        await (db.update(db.purchaseDocumentsLocal)
-              ..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.purchaseDocumentsLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           PurchaseDocumentsLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),
@@ -75,8 +77,9 @@ class TransactionLifecycleService {
           ),
         );
       case 'expense':
-        await (db.update(db.expensesLocal)..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.expensesLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           ExpensesLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),
@@ -84,9 +87,9 @@ class TransactionLifecycleService {
           ),
         );
       case 'other_income':
-        await (db.update(db.otherIncomesLocal)
-              ..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.otherIncomesLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           OtherIncomesLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),
@@ -94,9 +97,9 @@ class TransactionLifecycleService {
           ),
         );
       case 'loan_transaction':
-        await (db.update(db.loanTransactionsLocal)
-              ..where((t) => t.id.equals(entityId)))
-            .write(
+        await (db.update(
+          db.loanTransactionsLocal,
+        )..where((t) => t.id.equals(entityId))).write(
           LoanTransactionsLocalCompanion(
             isDeleted: const Value(true),
             deletedAt: Value(deletedAt),

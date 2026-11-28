@@ -13,21 +13,46 @@ const _calendarRowCount = 6;
 const double _panelHorizontalPadding = AppSpacing.md;
 const double _panelWidth =
     _navButtonSize * 2 + _monthCalendarWidth + _panelHorizontalPadding * 2;
-const _overlayVerticalOffset = 40.0;
+const double _panelHeight =
+    _panelHorizontalPadding * 2 +
+    _navButtonSize +
+    AppSpacing.sm +
+    18 +
+    _dayCellHeight * _calendarRowCount;
+const _pickerGap = 4.0;
 const _screenEdgePadding = 8.0;
 
+class _SingleDatePickerPlacement {
+  const _SingleDatePickerPlacement({
+    required this.targetAnchor,
+    required this.followerAnchor,
+    required this.offset,
+  });
+
+  final Alignment targetAnchor;
+  final Alignment followerAnchor;
+  final Offset offset;
+}
+
 /// Single-date picker overlay — separate from the range picker in sale_date_range_picker.dart.
+DateTime saleSingleDateOnly(DateTime date) =>
+    DateTime(date.year, date.month, date.day);
+
 class SaleSingleDatePickerAnchor extends StatefulWidget {
   const SaleSingleDatePickerAnchor({
     required this.child,
     required this.selectedDate,
     required this.onDateSelected,
+    this.lastDate,
     super.key,
   });
 
   final Widget child;
   final DateTime? selectedDate;
   final ValueChanged<DateTime> onDateSelected;
+
+  /// Inclusive upper bound; days after this are not selectable.
+  final DateTime? lastDate;
 
   @override
   State<SaleSingleDatePickerAnchor> createState() =>
@@ -60,10 +85,10 @@ class SaleSingleDatePickerAnchorState
 
   void _showOverlay() {
     final overlay = Overlay.of(context);
-    final followerOffset = _followerOffset(context);
 
     _overlayEntry = OverlayEntry(
       builder: (overlayContext) {
+        final placement = _computePlacement(context);
         return Stack(
           children: [
             Positioned.fill(
@@ -75,10 +100,12 @@ class SaleSingleDatePickerAnchorState
             CompositedTransformFollower(
               link: _layerLink,
               showWhenUnlinked: false,
-              targetAnchor: Alignment.bottomLeft,
-              offset: followerOffset,
+              targetAnchor: placement.targetAnchor,
+              followerAnchor: placement.followerAnchor,
+              offset: placement.offset,
               child: _SaleSingleDatePickerPanel(
                 selectedDate: widget.selectedDate,
+                lastDate: widget.lastDate,
                 onDateSelected: (date) {
                   widget.onDateSelected(date);
                   _removeOverlay();
@@ -91,14 +118,16 @@ class SaleSingleDatePickerAnchorState
     );
 
     overlay.insert(_overlayEntry!);
-  }
 
-  Offset _followerOffset(BuildContext context) {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) {
-      return const Offset(0, _overlayVerticalOffset);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _overlayEntry?.markNeedsBuild();
+      });
     }
+  }
 
+  double _horizontalDx(BuildContext context, RenderBox box) {
     final targetOrigin = box.localToGlobal(Offset.zero);
     final screenWidth = MediaQuery.sizeOf(context).width;
 
@@ -112,7 +141,57 @@ class SaleSingleDatePickerAnchorState
       dx += _screenEdgePadding - leftEdge;
     }
 
-    return Offset(dx, _overlayVerticalOffset);
+    return dx;
+  }
+
+  _SingleDatePickerPlacement _computePlacement(BuildContext context) {
+    const defaultBelow = _SingleDatePickerPlacement(
+      targetAnchor: Alignment.bottomLeft,
+      followerAnchor: Alignment.topLeft,
+      offset: Offset(0, _pickerGap),
+    );
+
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return defaultBelow;
+
+    final media = MediaQuery.of(context);
+    final screenHeight = media.size.height;
+    final padding = media.padding;
+
+    final targetTopLeft = box.localToGlobal(Offset.zero);
+    final targetBottom = targetTopLeft.dy + box.size.height;
+    final dx = _horizontalDx(context, box);
+
+    final spaceBelow = screenHeight - padding.bottom - targetBottom;
+    final spaceAbove = targetTopLeft.dy - padding.top;
+
+    final minBelow = _panelHeight + _pickerGap;
+    final minAbove = _panelHeight + _pickerGap;
+
+    final fitsBelow = spaceBelow >= minBelow;
+    final fitsAbove = spaceAbove >= minAbove;
+
+    if (fitsBelow || (!fitsAbove && spaceBelow >= spaceAbove)) {
+      var dy = _pickerGap;
+      if (!fitsBelow) {
+        dy -= minBelow - spaceBelow;
+      }
+      return _SingleDatePickerPlacement(
+        targetAnchor: Alignment.bottomLeft,
+        followerAnchor: Alignment.topLeft,
+        offset: Offset(dx, dy),
+      );
+    }
+
+    var dy = -_pickerGap;
+    if (!fitsAbove) {
+      dy += minAbove - spaceAbove;
+    }
+    return _SingleDatePickerPlacement(
+      targetAnchor: Alignment.topLeft,
+      followerAnchor: Alignment.bottomLeft,
+      offset: Offset(dx, dy),
+    );
   }
 
   @override
@@ -198,6 +277,8 @@ class SaleEditableSingleDateField extends StatefulWidget {
     this.datePickerKey,
     this.decoration,
     this.hintText = 'DD/MM/YYYY',
+    this.style,
+    this.lastDate,
     super.key,
   });
 
@@ -206,6 +287,10 @@ class SaleEditableSingleDateField extends StatefulWidget {
   final GlobalKey<SaleSingleDatePickerAnchorState>? datePickerKey;
   final InputDecoration? decoration;
   final String hintText;
+  final TextStyle? style;
+
+  /// Inclusive upper bound; typed and picked dates are clamped to this day.
+  final DateTime? lastDate;
 
   @override
   State<SaleEditableSingleDateField> createState() =>
@@ -254,6 +339,15 @@ class _SaleEditableSingleDateFieldState
     return _saleSingleDateDisplayFormat.format(date);
   }
 
+  DateTime _clampToLastDate(DateTime date) {
+    final normalized = saleSingleDateOnly(date);
+    final last = widget.lastDate;
+    if (last == null) return normalized;
+    final lastOnly = saleSingleDateOnly(last);
+    if (normalized.isAfter(lastOnly)) return lastOnly;
+    return normalized;
+  }
+
   void _handleFocusChange() {
     if (!_focusNode.hasFocus) {
       _commitTypedDateOrRevert();
@@ -263,7 +357,7 @@ class _SaleEditableSingleDateFieldState
   void _commitTypedDateOrRevert() {
     final parsed = parseSaleSingleDateInput(_controller.text);
     if (parsed != null) {
-      final normalized = DateTime(parsed.year, parsed.month, parsed.day);
+      final normalized = _clampToLastDate(parsed);
       _lastCommittedDate = normalized;
       _controller.text = _textForDate(normalized);
       widget.onDateSelected(normalized);
@@ -281,13 +375,14 @@ class _SaleEditableSingleDateFieldState
   void _onTextChanged(String value) {
     final parsed = parseSaleSingleDateInput(value);
     if (parsed == null) return;
-    final normalized = DateTime(parsed.year, parsed.month, parsed.day);
+    final normalized = _clampToLastDate(parsed);
     _lastCommittedDate = normalized;
+    _controller.text = _textForDate(normalized);
     widget.onDateSelected(normalized);
   }
 
   void _onPickerDate(DateTime date) {
-    final normalized = DateTime(date.year, date.month, date.day);
+    final normalized = _clampToLastDate(date);
     _lastCommittedDate = normalized;
     widget.onDateSelected(normalized);
     _controller.text = _textForDate(normalized);
@@ -317,11 +412,12 @@ class _SaleEditableSingleDateFieldState
     return SaleSingleDatePickerAnchor(
       key: widget.datePickerKey,
       selectedDate: widget.selectedDate,
+      lastDate: widget.lastDate,
       onDateSelected: _onPickerDate,
       child: TextField(
         controller: _controller,
         focusNode: _focusNode,
-        style: saleFieldTextStyle,
+        style: widget.style ?? saleFieldTextStyle,
         decoration: decoration,
         keyboardType: TextInputType.number,
         inputFormatters: [saleSingleDateMaskFormatter],
@@ -337,9 +433,11 @@ class _SaleSingleDatePickerPanel extends StatefulWidget {
   const _SaleSingleDatePickerPanel({
     required this.onDateSelected,
     this.selectedDate,
+    this.lastDate,
   });
 
   final DateTime? selectedDate;
+  final DateTime? lastDate;
   final ValueChanged<DateTime> onDateSelected;
 
   @override
@@ -363,10 +461,21 @@ class _SaleSingleDatePickerPanelState
     _selected = _dateOnly(initial);
   }
 
-  DateTime _dateOnly(DateTime date) =>
-      DateTime(date.year, date.month, date.day);
+  DateTime _dateOnly(DateTime date) => saleSingleDateOnly(date);
+
+  DateTime? get _lastDateOnly =>
+      widget.lastDate == null ? null : _dateOnly(widget.lastDate!);
+
+  bool _canGoForwardMonth() {
+    final last = _lastDateOnly;
+    if (last == null) return true;
+    final nextMonth = DateTime(_displayMonth.year, _displayMonth.month + 1);
+    final lastMonthStart = DateTime(last.year, last.month);
+    return !nextMonth.isAfter(lastMonthStart);
+  }
 
   void _shiftMonth(int delta) {
+    if (delta > 0 && !_canGoForwardMonth()) return;
     setState(() {
       _displayMonth = DateTime(_displayMonth.year, _displayMonth.month + delta);
     });
@@ -374,6 +483,8 @@ class _SaleSingleDatePickerPanelState
 
   void _onDayTap(DateTime day) {
     final tapped = _dateOnly(day);
+    final last = _lastDateOnly;
+    if (last != null && tapped.isAfter(last)) return;
     setState(() => _selected = tapped);
     widget.onDateSelected(tapped);
   }
@@ -411,7 +522,7 @@ class _SaleSingleDatePickerPanelState
                   ),
                   _NavButton(
                     icon: Icons.chevron_right,
-                    onTap: () => _shiftMonth(1),
+                    onTap: _canGoForwardMonth() ? () => _shiftMonth(1) : null,
                   ),
                 ],
               ),
@@ -437,6 +548,7 @@ class _SaleSingleDatePickerPanelState
                 child: _MonthGrid(
                   month: _displayMonth,
                   selected: _selected,
+                  lastDate: _lastDateOnly,
                   onDayTap: _onDayTap,
                 ),
               ),
@@ -452,7 +564,7 @@ class _NavButton extends StatelessWidget {
   const _NavButton({required this.icon, required this.onTap});
 
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -473,10 +585,12 @@ class _MonthGrid extends StatelessWidget {
     required this.month,
     required this.selected,
     required this.onDayTap,
+    this.lastDate,
   });
 
   final DateTime month;
   final DateTime? selected;
+  final DateTime? lastDate;
   final ValueChanged<DateTime> onDayTap;
 
   @override
@@ -498,6 +612,7 @@ class _MonthGrid extends StatelessWidget {
                       daysInMonth: daysInMonth,
                       month: month,
                       selected: selected,
+                      lastDate: lastDate,
                       onDayTap: onDayTap,
                     ),
                   ),
@@ -516,12 +631,14 @@ class _DayCell extends StatelessWidget {
     required this.month,
     required this.selected,
     required this.onDayTap,
+    this.lastDate,
   });
 
   final int dayIndex;
   final int daysInMonth;
   final DateTime month;
   final DateTime? selected;
+  final DateTime? lastDate;
   final ValueChanged<DateTime> onDayTap;
 
   @override
@@ -531,14 +648,17 @@ class _DayCell extends StatelessWidget {
     }
 
     final day = DateTime(month.year, month.month, dayIndex);
+    final isDisabled =
+        lastDate != null && saleSingleDateOnly(day).isAfter(lastDate!);
     final isSelected =
+        !isDisabled &&
         selected != null &&
         selected!.year == day.year &&
         selected!.month == day.month &&
         selected!.day == day.day;
 
     return GestureDetector(
-      onTap: () => onDayTap(day),
+      onTap: isDisabled ? null : () => onDayTap(day),
       child: Container(
         height: _dayCellHeight,
         alignment: Alignment.center,
@@ -551,7 +671,11 @@ class _DayCell extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: isSelected ? Colors.white : AppColors.textPrimary,
+            color: isDisabled
+                ? AppColors.textSecondary.withValues(alpha: 0.35)
+                : isSelected
+                ? Colors.white
+                : AppColors.textPrimary,
           ),
         ),
       ),

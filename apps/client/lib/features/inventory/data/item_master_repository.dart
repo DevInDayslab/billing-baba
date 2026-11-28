@@ -1,14 +1,22 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
+import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_opening_stock_local_applier.dart';
+import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -22,19 +30,30 @@ class ItemMasterRepository {
     required this._syncQueue,
     required this._remote,
     required this._businessIdReader,
+    required InventoryStockLocalDataSource stockLocal,
+    required GodownLocalSource godowns,
+    required ItemLocationLocalSource itemLocations,
     this._deviceIdReader,
-  });
+  }) : _openingStock = ItemOpeningStockLocalApplier(
+         stockLocal: stockLocal,
+         godowns: godowns,
+       ),
+       _itemLocations = itemLocations;
 
   final ItemLocalSource _local;
   final SyncQueue _syncQueue;
   final InventoryRemoteDataSource _remote;
   final String Function() _businessIdReader;
   final String? Function()? _deviceIdReader;
+  final ItemOpeningStockLocalApplier _openingStock;
+  final ItemLocationLocalSource _itemLocations;
 
   /// One in-flight hydrate per business so list/watch/warm do not stampede.
   static final Map<String, Future<void>> _hydrateInFlight = {};
 
   ItemLocalSource get local => _local;
+
+  ItemLocationLocalSource get itemLocations => _itemLocations;
 
   String _requireBusinessId() {
     final id = _businessIdReader().trim();
@@ -158,23 +177,57 @@ class ItemMasterRepository {
   }
 
   Future<ItemDetailDto?> getActive(String id) async {
+    final businessId = _requireBusinessId();
     final local = await _local.getActiveDetail(id);
-    if (local != null) return local;
+    if (local != null) {
+      return _enrichDetail(businessId, local);
+    }
     try {
       final remote = await _remote.getItem(id);
-      final businessId = _requireBusinessId();
       await _local.upsertFromDetailDto(businessId, remote);
-      return remote;
+      if (remote.locations.isNotEmpty) {
+        await _itemLocations.upsertFromDetailSummaries(
+          businessId: businessId,
+          itemId: id,
+          summaries: remote.locations,
+          at: DateTime.now().toUtc(),
+        );
+      }
+      final localDetail = await _local.getActiveDetail(id);
+      if (localDetail == null) return remote;
+      return _enrichDetail(businessId, localDetail);
     } on Object {
       return null;
     }
   }
 
+  Future<ItemDetailDto> _enrichDetail(
+    String businessId,
+    ItemDetailDto detail,
+  ) async {
+    final withOpening = await _openingStock.enrichDetail(
+      businessId: businessId,
+      detail: detail,
+    );
+    return _itemLocations.enrichDetail(
+      businessId: businessId,
+      detail: withOpening,
+    );
+  }
+
   Future<ItemDetailDto> create(CreateItemRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
+    final row = _rowFromCreate(request);
+    final nameConflict = await _local.findActiveNameConflict(
+      businessId,
+      row.name,
+    );
+    if (nameConflict != null) {
+      throw const InventoryException('Item with this name already exists.');
+    }
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
-    final row = _rowFromCreate(request);
     await _local.upsertRow(
       id: id,
       businessId: businessId,
@@ -202,20 +255,43 @@ class ItemMasterRepository {
       reorderLevel: row.reorderLevel,
       defaultTaxRate: row.defaultTaxRate,
       primaryImageUrl: row.primaryImageUrl,
+      customFields: row.customFields,
     );
+    await _openingStock.applyOnCreate(
+      businessId: businessId,
+      itemId: id,
+      request: request,
+      at: now,
+      deviceId: _deviceIdReader?.call(),
+    );
+    if (request.location != null) {
+      await _itemLocations.upsertFromRequest(
+        businessId: businessId,
+        itemId: id,
+        location: request.location!,
+        at: now,
+        deviceId: _deviceIdReader?.call(),
+      );
+    }
+
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
       deviceId: _deviceIdReader?.call(),
       entityType: _itemsEntity,
       entityId: id,
       operation: SyncQueueOperation.create,
-      payload: _domainPayload(row),
+      payload: {
+        ..._domainPayload(row),
+        ...ItemOpeningStockLocalApplier.openingFieldsFromCreate(request),
+      },
       clientUpdatedAt: now,
     );
-    return (await _local.getActiveDetail(id))!;
+    final detail = (await _local.getActiveDetail(id))!;
+    return _enrichDetail(businessId, detail);
   }
 
   Future<ItemDetailDto> update(String id, UpdateItemRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
@@ -224,6 +300,16 @@ class ItemMasterRepository {
     final now = DateTime.now().toUtc();
     final baseVersion = existing.syncVersion;
     final merged = _mergeUpdate(existing, request);
+    if (merged.name != existing.name) {
+      final nameConflict = await _local.findActiveNameConflict(
+        businessId,
+        merged.name,
+        excludeItemId: id,
+      );
+      if (nameConflict != null) {
+        throw const InventoryException('Item with this name already exists.');
+      }
+    }
     await _local.upsertRow(
       id: id,
       businessId: businessId,
@@ -251,21 +337,46 @@ class ItemMasterRepository {
       reorderLevel: merged.reorderLevel,
       defaultTaxRate: merged.defaultTaxRate,
       primaryImageUrl: merged.primaryImageUrl,
+      customFields: merged.customFields,
     );
+    await _openingStock.applyOnUpdate(
+      businessId: businessId,
+      itemId: id,
+      request: request,
+      hasStockTracking: merged.hasStockTracking,
+      baseUnit: merged.baseUnit,
+      at: now,
+      deviceId: _deviceIdReader?.call(),
+    );
+    if (request.location != null) {
+      await _itemLocations.upsertFromRequest(
+        businessId: businessId,
+        itemId: id,
+        location: request.location!,
+        at: now,
+        deviceId: _deviceIdReader?.call(),
+      );
+    }
+
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
       deviceId: _deviceIdReader?.call(),
       entityType: _itemsEntity,
       entityId: id,
       operation: SyncQueueOperation.update,
-      payload: _domainPayload(merged),
+      payload: {
+        ..._domainPayload(merged),
+        ...ItemOpeningStockLocalApplier.openingFieldsFromUpdate(request),
+      },
       baseSyncVersion: baseVersion,
       clientUpdatedAt: now,
     );
-    return (await _local.getActiveDetail(id))!;
+    final detail = (await _local.getActiveDetail(id))!;
+    return _enrichDetail(businessId, detail);
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
@@ -396,6 +507,7 @@ class ItemMasterRepository {
           marketPrice: listDto.marketPrice,
           reorderLevel: listDto.reorderLevel,
           primaryImageUrl: listDto.primaryImageUrl,
+          customFields: listDto.customFields,
         ),
       );
     }
@@ -403,7 +515,7 @@ class ItemMasterRepository {
 
   static _ItemFields _rowFromCreate(CreateItemRequest request) {
     return _ItemFields(
-      name: request.name.trim(),
+      name: Validators.normalizeMasterName(request.name),
       shortName: _emptyToNull(request.shortName),
       alias: _emptyToNull(request.alias),
       searchKeywords:
@@ -425,6 +537,7 @@ class ItemMasterRepository {
       reorderLevel: request.reorderLevel,
       defaultTaxRate: request.defaultTaxRate,
       primaryImageUrl: request.primaryImageUrl,
+      customFields: _encodeCustomFields(request.customFields),
     );
   }
 
@@ -433,7 +546,9 @@ class ItemMasterRepository {
     UpdateItemRequest request,
   ) {
     return _ItemFields(
-      name: request.name?.trim() ?? existing.name,
+      name: request.name != null
+          ? Validators.normalizeMasterName(request.name!)
+          : existing.name,
       shortName: request.clearShortName
           ? null
           : (request.shortName ?? existing.shortName),
@@ -465,7 +580,15 @@ class ItemMasterRepository {
           ? null
           : (request.defaultTaxRate ?? existing.defaultTaxRate),
       primaryImageUrl: request.primaryImageUrl ?? existing.primaryImageUrl,
+      customFields: request.customFields != null
+          ? _encodeCustomFields(request.customFields)
+          : existing.customFields,
     );
+  }
+
+  static String? _encodeCustomFields(Map<String, String>? fields) {
+    if (fields == null || fields.isEmpty) return null;
+    return jsonEncode(fields);
   }
 
   static Map<String, dynamic> _domainPayload(_ItemFields row) {
@@ -490,6 +613,8 @@ class ItemMasterRepository {
       'reorder_level': row.reorderLevel,
       'default_tax_rate': row.defaultTaxRate,
       'primary_image_url': row.primaryImageUrl,
+      if (row.customFields != null)
+        'custom_fields': jsonDecode(row.customFields!) as Map<String, dynamic>,
     };
   }
 
@@ -522,6 +647,7 @@ class _ItemFields {
     this.reorderLevel,
     this.defaultTaxRate,
     this.primaryImageUrl,
+    this.customFields,
   });
 
   final String name;
@@ -544,4 +670,5 @@ class _ItemFields {
   final String? reorderLevel;
   final String? defaultTaxRate;
   final String? primaryImageUrl;
+  final String? customFields;
 }

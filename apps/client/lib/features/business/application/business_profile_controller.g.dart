@@ -46,7 +46,7 @@ final class EditBusinessProfileFormProvider
 }
 
 String _$editBusinessProfileFormHash() =>
-    r'377c057a579bbe4a6fd297c5e4251a3c87c5f859';
+    r'7bc2cb6abce7c63526bee23880e7644afac57f63';
 
 abstract class _$EditBusinessProfileForm
     extends $Notifier<EditBusinessProfileFormState> {

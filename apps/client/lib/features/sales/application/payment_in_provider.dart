@@ -5,7 +5,11 @@ import 'package:billing_baba/features/documents/application/document_number_prev
 import 'package:billing_baba/features/export/utils/paginated_fetch.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
+import 'package:billing_baba/features/parties/application/parties_providers.dart';
+import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
+import 'package:billing_baba/features/parties/utils/party_outstanding_sync.dart';
+import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_error_mapper.dart';
 import 'package:billing_baba/features/sales/application/sales_service.dart';
@@ -130,14 +134,10 @@ class PaymentInFiltersState {
 }
 
 bool needsPaymentInClientSideFiltering(PaymentInFiltersState filters) {
-  return filters.hasColumnFilters ||
-      filters.selectedStatus != 'All Status' ||
-      filters.selectedUser != 'All Users' ||
-      filters.selectedFirm != 'All Firms' ||
-      filters.searchQuery.trim().isNotEmpty;
+  return filters.hasActiveFilters;
 }
 
-extension on PaymentInFiltersState {
+extension PaymentInFiltersStateX on PaymentInFiltersState {
   bool get hasColumnFilters =>
       dateColumnFilter != null ||
       refNoColumnFilter != null ||
@@ -145,11 +145,23 @@ extension on PaymentInFiltersState {
       totalAmountColumnFilter != null ||
       receivedAmountColumnFilter != null ||
       paymentTypeColumnFilter != null;
+
+  bool get hasActiveFilters =>
+      hasColumnFilters ||
+      timeRangeOption != TimeRangeOption.thisMonth ||
+      customDateRange != null ||
+      partyId != null ||
+      selectedStatus != 'All Status' ||
+      selectedUser != 'All Users' ||
+      selectedFirm != 'All Firms' ||
+      searchQuery.trim().isNotEmpty;
 }
 
 PaymentInStatus? _statusFromFilterLabel(String label) => switch (label) {
   'Paid' => PaymentInStatus.paid,
   'Partial' => PaymentInStatus.partial,
+  'Unused' => PaymentInStatus.unused,
+  // Legacy label from older desktop builds.
   'Unpaid' => PaymentInStatus.unused,
   _ => null,
 };
@@ -383,6 +395,39 @@ class PaymentInRecords extends _$PaymentInRecords {
       return SalesErrorMapper.messageFor(error);
     }
   }
+
+  /// Inserts a freshly saved payment at the top until list refresh completes.
+  void optimisticPrepend(PaymentInModel record) {
+    final filters = ref.read(paymentInFiltersProvider);
+    if (filters.currentPage != 1) return;
+
+    final value = state.asData?.value;
+    if (value == null) {
+      state = AsyncData(
+        PaginatedPaymentIn(
+          items: [record],
+          currentPage: 1,
+          totalPages: 1,
+          totalItems: 1,
+        ),
+      );
+      return;
+    }
+
+    final items = [
+      record,
+      ...value.items.where((item) => item.id != record.id),
+    ].take(paymentInPageSize).toList();
+
+    state = AsyncData(
+      PaginatedPaymentIn(
+        items: items,
+        currentPage: value.currentPage,
+        totalPages: value.totalPages,
+        totalItems: value.totalItems + 1,
+      ),
+    );
+  }
 }
 
 @riverpod
@@ -481,6 +526,11 @@ class PaymentInFilters extends _$PaymentInFilters {
         ? state.copyWith(clearPaymentTypeColumnFilter: true, currentPage: 1)
         : state.copyWith(paymentTypeColumnFilter: filter, currentPage: 1);
   }
+
+  void clearAllFilters() {
+    _searchDebouncer?.cancel();
+    state = const PaymentInFiltersState();
+  }
 }
 
 @riverpod
@@ -507,6 +557,8 @@ PaymentInSummaryData paymentInSummary(Ref ref) {
 
 class PaymentInFormState {
   const PaymentInFormState({
+    this.editingPaymentId,
+    this.editingStatus,
     this.partyId,
     this.party = '',
     this.paymentType = 'Cash',
@@ -526,6 +578,8 @@ class PaymentInFormState {
     this.isSaving = false,
   });
 
+  final String? editingPaymentId;
+  final PaymentInStatus? editingStatus;
   final String? partyId;
   final String party;
   final String paymentType;
@@ -544,8 +598,15 @@ class PaymentInFormState {
   final String? saveError;
   final bool isSaving;
 
+  bool get isEditing =>
+      editingPaymentId != null && editingPaymentId!.isNotEmpty;
+
   double get remainingBalance =>
-      (balanceDue - receivedAmount - discount).clamp(0, double.infinity);
+      projectedBalanceAfterPayment > 0 ? projectedBalanceAfterPayment : 0;
+
+  /// Signed party balance after this receipt (positive = to receive, negative = to pay).
+  double get projectedBalanceAfterPayment =>
+      balanceDue - receivedAmount - discount;
 
   bool get hasShortPayment =>
       receivedAmount + discount < balanceDue && balanceDue > 0;
@@ -568,6 +629,10 @@ class PaymentInFormState {
   );
 
   PaymentInFormState copyWith({
+    String? editingPaymentId,
+    bool clearEditingPaymentId = false,
+    PaymentInStatus? editingStatus,
+    bool clearEditingStatus = false,
     String? partyId,
     bool clearPartyId = false,
     String? party,
@@ -590,6 +655,12 @@ class PaymentInFormState {
     bool? isSaving,
   }) {
     return PaymentInFormState(
+      editingPaymentId: clearEditingPaymentId
+          ? null
+          : (editingPaymentId ?? this.editingPaymentId),
+      editingStatus: clearEditingStatus
+          ? null
+          : (editingStatus ?? this.editingStatus),
       partyId: clearPartyId ? null : (partyId ?? this.partyId),
       party: party ?? this.party,
       paymentType: paymentType ?? this.paymentType,
@@ -646,6 +717,59 @@ class PaymentInForm extends _$PaymentInForm {
     );
   }
 
+  Future<void> loadForEdit(PaymentInModel record) async {
+    final date = record.date.toLocal();
+    state = state.copyWith(
+      editingPaymentId: record.id,
+      editingStatus: record.status,
+      partyId: record.partyId,
+      party: record.partyName,
+      paymentType: record.paymentType,
+      receiptNo: record.receiptNo,
+      date: DateTime(date.year, date.month, date.day),
+      time: TimeOfDay(hour: date.hour, minute: date.minute),
+      receivedAmount: record.receivedAmount,
+      discount: record.discount,
+      description: record.description,
+      showDescriptionField: record.description.trim().isNotEmpty,
+      clearSaveError: true,
+    );
+
+    if (record.partyId != null && record.partyId!.isNotEmpty) {
+      await refreshBalanceDue();
+      final settlement = record.receivedAmount + record.discount;
+      if (settlement > 0) {
+        state = state.copyWith(balanceDue: state.balanceDue + settlement);
+      }
+    }
+
+    await loadPaymentAttachmentsForEdit(record.id);
+  }
+
+  Future<void> loadForEditById(String paymentId) async {
+    final trimmed = paymentId.trim();
+    if (trimmed.isEmpty) return;
+
+    final cached = ref
+        .read(paymentInRecordsProvider)
+        .value
+        ?.items
+        .where((item) => item.id == trimmed)
+        .firstOrNull;
+    if (cached != null) {
+      await loadForEdit(cached);
+      return;
+    }
+
+    try {
+      final service = await ref.read(salesServiceProvider.future);
+      final record = await service.getPayment(trimmed);
+      await loadForEdit(record);
+    } catch (_) {
+      // Leave form empty when the payment cannot be resolved.
+    }
+  }
+
   Future<void> updateParty(String name, {String? partyId}) async {
     final change = unlinkedPartyNameChange(
       newName: name,
@@ -668,22 +792,25 @@ class PaymentInForm extends _$PaymentInForm {
     }
   }
 
-  /// Loads the party's official receivable balance for short-payment detection.
+  /// Loads ledger-projected receivable (opening + invoices − payments) for short-payment detection.
   Future<void> refreshBalanceDue() async {
     final partyId = state.partyId;
     if (partyId == null || partyId.isEmpty) return;
 
     try {
+      final ledgerService = await ref.read(partyLedgerServiceProvider.future);
+      ledgerService.invalidateCache(partyId: partyId);
       final partyService = await ref.read(partyServiceProvider.future);
       final party = await partyService.getParty(partyId);
-      if (party.hasReceivable) {
-        state = state.copyWith(balanceDue: party.balance);
-        return;
-      }
-
-      final salesService = await ref.read(salesServiceProvider.future);
-      final invoiceBalance = await salesService.fetchPartyBalanceDue(partyId);
-      state = state.copyWith(balanceDue: invoiceBalance);
+      final outstandingIndex = await fetchSyncedPartyOutstandingIndex(ref);
+      final receivable = partyReceivableAmount(party, outstandingIndex);
+      final previousReceived = state.receivedAmount;
+      state = state.copyWith(
+        balanceDue: receivable,
+        receivedAmount: previousReceived <= 0 && receivable > 0
+            ? receivable
+            : previousReceived,
+      );
     } catch (_) {
       // Balance lookup is best-effort for the dialog.
     }
@@ -697,6 +824,39 @@ class PaymentInForm extends _$PaymentInForm {
       requireParty: true,
       requireAmount: true,
     );
+  }
+
+  Future<String?> _ensurePartyLinkedForSave() async {
+    var parties = ref.read(partiesListProvider);
+    var resolved = resolveTransactionParty(
+      parties: parties,
+      partyId: state.partyId,
+      partyName: state.party,
+    );
+
+    if (resolved == null) {
+      try {
+        parties = await ref.read(partyPickerListProvider.future);
+        resolved = resolveTransactionParty(
+          parties: parties,
+          partyId: state.partyId,
+          partyName: state.party,
+        );
+      } on Object {
+        // Best-effort refresh before save.
+      }
+    }
+
+    if (resolved == null) {
+      if (state.party.trim().isEmpty) return kPartyValidationMessage;
+      return 'Select a valid party from the list.';
+    }
+
+    if (resolved.id != state.partyId || resolved.name != state.party) {
+      state = state.copyWith(partyId: resolved.id, party: resolved.name);
+    }
+
+    return null;
   }
 
   void updatePaymentType(String value) {
@@ -807,7 +967,7 @@ class PaymentInForm extends _$PaymentInForm {
     );
 
     return PaymentInModel(
-      id: '${DateTime.now().millisecondsSinceEpoch}',
+      id: state.editingPaymentId ?? '${DateTime.now().millisecondsSinceEpoch}',
       receiptNo: state.receiptNo,
       date: dateTime,
       partyName: state.party.trim(),
@@ -837,6 +997,12 @@ class PaymentInForm extends _$PaymentInForm {
     state = state.copyWith(isSaving: true, clearSaveError: true);
 
     try {
+      final partyError = await _ensurePartyLinkedForSave();
+      if (partyError != null) {
+        state = state.copyWith(isSaving: false, saveError: partyError);
+        return (error: partyError, paymentId: null);
+      }
+
       var receiptNo = payment.receiptNo.trim();
       if (receiptNumberNeedsAutoAllocate(receiptNo)) {
         final businessId = ref.read(currentBusinessProvider)?.id.trim() ?? '';
@@ -848,22 +1014,49 @@ class PaymentInForm extends _$PaymentInForm {
             documentSeries: paymentInDocumentSeries,
             settings: settings,
           );
-          ref.invalidate(nextDocumentNumberPreviewProvider(paymentInDocumentSeries));
+          ref.invalidate(
+            nextDocumentNumberPreviewProvider(paymentInDocumentSeries),
+          );
         } else {
           final settings = ref.read(saleInvoiceSettingsProvider).asData?.value;
           final prefix = prefixForDocumentSeries(
             settings,
             paymentInDocumentSeries,
           );
-          receiptNo = formatDocumentNumberPreview(prefix: prefix, nextNumber: 1);
+          receiptNo = formatDocumentNumberPreview(
+            prefix: prefix,
+            nextNumber: 1,
+          );
         }
       }
 
       final service = await ref.read(salesServiceProvider.future);
-      final allocations = await service.buildFifoAllocations(
-        partyId: state.partyId!,
-        amount: payment.receivedAmount,
+      final invoiceSettings = await ref.read(
+        saleInvoiceSettingsProvider.future,
       );
+      final routeToHiddenLedger =
+          shortPaymentHandling == 'unrecovered' &&
+          shortfallAmount != null &&
+          shortfallAmount > 0;
+      if (routeToHiddenLedger && !state.hasShortPayment) {
+        throw const SalesException(
+          'Received amount must be less than balance due for hidden ledger routing.',
+        );
+      }
+
+      final linkToInvoices = invoiceSettings.linkPaymentsToInvoices;
+      final allocations = linkToInvoices
+          ? await service.buildFifoAllocations(
+              partyId: state.partyId!,
+              amount: payment.receivedAmount,
+              hiddenLedgerShortfall: routeToHiddenLedger ? shortfallAmount : 0,
+            )
+          : const <PaymentAllocationRequest>[];
+      if (routeToHiddenLedger && allocations.isEmpty) {
+        throw const SalesException(
+          'Hidden ledger short payments require an open sales invoice to allocate against.',
+        );
+      }
 
       final balanceAfterPayment =
           (state.balanceDue - payment.receivedAmount - payment.discount).clamp(
@@ -871,32 +1064,51 @@ class PaymentInForm extends _$PaymentInForm {
             double.infinity,
           );
 
-      final created = await service.createPayment(
-        CreatePaymentRequest(
-          partyId: state.partyId!,
-          direction: 'received',
-          amount: payment.receivedAmount.toStringAsFixed(4),
-          paymentMode: SalesPaymentModes.toApi(payment.paymentType),
-          paymentDate: payment.date.toUtc().toIso8601String(),
-          referenceNumber: receiptNo,
-          notes: payment.description.trim().isEmpty
-              ? null
-              : payment.description,
-          discountAmount: payment.discount > 0
-              ? payment.discount.toStringAsFixed(4)
-              : null,
-          balanceAfterPayment: payment.discount > 0
-              ? balanceAfterPayment.toStringAsFixed(4)
-              : null,
-          shortPaymentHandling: shortPaymentHandling,
-          shortfallAmount: shortfallAmount != null && shortfallAmount > 0
-              ? shortfallAmount.toStringAsFixed(4)
-              : null,
-          allocations: allocations,
-          bankAccountId: state.bankAccountId,
-        ),
+      final createRequest = CreatePaymentRequest(
+        partyId: state.partyId!,
+        direction: 'received',
+        amount: payment.receivedAmount.toStringAsFixed(4),
+        paymentMode: SalesPaymentModes.toApi(payment.paymentType),
+        paymentDate: payment.date.toUtc().toIso8601String(),
+        referenceNumber: receiptNo,
+        notes: payment.description.trim().isEmpty ? null : payment.description,
+        discountAmount: payment.discount > 0
+            ? payment.discount.toStringAsFixed(4)
+            : null,
+        balanceAfterPayment: payment.discount > 0
+            ? balanceAfterPayment.toStringAsFixed(4)
+            : null,
+        shortPaymentHandling: state.hasShortPayment
+            ? shortPaymentHandling
+            : null,
+        shortfallAmount: routeToHiddenLedger
+            ? shortfallAmount.toStringAsFixed(4)
+            : null,
+        allocations: allocations,
+        bankAccountId: state.bankAccountId,
       );
 
+      final editingId = state.editingPaymentId?.trim();
+      final PaymentInModel saved;
+      if (editingId != null && editingId.isNotEmpty) {
+        if (state.editingStatus == PaymentInStatus.unused) {
+          saved = await service.replacePayment(editingId, createRequest);
+        } else {
+          saved = await service.updatePaymentMetadata(
+            editingId,
+            UpdatePaymentRequest(
+              notes: payment.description.trim().isEmpty
+                  ? null
+                  : payment.description.trim(),
+              referenceNumber: receiptNo,
+            ),
+          );
+        }
+      } else {
+        saved = await service.createPayment(createRequest);
+      }
+
+      ref.read(paymentInRecordsProvider.notifier).optimisticPrepend(saved);
       ref.invalidate(paymentInRecordsProvider);
       ref.invalidate(saleInvoicesProvider);
       if (shortPaymentHandling == 'unrecovered' && state.partyId != null) {
@@ -913,7 +1125,7 @@ class PaymentInForm extends _$PaymentInForm {
           context: (partyId: payment.partyId, itemIds: const []),
         );
       }
-      final paymentId = created.id;
+      final paymentId = saved.id;
       final synced = await syncTransactionAttachments(
         ref,
         entityType: DocumentAttachmentEntityType.paymentIn.apiValue,

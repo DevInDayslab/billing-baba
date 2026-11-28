@@ -1,6 +1,7 @@
 import 'package:billing_baba/features/inventory/utils/gst_tax_slabs.dart';
 import 'package:billing_baba/features/sales/models/sale_form_attachment.dart';
 import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:flutter/material.dart';
 
@@ -63,8 +64,6 @@ class SaleLineItem {
   final double catalogUnitPrice;
   final double unitCost;
 
-  double get _discountedUnitPrice => pricePerUnit * (1 - discountPercent / 100);
-
   double get lineCost => unitCost > 0 ? unitCost * qty : 0;
 
   double get lineProfit => amount - lineCost;
@@ -80,22 +79,11 @@ class SaleLineItem {
     return (amount - baseline.amount).clamp(0, double.infinity);
   }
 
-  double get lineSubtotal {
-    final base = qty * _discountedUnitPrice;
-    if (priceIsTaxInclusive && taxPercent > 0) {
-      return base / (1 + taxPercent / 100);
-    }
-    return base;
-  }
+  double get lineSubtotal => saleLineSubtotal(this);
 
-  double get lineTax {
-    if (priceIsTaxInclusive) {
-      return lineSubtotal * (taxPercent / 100);
-    }
-    return qty * _discountedUnitPrice * (taxPercent / 100);
-  }
+  double get lineTax => saleLineTax(this);
 
-  double get amount => lineSubtotal + lineTax;
+  double get amount => saleLineAmount(this);
 
   SaleLineItem copyWith({
     String? id,
@@ -175,8 +163,9 @@ class SalePaymentEntry {
     return SalePaymentEntry(
       type: type ?? this.type,
       amount: amount ?? this.amount,
-      bankAccountId:
-          clearBankAccountId ? null : (bankAccountId ?? this.bankAccountId),
+      bankAccountId: clearBankAccountId
+          ? null
+          : (bankAccountId ?? this.bankAccountId),
     );
   }
 }
@@ -482,8 +471,9 @@ class AddSaleFormState {
       stateOfSupply: stateOfSupply ?? this.stateOfSupply,
       eWayBillNo: eWayBillNo ?? this.eWayBillNo,
       customerPoNumber: customerPoNumber ?? this.customerPoNumber,
-      customerPoDate:
-          clearCustomerPoDate ? null : (customerPoDate ?? this.customerPoDate),
+      customerPoDate: clearCustomerPoDate
+          ? null
+          : (customerPoDate ?? this.customerPoDate),
       paymentTerms: paymentTerms ?? this.paymentTerms,
       termsTitle: termsTitle ?? this.termsTitle,
       termsText: termsText ?? this.termsText,
@@ -519,8 +509,7 @@ class AddSaleFormState {
       hiddenLedgerBalance: clearHiddenLedgerBalance
           ? 0
           : (hiddenLedgerBalance ?? this.hiddenLedgerBalance),
-      repeatInvoiceEnabled:
-          repeatInvoiceEnabled ?? this.repeatInvoiceEnabled,
+      repeatInvoiceEnabled: repeatInvoiceEnabled ?? this.repeatInvoiceEnabled,
       repeatInvoiceFrequency:
           repeatInvoiceFrequency ?? this.repeatInvoiceFrequency,
       useWholesalePriceOnInvoice:

@@ -3,6 +3,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_model.dart';
 import 'package:billing_baba/features/dashboard/models/requests/dashboard_requests.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_empty_state.dart';
+import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_metric_card.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/shared/layout/dashboard_layout.dart';
 import 'package:flutter/material.dart';
@@ -15,20 +16,26 @@ final _currencyFormat = NumberFormat.currency(
   decimalDigits: 0,
 );
 
-class _SideWidgetBlock extends StatelessWidget {
-  const _SideWidgetBlock({required this.child, this.alignTop = false});
+/// Card shell for one right-column dashboard widget.
+class DashboardSideWidgetTile extends StatelessWidget {
+  const DashboardSideWidgetTile({required this.child, super.key});
 
   final Widget child;
-  final bool alignTop;
 
   @override
   Widget build(BuildContext context) {
     final padding = DashboardLayoutScope.of(context).sideWidgetPadding;
-    return Padding(
-      padding: padding,
-      child: alignTop
-          ? Align(alignment: Alignment.topLeft, child: child)
-          : child,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: DashboardDecor.cardRadius,
+        border: Border.all(
+          color: DashboardMetricCard.borderColor,
+          width: DashboardLayout.sideWidgetBorderWidth,
+        ),
+        boxShadow: DashboardDecor.cardShadow,
+      ),
+      child: Padding(padding: padding, child: child),
     );
   }
 }
@@ -56,7 +63,7 @@ class _SideMetricContent extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: AppSpacing.xxs),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           subtitle,
           style: DashboardTypography.metadata,
@@ -87,8 +94,7 @@ class DashboardPurchasesSideWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SideWidgetBlock(
-      alignTop: true,
+    return DashboardSideWidgetTile(
       child: _SideMetricContent(
         title: 'Purchases',
         subtitle: period.label,
@@ -110,8 +116,7 @@ class DashboardExpensesSideWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SideWidgetBlock(
-      alignTop: true,
+    return DashboardSideWidgetTile(
       child: _SideMetricContent(
         title: 'Expenses',
         subtitle: period.label,
@@ -130,8 +135,7 @@ class DashboardLowStockSideWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = inventory.lowStockItems;
 
-    return _SideWidgetBlock(
-      alignTop: true,
+    return DashboardSideWidgetTile(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -158,7 +162,7 @@ class DashboardLowStockSideWidget extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.sm),
           if (items.isEmpty)
             const Row(
               children: [
@@ -180,8 +184,16 @@ class DashboardLowStockSideWidget extends StatelessWidget {
             )
           else
             for (var i = 0; i < items.take(3).length; i++) ...[
-              if (i > 0) const SizedBox(height: 4),
-              _LowStockRow(item: items[i]),
+              if (i > 0)
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: DashboardColors.divider,
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: _LowStockRow(item: items[i]),
+              ),
             ],
         ],
       ),
@@ -234,8 +246,7 @@ class DashboardStockValueSideWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SideWidgetBlock(
-      alignTop: true,
+    return DashboardSideWidgetTile(
       child: _SideMetricContent(
         title: 'Stock Value',
         subtitle: 'As of now',
@@ -252,8 +263,7 @@ class DashboardCashInHandSideWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SideWidgetBlock(
-      alignTop: true,
+    return DashboardSideWidgetTile(
       child: _SideMetricContent(
         title: 'Cash In Hand',
         subtitle: 'Today',
@@ -270,8 +280,7 @@ class DashboardBankBalanceSideWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SideWidgetBlock(
-      alignTop: true,
+    return DashboardSideWidgetTile(
       child: _SideMetricContent(
         title: 'Total Bank Balance',
         subtitle: 'As of Now',
@@ -286,7 +295,7 @@ class DashboardSideWidgetsEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const _SideWidgetBlock(
+    return const DashboardSideWidgetTile(
       child: DashboardEmptyState(
         icon: Icons.widgets_outlined,
         title: 'It Looks So Empty In Here!',

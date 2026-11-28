@@ -28,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/sync_test_session.dart';
+
 class _FakeSyncApi extends SyncApi {
   _FakeSyncApi() : super(Dio());
 
@@ -98,9 +100,7 @@ void main() {
   late SyncState lastState;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      StorageKeys.lastOpenedBusinessId: 'biz-1',
-    });
+    SharedPreferences.setMockInitialValues(syncTestSession('biz-1'));
     final prefs = await SharedPreferences.getInstance();
     storage = StorageService(preferences: prefs);
     db = AppDatabase(NativeDatabase.memory());
@@ -170,16 +170,16 @@ void main() {
           mobile: '9876543210',
         ),
       );
-      expect(created.name, 'Acme Traders');
+      expect(created.name, 'ACME TRADERS');
 
       final listed = await parties.listActive('biz-1');
-      expect(listed.map((p) => p.name), ['Acme Traders']);
+      expect(listed.map((p) => p.name), ['ACME TRADERS']);
 
       var pending = await queue.listPending();
       expect(pending, hasLength(1));
       expect(pending.first.entityType, 'parties');
       expect(pending.first.operation, SyncQueueOperation.create);
-      expect(SyncJob.domainOnly(pending.first.payload)['name'], 'Acme Traders');
+      expect(SyncJob.domainOnly(pending.first.payload)['name'], 'ACME TRADERS');
       expect(SyncJob.readBaseSyncVersion(pending.first.payload), 0);
 
       await repo.update(
@@ -245,10 +245,10 @@ void main() {
     expect(await queue.pendingCount(), 0);
     final row = await parties.getById(created.id);
     expect(row!.syncVersion, 5);
-    expect(row.name, 'Replay');
+    expect(row.name, 'REPLAY');
   });
 
-  test('CONFLICT keeps local row and marks queue conflict', () async {
+  test('repeated CONFLICT keeps local row and retries later', () async {
     final created = await repo.create(
       const CreatePartyRequest(name: 'LocalWins', mobile: '9000000003'),
     );
@@ -273,15 +273,16 @@ void main() {
     await syncNow();
 
     final row = await parties.getById(created.id);
-    expect(row!.name, 'LocalWins');
+    expect(row!.name, 'LOCALWINS');
     expect(row.syncVersion, 0);
 
     final jobs = await (db.select(
       db.syncQueue,
     )..where((t) => t.entityId.equals(created.id))).get();
     expect(jobs, hasLength(1));
-    expect(jobs.first.status, SyncQueueStatus.conflict.wire);
-    expect(lastState.lastResultMessage, contains('conflicts=1'));
+    expect(jobs.first.status, SyncQueueStatus.failed.wire);
+    expect(jobs.first.nextRetryAt, isNotNull);
+    expect(lastState.lastResultMessage, contains('failures=1'));
   });
 
   test('pull upserts, soft-deletes, and advances cursor', () async {
@@ -381,7 +382,7 @@ void main() {
 
     final listed = await parties2.listActive('biz-1');
     expect(listed.single.id, created.id);
-    expect(listed.single.name, 'Persisted');
+    expect(listed.single.name, 'PERSISTED');
 
     final pending = await queue2.listPending();
     expect(pending, hasLength(1));

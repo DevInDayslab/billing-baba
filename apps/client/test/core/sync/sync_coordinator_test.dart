@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
@@ -9,6 +12,7 @@ import 'package:billing_baba/core/sync/models/sync_state.dart';
 import 'package:billing_baba/core/sync/network/sync_api.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/inventory/data/godown_sync.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
@@ -21,6 +25,42 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _MemoryStorage extends StorageService {
+  _MemoryStorage() : super(preferences: null);
+
+  final Map<String, String> _prefs = {};
+  final Map<String, String> _secure = {};
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  String? read(String key) => _prefs[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    _prefs[key] = value;
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    _prefs.remove(key);
+  }
+
+  @override
+  Future<String?> readSecure(String key) async => _secure[key];
+
+  @override
+  Future<void> writeSecure(String key, String value) async {
+    _secure[key] = value;
+  }
+
+  @override
+  Future<void> deleteSecure(String key) async {
+    _secure.remove(key);
+  }
+}
 
 class _FakeSyncApi extends SyncApi {
   _FakeSyncApi() : super(Dio());
@@ -116,7 +156,28 @@ class _FakeSyncApi extends SyncApi {
   }
 }
 
+String _scopedTestAccessToken({String businessId = 'biz-1'}) {
+  final payload = base64Url.encode(
+    utf8.encode(
+      '{"business_id":"$businessId","role":"owner","account_id":"acct-1"}',
+    ),
+  );
+  return 'header.$payload.signature';
+}
+
+Future<void> _seedScopedAccessToken(
+  StorageService storage, {
+  String businessId = 'biz-1',
+}) {
+  return storage.writeSecure(
+    StorageKeys.accessToken,
+    _scopedTestAccessToken(businessId: businessId),
+  );
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late StorageService storage;
   late AppDatabase db;
   late SyncQueue queue;
@@ -126,9 +187,9 @@ void main() {
   late List<SyncLifecycleState> lifecycles;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    storage = StorageService(preferences: prefs);
+    LicenseMutationGate.instance.setLicensed(true);
+    storage = _MemoryStorage();
+    await _seedScopedAccessToken(storage);
     db = AppDatabase(NativeDatabase.memory());
     queue = SyncQueue(db);
     metadata = SyncMetadataStore(storage);
@@ -164,6 +225,7 @@ void main() {
   });
 
   tearDown(() async {
+    LicenseMutationGate.instance.setLicensed(false);
     coordinator.dispose();
     await db.close();
   });
@@ -199,11 +261,11 @@ void main() {
     expect(api.registerCalls, 1);
     expect(api.statusCalls, 1);
     expect(api.pushCalls, 0);
-    // bootstrap pull + steady-state pull
-    expect(api.pullCalls, 2);
+    // One download covers both bootstrap and catching up.
+    expect(api.pullCalls, 1);
     expect(
       api.lastPullEntityTypes,
-      'categories,brands,parties,items,unit_definitions,tax_rates,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,stock_levels',
+      'categories,brands,parties,items,item_suppliers,item_bom_materials,item_bom_costs,item_alternatives,item_tier_prices,unit_definitions,unit_conversions,tax_rates,bank_accounts,withholding_tax_sections,withholding_tax_entries,tax_deposits,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,expense_items,other_incomes,income_categories,income_items,loan_accounts,loan_transactions,stock_levels,todos',
     );
     // Bootstrap starts from epoch cursor (opaque base64), then stores next_cursor.
     expect(api.lastPullCursor, isNotNull);
@@ -289,7 +351,7 @@ void main() {
     expect(api.pullCalls, 1);
     expect(
       api.lastPullEntityTypes,
-      'categories,brands,parties,items,unit_definitions,tax_rates,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,stock_levels',
+      'categories,brands,parties,items,item_suppliers,item_bom_materials,item_bom_costs,item_alternatives,item_tier_prices,unit_definitions,unit_conversions,tax_rates,bank_accounts,withholding_tax_sections,withholding_tax_entries,tax_deposits,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,expense_items,other_incomes,income_categories,income_items,loan_accounts,loan_transactions,stock_levels,todos',
     );
     final mutations = api.lastPushBody!['mutations'] as List;
     expect(mutations, hasLength(3));
@@ -323,6 +385,7 @@ void main() {
   });
 
   test('401 on register → needsAuthentication', () async {
+    await storage.write(StorageKeys.lastOpenedBusinessId, 'biz-1');
     api.registerError = DioException(
       requestOptions: RequestOptions(path: '/sync/devices'),
       response: Response(
@@ -347,6 +410,43 @@ void main() {
     final state = await runOrchestrate();
 
     expect(state.lifecycle, SyncLifecycleState.failed);
+  });
+
+  test('push connection abort → idle with jobs pending', () async {
+    await storage.write(StorageKeys.lastOpenedBusinessId, 'biz-1');
+    await storage.write(StorageKeys.syncPullCursor, 'cursor-abc');
+    await storage.write(
+      StorageKeys.syncBootstrappedAt,
+      DateTime.utc(2026).toIso8601String(),
+    );
+    await storage.write(StorageKeys.syncLastServerSchemaVersion, '1');
+
+    api.statusPayload = {
+      'schema_version': 1,
+      'protocol_version': 1,
+      'supported_entities': ['parties', 'categories', 'items'],
+    };
+
+    await queue.enqueueRowMutation(
+      businessId: 'biz-1',
+      entityType: 'parties',
+      entityId: '00000000-0000-0000-0000-0000000000p1',
+      operation: SyncQueueOperation.create,
+      payload: {'name': 'A', 'mobile': '9000000000', 'party_type': 'customer'},
+    );
+
+    api.pushError = DioException(
+      requestOptions: RequestOptions(path: '/sync/push'),
+      error: const HttpException('Software caused connection abort'),
+    );
+
+    final state = await runOrchestrate();
+
+    expect(state.lifecycle, SyncLifecycleState.idle);
+    expect(state.lastResultMessage, contains('interrupted'));
+    expect(state.errorMessage, isNull);
+    final pending = await queue.listPending(businessId: 'biz-1');
+    expect(pending, isNotEmpty);
   });
 
   test('unsupported entity types are skipped in push batch', () async {
@@ -419,4 +519,138 @@ void main() {
     expect(pending.first.entityType, 'leads');
     expect(state.lastResultMessage, contains('push=1'));
   });
+
+  test(
+    'conflict rebases once against the server version and keeps local payload',
+    () async {
+      await storage.write(StorageKeys.lastOpenedBusinessId, 'biz-1');
+      await storage.write(StorageKeys.syncPullCursor, 'cursor-abc');
+      await storage.write(
+        StorageKeys.syncBootstrappedAt,
+        DateTime.utc(2026).toIso8601String(),
+      );
+      await storage.write(StorageKeys.syncLastServerSchemaVersion, '1');
+
+      final partyJob = await queue.enqueueRowMutation(
+        businessId: 'biz-1',
+        entityType: 'parties',
+        entityId: '00000000-0000-0000-0000-0000000000p1',
+        operation: SyncQueueOperation.update,
+        payload: {
+          'name': 'A',
+          'opening_balance': '-16500.00',
+          'party_type': 'supplier',
+        },
+        baseSyncVersion: 1,
+      );
+
+      await db
+          .into(db.partiesLocal)
+          .insert(
+            PartiesLocalCompanion.insert(
+              id: '00000000-0000-0000-0000-0000000000p1',
+              businessId: 'biz-1',
+              name: 'A',
+              openingBalance: const Value('-16500.00'),
+              createdAt: DateTime.utc(2026),
+              updatedAt: DateTime.utc(2026),
+            ),
+          );
+
+      var pushes = 0;
+      api.pushHandler = (body) {
+        pushes++;
+        final mutations = (body['mutations'] as List).cast<Map>();
+        if (pushes == 1) {
+          return {
+            'accepted': <Map<String, dynamic>>[],
+            'replayed': <Map<String, dynamic>>[],
+            'conflicts': [
+              for (final mutation in mutations)
+                {
+                  'mutation_id': mutation['mutation_id'],
+                  'server_sync_version': 4,
+                  'server_payload': {'name': 'A', 'opening_balance': '0'},
+                  'server_updated_at': DateTime.utc(
+                    2026,
+                    1,
+                    2,
+                  ).toIso8601String(),
+                },
+            ],
+            'errors': <Map<String, dynamic>>[],
+          };
+        }
+        return {
+          'accepted': [
+            for (final mutation in mutations)
+              {
+                'mutation_id': mutation['mutation_id'],
+                'sync_version': 5,
+                'server_updated_at': DateTime.utc(2026, 1, 3).toIso8601String(),
+              },
+          ],
+          'replayed': <Map<String, dynamic>>[],
+          'conflicts': <Map<String, dynamic>>[],
+          'errors': <Map<String, dynamic>>[],
+        };
+      };
+
+      final state = await runOrchestrate();
+
+      expect(api.pushCalls, 2);
+      final retry = (api.lastPushBody!['mutations'] as List).single as Map;
+      expect(retry['mutation_id'], partyJob.mutationId);
+      expect(retry['base_sync_version'], 4);
+      expect(retry['payload']['opening_balance'], '-16500.00');
+      expect(retry['payload'].containsKey('_conflict_rebase_count'), isFalse);
+      expect(await queue.pendingCount(businessId: 'biz-1'), 0);
+      expect(state.lastResultMessage, contains('conflicts=0'));
+    },
+  );
+
+  test(
+    'non-transient push error is retried when it is the latest row',
+    () async {
+      await storage.write(StorageKeys.lastOpenedBusinessId, 'biz-1');
+      await storage.write(StorageKeys.syncPullCursor, 'cursor-abc');
+      await storage.write(
+        StorageKeys.syncBootstrappedAt,
+        DateTime.utc(2026).toIso8601String(),
+      );
+      await storage.write(StorageKeys.syncLastServerSchemaVersion, '1');
+
+      final partyJob = await queue.enqueueRowMutation(
+        businessId: 'biz-1',
+        entityType: 'parties',
+        entityId: '00000000-0000-0000-0000-0000000000p1',
+        operation: SyncQueueOperation.update,
+        payload: {'name': 'A', 'opening_balance': '-16500.00'},
+      );
+
+      api.pushHandler = (body) {
+        final mutations = (body['mutations'] as List).cast<Map>();
+        return {
+          'accepted': <Map<String, dynamic>>[],
+          'replayed': <Map<String, dynamic>>[],
+          'conflicts': <Map<String, dynamic>>[],
+          'errors': [
+            for (final mutation in mutations)
+              {
+                'mutation_id': mutation['mutation_id'],
+                'code': 'VALIDATION',
+                'message': 'rejected',
+              },
+          ],
+        };
+      };
+
+      await runOrchestrate();
+
+      final jobs = await queue.listJobsForEntity(partyJob.entityId!);
+      expect(jobs, hasLength(1));
+      expect(jobs.single.status, SyncQueueStatus.failed);
+      expect(jobs.single.nextRetryAt, isNotNull);
+    },
+  );
 }

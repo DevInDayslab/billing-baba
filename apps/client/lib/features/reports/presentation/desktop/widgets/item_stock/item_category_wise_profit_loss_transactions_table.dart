@@ -25,7 +25,8 @@ const _saleColWidth = 130.0;
 const _purchaseColWidth = 130.0;
 const _profitColWidth = 160.0;
 
-class ItemCategoryWiseProfitLossTransactionsTable extends ConsumerStatefulWidget {
+class ItemCategoryWiseProfitLossTransactionsTable
+    extends ConsumerStatefulWidget {
   const ItemCategoryWiseProfitLossTransactionsTable({super.key});
 
   @override
@@ -56,8 +57,7 @@ class _ItemCategoryWiseProfitLossTransactionsTableState
         data: (report) {
           var sourceRows = report.rows;
           if (_categoriesHavingSale) {
-            sourceRows =
-                sourceRows.where((row) => row.saleAmount > 0).toList();
+            sourceRows = sourceRows.where((row) => row.saleAmount > 0).toList();
           }
 
           final filteredRows = applyItemCategoryWiseProfitLossColumnFilters(
@@ -130,7 +130,8 @@ class _ItemCategoryWiseProfitLossTransactionsTableState
                                 Checkbox(
                                   value: _categoriesHavingSale,
                                   onChanged: (value) => setState(
-                                    () => _categoriesHavingSale = value ?? false,
+                                    () =>
+                                        _categoriesHavingSale = value ?? false,
                                   ),
                                   visualDensity: VisualDensity.compact,
                                 ),

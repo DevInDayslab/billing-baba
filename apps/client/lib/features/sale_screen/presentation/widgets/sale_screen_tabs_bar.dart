@@ -47,11 +47,15 @@ class SaleScreenTabsBar extends ConsumerWidget {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final available = constraints.maxWidth;
+                    final addButtonSpace = tabsNotifier.canAddTab
+                        ? _trailingControlSize + _trailingGap
+                        : 0.0;
+                    final available = constraints.maxWidth - addButtonSpace;
                     final tabWidth = _tabWidthFor(available, tabCount);
 
                     final tabsRow = Row(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         for (var i = 0; i < tabCount; i++)
                           SizedBox(
@@ -64,6 +68,10 @@ class SaleScreenTabsBar extends ConsumerWidget {
                               onClose: () => _closeTab(ref, tabsNotifier, i),
                             ),
                           ),
+                        if (tabsNotifier.canAddTab) ...[
+                          const SizedBox(width: _trailingGap),
+                          _AddTabButton(onTap: tabsNotifier.addTab),
+                        ],
                       ],
                     );
 
@@ -87,10 +95,6 @@ class SaleScreenTabsBar extends ConsumerWidget {
               _HistoryHeadButton(
                 onTap: () => PosSalesHistoryDialog.show(context),
               ),
-              if (tabsNotifier.canAddTab) ...[
-                const SizedBox(width: _trailingGap),
-                _AddTabButton(onTap: tabsNotifier.addTab),
-              ],
               if (onMinimize != null) ...[
                 const SizedBox(width: _trailingGap),
                 _MinimizeFormButton(onTap: onMinimize!),
@@ -231,7 +235,7 @@ class _SaleScreenTabChipState extends State<_SaleScreenTabChip> {
   }
 }
 
-/// Fixed “tab head” to toggle sales history, left of the new-tab (+) control.
+/// Fixed “tab head” to toggle sales history on the trailing side of the bar.
 class _HistoryHeadButton extends StatelessWidget {
   const _HistoryHeadButton({required this.onTap});
 
@@ -252,7 +256,9 @@ class _HistoryHeadButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               color: _inactiveTabBackground,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(8),
+              ),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,

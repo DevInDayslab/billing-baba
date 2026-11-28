@@ -201,10 +201,10 @@ MouseCursor _cursorForHandle(_ItemCropResizeHandle handle) {
       SystemMouseCursors.resizeUpLeftDownRight,
     _ItemCropResizeHandle.topRight || _ItemCropResizeHandle.bottomLeft =>
       SystemMouseCursors.resizeUpRightDownLeft,
-    _ItemCropResizeHandle.top || _ItemCropResizeHandle.bottom =>
-      SystemMouseCursors.resizeUpDown,
-    _ItemCropResizeHandle.left || _ItemCropResizeHandle.right =>
-      SystemMouseCursors.resizeLeftRight,
+    _ItemCropResizeHandle.top ||
+    _ItemCropResizeHandle.bottom => SystemMouseCursors.resizeUpDown,
+    _ItemCropResizeHandle.left ||
+    _ItemCropResizeHandle.right => SystemMouseCursors.resizeLeftRight,
   };
 }
 

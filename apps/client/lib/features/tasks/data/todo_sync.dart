@@ -43,14 +43,36 @@ class TodoSync {
               description: Value(existing?.description),
               priority: Value(existing?.priority ?? 'medium'),
               category: Value(
-                _str(payload, 'category') ?? existing?.category,
+                pulledValue(
+                  payload,
+                  'category',
+                  _str(payload, 'category'),
+                  existing?.category,
+                ),
               ),
               partyId: Value(
-                _str(payload, 'party_id') ?? existing?.partyId,
+                pulledValue(
+                  payload,
+                  'party_id',
+                  _str(payload, 'party_id'),
+                  existing?.partyId,
+                ),
               ),
-              dueDate: Value(_str(payload, 'due_date') ?? existing?.dueDate),
+              dueDate: Value(
+                pulledValue(
+                  payload,
+                  'due_date',
+                  _str(payload, 'due_date'),
+                  existing?.dueDate,
+                ),
+              ),
               reminderAt: Value(
-                _date(payload, 'reminder_at') ?? existing?.reminderAt,
+                pulledValue(
+                  payload,
+                  'reminder_at',
+                  _date(payload, 'reminder_at'),
+                  existing?.reminderAt,
+                ),
               ),
               isCompleted: Value(existing?.isCompleted ?? false),
               completedAt: Value(existing?.completedAt),
@@ -80,34 +102,85 @@ class TodoSync {
             businessId: businessId,
             title: _str(payload, 'title') ?? existing?.title ?? '',
             description: Value(
-              _str(payload, 'description') ?? existing?.description,
+              pulledValue(
+                payload,
+                'description',
+                _str(payload, 'description'),
+                existing?.description,
+              ),
             ),
             priority: Value(
               _str(payload, 'priority') ?? existing?.priority ?? 'medium',
             ),
-            category: Value(_str(payload, 'category') ?? existing?.category),
-            partyId: Value(_str(payload, 'party_id') ?? existing?.partyId),
-            dueDate: Value(_str(payload, 'due_date') ?? existing?.dueDate),
+            category: Value(
+              pulledValue(
+                payload,
+                'category',
+                _str(payload, 'category'),
+                existing?.category,
+              ),
+            ),
+            partyId: Value(
+              pulledValue(
+                payload,
+                'party_id',
+                _str(payload, 'party_id'),
+                existing?.partyId,
+              ),
+            ),
+            dueDate: Value(
+              pulledValue(
+                payload,
+                'due_date',
+                _str(payload, 'due_date'),
+                existing?.dueDate,
+              ),
+            ),
             reminderAt: Value(
-              _date(payload, 'reminder_at') ?? existing?.reminderAt,
+              pulledValue(
+                payload,
+                'reminder_at',
+                _date(payload, 'reminder_at'),
+                existing?.reminderAt,
+              ),
             ),
             isCompleted: Value(
               _bool(payload, 'is_completed') ?? existing?.isCompleted ?? false,
             ),
             completedAt: Value(
-              _date(payload, 'completed_at') ?? existing?.completedAt,
+              pulledValue(
+                payload,
+                'completed_at',
+                _date(payload, 'completed_at'),
+                existing?.completedAt,
+              ),
             ),
             isPinned: Value(
               _bool(payload, 'is_pinned') ?? existing?.isPinned ?? false,
             ),
             linkedInvoiceId: Value(
-              _str(payload, 'linked_invoice_id') ?? existing?.linkedInvoiceId,
+              pulledValue(
+                payload,
+                'linked_invoice_id',
+                _str(payload, 'linked_invoice_id'),
+                existing?.linkedInvoiceId,
+              ),
             ),
             linkedPurchaseId: Value(
-              _str(payload, 'linked_purchase_id') ?? existing?.linkedPurchaseId,
+              pulledValue(
+                payload,
+                'linked_purchase_id',
+                _str(payload, 'linked_purchase_id'),
+                existing?.linkedPurchaseId,
+              ),
             ),
             linkedProductId: Value(
-              _str(payload, 'linked_product_id') ?? existing?.linkedProductId,
+              pulledValue(
+                payload,
+                'linked_product_id',
+                _str(payload, 'linked_product_id'),
+                existing?.linkedProductId,
+              ),
             ),
             attachmentIdsJson: Value(
               _attachmentIdsJson(payload) ??

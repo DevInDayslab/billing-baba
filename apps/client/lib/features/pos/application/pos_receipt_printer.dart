@@ -25,6 +25,7 @@ PosSale posPreviewSaleFromCart(PosCartState cart) {
     taxAmount: cart.totalTax,
     finalAmount: cart.totalPayable,
     itemCount: cart.totalQty,
+    partyId: cart.partyId,
     customerName: cart.customerName,
     payments: cart.payments,
     items: [
@@ -36,6 +37,9 @@ PosSale posPreviewSaleFromCart(PosCartState cart) {
           itemId: line.item.id,
           unit: line.item.unit,
           unitPrice: line.unitPrice,
+          additionalInformation: line.additionalInformation.trim().isEmpty
+              ? null
+              : line.additionalInformation.trim(),
         ),
     ],
   );

@@ -10,6 +10,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_fa
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_fa_tabs_bar.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_page_title_bar.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
@@ -308,11 +309,8 @@ class _PageHeaderState extends ConsumerState<_PageHeader> {
         _InlineHeaderField(
           label: 'State of supply',
           fieldWidth: 140,
-          child: SaleGenericSelectDropdown(
+          child: SaleIndianStateSelectDropdown(
             value: form.stateOfSupply,
-            options: SaleDropdownOptions.indianStates,
-            maxMenuHeight: 280,
-            compact: true,
             onSelected: notifier.updateStateOfSupply,
           ),
         ),

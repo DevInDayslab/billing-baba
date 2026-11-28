@@ -324,7 +324,8 @@ class CreditNoteForm extends _$CreditNoteForm {
       ref,
       line,
       catalogItem,
-    )).copyWith(mrp: catalogItem.salePrice);
+      partyId: state.partyId,
+    )).copyWith(mrp: catalogItem.mrp);
     final targetIndex = resolveSaleLineIndex(
       state.items,
       fallbackIndex: index,

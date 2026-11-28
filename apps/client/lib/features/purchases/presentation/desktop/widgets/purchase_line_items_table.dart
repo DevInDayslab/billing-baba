@@ -1,9 +1,11 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/purchases/application/add_purchase_form_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/purchases/models/purchase_bill_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/compact_number_field.dart';
-import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/purchase_item_name_autocomplete_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
@@ -22,6 +24,7 @@ const _rowHorizontalPadding = 12.0;
 const _indexColWidth = 28.0;
 const _deleteColWidth = 28.0;
 const _qtyColWidth = 72.0;
+const _freeQtyColWidth = 72.0;
 const _unitColWidth = 80.0;
 const _priceColWidth = 100.0;
 const _priceTaxModeWidth = 92.0;
@@ -47,6 +50,9 @@ class PurchaseLineItemsTable extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final form = ref.watch(addPurchaseFormProvider(billId: billId));
     final notifier = ref.read(addPurchaseFormProvider(billId: billId).notifier);
+    final showFreeQty = ref
+        .watch(purchaseLineItemTableSettingsProvider)
+        .freeItemQuantity;
 
     final tableContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,6 +90,7 @@ class PurchaseLineItemsTable extends ConsumerWidget {
                   showTaxTotals: form.items.any(
                     (item) => item.priceIsTaxInclusive,
                   ),
+                  showFreeQty: showFreeQty,
                 ),
                 const Divider(height: 1, color: _cardBorder),
                 _PaymentSummaryRow(
@@ -147,43 +154,55 @@ class PurchaseLineItemsTable extends ConsumerWidget {
 }
 
 class _LineItemsTableRow extends StatelessWidget {
-  const _LineItemsTableRow({required this.children});
+  const _LineItemsTableRow({
+    required this.children,
+    this.showFreeQty = false,
+  });
 
   final List<Widget> children;
+  final bool showFreeQty;
 
   @override
   Widget build(BuildContext context) {
+    final expectedLength = showFreeQty ? 11 : 10;
     assert(
-      children.length == 10,
-      'Purchase line items table row must have 10 children',
+      children.length == expectedLength,
+      'Purchase line items table row must have $expectedLength children',
     );
+
+    var index = 0;
+    Widget nextChild() => children[index++];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: _rowHorizontalPadding),
       child: Row(
         children: [
-          SizedBox(width: _indexColWidth, child: children[0]),
+          SizedBox(width: _indexColWidth, child: nextChild()),
           const SizedBox(width: _colGap),
-          SizedBox(width: _deleteColWidth, child: children[1]),
+          SizedBox(width: _deleteColWidth, child: nextChild()),
           const SizedBox(width: _colGap),
-          Expanded(flex: _itemFlex, child: children[2]),
+          Expanded(flex: _itemFlex, child: nextChild()),
           const SizedBox(width: _colGap),
-          Expanded(flex: _descriptionFlex, child: children[3]),
+          Expanded(flex: _descriptionFlex, child: nextChild()),
           const SizedBox(width: _colGap),
-          SizedBox(width: _qtyColWidth, child: children[4]),
+          SizedBox(width: _qtyColWidth, child: nextChild()),
+          if (showFreeQty) ...[
+            const SizedBox(width: _colGap),
+            SizedBox(width: _freeQtyColWidth, child: nextChild()),
+          ],
           const SizedBox(width: _colGap),
-          SizedBox(width: _unitColWidth, child: children[5]),
+          SizedBox(width: _unitColWidth, child: nextChild()),
           const SizedBox(width: _colGap),
           SizedBox(
             width: _priceColWidth + _priceTaxModeWidth + 2,
-            child: children[6],
+            child: nextChild(),
           ),
           const SizedBox(width: _colGap),
-          SizedBox(width: _taxPercentColWidth, child: children[7]),
+          SizedBox(width: _taxPercentColWidth, child: nextChild()),
           const SizedBox(width: _colGap),
-          SizedBox(width: _taxAmtColWidth, child: children[8]),
+          SizedBox(width: _taxAmtColWidth, child: nextChild()),
           const SizedBox(width: _colGap),
-          SizedBox(width: _amountColWidth, child: children[9]),
+          SizedBox(width: _amountColWidth, child: nextChild()),
         ],
       ),
     );
@@ -198,34 +217,51 @@ class _LineItemsHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(addPurchaseFormProvider(billId: billId).notifier);
+    final showFreeQty = ref
+        .watch(purchaseLineItemTableSettingsProvider)
+        .freeItemQuantity;
+    final showItemWiseTax = ref.watch(itemWiseTaxOnLineItemsProvider);
 
     return Container(
       color: _headerBackground,
       height: _rowHeight,
       child: _LineItemsTableRow(
+        showFreeQty: showFreeQty,
         children: [
           const Text('#', style: _headerStyle),
           const SizedBox.shrink(),
           const Text('ITEM', style: _headerStyle),
           const Text('DESCRIPTION', style: _headerStyle),
           const Text('QTY', style: _headerStyle),
+          if (showFreeQty)
+            const Text(
+              'FREE QTY',
+              style: _headerStyle,
+              overflow: TextOverflow.ellipsis,
+            ),
           const Text('UNIT', style: _headerStyle),
           const Text(
             'PRICE/UNIT',
             style: _headerStyle,
             overflow: TextOverflow.ellipsis,
           ),
-          _TaxPercentHeaderCell(
-            onSelected: (value) => notifier.applyTaxPercentToAllLines(
-              saleTaxSlabs[value] ?? 0,
-            ),
-          ),
-          const Text(
-            'TAX AMT',
-            style: _headerStyle,
-            textAlign: TextAlign.right,
-            overflow: TextOverflow.ellipsis,
-          ),
+          if (showItemWiseTax)
+            _TaxPercentHeaderCell(
+              onSelected: (value) => notifier.applyTaxPercentToAllLines(
+                saleTaxSlabs[value] ?? 0,
+              ),
+            )
+          else
+            const SizedBox.shrink(),
+          if (showItemWiseTax)
+            const Text(
+              'TAX AMT',
+              style: _headerStyle,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+            )
+          else
+            const SizedBox.shrink(),
           const Text(
             'AMOUNT',
             style: _headerStyle,
@@ -271,11 +307,13 @@ class _TotalsRow extends StatelessWidget {
     required this.totalQty,
     required this.totalTax,
     required this.showTaxTotals,
+    this.showFreeQty = false,
   });
 
   final double totalQty;
   final double totalTax;
   final bool showTaxTotals;
+  final bool showFreeQty;
 
   static const _valueStyle = TextStyle(
     fontSize: 12,
@@ -289,6 +327,7 @@ class _TotalsRow extends StatelessWidget {
       color: _headerBackground,
       height: _rowHeight,
       child: _LineItemsTableRow(
+        showFreeQty: showFreeQty,
         children: [
           const SizedBox.shrink(),
           const SizedBox.shrink(),
@@ -307,6 +346,7 @@ class _TotalsRow extends StatelessWidget {
             totalQty == 0 ? '0' : totalQty.toString(),
             style: _valueStyle,
           ),
+          if (showFreeQty) const SizedBox.shrink(),
           const SizedBox.shrink(),
           const SizedBox.shrink(),
           const SizedBox.shrink(),
@@ -472,10 +512,15 @@ class _LineItemRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(addPurchaseFormProvider(billId: billId).notifier);
+    final showFreeQty = ref
+        .watch(purchaseLineItemTableSettingsProvider)
+        .freeItemQuantity;
+    final showItemWiseTax = ref.watch(itemWiseTaxOnLineItemsProvider);
 
     return SizedBox(
       height: _rowHeight,
       child: _LineItemsTableRow(
+        showFreeQty: showFreeQty,
         children: [
           Text(
             '${index + 1}',
@@ -499,13 +544,13 @@ class _LineItemRow extends ConsumerWidget {
               tooltip: 'Delete row',
             ),
           ),
-          ItemNameAutocompleteField(
+          PurchaseItemNameAutocompleteField(
             value: item.itemName,
             onChanged: (value) => notifier.updateLineItem(
               index,
               item.copyWith(itemName: value),
             ),
-            onItemSelected: (catalogItem) =>
+            onItemSelected: (SaleItemOption catalogItem) =>
                 notifier.selectCatalogItem(index, catalogItem),
           ),
           _CompactTextField(
@@ -526,6 +571,17 @@ class _LineItemRow extends ConsumerWidget {
               item.copyWith(qty: value),
             ),
           ),
+          if (showFreeQty)
+            CompactNumberField(
+              value: item.freeQty,
+              hintText: '0',
+              integerOnly: true,
+              selectAllOnFocus: false,
+              onChanged: (value) => notifier.updateLineItem(
+                index,
+                item.copyWith(freeQty: value),
+              ),
+            ),
           SaleGenericSelectDropdown(
             value: item.unit,
             options: SaleDropdownOptions.units,
@@ -575,26 +631,32 @@ class _LineItemRow extends ConsumerWidget {
               ),
             ],
           ),
-          _TaxPercentCell(
-            enabled: item.priceIsTaxInclusive,
-            taxPercent: item.taxPercent,
-            onSelected: (value) => notifier.updateLineItem(
-              index,
-              item.copyWith(taxPercent: saleTaxSlabs[value] ?? 0),
-            ),
-          ),
-          Text(
-            item.priceIsTaxInclusive
-                ? PurchaseLineItemsTable._amountFormat.format(item.lineTax)
-                : '',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: 12,
-              color: item.priceIsTaxInclusive
-                  ? AppColors.textPrimary
-                  : AppColors.textSecondary,
-            ),
-          ),
+          if (showItemWiseTax)
+            _TaxPercentCell(
+              enabled: item.priceIsTaxInclusive,
+              taxPercent: item.taxPercent,
+              onSelected: (value) => notifier.updateLineItem(
+                index,
+                item.copyWith(taxPercent: saleTaxSlabs[value] ?? 0),
+              ),
+            )
+          else
+            const SizedBox.shrink(),
+          if (showItemWiseTax)
+            Text(
+              item.priceIsTaxInclusive
+                  ? PurchaseLineItemsTable._amountFormat.format(item.lineTax)
+                  : '',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: 12,
+                color: item.priceIsTaxInclusive
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
+              ),
+            )
+          else
+            const SizedBox.shrink(),
           Text(
             PurchaseLineItemsTable._amountFormat.format(item.amount),
             textAlign: TextAlign.right,

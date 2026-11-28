@@ -6,6 +6,7 @@ import 'package:billing_baba/features/other_income/data/other_income_remote_data
 import 'package:billing_baba/features/other_income/models/dto/other_income_dto.dart';
 import 'package:billing_baba/features/other_income/models/requests/other_income_requests.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _otherIncomesEntity = 'other_incomes';
@@ -55,7 +56,10 @@ class OtherIncomeMasterRepository {
       if (items.isEmpty) {
         var page = 1;
         while (true) {
-          final response = await _remote.listIncomeItems(page: page, limit: 100);
+          final response = await _remote.listIncomeItems(
+            page: page,
+            limit: 100,
+          );
           for (final dto in response.items) {
             await _local.upsertOtherIncomeItemFromDto(businessId, dto);
           }
@@ -69,7 +73,9 @@ class OtherIncomeMasterRepository {
     }
   }
 
-  Future<PaginatedOtherIncomesDto> listOtherIncomes(OtherIncomeListQuery query) async {
+  Future<PaginatedOtherIncomesDto> listOtherIncomes(
+    OtherIncomeListQuery query,
+  ) async {
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listOtherIncomes(
@@ -98,7 +104,10 @@ class OtherIncomeMasterRepository {
     return remote;
   }
 
-  Future<OtherIncomeDto> createOtherIncome(CreateOtherIncomeRequest request) async {
+  Future<OtherIncomeDto> createOtherIncome(
+    CreateOtherIncomeRequest request,
+  ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -137,6 +146,7 @@ class OtherIncomeMasterRepository {
     String id,
     UpdateOtherIncomeRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getOtherIncome(id);
     if (existing == null) {
@@ -175,6 +185,7 @@ class OtherIncomeMasterRepository {
   }
 
   Future<void> deleteOtherIncome(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     await _local.softDeleteOtherIncome(id, now);
@@ -217,6 +228,7 @@ class OtherIncomeMasterRepository {
   Future<IncomeCategoryDto> createCategory(
     CreateIncomeCategoryRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -247,6 +259,7 @@ class OtherIncomeMasterRepository {
     String id,
     UpdateIncomeCategoryRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getCategory(id);
     if (existing == null) {
@@ -305,6 +318,7 @@ class OtherIncomeMasterRepository {
   Future<IncomeItemDto> createOtherIncomeItem(
     CreateIncomeItemRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -337,6 +351,7 @@ class OtherIncomeMasterRepository {
     String id,
     UpdateIncomeItemRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getIncomeItem(id);
     if (existing == null) {
@@ -370,6 +385,7 @@ class OtherIncomeMasterRepository {
   }
 
   Future<void> deleteOtherIncomeItem(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     await _local.softDeleteOtherIncomeItem(id, now);
@@ -385,6 +401,7 @@ class OtherIncomeMasterRepository {
   }
 
   Future<void> deleteCategory(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     await _local.softDeleteCategory(id, now);

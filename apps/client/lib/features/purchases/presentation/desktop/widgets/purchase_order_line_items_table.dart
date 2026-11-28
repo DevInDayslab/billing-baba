@@ -2,7 +2,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/purchases/application/add_purchase_order_form_provider.dart';
 import 'package:billing_baba/features/purchases/models/purchase_bill_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
-import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/purchase_item_name_autocomplete_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
@@ -477,13 +477,13 @@ class _LineItemRow extends ConsumerWidget {
               tooltip: 'Delete row',
             ),
           ),
-          ItemNameAutocompleteField(
+          PurchaseItemNameAutocompleteField(
             value: item.itemName,
             onChanged: (value) => notifier.updateLineItem(
               index,
               item.copyWith(itemName: value),
             ),
-            onItemSelected: (catalogItem) =>
+            onItemSelected: (SaleItemOption catalogItem) =>
                 notifier.selectCatalogItem(index, catalogItem),
           ),
           _CompactTextField(

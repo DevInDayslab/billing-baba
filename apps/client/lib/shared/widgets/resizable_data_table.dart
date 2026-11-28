@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:flutter/gestures.dart';
@@ -7,7 +8,7 @@ import 'package:flutter/material.dart';
 
 const _defaultMaxColumnWidth = 420.0;
 const _gridBorderColor = Color(0xFFE0E0E0);
-const _resizeGripWidth = 6.0;
+const _resizeGripWidth = 14.0;
 const _headerHeight = 36.0;
 const _rowHeight = 44.0;
 
@@ -18,6 +19,8 @@ class ResizableDataColumn {
     this.minWidth = 48,
     this.maxWidth = _defaultMaxColumnWidth,
     this.resizable = true,
+    this.shrinkPriority = 5,
+    this.persistenceKey,
   });
 
   final Widget header;
@@ -25,6 +28,12 @@ class ResizableDataColumn {
   final double minWidth;
   final double maxWidth;
   final bool resizable;
+
+  /// Lower values shrink first when the table is squeezed to fit the viewport.
+  final int shrinkPriority;
+
+  /// Stable id for saving user-resized width across sessions.
+  final String? persistenceKey;
 }
 
 class ResizableDataRow {
@@ -41,8 +50,8 @@ class ResizableDataRow {
   final VoidCallback? onTap;
 }
 
-/// Excel-style table: fixed column widths, drag right border to resize one column,
-/// columns to the right shift horizontally, horizontal scroll when wider than viewport.
+/// Excel-style table: drag a column's right border to resize only that column
+/// (min/max clamped). Other columns keep their width; horizontal scroll when needed.
 class ResizableDataTable extends StatefulWidget {
   const ResizableDataTable({
     required this.columns,
@@ -51,6 +60,8 @@ class ResizableDataTable extends StatefulWidget {
     this.rowBorderColor = _gridBorderColor,
     this.shrinkToFit = false,
     this.expandToFill = true,
+    this.columnWidthsByKey,
+    this.onColumnWidthsChanged,
     super.key,
   });
 
@@ -58,6 +69,12 @@ class ResizableDataTable extends StatefulWidget {
   final List<ResizableDataRow> rows;
   final Color headerBackgroundColor;
   final Color rowBorderColor;
+
+  /// User-saved widths keyed by [ResizableDataColumn.persistenceKey].
+  final Map<String, double>? columnWidthsByKey;
+
+  /// Called after the user finishes resizing a column (or double-tap max).
+  final ValueChanged<Map<String, double>>? onColumnWidthsChanged;
 
   /// When true, proportionally narrows columns to fit the viewport instead of
   /// showing a horizontal scrollbar (until the user manually resizes a column).
@@ -75,25 +92,85 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
   late final ScrollController _horizontalScrollController;
   late List<double> _columnWidths;
   int? _activeResizeColumnIndex;
-  bool _hasManualResize = false;
+  bool _userManualLayout = false;
+  bool _isResizing = false;
 
   @override
   void initState() {
     super.initState();
     _horizontalScrollController = ScrollController();
-    _columnWidths = [
-      for (final column in widget.columns) column.initialWidth,
-    ];
+    _columnWidths = _resolveColumnWidths(widget);
+    _userManualLayout = _hasPersistedWidths(widget);
   }
 
   @override
   void didUpdateWidget(covariant ResizableDataTable oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.columns.length != widget.columns.length) {
-      _columnWidths = [
-        for (final column in widget.columns) column.initialWidth,
-      ];
-      _hasManualResize = false;
+    final columnsChanged = !_columnsLayoutEquals(
+      oldWidget.columns,
+      widget.columns,
+    );
+    final widthsLoaded =
+        oldWidget.columnWidthsByKey != widget.columnWidthsByKey &&
+        (widget.columnWidthsByKey?.isNotEmpty ?? false);
+
+    if (columnsChanged || widthsLoaded) {
+      _columnWidths = _resolveColumnWidths(widget);
+      _userManualLayout = _hasPersistedWidths(widget) || _userManualLayout;
+    }
+  }
+
+  bool _columnsLayoutEquals(
+    List<ResizableDataColumn> a,
+    List<ResizableDataColumn> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].persistenceKey != b[i].persistenceKey) return false;
+    }
+    return true;
+  }
+
+  bool _hasPersistedWidths(ResizableDataTable table) {
+    final saved = table.columnWidthsByKey;
+    if (saved == null || saved.isEmpty) return false;
+    for (final column in table.columns) {
+      final key = column.persistenceKey;
+      if (key != null && saved.containsKey(key)) return true;
+    }
+    return false;
+  }
+
+  List<double> _resolveColumnWidths(ResizableDataTable table) {
+    final saved = table.columnWidthsByKey;
+    return [
+      for (final column in table.columns) _widthForColumn(column, saved),
+    ];
+  }
+
+  double _widthForColumn(
+    ResizableDataColumn column,
+    Map<String, double>? saved,
+  ) {
+    final key = column.persistenceKey;
+    if (key != null && saved != null && saved.containsKey(key)) {
+      return saved[key]!.clamp(column.minWidth, column.maxWidth);
+    }
+    return column.initialWidth;
+  }
+
+  void _persistColumnWidths() {
+    final onChanged = widget.onColumnWidthsChanged;
+    if (onChanged == null) return;
+
+    final partial = <String, double>{};
+    for (var i = 0; i < widget.columns.length; i++) {
+      final key = widget.columns[i].persistenceKey;
+      if (key == null) continue;
+      partial[key] = _columnWidths[i];
+    }
+    if (partial.isNotEmpty) {
+      onChanged(partial);
     }
   }
 
@@ -102,9 +179,6 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
     _horizontalScrollController.dispose();
     super.dispose();
   }
-
-  double get _tableWidth =>
-      _columnWidths.fold<double>(0, (sum, width) => sum + width);
 
   List<double> _shrinkColumnWidthsToFit(
     List<double> widths,
@@ -125,7 +199,7 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
     total = fitted.fold<double>(0, (sum, w) => sum + w);
     var deficit = total - availableWidth;
     var guard = 0;
-    while (deficit > 0.5 && guard < 32) {
+    while (deficit > 0.5 && guard < 48) {
       guard++;
       final shrinkable = <int>[];
       for (var i = 0; i < fitted.length; i++) {
@@ -136,9 +210,22 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
       if (shrinkable.isEmpty) {
         break;
       }
-      final slice = deficit / shrinkable.length;
+      shrinkable.sort((a, b) {
+        final priorityCompare = widget.columns[a].shrinkPriority.compareTo(
+          widget.columns[b].shrinkPriority,
+        );
+        if (priorityCompare != 0) return priorityCompare;
+        final slackA = fitted[a] - widget.columns[a].minWidth;
+        final slackB = fitted[b] - widget.columns[b].minWidth;
+        return slackB.compareTo(slackA);
+      });
+      final lowestPriority = widget.columns[shrinkable.first].shrinkPriority;
+      final batch = shrinkable
+          .where((i) => widget.columns[i].shrinkPriority == lowestPriority)
+          .toList();
+      final slice = deficit / batch.length;
       var reduced = 0.0;
-      for (final index in shrinkable) {
+      for (final index in batch) {
         final column = widget.columns[index];
         final maxReduce = fitted[index] - column.minWidth;
         final reduce = math.min(slice, maxReduce);
@@ -180,6 +267,19 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
         delta -= add;
         if (delta < 0.5) break;
       }
+      if (delta > 0.5) {
+        var bestIndex = normalized.length - 1;
+        var bestPriority = -1;
+        for (var i = 0; i < normalized.length; i++) {
+          if (!widget.columns[i].resizable) continue;
+          final priority = widget.columns[i].shrinkPriority;
+          if (priority > bestPriority) {
+            bestPriority = priority;
+            bestIndex = i;
+          }
+        }
+        normalized[bestIndex] += delta;
+      }
       return normalized;
     }
 
@@ -211,71 +311,88 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
     return normalized;
   }
 
-  /// Expands resizable columns proportionally when the viewport is wider than
-  /// the natural table width so the grid fills available space (e.g. when the
-  /// sidebar collapses). When shrink-to-fit is enabled, narrows columns to avoid
-  /// horizontal scroll when the table is wider than the viewport.
+  /// Fits [_columnWidths] to the viewport (shrink low-priority columns first,
+  /// then distribute slack so the grid spans the full width).
   List<double> _displayColumnWidths(double availableWidth) {
-    if (_hasManualResize || !availableWidth.isFinite || availableWidth <= 0) {
+    if (!availableWidth.isFinite || availableWidth <= 0) {
       return List<double>.from(_columnWidths);
     }
 
-    final naturalWidth = _tableWidth;
-    if (naturalWidth > availableWidth && widget.shrinkToFit) {
-      return _shrinkColumnWidthsToFit(
-        List<double>.from(_columnWidths),
-        availableWidth,
-      );
+    var widths = List<double>.from(_columnWidths);
+    final naturalWidth = widths.fold<double>(0, (sum, w) => sum + w);
+    if (naturalWidth <= 0) {
+      return widths;
     }
 
-    if (naturalWidth >= availableWidth || !widget.expandToFill) {
-      return List<double>.from(_columnWidths);
+    if (_userManualLayout) {
+      return [
+        for (var i = 0; i < widths.length; i++)
+          widths[i].clamp(
+            widget.columns[i].minWidth,
+            widget.columns[i].maxWidth,
+          ),
+      ];
     }
 
-    var extra = availableWidth - naturalWidth;
-    final displayWidths = List<double>.from(_columnWidths);
+    if (widget.shrinkToFit && naturalWidth > availableWidth) {
+      widths = _shrinkColumnWidthsToFit(widths, availableWidth);
+    } else if (widget.expandToFill && naturalWidth < availableWidth) {
+      widths = _distributeSlackToViewport(widths, availableWidth);
+      widths = _normalizeWidthsToTarget(widths, availableWidth);
+    }
 
-    while (extra > 0.5) {
-      final growableIndices = <int>[];
-      var growableTotal = 0.0;
+    return widths;
+  }
 
-      for (var i = 0; i < widget.columns.length; i++) {
-        final column = widget.columns[i];
-        if (column.resizable && displayWidths[i] < column.maxWidth) {
-          growableIndices.add(i);
-          growableTotal += displayWidths[i];
-        }
+  /// Grows resizable columns so [widths] sum exactly to [targetWidth].
+  List<double> _distributeSlackToViewport(
+    List<double> widths,
+    double targetWidth,
+  ) {
+    final result = List<double>.from(widths);
+    var total = result.fold<double>(0, (sum, w) => sum + w);
+    var slack = targetWidth - total;
+    if (slack <= 0.5) {
+      return result;
+    }
+
+    final growable = <int>[
+      for (var i = 0; i < result.length; i++)
+        if (widget.columns[i].resizable) i,
+    ];
+    if (growable.isEmpty) {
+      result[result.length - 1] += slack;
+      return result;
+    }
+
+    growable.sort(
+      (a, b) => widget.columns[b].shrinkPriority.compareTo(
+        widget.columns[a].shrinkPriority,
+      ),
+    );
+
+    final growableTotal = growable.fold<double>(
+      0,
+      (sum, index) => sum + result[index],
+    );
+    if (growableTotal <= 0) {
+      final share = slack / growable.length;
+      for (final index in growable) {
+        result[index] += share;
       }
-
-      if (growableIndices.isEmpty || growableTotal <= 0) {
-        break;
-      }
-
-      var distributed = 0.0;
-      for (final index in growableIndices) {
-        final column = widget.columns[index];
-        final proportion = displayWidths[index] / growableTotal;
-        final targetWidth = displayWidths[index] + extra * proportion;
-        final nextWidth = targetWidth.clamp(column.minWidth, column.maxWidth);
-        distributed += nextWidth - displayWidths[index];
-        displayWidths[index] = nextWidth;
-      }
-
-      extra -= distributed;
-      if (distributed < 0.5) {
-        break;
+    } else {
+      for (final index in growable) {
+        result[index] += slack * (result[index] / growableTotal);
       }
     }
 
-    if (extra > 0.5) {
-      for (var i = widget.columns.length - 1; i >= 0; i--) {
-        if (!widget.columns[i].resizable) continue;
-        displayWidths[i] += extra;
-        break;
-      }
+    total = result.fold<double>(0, (sum, w) => sum + w);
+    final remainder = targetWidth - total;
+    if (remainder.abs() > 0.01) {
+      result[growable.first] += remainder;
     }
 
-    return displayWidths;
+    return result;
   }
 
   double _columnOffset(int columnIndex, List<double> widths) {
@@ -286,20 +403,23 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
     return offset;
   }
 
-  void _resizeColumn(int columnIndex, double delta) {
+  void _beginResizeSession(double viewportWidth) {
+    if (_userManualLayout) return;
+    _columnWidths = _displayColumnWidths(viewportWidth);
+    _userManualLayout = true;
+  }
+
+  void _resizeColumn(int columnIndex, double delta, double viewportWidth) {
     if (delta == 0) return;
 
+    _beginResizeSession(viewportWidth);
     final column = widget.columns[columnIndex];
-    final currentWidth = _columnWidths[columnIndex];
-    final nextWidth = (currentWidth + delta).clamp(
-      column.minWidth,
-      column.maxWidth,
-    );
-    if (nextWidth == currentWidth) return;
+    final current = _columnWidths[columnIndex];
+    final next = (current + delta).clamp(column.minWidth, column.maxWidth);
+    if (next == current) return;
 
     setState(() {
-      _hasManualResize = true;
-      _columnWidths[columnIndex] = nextWidth;
+      _columnWidths[columnIndex] = next;
     });
   }
 
@@ -313,37 +433,51 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
-        final displayWidths = _displayColumnWidths(availableWidth);
+        var displayWidths = _displayColumnWidths(availableWidth);
+        if (widget.expandToFill &&
+            !_userManualLayout &&
+            availableWidth.isFinite &&
+            availableWidth > 0 &&
+            displayWidths.isNotEmpty) {
+          displayWidths = _normalizeWidthsToTarget(
+            displayWidths,
+            availableWidth,
+          );
+        }
         final displayTableWidth = displayWidths.fold<double>(
           0,
           (sum, width) => sum + width,
         );
-        final childWidth = availableWidth.isFinite &&
-                !_hasManualResize &&
-                widget.expandToFill
-            ? math.max(displayTableWidth, availableWidth)
-            : displayTableWidth;
+        final layoutWidth = _userManualLayout || !widget.expandToFill
+            ? displayTableWidth
+            : math.max(displayTableWidth, availableWidth);
         final needsHorizontalScroll =
-            availableWidth.isFinite && displayTableWidth > availableWidth;
+            availableWidth.isFinite && displayTableWidth > availableWidth + 0.5;
 
         final table = SizedBox(
-          width: childWidth,
-          child: _buildTableBody(displayWidths, constraints),
+          width: layoutWidth,
+          child: _buildTableBody(
+            displayWidths: displayWidths,
+            constraints: constraints,
+            layoutWidth: layoutWidth,
+            viewportWidth: availableWidth,
+          ),
         );
 
         if (!needsHorizontalScroll) {
           return table;
         }
 
-        return Scrollbar(
+        return AppScrollbar(
           controller: _horizontalScrollController,
-          thumbVisibility: true,
-          interactive: true,
           notificationPredicate: (notification) => notification.depth == 0,
           child: SingleChildScrollView(
             controller: _horizontalScrollController,
             scrollDirection: Axis.horizontal,
             dragStartBehavior: DragStartBehavior.down,
+            physics: _isResizing
+                ? const NeverScrollableScrollPhysics()
+                : const ClampingScrollPhysics(),
             child: table,
           ),
         );
@@ -351,10 +485,12 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
     );
   }
 
-  Widget _buildTableBody(
-    List<double> displayWidths,
-    BoxConstraints constraints,
-  ) {
+  Widget _buildTableBody({
+    required List<double> displayWidths,
+    required BoxConstraints constraints,
+    required double layoutWidth,
+    required double viewportWidth,
+  }) {
     final dataRows = [
       for (final row in widget.rows) _buildDataRow(row, displayWidths),
     ];
@@ -363,9 +499,10 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
         : Positioned(
             left:
                 _columnOffset(_activeResizeColumnIndex!, displayWidths) +
-                displayWidths[_activeResizeColumnIndex!],
+                displayWidths[_activeResizeColumnIndex!] -
+                1,
             top: 0,
-            bottom: 0,
+            height: _headerHeight,
             child: IgnorePointer(
               child: Container(
                 width: 2,
@@ -392,31 +529,41 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
         ? rowsColumn
         : SizedBox(
             height: bodyMaxHeight,
-            child: Scrollbar(
-              thumbVisibility: true,
+            child: AppScrollbar(
               child: SingleChildScrollView(
                 child: rowsColumn,
               ),
             ),
           );
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildHeaderRow(displayWidths),
-            if (widget.rows.isNotEmpty) body,
-          ],
-        ),
-        ?resizeOverlay,
-      ],
+    return SizedBox(
+      width: layoutWidth,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHeaderRow(
+                displayWidths: displayWidths,
+                layoutWidth: layoutWidth,
+                viewportWidth: viewportWidth,
+              ),
+              if (widget.rows.isNotEmpty) body,
+            ],
+          ),
+          ?resizeOverlay,
+        ],
+      ),
     );
   }
 
-  Widget _buildHeaderRow(List<double> displayWidths) {
+  Widget _buildHeaderRow({
+    required List<double> displayWidths,
+    required double layoutWidth,
+    required double viewportWidth,
+  }) {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: widget.headerBackgroundColor,
@@ -425,6 +572,7 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
         ),
       ),
       child: SizedBox(
+        width: layoutWidth,
         height: _headerHeight,
         child: Stack(
           clipBehavior: Clip.none,
@@ -435,7 +583,14 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
                 for (var i = 0; i < widget.columns.length; i++)
                   _buildCell(
                     columnWidth: displayWidths[i],
-                    child: widget.columns[i].header,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: widget.columns[i].resizable
+                            ? _resizeGripWidth / 2
+                            : 0,
+                      ),
+                      child: widget.columns[i].header,
+                    ),
                   ),
               ],
             ),
@@ -451,12 +606,29 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
                   width: _resizeGripWidth,
                   child: _ColumnResizeGrip(
                     isActive: _activeResizeColumnIndex == i,
-                    onDragStart: () {
-                      setState(() => _activeResizeColumnIndex = i);
+                    onResizeStart: () {
+                      setState(() {
+                        _isResizing = true;
+                        _activeResizeColumnIndex = i;
+                        _beginResizeSession(viewportWidth);
+                      });
                     },
-                    onDragUpdate: (delta) => _resizeColumn(i, delta),
-                    onDragEnd: () {
-                      setState(() => _activeResizeColumnIndex = null);
+                    onResizeUpdate: (delta) =>
+                        _resizeColumn(i, delta, viewportWidth),
+                    onResizeEnd: () {
+                      setState(() {
+                        _isResizing = false;
+                        _activeResizeColumnIndex = null;
+                      });
+                      _persistColumnWidths();
+                    },
+                    onResizeToMax: () {
+                      _beginResizeSession(viewportWidth);
+                      setState(() {
+                        _userManualLayout = true;
+                        _columnWidths[i] = widget.columns[i].maxWidth;
+                      });
+                      _persistColumnWidths();
                     },
                   ),
                 ),
@@ -501,7 +673,9 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
       color: backgroundColor ?? Colors.transparent,
       child: InkWell(
         onTap: row.onTap,
-        hoverColor: listPanelSelectedRowColor.withValues(alpha: 0.65),
+        hoverColor: listPanelRowHoverColor,
+        highlightColor: listPanelRowPressedColor.withValues(alpha: 0.35),
+        splashColor: Colors.transparent,
         child: rowContent,
       ),
     );
@@ -528,37 +702,64 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
 class _ColumnResizeGrip extends StatefulWidget {
   const _ColumnResizeGrip({
     required this.isActive,
-    required this.onDragStart,
-    required this.onDragUpdate,
-    required this.onDragEnd,
+    required this.onResizeStart,
+    required this.onResizeUpdate,
+    required this.onResizeEnd,
+    required this.onResizeToMax,
   });
 
   final bool isActive;
-  final VoidCallback onDragStart;
-  final ValueChanged<double> onDragUpdate;
-  final VoidCallback onDragEnd;
+  final VoidCallback onResizeStart;
+  final ValueChanged<double> onResizeUpdate;
+  final VoidCallback onResizeEnd;
+  final VoidCallback onResizeToMax;
 
   @override
   State<_ColumnResizeGrip> createState() => _ColumnResizeGripState();
 }
 
 class _ColumnResizeGripState extends State<_ColumnResizeGrip> {
+  int? _activePointer;
+
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
       cursor: SystemMouseCursors.resizeColumn,
-      child: GestureDetector(
+      child: Listener(
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (_) => widget.onDragStart(),
-        onHorizontalDragUpdate: (details) {
-          widget.onDragUpdate(details.delta.dx);
+        onPointerDown: (event) {
+          if (event.buttons != kPrimaryMouseButton) return;
+          _activePointer = event.pointer;
+          widget.onResizeStart();
         },
-        onHorizontalDragEnd: (_) => widget.onDragEnd(),
-        onHorizontalDragCancel: widget.onDragEnd,
-        child: Center(
+        onPointerMove: (event) {
+          if (_activePointer != event.pointer) return;
+          if (event.delta.dx == 0) return;
+          widget.onResizeUpdate(event.delta.dx);
+        },
+        onPointerUp: (event) {
+          if (_activePointer != event.pointer) return;
+          _activePointer = null;
+          widget.onResizeEnd();
+        },
+        onPointerCancel: (event) {
+          if (_activePointer != event.pointer) return;
+          _activePointer = null;
+          widget.onResizeEnd();
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onDoubleTap: widget.onResizeToMax,
           child: Container(
-            width: widget.isActive ? 2 : 1,
-            color: widget.isActive ? AppColors.primary : _gridBorderColor,
+            width: double.infinity,
+            height: double.infinity,
+            alignment: Alignment.center,
+            color: Colors.transparent,
+            child: Container(
+              width: widget.isActive ? 2 : 1,
+              height: double.infinity,
+              color: widget.isActive ? AppColors.primary : _gridBorderColor,
+            ),
           ),
         ),
       ),

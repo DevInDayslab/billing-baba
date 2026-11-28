@@ -1,6 +1,6 @@
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
@@ -14,8 +14,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 const _hiddenAccent = Color(0xFF7C3AED);
 const _hiddenBg = Color(0xFFF3E8FF);
-const _outstandingAccent = Color(0xFFC62828);
-const _outstandingBg = Color(0xFFFFEBEE);
 
 final _currency = NumberFormat.currency(
   locale: 'en_IN',
@@ -23,7 +21,7 @@ final _currency = NumberFormat.currency(
   decimalDigits: 2,
 );
 
-/// Compact Hidden Ledger + Outstanding row below the POS customer field.
+/// Compact Hidden Ledger row below the POS customer field when applicable.
 class SaleInvoicePartyLedgerChips extends ConsumerWidget {
   const SaleInvoicePartyLedgerChips({
     required this.parties,
@@ -41,55 +39,37 @@ class SaleInvoicePartyLedgerChips extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final canViewHiddenLedger =
-        ref.watch(permissionServiceProvider).canViewHiddenLedger;
+    final canViewHiddenLedger = ref.watch(canUseHiddenLedgerProvider);
     final hiddenSummary = canViewHiddenLedger
         ? ref.watch(partyHiddenLedgerSummaryProvider(party.id))
         : null;
 
-    final hiddenBalance = hiddenSummary?.maybeWhen(
+    final hiddenBalance =
+        hiddenSummary?.maybeWhen(
           data: (summary) => summary.hiddenLedgerBalance,
           orElse: () => party.unrecoveredAmount,
         ) ??
         party.unrecoveredAmount;
 
     final showHidden = canViewHiddenLedger && hiddenBalance > 0;
-    final outstandingLabel = PartyModel.displayOutstanding(party.balance);
+    if (!showHidden) {
+      return const SizedBox.shrink();
+    }
 
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: Row(
         children: [
-          if (showHidden) ...[
-            Expanded(
-              child: _CompactLedgerChip(
-                label: 'Hidden Ledger',
-                amount: _currency.format(hiddenBalance),
-                tooltip:
-                    'Seller-only balance — not shown on customer bills or statements.',
-                icon: LucideIcons.book,
-                accent: _hiddenAccent,
-                background: _hiddenBg,
-                onTap: () => context.go(AppRoutes.partyHiddenLedger),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
           Expanded(
             child: _CompactLedgerChip(
-              label: 'Outstanding',
-              amount: outstandingLabel,
-              tooltip: 'Current party balance (receivable or payable).',
-              icon: LucideIcons.wallet,
-              accent: _outstandingAccent,
-              background: _outstandingBg,
-              showChevron: true,
-              onTap: () => context.go(
-                Uri(
-                  path: AppRoutes.partyDetails,
-                  queryParameters: {'partyId': party.id},
-                ).toString(),
-              ),
+              label: 'Hidden Ledger',
+              amount: _currency.format(hiddenBalance),
+              tooltip:
+                  'Seller-only balance — not shown on customer bills or statements.',
+              icon: LucideIcons.book,
+              accent: _hiddenAccent,
+              background: _hiddenBg,
+              onTap: () => context.go(AppRoutes.partyHiddenLedger),
             ),
           ),
         ],
@@ -118,7 +98,6 @@ class _CompactLedgerChip extends StatelessWidget {
     required this.accent,
     required this.background,
     required this.onTap,
-    this.showChevron = false,
   });
 
   final String label;
@@ -128,17 +107,17 @@ class _CompactLedgerChip extends StatelessWidget {
   final Color accent;
   final Color background;
   final VoidCallback onTap;
-  final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
     final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
       fontSize: 10,
+      fontWeight: FontWeight.w500,
       color: AppColors.textSecondary,
       height: 1.2,
     );
     final amountStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: FontWeight.w700,
       color: accent,
       height: 1.2,
@@ -189,12 +168,6 @@ class _CompactLedgerChip extends StatelessWidget {
                   style: amountStyle,
                 ),
               ),
-              if (showChevron)
-                Icon(
-                  Icons.chevron_right,
-                  size: 14,
-                  color: AppColors.textSecondary.withValues(alpha: 0.7),
-                ),
             ],
           ),
         ),

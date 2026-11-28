@@ -205,11 +205,12 @@ abstract final class Validators {
     return null;
   }
 
-  /// Strips non-digits and caps length at 10 for phone inputs.
+  /// Strips non-digits and returns a 10-digit Indian mobile for display/input.
   static String sanitizePhoneInput(String value) {
-    final digits = value.replaceAll(RegExp(r'\D'), '');
-    if (digits.length <= 10) return digits;
-    return digits.substring(0, 10);
+    if (value.trim().isEmpty) return '';
+    final normalized = normalizeIndianPhone(value);
+    if (normalized != null) return normalized;
+    return value.replaceAll(RegExp(r'\D'), '');
   }
 
   /// Returns a 10-digit Indian mobile number when possible.
@@ -268,5 +269,12 @@ abstract final class Validators {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return trimmed;
     return '${trimmed[0].toUpperCase()}${trimmed.substring(1)}';
+  }
+
+  /// Party and item master names are stored in uppercase.
+  static String normalizeMasterName(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return trimmed;
+    return trimmed.toUpperCase();
   }
 }

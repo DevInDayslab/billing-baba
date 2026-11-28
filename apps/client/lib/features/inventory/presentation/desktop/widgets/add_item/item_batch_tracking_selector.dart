@@ -18,49 +18,47 @@ class ItemBatchTrackingSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Radio<bool>(
-            value: true,
-            groupValue: enabled,
-            onChanged: (_) => onEnabledChanged(true),
-            activeColor: AppColors.primary,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
+    return Row(
+      children: [
+        Radio<bool>(
+          value: true,
+          groupValue: enabled,
+          onChanged: (_) => onEnabledChanged(true),
+          activeColor: AppColors.primary,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+        Text(
+          'Batch Tracking',
+          style: AppTypography.inter(
+            fontSize: AppTypography.bodyMediumSize,
+            color: AppColors.textPrimary,
           ),
-          Text(
-            'Batch Tracking',
-            style: AppTypography.inter(
-              fontSize: AppTypography.bodyMediumSize,
-              color: AppColors.textPrimary,
+        ),
+        const SizedBox(width: 4),
+        SettingsInfoHoverIcon(
+          heading: 'Batch Tracking',
+          sections: ItemSettingsInfoCatalog.sectionsFor(
+            ItemSettingsInfoKey.batchTracking,
+          ),
+        ),
+        if (enabled) ...[
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: onClearTracking,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'Clear Tracking',
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(width: 4),
-          SettingsInfoHoverIcon(
-            heading: 'Batch Tracking',
-            sections: ItemSettingsInfoCatalog.sectionsFor(
-              ItemSettingsInfoKey.batchTracking,
-            ),
-          ),
-          const Spacer(),
-          if (enabled)
-            TextButton(
-              onPressed: onClearTracking,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: const Text(
-                'Clear Tracking',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
         ],
-      ),
+      ],
     );
   }
 }

@@ -1,6 +1,12 @@
+/// Allocation state of a payment-in receipt (not invoice payment status).
 enum PaymentInStatus {
+  /// Fully linked to open sale invoices.
   paid,
+
+  /// Partly linked; remainder is party advance.
   partial,
+
+  /// Not linked to any invoice — counts as party advance (Vyapar "Unused").
   unused,
 }
 

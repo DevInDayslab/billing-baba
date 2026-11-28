@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/features/app_update/application/auto_update_backup_service.dart';
 import 'package:billing_baba/features/app_update/application/update_providers.dart';
 import 'package:billing_baba/features/app_update/application/update_safety_gate.dart';
@@ -34,7 +35,21 @@ class UpdateController extends Notifier<UpdateState> {
 
   Future<void> checkAutomatically() async {
     if (!AppConfig.updateManifestConfigured) return;
-    if (state.status == UpdateStatus.checking) return;
+    // Never reset the state of a check or install that is already running.
+    final inFlight = switch (state.status) {
+      UpdateStatus.checking ||
+      UpdateStatus.checkingSafety ||
+      UpdateStatus.backingUp ||
+      UpdateStatus.downloading ||
+      UpdateStatus.verifying ||
+      UpdateStatus.readyToInstall ||
+      UpdateStatus.installing => true,
+      UpdateStatus.idle ||
+      UpdateStatus.upToDate ||
+      UpdateStatus.updateAvailable ||
+      UpdateStatus.error => false,
+    };
+    if (inFlight) return;
     await _checkInternal(manual: false);
   }
 
@@ -138,10 +153,13 @@ class UpdateController extends Notifier<UpdateState> {
     state = state.copyWith(status: UpdateStatus.backingUp, clearError: true);
     try {
       await ref.read(autoUpdateBackupServiceProvider).createPreUpdateBackup();
-    } on Object catch (e) {
+    } on Object catch (e, st) {
+      LoggingService.instance.error('[UPDATE] pre-update backup failed', e, st);
+      if (!ref.mounted) return;
       state = state.copyWith(
         status: UpdateStatus.error,
-        errorMessage: 'Backup failed: $e',
+        errorMessage:
+            'Something went wrong while backing up your data. Please try again.',
         canRetry: true,
       );
       return;
@@ -171,10 +189,18 @@ class UpdateController extends Notifier<UpdateState> {
           );
         },
       );
-    } on Object catch (e) {
+    } on Object catch (e, st) {
+      LoggingService.instance.error(
+        '[UPDATE] installer download failed',
+        e,
+        st,
+      );
+      if (!ref.mounted) return;
       state = state.copyWith(
         status: UpdateStatus.error,
-        errorMessage: 'Download failed: $e',
+        errorMessage:
+            'Something went wrong while downloading the update. '
+            'Please try again later.',
         canRetry: true,
         clearProgress: true,
       );

@@ -17,8 +17,8 @@ class SubscriptionService {
 
   Future<List<PurchaseHistory>> getHistory() => _repository.fetchHistory();
 
-  Future<CreateOrderResult> createOrder(SubscriptionPlanType planType) {
-    return _repository.createOrder(planType);
+  Future<CreateOrderResult> createOrder({required String planId}) {
+    return _repository.createOrder(planId: planId);
   }
 
   Future<VerifyPaymentResult> verifyPayment({
@@ -34,4 +34,6 @@ class SubscriptionService {
       razorpaySignature: razorpaySignature,
     );
   }
+
+  Future<void> cancelSubscription() => _repository.cancelSubscription();
 }

@@ -1,0 +1,166 @@
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
+
+/// MRP discounts, min wholesale qty, and wholesale tax mode in item `custom_fields`.
+abstract final class ItemPricingFormCodec {
+  static const mrpSaleDiscountKey = '_bb_mrp_sale_discount';
+  static const mrpSaleDiscountKindKey = '_bb_mrp_sale_discount_kind';
+  static const mrpWholesaleDiscountKey = '_bb_mrp_wholesale_discount';
+  static const mrpWholesaleDiscountKindKey = '_bb_mrp_wholesale_discount_kind';
+  static const salePriceDiscountKey = '_bb_sale_price_discount';
+  static const salePriceDiscountKindKey = '_bb_sale_price_discount_kind';
+  static const minWholesaleQtyKey = '_bb_min_wholesale_qty';
+  static const minWholesaleQtyUnitIdKey = '_bb_min_wholesale_qty_unit_id';
+  static const wholesalePriceTaxModeKey = '_bb_wholesale_price_tax_mode';
+
+  static void applyFormState(
+    Map<String, String> target,
+    AddItemFormState form,
+  ) {
+    _writeDouble(target, mrpSaleDiscountKey, form.mrpSaleDiscount);
+    _writeDiscountKind(
+      target,
+      mrpSaleDiscountKindKey,
+      form.mrpSaleDiscountKind,
+    );
+    _writeDouble(target, mrpWholesaleDiscountKey, form.mrpWholesaleDiscount);
+    _writeDiscountKind(
+      target,
+      mrpWholesaleDiscountKindKey,
+      form.mrpWholesaleDiscountKind,
+    );
+    _writeDouble(target, salePriceDiscountKey, form.salePriceDiscount);
+    _writeDiscountKind(
+      target,
+      salePriceDiscountKindKey,
+      form.salePriceDiscountKind,
+    );
+    _writeDouble(target, minWholesaleQtyKey, form.minWholesaleQty);
+    final minUnitId = form.minWholesaleQtyUnitId?.trim();
+    if (minUnitId != null && minUnitId.isNotEmpty) {
+      target[minWholesaleQtyUnitIdKey] = minUnitId;
+    } else {
+      target.remove(minWholesaleQtyUnitIdKey);
+    }
+    target[wholesalePriceTaxModeKey] = _taxModeStorage(
+      form.wholesalePriceTaxMode,
+    );
+  }
+
+  static PricingFormSnapshot readFrom(Object? customFields) {
+    final map = ItemPricingTaxCodec.decodeAllStringFields(customFields);
+    if (map.isEmpty) return const PricingFormSnapshot();
+
+    return PricingFormSnapshot(
+      mrpSaleDiscount: _readDouble(map[mrpSaleDiscountKey]),
+      mrpSaleDiscountKind: _readDiscountKind(map[mrpSaleDiscountKindKey]),
+      mrpWholesaleDiscount: _readDouble(map[mrpWholesaleDiscountKey]),
+      mrpWholesaleDiscountKind: _readDiscountKind(
+        map[mrpWholesaleDiscountKindKey],
+      ),
+      salePriceDiscount: _readDouble(map[salePriceDiscountKey]),
+      salePriceDiscountKind: _readDiscountKind(map[salePriceDiscountKindKey]),
+      minWholesaleQty: _readDouble(map[minWholesaleQtyKey]),
+      minWholesaleQtyUnitId: _emptyToNull(map[minWholesaleQtyUnitIdKey]),
+      wholesalePriceTaxMode: _readTaxMode(map[wholesalePriceTaxModeKey]),
+    );
+  }
+
+  static void _writeDouble(
+    Map<String, String> target,
+    String key,
+    double value,
+  ) {
+    if (value <= 0) {
+      target.remove(key);
+      return;
+    }
+    target[key] = _formatNumber(value);
+  }
+
+  static void _writeDiscountKind(
+    Map<String, String> target,
+    String key,
+    PriceDiscountKind kind,
+  ) {
+    if (kind == PriceDiscountKind.percentage) {
+      target.remove(key);
+      return;
+    }
+    target[key] = 'amount';
+  }
+
+  static double? _readDouble(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    return double.tryParse(raw.trim());
+  }
+
+  static PriceDiscountKind? _readDiscountKind(String? raw) {
+    final value = raw?.trim().toLowerCase();
+    if (value == null || value.isEmpty || value == 'percentage') {
+      return PriceDiscountKind.percentage;
+    }
+    if (value == 'amount') return PriceDiscountKind.amount;
+    return null;
+  }
+
+  static PriceTaxMode? _readTaxMode(String? raw) {
+    final value = raw?.trim().toLowerCase();
+    if (value == null || value.isEmpty) return null;
+    return switch (value) {
+      'with_tax' => PriceTaxMode.withTax,
+      'without_tax' => PriceTaxMode.withoutTax,
+      _ => null,
+    };
+  }
+
+  static String _taxModeStorage(PriceTaxMode mode) => switch (mode) {
+    PriceTaxMode.withTax => 'with_tax',
+    PriceTaxMode.withoutTax => 'without_tax',
+  };
+
+  static String _formatNumber(double value) {
+    if (value == value.roundToDouble()) {
+      return value.toStringAsFixed(0);
+    }
+    return value.toStringAsFixed(4).replaceAll(RegExp(r'\.?0+$'), '');
+  }
+
+  static String? _emptyToNull(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+}
+
+class PricingFormSnapshot {
+  const PricingFormSnapshot({
+    this.mrpSaleDiscount,
+    this.mrpSaleDiscountKind,
+    this.mrpWholesaleDiscount,
+    this.mrpWholesaleDiscountKind,
+    this.salePriceDiscount,
+    this.salePriceDiscountKind,
+    this.minWholesaleQty,
+    this.minWholesaleQtyUnitId,
+    this.wholesalePriceTaxMode,
+  });
+
+  final double? mrpSaleDiscount;
+  final PriceDiscountKind? mrpSaleDiscountKind;
+  final double? mrpWholesaleDiscount;
+  final PriceDiscountKind? mrpWholesaleDiscountKind;
+  final double? salePriceDiscount;
+  final PriceDiscountKind? salePriceDiscountKind;
+  final double? minWholesaleQty;
+  final String? minWholesaleQtyUnitId;
+  final PriceTaxMode? wholesalePriceTaxMode;
+
+  bool get hasAny =>
+      mrpSaleDiscount != null ||
+      mrpWholesaleDiscount != null ||
+      salePriceDiscount != null ||
+      minWholesaleQty != null ||
+      minWholesaleQtyUnitId != null ||
+      wholesalePriceTaxMode != null;
+}

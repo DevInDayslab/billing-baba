@@ -46,4 +46,4 @@ final class InventoryServiceProvider
   }
 }
 
-String _$inventoryServiceHash() => r'9aa171813c975f27e8aa350cdc1fa2a1e2d50855';
+String _$inventoryServiceHash() => r'f3ac9e7a3c67ca24f3b68c7c819557b9024b3eeb';

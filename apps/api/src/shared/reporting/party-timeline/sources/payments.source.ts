@@ -79,6 +79,13 @@ export const paymentsTimelineSource: PartyTimelineSource = {
         const unused = Math.max(0, total - allocated);
         const direction = row.direction as 'received' | 'paid';
 
+        const allocationStatus =
+          allocated <= 0 && total > 0
+            ? 'Unused'
+            : unused <= 0
+              ? 'Paid'
+              : 'Partial';
+
         return {
           id: row.id,
           source: 'payments' as const,
@@ -92,9 +99,9 @@ export const paymentsTimelineSource: PartyTimelineSource = {
           total: normalizeTimelineMoney(total),
           balance: normalizeTimelineMoney(unused),
           dueDate: null,
-          status: unused > 0 ? 'Unpaid' : 'Paid',
+          status: allocationStatus,
           direction,
-          paymentStatus: unused > 0 ? 'Unpaid' : 'Paid',
+          paymentStatus: allocationStatus,
         };
       });
   },

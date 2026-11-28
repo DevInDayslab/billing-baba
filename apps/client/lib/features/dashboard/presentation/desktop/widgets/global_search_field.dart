@@ -1,11 +1,13 @@
-import 'package:billing_baba/core/router/app_routes.dart';
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/dashboard/application/global_search_navigation.dart';
 import 'package:billing_baba/features/dashboard/application/global_search_provider.dart';
 import 'package:billing_baba/features/dashboard/models/global_search_result.dart';
+import 'package:billing_baba/features/search/application/global_search_rotating_hints.dart';
 import 'package:billing_baba/shared/utils/debouncer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 class GlobalSearchField extends ConsumerStatefulWidget {
   const GlobalSearchField({super.key});
@@ -21,23 +23,56 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
   final _debouncer = Debouncer();
   OverlayEntry? _overlayEntry;
   var _focused = false;
+  var _hintIndex = 0;
+  Timer? _hintTimer;
 
   @override
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocusChange);
+    _controller.addListener(_onTextChange);
+    _hintTimer = Timer.periodic(
+      GlobalSearchRotatingHints.rotationInterval,
+      (_) => _advanceHint(),
+    );
+  }
+
+  void _onTextChange() {
+    if (mounted) setState(() {});
+  }
+
+  void _advanceHint() {
+    if (!mounted || _focusNode.hasFocus || _controller.text.isNotEmpty) {
+      return;
+    }
+    final count = GlobalSearchRotatingHints.hints.length;
+    if (count <= 1) return;
+    setState(() {
+      _hintIndex = (_hintIndex + 1) % count;
+    });
+  }
+
+  String? get _idleHintText {
+    if (_focused || _controller.text.isNotEmpty) return null;
+    return GlobalSearchRotatingHints.hints[_hintIndex];
   }
 
   void _onFocusChange() {
     final focused = _focusNode.hasFocus;
     if (focused == _focused) return;
     setState(() => _focused = focused);
+    if (!focused && _controller.text.trim().length < 2) {
+      _removeOverlay();
+    }
   }
 
   @override
   void dispose() {
     _removeOverlay();
+    _hintTimer?.cancel();
+    _debouncer.dispose();
     _focusNode.removeListener(_onFocusChange);
+    _controller.removeListener(_onTextChange);
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -45,9 +80,14 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
 
   void _onQueryChanged(String value) {
     _debouncer.run(() {
+      if (!mounted) return;
       ref.read(globalSearchQueryProvider.notifier).setQuery(value);
       if (value.trim().length >= 2) {
-        _showOverlay();
+        if (_overlayEntry == null) {
+          _showOverlay();
+        } else {
+          _overlayEntry?.markNeedsBuild();
+        }
       } else {
         _removeOverlay();
       }
@@ -76,7 +116,9 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
               borderRadius: AppRadius.mdBorder,
               child: SizedBox(
                 width: fieldWidth,
-                child: _SearchResults(onSelected: _removeOverlay),
+                child: _SearchResults(
+                  onSelected: _onResultSelected,
+                ),
               ),
             ),
           ),
@@ -86,6 +128,13 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
     Overlay.of(context).insert(_overlayEntry!);
   }
 
+  void _onResultSelected() {
+    _removeOverlay();
+    _controller.clear();
+    ref.read(globalSearchQueryProvider.notifier).setQuery('');
+    _focusNode.unfocus();
+  }
+
   void _removeOverlay() {
     _overlayEntry?.remove();
     _overlayEntry = null;
@@ -93,6 +142,13 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(globalSearchResultsProvider, (_, _) {
+      _overlayEntry?.markNeedsBuild();
+    });
+    ref.listen(globalSearchItemResultsProvider, (_, _) {
+      _overlayEntry?.markNeedsBuild();
+    });
+
     return CompositedTransformTarget(
       link: _layerLink,
       child: TextField(
@@ -100,7 +156,7 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
         focusNode: _focusNode,
         onChanged: _onQueryChanged,
         decoration: InputDecoration(
-          hintText: 'Search parties, items, invoices, bills...',
+          hintText: _idleHintText,
           hintStyle: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 13,
@@ -111,7 +167,6 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
             size: 20,
           ),
           filled: true,
-          // Blends with top bar when idle; grey fill when focused.
           fillColor: _focused ? AppColors.background : AppColors.surface,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
@@ -147,6 +202,7 @@ class _SearchResults extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final resultsAsync = ref.watch(globalSearchResultsProvider);
+    final itemResults = ref.watch(globalSearchItemResultsProvider);
 
     return resultsAsync.when(
       loading: () => const Padding(
@@ -163,7 +219,8 @@ class _SearchResults extends ConsumerWidget {
         padding: EdgeInsets.all(AppSpacing.md),
         child: Text('Search failed', style: TextStyle(fontSize: 13)),
       ),
-      data: (results) {
+      data: (documents) {
+        final results = mergeGlobalSearchResults(documents, itemResults);
         if (results.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(AppSpacing.md),
@@ -193,8 +250,8 @@ class _SearchResults extends ConsumerWidget {
                   style: const TextStyle(fontSize: 11),
                 ),
                 onTap: () {
+                  GlobalSearchNavigation.openResult(context, ref, result);
                   onSelected();
-                  _navigate(context, result);
                 },
               );
             },
@@ -212,21 +269,4 @@ class _SearchResults extends ConsumerWidget {
     GlobalSearchResultType.expense => Icons.payments_outlined,
     GlobalSearchResultType.payment => Icons.account_balance_wallet_outlined,
   };
-
-  void _navigate(BuildContext context, GlobalSearchResult result) {
-    switch (result.type) {
-      case GlobalSearchResultType.party:
-        context.go(AppRoutes.partyDetails);
-      case GlobalSearchResultType.item:
-        context.go(AppRoutes.items);
-      case GlobalSearchResultType.saleInvoice:
-        context.go(AppRoutes.saleInvoices);
-      case GlobalSearchResultType.purchaseBill:
-        context.go(AppRoutes.purchaseBills);
-      case GlobalSearchResultType.expense:
-        context.go(AppRoutes.purchaseExpenses);
-      case GlobalSearchResultType.payment:
-        context.go(AppRoutes.salePaymentIn);
-    }
-  }
 }

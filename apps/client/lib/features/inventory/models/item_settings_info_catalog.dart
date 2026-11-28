@@ -12,7 +12,6 @@ enum ItemSettingsInfoKey {
   defaultUnit,
   itemCategory,
   partyWiseItemRate,
-  description,
   itemWiseTax,
   itemWiseDiscount,
   updateSalePriceFromTxn,
@@ -85,13 +84,11 @@ abstract final class ItemSettingsInfoCatalog {
         why:
             'If you want to sell items at different prices to different parties, you can turn this on. Vyapar will show you the last Sale/Purchase price of item to the party selected in transaction forms.',
       ),
-      ItemSettingsInfoKey.description => _whatOnly(
-        'Enables you to add description for an item.',
-      ),
       ItemSettingsInfoKey.itemWiseTax => _sections(
         what:
             'Enables you to apply tax separately for each item in your sale and purchase transactions.',
-        why: 'In case you are charging different tax on each item, you can enable this.',
+        why:
+            'In case you are charging different tax on each item, you can enable this.',
       ),
       ItemSettingsInfoKey.itemWiseDiscount => _sections(
         what:
@@ -132,8 +129,9 @@ abstract final class ItemSettingsInfoCatalog {
     };
   }
 
-  static List<SettingsInfoSection> _whatOnly(String what) =>
-      [SettingsInfoSection(title: 'What is this?', body: what)];
+  static List<SettingsInfoSection> _whatOnly(String what) => [
+    SettingsInfoSection(title: 'What is this?', body: what),
+  ];
 
   static List<SettingsInfoSection> _sections({
     required String what,

@@ -8,11 +8,11 @@ import 'package:billing_baba/features/dashboard/presentation/mobile/application/
 import 'package:billing_baba/features/dashboard/presentation/mobile/widgets/home/mobile_home_transaction_date_filters.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/widgets/home/mobile_home_transaction_type_tabs.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/widgets/mobile_home_transaction_card.dart';
+import 'package:billing_baba/shared/widgets/mobile/mobile_bottom_navigation.dart';
 import 'package:billing_baba/features/dashboard/presentation/utils/navigate_to_home_transaction.dart';
 import 'package:billing_baba/features/parties/presentation/utils/party_ledger_transaction_table_actions.dart';
 import 'package:billing_baba/features/reports/utils/report_export_helpers.dart';
 import 'package:billing_baba/shared/widgets/app_error.dart';
-import 'package:billing_baba/shared/widgets/mobile/mobile_bottom_navigation.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_empty_state.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_transaction_type_filter_sheet.dart';
 import 'package:flutter/material.dart';
@@ -22,12 +22,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class MobileHomeTransactionDetailsTab extends ConsumerStatefulWidget {
   const MobileHomeTransactionDetailsTab({
-    required this.scrollChrome,
+    this.scrollChrome,
     super.key,
   });
 
-  /// Search + home tabs — scrolls with content (Items-style).
-  final Widget scrollChrome;
+  /// Optional chrome that scrolls with this tab.
+  final Widget? scrollChrome;
 
   @override
   ConsumerState<MobileHomeTransactionDetailsTab> createState() =>
@@ -203,7 +203,8 @@ class _MobileHomeTransactionDetailsTabState
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(child: widget.scrollChrome),
+          if (widget.scrollChrome != null)
+            SliverToBoxAdapter(child: widget.scrollChrome),
           SliverToBoxAdapter(
             child: _sectionHeader(
               primary: primary,
@@ -243,7 +244,7 @@ class _MobileHomeTransactionDetailsTabState
                 // Shell extendBody: inset so content centers above the nav.
                 child: Padding(
                   padding: EdgeInsets.only(
-                    bottom: MobileBottomNavigation.contentBottomPadding(
+                    bottom: MobileBottomNavigation.homeTabScrollBottomInset(
                       context,
                     ),
                   ),
@@ -256,7 +257,7 @@ class _MobileHomeTransactionDetailsTabState
                 hasScrollBody: false,
                 child: Padding(
                   padding: EdgeInsets.only(
-                    bottom: MobileBottomNavigation.contentBottomPadding(
+                    bottom: MobileBottomNavigation.homeTabScrollBottomInset(
                       context,
                     ),
                   ),
@@ -284,7 +285,7 @@ class _MobileHomeTransactionDetailsTabState
                     hasScrollBody: false,
                     child: Padding(
                       padding: EdgeInsets.only(
-                        bottom: MobileBottomNavigation.contentBottomPadding(
+                        bottom: MobileBottomNavigation.homeTabScrollBottomInset(
                           context,
                         ),
                       ),
@@ -304,7 +305,7 @@ class _MobileHomeTransactionDetailsTabState
                     AppSpacing.lg,
                     AppSpacing.sm,
                     AppSpacing.lg,
-                    MobileBottomNavigation.contentBottomPadding(context),
+                    MobileBottomNavigation.homeTabScrollBottomInset(context),
                   ),
                   sliver: SliverList.separated(
                     itemCount: transactions.length,
@@ -314,7 +315,9 @@ class _MobileHomeTransactionDetailsTabState
                       final item = transactions[index];
                       return MobileHomeTransactionCard(
                         item: item,
-                        onTap: () => navigateToHomeTransaction(context, item),
+                        onTap: () => unawaited(
+                          navigateToHomeTransaction(context, ref, item),
+                        ),
                         onPrint: () => _handlePrint(item),
                         onShare: () => _handleShare(item),
                       );

@@ -89,7 +89,7 @@ class _InventoryItemWorkspaceState
   final FocusNode _listFocusNode = FocusNode();
   int _focusedIndex = 0;
   int _searchResetToken = 0;
-  InventoryListPanelQtySort _qtySort = const InventoryListPanelQtySort();
+  InventoryListPanelSort _listSort = const InventoryListPanelSort();
 
   @override
   void dispose() {
@@ -115,11 +115,11 @@ class _InventoryItemWorkspaceState
     });
   }
 
-  void _toggleQtySort() {
+  void _toggleSort(InventoryListPanelSortColumn column) {
     setState(() {
-      _qtySort = _qtySort.cycle();
+      _listSort = _listSort.toggle(column);
       _syncFocusedIndexToSelection(
-        sortInventoryListPanelItems(widget.items, _qtySort),
+        sortInventoryListPanelItems(widget.items, _listSort),
       );
     });
   }
@@ -132,7 +132,7 @@ class _InventoryItemWorkspaceState
   }
 
   void _moveFocus(int delta) {
-    final items = sortInventoryListPanelItems(widget.items, _qtySort);
+    final items = sortInventoryListPanelItems(widget.items, _listSort);
     if (items.isEmpty) return;
     setState(() {
       _focusedIndex = (_focusedIndex + delta).clamp(0, items.length - 1);
@@ -142,7 +142,7 @@ class _InventoryItemWorkspaceState
   }
 
   void _selectFocused() {
-    final items = sortInventoryListPanelItems(widget.items, _qtySort);
+    final items = sortInventoryListPanelItems(widget.items, _listSort);
     if (items.isEmpty) return;
     final item = items[_focusedIndex.clamp(0, items.length - 1)];
     _selectItem(item.id);
@@ -159,7 +159,7 @@ class _InventoryItemWorkspaceState
 
   @override
   Widget build(BuildContext context) {
-    final items = sortInventoryListPanelItems(widget.items, _qtySort);
+    final items = sortInventoryListPanelItems(widget.items, _listSort);
     final selectedId = widget.selectedId;
 
     if (selectedId != null && items.isNotEmpty) {
@@ -221,15 +221,14 @@ class _InventoryItemWorkspaceState
           hasMore: widget.hasMore,
           isLoadingMore: widget.isLoadingMore,
           onItemSelected: _selectItem,
-          onSearchMatchSelected: (item) => _selectItem(item.id),
           onItemDoubleTap: widget.onItemDoubleTap,
           onAddPressed: widget.onAddPressed,
           onImportItems: widget.onImportItems,
           itemType: widget.itemType,
           onMenuSelected: widget.onMenuSelected,
           toolbarMenuItems: widget.toolbarMenuItems,
-          qtySort: _qtySort,
-          onQtySortToggle: _toggleQtySort,
+          listSort: _listSort,
+          onSortToggle: _toggleSort,
         ),
       ),
       detailPanel: selectedId == null || detailItem == null

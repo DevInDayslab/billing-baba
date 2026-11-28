@@ -73,13 +73,12 @@ class OtherIncomeResizableTable extends ConsumerWidget {
         notifier,
         partyOptions,
       ),
-      IncomeCategoryVariant.paymentInDiscount =>
-        _buildPaymentInDiscountColumns(
-          filters,
-          notifier,
-          partyOptions,
-          actions,
-        ),
+      IncomeCategoryVariant.paymentInDiscount => _buildPaymentInDiscountColumns(
+        filters,
+        notifier,
+        partyOptions,
+        actions,
+      ),
       IncomeCategoryVariant.standard => _buildStandardColumns(
         filters,
         notifier,

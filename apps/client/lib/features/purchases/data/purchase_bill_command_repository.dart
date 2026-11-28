@@ -1,15 +1,19 @@
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/documents/data/local_document_number_service.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/inventory/data/inventory_document_stock_applier.dart';
 import 'package:billing_baba/features/purchases/data/purchase_document_payload_builder.dart';
 import 'package:billing_baba/features/purchases/data/purchase_local_data_source.dart';
 import 'package:billing_baba/features/purchases/models/dto/purchase_document_dto.dart';
 import 'package:billing_baba/features/purchases/models/purchase_document_draft_input.dart';
 import 'package:billing_baba/features/purchases/purchase_constants.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _purchaseDocumentsEntity = 'purchase_documents';
@@ -33,6 +37,7 @@ class PurchaseBillCommandRepository {
     required this._syncQueue,
     required this._numbering,
     required this._businessIdReader,
+    this._settingsReader,
     this._deviceIdReader,
     this._stockApplier,
   });
@@ -40,6 +45,7 @@ class PurchaseBillCommandRepository {
   final PurchaseLocalDataSource _local;
   final SyncQueue _syncQueue;
   final LocalDocumentNumberService _numbering;
+  final Future<SaleInvoiceSettings?> Function()? _settingsReader;
   final String Function() _businessIdReader;
   final String? Function()? _deviceIdReader;
   final InventoryDocumentStockApplier? _stockApplier;
@@ -56,6 +62,7 @@ class PurchaseBillCommandRepository {
     PurchaseDocumentDraftInput input, {
     required Map<String, String> itemNameToId,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final documentId = input.documentId ?? _uuid.v4();
@@ -70,12 +77,16 @@ class PurchaseBillCommandRepository {
         ? <String>{}
         : existing.lines.map((line) => line.id).toSet();
 
-    final documentNumber =
-        existing?.documentNumber ??
-        await _numbering.allocate(
-          businessId: businessId,
-          documentSeries: input.documentSeries,
-        );
+    String? documentNumber = existing?.documentNumber;
+    if (documentNumber == null) {
+      final settings = await _settingsReader?.call();
+      documentNumber = await allocateFormattedDocumentNumber(
+        numbering: _numbering,
+        businessId: businessId,
+        documentSeries: input.documentSeries,
+        settings: settings,
+      );
+    }
 
     final totals = computePurchaseTotals(input.items);
     final documentDate = purchaseApiDocumentDate(
@@ -138,6 +149,12 @@ class PurchaseBillCommandRepository {
           cessRate: '0',
           cessAmount: '0',
           lineTotal: purchaseMoney(item.amount),
+          freeQuantity: SaleLineTrackingCodec.freeQuantityFromValues(
+            item.freeQty,
+          ),
+          packetCount: SaleLineTrackingCodec.packetCountFromValues(
+            item.packetCount,
+          ),
           sortOrder: sortOrder++,
           syncVersion: 0,
           isDeleted: false,
@@ -156,7 +173,7 @@ class PurchaseBillCommandRepository {
         entityType: _purchaseDocumentLinesEntity,
         entityId: removedId,
         operation: SyncQueueOperation.delete,
-        payload: {},
+        payload: {'purchase_document_id': documentId},
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
       );
@@ -230,14 +247,20 @@ class PurchaseBillCommandRepository {
     String? godownId,
     FinalizePurchasePaymentCommand? payment,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final document = await _local.getDocument(documentId);
     if (document == null) {
       throw StateError('Purchase document not found locally');
     }
 
-    final localNumber =
-        localDocumentNumber ?? document.documentNumber ?? 'LOCAL-000001';
+    final settings = await _settingsReader?.call();
+    final localNumber = resolveLocalDocumentNumberForSync(
+      explicit: localDocumentNumber,
+      storedDocumentNumber: document.documentNumber,
+      documentSeries: document.documentSeries,
+      settings: settings,
+    );
     final now = DateTime.now().toUtc();
     final paidAmount = payment?.amount ?? '0';
     final paymentMode = payment?.paymentMode;
@@ -303,6 +326,7 @@ class PurchaseBillCommandRepository {
   }
 
   Future<void> deleteDraft(String documentId) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final document = await _local.getDocument(documentId);
     if (document == null) {
@@ -332,7 +356,7 @@ class PurchaseBillCommandRepository {
         entityType: _purchaseDocumentLinesEntity,
         entityId: line.id,
         operation: SyncQueueOperation.delete,
-        payload: {},
+        payload: {'purchase_document_id': documentId},
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,
       );

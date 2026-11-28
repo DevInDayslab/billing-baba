@@ -13,6 +13,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/godown_
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/desktop_sale_form_page_layout.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
@@ -25,6 +26,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 const _sectionGap = 16.0;
+
 /// Party field at 40% of prior width (60% reduction).
 const _partyWidthFactor = 0.4;
 
@@ -336,10 +338,8 @@ class _ChallanFormFieldsState extends ConsumerState<_ChallanFormFields> {
               const SizedBox(height: _sectionGap),
               _LabeledField(
                 label: 'State of supply',
-                child: SaleGenericSelectDropdown(
+                child: SaleIndianStateSelectDropdown(
                   value: form.stateOfSupply,
-                  options: SaleDropdownOptions.indianStates,
-                  maxMenuHeight: 280,
                   onSelected: notifier.updateStateOfSupply,
                 ),
               ),

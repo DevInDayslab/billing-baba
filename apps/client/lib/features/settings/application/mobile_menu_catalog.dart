@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/platform/desktop_menu_actions.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/business/presentation/mobile/application/business_selection_controller.dart';
 import 'package:billing_baba/features/collaboration/application/navigation_permission_registry.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service.dart';
 import 'package:billing_baba/features/collaboration/domain/models/permission_module.dart';
@@ -38,10 +40,14 @@ abstract final class MobileMenuCatalog {
     MobileMenuSection section,
     PermissionService permissions, {
     bool enableOtherIncome = true,
+    bool showCompanySwitcher = true,
   }) {
     var items = itemsForSection(section);
     if (!enableOtherIncome) {
       items = items.where((item) => item.id != 'other-income').toList();
+    }
+    if (!showCompanySwitcher) {
+      items = items.where((item) => item.id != 'manage-companies').toList();
     }
     if (section == MobileMenuSection.utilities &&
         SearchRegistryVisibility.hideUtilities) {
@@ -163,7 +169,7 @@ abstract final class MobileMenuCatalog {
   static const _inventoryAccordion = MobileMenuItem(
     id: 'inventory',
     title: 'Inventory',
-    subtitle: 'Items, categories, units, godowns, and stock',
+    subtitle: 'Items, categories, units, and stock',
     icon: LucideIcons.package,
     isAccordion: true,
     section: MobileMenuSection.business,
@@ -186,12 +192,13 @@ abstract final class MobileMenuCatalog {
         subtitle: 'Measurement units',
         route: AppRoutes.itemsUnits,
       ),
-      MobileMenuItem(
-        id: 'godowns',
-        title: 'Godowns',
-        subtitle: 'Warehouses and storage locations',
-        route: AppRoutes.itemsGodowns,
-      ),
+      // TODO: Re-enable when godown management & stock transfer ships.
+      // MobileMenuItem(
+      //   id: 'godowns',
+      //   title: 'Godowns',
+      //   subtitle: 'Warehouses and storage locations',
+      //   route: AppRoutes.itemsGodowns,
+      // ),
       MobileMenuItem(
         id: 'barcode',
         title: 'Barcode',
@@ -358,8 +365,16 @@ abstract final class MobileMenuCatalog {
     ],
   );
 
-  static const _accountItems = [
-    MobileMenuItem(
+  static List<MobileMenuItem> get _accountItems => [
+    const MobileMenuItem(
+      id: 'account',
+      title: 'Account',
+      subtitle: 'Profile, log out and delete account',
+      icon: LucideIcons.user,
+      route: AppRoutes.userProfile,
+      section: MobileMenuSection.account,
+    ),
+    const MobileMenuItem(
       id: 'plans-pricing',
       title: 'Plans & Pricing',
       subtitle: 'Subscription plans and upgrades',
@@ -367,7 +382,7 @@ abstract final class MobileMenuCatalog {
       route: AppRoutes.plansPricing,
       section: MobileMenuSection.account,
     ),
-    MobileMenuItem(
+    const MobileMenuItem(
       id: 'sale-screen',
       title: 'Sale Screen',
       subtitle: 'Search products and bill customers quickly',
@@ -375,7 +390,7 @@ abstract final class MobileMenuCatalog {
       route: AppRoutes.saleScreen,
       section: MobileMenuSection.account,
     ),
-    MobileMenuItem(
+    const MobileMenuItem(
       id: 'logout',
       title: 'Logout',
       subtitle: 'Sign out of this device',
@@ -433,6 +448,7 @@ abstract final class MobileMenuNavigation {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: const Text('Logout'),
           ),
         ],
@@ -441,6 +457,7 @@ abstract final class MobileMenuNavigation {
     if (confirmed != true || !context.mounted) return;
 
     await ref.read(authProvider.notifier).logout();
+    ref.read(mobileBusinessSelectionProvider.notifier).reset();
     if (context.mounted) context.go(AppRoutes.login);
   }
 

@@ -16,6 +16,7 @@ import {
   itemSuppliers,
   itemTierPrices,
   stockLevels,
+  unitConversions,
   unitDefinitions,
 } from '../../../db/schema/inventory/tables';
 import { todos } from '../../../db/schema/notifications/tables';
@@ -46,6 +47,7 @@ import {
   withholdingTaxEntries,
   withholdingTaxSections,
 } from '../../../db/schema/withholding/tables';
+import { normalizeMasterName } from '../../../shared/utils/master-name';
 import { guardDraftDocumentRow } from './document-row-guards';
 import { rowToWirePayload, wirePayloadToDomainValues } from './row-serializers';
 import type { ApplyOutcome, RowMutationInput } from './sync-apply.types';
@@ -118,6 +120,19 @@ function defineEntity(input: {
   };
 }
 
+function withNormalizedMasterName(base: RowEntityDef): RowEntityDef {
+  return {
+    ...base,
+    fromPayload: (payload) => {
+      const values = base.fromPayload(payload);
+      if (typeof values.name === 'string') {
+        values.name = normalizeMasterName(values.name);
+      }
+      return values;
+    },
+  };
+}
+
 /** MVP registered masters. Add entries as client cutovers land. */
 export const ROW_ENTITIES: Record<string, RowEntityDef> = {
   categories: defineEntity({
@@ -125,60 +140,66 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
     table: categories,
     allowedColumns: ['name'],
   }),
-  parties: defineEntity({
-    entityType: 'parties',
-    table: parties,
-    allowedColumns: [
-      'name',
-      'legalName',
-      'alias',
-      'mobile',
-      'email',
-      'partyGroup',
-      'areaCode',
-      'partyType',
-      'partyCategory',
-      'pricingTier',
-      'gstin',
-      'pan',
-      'stateCode',
-      'areaId',
-      'creditLimit',
-      'openingBalance',
-      'hiddenLedgerBalance',
-      'profileImageUrl',
-      'profileMediaAssetId',
-      'connectedSince',
-      'notes',
-      'isActive',
-    ],
-  }),
-  items: defineEntity({
-    entityType: 'items',
-    table: items,
-    allowedColumns: [
-      'name',
-      'shortName',
-      'alias',
-      'searchKeywords',
-      'description',
-      'itemType',
-      'hasStockTracking',
-      'categoryId',
-      'brandId',
-      'hsnCode',
-      'barcode',
-      'baseUnit',
-      'mrp',
-      'isMrpOnly',
-      'marketPrice',
-      'salePrice',
-      'purchasePrice',
-      'reorderLevel',
-      'defaultTaxRate',
-      'primaryImageUrl',
-    ],
-  }),
+  parties: withNormalizedMasterName(
+    defineEntity({
+      entityType: 'parties',
+      table: parties,
+      allowedColumns: [
+        'name',
+        'legalName',
+        'alias',
+        'mobile',
+        'email',
+        'partyGroup',
+        'areaCode',
+        'partyType',
+        'partyCategory',
+        'partyStatus',
+        'pricingTier',
+        'gstin',
+        'pan',
+        'stateCode',
+        'areaId',
+        'creditLimit',
+        'openingBalance',
+        'hiddenLedgerBalance',
+        'profileImageUrl',
+        'profileMediaAssetId',
+        'connectedSince',
+        'notes',
+        'isActive',
+      ],
+    }),
+  ),
+  items: withNormalizedMasterName(
+    defineEntity({
+      entityType: 'items',
+      table: items,
+      allowedColumns: [
+        'name',
+        'shortName',
+        'alias',
+        'searchKeywords',
+        'description',
+        'itemType',
+        'hasStockTracking',
+        'categoryId',
+        'brandId',
+        'hsnCode',
+        'barcode',
+        'baseUnit',
+        'mrp',
+        'isMrpOnly',
+        'marketPrice',
+        'salePrice',
+        'purchasePrice',
+        'reorderLevel',
+        'defaultTaxRate',
+        'primaryImageUrl',
+        'customFields',
+      ],
+    }),
+  ),
   unit_definitions: defineEntity({
     entityType: 'unit_definitions',
     table: unitDefinitions,
@@ -190,6 +211,11 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'isSystem',
       'isActive',
     ],
+  }),
+  unit_conversions: defineEntity({
+    entityType: 'unit_conversions',
+    table: unitConversions,
+    allowedColumns: ['fromUnitId', 'toUnitId', 'conversionFactor'],
   }),
   tax_rates: defineEntity({
     entityType: 'tax_rates',
@@ -440,6 +466,7 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'defaultInvoiceTaxRate',
       'enableTds',
       'enableTcs',
+      'clientPreferences',
     ],
   }),
   withholding_tax_sections: defineEntity({
@@ -546,6 +573,12 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'cessAmount',
       'lineTotal',
       'sortOrder',
+      'serialNo',
+      'batchNo',
+      'modelNo',
+      'expDate',
+      'mfgDate',
+      'size',
     ],
   }),
   purchase_documents: {

@@ -42,6 +42,7 @@ type PartyRow = {
     | 'manufacturer'
     | 'custom'
     | null;
+  partyStatus: 'good' | 'risky' | 'regular';
   partyGroup: string | null;
   areaCode: string | null;
   pricingTier: PricingTier;
@@ -68,6 +69,7 @@ const partySelectColumns = {
   email: parties.email,
   partyType: parties.partyType,
   partyCategory: parties.partyCategory,
+  partyStatus: parties.partyStatus,
   partyGroup: parties.partyGroup,
   areaCode: parties.areaCode,
   pricingTier: parties.pricingTier,
@@ -337,6 +339,7 @@ export class PartyRepository {
         email: values.email,
         partyType: values.partyType,
         partyCategory: values.partyCategory ?? null,
+        partyStatus: values.partyStatus ?? 'regular',
         partyGroup: values.partyGroup ?? null,
         areaCode: values.areaCode ?? null,
         pricingTier: values.pricingTier,
@@ -382,6 +385,9 @@ export class PartyRepository {
           : {}),
         ...(values.partyCategory !== undefined
           ? { partyCategory: values.partyCategory }
+          : {}),
+        ...(values.partyStatus !== undefined
+          ? { partyStatus: values.partyStatus }
           : {}),
         ...(values.partyGroup !== undefined
           ? { partyGroup: values.partyGroup }
@@ -695,6 +701,7 @@ export class PartyRepository {
       email: row.email,
       party_type: row.partyType,
       party_category: row.partyCategory,
+      party_status: row.partyStatus,
       party_group: row.partyGroup,
       area_code: row.areaCode,
       pricing_tier: row.pricingTier,

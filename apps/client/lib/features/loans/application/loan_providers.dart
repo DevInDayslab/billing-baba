@@ -16,18 +16,20 @@ final loanAccountLocalSourceProvider = Provider<LoanAccountLocalSource>((ref) {
   return LoanAccountLocalSource(ref.watch(appDatabaseProvider));
 });
 
-final loanTransactionLocalSourceProvider =
-    Provider<LoanTransactionLocalSource>((ref) {
-  return LoanTransactionLocalSource(ref.watch(appDatabaseProvider));
-});
+final loanTransactionLocalSourceProvider = Provider<LoanTransactionLocalSource>(
+  (ref) {
+    return LoanTransactionLocalSource(ref.watch(appDatabaseProvider));
+  },
+);
 
 final loanRemoteProvider = FutureProvider<LoanRemoteDataSource>((ref) async {
   final api = await ref.watch(apiClientProvider.future);
   return LoanRemoteDataSource(api.dio);
 });
 
-final loanCommandRepositoryProvider =
-    FutureProvider<LoanCommandRepository>((ref) async {
+final loanCommandRepositoryProvider = FutureProvider<LoanCommandRepository>((
+  ref,
+) async {
   final storage = await ref.watch(storageServiceProvider.future);
   String? deviceId;
   try {
@@ -83,8 +85,10 @@ final loanAccountsStreamProvider = StreamProvider<List<LoanAccountDto>>((ref) {
   return ref.watch(loanAccountLocalSourceProvider).watchActive(businessId);
 });
 
-final loanAccountByIdProvider =
-    FutureProvider.family<LoanAccountDto?, String>((ref, id) async {
+final loanAccountByIdProvider = FutureProvider.family<LoanAccountDto?, String>((
+  ref,
+  id,
+) async {
   if (id.isEmpty) return null;
   final local = ref.read(loanAccountLocalSourceProvider);
   final cached = await local.getById(id);
@@ -97,14 +101,19 @@ final loanAccountByIdProvider =
   }
 });
 
-final loanTransactionsForAccountProvider = StreamProvider.family<
-    List<LoanTransactionDto>,
-    String>((ref, loanAccountId) {
-  final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-  if (businessId.isEmpty || loanAccountId.isEmpty) {
-    return Stream.value(const []);
-  }
-  return ref
-      .watch(loanTransactionLocalSourceProvider)
-      .watchForAccount(businessId: businessId, loanAccountId: loanAccountId);
-});
+final loanTransactionsForAccountProvider =
+    StreamProvider.family<List<LoanTransactionDto>, String>((
+      ref,
+      loanAccountId,
+    ) {
+      final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
+      if (businessId.isEmpty || loanAccountId.isEmpty) {
+        return Stream.value(const []);
+      }
+      return ref
+          .watch(loanTransactionLocalSourceProvider)
+          .watchForAccount(
+            businessId: businessId,
+            loanAccountId: loanAccountId,
+          );
+    });

@@ -236,6 +236,7 @@ class _PaymentOutDialogState extends ConsumerState<PaymentOutDialog> {
                                 label: 'Party *',
                                 hasError: form.partyHasError,
                                 child: BillingNamePartySearchField(
+                                  allowRelationshipStatusChange: false,
                                   value: form.party,
                                   selectedPartyId: form.partyId,
                                   emptyPlaceholder: 'Select Party',

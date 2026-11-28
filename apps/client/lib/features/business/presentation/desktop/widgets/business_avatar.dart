@@ -10,6 +10,7 @@ class BusinessAvatar extends StatelessWidget {
     this.diameter = 36,
     this.fontSize,
     this.logoUrl,
+    this.loadWhenVisible = false,
     super.key,
   });
 
@@ -18,6 +19,7 @@ class BusinessAvatar extends StatelessWidget {
   final double diameter;
   final double? fontSize;
   final String? logoUrl;
+  final bool loadWhenVisible;
 
   String get _initial {
     final trimmed = name.trim();
@@ -60,7 +62,7 @@ class BusinessAvatar extends StatelessWidget {
           width: diameter,
           height: diameter,
           memCacheWidth: (diameter * 3).round(),
-          loadWhenVisible: false,
+          loadWhenVisible: loadWhenVisible,
           placeholder: _initialsAvatar(),
           errorWidget: _initialsAvatar(),
         ),

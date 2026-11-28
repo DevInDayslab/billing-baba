@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../config/app_config';
+import { registerLicenseEnforcementHook } from '../plugins/license-enforcement.plugin';
 import { createAccountingModule } from './accounting';
 import { createAuthModule } from './auth';
 import { businessModule, businessProfileModule } from './business';
@@ -13,6 +14,8 @@ import {
 } from './generated-documents';
 import { gstinModule } from './gstin';
 import { createHealthModule } from './health';
+import { createIntegrationsModule } from './integrations';
+import { createNazdikwalaWebhooksRoutes } from './integrations/webhooks/nazdikwala-webhooks.routes';
 import { hiddenLedgerModule } from './hidden-ledger';
 import { inventoryModule } from './inventory';
 import {
@@ -22,7 +25,6 @@ import {
 import { jobWorkModule } from './job-work';
 import { loansModule } from './loans';
 import { createNotificationsModule } from './notifications/notifications.routes';
-import { createPublicPartyContactImportRoutes } from './party-contact-import';
 import { partiesModule } from './parties';
 import { createPaymentGatewayModule } from './payment-gateway';
 import { otherIncomeModule } from './other-income';
@@ -44,6 +46,7 @@ export async function registerModules(
 ): Promise<void> {
   await app.register(
     async (api) => {
+      registerLicenseEnforcementHook(api, config);
       await api.register(createHealthModule(config));
       await api.register(createAuthModule(config), { prefix: '/auth' });
       await api.register(businessModule(config), { prefix: '/businesses' });
@@ -84,9 +87,6 @@ export async function registerModules(
       await api.register(createPublicInvoiceRoutes(config), {
         prefix: '/public/invoices',
       });
-      await api.register(createPublicPartyContactImportRoutes(config), {
-        prefix: '/public/party-contact-import',
-      });
       await api.register(publicGeneratedDocumentsModule(config), {
         prefix: '/public/generated-documents',
       });
@@ -102,6 +102,12 @@ export async function registerModules(
       });
       await api.register(gstinModule(config), { prefix: '/gstin' });
       await api.register(recycleBinModule, { prefix: '/recycle-bin' });
+      await api.register(createIntegrationsModule(config), {
+        prefix: '/integrations',
+      });
+      await api.register(createNazdikwalaWebhooksRoutes(config), {
+        prefix: '/webhooks/nazdikwala',
+      });
     },
     { prefix: config.apiPrefix },
   );

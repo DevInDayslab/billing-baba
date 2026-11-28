@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  type IntegrationConfig,
+  loadIntegrationConfig,
+} from './integration.config';
 
 const emptyToUndefined = (value: unknown) =>
   value === '' || value === undefined ? undefined : value;
@@ -46,6 +50,30 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
+  /** Apple App Store (StoreKit 2) — all optional; Apple billing is off unless APPLE_BUNDLE_ID is set. */
+  APPLE_BUNDLE_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  APPLE_APP_APPLE_ID: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().positive().optional(),
+  ),
+  /** JSON object: { "<apple product id>": <plan durationDays> }, e.g. {"com.billingbaba.pro.1m":30} */
+  APPLE_PRODUCT_PLAN_MAP: z.preprocess(
+    emptyToUndefined,
+    z.string().min(2).optional(),
+  ),
+  APPLE_IAP_KEY_ID: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  APPLE_IAP_ISSUER_ID: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  /** Contents of the App Store Connect .p8 key (server only). */
+  APPLE_IAP_PRIVATE_KEY: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   ENABLE_DEV_LOGIN: z.preprocess((value) => {
     if (value === '' || value === undefined) return false;
     if (typeof value === 'string') {
@@ -53,20 +81,29 @@ const envSchema = z.object({
     }
     return Boolean(value);
   }, z.boolean().default(false)),
+  /** App Review access: a single phone + fixed OTP accepted by /auth/review-login. */
+  REVIEW_LOGIN_PHONE: z.preprocess(
+    emptyToUndefined,
+    z.string().min(10).optional(),
+  ),
+  REVIEW_LOGIN_OTP: z.preprocess(
+    emptyToUndefined,
+    z.string().min(4).max(8).optional(),
+  ),
   CORS_ORIGINS: z.preprocess(emptyToUndefined, z.string().optional()),
   APP_VERSION: z.preprocess(emptyToUndefined, z.string().optional()),
   WEBSITE_URL: z.preprocess(
     emptyToUndefined,
     z.string().url('WEBSITE_URL must be a valid URL').optional(),
   ),
+  PUBLIC_API_URL: z.preprocess(
+    emptyToUndefined,
+    z.string().url('PUBLIC_API_URL must be a valid URL').optional(),
+  ),
   INVITATION_EXPIRY_DAYS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 7;
     return Number(value);
   }, z.number().int().positive().default(7)),
-  PARTY_CONTACT_IMPORT_EXPIRY_MINUTES: z.preprocess((value) => {
-    if (value === '' || value === undefined) return 30;
-    return Number(value);
-  }, z.number().int().positive().default(30)),
   NOTIFICATION_PROVIDER: z.preprocess(
     emptyToUndefined,
     z.enum(['console', 'twilio']).optional(),
@@ -83,8 +120,27 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
-  /** Twilio Content SID for payment reminders (WhatsApp utility template). */
+  TWILIO_CONTENT_SID_INVOICE_NOTIFICATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   TWILIO_CONTENT_SID_PAYMENT_REMINDER: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  TWILIO_CONTENT_SID_PAYMENT_CONFIRMATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  TWILIO_CONTENT_SID_TRANSACTION_NOTIFICATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  TWILIO_CONTENT_SID_BUSINESS_INVITATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
+  TWILIO_CONTENT_SID_PAYMENT_LINK: z.preprocess(
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
@@ -142,6 +198,13 @@ const envSchema = z.object({
     if (value === '' || value === undefined) return 3600;
     return Number(value);
   }, z.number().int().positive().default(3600)),
+  ENFORCE_ACCOUNT_LICENSE: z.preprocess((value) => {
+    if (value === '' || value === undefined) return undefined;
+    if (typeof value === 'string') {
+      return value.toLowerCase() === 'true';
+    }
+    return Boolean(value);
+  }, z.boolean().optional()),
 });
 
 export type AppConfig = {
@@ -160,16 +223,24 @@ export type AppConfig = {
   razorpayKeyId?: string;
   razorpayKeySecret?: string;
   razorpayWebhookSecret?: string;
+  apple: AppleConfig | null;
   enableDevLogin: boolean;
+  reviewLoginPhone?: string;
+  reviewLoginOtp?: string;
   corsOrigins: string[];
   websiteUrl: string;
+  publicApiUrl?: string;
   invitationExpiryDays: number;
-  partyContactImportExpiryMinutes: number;
   notificationProvider: 'console' | 'twilio';
   twilioAccountSid?: string;
   twilioAuthToken?: string;
   twilioPhoneNumber?: string;
+  twilioContentSidInvoiceNotification?: string;
   twilioContentSidPaymentReminder?: string;
+  twilioContentSidPaymentConfirmation?: string;
+  twilioContentSidTransactionNotification?: string;
+  twilioContentSidBusinessInvitation?: string;
+  twilioContentSidPaymentLink?: string;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
   /** True when all required S3 credentials are present. */
@@ -187,7 +258,76 @@ export type AppConfig = {
   storageMaxFileBytes: number;
   storageUploadUrlTtlSeconds: number;
   storageDownloadUrlTtlSeconds: number;
+  enforceAccountLicense: boolean;
+  integration: IntegrationConfig | null;
 };
+
+export type AppleConfig = {
+  bundleId: string;
+  appAppleId?: number;
+  /** productId → plan durationDays */
+  productPlanMap: Record<string, number>;
+  /** Present only when the Server API key is configured. */
+  serverApi?: { keyId: string; issuerId: string; privateKey: string };
+};
+
+function resolveAppleConfig(
+  env: z.infer<typeof envSchema>,
+): AppleConfig | null {
+  if (!env.APPLE_BUNDLE_ID) {
+    return null;
+  }
+  if (!env.APPLE_PRODUCT_PLAN_MAP) {
+    throw new Error(
+      'APPLE_BUNDLE_ID requires APPLE_PRODUCT_PLAN_MAP (JSON {"productId": durationDays}).',
+    );
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(env.APPLE_PRODUCT_PLAN_MAP);
+  } catch {
+    throw new Error('APPLE_PRODUCT_PLAN_MAP must be valid JSON.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('APPLE_PRODUCT_PLAN_MAP must be a JSON object.');
+  }
+  const productPlanMap: Record<string, number> = {};
+  for (const [productId, days] of Object.entries(parsed)) {
+    if (typeof days !== 'number' || !Number.isInteger(days) || days <= 0) {
+      throw new Error(
+        `APPLE_PRODUCT_PLAN_MAP["${productId}"] must be a positive integer (durationDays).`,
+      );
+    }
+    productPlanMap[productId] = days;
+  }
+  const apiParts = [
+    env.APPLE_IAP_KEY_ID,
+    env.APPLE_IAP_ISSUER_ID,
+    env.APPLE_IAP_PRIVATE_KEY,
+  ];
+  const apiSet = apiParts.filter(Boolean).length;
+  if (apiSet !== 0 && apiSet !== 3) {
+    throw new Error(
+      'APPLE_IAP_KEY_ID, APPLE_IAP_ISSUER_ID and APPLE_IAP_PRIVATE_KEY must be set together.',
+    );
+  }
+  return {
+    bundleId: env.APPLE_BUNDLE_ID,
+    appAppleId: env.APPLE_APP_APPLE_ID,
+    productPlanMap,
+    serverApi:
+      apiSet === 3
+        ? {
+            keyId: env.APPLE_IAP_KEY_ID as string,
+            issuerId: env.APPLE_IAP_ISSUER_ID as string,
+            privateKey: (env.APPLE_IAP_PRIVATE_KEY as string).replace(
+              /\\n/g,
+              '\n',
+            ),
+          }
+        : undefined,
+  };
+}
 
 function assertTwilioConfig(env: z.infer<typeof envSchema>): void {
   if ((env.NOTIFICATION_PROVIDER ?? 'console') !== 'twilio') {
@@ -273,19 +413,34 @@ export function loadAppConfig(): AppConfig {
     razorpayKeyId: env.RAZORPAY_KEY_ID,
     razorpayKeySecret: env.RAZORPAY_KEY_SECRET,
     razorpayWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
-    enableDevLogin: env.ENABLE_DEV_LOGIN,
+    apple: resolveAppleConfig(env),
+    // Dev login must never be reachable on a production deployment.
+    enableDevLogin: env.ENABLE_DEV_LOGIN && env.NODE_ENV !== 'production',
+    reviewLoginPhone: env.REVIEW_LOGIN_PHONE,
+    reviewLoginOtp: env.REVIEW_LOGIN_OTP,
     corsOrigins:
       env.CORS_ORIGINS?.split(',')
         .map((origin) => origin.trim())
         .filter(Boolean) ?? [],
     websiteUrl: env.WEBSITE_URL ?? 'https://billingbaba.com',
+    publicApiUrl:
+      env.PUBLIC_API_URL ??
+      'https://billing-baba-production-6b5e.up.railway.app',
     invitationExpiryDays: env.INVITATION_EXPIRY_DAYS,
-    partyContactImportExpiryMinutes: env.PARTY_CONTACT_IMPORT_EXPIRY_MINUTES,
     notificationProvider: env.NOTIFICATION_PROVIDER ?? 'console',
     twilioAccountSid: env.TWILIO_ACCOUNT_SID,
     twilioAuthToken: env.TWILIO_AUTH_TOKEN,
     twilioPhoneNumber: env.TWILIO_PHONE_NUMBER,
+    twilioContentSidInvoiceNotification:
+      env.TWILIO_CONTENT_SID_INVOICE_NOTIFICATION,
     twilioContentSidPaymentReminder: env.TWILIO_CONTENT_SID_PAYMENT_REMINDER,
+    twilioContentSidPaymentConfirmation:
+      env.TWILIO_CONTENT_SID_PAYMENT_CONFIRMATION,
+    twilioContentSidTransactionNotification:
+      env.TWILIO_CONTENT_SID_TRANSACTION_NOTIFICATION,
+    twilioContentSidBusinessInvitation:
+      env.TWILIO_CONTENT_SID_BUSINESS_INVITATION,
+    twilioContentSidPaymentLink: env.TWILIO_CONTENT_SID_PAYMENT_LINK,
     invoiceShareExpiryDays: env.INVOICE_SHARE_EXPIRY_DAYS,
     notificationIdempotencyTtlHours: env.NOTIFICATION_IDEMPOTENCY_TTL_HOURS,
     storageConfigured,
@@ -301,5 +456,7 @@ export function loadAppConfig(): AppConfig {
     storageMaxFileBytes: env.STORAGE_MAX_FILE_BYTES,
     storageUploadUrlTtlSeconds: env.STORAGE_UPLOAD_URL_TTL_SECONDS,
     storageDownloadUrlTtlSeconds: env.STORAGE_DOWNLOAD_URL_TTL_SECONDS,
+    enforceAccountLicense: env.ENFORCE_ACCOUNT_LICENSE ?? true,
+    integration: loadIntegrationConfig(process.env),
   };
 }

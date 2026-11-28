@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -131,6 +132,188 @@ class SyncQueue {
     );
   }
 
+  /// Every job the server has not confirmed yet, oldest first.
+  ///
+  /// Insertion order is causal order (a party is queued before the invoice
+  /// that references it). `created_at` only has second precision, so ordering
+  /// uses SQLite's rowid.
+  Future<List<SyncJob>> listUnresolved({required String businessId}) async {
+    final rows = await _unresolvedQuery(businessId).get();
+    return rows.map(_fromRow).toList();
+  }
+
+  Stream<List<SyncJob>> watchUnresolved({String? businessId}) {
+    return _unresolvedQuery(
+      businessId,
+    ).watch().map((rows) => rows.map(_fromRow).toList());
+  }
+
+  /// Collapses all unconfirmed row jobs of one record into a single job.
+  ///
+  /// Sending them one by one makes every job after the first conflict with the
+  /// version the first one just created, which used to drop the latest edit.
+  /// The merged job keeps the oldest job's queue position and base version, and
+  /// the newest job's mutation id and values.
+  Future<void> compactRowJobs({required String businessId}) {
+    return _db.transaction(() async {
+      final groups = <String, List<SyncJob>>{};
+      for (final job in await listUnresolved(businessId: businessId)) {
+        final entityId = job.entityId;
+        if (job.kind != SyncQueueKind.row || entityId == null) continue;
+        groups.putIfAbsent('${job.entityType}:$entityId', () => []).add(job);
+      }
+      for (final jobs in groups.values) {
+        if (jobs.length > 1) await _mergeJobs(jobs);
+      }
+    });
+  }
+
+  Future<void> _mergeJobs(List<SyncJob> jobs) async {
+    final first = jobs.first;
+    final last = jobs.last;
+    var operation = first.operation;
+    var domain = SyncJob.domainOnly(first.payload);
+
+    for (final next in jobs.skip(1)) {
+      final values = SyncJob.domainOnly(next.payload);
+      if (next.operation == SyncQueueOperation.delete) {
+        operation = SyncQueueOperation.delete;
+        domain = values;
+      } else if (operation == SyncQueueOperation.delete) {
+        operation = SyncQueueOperation.update;
+        domain = values;
+      } else {
+        domain = {...domain, ...values};
+      }
+    }
+
+    // Created and deleted before the server ever saw it: nothing to send.
+    if (first.operation == SyncQueueOperation.create &&
+        operation == SyncQueueOperation.delete &&
+        jobs.every((job) => job.attemptCount == 0)) {
+      await _deleteJobs(jobs);
+      return;
+    }
+
+    final hasPending = jobs.any(
+      (job) =>
+          job.status == SyncQueueStatus.pending ||
+          job.status == SyncQueueStatus.running,
+    );
+    final status = hasPending
+        ? SyncQueueStatus.pending
+        : (jobs.any((job) => job.status == SyncQueueStatus.failed)
+              ? SyncQueueStatus.failed
+              : SyncQueueStatus.conflict);
+    final attempts = jobs
+        .map((job) => job.attemptCount)
+        .reduce((a, b) => a > b ? a : b);
+    final payload = SyncJob.withPayloadMeta(
+      domain,
+      baseSyncVersion: SyncJob.readBaseSyncVersion(first.payload),
+      clientUpdatedAt:
+          DateTime.tryParse(SyncJob.readClientUpdatedAt(last.payload)) ??
+          DateTime.now(),
+    );
+
+    // Delete first: mutation_id is unique and moves onto the surviving job.
+    await _deleteJobs(jobs.skip(1));
+    await _update(
+      first.id,
+      SyncQueueCompanion(
+        mutationId: Value(last.mutationId),
+        operation: Value(operation.wire),
+        payload: Value(jsonEncode(payload)),
+        status: Value(status.wire),
+        attemptCount: Value(attempts),
+        lastError: Value(hasPending ? null : last.lastError),
+        nextRetryAt: Value(hasPending ? null : last.nextRetryAt),
+      ),
+    );
+  }
+
+  Future<void> _deleteJobs(Iterable<SyncJob> jobs) async {
+    final ids = jobs.map((job) => job.id).toList();
+    await (_db.delete(_db.syncQueue)..where((t) => t.id.isIn(ids))).go();
+  }
+
+  /// Replaces what a queued row job will send (used to resolve conflicts).
+  Future<SyncJob?> rewriteRowJob({
+    required String jobId,
+    required SyncQueueOperation operation,
+    required int baseSyncVersion,
+  }) async {
+    final row = await _getById(jobId);
+    if (row == null) return null;
+    final job = _fromRow(row);
+    final payload = SyncJob.withPayloadMeta(
+      SyncJob.domainOnly(job.payload),
+      baseSyncVersion: baseSyncVersion,
+      clientUpdatedAt:
+          DateTime.tryParse(SyncJob.readClientUpdatedAt(job.payload)) ??
+          DateTime.now(),
+    );
+    await _update(
+      jobId,
+      SyncQueueCompanion(
+        operation: Value(operation.wire),
+        payload: Value(jsonEncode(payload)),
+        status: const Value('pending'),
+        lastError: const Value(null),
+        nextRetryAt: const Value(null),
+      ),
+    );
+    return _fromRow((await _getById(jobId))!);
+  }
+
+  /// Points queued changes at [newId]: payload references always, and the
+  /// record's own jobs when [moveRecord] is set.
+  Future<void> replaceQueuedId({
+    required String businessId,
+    required String oldId,
+    required String newId,
+    required bool moveRecord,
+  }) async {
+    for (final job in await listUnresolved(businessId: businessId)) {
+      final owns = job.entityId == oldId;
+      final refers = job.payload.values.any((value) => value == oldId);
+      if (!refers && !(owns && moveRecord)) continue;
+      await _update(
+        job.id,
+        SyncQueueCompanion(
+          entityId: owns && moveRecord ? Value(newId) : const Value.absent(),
+          payload: Value(
+            jsonEncode({
+              for (final MapEntry(:key, :value) in job.payload.entries)
+                key: value == oldId ? newId : value,
+            }),
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Puts every blocked or failed job back in line (the user tapped Retry).
+  Future<int> retryAllBlocked({required String businessId}) {
+    final query = _db.update(_db.syncQueue)
+      ..where(
+        (t) =>
+            t.businessId.equals(businessId) &
+            t.status.isIn([
+              SyncQueueStatus.failed.wire,
+              SyncQueueStatus.conflict.wire,
+            ]),
+      );
+    return query.write(
+      const SyncQueueCompanion(
+        status: Value('pending'),
+        attemptCount: Value(0),
+        lastError: Value(null),
+        nextRetryAt: Value(null),
+      ),
+    );
+  }
+
   Future<void> markConflict(String jobId, {String? reason}) {
     return _update(
       jobId,
@@ -256,6 +439,33 @@ class SyncQueue {
     return count;
   }
 
+  /// Re-queues failed commands that have no retry time.
+  ///
+  /// Older clients stored these with no [nextRetryAt], so the timed retry
+  /// pass never saw them and the bill stayed a draft on the server.
+  Future<int> requeueFailedCommands({
+    String? businessId,
+    int maxAttempts = 8,
+  }) async {
+    final rows =
+        await (_db.select(_db.syncQueue)..where((t) {
+              final failed =
+                  t.kind.equals(SyncQueueKind.command.wire) &
+                  t.status.equals(SyncQueueStatus.failed.wire) &
+                  t.nextRetryAt.isNull() &
+                  t.attemptCount.isSmallerThanValue(maxAttempts);
+              if (businessId == null || businessId.isEmpty) return failed;
+              return failed & t.businessId.equals(businessId);
+            }))
+            .get();
+    var count = 0;
+    for (final row in rows) {
+      await retry(row.id);
+      count += 1;
+    }
+    return count;
+  }
+
   /// Rewrites non-UUID line `entity_id`s so push passes API validation.
   ///
   /// Older clients used counters like `line_4` / `purchase_line_1` as line PKs.
@@ -362,6 +572,7 @@ class SyncQueue {
     String? mutationId,
     String? commandId,
   }) async {
+    assertLicensedMutation();
     final id = _uuid.v4();
     final job = SyncJob(
       id: id,
@@ -380,6 +591,25 @@ class SyncQueue {
     );
     await enqueue(job);
     return job;
+  }
+
+  SimpleSelectStatement<$SyncQueueTable, SyncQueueData> _unresolvedQuery(
+    String? businessId,
+  ) {
+    return _db.select(_db.syncQueue)
+      ..where((t) {
+        final open = t.status.isIn([
+          SyncQueueStatus.pending.wire,
+          SyncQueueStatus.running.wire,
+          SyncQueueStatus.failed.wire,
+          SyncQueueStatus.conflict.wire,
+        ]);
+        if (businessId == null || businessId.isEmpty) return open;
+        return open & t.businessId.equals(businessId);
+      })
+      ..orderBy([
+        (_) => OrderingTerm.asc(const CustomExpression<int>('rowid')),
+      ]);
   }
 
   Future<SyncQueueData?> _getById(String id) {

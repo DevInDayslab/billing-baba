@@ -63,8 +63,7 @@ class ExpenseRepository {
       _master?.getExpenseItem(id) ?? _remote.getExpenseItem(id);
 
   Future<ExpenseItemDto> createExpenseItem(CreateExpenseItemRequest request) =>
-      _master?.createExpenseItem(request) ??
-      _remote.createExpenseItem(request);
+      _master?.createExpenseItem(request) ?? _remote.createExpenseItem(request);
 
   Future<ExpenseItemDto> updateExpenseItem(
     String id,

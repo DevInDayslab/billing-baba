@@ -55,7 +55,8 @@ class StockSummaryColumnFiltersState {
   }
 }
 
-class StockSummaryColumnFilters extends Notifier<StockSummaryColumnFiltersState> {
+class StockSummaryColumnFilters
+    extends Notifier<StockSummaryColumnFiltersState> {
   @override
   StockSummaryColumnFiltersState build() =>
       const StockSummaryColumnFiltersState();

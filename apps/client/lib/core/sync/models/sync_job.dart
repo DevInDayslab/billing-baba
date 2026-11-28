@@ -152,6 +152,22 @@ class SyncJob {
 
   static const baseSyncVersionKey = '_base_sync_version';
   static const clientUpdatedAtKey = '_client_updated_at';
+  static const conflictRebaseCountKey = '_conflict_rebase_count';
+
+  /// Failed attempts after which a job is shown to the user as stuck.
+  static const attentionAttempts = 3;
+
+  /// Blocked for good, or failing repeatedly: the user should know.
+  bool get needsAttention =>
+      status == SyncQueueStatus.conflict ||
+      (status == SyncQueueStatus.failed && attemptCount >= attentionAttempts);
+
+  /// Exponential retry delay, capped at five minutes.
+  static DateTime nextRetryAfter(int attemptCount) {
+    const seconds = [2, 4, 8, 16, 32, 60, 120, 300];
+    final index = attemptCount.clamp(0, seconds.length - 1);
+    return DateTime.now().toUtc().add(Duration(seconds: seconds[index]));
+  }
 
   static Map<String, dynamic> withPayloadMeta(
     Map<String, dynamic> domain, {
@@ -181,6 +197,7 @@ class SyncJob {
   static Map<String, dynamic> domainOnly(Map<String, dynamic> payload) {
     return Map<String, dynamic>.from(payload)
       ..remove(baseSyncVersionKey)
-      ..remove(clientUpdatedAtKey);
+      ..remove(clientUpdatedAtKey)
+      ..remove(conflictRebaseCountKey);
   }
 }

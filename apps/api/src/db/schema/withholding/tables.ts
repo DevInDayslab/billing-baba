@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { boolean, date, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  date,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { bankAccounts } from '../bank-accounts/tables';
 import { businesses } from '../business/tables';
 import { parties } from '../crm/tables';

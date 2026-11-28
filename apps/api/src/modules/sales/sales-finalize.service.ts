@@ -25,6 +25,15 @@ import { assignDocumentNumber } from './sales-numbering.service';
 
 type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
+/** Nazdikwala marketplace invoices — stock via `sync.inventory.movement_intent_requested`. */
+export const NAZDIKWALA_MARKETPLACE_DOCUMENT_SERIES = 'NW-MKT';
+
+export function shouldSkipStockForNazdikwalaMarketplaceSeries(
+  documentSeries: string,
+): boolean {
+  return documentSeries === NAZDIKWALA_MARKETPLACE_DOCUMENT_SERIES;
+}
+
 const STOCK_ON_FINALIZE_TYPES: SalesDocumentType[] = [
   'delivery_challan',
   'tax_invoice',
@@ -153,10 +162,11 @@ export async function finalizeSalesDocument(
   const movementType = movementTypeForDocument(
     document.documentType as SalesDocumentType,
   );
-  const skipStock = shouldSkipStockDeduction(
-    document.documentType as SalesDocumentType,
-    convertedFromType,
-  );
+  const skipStock =
+    shouldSkipStockDeduction(
+      document.documentType as SalesDocumentType,
+      convertedFromType,
+    ) || shouldSkipStockForNazdikwalaMarketplaceSeries(document.documentSeries);
 
   if (params.godownId) {
     const godownValid = await repository.godownExists(
@@ -177,6 +187,23 @@ export async function finalizeSalesDocument(
         params.businessId,
         document.documentSeries,
         document.documentDate,
+        {
+          // Offline drafts may already hold numbers ahead of the sequence.
+          isAvailable: async (candidate) => {
+            const [taken] = await tx
+              .select({ id: salesDocuments.id })
+              .from(salesDocuments)
+              .where(
+                and(
+                  eq(salesDocuments.businessId, params.businessId),
+                  eq(salesDocuments.documentSeries, document.documentSeries),
+                  eq(salesDocuments.documentNumber, candidate),
+                ),
+              )
+              .limit(1);
+            return !taken;
+          },
+        },
       );
     }
 

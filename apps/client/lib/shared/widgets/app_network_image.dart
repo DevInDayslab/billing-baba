@@ -74,12 +74,18 @@ class _AppNetworkImageState extends ConsumerState<AppNetworkImage> {
     _resolvedUrlFuture = _resolveUrl();
   }
 
+  bool _didImageSourceChange(AppNetworkImage oldWidget) {
+    if (oldWidget.displayContext != widget.displayContext) return true;
+    if (oldWidget.sourceMediaAssetId != widget.sourceMediaAssetId) {
+      return true;
+    }
+    return stripUrlQuery(oldWidget.imageUrl) != stripUrlQuery(widget.imageUrl);
+  }
+
   @override
   void didUpdateWidget(covariant AppNetworkImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.imageUrl != widget.imageUrl ||
-        oldWidget.sourceMediaAssetId != widget.sourceMediaAssetId ||
-        oldWidget.displayContext != widget.displayContext) {
+    if (_didImageSourceChange(oldWidget)) {
       _autoRetried = false;
       _resolvedUrlFuture = _resolveUrl();
     }
@@ -225,18 +231,22 @@ class _AppNetworkImageState extends ConsumerState<AppNetworkImage> {
     return FutureBuilder<String>(
       future: _resolvedUrlFuture,
       builder: (context, snapshot) {
-        final needsSignedResolve =
-            _effectiveMediaAssetId != null &&
-            _effectiveMediaAssetId!.isNotEmpty;
-        if (needsSignedResolve &&
-            snapshot.connectionState != ConnectionState.done) {
-          return widget.placeholder ?? _defaultPlaceholder();
-        }
+        final resolved =
+            snapshot.connectionState == ConnectionState.done &&
+                !snapshot.hasError
+            ? normalizeImageUrl(snapshot.data)
+            : null;
+        final url = resolved ?? fallback;
 
-        final url = normalizeImageUrl(snapshot.data) ?? fallback;
         if (url == null) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return widget.placeholder ?? _defaultPlaceholder();
+          }
           return widget.errorWidget ?? _defaultErrorWidget();
         }
+
+        // Paint immediately with fallback (and disk cache via [cacheKey]) while
+        // signed URL resolution finishes — avoids endless spinners after reorder.
         return _buildImage(url, context);
       },
     );

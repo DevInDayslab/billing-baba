@@ -85,7 +85,7 @@ final class PrintDataServiceProvider
   }
 }
 
-String _$printDataServiceHash() => r'09e7cd5ecac05491ccec8c7bcd5032009473785d';
+String _$printDataServiceHash() => r'45659941509581f87425a53a01c233d24570e490';
 
 @ProviderFor(templateRegistry)
 final templateRegistryProvider = TemplateRegistryProvider._();

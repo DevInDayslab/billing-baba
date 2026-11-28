@@ -19,6 +19,7 @@ export type ItemImageRecord = {
   medium_url?: string | null;
   sort_order: number;
   is_primary: boolean;
+  mime_type?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -82,6 +83,7 @@ export type ItemListRecord = {
   reorder_level: string | null;
   default_tax_rate: string | null;
   primary_image_url: string | null;
+  custom_fields: Record<string, string> | null;
   alternative_item_ids: string[];
   quantity?: string;
   reserved_quantity?: string;
@@ -124,6 +126,7 @@ export type ItemInsertValues = {
   reorderLevel?: string | null;
   defaultTaxRate?: string | null;
   primaryImageUrl?: string | null;
+  customFields?: Record<string, string> | null;
   createdBy?: string | null;
   updatedBy?: string | null;
 };
@@ -148,6 +151,7 @@ export type ItemUpdateValues = {
   reorderLevel?: string | null;
   defaultTaxRate?: string | null;
   primaryImageUrl?: string | null;
+  customFields?: Record<string, string> | null;
   updatedBy?: string | null;
 };
 
@@ -191,6 +195,7 @@ export type ItemRow = {
   reorderLevel: string | null;
   defaultTaxRate: string | null;
   primaryImageUrl: string | null;
+  customFields: Record<string, string> | null;
   createdAt: Date;
   updatedAt: Date;
 };

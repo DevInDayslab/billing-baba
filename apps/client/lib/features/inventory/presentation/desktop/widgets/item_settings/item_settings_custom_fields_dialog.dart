@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/inventory/models/item_vyapar_settings.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_field_label_decoration.dart';
+import 'package:billing_baba/features/inventory/utils/item_vyapar_label_codec.dart';
 import 'package:flutter/material.dart';
 
 Future<List<ItemCustomFieldSetting>?> showItemCustomFieldsDialog({
@@ -20,7 +22,8 @@ class _ItemCustomFieldsDialog extends StatefulWidget {
   final List<ItemCustomFieldSetting> initial;
 
   @override
-  State<_ItemCustomFieldsDialog> createState() => _ItemCustomFieldsDialogState();
+  State<_ItemCustomFieldsDialog> createState() =>
+      _ItemCustomFieldsDialogState();
 }
 
 class _ItemCustomFieldsDialogState extends State<_ItemCustomFieldsDialog> {
@@ -72,7 +75,11 @@ class _ItemCustomFieldsDialogState extends State<_ItemCustomFieldsDialog> {
                   builder: (context, constraints) {
                     final twoCol = constraints.maxWidth >= 520;
                     final children = <Widget>[];
-                    for (var i = 0; i < ItemFieldCatalog.customFieldCount; i++) {
+                    for (
+                      var i = 0;
+                      i < ItemFieldCatalog.customFieldCount;
+                      i++
+                    ) {
                       children.add(
                         _CustomFieldEditor(
                           index: i,
@@ -161,8 +168,7 @@ class _CustomFieldEditor extends StatelessWidget {
           children: [
             Checkbox(
               value: config.enabled,
-              onChanged: (v) =>
-                  onChanged(config.copyWith(enabled: v ?? false)),
+              onChanged: (v) => onChanged(config.copyWith(enabled: v ?? false)),
               activeColor: AppColors.primary,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -175,15 +181,10 @@ class _CustomFieldEditor extends StatelessWidget {
             ),
           ],
         ),
-        TextFormField(
-          initialValue: config.placeholder,
-          enabled: config.enabled,
-          decoration: InputDecoration(
-            hintText: 'E.g: ${ItemFieldCatalog.defaultCustomFieldPlaceholder(index)}',
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: AppRadius.smBorder),
-          ),
-          onChanged: (v) => onChanged(config.copyWith(placeholder: v)),
+        _CustomFieldPlaceholderField(
+          index: index,
+          config: config,
+          onChanged: onChanged,
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -205,6 +206,77 @@ class _CustomFieldEditor extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _CustomFieldPlaceholderField extends StatefulWidget {
+  const _CustomFieldPlaceholderField({
+    required this.index,
+    required this.config,
+    required this.onChanged,
+  });
+
+  final int index;
+  final ItemCustomFieldSetting config;
+  final ValueChanged<ItemCustomFieldSetting> onChanged;
+
+  @override
+  State<_CustomFieldPlaceholderField> createState() =>
+      _CustomFieldPlaceholderFieldState();
+}
+
+class _CustomFieldPlaceholderFieldState
+    extends State<_CustomFieldPlaceholderField> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
+      widget.index,
+    );
+    _controller = TextEditingController(
+      text: ItemVyaparLabelCodec.editorText(widget.config.placeholder, example),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _CustomFieldPlaceholderField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
+      widget.index,
+    );
+    final nextText = ItemVyaparLabelCodec.editorText(
+      widget.config.placeholder,
+      example,
+    );
+    if (oldWidget.config.placeholder != widget.config.placeholder &&
+        _controller.text != nextText) {
+      _controller.text = nextText;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
+      widget.index,
+    );
+    return TextField(
+      controller: _controller,
+      enabled: widget.config.enabled,
+      decoration: additionalItemFieldLabelDecoration('E.g: $example'),
+      onChanged: (v) => widget.onChanged(
+        widget.config.copyWith(
+          placeholder: ItemVyaparLabelCodec.normalizeOnSave(v, example),
+        ),
+      ),
     );
   }
 }

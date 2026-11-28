@@ -84,7 +84,7 @@ const _desktopCardFeatures = [
   ),
   PlanFeature(
     name: 'Create multiple companies',
-    goldValue: '5 companies',
+    goldValue: 'Unlimited (2 with GST)',
     platinumValue: 'unlimited',
   ),
   PlanFeature(
@@ -227,7 +227,7 @@ const _mobileCardFeatures = [
   ),
   PlanFeature(
     name: 'Create multiple companies',
-    goldValue: '5 companies',
+    goldValue: 'Unlimited (2 with GST)',
     platinumValue: 'unlimited',
   ),
   PlanFeature(
@@ -356,7 +356,7 @@ const List<PlanFeature> subscriptionComparisonFeatures = [
   ),
   PlanFeature(
     name: 'Create multiple companies',
-    goldValue: '5 companies',
+    goldValue: 'Unlimited (2 with GST)',
     platinumValue: 'unlimited',
   ),
   PlanFeature(
@@ -449,6 +449,23 @@ subscriptionPlanMetadataRegistry = {
       oneYearMobile: 1889.10,
     ),
     originalPriceMultiplier: 52999 / 20129.56,
+  ),
+  SubscriptionPlanType.pro: SubscriptionPlanMetadata(
+    description:
+        'Full access to Billing Baba — billing, inventory, POS, and sync.',
+    durationLabel: 'Flexible',
+    deviceLimit: 99,
+    licenseType: 'Full access',
+    cardFeatures: subscriptionFeaturesByPlatform,
+    priceMultipliers: _priceMultipliersForPlan(
+      baseOneYearDesktopMobile: 9000,
+      threeYearDesktopMobile: 9000,
+      threeYearDesktop: 9000,
+      threeYearMobile: 9000,
+      oneYearMobile: 1000,
+    ),
+    originalPriceMultiplier: 1,
+    isPopular: true,
   ),
 };
 

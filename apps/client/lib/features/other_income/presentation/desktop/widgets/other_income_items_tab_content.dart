@@ -210,7 +210,9 @@ class _ItemListRow extends StatelessWidget {
     return ExpenseListPanelRow(
       index: index,
       primaryText: item.name,
-      amountText: OtherIncomeItemsTabContent._currencyFormat.format(item.amount),
+      amountText: OtherIncomeItemsTabContent._currencyFormat.format(
+        item.amount,
+      ),
       isSelected: isSelected,
       onTap: onTap,
     );
@@ -224,7 +226,9 @@ class _ItemDetailPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final transactions = ref.watch(itemOtherIncomeTransactionsProvider(item.id));
+    final transactions = ref.watch(
+      itemOtherIncomeTransactionsProvider(item.id),
+    );
     final filters = ref.watch(otherIncomeFiltersProvider);
     final searchQuery = ref.watch(incomeItemTransactionSearchQueryProvider);
 

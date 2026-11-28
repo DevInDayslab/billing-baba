@@ -6,6 +6,7 @@ import 'package:billing_baba/shared/widgets/mobile/transaction/mobile_transactio
 import 'package:billing_baba/shared/widgets/mobile/transaction/mobile_transaction_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -48,13 +49,15 @@ class MobileScopedTransactionPage extends ConsumerWidget {
       itemsAsync: itemsAsync,
       filterMatcher: MobileTransactionCatalog.statusFilterMatcher,
       onRefresh: () => refreshMobileTransactionItems(ref, definition.scopeId),
-      onItemTap: (item) {
+      onItemTap: (item) async {
         final detailRoute = MobileTransactionMapper.detailRouteFor(
           route,
           item.id,
         );
         if (detailRoute != null) {
-          context.push(detailRoute);
+          if (!await requireTransactionPasscode(context, ref)) return;
+          if (!context.mounted) return;
+          await context.push(detailRoute);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('${item.title} — open on desktop to edit')),

@@ -16,6 +16,14 @@ class SalesDocumentLineDto {
     required this.lineTotal,
     required this.sortOrder,
     this.marketPrice,
+    this.serialNo,
+    this.batchNo,
+    this.modelNo,
+    this.expDate,
+    this.mfgDate,
+    this.size,
+    this.freeQuantity,
+    this.packetCount,
   });
 
   factory SalesDocumentLineDto.fromJson(Map<String, dynamic> json) {
@@ -34,6 +42,14 @@ class SalesDocumentLineDto {
       igstAmount: json['igst_amount'] as String? ?? '0',
       lineTotal: json['line_total'] as String,
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      serialNo: json['serial_no'] as String?,
+      batchNo: json['batch_no'] as String?,
+      modelNo: json['model_no'] as String?,
+      expDate: json['exp_date'] as String?,
+      mfgDate: json['mfg_date'] as String?,
+      size: json['size'] as String?,
+      freeQuantity: json['free_quantity'] as String?,
+      packetCount: json['packet_count'] as String?,
     );
   }
 
@@ -51,6 +67,39 @@ class SalesDocumentLineDto {
   final String igstAmount;
   final String lineTotal;
   final int sortOrder;
+  final String? serialNo;
+  final String? batchNo;
+  final String? modelNo;
+  final String? expDate;
+  final String? mfgDate;
+  final String? size;
+  final String? freeQuantity;
+  final String? packetCount;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'item_id': itemId,
+    'quantity': quantity,
+    'unit': unit,
+    'unit_price': unitPrice,
+    if (marketPrice != null) 'market_price': marketPrice,
+    'discount_amount': discountAmount,
+    'tax_type': taxType,
+    'tax_rate': taxRate,
+    'cgst_amount': cgstAmount,
+    'sgst_amount': sgstAmount,
+    'igst_amount': igstAmount,
+    'line_total': lineTotal,
+    'sort_order': sortOrder,
+    if (serialNo != null) 'serial_no': serialNo,
+    if (batchNo != null) 'batch_no': batchNo,
+    if (modelNo != null) 'model_no': modelNo,
+    if (expDate != null) 'exp_date': expDate,
+    if (mfgDate != null) 'mfg_date': mfgDate,
+    if (size != null) 'size': size,
+    if (freeQuantity != null) 'free_quantity': freeQuantity,
+    if (packetCount != null) 'packet_count': packetCount,
+  };
 }
 
 class SalesDocumentDto {
@@ -233,6 +282,7 @@ class PaymentDto {
     this.referenceNumber,
     this.notes,
     this.shortPaymentHandling,
+    this.discountAmount = '0',
     this.allocations = const [],
   });
 
@@ -243,6 +293,7 @@ class PaymentDto {
       partyId: json['party_id'] as String,
       direction: json['direction'] as String,
       amount: json['amount'] as String,
+      discountAmount: json['discount_amount'] as String? ?? '0',
       paymentMode: json['payment_mode'] as String,
       paymentDate: json['payment_date'] as String,
       referenceNumber: json['reference_number'] as String?,
@@ -268,6 +319,7 @@ class PaymentDto {
   final String? referenceNumber;
   final String? notes;
   final String? shortPaymentHandling;
+  final String discountAmount;
   final String createdAt;
   final String updatedAt;
   final List<PaymentAllocationDto> allocations;

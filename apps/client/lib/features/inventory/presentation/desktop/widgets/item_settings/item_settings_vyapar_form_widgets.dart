@@ -4,7 +4,40 @@ import 'package:billing_baba/features/settings/presentation/desktop/widgets/sett
 import 'package:flutter/material.dart';
 
 abstract final class ItemSettingsRowMetrics {
-  static const double checkboxLeadingWidth = 42;
+  static const double checkboxLeadingWidth = 40;
+
+  /// Aligns checkbox with single-line outlined fields and label text.
+  static const double checkboxRowHeight = 44;
+}
+
+/// Leading checkbox column shared by Vyapar settings rows.
+class ItemSettingsCheckboxLeading extends StatelessWidget {
+  const ItemSettingsCheckboxLeading({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final bool value;
+  final ValueChanged<bool?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: ItemSettingsRowMetrics.checkboxLeadingWidth,
+      height: ItemSettingsRowMetrics.checkboxRowHeight,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Checkbox(
+          value: value,
+          onChanged: onChanged,
+          activeColor: AppColors.primary,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+      ),
+    );
+  }
 }
 
 class ItemSettingsVyaparCheckboxRow extends StatelessWidget {
@@ -26,35 +59,33 @@ class ItemSettingsVyaparCheckboxRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs + 2),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
+          ItemSettingsCheckboxLeading(value: value, onChanged: onChanged),
           SizedBox(
-            width: ItemSettingsRowMetrics.checkboxLeadingWidth,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Checkbox(
-                value: value,
-                onChanged: onChanged,
-                activeColor: AppColors.primary,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-          ),
-          Expanded(
+            height: ItemSettingsRowMetrics.checkboxRowHeight,
             child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    style: AppTypography.inter(
-                      fontSize: AppTypography.bodyMediumSize,
-                      color: AppColors.textPrimary,
-                    ),
+                Text(
+                  label,
+                  style: AppTypography.inter(
+                    fontSize: AppTypography.bodyMediumSize,
+                    height: 1.25,
+                    color: AppColors.textPrimary,
                   ),
                 ),
+                if (infoKey != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  SettingsInfoHoverIcon(
+                    heading: label,
+                    sections: ItemSettingsInfoCatalog.sectionsFor(infoKey!),
+                  ),
+                ],
                 if (trailing != null) ...[
                   const SizedBox(width: AppSpacing.xs),
                   trailing!,
@@ -62,11 +93,6 @@ class ItemSettingsVyaparCheckboxRow extends StatelessWidget {
               ],
             ),
           ),
-          if (infoKey != null)
-            SettingsInfoHoverIcon(
-              heading: label,
-              sections: ItemSettingsInfoCatalog.sectionsFor(infoKey!),
-            ),
         ],
       ),
     );
@@ -123,14 +149,15 @@ class ItemSettingsQuantityStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppTypography.inter(
-      fontSize: AppTypography.bodyMediumSize,
-      fontWeight: FontWeight.w600,
-      color: AppColors.textPrimary,
-    ).copyWith(
-      decoration: TextDecoration.underline,
-      decorationColor: AppColors.textSecondary,
-    );
+    final style =
+        AppTypography.inter(
+          fontSize: AppTypography.bodyMediumSize,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ).copyWith(
+          decoration: TextDecoration.underline,
+          decorationColor: AppColors.textSecondary,
+        );
 
     return Row(
       mainAxisSize: MainAxisSize.min,

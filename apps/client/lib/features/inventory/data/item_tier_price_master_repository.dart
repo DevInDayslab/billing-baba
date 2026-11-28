@@ -11,6 +11,7 @@ import 'package:billing_baba/features/inventory/models/dto/item_tier_price_dto.d
 import 'package:billing_baba/features/inventory/models/dto/item_summary_dto.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _itemTierPricesEntity = 'item_tier_prices';
@@ -57,6 +58,7 @@ class ItemTierPriceMasterRepository {
     String itemId,
     Map<String, double> tierPrices,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await migrateFromLegacyStorageIfNeeded();
 
@@ -155,6 +157,7 @@ class ItemTierPriceMasterRepository {
   }
 
   Future<void> migrateFromLegacyStorageIfNeeded() async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final migratedKey = StorageKeys.itemTierPricesMigratedFor(businessId);
     if (_storage.read(migratedKey) == 'true') return;

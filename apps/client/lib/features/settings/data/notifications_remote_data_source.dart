@@ -110,11 +110,13 @@ class NotificationsRemoteDataSource {
   Future<NotifyDispatchResult> notifySalesDocument(
     String id, {
     String? phone,
+    bool resend = false,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.salesDocumentNotify(id),
       data: {
         if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (resend) 'resend': true,
       },
     );
     return NotifyDispatchResult.fromJson(

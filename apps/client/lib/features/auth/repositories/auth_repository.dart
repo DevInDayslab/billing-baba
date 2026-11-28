@@ -3,6 +3,7 @@ import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/core/network/api_endpoints.dart';
 import 'package:billing_baba/core/network/interceptors.dart';
 import 'package:billing_baba/core/network/pinned_api_http_client.dart';
+import 'package:billing_baba/features/auth/models/account_profile.dart';
 import 'package:billing_baba/features/auth/models/auth_session.dart';
 import 'package:billing_baba/features/auth/utils/auth_debug_logger.dart';
 import 'package:dio/dio.dart';
@@ -153,6 +154,38 @@ class AuthRepository {
     }
   }
 
+  /// App Review access. The API only honours this for its configured reviewer
+  /// phone/OTP pair and answers 404/401 for everyone else.
+  Future<AuthSession> reviewLogin({
+    required String phone,
+    required String otp,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '${ApiEndpoints.auth}/review-login',
+      data: {'phone': phone, 'otp': otp},
+      options: Options(
+        sendTimeout: const Duration(seconds: 120),
+        receiveTimeout: const Duration(seconds: 120),
+      ),
+    );
+    return _parseSession(response.data);
+  }
+
+  /// Whether [phone] is the App Review number (the API answers 404 when the
+  /// reviewer login is not configured).
+  Future<bool> isReviewPhone(String phone) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '${ApiEndpoints.auth}/review-login/check',
+      data: {'phone': phone},
+      options: Options(
+        sendTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
+      ),
+    );
+    final data = response.data?['data'];
+    return data is Map && data['reviewer'] == true;
+  }
+
   Future<AuthSession> devLogin() async {
     const path = '${ApiEndpoints.auth}/dev-login';
     AuthDebugLogger.log('devLogin → POST ${AppConfig.apiBaseUrl}$path');
@@ -198,6 +231,15 @@ class AuthRepository {
     return _parseSession(response.data);
   }
 
+  Future<void> deleteAccount({required String accessToken}) async {
+    await _dio.delete<void>(
+      '${ApiEndpoints.auth}/me',
+      options: Options(
+        headers: {'Authorization': 'Bearer $accessToken'},
+      ),
+    );
+  }
+
   Future<void> logout({
     required String accessToken,
     required String refreshToken,
@@ -226,6 +268,31 @@ class AuthRepository {
       );
     }
     return MeResponse.fromJson(data);
+  }
+
+  Future<AccountProfile> updateAccountContact({
+    required String accessToken,
+    required String email,
+    required String phone,
+  }) async {
+    final response = await _dio.patch<Map<String, dynamic>>(
+      '${ApiEndpoints.auth}/me/contact',
+      data: {
+        'email': email.trim(),
+        'phone': _normalizePhoneForApi(phone),
+      },
+      options: Options(
+        headers: {'Authorization': 'Bearer $accessToken'},
+      ),
+    );
+    final data = response.data?['data'] as Map<String, dynamic>?;
+    if (data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        message: 'Invalid update contact response',
+      );
+    }
+    return AccountProfile.fromJson(data);
   }
 
   AuthSession _parseSession(Map<String, dynamic>? body) {

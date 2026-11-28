@@ -1,7 +1,8 @@
 import 'package:billing_baba/features/reports/application/sale_purchase_by_party_group_column_filters_provider.dart';
 import 'package:billing_baba/features/reports/models/report_models.dart';
 
-List<ReportSalePurchaseByPartyGroupRow> applySalePurchaseByPartyGroupColumnFilters(
+List<ReportSalePurchaseByPartyGroupRow>
+applySalePurchaseByPartyGroupColumnFilters(
   List<ReportSalePurchaseByPartyGroupRow> rows,
   SalePurchaseByPartyGroupColumnFiltersState filters,
 ) {

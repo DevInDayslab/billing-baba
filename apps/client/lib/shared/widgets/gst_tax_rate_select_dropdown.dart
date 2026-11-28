@@ -5,6 +5,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:collection/collection.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/utils/gst_tax_rate_catalog.dart';
+import 'package:billing_baba/features/inventory/utils/gst_tax_rate_search.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate_preference.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
@@ -22,6 +23,7 @@ class GstTaxRateSelectDropdown extends ConsumerStatefulWidget {
     this.borderless = false,
     this.triggerHeight,
     this.maxMenuHeight = 300,
+    this.onMenuVisibilityChanged,
     super.key,
   });
 
@@ -30,6 +32,7 @@ class GstTaxRateSelectDropdown extends ConsumerStatefulWidget {
   final bool borderless;
   final double? triggerHeight;
   final double maxMenuHeight;
+  final ValueChanged<bool>? onMenuVisibilityChanged;
 
   @override
   ConsumerState<GstTaxRateSelectDropdown> createState() =>
@@ -112,6 +115,7 @@ class _GstTaxRateSelectDropdownState
   }
 
   void _removeOverlay() {
+    final wasOpen = _isOpen;
     _overlayEntry?.remove();
     _overlayEntry = null;
     _searchController.clear();
@@ -119,6 +123,12 @@ class _GstTaxRateSelectDropdownState
     if (_isOpen) {
       _isOpen = false;
       _scheduleRebuild();
+    }
+    if (wasOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onMenuVisibilityChanged?.call(false);
+      });
     }
   }
 
@@ -209,6 +219,10 @@ class _GstTaxRateSelectDropdownState
     );
 
     Overlay.of(context, rootOverlay: true).insert(_overlayEntry!);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.onMenuVisibilityChanged?.call(true);
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _isOpen) {
@@ -354,9 +368,10 @@ class _GstTaxRateOverlayMenuState extends State<_GstTaxRateOverlayMenu> {
 
   List<GstTaxRateOption> _filteredOptions() {
     final query = widget.searchController.text;
-    return GstTaxRateCatalog.allOptions()
-        .where((option) => option.matchesQuery(query))
-        .toList();
+    return GstTaxRateSearch.filterAndRank(
+      GstTaxRateCatalog.allOptions(),
+      query,
+    );
   }
 
   @override

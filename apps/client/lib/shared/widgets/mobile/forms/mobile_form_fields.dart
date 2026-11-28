@@ -146,13 +146,23 @@ class MobileFormPickerField extends StatelessWidget {
 Future<DateTime?> showMobileDatePicker(
   BuildContext context, {
   DateTime? initialDate,
+  DateTime? lastDate,
 }) async {
   final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final maxDate = lastDate == null
+      ? DateTime(now.year + 5)
+      : DateTime(lastDate.year, lastDate.month, lastDate.day);
+  var initial = initialDate ?? now;
+  final initialOnly = DateTime(initial.year, initial.month, initial.day);
+  if (initialOnly.isAfter(maxDate)) {
+    initial = maxDate;
+  }
   final picked = await showDatePicker(
     context: context,
-    initialDate: initialDate ?? now,
+    initialDate: initial,
     firstDate: DateTime(now.year - 5),
-    lastDate: DateTime(now.year + 5),
+    lastDate: maxDate,
   );
   return picked;
 }

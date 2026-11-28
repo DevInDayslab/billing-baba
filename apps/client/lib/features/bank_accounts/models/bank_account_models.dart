@@ -44,8 +44,9 @@ class BankAccountDto {
 
   bool get isCash => type == 'cash';
 
-  String get label =>
-      isCash ? displayName : (bankName?.isNotEmpty == true ? bankName! : displayName);
+  String get label => isCash
+      ? displayName
+      : (bankName?.isNotEmpty == true ? bankName! : displayName);
 
   Map<String, dynamic> toSyncPayload() => {
     'type': type,

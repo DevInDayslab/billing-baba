@@ -27,6 +27,7 @@ abstract final class AppColors {
 
   // UI chrome
   static const divider = Color(0xFFE8ECF1);
+
   /// Outer frame and split dividers for desktop workspace panels (inventory, parties).
   static const workspacePanelBorder = Color(0xFFCFDBE6);
   static const chipBackground = Color(0xFFF0F1F5);
@@ -34,6 +35,16 @@ abstract final class AppColors {
   static const chipBorder = Color(0xFFE2E8F0);
   static const iconBackground = Color(0xFFF3F4F8);
   static const navInactive = Color(0xFF9E9E9E);
+
+  /// Always-visible scrollbar thumb on light surfaces (darkens on hover/drag).
+  static const scrollbarThumb = Color(0x33000000);
+  static const scrollbarThumbHovered = Color(0x66000000);
+  static const scrollbarThumbDragged = Color(0x99000000);
+
+  /// Sidebar (dark surface) scrollbar thumb.
+  static const sidebarScrollbarThumb = Color(0x40FFFFFF);
+  static const sidebarScrollbarThumbHovered = Color(0x8FFFFFFF);
+  static const sidebarScrollbarThumbDragged = Color(0xB3FFFFFF);
 }
 
 /// Semantic colors exposed via [ThemeData] extensions.

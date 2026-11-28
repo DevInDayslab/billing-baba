@@ -60,7 +60,9 @@ export class RecycleBinRepository {
         ];
 
     for (const entityType of types) {
-      collected.push(...(await this.listForType(businessId, entityType, cutoff)));
+      collected.push(
+        ...(await this.listForType(businessId, entityType, cutoff)),
+      );
     }
 
     collected.sort(

@@ -578,77 +578,77 @@ export class Phase1ReportsRepository {
 
     const [transactionRows, expenseRows, otherIncomeRows, loanRows] =
       await Promise.all([
-      this.buildTransactionUnion(
-        businessId,
-        dayStart,
-        dayEnd,
-        query.party_id,
-        query.q,
-        query.document_type,
-      ),
-      includeExpenses
-        ? this.db
-            .select({
-              id: expenses.id,
-              date: expenses.expenseDate,
-              amount: expenses.amount,
-              description: expenses.description,
-              partyName: parties.name,
-            })
-            .from(expenses)
-            .leftJoin(parties, eq(expenses.partyId, parties.id))
-            .where(
-              and(
-                eq(expenses.businessId, businessId),
-                eq(expenses.isDeleted, false),
-                eq(expenses.expenseDate, dateKey),
-              ),
-            )
-        : Promise.resolve([]),
-      includeOtherIncome
-        ? this.db
-            .select({
-              id: otherIncomes.id,
-              date: otherIncomes.incomeDate,
-              amount: otherIncomes.amount,
-              description: otherIncomes.description,
-            })
-            .from(otherIncomes)
-            .where(
-              and(
-                eq(otherIncomes.businessId, businessId),
-                eq(otherIncomes.isDeleted, false),
-                eq(otherIncomes.incomeDate, dateKey),
-              ),
-            )
-        : Promise.resolve([]),
-      includeLoans
-        ? this.db
-            .select({
-              id: loanTransactions.id,
-              date: loanTransactions.transactionDate,
-              transactionType: loanTransactions.transactionType,
-              principalAmount: loanTransactions.principalAmount,
-              interestAmount: loanTransactions.interestAmount,
-              chargesAmount: loanTransactions.chargesAmount,
-              description: loanTransactions.description,
-              referenceNumber: loanTransactions.referenceNumber,
-              loanName: loanAccounts.name,
-            })
-            .from(loanTransactions)
-            .innerJoin(
-              loanAccounts,
-              eq(loanTransactions.loanAccountId, loanAccounts.id),
-            )
-            .where(
-              and(
-                eq(loanTransactions.businessId, businessId),
-                eq(loanTransactions.isDeleted, false),
-                eq(loanTransactions.transactionDate, dateKey),
-              ),
-            )
-        : Promise.resolve([]),
-    ]);
+        this.buildTransactionUnion(
+          businessId,
+          dayStart,
+          dayEnd,
+          query.party_id,
+          query.q,
+          query.document_type,
+        ),
+        includeExpenses
+          ? this.db
+              .select({
+                id: expenses.id,
+                date: expenses.expenseDate,
+                amount: expenses.amount,
+                description: expenses.description,
+                partyName: parties.name,
+              })
+              .from(expenses)
+              .leftJoin(parties, eq(expenses.partyId, parties.id))
+              .where(
+                and(
+                  eq(expenses.businessId, businessId),
+                  eq(expenses.isDeleted, false),
+                  eq(expenses.expenseDate, dateKey),
+                ),
+              )
+          : Promise.resolve([]),
+        includeOtherIncome
+          ? this.db
+              .select({
+                id: otherIncomes.id,
+                date: otherIncomes.incomeDate,
+                amount: otherIncomes.amount,
+                description: otherIncomes.description,
+              })
+              .from(otherIncomes)
+              .where(
+                and(
+                  eq(otherIncomes.businessId, businessId),
+                  eq(otherIncomes.isDeleted, false),
+                  eq(otherIncomes.incomeDate, dateKey),
+                ),
+              )
+          : Promise.resolve([]),
+        includeLoans
+          ? this.db
+              .select({
+                id: loanTransactions.id,
+                date: loanTransactions.transactionDate,
+                transactionType: loanTransactions.transactionType,
+                principalAmount: loanTransactions.principalAmount,
+                interestAmount: loanTransactions.interestAmount,
+                chargesAmount: loanTransactions.chargesAmount,
+                description: loanTransactions.description,
+                referenceNumber: loanTransactions.referenceNumber,
+                loanName: loanAccounts.name,
+              })
+              .from(loanTransactions)
+              .innerJoin(
+                loanAccounts,
+                eq(loanTransactions.loanAccountId, loanAccounts.id),
+              )
+              .where(
+                and(
+                  eq(loanTransactions.businessId, businessId),
+                  eq(loanTransactions.isDeleted, false),
+                  eq(loanTransactions.transactionDate, dateKey),
+                ),
+              )
+          : Promise.resolve([]),
+      ]);
 
     const expenseMapped = expenseRows.map((row) => ({
       id: row.id,
@@ -685,9 +685,7 @@ export class Phase1ReportsRepository {
     }));
 
     const loanMapped = loanRows
-      .map((row) =>
-        this.mapLoanTransactionUnionRow(row, typeFilter),
-      )
+      .map((row) => this.mapLoanTransactionUnionRow(row, typeFilter))
       .filter((row): row is NonNullable<typeof row> => row != null);
 
     const rows = [
@@ -695,9 +693,7 @@ export class Phase1ReportsRepository {
       ...expenseMapped,
       ...otherIncomeMapped,
       ...loanMapped,
-    ].sort(
-      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
-    );
+    ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     const totalMoneyIn = rows.reduce(
       (sum, row) => sum + Number(row.money_in),
@@ -1107,9 +1103,7 @@ export class Phase1ReportsRepository {
         payment_type: null,
       })),
       ...loanRows
-        .map((row) =>
-          this.mapLoanTransactionUnionRow(row, typeFilter),
-        )
+        .map((row) => this.mapLoanTransactionUnionRow(row, typeFilter))
         .filter((row): row is NonNullable<typeof row> => row != null),
     ];
   }

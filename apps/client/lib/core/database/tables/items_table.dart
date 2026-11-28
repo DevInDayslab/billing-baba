@@ -29,6 +29,7 @@ class ItemsLocal extends Table {
   TextColumn get reorderLevel => text().nullable()();
   TextColumn get defaultTaxRate => text().nullable()();
   TextColumn get primaryImageUrl => text().nullable()();
+  TextColumn get customFields => text().nullable()();
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();

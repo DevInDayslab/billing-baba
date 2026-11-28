@@ -41,18 +41,30 @@ void main() {
     final service = UpdateService(packageInfo: testPackageInfo());
 
     test('rejects http manifest when allow flag is off', () {
-      loadUpdateEnv(manifestUrl: 'http://localhost/v.json', allowInsecureHttp: false);
-      expect(service.isUrlAllowed('http://localhost/v.json', isInstaller: false), isFalse);
+      loadUpdateEnv(
+        manifestUrl: 'http://localhost/v.json',
+        allowInsecureHttp: false,
+      );
+      expect(
+        service.isUrlAllowed('http://localhost/v.json', isInstaller: false),
+        isFalse,
+      );
     });
 
     test('accepts http manifest when debug allow flag is on', () {
-      loadUpdateEnv(manifestUrl: 'http://localhost/v.json', allowInsecureHttp: true);
+      loadUpdateEnv(
+        manifestUrl: 'http://localhost/v.json',
+        allowInsecureHttp: true,
+      );
       expect(
         kDebugMode,
         isTrue,
         reason: 'Tests run in debug mode',
       );
-      expect(service.isUrlAllowed('http://localhost/v.json', isInstaller: false), isTrue);
+      expect(
+        service.isUrlAllowed('http://localhost/v.json', isInstaller: false),
+        isTrue,
+      );
     });
 
     test('installer http always rejected', () {
@@ -107,11 +119,13 @@ void main() {
       server.listen((request) async {
         if (request.uri.path == '/version.json') {
           request.response.write(
-            jsonEncode(manifestJson(
-              version: '1.0.1',
-              latestBuild: 1,
-              installerUrl: installerUrl,
-            )),
+            jsonEncode(
+              manifestJson(
+                version: '1.0.1',
+                latestBuild: 1,
+                installerUrl: installerUrl,
+              ),
+            ),
           );
         } else {
           request.response.statusCode = HttpStatus.notFound;
@@ -139,11 +153,13 @@ void main() {
       server.listen((request) async {
         if (request.uri.path == '/version.json') {
           request.response.write(
-            jsonEncode(manifestJson(
-              version: '1.0.0',
-              latestBuild: 1,
-              installerUrl: installerUrl,
-            )),
+            jsonEncode(
+              manifestJson(
+                version: '1.0.0',
+                latestBuild: 1,
+                installerUrl: installerUrl,
+              ),
+            ),
           );
         } else {
           request.response.statusCode = HttpStatus.notFound;
@@ -265,19 +281,22 @@ void main() {
       );
     });
 
-    test('streams large file without loading all bytes into a single buffer', () async {
-      final file = File('${tempDir.path}/large.bin');
-      final sink = file.openWrite();
-      const chunk = 1024 * 1024;
-      for (var i = 0; i < 50; i++) {
-        sink.add(List<int>.filled(chunk, i % 255));
-      }
-      await sink.close();
-      final service = UpdateService();
-      final wrong = await service.verifyChecksum(file, '00');
-      expect(wrong, isFalse);
-      expect(await file.exists(), isFalse);
-    });
+    test(
+      'streams large file without loading all bytes into a single buffer',
+      () async {
+        final file = File('${tempDir.path}/large.bin');
+        final sink = file.openWrite();
+        const chunk = 1024 * 1024;
+        for (var i = 0; i < 50; i++) {
+          sink.add(List<int>.filled(chunk, i % 255));
+        }
+        await sink.close();
+        final service = UpdateService();
+        final wrong = await service.verifyChecksum(file, '00');
+        expect(wrong, isFalse);
+        expect(await file.exists(), isFalse);
+      },
+    );
   });
 
   group('UpdateService.verifySignature', () {
@@ -355,9 +374,9 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       token.cancel('test');
       await expectLater(future, throwsA(isA<DioException>()));
-      final parts = updatesDir
-          .listSync()
-          .where((e) => e.path.toLowerCase().endsWith('.part'));
+      final parts = updatesDir.listSync().where(
+        (e) => e.path.toLowerCase().endsWith('.part'),
+      );
       expect(parts, isEmpty);
     });
 
@@ -371,9 +390,9 @@ void main() {
         service.downloadInstaller(info),
         throwsA(isA<DioException>()),
       );
-      final parts = updatesDir
-          .listSync()
-          .where((e) => e.path.toLowerCase().endsWith('.part'));
+      final parts = updatesDir.listSync().where(
+        (e) => e.path.toLowerCase().endsWith('.part'),
+      );
       expect(parts, isEmpty);
     });
 

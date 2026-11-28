@@ -9,20 +9,30 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/business/application/company_list_backup_provider.dart';
+import 'package:billing_baba/features/business/application/company_list_cloud_backup.dart';
+import 'package:billing_baba/features/business/application/company_list_inactive_provider.dart';
+import 'package:billing_baba/features/business/application/company_list_local_stats_provider.dart';
+import 'package:billing_baba/features/business/application/company_list_sync_provider.dart';
+import 'package:billing_baba/features/business/models/business_model.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_card_menu.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/create_business_dialog.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/delete_business_dialog.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/edit_business_dialog.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/mark_business_inactive_dialog.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/restore_business_dialog.dart';
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_relationship.dart';
+import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/manage_company_users_dialog.dart';
 import 'package:billing_baba/shared/image/app_image_prefetcher.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -39,29 +49,29 @@ class DesktopBusinessListPage extends ConsumerStatefulWidget {
 
 /// Preview card id removed — shared companies come from [companyDirectoryProvider].
 
-class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
-    with SingleTickerProviderStateMixin {
+enum _CompanyScopeFilter {
+  all,
+  myCompanies,
+  sharedCompanies,
+  inactiveCompanies,
+}
+
+class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   static const _headerColor = Color(0xFF1A1A2E);
   static const _maxContentWidth = 1040.0;
   static const _supportEmail = 'support@billingbaba.com';
 
-  late final TabController _tabController;
+  _CompanyScopeFilter _scopeFilter = _CompanyScopeFilter.all;
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
-    final selectMyCompaniesTab = ref.read(businessSelectionTransitionProvider);
     SwitchCompanyDebugLog.lifecycle(
       'BusinessListPage',
       'initState',
-      'transition=$selectMyCompaniesTab',
-    );
-    _tabController = TabController(
-      length: 2,
-      vsync: this,
-      initialIndex: selectMyCompaniesTab ? 1 : 0,
+      'scopeFilter=$_scopeFilter',
     );
     // Transition overlay is owned by switchToBusinessSelection — do not clear
     // it here when directory first resolves (that caused a companies flash
@@ -75,7 +85,6 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
   @override
   void dispose() {
     SwitchCompanyDebugLog.lifecycle('BusinessListPage', 'dispose');
-    _tabController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -94,7 +103,111 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
     }).toList();
   }
 
+  /// Owned rows follow the business list once it has refreshed, so a company
+  /// added or deleted on another device shows up without a directory reload.
+  List<CompanyListEntry> _dropRemovedOwnedCompanies(
+    List<CompanyListEntry> entries,
+    List<BusinessModel>? businesses,
+  ) {
+    if (businesses == null) return entries;
+    final ids = businesses.map((business) => business.id).toSet();
+    final kept = entries
+        .where(
+          (entry) => !entry.relationship.isOwner || ids.contains(entry.id),
+        )
+        .toList();
+    final known = kept.map((entry) => entry.id).toSet();
+    final added = businesses
+        .where((business) => !known.contains(business.id))
+        .map(CompanyListEntry.fromBusinessModel)
+        .map(
+          (entry) => entry.copyWith(relationship: CompanyRelationship.owner),
+        );
+    return [...kept, ...added];
+  }
+
+  List<CompanyListEntry> _applyScopeFilter(List<CompanyListEntry> entries) {
+    return switch (_scopeFilter) {
+      _CompanyScopeFilter.all => entries,
+      _CompanyScopeFilter.inactiveCompanies =>
+        entries.where((entry) => entry.isInactiveListingEntry).toList(),
+      _CompanyScopeFilter.myCompanies =>
+        entries.where((entry) => entry.relationship.isOwner).toList(),
+      _CompanyScopeFilter.sharedCompanies =>
+        entries.where((entry) => entry.isSharedTab).toList(),
+    };
+  }
+
+  List<CompanyListEntry> _applyInactiveFlags(
+    List<CompanyListEntry> entries,
+    Set<String> inactiveIds,
+  ) {
+    if (inactiveIds.isEmpty) return entries;
+    return entries
+        .map(
+          (entry) => entry.copyWith(
+            isMarkedInactive: inactiveIds.contains(entry.id),
+          ),
+        )
+        .toList();
+  }
+
+  List<CompanyListEntry> _sortForDisplay(List<CompanyListEntry> entries) {
+    if (_scopeFilter == _CompanyScopeFilter.inactiveCompanies) {
+      final markedInactive = entries
+          .where((entry) => entry.isMarkedInactive)
+          .toList();
+      final pendingDeletion = entries
+          .where((entry) => entry.isPendingDeletion)
+          .toList();
+      return [...markedInactive, ...pendingDeletion];
+    }
+    final owned = entries.where((entry) => entry.relationship.isOwner).toList();
+    final shared = entries.where((entry) => entry.isSharedTab).toList();
+    if (_scopeFilter == _CompanyScopeFilter.myCompanies) {
+      return owned;
+    }
+    if (_scopeFilter == _CompanyScopeFilter.sharedCompanies) {
+      return shared;
+    }
+    return CompanyListEntry.withPendingDeletionLast([...owned, ...shared]);
+  }
+
+  List<CompanyListEntry> _enrichWithLocalStats(
+    List<CompanyListEntry> entries,
+    Map<String, CompanyListLocalStats> statsById,
+  ) {
+    if (statsById.isEmpty) return entries;
+    return entries.map((entry) {
+      final stats = statsById[entry.id];
+      if (stats == null) return entry;
+      return entry.copyWith(
+        createdAt: entry.createdAt ?? stats.createdAt,
+        salesLastWeek: entry.salesLastWeek ?? stats.salesLastWeek,
+      );
+    }).toList();
+  }
+
+  List<CompanyListEntry> _applySyncOverrides(
+    List<CompanyListEntry> entries,
+    Map<String, SyncStatus> overrides,
+  ) {
+    if (overrides.isEmpty) return entries;
+    return entries.map((entry) {
+      final override = overrides[entry.id];
+      if (override == null) return entry;
+      return entry.copyWith(syncStatus: override);
+    }).toList();
+  }
+
+  Future<void> _toggleCompanySync(CompanyListEntry entry) async {
+    await ref.read(companyListSyncOverridesProvider.notifier).toggle(entry);
+  }
+
   Future<void> _openCreateBusiness() async {
+    // Entitlements are already in memory from login. Refresh in the background
+    // so the dialog is not blocked on /me (the form watches the provider).
+    unawaited(ref.read(accountEntitlementsProvider.notifier).refresh());
     final created = await showCreateBusinessModal(context);
     if (!mounted || created != true) return;
 
@@ -127,9 +240,6 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
           businessId: entry.id,
         );
         if (!mounted || updated != true) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${entry.name} updated successfully')),
-        );
         ref.invalidate(companyDirectoryProvider);
       case CompanyCardMenuAction.delete:
         final confirmed = await showDeleteBusinessDialog(
@@ -139,34 +249,38 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
         if (!mounted || confirmed != true) return;
 
         final container = ProviderScope.containerOf(context, listen: false);
+        final messenger = ScaffoldMessenger.of(context);
         try {
-          await container
+          final deletion = container
               .read(businessListProvider.notifier)
               .scheduleBusinessDeletion(entry.id);
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             SnackBar(
               content: Text(
                 '${entry.name} scheduled for deletion in 30 days',
               ),
             ),
           );
+          await deletion;
+          if (!context.mounted) return;
           ref.invalidate(companyDirectoryProvider);
         } on Object catch (error) {
           if (!context.mounted) return;
           final message = error is DioException
               ? ApiErrorParser.userFacingMessage(error)
               : 'Could not delete company. Please try again.';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message)),
-          );
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message)));
         }
       case CompanyCardMenuAction.manageUsers:
         if (!context.mounted) return;
-        context.go(AppRoutes.collaborationSyncShare);
+        await showManageCompanyUsersModal(context, ref, entry: entry);
       case CompanyCardMenuAction.backup:
         if (!context.mounted) return;
-        context.go(AppRoutes.settingsBackup);
+        unawaited(
+          runCompanyCloudBackup(context: context, ref: ref, entry: entry),
+        );
       case CompanyCardMenuAction.leave:
         final sessionService = await ref.read(
           companySessionServiceProvider.future,
@@ -183,6 +297,27 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
         await _rejectInvite(entry);
       case CompanyCardMenuAction.open:
         await _openCompanyEntry(entry);
+      case CompanyCardMenuAction.markInactive:
+        final confirmed = await showMarkBusinessInactiveDialog(
+          context,
+          companyName: entry.name,
+        );
+        if (!mounted || confirmed != true) return;
+        await ref
+            .read(companyListInactiveProvider.notifier)
+            .markInactive(entry.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${entry.name} marked as inactive')),
+        );
+      case CompanyCardMenuAction.markActive:
+        await ref
+            .read(companyListInactiveProvider.notifier)
+            .markActive(entry.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${entry.name} marked as active')),
+        );
     }
   }
 
@@ -228,7 +363,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
 
       final auth = container.read(authProvider);
       final session = container.read(companySessionProvider);
-      if (auth.status != AuthStatus.authenticated || session == null) {
+      if (session == null || !authHasBusinessScope(auth)) {
         throw const BusinessSelectionFailed(
           'Could not open company. Please try again.',
         );
@@ -299,9 +434,15 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
   @override
   Widget build(BuildContext context) {
     final directoryAsync = ref.watch(companyDirectoryProvider);
-    final directoryServiceAsync = ref.watch(companyDirectoryServiceProvider);
     final businesses = ref.watch(businessListProvider).asData?.value;
     final phoneNumber = ref.watch(loggedInPhoneProvider);
+    final localStats = ref.watch(companyListLocalStatsProvider).value ?? {};
+    final syncOverrides =
+        ref.watch(companyListSyncOverridesProvider).value ?? {};
+    final inactiveIds = ref.watch(companyListInactiveProvider).value ?? {};
+    final canCreateBusiness = ref
+        .watch(accountCompanyAccessProvider)
+        .canCreateBusiness;
 
     SwitchCompanyDebugLog.lifecycle(
       'BusinessListPage',
@@ -321,12 +462,14 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
           onRetry: () => ref.invalidate(companyDirectoryProvider),
         ),
         data: (allEntries) {
-          final directoryService = directoryServiceAsync.value;
           if (allEntries.isEmpty) {
             return Column(
               children: [
                 Expanded(
-                  child: _EmptyBusinessState(onCreate: _openCreateBusiness),
+                  child: _EmptyBusinessState(
+                    onCreate: _openCreateBusiness,
+                    showCreateButton: canCreateBusiness,
+                  ),
                 ),
                 _BottomBar(
                   phoneNumber: phoneNumber,
@@ -336,19 +479,21 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
             );
           }
 
-          final mergedEntries = mergeDirectoryProfileFields(
-            allEntries,
-            businesses,
-          );
-          final sharedCompanies = _filterEntries(
-            directoryService?.sharedCompanies(mergedEntries) ??
-                mergedEntries.where((e) => e.isSharedTab).toList(),
-          );
-          final myCompanies = CompanyListEntry.withPendingDeletionLast(
-            _filterEntries(
-              directoryService?.ownedCompanies(mergedEntries) ??
-                  mergedEntries.where((e) => e.relationship.isOwner).toList(),
+          final mergedEntries = _applySyncOverrides(
+            _enrichWithLocalStats(
+              _applyInactiveFlags(
+                mergeDirectoryProfileFields(
+                  _dropRemovedOwnedCompanies(allEntries, businesses),
+                  businesses,
+                ),
+                inactiveIds,
+              ),
+              localStats,
             ),
+            syncOverrides,
+          );
+          final visibleEntries = _sortForDisplay(
+            _applyScopeFilter(_filterEntries(mergedEntries)),
           );
 
           return Column(
@@ -356,13 +501,18 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
               _Header(
                 searchController: _searchController,
                 searchFocusNode: _searchFocusNode,
-                tabController: _tabController,
+                scopeFilter: _scopeFilter,
+                onScopeFilterChanged: (filter) =>
+                    setState(() => _scopeFilter = filter),
                 onSearchChanged: () => setState(() {}),
+                onCreate: _openCreateBusiness,
+                showCreateButton: canCreateBusiness,
               ),
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: () async {
                     ref.invalidate(companyDirectoryProvider);
+                    ref.invalidate(companyListLocalStatsProvider);
                     await ref.read(companyDirectoryProvider.future);
                   },
                   child: Center(
@@ -370,21 +520,11 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
                       constraints: const BoxConstraints(
                         maxWidth: _maxContentWidth,
                       ),
-                      child: TabBarView(
-                        controller: _tabController,
-                        children: [
-                          _SharedCompaniesTab(
-                            entries: sharedCompanies,
-                            onAction: _handleCardAction,
-                            onOpen: _openCompanyEntry,
-                          ),
-                          _MyCompaniesTab(
-                            entries: myCompanies,
-                            onCreate: _openCreateBusiness,
-                            onAction: _handleCardAction,
-                            onOpen: _openCompanyEntry,
-                          ),
-                        ],
+                      child: _CompanyListBody(
+                        entries: visibleEntries,
+                        onAction: _handleCardAction,
+                        onOpen: _openCompanyEntry,
+                        onSyncToggle: _toggleCompanySync,
                       ),
                     ),
                   ),
@@ -403,9 +543,13 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage>
 }
 
 class _EmptyBusinessState extends StatelessWidget {
-  const _EmptyBusinessState({required this.onCreate});
+  const _EmptyBusinessState({
+    required this.onCreate,
+    required this.showCreateButton,
+  });
 
   final VoidCallback onCreate;
+  final bool showCreateButton;
 
   @override
   Widget build(BuildContext context) {
@@ -441,24 +585,28 @@ class _EmptyBusinessState extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Create your first business to start billing.',
+                showCreateButton
+                    ? 'Create your first business to start billing.'
+                    : 'Accept your invitation below to join a company.',
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color: AppColors.textSecondary,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: AppSpacing.xl),
-              FilledButton(
-                onPressed: onCreate,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  minimumSize: const Size(220, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: AppRadius.mdBorder,
+              if (showCreateButton) ...[
+                const SizedBox(height: AppSpacing.xl),
+                FilledButton(
+                  onPressed: onCreate,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    minimumSize: const Size(220, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadius.mdBorder,
+                    ),
                   ),
+                  child: const Text('Create Business'),
                 ),
-                child: const Text('Create Business'),
-              ),
+              ],
             ],
           ),
         ),
@@ -497,14 +645,20 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.searchController,
     required this.searchFocusNode,
-    required this.tabController,
+    required this.scopeFilter,
+    required this.onScopeFilterChanged,
     required this.onSearchChanged,
+    required this.onCreate,
+    required this.showCreateButton,
   });
 
   final TextEditingController searchController;
   final FocusNode searchFocusNode;
-  final TabController tabController;
+  final _CompanyScopeFilter scopeFilter;
+  final ValueChanged<_CompanyScopeFilter> onScopeFilterChanged;
   final VoidCallback onSearchChanged;
+  final VoidCallback onCreate;
+  final bool showCreateButton;
 
   @override
   Widget build(BuildContext context) {
@@ -521,30 +675,64 @@ class _Header extends StatelessWidget {
               AppSpacing.lg,
               AppSpacing.lg,
               AppSpacing.lg,
-              0,
+              AppSpacing.lg,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Column(
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Company List',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Company List',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                ),
                           ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Manage all your businesses from one place.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.7),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Manage all your businesses from one place.',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.7),
+                                ),
+                          ),
+                        ],
                       ),
                     ),
+                    if (showCreateButton) ...[
+                      const SizedBox(width: AppSpacing.md),
+                      FilledButton.icon(
+                        onPressed: onCreate,
+                        icon: const Icon(
+                          Icons.add,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        label: const Text(
+                          'Create Business',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.error,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.sm + 2,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadius.mdBorder,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -609,26 +797,9 @@ class _Header extends StatelessWidget {
                   },
                 ),
                 const SizedBox(height: AppSpacing.md),
-                TabBar(
-                  controller: tabController,
-                  indicatorColor: Colors.white,
-                  indicatorWeight: 2.5,
-                  labelColor: Colors.white,
-                  unselectedLabelColor: Colors.white.withValues(alpha: 0.55),
-                  labelStyle: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                  unselectedLabelStyle: const TextStyle(
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
-                  ),
-                  dividerColor: Colors.white.withValues(alpha: 0.12),
-                  dividerHeight: 1,
-                  tabs: const [
-                    Tab(text: 'Companies Shared with Me'),
-                    Tab(text: 'My Companies'),
-                  ],
+                _CompanyScopeFilterChips(
+                  selected: scopeFilter,
+                  onSelected: onScopeFilterChanged,
                 ),
               ],
             ),
@@ -639,19 +810,120 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _SharedCompaniesTab extends ConsumerWidget {
-  const _SharedCompaniesTab({
+class _CompanyScopeFilterChips extends StatelessWidget {
+  const _CompanyScopeFilterChips({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final _CompanyScopeFilter selected;
+  final ValueChanged<_CompanyScopeFilter> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: [
+        _ScopeChip(
+          label: 'All',
+          isSelected: selected == _CompanyScopeFilter.all,
+          onTap: () => onSelected(_CompanyScopeFilter.all),
+        ),
+        _ScopeChip(
+          label: 'My Companies',
+          isSelected: selected == _CompanyScopeFilter.myCompanies,
+          onTap: () => onSelected(_CompanyScopeFilter.myCompanies),
+        ),
+        _ScopeChip(
+          label: 'Shared Companies',
+          isSelected: selected == _CompanyScopeFilter.sharedCompanies,
+          onTap: () => onSelected(_CompanyScopeFilter.sharedCompanies),
+        ),
+        _ScopeChip(
+          label: 'Inactive Companies',
+          isSelected: selected == _CompanyScopeFilter.inactiveCompanies,
+          onTap: () => onSelected(_CompanyScopeFilter.inactiveCompanies),
+        ),
+      ],
+    );
+  }
+}
+
+class _ScopeChip extends StatelessWidget {
+  const _ScopeChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.mdBorder,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.1),
+            borderRadius: AppRadius.mdBorder,
+            border: Border.all(
+              color: isSelected
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.22),
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected
+                  ? _BusinessListPageState._headerColor
+                  : Colors.white.withValues(alpha: 0.92),
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompanyListBody extends ConsumerWidget {
+  const _CompanyListBody({
     required this.entries,
     required this.onAction,
     required this.onOpen,
+    required this.onSyncToggle,
   });
 
   final List<CompanyListEntry> entries;
   final void Function(CompanyListEntry, CompanyCardMenuAction) onAction;
   final Future<void> Function(CompanyListEntry) onOpen;
+  final Future<void> Function(CompanyListEntry) onSyncToggle;
+
+  static CompanyCardMenuListing _menuListingFor(CompanyListEntry entry) {
+    return entry.isInactiveListingEntry
+        ? CompanyCardMenuListing.inactiveTab
+        : CompanyCardMenuListing.activeTabs;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final backupByCompany = ref.watch(companyListBackupProvider);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _prefetchBusinessLogos(ref, entries);
     });
@@ -659,66 +931,23 @@ class _SharedCompaniesTab extends ConsumerWidget {
     if (entries.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
         children: const [
-          SizedBox(height: 120),
+          SizedBox(height: 80),
           Center(
             child: Text(
-              'No shared companies to show',
+              'No companies match your search or filters',
               style: TextStyle(color: AppColors.textSecondary),
             ),
           ),
         ],
       );
     }
-
-    return ListView.separated(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.xl,
-      ),
-      itemCount: entries.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) {
-        final entry = entries[index];
-        final isPending = entry.relationship.isPending;
-        final isExpired = entry.relationship.isExpired;
-        return BusinessCard(
-          entry: entry,
-          onOpen: () => onOpen(entry),
-          onAccept: isPending && !isExpired
-              ? () => onAction(entry, CompanyCardMenuAction.accept)
-              : null,
-          onReject: isPending
-              ? () => onAction(entry, CompanyCardMenuAction.reject)
-              : null,
-          onMenuAction: (action) => onAction(entry, action),
-        );
-      },
-    );
-  }
-}
-
-class _MyCompaniesTab extends ConsumerWidget {
-  const _MyCompaniesTab({
-    required this.entries,
-    required this.onCreate,
-    required this.onAction,
-    required this.onOpen,
-  });
-
-  final List<CompanyListEntry> entries;
-  final VoidCallback onCreate;
-  final void Function(CompanyListEntry, CompanyCardMenuAction) onAction;
-  final Future<void> Function(CompanyListEntry) onOpen;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _prefetchBusinessLogos(ref, entries);
-    });
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -745,14 +974,23 @@ class _MyCompaniesTab extends ConsumerWidget {
               isPendingDeletion: entry.isPendingDeletion,
               child: BusinessCard(
                 entry: entry,
+                menuListing: _menuListingFor(entry),
+                backupUi: backupByCompany[entry.id],
                 onOpen: () => onOpen(entry),
+                onAccept:
+                    entry.relationship.isPending &&
+                        !entry.relationship.isExpired
+                    ? () => onAction(entry, CompanyCardMenuAction.accept)
+                    : null,
+                onReject: entry.relationship.isPending
+                    ? () => onAction(entry, CompanyCardMenuAction.reject)
+                    : null,
+                onSyncToggle: () => onSyncToggle(entry),
                 onMenuAction: (action) => onAction(entry, action),
               ),
             ),
           ),
         ),
-        if (entries.isNotEmpty) const SizedBox(height: AppSpacing.sm),
-        _CreateBusinessCard(onCreate: onCreate),
       ],
     );
   }
@@ -770,98 +1008,6 @@ void _prefetchBusinessLogos(WidgetRef ref, List<CompanyListEntry> entries) {
         urlExtractor: (entry) => entry.logoUrl,
         lookahead: 20,
       );
-}
-
-class _CreateBusinessCard extends StatefulWidget {
-  const _CreateBusinessCard({required this.onCreate});
-
-  final VoidCallback onCreate;
-
-  @override
-  State<_CreateBusinessCard> createState() => _CreateBusinessCardState();
-}
-
-class _CreateBusinessCardState extends State<_CreateBusinessCard> {
-  var _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: AppRadius.lgBorder,
-          border: Border.all(
-            color: _isHovered
-                ? AppColors.primary.withValues(alpha: 0.35)
-                : const Color(0xFFE8EAED),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: _isHovered ? 0.06 : 0.03),
-              blurRadius: _isHovered ? 12 : 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.add, color: AppColors.primary),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Create a new business',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Add another company to manage from this account.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            FilledButton.icon(
-              onPressed: widget.onCreate,
-              icon: const Icon(Icons.add, size: 18, color: Colors.white),
-              label: const Text(
-                'New Company',
-                style: TextStyle(color: Colors.white),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadius.mdBorder,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _BottomBar extends ConsumerWidget {

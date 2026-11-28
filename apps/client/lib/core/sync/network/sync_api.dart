@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/constants/app_constants.dart';
 import 'package:billing_baba/core/network/api_endpoints.dart';
 import 'package:dio/dio.dart';
 
@@ -107,11 +108,13 @@ class SyncApi {
     required String appVersion,
     required Map<String, dynamic> body,
   }) async {
+    final isSyncPush = path == ApiEndpoints.syncPush;
     final response = await _dio.post<Map<String, dynamic>>(
       path,
       data: body,
       options: Options(
         headers: _headers(deviceId: deviceId, appVersion: appVersion),
+        receiveTimeout: isSyncPush ? AppConstants.syncPushReceiveTimeout : null,
       ),
     );
     return _unwrap(response);

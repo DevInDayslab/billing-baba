@@ -9,6 +9,7 @@ class CreatePartyRequest {
     this.gstin,
     this.partyType = 'customer',
     this.partyCategory,
+    this.partyStatus = 'regular',
     this.partyGroup,
     this.areaCode,
     this.pricingTier = 'tier_1',
@@ -31,6 +32,7 @@ class CreatePartyRequest {
   final String? gstin;
   final String partyType;
   final String? partyCategory;
+  final String partyStatus;
   final String? partyGroup;
   final String? areaCode;
   final String pricingTier;
@@ -53,6 +55,7 @@ class CreatePartyRequest {
     if (gstin != null && gstin!.isNotEmpty) 'gstin': gstin,
     'party_type': partyType,
     if (partyCategory != null) 'party_category': partyCategory,
+    'party_status': partyStatus,
     if (partyGroup != null && partyGroup!.isNotEmpty) 'party_group': partyGroup,
     if (areaCode != null && areaCode!.isNotEmpty) 'area_code': areaCode,
     'pricing_tier': pricingTier,
@@ -80,6 +83,7 @@ class UpdatePartyRequest {
     this.gstin,
     this.partyType,
     this.partyCategory,
+    this.partyStatus,
     this.partyGroup,
     this.areaCode,
     this.pricingTier,
@@ -102,6 +106,7 @@ class UpdatePartyRequest {
   final String? gstin;
   final String? partyType;
   final String? partyCategory;
+  final String? partyStatus;
   final String? partyGroup;
   final String? areaCode;
   final String? pricingTier;
@@ -127,6 +132,7 @@ class UpdatePartyRequest {
     if (gstin != null) json['gstin'] = gstin;
     if (partyType != null) json['party_type'] = partyType;
     if (partyCategory != null) json['party_category'] = partyCategory;
+    if (partyStatus != null) json['party_status'] = partyStatus;
     if (partyGroup != null) json['party_group'] = partyGroup;
     if (areaCode != null) json['area_code'] = areaCode;
     if (pricingTier != null) json['pricing_tier'] = pricingTier;

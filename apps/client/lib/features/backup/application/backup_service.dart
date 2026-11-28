@@ -46,6 +46,9 @@ class BackupService {
   String? get _businessId =>
       storage.read(StorageKeys.lastOpenedBusinessId)?.trim();
 
+  /// Backups are scoped to a company, so there must be one to export.
+  bool get hasOpenBusiness => _businessId?.isNotEmpty ?? false;
+
   Future<BackupExportResult> exportBackup() async {
     final businessId = _businessId;
     if (businessId == null || businessId.isEmpty) {

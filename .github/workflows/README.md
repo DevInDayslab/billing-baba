@@ -7,6 +7,7 @@ CI/CD for Billing Baba. See [07-git-workflow.md](../../docs/07-git-workflow.md) 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
 | [backend-ci.yml](./backend-ci.yml) | PR / push → `develop` | API typecheck, lint, build, and tests |
+| [website-ci.yml](./website-ci.yml) | PR / push → `develop` / `main` (`apps/website`) | Site typecheck, test, build; deploy hook on `main` |
 | [flutter-ci.yml](./flutter-ci.yml) | PR / push → `develop` | Dart format, analyze, and unit/widget tests |
 | [release.yml](./release.yml) | push → `main` | Desktop + API production artifacts and GitHub Release |
 | [build-demo.yml](./build-demo.yml) | push → `demo`, manual | Internal unsigned Windows demo builds |
@@ -31,6 +32,17 @@ cd apps/api
 bun test tests/unit          # fast, no DB
 bun test tests               # full suite (needs DATABASE_URL + JWT secrets)
 ```
+
+## Flutter version
+
+All Flutter workflows pin `flutter-version` instead of following the latest
+`stable`. Each Flutter SDK pins packages such as `matcher` and `test_api`
+through `flutter_test`, so a new stable release can make `flutter pub get` fail
+without any change in this repository.
+
+To upgrade, install the new SDK locally, update dependencies, and commit
+`apps/client/pubspec.lock` together with the new `flutter-version` in
+`build-demo.yml`, `release.yml`, and `flutter-ci.yml`.
 
 ## Release configuration
 

@@ -4,6 +4,7 @@ import 'package:billing_baba/features/settings/models/accounting_settings.dart';
 import 'package:billing_baba/features/settings/models/accounting_settings_info_catalog.dart';
 import 'package:billing_baba/features/settings/models/accounting_settings_labels.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/accounting_settings_form_widgets.dart';
+import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,7 +34,10 @@ class DesktopAccountingSettingsScreen extends ConsumerWidget {
         return ColoredBox(
           color: AppColors.background,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: SettingsScrollInsets.scrollPadding(
+              context,
+              const EdgeInsets.all(AppSpacing.lg),
+            ),
             child: Align(
               alignment: Alignment.topLeft,
               child: ConstrainedBox(

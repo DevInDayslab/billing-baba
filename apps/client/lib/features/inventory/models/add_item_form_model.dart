@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
+import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 
 enum PriceTaxMode { withoutTax, withTax }
@@ -182,6 +183,8 @@ class AddItemFormState {
     this.mrp = 0,
     this.mrpSaleDiscount = 0,
     this.mrpSaleDiscountKind = PriceDiscountKind.percentage,
+    this.mrpWholesaleDiscount = 0,
+    this.mrpWholesaleDiscountKind = PriceDiscountKind.percentage,
     this.salePrice = 0,
     this.salePriceDiscount = 0,
     this.salePriceDiscountKind = PriceDiscountKind.percentage,
@@ -193,6 +196,7 @@ class AddItemFormState {
     this.minWholesaleQtyUnitId,
     this.openingQtyUnitId,
     this.minStockUnitId,
+    this.rackCapacityUnitId,
     this.openingQty = 0,
     this.atPrice = 0,
     this.purchasePriceTaxMode = PriceTaxMode.withoutTax,
@@ -200,6 +204,7 @@ class AddItemFormState {
     this.asOfDate,
     this.minStock = 0,
     this.location = '',
+    this.rackCapacity = 0,
     this.onlineStorePrice = 0,
     this.onlineStoreDescription = '',
     this.rawMaterials = const [],
@@ -214,8 +219,21 @@ class AddItemFormState {
     this.fieldErrors = const {},
     this.isDirty = false,
     this.batchTrackingEnabled = false,
+    this.serialTrackingEnabled = false,
     this.openingStockBatches = const [],
+    this.additionalCess = 0,
+    this.customFieldValues = AddItemFormState.defaultCustomFieldValues,
   });
+
+  /// Must stay in sync with [ItemCustomFieldsCodec.slotCount] (const ctor).
+  static const List<String> defaultCustomFieldValues = [
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+  ];
 
   final ItemType itemType;
   final String itemName;
@@ -235,6 +253,8 @@ class AddItemFormState {
   final double mrp;
   final double mrpSaleDiscount;
   final PriceDiscountKind mrpSaleDiscountKind;
+  final double mrpWholesaleDiscount;
+  final PriceDiscountKind mrpWholesaleDiscountKind;
   final double salePrice;
   final double salePriceDiscount;
   final PriceDiscountKind salePriceDiscountKind;
@@ -252,6 +272,9 @@ class AddItemFormState {
 
   /// Display unit for [minStock] (stored in base unit); defaults to base.
   final String? minStockUnitId;
+
+  /// Display unit for [rackCapacity] (stored as base-unit count in shelf).
+  final String? rackCapacityUnitId;
   final double openingQty;
   final double atPrice;
   final PriceTaxMode purchasePriceTaxMode;
@@ -259,6 +282,10 @@ class AddItemFormState {
   final DateTime? asOfDate;
   final double minStock;
   final String location;
+
+  /// Max units for rack; persisted in item location `shelf` when numeric.
+  final int rackCapacity;
+
   final double onlineStorePrice;
   final String onlineStoreDescription;
   final List<RawMaterialRow> rawMaterials;
@@ -275,7 +302,10 @@ class AddItemFormState {
   final Map<String, String> fieldErrors;
   final bool isDirty;
   final bool batchTrackingEnabled;
+  final bool serialTrackingEnabled;
   final List<OpeningStockBatchRow> openingStockBatches;
+  final double additionalCess;
+  final List<String> customFieldValues;
 
   String? errorFor(String field) => fieldErrors[field];
 
@@ -334,6 +364,8 @@ class AddItemFormState {
     double? mrp,
     double? mrpSaleDiscount,
     PriceDiscountKind? mrpSaleDiscountKind,
+    double? mrpWholesaleDiscount,
+    PriceDiscountKind? mrpWholesaleDiscountKind,
     double? salePrice,
     double? salePriceDiscount,
     PriceDiscountKind? salePriceDiscountKind,
@@ -348,6 +380,8 @@ class AddItemFormState {
     bool clearOpeningQtyUnit = false,
     String? minStockUnitId,
     bool clearMinStockUnit = false,
+    String? rackCapacityUnitId,
+    bool clearRackCapacityUnit = false,
     double? openingQty,
     double? atPrice,
     PriceTaxMode? purchasePriceTaxMode,
@@ -355,6 +389,7 @@ class AddItemFormState {
     DateTime? asOfDate,
     double? minStock,
     String? location,
+    int? rackCapacity,
     double? onlineStorePrice,
     String? onlineStoreDescription,
     List<RawMaterialRow>? rawMaterials,
@@ -371,8 +406,11 @@ class AddItemFormState {
     bool clearFieldErrors = false,
     bool? isDirty,
     bool? batchTrackingEnabled,
+    bool? serialTrackingEnabled,
     List<OpeningStockBatchRow>? openingStockBatches,
     bool clearOpeningStockBatches = false,
+    double? additionalCess,
+    List<String>? customFieldValues,
   }) {
     return AddItemFormState(
       itemType: itemType ?? this.itemType,
@@ -395,6 +433,9 @@ class AddItemFormState {
       mrp: mrp ?? this.mrp,
       mrpSaleDiscount: mrpSaleDiscount ?? this.mrpSaleDiscount,
       mrpSaleDiscountKind: mrpSaleDiscountKind ?? this.mrpSaleDiscountKind,
+      mrpWholesaleDiscount: mrpWholesaleDiscount ?? this.mrpWholesaleDiscount,
+      mrpWholesaleDiscountKind:
+          mrpWholesaleDiscountKind ?? this.mrpWholesaleDiscountKind,
       salePrice: salePrice ?? this.salePrice,
       salePriceDiscount: salePriceDiscount ?? this.salePriceDiscount,
       salePriceDiscountKind:
@@ -415,6 +456,9 @@ class AddItemFormState {
       minStockUnitId: clearMinStockUnit
           ? null
           : (minStockUnitId ?? this.minStockUnitId),
+      rackCapacityUnitId: clearRackCapacityUnit
+          ? null
+          : (rackCapacityUnitId ?? this.rackCapacityUnitId),
       openingQty: openingQty ?? this.openingQty,
       atPrice: atPrice ?? this.atPrice,
       purchasePriceTaxMode: purchasePriceTaxMode ?? this.purchasePriceTaxMode,
@@ -422,6 +466,7 @@ class AddItemFormState {
       asOfDate: asOfDate ?? this.asOfDate,
       minStock: minStock ?? this.minStock,
       location: location ?? this.location,
+      rackCapacity: rackCapacity ?? this.rackCapacity,
       onlineStorePrice: onlineStorePrice ?? this.onlineStorePrice,
       onlineStoreDescription:
           onlineStoreDescription ?? this.onlineStoreDescription,
@@ -441,9 +486,13 @@ class AddItemFormState {
           : (fieldErrors ?? this.fieldErrors),
       isDirty: isDirty ?? this.isDirty,
       batchTrackingEnabled: batchTrackingEnabled ?? this.batchTrackingEnabled,
+      serialTrackingEnabled:
+          serialTrackingEnabled ?? this.serialTrackingEnabled,
       openingStockBatches: clearOpeningStockBatches
           ? const []
           : (openingStockBatches ?? this.openingStockBatches),
+      additionalCess: additionalCess ?? this.additionalCess,
+      customFieldValues: customFieldValues ?? this.customFieldValues,
     );
   }
 }

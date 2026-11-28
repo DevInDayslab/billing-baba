@@ -49,7 +49,7 @@ final class InventoryRepositoryProvider
 }
 
 String _$inventoryRepositoryHash() =>
-    r'660770eaea92a965a0b0f76e221781d15d49f503';
+    r'a53a913e1d5fe6cce130bccc5513778e2b918cef';
 
 @ProviderFor(barcodeLookupService)
 final barcodeLookupServiceProvider = BarcodeLookupServiceProvider._();
@@ -178,7 +178,7 @@ final class BarcodeImportProvider
   }
 }
 
-String _$barcodeImportHash() => r'ae163843fb51ecbe86848af8893d574ffa9345e0';
+String _$barcodeImportHash() => r'e7c40af2b6f5ec9bb8c2740d9106047d435e6c5b';
 
 abstract class _$BarcodeImport extends $Notifier<List<BarcodeImportRow>> {
   List<BarcodeImportRow> build();

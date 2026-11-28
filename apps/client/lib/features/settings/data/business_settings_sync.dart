@@ -2,13 +2,18 @@ import 'dart:convert';
 
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/core/sync/engine/sync_apply_guard.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_applier.dart';
 import 'package:drift/drift.dart';
 
 /// Applies pull/ack updates for `entity_type: business_settings` into Drift.
 class BusinessSettingsSync {
-  BusinessSettingsSync(this._db);
+  BusinessSettingsSync(
+    this._db, {
+    BusinessClientPreferencesApplier? preferencesApplier,
+  }) : _preferencesApplier = preferencesApplier;
 
   final AppDatabase _db;
+  final BusinessClientPreferencesApplier? _preferencesApplier;
 
   Future<void> applyChange({
     required String businessId,
@@ -58,6 +63,9 @@ class BusinessSettingsSync {
               ),
               pricingTierLabels: Value(existing?.pricingTierLabels),
               defaultInvoiceTaxRate: Value(existing?.defaultInvoiceTaxRate),
+              enableTds: Value(existing?.enableTds ?? false),
+              enableTcs: Value(existing?.enableTcs ?? false),
+              clientPreferences: Value(existing?.clientPreferences),
               syncVersion: Value(syncVersion),
               createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
               updatedAt: updatedAt.toUtc(),
@@ -86,7 +94,12 @@ class BusinessSettingsSync {
                   'none',
             ),
             invoiceTerms: Value(
-              _str(payload, 'invoice_terms') ?? existing?.invoiceTerms,
+              pulledValue(
+                payload,
+                'invoice_terms',
+                _str(payload, 'invoice_terms'),
+                existing?.invoiceTerms,
+              ),
             ),
             enablePriceConflictAlerts: Value(
               _bool(payload, 'enable_price_conflict_alerts') ??
@@ -102,8 +115,21 @@ class BusinessSettingsSync {
               _labelsJson(payload) ?? existing?.pricingTierLabels,
             ),
             defaultInvoiceTaxRate: Value(
-              _str(payload, 'default_invoice_tax_rate') ??
-                  existing?.defaultInvoiceTaxRate,
+              pulledValue(
+                payload,
+                'default_invoice_tax_rate',
+                _str(payload, 'default_invoice_tax_rate'),
+                existing?.defaultInvoiceTaxRate,
+              ),
+            ),
+            enableTds: Value(
+              _bool(payload, 'enable_tds') ?? existing?.enableTds ?? false,
+            ),
+            enableTcs: Value(
+              _bool(payload, 'enable_tcs') ?? existing?.enableTcs ?? false,
+            ),
+            clientPreferences: Value(
+              _clientPreferencesJson(payload) ?? existing?.clientPreferences,
             ),
             syncVersion: Value(syncVersion),
             createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
@@ -113,6 +139,25 @@ class BusinessSettingsSync {
             deviceId: Value(deviceId),
           ),
         );
+
+    _applyClientPreferencesToStorage(
+      businessId: businessId,
+      payload: payload,
+    );
+  }
+
+  void _applyClientPreferencesToStorage({
+    required String businessId,
+    required Map<String, dynamic>? payload,
+  }) {
+    final applier = _preferencesApplier;
+    if (applier == null || payload == null) return;
+    final raw = payload['client_preferences'];
+    if (raw is! Map) return;
+    applier.apply(
+      businessId: businessId,
+      preferences: Map<String, dynamic>.from(raw),
+    );
   }
 
   Future<void> updateAckMeta({
@@ -155,6 +200,14 @@ class BusinessSettingsSync {
     if (value is Map) {
       return jsonEncode(value);
     }
+    return null;
+  }
+
+  static String? _clientPreferencesJson(Map<String, dynamic>? payload) {
+    final value = payload?['client_preferences'];
+    if (value == null) return null;
+    if (value is String) return value;
+    if (value is Map) return jsonEncode(value);
     return null;
   }
 }

@@ -17,7 +17,10 @@ enum NotificationType {
   purchaseDue,
   saleDue,
   appUpdate,
-  welcome;
+  welcome,
+  nazdikwalaOnlineOrder,
+  nazdikwalaMessage,
+  nazdikwalaUpdate;
 
   String get label => switch (this) {
     NotificationType.businessReminder => 'Business Reminder',
@@ -36,6 +39,9 @@ enum NotificationType {
     NotificationType.saleDue => 'Sale Due',
     NotificationType.appUpdate => 'App Update',
     NotificationType.welcome => 'Welcome',
+    NotificationType.nazdikwalaOnlineOrder => 'Online Store Order',
+    NotificationType.nazdikwalaMessage => 'Customer Message',
+    NotificationType.nazdikwalaUpdate => 'Online Store Update',
   };
 
   NotificationFilterCategory get filterCategory => switch (this) {
@@ -44,7 +50,8 @@ enum NotificationType {
     NotificationType.invoiceShared ||
     NotificationType.saleDue ||
     NotificationType.purchaseDue ||
-    NotificationType.outstandingReminder =>
+    NotificationType.outstandingReminder ||
+    NotificationType.nazdikwalaOnlineOrder =>
       NotificationFilterCategory.transaction,
     _ => NotificationFilterCategory.app,
   };
@@ -67,6 +74,9 @@ enum NotificationType {
     NotificationType.saleDue => Icons.receipt_long_outlined,
     NotificationType.appUpdate => Icons.system_update_outlined,
     NotificationType.welcome => Icons.waving_hand_outlined,
+    NotificationType.nazdikwalaOnlineOrder => Icons.storefront_outlined,
+    NotificationType.nazdikwalaMessage => Icons.chat_outlined,
+    NotificationType.nazdikwalaUpdate => Icons.campaign_outlined,
   };
 
   static NotificationType? tryParse(String? raw) {

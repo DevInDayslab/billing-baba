@@ -4,6 +4,7 @@ import 'package:billing_baba/features/settings/application/settings_save_feedbac
 import 'package:billing_baba/features/settings/application/settings_save_messages.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/repositories/sale_invoice_settings_repository.dart';
+import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -23,6 +24,26 @@ final saleManualInvoiceNumberEnabledProvider = Provider<bool>((ref) {
       settings.manualInvoiceNumberEnabled;
 });
 
+/// User may change transaction date and time on forms (Settings → Transaction).
+final saleEditTransactionDateAndTimeEnabledProvider = Provider<bool>((ref) {
+  final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+  return settings?.editTransactionDateAndTimeEnabled ?? false;
+});
+
+/// Desktop: new sale documents open on the unified counter when enabled.
+final saleTransactionCreateUiProvider = Provider<SaleTransactionCreateUi>((
+  ref,
+) {
+  final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+  return settings?.transactionCreateUi ?? SaleTransactionCreateUi.classicForm;
+});
+
+/// Desktop POS / sale screen window presentation.
+final saleScreenWindowModeProvider = Provider<SaleScreenWindowMode>((ref) {
+  final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+  return settings?.saleScreenWindowMode ?? SaleScreenWindowMode.workArea;
+});
+
 typedef SaleInvoiceSettingsUpdater =
     SaleInvoiceSettings Function(
       SaleInvoiceSettings settings,
@@ -34,7 +55,14 @@ Future<SaleInvoiceSettingsRepository> saleInvoiceSettingsRepository(
 ) async {
   final storage = await ref.watch(storageServiceProvider.future);
   final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-  return SaleInvoiceSettingsRepository(storage, businessId);
+  final cloudSync = await ref.watch(
+    businessClientPreferencesSyncProvider.future,
+  );
+  return SaleInvoiceSettingsRepository(
+    storage,
+    businessId,
+    cloudSync: cloudSync,
+  );
 }
 
 @Riverpod(keepAlive: true)

@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { boolean, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  date,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import {
   syncedBusinessColumns,
   tenantRootColumns,
@@ -26,6 +33,8 @@ export const businesses = pgTable(
     businessType: text('business_type'),
     businessCategory: text('business_category'),
     pincode: text('pincode'),
+    /** Calendar date when account books began (company start for reporting). */
+    accountBooksBeginningDate: date('account_books_beginning_date'),
     currency: text('currency').notNull().default('INR'),
     timezone: text('timezone').notNull().default('Asia/Kolkata'),
     language: text('language').notNull().default('en'),

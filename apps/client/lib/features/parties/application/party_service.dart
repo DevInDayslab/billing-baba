@@ -4,13 +4,14 @@ import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/core/providers/api_client_provider.dart';
+import 'package:billing_baba/core/providers/async_provider_guard.dart';
 import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
 import 'package:billing_baba/features/parties/application/party_error_mapper.dart';
-import 'package:billing_baba/features/parties/application/party_ledger_service.dart';
 import 'package:billing_baba/features/parties/data/party_cache.dart';
 import 'package:billing_baba/features/parties/data/party_local_source.dart';
 import 'package:billing_baba/features/parties/data/party_master_repository.dart';
@@ -18,10 +19,13 @@ import 'package:billing_baba/features/parties/data/party_repository.dart';
 import 'package:billing_baba/features/parties/models/add_party_result.dart';
 import 'package:billing_baba/features/parties/models/create_party_request.dart';
 import 'package:billing_baba/features/parties/models/delete_status_dto.dart';
+import 'package:billing_baba/features/parties/models/party_group_entry.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/models/party_list_filter.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/parties/models/party_relationship_status.dart';
 import 'package:billing_baba/features/parties/models/party_type_filter.dart';
+import 'package:billing_baba/features/parties/utils/party_outstanding_sync.dart';
 import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:billing_baba/features/parties/utils/party_search_match.dart';
 import 'package:flutter/foundation.dart';
@@ -39,27 +43,39 @@ part 'party_service.g.dart';
 @Riverpod(keepAlive: true)
 Future<PartyService> partyService(Ref ref) async {
   final api = await ref.watch(apiClientProvider.future);
+  if (!ref.mounted) throw const AsyncProviderStaleBuild();
   final storage = await ref.watch(storageServiceProvider.future);
+  if (!ref.mounted) throw const AsyncProviderStaleBuild();
   final db = ref.watch(appDatabaseProvider);
   final queue = ref.watch(syncQueueProvider);
   String? deviceId;
   try {
     final identity = await ref.watch(syncDeviceIdentityProvider.future);
+    if (!ref.mounted) throw const AsyncProviderStaleBuild();
     deviceId = await identity.deviceId();
+  } on AsyncProviderStaleBuild {
+    rethrow;
   } on Object {
     deviceId = null;
   }
+  if (!ref.mounted) throw const AsyncProviderStaleBuild();
   // Rebuild only when the selected business changes. Do not watch the full
   // profile AsyncValue — loading flickers would reload parties and surface a
   // false "Business not selected" error.
   ref.watch(currentBusinessProvider);
 
+  // Captured while this build is still mounted. Callers keep [PartyService]
+  // across invalidation (dashboard metrics, sales), and Riverpod 3 throws if
+  // those closures touch [Ref] after this provider is rebuilt.
+  final container = ref.container;
+
   String businessIdReader() {
-    final fromCurrent = ref.read(currentBusinessProvider)?.id.trim() ?? '';
+    final fromCurrent =
+        container.read(currentBusinessProvider)?.id.trim() ?? '';
     if (fromCurrent.isNotEmpty) return fromCurrent;
 
     final fromProfile =
-        ref.read(businessProfileProvider).asData?.value.id.trim() ?? '';
+        container.read(businessProfileProvider).asData?.value.id.trim() ?? '';
     if (fromProfile.isNotEmpty) return fromProfile;
 
     return storage.read(StorageKeys.lastOpenedBusinessId)?.trim() ?? '';
@@ -78,22 +94,35 @@ Future<PartyService> partyService(Ref ref) async {
     cache: PartyCache(storage),
     master: master,
     businessIdReader: businessIdReader,
+    syncNow: () async {
+      final engine = await container.read(
+        commandAwareSyncEngineProvider.future,
+      );
+      await engine.syncNow();
+    },
   );
 }
+
+typedef PartySyncNowCallback = Future<void> Function();
 
 class PartyService {
   PartyService({
     required this._cache,
     required this._master,
     required this._businessIdReader,
-  });
+    PartySyncNowCallback? syncNow,
+  }) : _syncNow = syncNow;
 
   final PartyCache _cache;
   final PartyMasterRepository _master;
   final String Function() _businessIdReader;
+  final PartySyncNowCallback? _syncNow;
 
   bool _isShowingCachedData = false;
   bool get isShowingCachedData => _isShowingCachedData;
+
+  /// Active business scope for cross-feature local writes (e.g. payment ledger).
+  String? get activeBusinessId => _businessId;
 
   String? get _businessId {
     final businessId = _businessIdReader().trim();
@@ -131,6 +160,21 @@ class PartyService {
     return _dtoToModel(businessId, dto);
   }
 
+  /// Best-effort push when a party may still be local-only. Does not block UI.
+  Future<void> ensurePartyAvailableOnServer(String partyId) async {
+    final row = await _master.local.getById(partyId);
+    if (row == null || row.isDeleted) {
+      throw const PartyException('Party not found');
+    }
+
+    if (await _master.existsOnServer(partyId)) return;
+
+    final sync = _syncNow;
+    if (sync != null) {
+      await sync();
+    }
+  }
+
   Future<PartyModel> createParty(AddPartyResult result) async {
     final businessId = _requireBusinessId();
     final request = PartyModel.createRequestFromResult(result);
@@ -164,7 +208,6 @@ class PartyService {
       result,
       isActive: isActive,
     );
-    debugPrint('[PartyUpdate] request=${request.toJson()}');
     final extension = PartyLocalExtension.fromAddPartyResult(result);
     final updated = await _updateLocalParty(partyId, request);
     await _cache.upsertLocalExtension(businessId, partyId, extension);
@@ -243,6 +286,19 @@ class PartyService {
     return _dtoToModel(businessId, updated);
   }
 
+  Future<PartyModel> updatePartyRelationshipStatus(
+    String partyId,
+    PartyRelationshipStatus status,
+  ) async {
+    final existingRow = await _master.local.getById(partyId);
+    final businessId = _resolveBusinessId(existingRow?.businessId);
+    final updated = await _master.update(
+      partyId,
+      UpdatePartyRequest(partyStatus: status.apiValue),
+    );
+    return _dtoToModel(businessId, updated);
+  }
+
   /// Upgrades customer-only parties so they can be used on purchase documents.
   Future<void> ensureSupplierRole(String partyId) async {
     final party = await getParty(partyId);
@@ -277,9 +333,6 @@ class PartyService {
   }
 
   Future<void> rememberListFilter(PartyListFilter filter) async {
-    if (filter == PartyListFilter.toReceive || filter == PartyListFilter.toPay) {
-      return;
-    }
     final businessId = _businessId;
     if (businessId == null) return;
     await _cache.saveListFilter(businessId, filter.name);
@@ -295,16 +348,16 @@ class PartyService {
         .firstOrNull;
   }
 
-  Future<List<String>> readPartyGroupNames() async {
+  Future<List<PartyGroupEntry>> readPartyGroupRegistry() async {
     final businessId = _businessId;
     if (businessId == null || businessId.isEmpty) return [];
-    return _cache.readPartyGroupNames(businessId);
+    return _cache.readPartyGroupRegistry(businessId);
   }
 
-  Future<void> savePartyGroupNames(List<String> names) async {
+  Future<void> savePartyGroupRegistry(List<PartyGroupEntry> entries) async {
     final businessId = _businessId;
     if (businessId == null || businessId.isEmpty) return;
-    await _cache.savePartyGroupNames(businessId, names);
+    await _cache.savePartyGroupRegistry(businessId, entries);
   }
 
   /// All locally cached parties with extensions — ignores Parties page filters.
@@ -350,6 +403,7 @@ class PartyService {
       areaCode: row.areaCode,
       partyType: row.partyType,
       partyCategory: row.partyCategory,
+      partyStatus: row.partyStatus,
       pricingTier: row.pricingTier,
       gstin: row.gstin,
       stateCode: row.stateCode,
@@ -497,11 +551,7 @@ class PartyList extends _$PartyList {
 
     if (filter == PartyListFilter.toReceive ||
         filter == PartyListFilter.toPay) {
-      final ledgerService = await ref.watch(partyLedgerServiceProvider.future);
-      final businessId = await ref.watch(partyLedgerBusinessIdProvider.future);
-      final outstandingIndex = await ledgerService.fetchOutstandingIndex(
-        businessId: businessId,
-      );
+      final outstandingIndex = await fetchSyncedPartyOutstandingIndex(ref);
       return parties.where((party) {
         final balance = projectedPartyBalance(party, outstandingIndex);
         final projected = party.copyWith(balance: balance);
@@ -544,11 +594,7 @@ class PartyList extends _$PartyList {
 
       if (activeFilter == PartyListFilter.toReceive ||
           activeFilter == PartyListFilter.toPay) {
-        final ledgerService = await ref.read(partyLedgerServiceProvider.future);
-        final businessId = await ref.read(partyLedgerBusinessIdProvider.future);
-        final outstandingIndex = await ledgerService.fetchOutstandingIndex(
-          businessId: businessId,
-        );
+        final outstandingIndex = await fetchSyncedPartyOutstandingIndex(ref);
         return parties.where((party) {
           final balance = projectedPartyBalance(party, outstandingIndex);
           final projected = party.copyWith(balance: balance);
@@ -757,6 +803,21 @@ class PartyList extends _$PartyList {
   Future<PartyModel> updatePartyNotes(String partyId, String? notes) async {
     final service = await ref.read(partyServiceProvider.future);
     final updated = await service.updatePartyNotes(partyId, notes);
+    _upsertInState(updated);
+    ref.read(partyDetailProvider(partyId).notifier).setParty(updated);
+    refreshAfterPartyMutation(ref, refreshList: false, partyId: partyId);
+    return updated;
+  }
+
+  Future<PartyModel> updateRelationshipStatus(
+    String partyId,
+    PartyRelationshipStatus status,
+  ) async {
+    final service = await ref.read(partyServiceProvider.future);
+    final updated = await service.updatePartyRelationshipStatus(
+      partyId,
+      status,
+    );
     _upsertInState(updated);
     ref.read(partyDetailProvider(partyId).notifier).setParty(updated);
     refreshAfterPartyMutation(ref, refreshList: false, partyId: partyId);

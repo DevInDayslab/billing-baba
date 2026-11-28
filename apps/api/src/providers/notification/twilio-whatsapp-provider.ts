@@ -15,8 +15,10 @@ export type TwilioWhatsAppConfig = {
   authToken: string;
   /** E.164 Twilio WhatsApp-enabled number, e.g. +14155238886 */
   phoneNumber: string;
-  /** Optional Content SID for payment reminders (WhatsApp template). */
+  /** Optional approved Twilio Content SIDs. */
+  invoiceNotificationContentSid?: string;
   paymentReminderContentSid?: string;
+  businessInvitationContentSid?: string;
 };
 
 /** Exported for unit tests. */
@@ -138,11 +140,15 @@ export class TwilioWhatsAppProvider implements NotificationProvider {
   private readonly client: Twilio;
   private readonly from: string;
   readonly paymentReminderContentSid?: string;
+  readonly invoiceNotificationContentSid?: string;
+  readonly businessInvitationContentSid?: string;
 
   constructor(config: TwilioWhatsAppConfig) {
     this.client = twilio(config.accountSid, config.authToken);
     this.from = toWhatsAppAddress(config.phoneNumber);
     this.paymentReminderContentSid = config.paymentReminderContentSid;
+    this.invoiceNotificationContentSid = config.invoiceNotificationContentSid;
+    this.businessInvitationContentSid = config.businessInvitationContentSid;
   }
 
   async sendText(params: SendTextParams): Promise<NotificationSendResult> {

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/dashboard/application/dashboard_widget_preferences_provider.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_model.dart';
@@ -148,7 +149,10 @@ class _DashboardWidgetPickerState extends ConsumerState<DashboardWidgetPicker> {
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: DashboardDecor.cardRadius,
-              border: Border.all(color: DashboardColors.border),
+              border: Border.all(
+                color: DashboardColors.border,
+                width: DashboardLayout.sideWidgetBorderWidth,
+              ),
             ),
             child: trigger,
           );
@@ -281,9 +285,8 @@ class _PickerListState extends State<_PickerList> {
   Widget build(BuildContext context) {
     const widgets = DashboardSideWidget.values;
 
-    return Scrollbar(
+    return AppScrollbar(
       controller: _scrollController,
-      thumbVisibility: true,
       child: ListView.separated(
         controller: _scrollController,
         shrinkWrap: true,
@@ -442,7 +445,7 @@ class _DashedBorderPainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = DashboardLayout.sideWidgetBorderWidth;
 
     final path = Path()
       ..addRRect(

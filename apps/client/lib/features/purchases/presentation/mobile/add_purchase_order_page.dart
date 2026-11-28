@@ -12,6 +12,7 @@ import 'package:billing_baba/features/purchases/models/purchase_bill_form_model.
 import 'package:billing_baba/features/purchases/models/purchase_order_form_model.dart';
 import 'package:billing_baba/features/purchases/presentation/utils/transaction_form_save_flow.dart';
 import 'package:billing_baba/features/purchases/purchase_constants.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
@@ -85,7 +86,7 @@ class _MobileAddPurchaseOrderPageState
   }
 
   Future<void> _addLine() async {
-    final result = await pickMobileDocumentItem(context);
+    final result = await pickMobileDocumentItem(context, isPurchase: true);
     if (result == null) return;
     final notifier = _notifier();
     final items = _form().items;
@@ -145,6 +146,10 @@ class _MobileAddPurchaseOrderPageState
     final confirmed = form.items
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
+    final purchaseTableSettings = ref.watch(
+      purchaseLineItemTableSettingsProvider,
+    );
+    final lineEditFields = mobilePurchaseLineEditFields(ref);
 
     return MobileDocumentFormScaffold(
       title: widget.orderId != null ? 'Edit Purchase Order' : 'Purchase Order',
@@ -246,7 +251,8 @@ class _MobileAddPurchaseOrderPageState
                   name: item.itemName,
                   qtyLabel:
                       '${item.qty} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
-                  amountLabel: MobileDocumentItemsSection.formatAmount(ref, 
+                  amountLabel: MobileDocumentItemsSection.formatAmount(
+                    ref,
                     item.amount,
                   ),
                 ),
@@ -265,13 +271,14 @@ class _MobileAddPurchaseOrderPageState
               final draft = await showMobileDocumentLineEditSheet(
                 context: context,
                 itemName: item.itemName,
-                fields: MobileDocumentLineEditFields.purchase,
+                fields: lineEditFields,
                 initial: MobileDocumentLineEditDraft(
                   qty: item.qty,
                   unit: item.unit,
                   pricePerUnit: item.pricePerUnit,
                   taxPercent: item.taxPercent,
                   description: item.description,
+                  freeQty: item.freeQty,
                 ),
               );
               if (draft == null || !mounted) return;
@@ -283,6 +290,7 @@ class _MobileAddPurchaseOrderPageState
                   pricePerUnit: draft.pricePerUnit,
                   taxPercent: draft.taxPercent,
                   description: draft.description,
+                  freeQty: draft.freeQty,
                 ),
               );
             },

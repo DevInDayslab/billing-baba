@@ -14,6 +14,7 @@ import {
   PRICING_TIER_VALUES,
 } from '../../shared/pricing/pricing-tier';
 import { SYSTEM_EXPENSE_CATEGORIES } from '../purchases/expense-category.constants';
+import { todayIstDateKey } from '../bank-accounts/utils/ist-date';
 import { seedWithholdingTaxSections } from '../withholding-tax';
 import type {
   CreateBusinessBody,
@@ -59,6 +60,7 @@ export class BusinessRepository {
         logoUrl: businesses.logoUrl,
         logoMediaAssetId: businesses.logoMediaAssetId,
         scheduledDeletionAt: businesses.scheduledDeletionAt,
+        createdAt: businesses.createdAt,
       })
       .from(users)
       .innerJoin(businesses, eq(users.businessId, businesses.id))
@@ -89,6 +91,7 @@ export class BusinessRepository {
       logo_url: row.logoUrl,
       logoMediaAssetId: row.logoMediaAssetId,
       scheduled_deletion_at: row.scheduledDeletionAt?.toISOString() ?? null,
+      created_at: row.createdAt.toISOString(),
     }));
   }
 
@@ -312,6 +315,7 @@ export class BusinessRepository {
         businessType: businesses.businessType,
         businessCategory: businesses.businessCategory,
         pincode: businesses.pincode,
+        accountBooksBeginningDate: businesses.accountBooksBeginningDate,
         currency: businesses.currency,
         timezone: businesses.timezone,
         language: businesses.language,
@@ -408,6 +412,12 @@ export class BusinessRepository {
           ...(input.upi_id !== undefined
             ? { upiId: input.upi_id?.trim() || null }
             : {}),
+          ...(input.account_books_beginning_date !== undefined
+            ? {
+                accountBooksBeginningDate:
+                  input.account_books_beginning_date ?? null,
+              }
+            : {}),
           ...(stateCode ? { stateCode } : {}),
           updatedAt: new Date(),
           syncVersion: sql`${businesses.syncVersion} + 1`,
@@ -426,6 +436,7 @@ export class BusinessRepository {
           businessType: businesses.businessType,
           businessCategory: businesses.businessCategory,
           pincode: businesses.pincode,
+          accountBooksBeginningDate: businesses.accountBooksBeginningDate,
           currency: businesses.currency,
           timezone: businesses.timezone,
           language: businesses.language,
@@ -564,6 +575,7 @@ export class BusinessRepository {
       businessType: string | null;
       businessCategory: string | null;
       pincode: string | null;
+      accountBooksBeginningDate: string | null;
       currency: string;
       timezone: string;
       language: string;
@@ -588,6 +600,7 @@ export class BusinessRepository {
       business_category: business.businessCategory,
       state: resolveStateName(business.stateCode),
       pincode: business.pincode,
+      account_books_beginning_date: business.accountBooksBeginningDate,
       currency: business.currency,
       address: business.address,
       timezone: business.timezone,
@@ -723,11 +736,15 @@ export class BusinessRepository {
           gstin,
           stateCode,
           address: input.address?.trim() || null,
+          pincode: input.pincode?.trim() || null,
+          upiId: input.upi_id?.trim() || null,
           phone: input.phone?.trim() || null,
           email: input.email?.trim() || null,
           businessType: input.business_type?.trim() || null,
           businessCategory: input.business_category?.trim() || null,
           currency: input.currency?.trim() || 'INR',
+          accountBooksBeginningDate:
+            input.account_books_beginning_date ?? todayIstDateKey(),
           valuationMethod: 'average',
         })
         .returning({
@@ -738,6 +755,7 @@ export class BusinessRepository {
           email: businesses.email,
           stateCode: businesses.stateCode,
           address: businesses.address,
+          createdAt: businesses.createdAt,
         });
 
       if (!business) {
@@ -820,6 +838,7 @@ export class BusinessRepository {
         logo_url: null,
         is_shared: false,
         scheduled_deletion_at: null,
+        created_at: business.createdAt.toISOString(),
       };
     });
   }

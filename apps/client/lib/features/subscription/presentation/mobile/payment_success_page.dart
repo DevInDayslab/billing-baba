@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/plans_pricing/models/plan_model.dart';
@@ -140,11 +141,15 @@ class _PaymentSuccessPageState extends ConsumerState<PaymentSuccessPage>
                           _InfoRowData('Plan', session.input.planName),
                           _InfoRowData('Validity', session.input.durationLabel),
                           _InfoRowData('Expires on', formattedExpiry),
-                          _InfoRowData(
-                            'Amount paid',
-                            formatSubscriptionPrice(result.amount),
-                          ),
-                          if (result.transactionId.isNotEmpty)
+                          // Apple sets the charged amount and currency and
+                          // emails its own receipt, so neither is shown on iOS.
+                          if (!AppConfig.useAppleBilling)
+                            _InfoRowData(
+                              'Amount paid',
+                              formatSubscriptionPrice(result.amount),
+                            ),
+                          if (!AppConfig.useAppleBilling &&
+                              result.transactionId.isNotEmpty)
                             _InfoRowData(
                               'Transaction ID',
                               result.transactionId,

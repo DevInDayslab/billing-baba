@@ -28,6 +28,10 @@ class SyncState {
     this.runningJobId,
     this.errorMessage,
     this.lastResultMessage,
+    this.lastDownloadedCount = 0,
+    this.attentionCount = 0,
+    this.dataRevision = 0,
+    this.changedEntities = const {},
   });
 
   final SyncLifecycleState lifecycle;
@@ -39,6 +43,16 @@ class SyncState {
   final String? runningJobId;
   final String? errorMessage;
   final String? lastResultMessage;
+  final int lastDownloadedCount;
+
+  /// Local changes that are blocked or keep failing.
+  final int attentionCount;
+
+  /// Bumped when a pass wrote remote data into the local database.
+  final int dataRevision;
+
+  /// Entity types written by the pass that produced [dataRevision].
+  final Set<String> changedEntities;
 
   static const initial = SyncState();
 
@@ -54,6 +68,10 @@ class SyncState {
     String? runningJobId,
     String? errorMessage,
     String? lastResultMessage,
+    int? lastDownloadedCount,
+    int? attentionCount,
+    int? dataRevision,
+    Set<String>? changedEntities,
     bool clearRunningJob = false,
     bool clearError = false,
     bool clearNextScheduled = false,
@@ -72,6 +90,10 @@ class SyncState {
           : (runningJobId ?? this.runningJobId),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       lastResultMessage: lastResultMessage ?? this.lastResultMessage,
+      lastDownloadedCount: lastDownloadedCount ?? this.lastDownloadedCount,
+      attentionCount: attentionCount ?? this.attentionCount,
+      dataRevision: dataRevision ?? this.dataRevision,
+      changedEntities: changedEntities ?? this.changedEntities,
     );
   }
 }

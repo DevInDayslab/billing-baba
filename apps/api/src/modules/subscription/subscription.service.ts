@@ -1,7 +1,12 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import {
+  AccountEntitlementService,
+  isLicensedPlan,
+} from '../../shared/entitlements/account-entitlement.service';
 import { AppError } from '../../shared/errors/app-error';
+import type { UserRole } from '../auth/auth.types';
 import { RazorpayService } from './razorpay.service';
 import {
   PLAN_DISPLAY_NAMES,
@@ -12,6 +17,7 @@ import {
 import type { DbExecutor } from './subscription.repository';
 import { SubscriptionRepository } from './subscription.repository';
 import type {
+  AccountEntitlementsResponse,
   CreateOrderInput,
   CurrentSubscriptionResponse,
   PlanCatalogItem,
@@ -52,13 +58,21 @@ function resolvePurchaseEvent(
   if (oldPlan === 'no_plan') {
     return SUBSCRIPTION_HISTORY_EVENTS.PURCHASED;
   }
-  if (oldPlan === 'gold' && newPlan === 'platinum') {
-    return SUBSCRIPTION_HISTORY_EVENTS.UPGRADED;
-  }
   if (oldPlan === newPlan) {
     return SUBSCRIPTION_HISTORY_EVENTS.RENEWED;
   }
   return SUBSCRIPTION_HISTORY_EVENTS.PURCHASED;
+}
+
+function appleProductIdFor(
+  config: AppConfig,
+  durationDays: number,
+): string | null {
+  if (!config.apple) return null;
+  for (const [productId, days] of Object.entries(config.apple.productPlanMap)) {
+    if (days === durationDays) return productId;
+  }
+  return null;
 }
 
 export class SubscriptionService {
@@ -82,42 +96,56 @@ export class SubscriptionService {
 
   async getPlans(): Promise<PlanCatalogItem[]> {
     const repo = this.getRepository();
-    const rows = await repo.getActivePlans();
+    const rows = await repo.getPurchasablePlans();
     return rows.map((row) => ({
+      id: row.id,
       plan: row.plan,
       name: row.name,
       price: row.price,
       durationDays: row.durationDays,
       isActive: row.isActive,
+      appleProductId: appleProductIdFor(this.config, row.durationDays),
     }));
   }
 
-  async getCurrent(businessId: string): Promise<CurrentSubscriptionResponse> {
+  async getAccountEntitlements(
+    accountId: string,
+  ): Promise<AccountEntitlementsResponse> {
+    return AccountEntitlementService.fromGlobalDb().getAccountEntitlements(
+      accountId,
+    );
+  }
+
+  async getCurrent(accountId: string): Promise<CurrentSubscriptionResponse> {
     const repo = this.getRepository();
-    const business = await repo.getBusinessById(businessId);
-    if (!business) {
-      throw new AppError('BUSINESS_NOT_FOUND', 'Business not found', 404);
+    const account = await repo.getAccountById(accountId);
+    if (!account) {
+      throw new AppError('NOT_FOUND', 'Account not found', 404);
     }
 
-    const activeSubscription = await repo.getActiveSubscription(businessId);
-    const plan = business.currentPlan;
-    const status = business.planStatus;
-    const expiresAt = business.planExpiresAt;
+    const activeSubscription =
+      await repo.getActiveSubscriptionForAccount(accountId);
+    const licensed = isLicensedPlan(
+      account.currentPlan,
+      account.planExpiresAt,
+      account.planStatus,
+    );
 
     return {
-      plan,
-      planName: PLAN_DISPLAY_NAMES[plan] ?? plan,
-      status,
-      expiresAt: toIso(expiresAt),
-      remainingDays: remainingDays(expiresAt),
+      plan: account.currentPlan,
+      planName: PLAN_DISPLAY_NAMES[account.currentPlan] ?? account.currentPlan,
+      status: account.planStatus,
+      expiresAt: toIso(account.planExpiresAt),
+      remainingDays: remainingDays(account.planExpiresAt),
       purchaseDate: toIso(activeSubscription?.startsAt),
       renewalDate: toIso(activeSubscription?.expiresAt),
+      licensed,
     };
   }
 
-  async getHistory(businessId: string): Promise<SubscriptionHistoryItem[]> {
+  async getHistory(accountId: string): Promise<SubscriptionHistoryItem[]> {
     const repo = this.getRepository();
-    const rows = await repo.getHistory(businessId);
+    const rows = await repo.getHistoryForAccount(accountId);
     return rows.map((row) => ({
       id: row.id,
       oldPlan: row.oldPlan,
@@ -129,10 +157,6 @@ export class SubscriptionService {
   }
 
   async createOrder(input: CreateOrderInput, logger?: FastifyBaseLogger) {
-    if (!PURCHASABLE_PLANS.includes(input.plan)) {
-      throw new AppError('INVALID_PLAN', 'Invalid plan selected', 400);
-    }
-
     const db = getDb();
     if (!db) {
       throw new AppError(
@@ -143,24 +167,48 @@ export class SubscriptionService {
     }
 
     const repo = new SubscriptionRepository(db);
-    const business = await repo.getBusinessById(input.businessId);
-    if (!business) {
-      throw new AppError('BUSINESS_NOT_FOUND', 'Business not found', 404);
+
+    // Conflict policy: never charge twice. While an Apple plan is active the
+    // account is managed through Apple, so Razorpay checkout is refused.
+    const activeSubscription = await repo.getActiveSubscriptionForAccount(
+      input.accountId,
+    );
+    if (
+      activeSubscription?.provider === 'apple' &&
+      activeSubscription.expiresAt &&
+      activeSubscription.expiresAt > new Date()
+    ) {
+      throw new AppError(
+        'PROVIDER_CONFLICT',
+        'Your plan is managed by Apple. Manage or renew it from your iPhone or iPad (Settings > Subscriptions).',
+        409,
+      );
     }
 
-    const ownerName = await repo.getBusinessOwnerName(input.businessId);
-    const businessEmail = business.email?.trim() ?? '';
-    const businessPhone = business.phone?.trim() ?? '';
-    if (!ownerName || !businessEmail || !businessPhone) {
+    const account = await repo.getAccountById(input.accountId);
+    if (!account) {
+      throw new AppError('NOT_FOUND', 'Account not found', 404);
+    }
+
+    const ownerName = account.name?.trim() || 'Customer';
+    const businessEmail = account.email?.trim() ?? '';
+    const businessPhone = account.phone?.trim() ?? '';
+    if (!businessEmail || !businessPhone) {
       throw new AppError(
-        'BUSINESS_PROFILE_INCOMPLETE',
-        'Please complete your business profile before purchasing a subscription.',
+        'ACCOUNT_PROFILE_INCOMPLETE',
+        'Please complete your profile (email and phone) before purchasing.',
         400,
       );
     }
 
-    const catalogPlan = await repo.getPlanByCode(input.plan);
-    if (!catalogPlan?.isActive || catalogPlan.durationDays <= 0) {
+    const catalogPlan = await repo.getPlanById(input.planId);
+    if (
+      !catalogPlan?.isActive ||
+      catalogPlan.durationDays <= 0 ||
+      !PURCHASABLE_PLANS.includes(
+        catalogPlan.plan as (typeof PURCHASABLE_PLANS)[number],
+      )
+    ) {
       throw new AppError(
         'INVALID_PLAN',
         'Plan is not available for purchase',
@@ -174,8 +222,9 @@ export class SubscriptionService {
     }
 
     const pendingSubscription = await repo.createSubscription({
-      businessId: input.businessId,
-      plan: input.plan,
+      accountId: input.accountId,
+      plan: catalogPlan.plan,
+      planCatalogId: catalogPlan.id,
       status: 'pending',
     });
     if (!pendingSubscription) {
@@ -189,21 +238,23 @@ export class SubscriptionService {
     const receipt = `bb_${pendingSubscription.id.replace(/-/g, '').slice(0, 24)}`;
     const order = await this.razorpay.createOrder({
       amountPaise,
-      currency: business.currency ?? 'INR',
+      currency: 'INR',
       receipt,
       notes: {
-        business_id: input.businessId,
+        account_id: input.accountId,
         subscription_id: pendingSubscription.id,
-        plan: input.plan,
+        plan_id: catalogPlan.id,
+        plan: catalogPlan.plan,
       },
     });
 
     const payment = await repo.createPayment({
-      businessId: input.businessId,
+      accountId: input.accountId,
       subscriptionId: pendingSubscription.id,
-      plan: input.plan,
+      plan: catalogPlan.plan,
+      planCatalogId: catalogPlan.id,
       amount: catalogPlan.price,
-      currency: business.currency ?? 'INR',
+      currency: 'INR',
       razorpayOrderId: order.id,
     });
     if (!payment) {
@@ -216,8 +267,8 @@ export class SubscriptionService {
 
     logger?.info(
       {
-        businessId: input.businessId,
-        plan: input.plan,
+        accountId: input.accountId,
+        planId: catalogPlan.id,
         orderId: order.id,
         paymentId: payment.id,
       },
@@ -230,7 +281,7 @@ export class SubscriptionService {
       razorpayKey: this.razorpay.getKeyId(),
       amount: amountPaise,
       currency: order.currency,
-      businessName: business.name,
+      businessName: ownerName,
       ownerName,
       businessEmail,
       businessPhone,
@@ -252,7 +303,7 @@ export class SubscriptionService {
 
     const repo = new SubscriptionRepository(db);
     const payment = await repo.getPaymentById(input.paymentUuid);
-    if (!payment || payment.businessId !== input.businessId) {
+    if (!payment || payment.accountId !== input.accountId) {
       throw new AppError('PAYMENT_NOT_FOUND', 'Payment not found', 404);
     }
 
@@ -265,12 +316,12 @@ export class SubscriptionService {
     }
 
     if (payment.paymentStatus === 'paid') {
-      const business = await repo.getBusinessById(input.businessId);
+      const account = await repo.getAccountById(input.accountId);
       return {
         activated: true,
-        plan: business?.currentPlan ?? payment.plan,
+        plan: account?.currentPlan ?? payment.plan,
         expiresAt:
-          business?.planExpiresAt?.toISOString() ?? new Date().toISOString(),
+          account?.planExpiresAt?.toISOString() ?? new Date().toISOString(),
       };
     }
 
@@ -311,7 +362,7 @@ export class SubscriptionService {
 
     logger?.info(
       {
-        businessId: input.businessId,
+        accountId: input.accountId,
         paymentUuid: input.paymentUuid,
         plan: activation.plan,
       },
@@ -344,6 +395,10 @@ export class SubscriptionService {
       logger,
     } = input;
 
+    if (!payment.accountId) {
+      throw new AppError('PAYMENT_INVALID', 'Payment missing account', 500);
+    }
+
     await repo.markPaymentPaid({
       paymentId: payment.id,
       razorpayPaymentId,
@@ -367,24 +422,26 @@ export class SubscriptionService {
       );
     }
 
-    const catalogPlan = await repo.getPlanByCode(subscription.plan);
+    const catalogPlan = payment.planCatalogId
+      ? await repo.getPlanById(payment.planCatalogId)
+      : await repo.getPlanByCode(subscription.plan);
     if (!catalogPlan) {
       throw new AppError('INVALID_PLAN', 'Plan catalog entry missing', 500);
     }
 
-    const business = await repo.getBusinessById(payment.businessId);
-    if (!business) {
-      throw new AppError('BUSINESS_NOT_FOUND', 'Business not found', 404);
+    const account = await repo.getAccountById(payment.accountId);
+    if (!account) {
+      throw new AppError('NOT_FOUND', 'Account not found', 404);
     }
 
-    const oldPlan = business.currentPlan;
+    const oldPlan = account.currentPlan;
     const newPlan = subscription.plan;
     const startsAt = paidAt;
     const expiresAt = new Date(startsAt);
     expiresAt.setDate(expiresAt.getDate() + catalogPlan.durationDays);
 
-    await repo.expireActiveSubscriptionsForBusiness(
-      payment.businessId,
+    await repo.expireActiveSubscriptionsForAccount(
+      payment.accountId,
       subscription.id,
     );
 
@@ -394,8 +451,15 @@ export class SubscriptionService {
       expiresAt,
     });
 
-    await repo.updateBusinessPlan({
-      businessId: payment.businessId,
+    await repo.updateAccountPlan({
+      accountId: payment.accountId,
+      currentPlan: newPlan,
+      planStatus: 'active',
+      planExpiresAt: expiresAt,
+    });
+
+    await repo.syncOwnedBusinessPlansFromAccount({
+      accountId: payment.accountId,
       currentPlan: newPlan,
       planStatus: 'active',
       planExpiresAt: expiresAt,
@@ -403,7 +467,7 @@ export class SubscriptionService {
 
     const eventName = resolvePurchaseEvent(oldPlan, newPlan);
     await repo.insertHistory({
-      businessId: payment.businessId,
+      accountId: payment.accountId,
       oldPlan,
       newPlan,
       event: eventName,
@@ -411,12 +475,13 @@ export class SubscriptionService {
         orderId: razorpayOrderId,
         paymentId: razorpayPaymentId,
         subscriptionId: subscription.id,
+        planCatalogId: catalogPlan.id,
       },
     });
 
     logger?.info(
       {
-        businessId: payment.businessId,
+        accountId: payment.accountId,
         oldPlan,
         newPlan,
         event: eventName,
@@ -521,6 +586,11 @@ export class SubscriptionService {
     let count = 0;
 
     for (const subscription of expiredRows) {
+      const accountId = subscription.accountId;
+      if (!accountId) {
+        continue;
+      }
+
       await db.transaction(async (tx) => {
         const txRepo = new SubscriptionRepository(tx as unknown as DbExecutor);
         const updated = await txRepo.expireSubscription(subscription.id);
@@ -528,20 +598,22 @@ export class SubscriptionService {
           return;
         }
 
-        const business = await txRepo.getBusinessById(subscription.businessId);
-        if (!business) {
-          return;
-        }
+        await txRepo.updateAccountPlan({
+          accountId,
+          currentPlan: 'no_plan',
+          planStatus: 'active',
+          planExpiresAt: null,
+        });
 
-        await txRepo.updateBusinessPlan({
-          businessId: subscription.businessId,
+        await txRepo.syncOwnedBusinessPlansFromAccount({
+          accountId,
           currentPlan: 'no_plan',
           planStatus: 'active',
           planExpiresAt: null,
         });
 
         await txRepo.insertHistory({
-          businessId: subscription.businessId,
+          accountId,
           oldPlan: subscription.plan,
           newPlan: 'no_plan',
           event: SUBSCRIPTION_HISTORY_EVENTS.EXPIRED,
@@ -549,7 +621,7 @@ export class SubscriptionService {
         });
 
         await txRepo.insertHistory({
-          businessId: subscription.businessId,
+          accountId,
           oldPlan: subscription.plan,
           newPlan: 'no_plan',
           event: SUBSCRIPTION_HISTORY_EVENTS.DOWNGRADED,
@@ -559,19 +631,107 @@ export class SubscriptionService {
         count += 1;
         logger?.info(
           {
-            businessId: subscription.businessId,
+            accountId,
             subscriptionId: subscription.id,
             plan: subscription.plan,
           },
           'Plan Expired',
         );
-        logger?.info(
-          { businessId: subscription.businessId },
-          'Plan Downgraded',
-        );
       });
     }
 
     return count;
+  }
+
+  async cancelSubscription(
+    accountId: string,
+    userRole?: UserRole,
+  ): Promise<{ expiresAt: string | null; status: 'cancelled' }> {
+    await AccountEntitlementService.fromGlobalDb().assertOwnerRole(
+      userRole,
+      'Only the account owner can cancel the subscription',
+    );
+
+    const db = getDb();
+    if (!db) {
+      throw new AppError(
+        'DATABASE_NOT_CONFIGURED',
+        'Database is not configured',
+        503,
+      );
+    }
+
+    const repo = new SubscriptionRepository(db);
+
+    // Apple subscriptions can only be cancelled with Apple; revoking access here
+    // would leave the user paying for a plan the app no longer honours.
+    const current = await repo.getActiveSubscriptionForAccount(accountId);
+    if (current?.provider === 'apple') {
+      throw new AppError(
+        'PROVIDER_CONFLICT',
+        'This plan is managed by Apple. Cancel it in Settings > Subscriptions on your iPhone or iPad.',
+        409,
+      );
+    }
+
+    const account = await repo.getAccountById(accountId);
+    if (!account) {
+      throw new AppError('NOT_FOUND', 'Account not found', 404);
+    }
+
+    if (account.currentPlan === 'no_plan') {
+      throw new AppError(
+        'NO_ACTIVE_SUBSCRIPTION',
+        'There is no active subscription to cancel',
+        400,
+      );
+    }
+
+    const licensed = isLicensedPlan(
+      account.currentPlan,
+      account.planExpiresAt,
+      account.planStatus,
+    );
+    if (!licensed) {
+      throw new AppError(
+        'NO_ACTIVE_SUBSCRIPTION',
+        'There is no active subscription to cancel',
+        400,
+      );
+    }
+
+    const oldPlan = account.currentPlan;
+
+    await db.transaction(async (tx) => {
+      const txRepo = new SubscriptionRepository(tx as unknown as DbExecutor);
+      await txRepo.cancelActiveSubscriptionsForAccount(accountId);
+
+      await txRepo.updateAccountPlan({
+        accountId,
+        currentPlan: 'no_plan',
+        planStatus: 'active',
+        planExpiresAt: null,
+      });
+
+      await txRepo.syncOwnedBusinessPlansFromAccount({
+        accountId,
+        currentPlan: 'no_plan',
+        planStatus: 'active',
+        planExpiresAt: null,
+      });
+
+      await txRepo.insertHistory({
+        accountId,
+        oldPlan,
+        newPlan: 'no_plan',
+        event: SUBSCRIPTION_HISTORY_EVENTS.CANCELLED,
+        metadata: { noRefund: true, immediateRevocation: true },
+      });
+    });
+
+    return {
+      expiresAt: null,
+      status: 'cancelled',
+    };
   }
 }

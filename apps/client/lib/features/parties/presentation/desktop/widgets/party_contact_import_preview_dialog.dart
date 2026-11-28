@@ -1,7 +1,7 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/parties/application/party_contact_import_service.dart';
+import 'package:billing_baba/features/parties/application/device_contact_import_service.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
-import 'package:billing_baba/features/parties/application/party_import_preview_mapper.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/add_party_dialog.dart';
 import 'package:billing_baba/features/utilities/application/import_parties_commit.dart';
 import 'package:billing_baba/features/utilities/models/import_item_preview_row.dart';
 import 'package:billing_baba/features/utilities/models/import_party_preview_row.dart';
@@ -11,34 +11,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 Future<void> showPartyContactImportPreviewDialog(
   BuildContext context,
   WidgetRef ref, {
-  required String sessionId,
+  required List<ImportPartyPreviewRow> initialRows,
 }) async {
-  final service = ref.read(partyContactImportServiceProvider);
-  final session = await service.pollSession(sessionId, includeStaging: true);
-  final parties = ref.read(partyListProvider).asData?.value ?? const [];
-  final rows = PartyImportPreviewMapper.fromContactStaging(
-    staging: session.stagingRows,
-    existingParties: parties,
-  );
-
   if (!context.mounted) return;
 
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => _PartyContactImportPreviewDialog(
-      sessionId: sessionId,
-      initialRows: rows,
+      initialRows: initialRows,
     ),
   );
 }
 
 class _PartyContactImportPreviewDialog extends ConsumerStatefulWidget {
   const _PartyContactImportPreviewDialog({
-    required this.sessionId,
     required this.initialRows,
   });
 
-  final String sessionId;
   final List<ImportPartyPreviewRow> initialRows;
 
   @override
@@ -57,8 +46,7 @@ class _PartyContactImportPreviewDialogState
     _rows = List<ImportPartyPreviewRow>.from(widget.initialRows);
   }
 
-  int get _selectedValidCount =>
-      _rows.where((row) => row.canImport).length;
+  int get _selectedValidCount => _rows.where((row) => row.canImport).length;
 
   Future<void> _import() async {
     if (_importing || _selectedValidCount == 0) return;
@@ -70,15 +58,11 @@ class _PartyContactImportPreviewDialogState
       );
       if (!mounted) return;
       if (result != null) {
-        await ref
-            .read(partyContactImportServiceProvider)
-            .commitSession(widget.sessionId);
-        if (!mounted) return;
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Imported ${result.successCount} parties'
+              'Saved ${result.successCount} parties'
               '${result.failedCount > 0 ? ', ${result.failedCount} failed' : ''}.',
             ),
           ),
@@ -87,6 +71,33 @@ class _PartyContactImportPreviewDialogState
     } finally {
       if (mounted) setState(() => _importing = false);
     }
+  }
+
+  Future<void> _editRow(int index) async {
+    final row = _rows[index];
+    final result = row.importResult;
+    if (result == null || row.status != ImportRowStatus.valid) return;
+
+    final prefill = DeviceContactPrefill(
+      displayName: result.partyName,
+      phones: result.phone.isNotEmpty ? [result.phone] : const [],
+      email: result.email.isEmpty ? null : result.email,
+      address: result.billingAddress.isEmpty ? null : result.billingAddress,
+    );
+
+    final saved = await showAddPartyDialogWithContactPrefill(
+      context,
+      prefill: prefill,
+    );
+    if (!mounted || saved == null) return;
+
+    setState(() {
+      _rows[index] = row.copyWith(
+        isSelected: false,
+        status: ImportRowStatus.duplicate,
+        issueMessage: 'Added as party',
+      );
+    });
   }
 
   @override
@@ -116,8 +127,7 @@ class _PartyContactImportPreviewDialogState
                         : null,
                     title: Text(row.partyName),
                     subtitle: Text(
-                      row.issueMessage ??
-                          '${row.mobile} · ${row.typeLabel}',
+                      row.issueMessage ?? '${row.mobile} · ${row.typeLabel}',
                       style: TextStyle(
                         color: row.status == ImportRowStatus.error
                             ? AppColors.error
@@ -125,6 +135,14 @@ class _PartyContactImportPreviewDialogState
                         fontSize: 12,
                       ),
                     ),
+                    secondary: canSelect
+                        ? TextButton(
+                            onPressed: _importing
+                                ? null
+                                : () => _editRow(index),
+                            child: const Text('Edit'),
+                          )
+                        : null,
                   );
                 },
               ),
@@ -142,7 +160,7 @@ class _PartyContactImportPreviewDialogState
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text('Import $_selectedValidCount'),
+              : Text('Save $_selectedValidCount'),
         ),
       ],
     );

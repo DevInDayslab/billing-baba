@@ -42,9 +42,11 @@ class _StockSummaryReportByItemCategoryReportContentState
 
   void _applyDateFilter() {
     if (!_useDateFilter) return;
-    ref.read(reportFiltersProvider.notifier).setCustomDateRange(
-      DateTimeRange(start: _asOnDate, end: _asOnDate),
-    );
+    ref
+        .read(reportFiltersProvider.notifier)
+        .setCustomDateRange(
+          DateTimeRange(start: _asOnDate, end: _asOnDate),
+        );
     ref.read(stockSummaryByItemCategoryReportProvider.notifier).refresh();
   }
 

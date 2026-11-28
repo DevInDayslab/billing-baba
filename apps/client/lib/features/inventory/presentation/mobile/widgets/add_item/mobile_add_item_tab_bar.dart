@@ -25,17 +25,17 @@ class MobileAddItemTabBar extends StatelessWidget {
           const SizedBox(height: MobileAddItemTheme.sectionSpacing),
           SizedBox(
             height: 44,
-            child: Row(
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  Expanded(
-                    child: _TabItem(
-                      label: tabs[i],
-                      isActive: i == activeIndex,
-                      onTap: () => onTabSelected(i),
-                    ),
-                  ),
-              ],
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              itemCount: tabs.length,
+              itemBuilder: (context, i) {
+                return _TabItem(
+                  label: tabs[i],
+                  isActive: i == activeIndex,
+                  onTap: () => onTabSelected(i),
+                );
+              },
             ),
           ),
           const Divider(height: 1, color: Color(0xFFE0E0E0)),
@@ -58,33 +58,45 @@ class _TabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                  color: isActive
-                      ? MobileAddItemTheme.tabActiveRed
-                      : AppColors.textSecondary,
+    return IntrinsicWidth(
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Center(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: isActive
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: isActive
+                            ? MobileAddItemTheme.tabActiveRed
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                height: 3,
+                color: isActive
+                    ? MobileAddItemTheme.tabActiveRed
+                    : Colors.transparent,
+              ),
+            ],
           ),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            height: 3,
-            color: isActive
-                ? MobileAddItemTheme.tabActiveRed
-                : Colors.transparent,
-          ),
-        ],
+        ),
       ),
     );
   }

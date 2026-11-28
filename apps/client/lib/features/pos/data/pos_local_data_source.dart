@@ -1,10 +1,13 @@
 import 'dart:convert';
 
 import 'package:billing_baba/core/database/database.dart';
+import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
+import 'package:billing_baba/features/pos/models/held_bill_storage.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -22,6 +25,7 @@ class PosLocalDataSource {
     required List<SalesDocumentLineDto> lineDtos,
     required List<PaymentEntry> payments,
   }) {
+    assertLicensedMutation();
     return _db.transaction(() async {
       final createdAt = DateTime.tryParse(dto.createdAt) ?? DateTime.now();
       final totalAmount = double.tryParse(dto.subtotal) ?? 0;
@@ -139,6 +143,7 @@ class PosLocalDataSource {
   }
 
   Future<void> saveHeldBill(String businessId, HeldBill bill) async {
+    assertLicensedMutation();
     await _db
         .into(_db.heldBillsLocal)
         .insertOnConflictUpdate(
@@ -148,7 +153,7 @@ class PosLocalDataSource {
             itemsJson: Value(jsonEncode(_cartItemsToJson(bill.items))),
             paymentsJson: Value(jsonEncode(_paymentsToJson(bill.payments))),
             customerName: Value(bill.customerName),
-            notes: Value(bill.notes),
+            notes: Value(encodeHeldBillNotes(bill)),
             heldAt: Value(bill.heldAt),
           ),
         );
@@ -166,6 +171,7 @@ class PosLocalDataSource {
   }
 
   Future<void> deleteHeldBill(String businessId, String id) async {
+    assertLicensedMutation();
     await (_db.delete(_db.heldBillsLocal)..where(
           (row) => row.id.equals(id) & row.businessId.equals(businessId),
         ))
@@ -175,7 +181,7 @@ class PosLocalDataSource {
   HeldBill _heldBillFromRow(HeldBillsLocalData row) {
     final itemsJson = jsonDecode(row.itemsJson) as List<dynamic>;
     final paymentsJson = jsonDecode(row.paymentsJson) as List<dynamic>;
-    return HeldBill(
+    final base = HeldBill(
       id: row.id,
       items: itemsJson
           .map((e) => _cartItemFromJson(e as Map<String, dynamic>))
@@ -187,32 +193,40 @@ class PosLocalDataSource {
       customerName: row.customerName,
       notes: row.notes,
     );
+    return decodeHeldBillMeta(bill: base, storedNotes: row.notes);
   }
 
   List<Map<String, dynamic>> _cartItemsToJson(List<CartItem> items) {
     return items.map(_cartItemToJson).toList();
   }
 
-  Map<String, dynamic> _cartItemToJson(CartItem item) => {
-    'item': {
-      'id': item.item.id,
-      'name': item.item.name,
-      'sku': item.item.sku,
-      'categoryId': item.item.categoryId,
-      'categoryName': item.item.categoryName,
-      'price': item.item.price,
-      'mrp': item.item.mrp,
-      'stock': item.item.stock,
-      'unit': item.item.unit,
-      'imageUrl': item.item.imageUrl,
-      'hsnCode': item.item.hsnCode,
-    },
-    'quantity': item.quantity,
-    'discountPercent': item.discountPercent,
-    'allowInsufficientStock': item.allowInsufficientStock,
-    if (item.unitPriceOverride != null)
-      'unitPriceOverride': item.unitPriceOverride,
-  };
+  Map<String, dynamic> _cartItemToJson(CartItem item) {
+    final fields = item.additionalInformationFields
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty)
+        .toList();
+    return {
+      'item': {
+        'id': item.item.id,
+        'name': item.item.name,
+        'sku': item.item.sku,
+        'categoryId': item.item.categoryId,
+        'categoryName': item.item.categoryName,
+        'price': item.item.price,
+        'mrp': item.item.mrp,
+        'stock': item.item.stock,
+        'unit': item.item.unit,
+        'imageUrl': item.item.imageUrl,
+        'hsnCode': item.item.hsnCode,
+      },
+      'quantity': item.quantity,
+      'discountPercent': item.discountPercent,
+      'allowInsufficientStock': item.allowInsufficientStock,
+      if (item.unitPriceOverride != null)
+        'unitPriceOverride': item.unitPriceOverride,
+      if (fields.isNotEmpty) 'additionalInformationFields': fields,
+    };
+  }
 
   CartItem _cartItemFromJson(Map<String, dynamic> json) {
     final itemJson = json['item'] as Map<String, dynamic>;
@@ -239,6 +253,19 @@ class PosLocalDataSource {
       discountPercent: (json['discountPercent'] as num?)?.toDouble() ?? 0,
       allowInsufficientStock: json['allowInsufficientStock'] as bool? ?? false,
       unitPriceOverride: (json['unitPriceOverride'] as num?)?.toDouble(),
+      additionalInformationFields: _additionalFieldsFromJson(json),
+    );
+  }
+
+  List<String> _additionalFieldsFromJson(Map<String, dynamic> json) {
+    final rawList = json['additionalInformationFields'];
+    if (rawList is List) {
+      return normalizeCartLineAdditionalFields(
+        fields: rawList.map((e) => e.toString()).toList(),
+      );
+    }
+    return normalizeCartLineAdditionalFields(
+      legacySingleLine: json['additionalInformation'] as String?,
     );
   }
 

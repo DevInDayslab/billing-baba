@@ -7,7 +7,10 @@ import 'package:billing_baba/features/parties/models/create_party_request.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/models/party_list_query.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -67,7 +70,19 @@ class PartyMasterRepository {
     }
   }
 
+  /// Whether the party row exists on the API (required before payment-in/out).
+  Future<bool> existsOnServer(String partyId) async {
+    try {
+      await _remote.getParty(partyId);
+      return true;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return false;
+      rethrow;
+    }
+  }
+
   Future<PartyDto> create(CreatePartyRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -88,6 +103,7 @@ class PartyMasterRepository {
       areaCode: row.areaCode,
       partyType: row.partyType,
       partyCategory: row.partyCategory,
+      partyStatus: row.partyStatus,
       pricingTier: row.pricingTier,
       gstin: row.gstin,
       stateCode: row.stateCode,
@@ -127,6 +143,7 @@ class PartyMasterRepository {
       partyGroup: _emptyToNull(party.partyGroup),
       areaCode: _emptyToNull(party.areaCode),
       partyType: party.partyType,
+      partyStatus: party.relationshipStatus.apiValue,
       pricingTier: PriceTier.toApiTier(party.defaultPriceTier),
       gstin: _emptyToNull(party.gstin),
       creditLimit: party.creditLimit.isEmpty ? '0' : party.creditLimit,
@@ -143,6 +160,7 @@ class PartyMasterRepository {
   }
 
   Future<PartyDto> update(String id, UpdatePartyRequest request) async {
+    assertLicensedMutation();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
       throw StateError('Party not found locally');
@@ -167,6 +185,7 @@ class PartyMasterRepository {
       areaCode: merged.areaCode,
       partyType: merged.partyType,
       partyCategory: merged.partyCategory,
+      partyStatus: merged.partyStatus,
       pricingTier: merged.pricingTier,
       gstin: merged.gstin,
       stateCode: merged.stateCode,
@@ -202,6 +221,7 @@ class PartyMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
     final businessId = _requireBusinessId(rowBusinessId: existing.businessId);
@@ -242,7 +262,7 @@ class PartyMasterRepository {
 
   static _PartyFields _rowFromCreate(CreatePartyRequest request) {
     return _PartyFields(
-      name: request.name.trim(),
+      name: Validators.normalizeMasterName(request.name),
       legalName: _emptyToNull(request.legalName),
       alias: _emptyToNull(request.alias),
       mobile: _emptyToNull(request.mobile),
@@ -251,6 +271,7 @@ class PartyMasterRepository {
       areaCode: _emptyToNull(request.areaCode),
       partyType: request.partyType,
       partyCategory: request.partyCategory,
+      partyStatus: request.partyStatus,
       pricingTier: request.pricingTier,
       gstin: _emptyToNull(request.gstin),
       stateCode: _emptyToNull(request.stateCode),
@@ -267,7 +288,9 @@ class PartyMasterRepository {
     UpdatePartyRequest request,
   ) {
     return _PartyFields(
-      name: request.name?.trim() ?? existing.name,
+      name: request.name != null
+          ? Validators.normalizeMasterName(request.name!)
+          : existing.name,
       legalName: _coalesceNullable(request.legalName, existing.legalName),
       alias: _coalesceNullable(request.alias, existing.alias),
       mobile: _coalesceNullable(request.mobile, existing.mobile),
@@ -276,6 +299,7 @@ class PartyMasterRepository {
       areaCode: _coalesceNullable(request.areaCode, existing.areaCode),
       partyType: request.partyType ?? existing.partyType,
       partyCategory: request.partyCategory ?? existing.partyCategory,
+      partyStatus: request.partyStatus ?? existing.partyStatus,
       pricingTier: request.pricingTier ?? existing.pricingTier,
       gstin: _coalesceNullable(request.gstin, existing.gstin),
       stateCode: _coalesceNullable(request.stateCode, existing.stateCode),
@@ -302,6 +326,7 @@ class PartyMasterRepository {
       'area_code': row.areaCode,
       'party_type': row.partyType,
       'party_category': row.partyCategory,
+      'party_status': row.partyStatus,
       'pricing_tier': row.pricingTier,
       'gstin': row.gstin,
       'state_code': row.stateCode,
@@ -344,6 +369,7 @@ class _PartyFields {
     this.partyGroup,
     this.areaCode,
     this.partyCategory,
+    this.partyStatus = 'regular',
     this.gstin,
     this.stateCode,
     this.areaId,
@@ -363,6 +389,7 @@ class _PartyFields {
   final String? areaCode;
   final String partyType;
   final String? partyCategory;
+  final String partyStatus;
   final String pricingTier;
   final String? gstin;
   final String? stateCode;

@@ -33,7 +33,9 @@ class _DayBookReportContentState extends ConsumerState<DayBookReportContent> {
       final filters = ref.read(reportFiltersProvider);
       if (filters.selectedDate == null) {
         final now = DateTime.now();
-        ref.read(reportFiltersProvider.notifier).setSelectedDate(
+        ref
+            .read(reportFiltersProvider.notifier)
+            .setSelectedDate(
               DateTime(now.year, now.month, now.day),
             );
       }

@@ -37,6 +37,7 @@ class MobileHomeController extends Notifier<MobileHomeState> {
   MobileHomeState build() => const MobileHomeState();
 
   void setView(MobileHomeView view) {
+    if (state.activeView == view) return;
     state = state.copyWith(activeView: view);
   }
 

@@ -12,12 +12,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const _successSnackBarColor = Color(0xFF2E7D32);
 
 class DesktopOtherIncomesPage extends ConsumerStatefulWidget {
-  const DesktopOtherIncomesPage({this.embeddedInAccountsHub = false, super.key});
+  const DesktopOtherIncomesPage({
+    this.embeddedInAccountsHub = false,
+    super.key,
+  });
 
   final bool embeddedInAccountsHub;
 
   @override
-  ConsumerState<DesktopOtherIncomesPage> createState() => _OtherIncomesPageState();
+  ConsumerState<DesktopOtherIncomesPage> createState() =>
+      _OtherIncomesPageState();
 }
 
 class _OtherIncomesPageState extends ConsumerState<DesktopOtherIncomesPage>

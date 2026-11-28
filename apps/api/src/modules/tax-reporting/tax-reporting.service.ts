@@ -3,7 +3,10 @@ import { resolveGstReportPeriod } from '../gst-reports/core/gst-period';
 import { GstDataRepository } from '../gst-reports/data/gst-data.repository';
 import type { GstReportEnvelope } from '../gst-reports/gst-reports.types';
 import { paginateSlice } from '../reports/repositories/reports.helpers';
-import { buildGstRateSummary, rateSummarySection } from './calculators/gst-rate-summary.calculator';
+import {
+  buildGstRateSummary,
+  rateSummarySection,
+} from './calculators/gst-rate-summary.calculator';
 import { filterRegisterDocs } from './calculators/gst-register-filters';
 import {
   buildGstTransactionRegister,

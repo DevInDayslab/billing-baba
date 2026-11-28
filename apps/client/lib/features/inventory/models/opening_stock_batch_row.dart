@@ -8,6 +8,7 @@ class OpeningStockBatchRow {
     this.mfgDate,
     this.expDate,
     this.openingQty = 0,
+    this.mrp = 0,
   });
 
   final String id;
@@ -17,6 +18,7 @@ class OpeningStockBatchRow {
   final DateTime? mfgDate;
   final DateTime? expDate;
   final double openingQty;
+  final double mrp;
 
   OpeningStockBatchRow copyWith({
     String? batchNo,
@@ -27,6 +29,7 @@ class OpeningStockBatchRow {
     DateTime? expDate,
     bool clearExpDate = false,
     double? openingQty,
+    double? mrp,
   }) {
     return OpeningStockBatchRow(
       id: id,
@@ -36,6 +39,7 @@ class OpeningStockBatchRow {
       mfgDate: clearMfgDate ? null : (mfgDate ?? this.mfgDate),
       expDate: clearExpDate ? null : (expDate ?? this.expDate),
       openingQty: openingQty ?? this.openingQty,
+      mrp: mrp ?? this.mrp,
     );
   }
 

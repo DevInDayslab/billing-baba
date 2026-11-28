@@ -9,10 +9,10 @@ import 'package:billing_baba/core/network/pinned_api_http_client.dart';
 import 'package:billing_baba/core/network/windows_cert_injector.dart';
 import 'package:billing_baba/core/platform/desktop_app_instance.dart';
 import 'package:billing_baba/core/platform/desktop_window_config.dart';
+import 'package:billing_baba/core/platform/windows_webview_environment.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
+import 'package:billing_baba/core/session/session_scope_host.dart';
 import 'package:billing_baba/features/auth/services/otp_service.dart';
-import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
-import 'package:billing_baba/features/notifications/application/notification_providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -23,7 +23,7 @@ Future<void> main() async {
   await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-      // TODO: remove before production — temporary BoringSSL cert bypass.
+      // Debug builds only: accepts self-signed certificates for local APIs.
       installSslBypass();
       WindowsCertInjector.injectSystemCertificates();
       GoogleFonts.config.allowRuntimeFetching = false;
@@ -34,9 +34,9 @@ Future<void> main() async {
       // Resolve SQLite path on the UI isolate before Drift's background isolate
       // opens the DB (Documents is often blocked on Windows → CANTOPEN).
       await DriftDatabasePaths.ensureInitialized();
+      await WindowsWebViewEnvironment.ensureInitialized();
 
       AppConfig.logStartupConfig();
-      await _logStartupDiagnostics();
 
       _installCrashHandlers();
 
@@ -68,28 +68,31 @@ Future<void> main() async {
         );
       }
 
-      final container = ProviderContainer();
-      await container.read(storageServiceProvider.future);
-      await container.read(notificationPlatformInitializerProvider.future);
-      final engine = await container.read(
-        commandAwareSyncEngineProvider.future,
-      );
-      await engine.initialize();
+      final container = await _createSessionContainer();
 
       await configureDesktopWindow();
       await DesktopAppInstance.register();
 
       runApp(
-        UncontrolledProviderScope(
-          container: container,
+        SessionScopeHost(
+          initialContainer: container,
+          createContainer: _createSessionContainer,
           child: const BillingBabaApp(),
         ),
       );
+      unawaited(_logStartupDiagnostics());
     },
     (error, stack) {
       LoggingService.instance.error('Uncaught zone error', error, stack);
     },
   );
+}
+
+/// Fresh in-memory state for one signed-in session.
+Future<ProviderContainer> _createSessionContainer() async {
+  final container = ProviderContainer();
+  await container.read(storageServiceProvider.future);
+  return container;
 }
 
 Future<void> _logStartupDiagnostics() async {

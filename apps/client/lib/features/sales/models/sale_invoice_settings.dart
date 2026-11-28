@@ -13,6 +13,45 @@ enum SaleBillingFormMode {
   }
 }
 
+/// Where new sale documents open on desktop (classic form vs unified counter).
+enum SaleTransactionCreateUi {
+  classicForm,
+  saleScreen;
+
+  String get label => switch (this) {
+    SaleTransactionCreateUi.classicForm => 'Classic form',
+    SaleTransactionCreateUi.saleScreen => 'Sale screen (counter)',
+  };
+
+  static SaleTransactionCreateUi fromStorage(String? value) {
+    return SaleTransactionCreateUi.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => SaleTransactionCreateUi.classicForm,
+    );
+  }
+}
+
+/// Desktop sale screen / POS window size (Windows, macOS, Linux).
+enum SaleScreenWindowMode {
+  /// Maximized within the monitor work area; OS taskbar/dock stays visible.
+  workArea,
+
+  /// True fullscreen; covers the taskbar.
+  fullScreen;
+
+  String get label => switch (this) {
+    SaleScreenWindowMode.workArea => 'Work area (taskbar visible)',
+    SaleScreenWindowMode.fullScreen => 'Full screen',
+  };
+
+  static SaleScreenWindowMode fromStorage(String? value) {
+    return SaleScreenWindowMode.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => SaleScreenWindowMode.workArea,
+    );
+  }
+}
+
 /// Prefix types shown on Settings → Transaction.
 const transactionSettingsPrefixTypes = <SaleTransactionPrefixType>[
   SaleTransactionPrefixType.sale,
@@ -98,6 +137,7 @@ class SaleInvoiceSettings {
     required this.billingNameOfParties,
     required this.poDetailsForCustomer,
     required this.addTimeOnTransactions,
+    required this.editTransactionDateAndTimeEnabled,
     required this.printTimeOnInvoices,
     required this.allowInclusiveExclusiveTax,
     required this.displayPurchasePrice,
@@ -116,6 +156,8 @@ class SaleInvoiceSettings {
     required this.repeatInvoices,
     required this.wholesalePriceToggleOnInvoice,
     required this.billingFormMode,
+    required this.transactionCreateUi,
+    required this.saleScreenWindowMode,
     required this.shareTransactionAs,
     required this.passcodeForEditDeleteEnabled,
     required this.passcode,
@@ -146,6 +188,7 @@ class SaleInvoiceSettings {
       billingNameOfParties: false,
       poDetailsForCustomer: false,
       addTimeOnTransactions: false,
+      editTransactionDateAndTimeEnabled: false,
       printTimeOnInvoices: false,
       allowInclusiveExclusiveTax: true,
       displayPurchasePrice: false,
@@ -164,6 +207,8 @@ class SaleInvoiceSettings {
       repeatInvoices: false,
       wholesalePriceToggleOnInvoice: false,
       billingFormMode: SaleBillingFormMode.fullSale,
+      transactionCreateUi: SaleTransactionCreateUi.classicForm,
+      saleScreenWindowMode: SaleScreenWindowMode.workArea,
       shareTransactionAs: SaleInvoiceShareFormat.image,
       passcodeForEditDeleteEnabled: false,
       passcode: '',
@@ -200,6 +245,7 @@ class SaleInvoiceSettings {
   final bool billingNameOfParties;
   final bool poDetailsForCustomer;
   final bool addTimeOnTransactions;
+  final bool editTransactionDateAndTimeEnabled;
   final bool printTimeOnInvoices;
   final bool allowInclusiveExclusiveTax;
   final bool displayPurchasePrice;
@@ -218,6 +264,8 @@ class SaleInvoiceSettings {
   final bool repeatInvoices;
   final bool wholesalePriceToggleOnInvoice;
   final SaleBillingFormMode billingFormMode;
+  final SaleTransactionCreateUi transactionCreateUi;
+  final SaleScreenWindowMode saleScreenWindowMode;
   final SaleInvoiceShareFormat shareTransactionAs;
   final bool passcodeForEditDeleteEnabled;
   final String passcode;
@@ -257,6 +305,7 @@ class SaleInvoiceSettings {
     bool? billingNameOfParties,
     bool? poDetailsForCustomer,
     bool? addTimeOnTransactions,
+    bool? editTransactionDateAndTimeEnabled,
     bool? printTimeOnInvoices,
     bool? allowInclusiveExclusiveTax,
     bool? displayPurchasePrice,
@@ -275,6 +324,8 @@ class SaleInvoiceSettings {
     bool? repeatInvoices,
     bool? wholesalePriceToggleOnInvoice,
     SaleBillingFormMode? billingFormMode,
+    SaleTransactionCreateUi? transactionCreateUi,
+    SaleScreenWindowMode? saleScreenWindowMode,
     SaleInvoiceShareFormat? shareTransactionAs,
     bool? passcodeForEditDeleteEnabled,
     String? passcode,
@@ -306,6 +357,9 @@ class SaleInvoiceSettings {
       poDetailsForCustomer: poDetailsForCustomer ?? this.poDetailsForCustomer,
       addTimeOnTransactions:
           addTimeOnTransactions ?? this.addTimeOnTransactions,
+      editTransactionDateAndTimeEnabled:
+          editTransactionDateAndTimeEnabled ??
+          this.editTransactionDateAndTimeEnabled,
       printTimeOnInvoices: printTimeOnInvoices ?? this.printTimeOnInvoices,
       allowInclusiveExclusiveTax:
           allowInclusiveExclusiveTax ?? this.allowInclusiveExclusiveTax,
@@ -330,6 +384,8 @@ class SaleInvoiceSettings {
       wholesalePriceToggleOnInvoice:
           wholesalePriceToggleOnInvoice ?? this.wholesalePriceToggleOnInvoice,
       billingFormMode: billingFormMode ?? this.billingFormMode,
+      transactionCreateUi: transactionCreateUi ?? this.transactionCreateUi,
+      saleScreenWindowMode: saleScreenWindowMode ?? this.saleScreenWindowMode,
       shareTransactionAs: shareTransactionAs ?? this.shareTransactionAs,
       passcodeForEditDeleteEnabled:
           passcodeForEditDeleteEnabled ?? this.passcodeForEditDeleteEnabled,

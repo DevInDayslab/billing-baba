@@ -2,12 +2,20 @@ import 'dart:async';
 
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
+import 'package:billing_baba/shared/utils/desktop_global_text_selection_fix.dart';
+import 'package:billing_baba/features/gst_reference/models/hsn_sac_entry.dart';
+import 'package:billing_baba/features/gst_reference/presentation/select_hsn_sac_dialog.dart';
 import 'package:billing_baba/features/inventory/application/add_item_form_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_brands_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
+import 'package:billing_baba/features/licensing/presentation/license_required_ui.dart';
+import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:billing_baba/features/inventory/application/inventory_godowns_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_item_list_merge.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
@@ -18,31 +26,43 @@ import 'package:billing_baba/features/inventory/application/item_bom_provider.da
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/application/item_suppliers_provider.dart';
 import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
+import 'package:billing_baba/features/inventory/application/rack_shelf_employee_provider.dart';
 import 'package:billing_baba/features/inventory/application/rack_stock_image_warmup.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/brand_model.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_summary_dto.dart';
 import 'package:billing_baba/features/inventory/models/item_image_model.dart';
+import 'package:billing_baba/features/inventory/models/pending_gallery_media.dart';
 import 'package:billing_baba/features/inventory/models/item_location_history_model.dart';
 import 'package:billing_baba/features/inventory/models/item_location_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_image_link_button.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_product_images_section.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/desktop_add_item_image_editor_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/reorderable_item_gallery_strip.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternatives_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/general_information_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/manufacturing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/online_store_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/pricing_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/product_description_section.dart';
+import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_opening_stock_batches_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/item_batch_tracking_selector.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/item_serial_tracking_selector.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/stock_section.dart';
 import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
+import 'package:billing_baba/features/inventory/utils/item_inventory_tracking_codec.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
+import 'package:billing_baba/shared/widgets/maintained_tab_switcher.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/suppliers_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/tier_pricing_section.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_side_panel.dart';
+import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_settings_sheet.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/rack_shelf_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/select_unit_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/screens/mobile_barcode_scanner_screen.dart';
@@ -57,11 +77,22 @@ import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_product_description_section.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_stock_section.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_tab_bar.dart';
+import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_tier_pricing_section.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/item_custom_fields_section.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/item_gallery_media_utils.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/item_image_pick_crop.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/pick_item_gallery_media.dart';
+import 'package:billing_baba/features/inventory/utils/item_add_item_visibility.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_discount.dart';
+import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_form_codec.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate_preference.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/utils/item_unit_qty_conversion.dart';
+import 'package:billing_baba/shared/constants/item_quantity_limits.dart';
+import 'package:billing_baba/features/inventory/utils/rack_location_capacity.dart';
 import 'package:billing_baba/features/inventory/utils/min_wholesale_qty_units.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
@@ -70,7 +101,6 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/media/prepare_media_upload_bytes.dart';
 import 'package:billing_baba/shared/media/rack_photo_stamp.dart';
-import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:billing_baba/shared/widgets/transaction_success_toast.dart';
@@ -80,6 +110,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
+const _upperSectionCollapseDuration = Duration(milliseconds: 250);
+const _upperSectionCollapseCurve = Curves.easeInOut;
+
+/// Tab row + underline indicator + divider (TabBar divider disabled).
+const _desktopPinnedTabBarExtent = 44.0;
 const _tabActiveColor = Color(0xFFD32F2F);
 const _mobileAddItemHeaderHeight = 84.0;
 
@@ -150,6 +185,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   final _salePriceController = TextEditingController();
   final _mrpController = TextEditingController();
   final _mrpSaleDiscountController = TextEditingController();
+  final _mrpWholesaleDiscountController = TextEditingController();
   final _salePriceDiscountController = TextEditingController();
   final _wholesalePriceController = TextEditingController();
   final _minWholesaleQtyController = TextEditingController();
@@ -157,18 +193,30 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   final _atPriceController = TextEditingController();
   final _minStockController = TextEditingController();
   final _locationController = TextEditingController();
+  final _rackCapacityController = TextEditingController();
   final _rackEmployeeController = TextEditingController();
   final _onlineStorePriceController = TextEditingController();
   final _onlineStoreDescriptionController = TextEditingController();
+  final _additionalCessController = TextEditingController();
+  final List<TextEditingController> _customFieldControllers = List.generate(
+    ItemCustomFieldsCodec.slotCount,
+    (_) => TextEditingController(),
+  );
+  String? _tabLayoutSignature;
+  int _tabSlideDirection = 1;
   final Map<String, TextEditingController> _rawMaterialControllers = {};
   final Map<String, TextEditingController> _additionalCostControllers = {};
   final Map<String, TextEditingController> _tierPriceControllers = {};
   final _primaryImageUrlController = TextEditingController();
-  final List<Uint8List> _pendingItemPhotos = [];
+  final List<PendingGalleryMedia> _pendingItemPhotos = [];
   final _mobileFormScrollController = ScrollController();
   bool _isSaving = false;
   bool _allowPop = false;
   bool _isClosing = false;
+  bool _formDetailsExpanded = true;
+
+  /// Set after first successful save in Add Item flow when the dialog stays open.
+  String? _savedItemId;
   String? _rackLocationId;
   String? _rackPhotoUrl;
   DateTime? _rackLastUpdatedAt;
@@ -177,8 +225,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   Uint8List? _pendingRackPhoto;
   Uint8List? _pendingRackPhotoRaw;
   String _initialRackLocation = '';
+  int _initialRackCapacity = 0;
   String? _rackEmployeeError;
   double _initialOpeningQty = 0;
+
+  String? get _rackShelfItemId => widget.editItem?.id ?? _savedItemId;
 
   String get _closeFormTitle =>
       widget.editItem != null ? 'Close Item' : 'Close Add Item';
@@ -233,31 +284,65 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return FormSpacing.headerHeight;
   }
 
-  int _tabCountFor(ItemType type) {
-    if (_isMobileFullPage) {
-      if (type == ItemType.product) {
-        return 6;
-      }
-      return 2;
-    }
-    if (type == ItemType.product) {
-      return 7;
-    }
-    return 2;
+  List<AddItemTabId> _visibleTabs(ItemSettings settings, ItemType type) {
+    return settings.addItemVisibility.tabsFor(type);
   }
 
-  List<String> _mobileTabsFor(ItemType type) {
-    if (type == ItemType.product) {
-      return const [
-        'Pricing',
-        'Stock',
-        'Product Description',
-        'Online Store',
-        'Alternatives',
-        'Suppliers',
-      ];
+  String _tabLayoutSignatureFor(ItemSettings settings, ItemType type) {
+    final tabs = _visibleTabs(settings, type);
+    return '${type.name}:${tabs.map((t) => t.name).join('|')}';
+  }
+
+  void _ensureTabController(ItemSettings settings, ItemType type) {
+    final signature = _tabLayoutSignatureFor(settings, type);
+    final tabs = _visibleTabs(settings, type);
+    if (tabs.isEmpty) return;
+    if (_tabLayoutSignature == signature &&
+        _tabController.length == tabs.length) {
+      return;
     }
-    return const ['Pricing', 'Online Store'];
+    _tabLayoutSignature = signature;
+    final form = ref.read(addItemFormProvider);
+    final nextIndex = form.activeTab.clamp(0, tabs.length - 1);
+    final oldController = _tabController..removeListener(_onTabChanged);
+    final newController = TabController(
+      length: tabs.length,
+      vsync: this,
+      initialIndex: nextIndex,
+    )..addListener(_onTabChanged);
+    if (form.activeTab != nextIndex) {
+      ref.read(addItemFormProvider.notifier).setActiveTab(nextIndex);
+    }
+    setState(() => _tabController = newController);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldController.dispose();
+    });
+  }
+
+  AddItemTabId _tabIdAt(ItemSettings settings, ItemType type, int index) {
+    final tabs = _visibleTabs(settings, type);
+    if (tabs.isEmpty) return AddItemTabId.pricing;
+    return tabs[index.clamp(0, tabs.length - 1)];
+  }
+
+  TextEditingController _customFieldController(int index) {
+    return _customFieldControllers[index.clamp(
+      0,
+      _customFieldControllers.length - 1,
+    )];
+  }
+
+  void _syncCustomFieldControllers(List<String> values) {
+    for (var i = 0; i < _customFieldControllers.length; i++) {
+      final text = i < values.length ? values[i] : '';
+      if (_customFieldControllers[i].text != text) {
+        _customFieldControllers[i].text = text;
+      }
+    }
+  }
+
+  List<String> _mobileTabLabels(ItemSettings settings, ItemType type) {
+    return _visibleTabs(settings, type).map((t) => t.label).toList();
   }
 
   InventoryUnit? _selectedBaseUnit() {
@@ -267,11 +352,32 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return units.where((unit) => unit.id == form.baseUnitId).firstOrNull;
   }
 
+  void _applyDefaultRackEmployeeIfEmpty() {
+    final defaultLabel = ref.read(rackShelfDefaultEmployeeLabelProvider);
+    if (defaultLabel == null || defaultLabel.isEmpty) return;
+    if (_rackEmployeeController.text.trim().isNotEmpty) return;
+    _rackEmployeeController.text = defaultLabel;
+  }
+
+  void _resetRackEmployeeToDefault() {
+    final defaultLabel = ref.read(rackShelfDefaultEmployeeLabelProvider);
+    if (defaultLabel == null || defaultLabel.isEmpty) {
+      _rackEmployeeController.clear();
+      return;
+    }
+    _rackEmployeeController.text = defaultLabel;
+  }
+
   @override
   void initState() {
     super.initState();
+    final defaultSettings = ItemSettings.defaults();
+    _tabLayoutSignature = _tabLayoutSignatureFor(
+      defaultSettings,
+      widget.initialType,
+    );
     _tabController = TabController(
-      length: _tabCountFor(widget.initialType),
+      length: _visibleTabs(defaultSettings, widget.initialType).length,
       vsync: this,
     );
     _tabController.addListener(_onTabChanged);
@@ -283,28 +389,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             .read(addItemFormProvider.notifier)
             .setInitialType(widget.initialType);
         _ensureDefaultBaseUnit();
+        _applyDefaultRackEmployeeIfEmpty();
         unawaited(_applyDefaultItemTaxRate());
-        unawaited(_applyItemSettingsDefaults());
       }
     });
-  }
-
-  Future<void> _applyItemSettingsDefaults() async {
-    if (widget.editItem != null) return;
-    try {
-      final settings = await ref.read(itemSettingsProvider.future);
-      if (!mounted) return;
-      if (settings.descriptionEnabled &&
-          settings.descriptionText.trim().isNotEmpty &&
-          _descriptionController.text.trim().isEmpty) {
-        _descriptionController.text = settings.descriptionText;
-        ref
-            .read(addItemFormProvider.notifier)
-            .updateDescription(settings.descriptionText);
-      }
-    } on Object {
-      // Non-blocking default; user can enter description manually.
-    }
   }
 
   Future<void> _applyDefaultItemTaxRate() async {
@@ -386,10 +474,24 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     }
     if (item.salePrice != null) {
       notifier.updateSalePrice(item.salePrice!);
-      _salePriceController.text = formatIndianItemPriceInput(item.salePrice!);
-      notifier.syncMrpSaleDiscountFromPrices();
-      _syncMrpSaleDiscountController();
+      _salePriceController.text = formatIndianItemPriceField(item.salePrice!);
     }
+    if (item.mrp != null && item.mrp! > 0) {
+      notifier.setStoredMrp(item.mrp!);
+      _mrpController.text = formatIndianItemPriceInput(item.mrp!);
+    }
+    if (item.purchasePrice != null && item.purchasePrice! > 0) {
+      notifier.updateAtPrice(item.purchasePrice!);
+      _atPriceController.text = formatIndianItemPriceField(item.purchasePrice!);
+    }
+    if (item.mrp != null &&
+        item.mrp! > 0 &&
+        item.salePrice != null &&
+        item.salePrice! > 0) {
+      notifier.syncMrpSaleDiscountFromPrices();
+    }
+    _syncMrpSaleDiscountController();
+    _syncSalePriceDiscountController();
     if (item.categoryId != null) notifier.setCategory(item.categoryId);
     if (item.brandId != null) notifier.setBrand(item.brandId);
     if (item.primaryImageUrl != null) {
@@ -420,6 +522,44 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         unawaited(_applyPrefetchedRackHistory(historyFuture));
       }
 
+      await ref.read(itemTierPricesProvider.notifier).ensureInitialized();
+
+      final pricingSnapshot = ItemPricingFormCodec.readFrom(
+        detailDto.customFields,
+      );
+      notifier.applyPricingFormSnapshot(pricingSnapshot);
+      _syncPricingDiscountControllers();
+      _syncMinWholesaleQtyController();
+
+      if (detailDto.purchasePrice.isNotEmpty) {
+        final purchasePrice = double.tryParse(detailDto.purchasePrice);
+        if (purchasePrice != null) {
+          notifier.updateAtPrice(purchasePrice);
+          _atPriceController.text = formatIndianItemPriceField(purchasePrice);
+        }
+      }
+      final detailSalePrice = double.tryParse(detailDto.salePrice);
+      if (detailSalePrice != null && detailSalePrice > 0) {
+        notifier.updateSalePrice(detailSalePrice);
+        _salePriceController.text = formatIndianItemPriceField(detailSalePrice);
+      }
+      if (detailDto.mrp != null && detailDto.mrp!.isNotEmpty) {
+        final mrp = double.tryParse(detailDto.mrp!);
+        if (mrp != null && mrp > 0) {
+          notifier.setStoredMrp(mrp);
+          _mrpController.text = formatIndianItemPriceInput(mrp);
+        }
+      }
+      if (pricingSnapshot.mrpSaleDiscount == null &&
+          ref.read(addItemFormProvider).mrp > 0 &&
+          ref.read(addItemFormProvider).salePrice > 0) {
+        notifier.syncMrpSaleDiscountFromPrices();
+      }
+      _syncMrpSaleDiscountController();
+
+      final tierMap = ref
+          .read(itemTierPricesProvider.notifier)
+          .tierPricesFor(item.id);
       var tiers = const <TierPriceModel>[];
       try {
         tiers = await service.fetchItemTierPrices(item.id);
@@ -427,23 +567,42 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         // Tier prices may be unavailable offline; form still opens from local item.
       }
 
-      await ref.read(itemTierPricesProvider.notifier).ensureInitialized();
-
-      if (detailDto.purchasePrice.isNotEmpty) {
-        final purchasePrice = double.tryParse(detailDto.purchasePrice);
-        if (purchasePrice != null) {
-          notifier.updateAtPrice(purchasePrice);
-          _atPriceController.text = formatIndianItemPriceInput(purchasePrice);
-        }
+      final wholesaleFromTiers =
+          tiers
+              .where((tier) => tier.pricingTier == 'tier_2')
+              .map((tier) => tier.price)
+              .firstOrNull ??
+          tierMap[PriceTier.wholesale];
+      if (wholesaleFromTiers != null && wholesaleFromTiers > 0) {
+        _applyStoredWholesalePrice(notifier, wholesaleFromTiers);
       }
-      if (detailDto.mrp != null && detailDto.mrp!.isNotEmpty) {
-        final mrp = double.tryParse(detailDto.mrp!);
-        if (mrp != null) {
-          notifier.updateMrp(mrp);
-          _mrpController.text = formatIndianItemPriceInput(mrp);
-          _syncSalePriceController();
-          _syncMrpSaleDiscountController();
+
+      final localTiers = tierMap.isNotEmpty
+          ? tierMap
+          : ref.read(itemTierPricesProvider).value?[item.id];
+      if (localTiers != null && localTiers.isNotEmpty) {
+        final rows = localTiers.entries
+            .map(
+              (entry) => ItemTierPriceRow(
+                id: _nextTierRowId(),
+                tierKey: entry.key,
+                price: entry.value,
+              ),
+            )
+            .toList();
+        notifier.setTierPrices(rows);
+        final wholesale = localTiers[PriceTier.wholesale];
+        if (wholesale != null && wholesale > 0) {
+          _applyStoredWholesalePrice(notifier, wholesale);
         }
+      } else if (wholesaleFromTiers != null && wholesaleFromTiers > 0) {
+        notifier.setTierPrices([
+          ItemTierPriceRow(
+            id: _nextTierRowId(),
+            tierKey: PriceTier.wholesale,
+            price: wholesaleFromTiers,
+          ),
+        ]);
       }
       if (detailDto.reorderLevel != null &&
           detailDto.reorderLevel!.isNotEmpty) {
@@ -453,8 +612,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           _syncMinStockController(
             reorderLevel,
             ref.read(unitsProvider),
-            quantityDecimalPlaces:
-                ref.read(itemQuantityDecimalPlacesProvider),
+            quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
           );
         }
       }
@@ -478,6 +636,47 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       }
       if (detailDto.alternativeItemIds.isNotEmpty) {
         notifier.setAlternativeItemIds(detailDto.alternativeItemIds);
+      }
+
+      final customValues = ItemCustomFieldsCodec.decode(detailDto.customFields);
+      notifier.setCustomFieldValues(customValues);
+      _syncCustomFieldControllers(customValues);
+
+      final purchaseTaxMode = ItemPricingTaxCodec.purchasePriceTaxModeFrom(
+        detailDto.customFields,
+      );
+      if (purchaseTaxMode != null) {
+        notifier.setPurchasePriceTaxMode(purchaseTaxMode);
+      }
+      final saleTaxMode = ItemPricingTaxCodec.salePriceTaxModeFrom(
+        detailDto.customFields,
+      );
+      if (saleTaxMode != null) {
+        notifier.setSalePriceTaxMode(saleTaxMode);
+      }
+
+      final batchMode = ItemInventoryTrackingCodec.batchModeFrom(
+        detailDto.customFields,
+      );
+      final serialMode = ItemInventoryTrackingCodec.serialModeFrom(
+        detailDto.customFields,
+      );
+      final openingBatches = ItemInventoryTrackingCodec.openingBatchesFrom(
+        detailDto.customFields,
+      );
+      if (batchMode || serialMode || openingBatches.isNotEmpty) {
+        notifier.hydrateInventoryTracking(
+          batchTrackingEnabled: batchMode,
+          serialTrackingEnabled: serialMode,
+          openingStockBatches: openingBatches,
+        );
+        if (openingBatches.isNotEmpty) {
+          _syncOpeningQtyController(
+            OpeningStockBatchRow.totalQty(openingBatches),
+            ref.read(unitsProvider),
+            quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
+          );
+        }
       }
 
       // Prefer detail opening summary; do not fall back to current quantity —
@@ -513,38 +712,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           mounted &&
           _rackHistory.isEmpty) {
         await _refreshRackHistory(rackPrefetchLocationId);
-      }
-
-      final wholesale = tiers
-          .where((tier) => tier.pricingTier == 'tier_2')
-          .map((tier) => tier.price)
-          .firstOrNull;
-      if (wholesale != null) {
-        notifier.updateWholesalePrice(wholesale);
-        notifier.enableWholesaleSection();
-        _wholesalePriceController.text = formatIndianItemPriceInput(wholesale);
-      }
-
-      final localTiers = ref.read(itemTierPricesProvider).value?[item.id];
-      if (localTiers != null && localTiers.isNotEmpty) {
-        final rows = localTiers.entries
-            .map(
-              (entry) => ItemTierPriceRow(
-                id: _nextTierRowId(),
-                tierKey: entry.key,
-                price: entry.value,
-              ),
-            )
-            .toList();
-        notifier.setTierPrices(rows);
-      } else if (wholesale != null && wholesale > 0) {
-        notifier.setTierPrices([
-          ItemTierPriceRow(
-            id: _nextTierRowId(),
-            tierKey: PriceTier.wholesale,
-            price: wholesale,
-          ),
-        ]);
       }
 
       final units = ref.read(inventoryUnitsProvider).value ?? [];
@@ -585,17 +752,25 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     } on Object {
       // BOM cache is best-effort.
     }
+
+    if (mounted) {
+      _applyDefaultRackEmployeeIfEmpty();
+      setState(() {});
+    }
   }
 
   void _handleItemTypeChange(ItemType type) {
     final form = ref.read(addItemFormProvider);
     if (form.itemType == type) return;
 
+    final itemSettings =
+        ref.read(itemSettingsProvider).value ?? ItemSettings.defaults();
     final oldController = _tabController..removeListener(_onTabChanged);
     final newController = TabController(
-      length: _tabCountFor(type),
+      length: _visibleTabs(itemSettings, type).length,
       vsync: this,
     )..addListener(_onTabChanged);
+    _tabLayoutSignature = _tabLayoutSignatureFor(itemSettings, type);
 
     // Update form type before swapping the controller so TabBar tabs and
     // controller length stay in sync on the next build.
@@ -604,7 +779,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     ref.read(inventoryItemsTabIndexProvider.notifier).selectForItemType(type);
     _ensureDefaultBaseUnit();
 
-    setState(() => _tabController = newController);
+    setState(() {
+      _tabController = newController;
+      _tabSlideDirection = 0;
+    });
 
     // Dispose after rebuild so TabBar stops using the old controller.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -613,9 +791,63 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   void _onTabChanged() {
-    if (!_tabController.indexIsChanging) {
-      ref.read(addItemFormProvider.notifier).setActiveTab(_tabController.index);
+    final newIndex = _tabController.index;
+    final currentTab = ref.read(addItemFormProvider).activeTab;
+    if (newIndex == currentTab) return;
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _tabSlideDirection = newIndex > currentTab ? 1 : -1;
+      _formDetailsExpanded = false;
+    });
+    ref.read(addItemFormProvider.notifier).setActiveTab(newIndex);
+  }
+
+  void _toggleUpperSectionExpanded() {
+    setState(() => _formDetailsExpanded = !_formDetailsExpanded);
+  }
+
+  Future<void> _patchCalculateTaxBasedOnMrp(bool value) async {
+    await ref
+        .read(itemSettingsProvider.notifier)
+        .patch(
+          (settings) => settings.copyWith(calculateTaxBasedOnMrp: value),
+          silent: true,
+        );
+  }
+
+  Widget _buildMaintainedTabPanel({
+    required AddItemFormState form,
+    required AddItemForm notifier,
+    required ItemSettings itemSettings,
+    String? selectedCategory,
+    required bool mobile,
+  }) {
+    final tabs = _visibleTabs(itemSettings, form.itemType);
+    if (tabs.isEmpty) {
+      return const SizedBox.shrink();
     }
+    final activeIndex = form.activeTab.clamp(0, tabs.length - 1);
+    return MaintainedTabSwitcher(
+      activeIndex: activeIndex,
+      children: [
+        for (final tabId in tabs)
+          mobile
+              ? _buildMobileTabContent(
+                  form,
+                  notifier,
+                  itemSettings,
+                  tabId: tabId,
+                )
+              : _buildActiveTabContent(
+                  form,
+                  notifier,
+                  itemSettings,
+                  selectedCategory,
+                  tabId: tabId,
+                ),
+      ],
+    );
   }
 
   @override
@@ -633,6 +865,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _salePriceController.dispose();
     _mrpController.dispose();
     _mrpSaleDiscountController.dispose();
+    _mrpWholesaleDiscountController.dispose();
     _salePriceDiscountController.dispose();
     _wholesalePriceController.dispose();
     _minWholesaleQtyController.dispose();
@@ -640,9 +873,14 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _atPriceController.dispose();
     _minStockController.dispose();
     _locationController.dispose();
+    _rackCapacityController.dispose();
     _rackEmployeeController.dispose();
     _onlineStorePriceController.dispose();
     _onlineStoreDescriptionController.dispose();
+    _additionalCessController.dispose();
+    for (final controller in _customFieldControllers) {
+      controller.dispose();
+    }
     _primaryImageUrlController.dispose();
     for (final controller in _rawMaterialControllers.values) {
       controller.dispose();
@@ -664,11 +902,50 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
+  void _syncItemNameFromController() {
+    final raw = _itemNameController.text;
+    final normalized = raw.isEmpty ? raw : Validators.normalizeMasterName(raw);
+    if (normalized != raw) {
+      _itemNameController.text = normalized;
+    }
+    ref
+        .read(addItemFormProvider.notifier)
+        .setItemNameFromController(normalized);
+  }
+
+  void _syncPricingFieldsFromControllers(AddItemForm notifier) {
+    notifier.setStoredMrp(parseIndianItemPriceInput(_mrpController.text));
+    notifier.updateMrpSaleDiscount(
+      double.tryParse(_mrpSaleDiscountController.text.trim()) ?? 0,
+    );
+    notifier.updateMrpWholesaleDiscount(
+      double.tryParse(_mrpWholesaleDiscountController.text.trim()) ?? 0,
+    );
+    notifier.updateSalePrice(
+      parseIndianItemPriceInput(_salePriceController.text),
+    );
+    notifier.updateSalePriceDiscount(
+      double.tryParse(_salePriceDiscountController.text.trim()) ?? 0,
+    );
+    if (_wholesalePriceController.text.trim().isNotEmpty) {
+      notifier.updateWholesalePrice(
+        parseIndianItemPriceInput(_wholesalePriceController.text),
+      );
+    }
+    notifier.updateAtPrice(parseIndianItemPriceInput(_atPriceController.text));
+    notifier.updateMinWholesaleQty(
+      double.tryParse(_minWholesaleQtyController.text.trim()) ?? 0,
+    );
+  }
+
   Future<void> _save({required bool saveAndNew}) async {
     if (_isSaving) return;
     final notifier = ref.read(addItemFormProvider.notifier);
+    _syncItemNameFromController();
+    _syncPricingFieldsFromControllers(notifier);
     if (!notifier.validate()) {
       _revealFieldErrors();
+      _focusPricingTabIfDiscountErrors();
       return;
     }
 
@@ -687,6 +964,15 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         _tabController.index = 1;
       }
       showOverlaySnackBar(context, message: rackEmployeeError);
+      return;
+    }
+
+    if (ref.read(isDemoExperienceProvider)) {
+      await showSubscriptionRequiredDialog(
+        context,
+        ref: ref,
+        closeHostRouteOnNavigate: widget.fullPage,
+      );
       return;
     }
 
@@ -751,8 +1037,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       if (!mounted) return;
 
       if (savedItem != null) {
-        await _syncRackShelfAfterSave(savedItem.id, form);
-        await _uploadPendingPhotosIfNeeded(savedItem.id);
+        final savedId = savedItem.id;
+        setState(() => _savedItemId = savedId);
+        await _syncRackShelfAfterSave(savedId, form);
+        await _uploadPendingPhotosIfNeeded(savedId);
       }
 
       if (!mounted) return;
@@ -777,9 +1065,20 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         return;
       }
       _showSaveError(InventoryErrorMapper.validationMessage(error));
+    } on LicenseRequiredException {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      await showSubscriptionRequiredDialog(
+        context,
+        ref: ref,
+        closeHostRouteOnNavigate: widget.fullPage,
+      );
     } on InventoryException catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
+      if (await presentSubscriptionRequiredForError(context, error, ref: ref)) {
+        return;
+      }
       if (notifier.applyExceptionMessage(error.message)) {
         _revealFieldErrors();
         return;
@@ -788,11 +1087,17 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     } catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
+      if (await presentSubscriptionRequiredForError(context, error, ref: ref)) {
+        return;
+      }
       _showSaveError(InventoryErrorMapper.messageForSaveItem(error));
     }
   }
 
   void _revealFieldErrors() {
+    if (!_formDetailsExpanded) {
+      setState(() => _formDetailsExpanded = true);
+    }
     if (_isMobileFullPage && _mobileFormScrollController.hasClients) {
       unawaited(
         _mobileFormScrollController.animateTo(
@@ -801,6 +1106,28 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           curve: Curves.easeOut,
         ),
       );
+    }
+  }
+
+  void _focusPricingTabIfDiscountErrors() {
+    final form = ref.read(addItemFormProvider);
+    final hasDiscountError =
+        form.errorFor(ItemPricingDiscount.fieldKeyMrpSaleDiscount) != null ||
+        form.errorFor(ItemPricingDiscount.fieldKeyMrpWholesaleDiscount) !=
+            null ||
+        form.errorFor(ItemPricingDiscount.fieldKeySalePriceDiscount) != null;
+    if (!hasDiscountError) return;
+
+    final itemSettings = ref.read(itemSettingsProvider).value;
+    if (itemSettings == null) return;
+
+    final tabs = _visibleTabs(itemSettings, form.itemType);
+    final pricingIndex = tabs.indexOf(AddItemTabId.pricing);
+    if (pricingIndex < 0) return;
+
+    ref.read(addItemFormProvider.notifier).setActiveTab(pricingIndex);
+    if (_tabController.index != pricingIndex) {
+      _tabController.index = pricingIndex;
     }
   }
 
@@ -820,6 +1147,20 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     showTransactionErrorToast(context, message: message);
   }
 
+  void _applyRackCapacityFromShelf(
+    AddItemForm notifier,
+    String? shelf,
+  ) {
+    final capacity = RackLocationCapacity.fromShelf(shelf) ?? 0;
+    notifier.updateRackCapacity(capacity);
+    _syncRackCapacityController(
+      capacity,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
+    );
+    _initialRackCapacity = capacity;
+  }
+
   void _applyRackShellFromDetailLocation(
     ItemLocationSummaryDto location,
     AddItemForm notifier,
@@ -830,6 +1171,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       _locationController.text = rack;
       _initialRackLocation = rack;
     }
+    _applyRackCapacityFromShelf(notifier, location.shelf);
     final locationId = location.id.trim();
     if (locationId.isNotEmpty) {
       setState(() => _rackLocationId = locationId);
@@ -850,12 +1192,20 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   void _applyRackLocationFromApi(ItemLocationModel firstLocation) {
+    final notifier = ref.read(addItemFormProvider.notifier);
     final rackFromApi = firstLocation.rack?.trim();
     if (rackFromApi != null && rackFromApi.isNotEmpty) {
-      ref.read(addItemFormProvider.notifier).updateLocation(rackFromApi);
+      notifier.updateLocation(rackFromApi);
       _locationController.text = rackFromApi;
       _initialRackLocation = rackFromApi;
+    } else if (_locationController.text.trim().isEmpty) {
+      final rackFromForm = ref.read(addItemFormProvider).location.trim();
+      if (rackFromForm.isNotEmpty) {
+        _locationController.text = rackFromForm;
+        _initialRackLocation = rackFromForm;
+      }
     }
+    _applyRackCapacityFromShelf(notifier, firstLocation.shelf);
     setState(() {
       _rackLocationId = firstLocation.id;
       _rackPhotoUrl = firstLocation.photoUrl;
@@ -877,20 +1227,37 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     }
   }
 
+  void _markRackShelfSyncedLocally({
+    required String rack,
+    required int capacity,
+    String? locationId,
+  }) {
+    if (!mounted) return;
+    setState(() {
+      if (locationId != null) {
+        _rackLocationId = locationId;
+      }
+      _initialRackLocation = rack;
+      _initialRackCapacity = capacity;
+    });
+  }
+
   Future<void> _syncRackShelfAfterSave(
     String itemId,
     AddItemFormState form,
   ) async {
     final rack = form.location.trim();
     final employee = _rackEmployeeController.text.trim();
-    final rackChanged = rack != _initialRackLocation;
-    final hasWork = rackShelfHasPendingWork(
-      rack: rack,
-      initialRack: _initialRackLocation,
-      employee: employee,
-      pendingPhoto: _pendingRackPhoto,
-      locationId: _rackLocationId,
-    );
+    final capacityChanged = form.rackCapacity != _initialRackCapacity;
+    final hasWork =
+        rackShelfHasPendingWork(
+          rack: rack,
+          initialRack: _initialRackLocation,
+          employee: employee,
+          pendingPhoto: _pendingRackPhoto,
+          locationId: _rackLocationId,
+        ) ||
+        capacityChanged;
 
     if (!hasWork) return;
 
@@ -911,35 +1278,47 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       final service = await ref.read(inventoryServiceProvider.future);
       final defaultGodown =
           form.godownId ?? (await service.getDefaultGodown())?.id;
-      if (defaultGodown == null) return;
-
-      var locationId = _rackLocationId;
-      if (locationId == null) {
-        final locations = await service.fetchItemLocations(itemId);
-        final existing = locations
-            .where((location) => location.godownId == defaultGodown)
-            .firstOrNull;
-        if (existing != null) {
-          locationId = existing.id;
-        } else if (rack.isNotEmpty) {
-          final created = await service.createItemLocation(
-            itemId: itemId,
-            godownId: defaultGodown,
-            rack: rack,
-            employeeLabel: employee.isEmpty ? null : employee,
-          );
-          locationId = created.id;
-        }
-      } else if (rackChanged) {
-        await service.updateItemLocation(
-          locationId,
-          rack: rack.isEmpty ? '' : rack,
-        );
+      if (defaultGodown == null) {
+        _markRackShelfSyncedLocally(rack: rack, capacity: form.rackCapacity);
+        return;
       }
 
-      if (locationId == null) return;
+      // Rack label and capacity are applied via item create/update (offline-first
+      // sync payload). Ensure a server location row before rack photo/history REST.
+      final shelfCapacity = form.rackCapacity;
+      ItemLocationModel? resolvedLocation;
+      try {
+        resolvedLocation = await service.ensureServerItemLocationForGodown(
+          itemId: itemId,
+          godownId: defaultGodown,
+          rack: rack,
+          rackCapacity: shelfCapacity,
+        );
+      } on InventoryOfflineException {
+        resolvedLocation = null;
+      } on Object {
+        resolvedLocation = null;
+      }
+      var locationId = resolvedLocation?.id ?? _rackLocationId;
+
+      if (locationId == null &&
+          (_pendingRackPhotoRaw != null || _pendingRackPhoto != null)) {
+        if (!mounted) return;
+        showOverlaySnackBar(
+          context,
+          message:
+              'Item saved. Rack photo will upload after sync — reopen the item '
+              'and add the photo again if needed.',
+        );
+        _markRackShelfSyncedLocally(
+          rack: rack,
+          capacity: form.rackCapacity,
+        );
+        return;
+      }
 
       if (_pendingRackPhotoRaw != null || _pendingRackPhoto != null) {
+        if (locationId == null) return;
         final ({Uint8List bytes, String mimeType}) stamped;
         if (_pendingRackPhotoRaw != null) {
           stamped = await stampRackPhoto(
@@ -954,6 +1333,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         final prepared = await prepareMediaUploadBytes(
           bytes: stamped.bytes,
           mimeType: stamped.mimeType,
+          maxBytes: 2 * 1024 * 1024,
         );
         final upload = await service.uploadRackPhoto(
           locationId: locationId,
@@ -963,21 +1343,24 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         );
         if (mounted) {
           setState(() {
+            _rackLocationId = locationId;
             _rackPhotoUrl = upload.url;
             _rackPhotoTakenAt = upload.takenAt ?? DateTime.now();
             _pendingRackPhoto = null;
             _pendingRackPhotoRaw = null;
-            _rackEmployeeController.clear();
+            _resetRackEmployeeToDefault();
           });
         }
+        if (!mounted) return;
+        await _refreshRackHistory(locationId);
       }
 
       if (!mounted) return;
-      setState(() {
-        _rackLocationId = locationId;
-        _initialRackLocation = rack;
-      });
-      await _refreshRackHistory(locationId);
+      _markRackShelfSyncedLocally(
+        rack: rack,
+        capacity: form.rackCapacity,
+        locationId: resolvedLocation?.id ?? locationId,
+      );
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -997,10 +1380,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     try {
       final service = await ref.read(inventoryServiceProvider.future);
       for (var i = 0; i < _pendingItemPhotos.length; i++) {
-        final prepared = await prepareMediaUploadBytes(
-          bytes: _pendingItemPhotos[i],
-          mimeType: 'image/jpeg',
-        );
+        final pending = _pendingItemPhotos[i];
+        final ({Uint8List bytes, String mimeType}) prepared;
+        if (isItemGalleryVideoMime(pending.mimeType)) {
+          prepared = (bytes: pending.bytes, mimeType: pending.mimeType);
+        } else {
+          prepared = await prepareMediaUploadBytes(
+            bytes: pending.bytes,
+            mimeType: pending.mimeType,
+          );
+        }
         final isPrimary = !hasPrimary && i == 0;
         await service.uploadItemImage(
           itemId,
@@ -1028,14 +1417,19 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return remoteCount + _pendingItemPhotos.length;
   }
 
-  Future<void> _ingestItemPhoto(Uint8List bytes) async {
+  Future<void> _ingestItemPhoto(PendingGalleryMedia media) async {
     final itemId = widget.editItem?.id;
     if (itemId != null && isServerBackedInventoryItemId(itemId)) {
       try {
-        final prepared = await prepareMediaUploadBytes(
-          bytes: bytes,
-          mimeType: 'image/jpeg',
-        );
+        final ({Uint8List bytes, String mimeType}) prepared;
+        if (isItemGalleryVideoMime(media.mimeType)) {
+          prepared = (bytes: media.bytes, mimeType: media.mimeType);
+        } else {
+          prepared = await prepareMediaUploadBytes(
+            bytes: media.bytes,
+            mimeType: media.mimeType,
+          );
+        }
         final remote = ref.read(itemImagesProvider(itemId)).value ?? [];
         final isPrimary = remote.isEmpty;
         final service = await ref.read(inventoryServiceProvider.future);
@@ -1064,14 +1458,52 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       return;
     }
 
-    setState(() => _pendingItemPhotos.add(bytes));
+    setState(() => _pendingItemPhotos.add(media));
+  }
+
+  void _reorderPendingItemPhoto(int oldIndex, int newIndex) {
+    if (oldIndex == newIndex) return;
+    setState(() {
+      ReorderableItemGalleryStrip.reorderList(
+        _pendingItemPhotos,
+        oldIndex,
+        newIndex,
+      );
+    });
   }
 
   Future<void> _addItemPhoto() async {
     if (_totalItemPhotoCount() >= 20) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum 20 images allowed')),
+        const SnackBar(content: Text('Maximum 20 gallery files allowed')),
       );
+      return;
+    }
+
+    if (AppPlatform.current.isDesktop) {
+      final picked = await pickItemGalleryMediaBytes(context: context);
+      if (!mounted || picked == null) return;
+
+      if (isItemGalleryVideoMime(picked.mimeType)) {
+        await _ingestItemPhoto(
+          PendingGalleryMedia(bytes: picked.bytes, mimeType: picked.mimeType),
+        );
+        return;
+      }
+
+      final result = await showDesktopAddItemImageEditorDialog(
+        context,
+        initialBytes: picked.bytes,
+        maxNewImages: 20 - _totalItemPhotoCount(),
+      );
+      if (result is ItemImageEditorSaved) {
+        for (final bytes in result.images) {
+          if (_totalItemPhotoCount() >= 20) break;
+          await _ingestItemPhoto(
+            PendingGalleryMedia(bytes: bytes, mimeType: 'image/jpeg'),
+          );
+        }
+      }
       return;
     }
 
@@ -1083,12 +1515,18 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
     for (final bytes in images) {
       if (_totalItemPhotoCount() >= 20) break;
-      await _ingestItemPhoto(bytes);
+      await _ingestItemPhoto(
+        PendingGalleryMedia(bytes: bytes, mimeType: 'image/jpeg'),
+      );
     }
   }
 
   Future<void> _openPendingPhoto(int index) async {
-    final bytes = _pendingItemPhotos[index];
+    final media = _pendingItemPhotos[index];
+    if (isItemGalleryVideoMime(media.mimeType)) {
+      return;
+    }
+    final bytes = media.bytes;
     if (AppPlatform.current.isDesktop) {
       final outcome = await cropItemImageBytes(context, imageBytes: bytes);
       if (!mounted || outcome == null) return;
@@ -1096,7 +1534,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         case ItemImageBytesCropRemoved():
           setState(() => _pendingItemPhotos.removeAt(index));
         case ItemImageBytesCropUpdated(:final bytes):
-          setState(() => _pendingItemPhotos[index] = bytes);
+          setState(
+            () => _pendingItemPhotos[index] = PendingGalleryMedia(
+              bytes: bytes,
+              mimeType: 'image/jpeg',
+            ),
+          );
       }
       return;
     }
@@ -1110,7 +1553,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       case MobileItemImagePreviewDeleted():
         setState(() => _pendingItemPhotos.removeAt(index));
       case MobileItemImagePreviewUpdated(:final bytes):
-        setState(() => _pendingItemPhotos[index] = bytes);
+        setState(
+          () => _pendingItemPhotos[index] = PendingGalleryMedia(
+            bytes: bytes,
+            mimeType: 'image/jpeg',
+          ),
+        );
     }
   }
 
@@ -1164,6 +1612,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _salePriceController.clear();
     _mrpController.clear();
     _mrpSaleDiscountController.clear();
+    _mrpWholesaleDiscountController.clear();
     _salePriceDiscountController.clear();
     _wholesalePriceController.clear();
     _minWholesaleQtyController.clear();
@@ -1171,16 +1620,19 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _atPriceController.clear();
     _minStockController.clear();
     _locationController.clear();
-    _rackEmployeeController.clear();
+    _rackCapacityController.clear();
+    _resetRackEmployeeToDefault();
     _pendingRackPhoto = null;
     _pendingRackPhotoRaw = null;
     _rackEmployeeError = null;
     _rackLocationId = null;
+    _savedItemId = null;
     _rackPhotoUrl = null;
     _rackLastUpdatedAt = null;
     _rackPhotoTakenAt = null;
     _rackHistory = const [];
     _initialRackLocation = '';
+    _initialRackCapacity = 0;
     _onlineStorePriceController.clear();
     _onlineStoreDescriptionController.clear();
     _primaryImageUrlController.clear();
@@ -1197,6 +1649,21 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _rawMaterialControllers.clear();
     _additionalCostControllers.clear();
     _tierPriceControllers.clear();
+  }
+
+  Future<void> _openHsnSacPicker() async {
+    final form = ref.read(addItemFormProvider);
+    final scope = form.itemType == ItemType.product
+        ? HsnSacPickerScope.goods
+        : HsnSacPickerScope.services;
+    final code = await showSelectHsnSacDialog(
+      context,
+      scope: scope,
+      initialQuery: _hsnController.text,
+    );
+    if (code == null || !mounted) return;
+    applyPickedValueToField(_hsnController, code, context: context);
+    ref.read(addItemFormProvider.notifier).updateHsn(code);
   }
 
   Future<void> _openUnitPicker() async {
@@ -1226,6 +1693,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       units,
       quantityDecimalPlaces: qtyDecimals,
     );
+    _syncRackCapacityController(
+      updated.rackCapacity,
+      units,
+      quantityDecimalPlaces: qtyDecimals,
+    );
   }
 
   String _displayUnitLabel() {
@@ -1243,6 +1715,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(rackShelfDefaultEmployeeLabelProvider, (previous, next) {
+      if (next == null || next.isEmpty) return;
+      if (_rackEmployeeController.text.trim().isNotEmpty) return;
+      setState(() => _rackEmployeeController.text = next);
+    });
+
     ref.listen(inventoryUnitsProvider, (previous, next) {
       next.whenData((_) => _ensureDefaultBaseUnit());
     });
@@ -1277,6 +1755,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     ref.listen(itemSettingsProvider, (previous, next) {
       final settings = next.value;
       if (settings == null) return;
+      final currentType = ref.read(addItemFormProvider).itemType;
+      _ensureTabController(settings, currentType);
       if (!settings.vyapar.hasBatchTrackingFieldsConfigured &&
           form.batchTrackingEnabled) {
         notifier.clearBatchTracking();
@@ -1285,6 +1765,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           ref.read(unitsProvider),
           quantityDecimalPlaces: settings.quantityDecimalPlaces,
         );
+      }
+      if (!settings.vyapar.serialTrackingEnabled &&
+          form.serialTrackingEnabled) {
+        notifier.clearSerialTracking();
       }
     });
 
@@ -1299,6 +1783,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       );
       _syncMinStockController(
         currentForm.minStock,
+        units,
+        quantityDecimalPlaces: next,
+      );
+      _syncRackCapacityController(
+        currentForm.rackCapacity,
         units,
         quantityDecimalPlaces: next,
       );
@@ -1402,6 +1891,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     String? selectedBrand,
     ItemSettings itemSettings,
   ) {
+    _ensureTabController(itemSettings, form.itemType);
+    final visibility = itemSettings.addItemVisibility;
+    final showBarcodeScan =
+        form.itemType == ItemType.product &&
+        itemSettings.barcodeScanningEnabled;
+
     if (_isMobileFullPage) {
       return buildMobileFormBody(
         form,
@@ -1416,99 +1911,183 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       );
     }
 
-    return Scrollbar(
-      thumbVisibility: true,
-      child: SingleChildScrollView(
+    return AppScrollbar(
+      child: CustomScrollView(
         primary: true,
-        padding: const EdgeInsets.fromLTRB(
-          FormSpacing.page,
-          FormSpacing.section,
-          FormSpacing.page,
-          FormSpacing.section,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GeneralInformationSection(
-              itemType: form.itemType,
-              itemNameController: _itemNameController,
-              shortNameController: _shortNameController,
-              searchKeywordsController: _searchKeywordsController,
-              hsnController: _hsnController,
-              itemCodeController: _itemCodeController,
-              descriptionController: _descriptionController,
-              itemNameError: form.itemNameError,
-              baseUnitError: form.baseUnitError,
-              onItemNameChanged: notifier.updateItemName,
-              onShortNameChanged: notifier.updateShortName,
-              onSearchKeywordsChanged: notifier.updateSearchKeywords,
-              onHsnChanged: notifier.updateHsn,
-              onItemCodeChanged: notifier.updateItemCode,
-              onDescriptionChanged: notifier.updateDescription,
-              onAssignCode: () {
-                notifier.assignCode();
-                _itemCodeController.text = ref
-                    .read(addItemFormProvider)
-                    .itemCode;
-              },
-              selectedCategoryId: form.categoryId,
-              selectedCategory: selectedCategory,
-              categories: categories,
-              onCategorySelected: notifier.setCategory,
-              selectedBrandId: form.brandId,
-              selectedBrand: selectedBrand,
-              brands: brands,
-              onBrandSelected: notifier.setBrand,
-              unitLabel: _displayUnitLabel(),
-              onSelectUnit: _openUnitPicker,
-              alternativesInlineAddButton: AddItemImageLinkButton(
-                itemType: form.itemType,
-                onPressed: () => unawaited(_addItemPhoto()),
-              ),
-              alternativesListSection: null,
-              itemId: widget.editItem?.id,
-              seedPrimaryImageUrl: widget.editItem?.primaryImageUrl,
-              pendingItemPhotos: _pendingItemPhotos,
-              onPendingPhotoTap: (index) => unawaited(_openPendingPhoto(index)),
-              showCategory: itemSettings.itemCategory,
-              showDescription: itemSettings.descriptionEnabled,
-              showHsnSacCode: itemSettings.hsnSacCode,
-              descriptionFieldLabel: itemSettings.resolvedDescriptionFieldLabel,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              FormSpacing.page,
+              FormSpacing.section,
+              FormSpacing.page,
+              0,
             ),
-            if (form.itemType == ItemType.product &&
-                itemSettings.vyapar.hasBatchTrackingFieldsConfigured) ...[
-              const SizedBox(height: FormSpacing.section),
-              ItemBatchTrackingSelector(
-                enabled: form.batchTrackingEnabled,
-                onEnabledChanged: notifier.setBatchTrackingEnabled,
-                onClearTracking: () {
-                  notifier.clearBatchTracking();
-                  _syncOpeningQtyController(
-                    0,
-                    ref.read(unitsProvider),
-                    quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
-                  );
-                },
-              ),
-            ],
-            const SizedBox(height: FormSpacing.section),
-            _buildTabBar(form),
-            const Divider(height: 1, color: _cardBorder),
-            const SizedBox(height: FormSpacing.section),
-            KeyedSubtree(
-              key: ValueKey(
-                'add-item-tab-${form.itemType.name}-${form.activeTab}',
-              ),
-              child: _buildActiveTabContent(
-                form,
-                notifier,
-                itemSettings,
-                selectedCategory,
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GeneralInformationSection(
+                    itemType: form.itemType,
+                    itemNameController: _itemNameController,
+                    shortNameController: _shortNameController,
+                    searchKeywordsController: _searchKeywordsController,
+                    hsnController: _hsnController,
+                    itemCodeController: _itemCodeController,
+                    itemNameError: form.itemNameError,
+                    itemNameErrorText: form.errorFor('name'),
+                    baseUnitError: form.baseUnitError,
+                    onItemNameChanged: (_) => notifier.noteItemNameEdited(),
+                    onShortNameChanged: notifier.updateShortName,
+                    onSearchKeywordsChanged: notifier.updateSearchKeywords,
+                    onHsnChanged: notifier.updateHsn,
+                    onPickHsnSac: _openHsnSacPicker,
+                    onItemCodeChanged: notifier.updateItemCode,
+                    onAssignCode: () {
+                      notifier.assignCode();
+                      _itemCodeController.text = ref
+                          .read(addItemFormProvider)
+                          .itemCode;
+                    },
+                    selectedCategoryId: form.categoryId,
+                    selectedCategory: selectedCategory,
+                    categories: categories,
+                    onCategorySelected: notifier.setCategory,
+                    selectedBrandId: form.brandId,
+                    selectedBrand: selectedBrand,
+                    brands: brands,
+                    onBrandSelected: notifier.setBrand,
+                    unitLabel: _displayUnitLabel(),
+                    onSelectUnit: _openUnitPicker,
+                    detailsExpanded: _formDetailsExpanded,
+                    showCategory: itemSettings.itemCategory,
+                    showHsnSacCode: itemSettings.hsnSacCode,
+                    onScanBarcode: showBarcodeScan ? _scanBarcode : null,
+                  ),
+                  AnimatedSize(
+                    duration: _upperSectionCollapseDuration,
+                    curve: _upperSectionCollapseCurve,
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.hardEdge,
+                    child: _formDetailsExpanded
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (form.itemType == ItemType.product &&
+                                  visibility.showBatchTrackingSelector &&
+                                  !form.serialTrackingEnabled) ...[
+                                const SizedBox(height: FormSpacing.section),
+                                ItemBatchTrackingSelector(
+                                  enabled: form.batchTrackingEnabled,
+                                  onEnabledChanged:
+                                      notifier.setBatchTrackingEnabled,
+                                  onClearTracking: () {
+                                    notifier.clearBatchTracking();
+                                    _syncOpeningQtyController(
+                                      0,
+                                      ref.read(unitsProvider),
+                                      quantityDecimalPlaces:
+                                          itemSettings.quantityDecimalPlaces,
+                                    );
+                                  },
+                                ),
+                              ],
+                              if (form.itemType == ItemType.product &&
+                                  visibility.showSerialTrackingSelector &&
+                                  !form.batchTrackingEnabled) ...[
+                                const SizedBox(height: FormSpacing.section),
+                                ItemSerialTrackingSelector(
+                                  enabled: form.serialTrackingEnabled,
+                                  label: visibility.serialFieldLabel,
+                                  onEnabledChanged:
+                                      notifier.setSerialTrackingEnabled,
+                                  onClearTracking: notifier.clearSerialTracking,
+                                ),
+                              ],
+                              ItemCustomFieldsSection(
+                                settings: itemSettings,
+                                controllerFor: _customFieldController,
+                                onChanged: notifier.updateCustomFieldValue,
+                              ),
+                            ],
+                          )
+                        : const SizedBox(width: double.infinity),
+                  ),
+                  Center(
+                    child: Material(
+                      color: AppColors.surface,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: _buildUpperSectionCollapseHandle(),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _AddItemPinnedTabBarDelegate(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: FormSpacing.page,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: 43,
+                      child: _buildTabBar(form, itemSettings),
+                    ),
+                    const Divider(height: 1, color: _cardBorder),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              FormSpacing.page,
+              FormSpacing.section,
+              FormSpacing.page,
+              FormSpacing.section,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: _buildMaintainedTabPanel(
+                form: form,
+                notifier: notifier,
+                itemSettings: itemSettings,
+                selectedCategory: selectedCategory,
+                mobile: false,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpperSectionCollapseHandle() {
+    return Center(
+      child: IconButton(
+        onPressed: _toggleUpperSectionExpanded,
+        icon: AnimatedRotation(
+          turns: _formDetailsExpanded ? 0.5 : 0,
+          duration: _upperSectionCollapseDuration,
+          curve: _upperSectionCollapseCurve,
+          child: const Icon(
+            Icons.expand_more,
+            color: AppColors.textSecondary,
+          ),
         ),
+        tooltip: _formDetailsExpanded
+            ? 'Collapse item details'
+            : 'Expand item details',
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 36, height: 28),
       ),
     );
   }
@@ -1532,7 +2111,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MobileAddItemImageStrip(
-          pendingPhotos: _pendingItemPhotos,
+          pendingPhotos: _pendingItemPhotos
+              .map((media) => media.bytes)
+              .toList(),
           onAddPhoto: () => unawaited(_addItemPhoto()),
           onTapPendingPhoto: (index) => unawaited(_openPendingPhoto(index)),
           itemId: widget.editItem?.id,
@@ -1545,13 +2126,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           itemType: form.itemType,
           itemNameController: _itemNameController,
           itemCodeController: _itemCodeController,
-          descriptionController: _descriptionController,
           hsnController: _hsnController,
           itemNameError: form.itemNameError,
+          itemNameErrorText: form.errorFor('name'),
           baseUnitError: form.baseUnitError,
-          onItemNameChanged: notifier.updateItemName,
+          onItemNameChanged: (_) => notifier.noteItemNameEdited(),
           onItemCodeChanged: notifier.updateItemCode,
-          onDescriptionChanged: notifier.updateDescription,
           onHsnChanged: notifier.updateHsn,
           onAssignCode: () {
             notifier.assignCode();
@@ -1569,47 +2149,101 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           onAddManufacturingDetails: _openManufacturingSheet,
           onScanBarcode: showBarcodeScan ? _scanBarcode : null,
           showCategory: itemSettings.itemCategory,
-          showDescription: itemSettings.descriptionEnabled,
           showHsnSacCode: itemSettings.hsnSacCode,
-          descriptionFieldLabel: itemSettings.resolvedDescriptionFieldLabel,
           showManufacturing:
               form.itemType == ItemType.product && itemSettings.manufacturing,
           selectedAlternativeItemIds: form.alternativeItemIds,
           excludeAlternativeItemId: widget.editItem?.id,
           onAlternativeItemIdsChanged: notifier.setAlternativeItemIds,
         ),
+        ItemCustomFieldsSection(
+          settings: itemSettings,
+          controllerFor: _customFieldController,
+          onChanged: notifier.updateCustomFieldValue,
+          useMobileLayout: true,
+        ),
         MobileAddItemTabBar(
-          tabs: _mobileTabsFor(form.itemType),
+          tabs: _mobileTabLabels(itemSettings, form.itemType),
           activeIndex: form.activeTab,
           onTabSelected: (index) {
+            if (index == form.activeTab) return;
+            FocusManager.instance.primaryFocus?.unfocus();
+            final tabId = _tabIdAt(itemSettings, form.itemType, index);
+            if (tabId == AddItemTabId.tierPricing) {
+              notifier.ensureAllTierRows();
+            }
+            setState(() {
+              _tabSlideDirection = index > form.activeTab ? 1 : -1;
+            });
             _tabController.index = index;
             notifier.setActiveTab(index);
           },
         ),
-        KeyedSubtree(
-          key: ValueKey(
-            'mobile-add-item-tab-${form.itemType.name}-${form.activeTab}',
-          ),
-          child: _buildMobileTabContent(form, notifier, itemSettings),
+        _buildMaintainedTabPanel(
+          form: form,
+          notifier: notifier,
+          itemSettings: itemSettings,
+          selectedCategory: null,
+          mobile: true,
         ),
       ],
     );
   }
 
-  String _discountText(double value) {
-    if (value == 0) return '';
-    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
-    return value.toString();
-  }
-
   void _syncSalePriceController() {
     final sale = ref.read(addItemFormProvider).salePrice;
-    _salePriceController.text = formatIndianItemPriceInput(sale);
+    _salePriceController.text = formatIndianItemPriceField(sale);
   }
 
   void _syncMrpSaleDiscountController() {
     final discount = ref.read(addItemFormProvider).mrpSaleDiscount;
-    _mrpSaleDiscountController.text = _discountText(discount);
+    _mrpSaleDiscountController.text =
+        ItemPricingDiscount.formatDiscountForField(discount);
+  }
+
+  void _syncMrpWholesaleDiscountController() {
+    final discount = ref.read(addItemFormProvider).mrpWholesaleDiscount;
+    _mrpWholesaleDiscountController.text =
+        ItemPricingDiscount.formatDiscountForField(discount);
+  }
+
+  void _syncWholesalePriceController() {
+    final wholesale = ref.read(addItemFormProvider).wholesalePrice;
+    _wholesalePriceController.text = formatIndianItemPriceInput(wholesale);
+  }
+
+  void _syncSalePriceDiscountController() {
+    final discount = ref.read(addItemFormProvider).salePriceDiscount;
+    _salePriceDiscountController.text =
+        ItemPricingDiscount.formatDiscountForField(discount);
+  }
+
+  void _syncPricingDiscountControllers() {
+    _syncMrpSaleDiscountController();
+    _syncMrpWholesaleDiscountController();
+    _syncSalePriceDiscountController();
+  }
+
+  void _syncMinWholesaleQtyController() {
+    final qty = ref.read(addItemFormProvider).minWholesaleQty;
+    if (qty <= 0) {
+      _minWholesaleQtyController.clear();
+      return;
+    }
+    _minWholesaleQtyController.text = qty == qty.roundToDouble()
+        ? qty.toStringAsFixed(0)
+        : qty.toString();
+  }
+
+  void _applyStoredWholesalePrice(AddItemForm notifier, double wholesale) {
+    notifier.setStoredWholesalePrice(wholesale);
+    notifier.enableWholesaleSection();
+    _wholesalePriceController.text = formatIndianItemPriceInput(wholesale);
+    final form = ref.read(addItemFormProvider);
+    if (form.mrpWholesaleDiscount <= 0 && form.mrp > 0) {
+      notifier.syncMrpWholesaleDiscountFromPrices();
+    }
+    _syncMrpWholesaleDiscountController();
   }
 
   Widget _buildMobilePricingSection({
@@ -1618,11 +2252,23 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required bool isService,
     required ItemSettings itemSettings,
   }) {
-    if (itemSettings.wholesalePrice) {
-      notifier.ensureAllTierRows();
-    }
+    final visibility = itemSettings.addItemVisibility;
     return MobileAddItemPricingSection(
       isService: isService,
+      showMrp: visibility.showMrp,
+      showMrpSaleDiscount: visibility.showMrpSaleDiscount,
+      showMrpWholesaleDiscount: visibility.showMrpWholesaleDiscount,
+      showCalculateTaxBasedOnMrp: visibility.showCalculateTaxBasedOnMrp,
+      calculateTaxBasedOnMrp: itemSettings.calculateTaxBasedOnMrp,
+      onCalculateTaxBasedOnMrpChanged: visibility.showCalculateTaxBasedOnMrp
+          ? (value) => unawaited(_patchCalculateTaxBasedOnMrp(value))
+          : null,
+      mrpLabel: visibility.mrpLabel,
+      showSalePriceDiscount: visibility.showSalePriceDiscount,
+      showTaxRate: visibility.showTaxRate,
+      showAdditionalCess: visibility.showAdditionalCess,
+      additionalCessController: _additionalCessController,
+      onAdditionalCessChanged: notifier.updateAdditionalCess,
       showPriceAmountInWords: itemSettings.showPriceAmountInWords,
       mrpAmount: form.mrp,
       salePriceAmount: form.salePrice,
@@ -1633,8 +2279,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier.updateMrp(value);
         _syncSalePriceController();
         _syncMrpSaleDiscountController();
+        _syncWholesalePriceController();
+        _syncMrpWholesaleDiscountController();
       },
       mrpSaleDiscountController: _mrpSaleDiscountController,
+      mrpSaleDiscount: form.mrpSaleDiscount,
       onMrpSaleDiscountChanged: (value) {
         notifier.updateMrpSaleDiscount(value);
         _syncSalePriceController();
@@ -1644,6 +2293,17 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier.setMrpSaleDiscountKind(kind);
         _syncSalePriceController();
       },
+      mrpWholesaleDiscountController: _mrpWholesaleDiscountController,
+      mrpWholesaleDiscount: form.mrpWholesaleDiscount,
+      onMrpWholesaleDiscountChanged: (value) {
+        notifier.updateMrpWholesaleDiscount(value);
+        _syncWholesalePriceController();
+      },
+      mrpWholesaleDiscountKind: form.mrpWholesaleDiscountKind,
+      onMrpWholesaleDiscountKindChanged: (kind) {
+        notifier.setMrpWholesaleDiscountKind(kind);
+        _syncWholesalePriceController();
+      },
       salePriceController: _salePriceController,
       salePriceTaxMode: form.salePriceTaxMode,
       onSalePriceChanged: (value) {
@@ -1652,13 +2312,27 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       },
       onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
       salePriceDiscountController: _salePriceDiscountController,
+      salePriceDiscount: form.salePriceDiscount,
       onSalePriceDiscountChanged: notifier.updateSalePriceDiscount,
       salePriceDiscountKind: form.salePriceDiscountKind,
       onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,
       wholesalePriceController: _wholesalePriceController,
       wholesalePriceTaxMode: form.wholesalePriceTaxMode,
-      onWholesalePriceChanged: notifier.updateWholesalePrice,
+      onWholesalePriceChanged: (value) {
+        notifier.updateWholesalePrice(value);
+        _syncMrpWholesaleDiscountController();
+      },
       onWholesalePriceTaxModeChanged: notifier.setWholesalePriceTaxMode,
+      minWholesaleQtyController: _minWholesaleQtyController,
+      onMinWholesaleQtyChanged: notifier.updateMinWholesaleQty,
+      minWholesaleQtyUnitOptions: minWholesaleQtyUnitOptions(
+        allUnits: ref.watch(unitsProvider),
+        baseUnitId: form.baseUnitId,
+        secondaryUnitId: form.secondaryUnitId,
+      ),
+      minWholesaleQtyUnitId: form.minWholesaleQtyUnitId,
+      onMinWholesaleQtyUnitChanged: notifier.updateMinWholesaleQtyUnitId,
+      baseUnitId: form.baseUnitId,
       purchasePriceController: _atPriceController,
       purchasePriceTaxMode: form.purchasePriceTaxMode,
       onPurchasePriceChanged: notifier.updateAtPrice,
@@ -1668,7 +2342,15 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       showWholesaleSection: form.showWholesaleSection,
       onAddWholesale: notifier.enableWholesaleSection,
       showWholesalePrice: itemSettings.wholesalePrice,
-      showTierPricing: itemSettings.wholesalePrice,
+      quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+    );
+  }
+
+  Widget _buildMobileTierPricingSection({
+    required AddItemFormState form,
+    required AddItemForm notifier,
+  }) {
+    return MobileTierPricingSection(
       tierPrices: form.tierPrices,
       apiTierLabels: ref.watch(pricingTierLabelsProvider),
       priceControllerFor: _tierPriceController,
@@ -1679,39 +2361,33 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   Widget _buildMobileTabContent(
     AddItemFormState form,
     AddItemForm notifier,
-    ItemSettings itemSettings,
-  ) {
-    final tabIndex = form.activeTab;
+    ItemSettings itemSettings, {
+    required AddItemTabId tabId,
+  }) {
     final godowns = ref.watch(inventoryGodownsProvider).value ?? const [];
-    if (form.itemType == ItemType.service) {
-      return switch (tabIndex) {
-        0 => _buildMobilePricingSection(
-          form: form,
-          notifier: notifier,
-          isService: true,
-          itemSettings: itemSettings,
-        ),
-        _ => _buildMobileOnlineStoreSection(form, notifier),
-      };
-    }
-
-    return switch (tabIndex) {
-      0 => _buildMobilePricingSection(
+    return switch (tabId) {
+      AddItemTabId.pricing => _buildMobilePricingSection(
         form: form,
         notifier: notifier,
-        isService: false,
+        isService: form.itemType == ItemType.service,
         itemSettings: itemSettings,
       ),
-      1 => MobileAddItemStockSection(
+      AddItemTabId.tierPricing => _buildMobileTierPricingSection(
+        form: form,
+        notifier: notifier,
+      ),
+      AddItemTabId.onlineStore => _buildMobileOnlineStoreSection(
+        form,
+        notifier,
+      ),
+      AddItemTabId.stock => MobileAddItemStockSection(
         openingQtyController: _openingQtyController,
         openingPriceController: _atPriceController,
         minStockController: _minStockController,
-        locationController: _locationController,
         asOfDate: form.asOfDate,
         onOpeningQtyChanged: notifier.updateOpeningQty,
         onOpeningPriceChanged: notifier.updateAtPrice,
         onMinStockChanged: notifier.updateMinStock,
-        onLocationChanged: notifier.updateLocation,
         onAsOfDateSelected: notifier.setAsOfDate,
         asOfDatePickerKey: _asOfDatePickerKey,
         godowns: godowns,
@@ -1736,17 +2412,36 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         onOpeningQtyUnitChanged: notifier.setOpeningQtyUnitId,
         onMinStockUnitChanged: notifier.setMinStockUnitId,
         quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+        rackShelfSection: _buildAddItemRackShelfSection(
+          form: form,
+          notifier: notifier,
+          stockQtyUnitOptions: minWholesaleQtyUnitOptions(
+            allUnits: ref.watch(unitsProvider),
+            baseUnitId: form.baseUnitId,
+            secondaryUnitId: form.secondaryUnitId,
+          ),
+          baseToSecondaryRate: form.baseUnitId == null
+              ? null
+              : resolveBaseToSecondaryRate(
+                  units: ref.watch(unitsProvider),
+                  baseUnitId: form.baseUnitId!,
+                  secondaryUnitId: form.secondaryUnitId,
+                ),
+        ),
       ),
-      2 => MobileAddItemProductDescriptionSection(
+      AddItemTabId.productDescription => MobileAddItemProductDescriptionSection(
         descriptionController: _onlineStoreDescriptionController,
         onDescriptionChanged: notifier.updateOnlineStoreDescription,
       ),
-      3 => _buildMobileOnlineStoreSection(form, notifier),
-      4 => Padding(
+      AddItemTabId.manufacturing => Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: _buildManufacturingTab(form, notifier),
+      ),
+      AddItemTabId.alternatives => Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: _buildAlternativesTab(form, notifier),
       ),
-      _ => Padding(
+      AddItemTabId.suppliers => Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: SuppliersSection(
           rows: form.supplierRows,
@@ -1806,6 +2501,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         title: title,
         isProduct: form.itemType == ItemType.product,
         onBack: _requestClose,
+        onSettings: () => unawaited(showMobileAddItemSettingsSheet(context)),
         onProductServiceChanged: (isProduct) => _handleItemTypeChange(
           isProduct ? ItemType.product : ItemType.service,
         ),
@@ -1842,12 +2538,34 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   Widget _buildHeaderActions() {
-    return IconButton(
-      onPressed: () => unawaited(_requestClose()),
-      icon: const Icon(Icons.close, color: AppColors.textSecondary),
-      visualDensity: VisualDensity.compact,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          onPressed: () => unawaited(
+            showItemSettingsSidePanel(
+              context: context,
+              closeHostOnMoreSettings: true,
+            ),
+          ),
+          icon: const Icon(
+            Icons.settings_outlined,
+            color: AppColors.textSecondary,
+          ),
+          tooltip: 'Item settings',
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        IconButton(
+          onPressed: () => unawaited(_requestClose()),
+          icon: const Icon(Icons.close, color: AppColors.textSecondary),
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+        ),
+      ],
     );
   }
 
@@ -1855,43 +2573,35 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     AddItemFormState form,
     AddItemForm notifier,
     ItemSettings itemSettings,
-    String? selectedCategory,
-  ) {
-    if (_isMobileFullPage) {
-      return _buildMobileTabContent(form, notifier, itemSettings);
-    }
-
-    final tabIndex = form.activeTab;
-    if (form.itemType == ItemType.service) {
-      return switch (tabIndex) {
-        0 => _buildPricingTab(
-          form,
-          notifier,
-          isService: true,
-          itemSettings: itemSettings,
-        ),
-        _ => _buildOnlineStoreTab(form, notifier),
-      };
-    }
-
-    return switch (tabIndex) {
-      0 => _buildPricingTab(
+    String? selectedCategory, {
+    required AddItemTabId tabId,
+  }) {
+    return switch (tabId) {
+      AddItemTabId.pricing => _buildPricingTab(
         form,
         notifier,
-        isService: false,
+        isService: form.itemType == ItemType.service,
         itemSettings: itemSettings,
       ),
-      1 => _buildStockTab(
+      AddItemTabId.tierPricing => _buildTierPricingTab(
+        form,
+        notifier,
+        itemSettings: itemSettings,
+      ),
+      AddItemTabId.stock => _buildStockTab(
         form,
         notifier,
         itemSettings: itemSettings,
         categoryName: selectedCategory,
       ),
-      2 => _buildProductDescriptionTab(form, notifier),
-      3 => _buildOnlineStoreTab(form, notifier),
-      4 => _buildManufacturingTab(form, notifier),
-      5 => _buildAlternativesTab(form, notifier),
-      _ => _buildSuppliersTab(form, notifier),
+      AddItemTabId.productDescription => _buildProductDescriptionTab(
+        form,
+        notifier,
+      ),
+      AddItemTabId.onlineStore => _buildOnlineStoreTab(form, notifier),
+      AddItemTabId.manufacturing => _buildManufacturingTab(form, notifier),
+      AddItemTabId.alternatives => _buildAlternativesTab(form, notifier),
+      AddItemTabId.suppliers => _buildSuppliersTab(form, notifier),
     };
   }
 
@@ -1908,87 +2618,124 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required bool isService,
     required ItemSettings itemSettings,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PricingSection(
-          isService: isService,
-          wholesalePriceEnabled: itemSettings.wholesalePrice,
-          showWholesaleSection: form.showWholesaleSection,
-          onAddWholesale: notifier.enableWholesaleSection,
-          showPriceAmountInWords: itemSettings.showPriceAmountInWords,
-          mrpAmount: form.mrp,
-          salePriceAmount: form.salePrice,
-          wholesalePriceAmount: form.wholesalePrice,
-          purchasePriceAmount: form.atPrice,
-          mrpController: _mrpController,
-          onMrpChanged: (value) {
-            notifier.updateMrp(value);
-            _syncSalePriceController();
-            _syncMrpSaleDiscountController();
-          },
-          mrpSaleDiscountController: _mrpSaleDiscountController,
-          onMrpSaleDiscountChanged: (value) {
-            notifier.updateMrpSaleDiscount(value);
-            _syncSalePriceController();
-          },
-          mrpSaleDiscountKind: form.mrpSaleDiscountKind,
-          onMrpSaleDiscountKindChanged: (kind) {
-            notifier.setMrpSaleDiscountKind(kind);
-            _syncSalePriceController();
-          },
-          salePriceController: _salePriceController,
-          salePriceTaxMode: form.salePriceTaxMode,
-          onSalePriceChanged: (value) {
-            notifier.updateSalePrice(value);
-            _syncMrpSaleDiscountController();
-          },
-          onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
-          salePriceDiscountController: _salePriceDiscountController,
-          onSalePriceDiscountChanged: notifier.updateSalePriceDiscount,
-          salePriceDiscountKind: form.salePriceDiscountKind,
-          onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,
-          wholesalePriceController: _wholesalePriceController,
-          wholesalePriceTaxMode: form.wholesalePriceTaxMode,
-          onWholesalePriceChanged: notifier.updateWholesalePrice,
-          onWholesalePriceTaxModeChanged: notifier.setWholesalePriceTaxMode,
-          minWholesaleQtyController: _minWholesaleQtyController,
-          onMinWholesaleQtyChanged: notifier.updateMinWholesaleQty,
-          minWholesaleQtyUnitOptions: minWholesaleQtyUnitOptions(
-            allUnits: ref.watch(unitsProvider),
-            baseUnitId: form.baseUnitId,
-            secondaryUnitId: form.secondaryUnitId,
-          ),
-          minWholesaleQtyUnitId: form.minWholesaleQtyUnitId,
-          onMinWholesaleQtyUnitChanged: notifier.updateMinWholesaleQtyUnitId,
-          baseUnitId: form.baseUnitId,
-          purchasePriceController: _atPriceController,
-          purchasePriceTaxMode: form.purchasePriceTaxMode,
-          onPurchasePriceChanged: notifier.updateAtPrice,
-          onPurchasePriceTaxModeChanged: notifier.setPurchasePriceTaxMode,
-          taxRate: form.taxRate,
-          onTaxRateChanged: notifier.setTaxRate,
-          decimalInputFormatter: ItemQuantityInput.formatter(
-            itemSettings.quantityDecimalPlaces,
-          ),
-        ),
-        const SizedBox(height: FormSpacing.section),
-        TierPricingSection(
-          tierPrices: form.tierPrices,
-          apiTierLabels: ref.watch(pricingTierLabelsProvider),
-          onCustomizeTierNames: () async {
-            await showEditPricingTierLabelsDialog(context);
-            if (mounted) setState(() {});
-          },
-          priceControllerFor: _tierPriceController,
-          onUpdateTierPrice: notifier.updateTierPriceRow,
-          onRemoveTierPrice: (id) {
-            _tierPriceControllers.remove(id)?.dispose();
-            notifier.removeTierPriceRow(id);
-          },
-          onAddTierPrice: notifier.addTierPriceRow,
-        ),
-      ],
+    final visibility = itemSettings.addItemVisibility;
+    return PricingSection(
+      isService: isService,
+      showMrp: visibility.showMrp,
+      showMrpSaleDiscount: visibility.showMrpSaleDiscount,
+      showMrpWholesaleDiscount: visibility.showMrpWholesaleDiscount,
+      showCalculateTaxBasedOnMrp: visibility.showCalculateTaxBasedOnMrp,
+      calculateTaxBasedOnMrp: itemSettings.calculateTaxBasedOnMrp,
+      onCalculateTaxBasedOnMrpChanged: visibility.showCalculateTaxBasedOnMrp
+          ? (value) => unawaited(_patchCalculateTaxBasedOnMrp(value))
+          : null,
+      mrpLabel: visibility.mrpLabel,
+      showSalePriceDiscount: visibility.showSalePriceDiscount,
+      showTaxRate: visibility.showTaxRate,
+      showAdditionalCess: visibility.showAdditionalCess,
+      additionalCessController: _additionalCessController,
+      onAdditionalCessChanged: notifier.updateAdditionalCess,
+      wholesalePriceEnabled: itemSettings.wholesalePrice,
+      showWholesaleSection: form.showWholesaleSection,
+      onAddWholesale: notifier.enableWholesaleSection,
+      showPriceAmountInWords: itemSettings.showPriceAmountInWords,
+      mrpAmount: form.mrp,
+      salePriceAmount: form.salePrice,
+      wholesalePriceAmount: form.wholesalePrice,
+      purchasePriceAmount: form.atPrice,
+      mrpController: _mrpController,
+      onMrpChanged: (value) {
+        notifier.updateMrp(value);
+        _syncSalePriceController();
+        _syncMrpSaleDiscountController();
+        _syncWholesalePriceController();
+        _syncMrpWholesaleDiscountController();
+      },
+      mrpSaleDiscountController: _mrpSaleDiscountController,
+      mrpSaleDiscount: form.mrpSaleDiscount,
+      onMrpSaleDiscountChanged: (value) {
+        notifier.updateMrpSaleDiscount(value);
+        _syncSalePriceController();
+      },
+      mrpSaleDiscountKind: form.mrpSaleDiscountKind,
+      onMrpSaleDiscountKindChanged: (kind) {
+        notifier.setMrpSaleDiscountKind(kind);
+        _syncSalePriceController();
+      },
+      mrpWholesaleDiscountController: _mrpWholesaleDiscountController,
+      mrpWholesaleDiscount: form.mrpWholesaleDiscount,
+      onMrpWholesaleDiscountChanged: (value) {
+        notifier.updateMrpWholesaleDiscount(value);
+        _syncWholesalePriceController();
+      },
+      mrpWholesaleDiscountKind: form.mrpWholesaleDiscountKind,
+      onMrpWholesaleDiscountKindChanged: (kind) {
+        notifier.setMrpWholesaleDiscountKind(kind);
+        _syncWholesalePriceController();
+      },
+      salePriceController: _salePriceController,
+      salePriceTaxMode: form.salePriceTaxMode,
+      onSalePriceChanged: (value) {
+        notifier.updateSalePrice(value);
+        _syncMrpSaleDiscountController();
+      },
+      onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
+      salePriceDiscountController: _salePriceDiscountController,
+      salePriceDiscount: form.salePriceDiscount,
+      onSalePriceDiscountChanged: notifier.updateSalePriceDiscount,
+      salePriceDiscountKind: form.salePriceDiscountKind,
+      onSalePriceDiscountKindChanged: notifier.setSalePriceDiscountKind,
+      wholesalePriceController: _wholesalePriceController,
+      wholesalePriceTaxMode: form.wholesalePriceTaxMode,
+      onWholesalePriceChanged: (value) {
+        notifier.updateWholesalePrice(value);
+        _syncMrpWholesaleDiscountController();
+      },
+      onWholesalePriceTaxModeChanged: notifier.setWholesalePriceTaxMode,
+      minWholesaleQtyController: _minWholesaleQtyController,
+      onMinWholesaleQtyChanged: notifier.updateMinWholesaleQty,
+      minWholesaleQtyUnitOptions: minWholesaleQtyUnitOptions(
+        allUnits: ref.watch(unitsProvider),
+        baseUnitId: form.baseUnitId,
+        secondaryUnitId: form.secondaryUnitId,
+      ),
+      minWholesaleQtyUnitId: form.minWholesaleQtyUnitId,
+      onMinWholesaleQtyUnitChanged: notifier.updateMinWholesaleQtyUnitId,
+      baseUnitId: form.baseUnitId,
+      purchasePriceController: _atPriceController,
+      purchasePriceTaxMode: form.purchasePriceTaxMode,
+      onPurchasePriceChanged: notifier.updateAtPrice,
+      onPurchasePriceTaxModeChanged: notifier.setPurchasePriceTaxMode,
+      taxRate: form.taxRate,
+      onTaxRateChanged: notifier.setTaxRate,
+      decimalInputFormatter: ItemQuantityInput.formatter(
+        itemSettings.quantityDecimalPlaces,
+      ),
+    );
+  }
+
+  Widget _buildTierPricingTab(
+    AddItemFormState form,
+    AddItemForm notifier, {
+    required ItemSettings itemSettings,
+  }) {
+    return TierPricingSection(
+      tierPrices: form.tierPrices,
+      apiTierLabels: ref.watch(pricingTierLabelsProvider),
+      onCustomizeTierNames: () async {
+        await showEditPricingTierLabelsDialog(context);
+        if (mounted) setState(() {});
+      },
+      priceControllerFor: _tierPriceController,
+      onUpdateTierPrice: notifier.updateTierPriceRow,
+      onRemoveTierPrice: (id) {
+        _tierPriceControllers.remove(id)?.dispose();
+        notifier.removeTierPriceRow(id);
+      },
+      onAddTierPrice: notifier.addTierPriceRow,
+      decimalInputFormatter: ItemQuantityInput.formatter(
+        itemSettings.quantityDecimalPlaces,
+      ),
     );
   }
 
@@ -1998,13 +2745,19 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required int quantityDecimalPlaces,
   }) {
     final form = ref.read(addItemFormProvider);
-    _openingQtyController.text = _displayStockQtyText(
+    final plain = _displayStockQtyText(
       baseQty: baseQty,
       displayUnitId: form.openingQtyUnitId,
       form: form,
       units: units,
       quantityDecimalPlaces: quantityDecimalPlaces,
     );
+    if (plain.isEmpty) {
+      _openingQtyController.text = '';
+      return;
+    }
+    _openingQtyController.text =
+        IndianDecimalInputFormatter.formatCleanedDecimal(plain);
   }
 
   void _syncMinStockController(
@@ -2013,13 +2766,45 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     required int quantityDecimalPlaces,
   }) {
     final form = ref.read(addItemFormProvider);
-    _minStockController.text = _displayStockQtyText(
+    final plain = _displayStockQtyText(
       baseQty: baseQty,
       displayUnitId: form.minStockUnitId,
       form: form,
       units: units,
       quantityDecimalPlaces: quantityDecimalPlaces,
     );
+    if (plain.isEmpty) {
+      _minStockController.text = '';
+      return;
+    }
+    _minStockController.text = IndianDecimalInputFormatter.formatCleanedDecimal(
+      plain,
+    );
+  }
+
+  void _syncRackCapacityController(
+    int baseCapacity,
+    List<InventoryUnit> units, {
+    required int quantityDecimalPlaces,
+  }) {
+    if (baseCapacity <= 0) {
+      _rackCapacityController.text = '';
+      return;
+    }
+    final form = ref.read(addItemFormProvider);
+    final plain = _displayStockQtyText(
+      baseQty: baseCapacity.toDouble(),
+      displayUnitId: form.rackCapacityUnitId,
+      form: form,
+      units: units,
+      quantityDecimalPlaces: 0,
+    );
+    if (plain.isEmpty) {
+      _rackCapacityController.text = '';
+      return;
+    }
+    _rackCapacityController.text =
+        IndianDecimalInputFormatter.formatCleanedDecimal(plain);
   }
 
   String _displayStockQtyText({
@@ -2055,15 +2840,167 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
+  static const _addItemRackCapacityFormatter = IndianDecimalInputFormatter(
+    maxDecimalDigits: 0,
+    maxWholeDigitCount: ItemQuantityLimits.maxWholeDigits,
+    maxAmount: ItemQuantityLimits.maxQuantity,
+  );
+
+  String _formatAddItemRackCapacityDisplay(double value) {
+    if (value == 0) return '';
+    return IndianDecimalInputFormatter.formatCleanedDecimal(
+      value.round().toString(),
+    );
+  }
+
+  void _onAddItemRackCapacityDisplayChanged(
+    String text,
+    String? displayUnitId, {
+    required AddItemFormState form,
+    required AddItemForm notifier,
+    required double? baseToSecondaryRate,
+  }) {
+    final parsed = parseIndianDecimalInput(text);
+    final displayQty = parsed.round();
+    final baseUnitId = form.baseUnitId;
+    if (baseUnitId == null) {
+      notifier.updateRackCapacity(displayQty);
+      return;
+    }
+    final baseQty = qtyInBaseUnit(
+      qty: displayQty.toDouble(),
+      qtyUnitId: displayUnitId ?? baseUnitId,
+      baseUnitId: baseUnitId,
+      secondaryUnitId: form.secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+    );
+    notifier.updateRackCapacity(baseQty.round());
+  }
+
+  void _onAddItemRackCapacityUnitChanged(
+    String unitId, {
+    required AddItemFormState form,
+    required AddItemForm notifier,
+    required double? baseToSecondaryRate,
+  }) {
+    final baseUnitId = form.baseUnitId;
+    if (baseUnitId == null) return;
+    final fromUnitId = form.rackCapacityUnitId ?? baseUnitId;
+    final displayQty = parseIndianDecimalInput(
+      _rackCapacityController.text.trim(),
+    );
+    final baseQty = qtyInBaseUnit(
+      qty: displayQty,
+      qtyUnitId: fromUnitId,
+      baseUnitId: baseUnitId,
+      secondaryUnitId: form.secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+    );
+    notifier.setRackCapacityUnitId(unitId);
+    final newDisplay = qtyFromBaseUnit(
+      baseQty: baseQty,
+      displayUnitId: unitId,
+      baseUnitId: baseUnitId,
+      secondaryUnitId: form.secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+    );
+    _rackCapacityController.text = _formatAddItemRackCapacityDisplay(
+      newDisplay,
+    );
+    notifier.updateRackCapacity(baseQty.round());
+  }
+
+  Widget _buildAddItemRackShelfSection({
+    required AddItemFormState form,
+    required AddItemForm notifier,
+    required List<InventoryUnit> stockQtyUnitOptions,
+    required double? baseToSecondaryRate,
+  }) {
+    return RackShelfSection(
+      locationController: _locationController,
+      employeeController: _rackEmployeeController,
+      onLocationChanged: notifier.updateLocation,
+      locationId: _rackLocationId,
+      photoUrl: _rackPhotoUrl,
+      photoTakenAt: _rackPhotoTakenAt,
+      lastUpdatedAt: _rackLastUpdatedAt,
+      history: _rackHistory,
+      onPhotoChanged: (url, takenAt) {
+        setState(() {
+          _rackPhotoUrl = url;
+          _rackPhotoTakenAt = url == null ? null : takenAt;
+        });
+      },
+      onHistoryRefresh: _rackLocationId == null
+          ? null
+          : () => _refreshRackHistory(_rackLocationId!),
+      pendingPhotoBytes: _pendingRackPhoto,
+      onPendingPhotoChanged: (bytes) => setState(() {
+        _pendingRackPhoto = bytes;
+        if (bytes == null) _pendingRackPhotoRaw = null;
+        if (bytes != null) _rackEmployeeError = null;
+      }),
+      pendingRawPhotoBytes: _pendingRackPhotoRaw,
+      onPendingRawPhotoChanged: (bytes) =>
+          setState(() => _pendingRackPhotoRaw = bytes),
+      initialRackLocation: _initialRackLocation,
+      employeeError: _rackEmployeeError,
+      onEmployeeChanged: () {
+        if (_rackEmployeeError == null) return;
+        setState(() => _rackEmployeeError = null);
+      },
+      onRackPhotoUploaded: () {
+        setState(() {
+          _resetRackEmployeeToDefault();
+          _initialRackLocation = _locationController.text.trim();
+        });
+      },
+      onRackLocationSynced: (rack) {
+        setState(() => _initialRackLocation = rack);
+      },
+      itemId: _rackShelfItemId,
+      godownId: form.godownId,
+      rackCapacity: form.rackCapacity,
+      onServerLocationIdResolved: (id) => setState(() => _rackLocationId = id),
+      rackCapacityController: _rackCapacityController,
+      onRackCapacityChanged: notifier.updateRackCapacity,
+      rackCapacityUnitOptions: stockQtyUnitOptions,
+      baseUnitId: form.baseUnitId,
+      secondaryUnitId: form.secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+      rackCapacityUnitId: form.rackCapacityUnitId,
+      onRackCapacityUnitSelected: (unitId) => _onAddItemRackCapacityUnitChanged(
+        unitId,
+        form: form,
+        notifier: notifier,
+        baseToSecondaryRate: baseToSecondaryRate,
+      ),
+      onRackCapacityDisplayChanged: (text, displayUnitId) =>
+          _onAddItemRackCapacityDisplayChanged(
+            text,
+            displayUnitId,
+            form: form,
+            notifier: notifier,
+            baseToSecondaryRate: baseToSecondaryRate,
+          ),
+      rackCapacityInputFormatter: _addItemRackCapacityFormatter,
+      formatRackCapacityDisplay: _formatAddItemRackCapacityDisplay,
+    );
+  }
+
   Future<void> _openOpeningStockBatchesDialog({
     required AddItemFormState form,
     required AddItemForm notifier,
     required ItemSettings itemSettings,
     required String? categoryName,
   }) async {
+    _syncItemNameFromController();
+    final syncedForm = ref.read(addItemFormProvider);
     final result = await showAddOpeningStockBatchesDialog(
       context,
-      itemName: form.itemName.trim().isEmpty ? 'Item' : form.itemName.trim(),
+      itemName: syncedForm.itemName.trim().isEmpty
+          ? 'Item'
+          : syncedForm.itemName.trim(),
       categoryLabel: categoryName ?? '',
       vyapar: itemSettings.vyapar,
       initialRows: form.openingStockBatches,
@@ -2098,11 +3035,13 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             secondaryUnitId: form.secondaryUnitId,
           );
 
-    return StockSection(
+    final stockSection = StockSection(
       openingQtyController: _openingQtyController,
       openingPriceController: _atPriceController,
       minStockController: _minStockController,
       locationController: _locationController,
+      rackCapacityController: _rackCapacityController,
+      onRackCapacityChanged: notifier.updateRackCapacity,
       employeeController: _rackEmployeeController,
       asOfDate: form.asOfDate,
       onOpeningQtyChanged: notifier.updateOpeningQty,
@@ -2119,6 +3058,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       minStockUnitId: form.minStockUnitId,
       onOpeningQtyUnitChanged: notifier.setOpeningQtyUnitId,
       onMinStockUnitChanged: notifier.setMinStockUnitId,
+      rackCapacityUnitId: form.rackCapacityUnitId,
+      onRackCapacityUnitChanged: notifier.setRackCapacityUnitId,
       rackLocationId: _rackLocationId,
       rackPhotoUrl: _rackPhotoUrl,
       rackPhotoTakenAt: _rackPhotoTakenAt,
@@ -2150,13 +3091,17 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       },
       onRackPhotoUploaded: () {
         setState(() {
-          _rackEmployeeController.clear();
+          _resetRackEmployeeToDefault();
           _initialRackLocation = _locationController.text.trim();
         });
       },
       onRackLocationSynced: (rack) {
         setState(() => _initialRackLocation = rack);
       },
+      itemId: _rackShelfItemId,
+      godownId: form.godownId,
+      rackCapacity: form.rackCapacity,
+      onServerLocationIdResolved: (id) => setState(() => _rackLocationId = id),
       quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
       showOpeningBatchButton:
           form.batchTrackingEnabled &&
@@ -2170,6 +3115,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         ),
       ),
     );
+
+    return stockSection;
   }
 
   Widget _buildProductDescriptionTab(
@@ -2179,6 +3126,15 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return ProductDescriptionSection(
       descriptionController: _onlineStoreDescriptionController,
       onDescriptionChanged: notifier.updateOnlineStoreDescription,
+      imagesSection: AddItemProductImagesSection(
+        itemType: form.itemType,
+        itemId: widget.editItem?.id,
+        seedPrimaryImageUrl: widget.editItem?.primaryImageUrl,
+        pendingPhotos: _pendingItemPhotos,
+        onAddPhotos: () => unawaited(_addItemPhoto()),
+        onPendingPhotoTap: (index) => unawaited(_openPendingPhoto(index)),
+        onReorderPendingPhoto: _reorderPendingItemPhoto,
+      ),
     );
   }
 
@@ -2281,25 +3237,19 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
-  Widget _buildTabBar(AddItemFormState form) {
-    final tabs = form.itemType == ItemType.product
-        ? const [
-            'Pricing',
-            'Stock',
-            'Product Description',
-            'Online Store',
-            'Manufacturing',
-            'Alternatives',
-            'Suppliers',
-          ]
-        : const ['Pricing', 'Online Store'];
+  Widget _buildTabBar(AddItemFormState form, ItemSettings itemSettings) {
+    final tabs = _visibleTabs(itemSettings, form.itemType);
 
     return TabBar(
       // Distinct from tab-content key — never ValueKey(itemType) alone.
-      key: ValueKey('add-item-tab-bar-${form.itemType.name}'),
+      key: ValueKey(
+        'add-item-tab-bar-${form.itemType.name}-${tabs.map((t) => t.name).join('-')}',
+      ),
       controller: _tabController,
       isScrollable: true,
       tabAlignment: TabAlignment.start,
+      dividerHeight: 0,
+      dividerColor: Colors.transparent,
       labelPadding: const EdgeInsets.symmetric(horizontal: 16),
       labelColor: _tabActiveColor,
       unselectedLabelColor: AppColors.textSecondary,
@@ -2314,7 +3264,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         for (final tab in tabs)
           Tab(
             height: 40,
-            text: tab,
+            text: tab.label,
           ),
       ],
     );
@@ -2398,6 +3348,35 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
 
     return footer;
+  }
+}
+
+class _AddItemPinnedTabBarDelegate extends SliverPersistentHeaderDelegate {
+  _AddItemPinnedTabBarDelegate({required this.child});
+
+  final Widget child;
+
+  @override
+  double get minExtent => _desktopPinnedTabBarExtent;
+
+  @override
+  double get maxExtent => _desktopPinnedTabBarExtent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(
+      color: AppColors.surface,
+      child: SizedBox(height: maxExtent, child: child),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _AddItemPinnedTabBarDelegate oldDelegate) {
+    return child != oldDelegate.child;
   }
 }
 

@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/reports/models/report_models.dart';
 import 'package:flutter/material.dart';
 
 /// Summary metric shown in the three stat cards at the top of a mobile report.
@@ -41,6 +42,21 @@ class MobileReportRow {
   final List<MobileReportRowColumn> columns;
 }
 
+/// Optional footer that mirrors the desktop party-statement summary card.
+class MobileReportStatementSummary {
+  const MobileReportStatementSummary({
+    required this.title,
+    required this.metrics,
+    required this.highlightLabel,
+    required this.highlightValue,
+  });
+
+  final String title;
+  final List<MobileReportSummaryMetric> metrics;
+  final String highlightLabel;
+  final String highlightValue;
+}
+
 /// Fully resolved data for rendering a mobile report screen.
 class MobileReportViewData {
   const MobileReportViewData({
@@ -51,6 +67,8 @@ class MobileReportViewData {
     this.filterChips = const [],
     this.exportHeaders = const [],
     this.exportRows = const [],
+    this.statementSummary,
+    this.statementEntries,
   });
 
   final List<MobileReportSummaryMetric> summaryMetrics;
@@ -60,6 +78,8 @@ class MobileReportViewData {
   final List<String> filterChips;
   final List<String> exportHeaders;
   final List<List<String>> exportRows;
+  final MobileReportStatementSummary? statementSummary;
+  final List<ReportPartyStatementEntry>? statementEntries;
 
   static const empty = MobileReportViewData(
     summaryMetrics: [

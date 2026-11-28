@@ -3,6 +3,7 @@ import 'package:billing_baba/features/settings/models/general_settings_info_cata
 enum TransactionSettingsInfoKey {
   invoiceBillNo,
   manualInvoiceNumber,
+  editTransactionDateAndTime,
   addTimeOnTransactions,
   printTimeOnInvoices,
   cashSaleByDefault,
@@ -28,6 +29,8 @@ enum TransactionSettingsInfoKey {
   showProfitOnSaleInvoice,
   wholesalePriceToggle,
   termsAndConditions,
+  transactionCreateUi,
+  saleScreenWindowMode,
 }
 
 abstract final class TransactionSettingsInfoCatalog {
@@ -48,6 +51,14 @@ abstract final class TransactionSettingsInfoCatalog {
             'Turn this on, then open a new sale invoice — the invoice number field becomes editable. Numbers still use your Sale prefix and series counter when you leave auto numbering.',
         why:
             'Use when you need a specific invoice number for a customer, a gap in your series, or to match an external numbering scheme.',
+      ),
+      TransactionSettingsInfoKey.editTransactionDateAndTime => _sections(
+        what:
+            'Controls whether transaction date and time can be changed on POS and sale forms, or are set automatically by the system when you save.',
+        how:
+            'When enabled, use the date picker and time control on POS or Add Sale. When disabled, the app uses the current date and time at checkout and those fields are read-only.',
+        why:
+            'Retail counters often keep system date/time; backdated or corrected entries need manual control.',
       ),
       TransactionSettingsInfoKey.addTimeOnTransactions => _sections(
         what:
@@ -174,6 +185,8 @@ abstract final class TransactionSettingsInfoCatalog {
       ),
       TransactionSettingsInfoKey.passcodeEditDelete => _sections(
         what: 'Set Passcode or Pin for editing or deleting any transaction.',
+        how:
+            'It applies to this device only and uses the same passcode as app lock. If you forget it, tap "Forgot PIN?" and verify the OTP sent to your registered mobile number.',
         why:
             'This will save you from editing or deleting any transaction by mistake and will not allow anyone else to edit or delete any transaction.',
       ),
@@ -216,6 +229,18 @@ abstract final class TransactionSettingsInfoCatalog {
             'Enables you to print Terms and Conditions on Sale Invoices, Delivery Challan, Sale Order, Estimate/Quotation, Purchase and Purchase Order.',
         how:
             'On enabling Terms and Conditions, you will be able to set transaction-specific Terms and Conditions. It will appear in the invoices and you will also be able to customise them for each transaction.',
+      ),
+      TransactionSettingsInfoKey.transactionCreateUi => _sections(
+        what:
+            'Choose whether new sale documents open on classic full-page forms or the desktop sale screen counter.',
+        how:
+            'Sale screen mode sends Add Sale, Add Estimate, and similar actions to the unified counter with the document type pre-selected. Edit and mobile flows are unchanged.',
+      ),
+      TransactionSettingsInfoKey.saleScreenWindowMode => _sections(
+        what:
+            'Controls how the desktop POS / sale screen fills the monitor when you open it.',
+        how:
+            'Work area keeps the Windows taskbar visible and the app sidebar so you can switch modules. Full screen hides the sidebar and taskbar for a dedicated counter experience. The window returns to normal when you leave the sale screen.',
       ),
     };
   }

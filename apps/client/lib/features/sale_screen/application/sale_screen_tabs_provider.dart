@@ -8,9 +8,7 @@ String saleScreenTabLabelForCart({
   String? customerName,
 }) {
   final customer = customerName?.trim();
-  if (customer != null &&
-      customer.isNotEmpty &&
-      !isWalkInPartyName(customer)) {
+  if (customer != null && customer.isNotEmpty && !isWalkInPartyName(customer)) {
     return customer;
   }
   return 'POS $posNumber';

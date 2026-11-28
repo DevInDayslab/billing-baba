@@ -52,11 +52,13 @@ class _PartyDetailsPageState extends ConsumerState<DesktopPartyDetailsPage> {
 
   Future<void> _restorePreferences() async {
     final current = ref.read(partyListFilterProvider);
-    if (PartiesNavigation.isDashboardBalanceFilter(current)) {
-      await ref.read(partyListProvider.notifier).refresh(
-        filter: current,
-        searchQuery: ref.read(partyBackendSearchProvider),
-      );
+    if (PartiesNavigation.isBalanceListFilter(current)) {
+      await ref
+          .read(partyListProvider.notifier)
+          .refresh(
+            filter: current,
+            searchQuery: ref.read(partyBackendSearchProvider),
+          );
       return;
     }
 

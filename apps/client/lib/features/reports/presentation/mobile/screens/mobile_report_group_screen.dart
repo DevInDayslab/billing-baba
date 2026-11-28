@@ -42,7 +42,10 @@ class MobileReportGroupScreen extends ConsumerWidget {
     }
 
     final gst = ref.watch(effectiveGstTaxSettingsProvider);
-    final subsections = ReportsNavCatalog.subsectionsFor(group, gstSettings: gst);
+    final subsections = ReportsNavCatalog.subsectionsFor(
+      group,
+      gstSettings: gst,
+    );
     final bottomPadding = MobileBottomNavigation.contentBottomPadding(context);
 
     return Scaffold(

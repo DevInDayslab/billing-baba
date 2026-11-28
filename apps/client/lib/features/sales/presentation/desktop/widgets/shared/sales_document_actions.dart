@@ -7,6 +7,7 @@ import 'package:billing_baba/features/sales/models/sale_document_model.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_model.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:flutter/material.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum SalesDocumentMenuAction {
@@ -124,6 +125,19 @@ Future<void> handleSalesDocumentMenuAction({
   required SalesDocumentMenuAction action,
   required SaleInvoiceModel document,
 }) async {
+  final needsPasscode = switch (action) {
+    SalesDocumentMenuAction.edit ||
+    SalesDocumentMenuAction.delete ||
+    SalesDocumentMenuAction.convertToSaleOrder ||
+    SalesDocumentMenuAction.convertToDeliveryChallan ||
+    SalesDocumentMenuAction.convertToInvoice => true,
+    SalesDocumentMenuAction.view || SalesDocumentMenuAction.duplicate => false,
+  };
+
+  if (needsPasscode && !await requireTransactionPasscode(context, ref)) {
+    return;
+  }
+
   final listNotifier = ref.read(
     salesDocumentsListProvider(config.scope).notifier,
   );

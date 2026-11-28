@@ -64,18 +64,21 @@ class _PartyListSortState {
 }
 
 /// Fixed width for the Amount column in the Parties left list header.
-const partyListAmountHeaderWidth = 112.0;
+const partyListAmountHeaderWidth = 120.0;
+
+/// Inset so long currency values do not clip against the list panel edge.
+const partyListAmountCellRightInset = AppSpacing.sm;
 
 const _partyListFilterConfig = ColumnFilter(
   id: 'party_status',
-  title: 'Filter Parties',
+  title: 'Filter parties',
   type: FilterType.singleSelect,
   searchable: false,
   values: [
-    'To Receive',
-    'To Pay',
     'Active',
     'Inactive',
+    'To Pay',
+    'To Receive',
   ],
 );
 
@@ -270,7 +273,7 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
               leading: TableColumnFilterTrigger(
                 config: _partyListFilterConfig,
                 iconOnly: true,
-                iconColor: AppColors.error,
+                alignment: Alignment.centerRight,
                 initialValue: _toSelectFilter(activeFilter),
                 onApply: (result) =>
                     _onFilterSelected(_fromSelectFilter(result)),
@@ -392,56 +395,31 @@ class _PartyListTile extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: PartyNameStack(
-                      party: party,
-                      searchQuery: searchQuery,
-                      nameStyle: InventoryStyles.listCellStyle.copyWith(
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: party.isActive
-                            ? AppColors.textPrimary
-                            : AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                  if (!party.isActive) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade200,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        'Inactive',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+              child: PartyNameStack(
+                party: party,
+                searchQuery: searchQuery,
+                nameStyle: InventoryStyles.listCellStyle.copyWith(
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: party.isActive
+                      ? AppColors.textPrimary
+                      : AppColors.textSecondary,
+                ),
               ),
             ),
-            Expanded(
-              flex: 2,
-              child: AppEllipsisText(
-                amountText,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: amountColor,
+            SizedBox(
+              width: partyListAmountHeaderWidth,
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  right: partyListAmountCellRightInset,
+                ),
+                child: AppEllipsisText(
+                  amountText,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: amountColor,
+                  ),
                 ),
               ),
             ),
@@ -500,7 +478,7 @@ class _PartyContactImportBanner extends StatelessWidget {
                   AppSpacing.sm,
                 ),
                 child: Text(
-                  'Easily convert your phone contacts into parties',
+                  'Easily convert your Google contacts into parties',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,

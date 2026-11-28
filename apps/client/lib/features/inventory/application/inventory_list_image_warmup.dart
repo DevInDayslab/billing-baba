@@ -85,16 +85,20 @@ class InventoryListImageWarmup {
     final mediaAssetId = image.mediaAssetId?.trim();
 
     if (mediaAssetId != null && mediaAssetId.isNotEmpty) {
-      await imageService.prefetchResolved(
-        sourceMediaAssetId: mediaAssetId,
-        context: ImageDisplayContext.galleryThumb,
-        fallbackUrl: thumbUrl,
+      unawaited(
+        imageService.prefetchResolved(
+          sourceMediaAssetId: mediaAssetId,
+          context: ImageDisplayContext.galleryThumb,
+          fallbackUrl: thumbUrl,
+        ),
       );
       if (detailUrl != null) {
-        await imageService.prefetchResolved(
-          sourceMediaAssetId: mediaAssetId,
-          context: ImageDisplayContext.detail,
-          fallbackUrl: detailUrl,
+        unawaited(
+          imageService.prefetchResolved(
+            sourceMediaAssetId: mediaAssetId,
+            context: ImageDisplayContext.detail,
+            fallbackUrl: detailUrl,
+          ),
         );
       }
       return;

@@ -82,7 +82,12 @@ export class BankAccountService {
       return cash.id;
     }
 
-    const bank = await this.ensureDefaultBank(businessId, 'Primary Bank', undefined, userId);
+    const bank = await this.ensureDefaultBank(
+      businessId,
+      'Primary Bank',
+      undefined,
+      userId,
+    );
     return bank.id;
   }
 
@@ -167,10 +172,7 @@ export class BankAccountService {
       throw new AppError('NOT_FOUND', 'Bank account not found', 404);
     }
     if (existing.type === 'cash') {
-      if (
-        input.is_active === false ||
-        input.display_name !== undefined
-      ) {
+      if (input.is_active === false || input.display_name !== undefined) {
         throw new AppError(
           'VALIDATION_ERROR',
           'Cash in hand account cannot be renamed or deactivated',
@@ -202,7 +204,9 @@ export class BankAccountService {
       ...(input.opening_balance_as_of !== undefined
         ? { openingBalanceAsOf: input.opening_balance_as_of }
         : {}),
-      ...(input.is_default !== undefined ? { isDefault: input.is_default } : {}),
+      ...(input.is_default !== undefined
+        ? { isDefault: input.is_default }
+        : {}),
       ...(input.is_active !== undefined ? { isActive: input.is_active } : {}),
       updatedBy: userId ?? null,
     });
@@ -216,7 +220,9 @@ export class BankAccountService {
     businessId: string,
     accountId: string,
     userId: string | undefined,
-    movementRepo: { hasMovementsForAccount: (b: string, a: string) => Promise<boolean> },
+    movementRepo: {
+      hasMovementsForAccount: (b: string, a: string) => Promise<boolean>;
+    },
   ) {
     const existing = await this.repo().findById(businessId, accountId);
     if (!existing) {

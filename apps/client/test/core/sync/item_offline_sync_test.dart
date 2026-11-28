@@ -12,8 +12,13 @@ import 'package:billing_baba/core/sync/network/sync_api.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
 import 'package:billing_baba/features/inventory/data/godown_sync.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
+import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
+import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/data/unit_sync.dart';
@@ -22,11 +27,13 @@ import 'package:billing_baba/features/parties/data/party_sync.dart';
 import 'package:billing_baba/features/settings/data/business_settings_sync.dart';
 import 'package:billing_baba/features/settings/data/tax_rate_sync.dart';
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/sync_test_session.dart';
 
 class _FakeSyncApi extends SyncApi {
   _FakeSyncApi() : super(Dio());
@@ -98,9 +105,8 @@ void main() {
   late SyncState lastState;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      StorageKeys.lastOpenedBusinessId: 'biz-1',
-    });
+    LicenseMutationGate.instance.setLicensed(true);
+    SharedPreferences.setMockInitialValues(syncTestSession('biz-1'));
     final prefs = await SharedPreferences.getInstance();
     storage = StorageService(preferences: prefs);
     db = AppDatabase(NativeDatabase.memory());
@@ -116,6 +122,9 @@ void main() {
       businessIdReader: () =>
           storage.read(StorageKeys.lastOpenedBusinessId) ?? '',
       deviceIdReader: () => '22222222-2222-2222-2222-222222222222',
+      stockLocal: InventoryStockLocalDataSource(db),
+      godowns: GodownLocalSource(db),
+      itemLocations: ItemLocationLocalSource(db),
     );
 
     final identity = SyncDeviceIdentity(
@@ -161,22 +170,44 @@ void main() {
     expect(result, isNotNull);
   }
 
+  test('rejects duplicate item name locally', () async {
+    await repo.create(
+      const CreateItemRequest(name: 'Widget A', baseUnit: 'piece'),
+    );
+
+    expect(
+      () => repo.create(
+        const CreateItemRequest(name: 'widget a', baseUnit: 'piece'),
+      ),
+      throwsA(
+        isA<InventoryException>().having(
+          (e) => e.message,
+          'message',
+          'Item with this name already exists.',
+        ),
+      ),
+    );
+
+    final listed = await items.listActive('biz-1');
+    expect(listed, hasLength(1));
+  });
+
   test(
     'offline create/update/delete writes Drift + pending queue jobs',
     () async {
       final created = await repo.create(
         const CreateItemRequest(name: 'Widget A', baseUnit: 'piece'),
       );
-      expect(created.name, 'Widget A');
+      expect(created.name, 'WIDGET A');
 
       final listed = await items.listActive('biz-1');
-      expect(listed.map((i) => i.name), ['Widget A']);
+      expect(listed.map((i) => i.name), ['WIDGET A']);
 
       var pending = await queue.listPending();
       expect(pending, hasLength(1));
       expect(pending.first.entityType, 'items');
       expect(pending.first.operation, SyncQueueOperation.create);
-      expect(SyncJob.domainOnly(pending.first.payload)['name'], 'Widget A');
+      expect(SyncJob.domainOnly(pending.first.payload)['name'], 'WIDGET A');
       expect(SyncJob.readBaseSyncVersion(pending.first.payload), 0);
 
       await repo.update(
@@ -242,10 +273,10 @@ void main() {
     expect(await queue.pendingCount(), 0);
     final row = await items.getById(created.id);
     expect(row!.syncVersion, 5);
-    expect(row.name, 'Replay');
+    expect(row.name, 'REPLAY');
   });
 
-  test('CONFLICT keeps local row and marks queue conflict', () async {
+  test('repeated CONFLICT keeps local row and retries later', () async {
     final created = await repo.create(
       const CreateItemRequest(name: 'LocalWins', baseUnit: 'piece'),
     );
@@ -270,15 +301,16 @@ void main() {
     await syncNow();
 
     final row = await items.getById(created.id);
-    expect(row!.name, 'LocalWins');
+    expect(row!.name, 'LOCALWINS');
     expect(row.syncVersion, 0);
 
     final jobs = await (db.select(
       db.syncQueue,
     )..where((t) => t.entityId.equals(created.id))).get();
     expect(jobs, hasLength(1));
-    expect(jobs.first.status, SyncQueueStatus.conflict.wire);
-    expect(lastState.lastResultMessage, contains('conflicts=1'));
+    expect(jobs.first.status, SyncQueueStatus.failed.wire);
+    expect(jobs.first.nextRetryAt, isNotNull);
+    expect(lastState.lastResultMessage, contains('failures=1'));
   });
 
   test('pull upserts, soft-deletes, and advances cursor', () async {
@@ -347,6 +379,52 @@ void main() {
     expect(lastState.lastResultMessage, contains('pull=1'));
   });
 
+  test(
+    'create with opening stock records local quantity and sync payload',
+    () async {
+      const godownId = '11111111-1111-1111-1111-111111111111';
+      await db
+          .into(db.godownsLocal)
+          .insertOnConflictUpdate(
+            GodownsLocalCompanion.insert(
+              id: godownId,
+              businessId: 'biz-1',
+              name: 'Main',
+              isDefault: const Value(true),
+              syncVersion: const Value(1),
+              createdAt: DateTime.utc(2026),
+              updatedAt: DateTime.utc(2026),
+            ),
+          );
+
+      final created = await repo.create(
+        const CreateItemRequest(
+          name: 'With Opening',
+          baseUnit: 'piece',
+          openingQuantity: '12',
+          openingCostPerUnit: '8',
+          openingGodownId: godownId,
+        ),
+      );
+
+      expect(created.openingStock?.totalQuantity, '12');
+
+      final stockLocal = InventoryStockLocalDataSource(db);
+      final qty = await stockLocal.totalQuantityForItem(
+        businessId: 'biz-1',
+        itemId: created.id,
+      );
+      expect(qty, 12);
+
+      final pending = await queue.listPending();
+      expect(pending, hasLength(1));
+      expect(
+        SyncJob.domainOnly(pending.first.payload)['opening_quantity'],
+        '12',
+      );
+    },
+  );
+
   test('items and pending jobs persist across DB reopen', () async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     final dir = await Directory.systemTemp.createTemp('bb-item-persist-');
@@ -364,6 +442,9 @@ void main() {
       syncQueue: queue1,
       remote: InventoryRemoteDataSource(Dio()),
       businessIdReader: () => 'biz-1',
+      stockLocal: InventoryStockLocalDataSource(db1),
+      godowns: GodownLocalSource(db1),
+      itemLocations: ItemLocationLocalSource(db1),
     );
 
     final created = await repo1.create(
@@ -377,7 +458,7 @@ void main() {
 
     final listed = await items2.listActive('biz-1');
     expect(listed.single.id, created.id);
-    expect(listed.single.name, 'Persisted');
+    expect(listed.single.name, 'PERSISTED');
 
     final pending = await queue2.listPending();
     expect(pending, hasLength(1));
@@ -386,5 +467,59 @@ void main() {
 
     await db2.close();
     await dir.delete(recursive: true);
+  });
+
+  test('item update persists rack location locally for edit hydrate', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final queue = SyncQueue(db);
+    final items = ItemLocalSource(db);
+    final locations = ItemLocationLocalSource(db);
+    await db
+        .into(db.godownsLocal)
+        .insertOnConflictUpdate(
+          GodownsLocalCompanion.insert(
+            id: 'godown-1',
+            businessId: 'biz-1',
+            name: 'Main',
+            isDefault: const Value(true),
+            syncVersion: const Value(1),
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          ),
+        );
+
+    final repo = ItemMasterRepository(
+      local: items,
+      syncQueue: queue,
+      remote: InventoryRemoteDataSource(Dio()),
+      businessIdReader: () => 'biz-1',
+      deviceIdReader: () => '22222222-2222-2222-2222-222222222222',
+      stockLocal: InventoryStockLocalDataSource(db),
+      godowns: GodownLocalSource(db),
+      itemLocations: locations,
+    );
+
+    final created = await repo.create(
+      const CreateItemRequest(
+        name: 'Rack Item',
+        baseUnit: 'Pcs',
+        location: CreateItemLocationRequest(
+          godownId: 'godown-1',
+          rack: 'A-12',
+        ),
+      ),
+    );
+
+    final detail = await repo.getActive(created.id);
+    expect(detail?.locations, hasLength(1));
+    expect(detail?.locations.first.rack, 'A-12');
+
+    final stored = await locations.listForItem(
+      businessId: 'biz-1',
+      itemId: created.id,
+    );
+    expect(stored.single.rack, 'A-12');
+
+    await db.close();
   });
 }

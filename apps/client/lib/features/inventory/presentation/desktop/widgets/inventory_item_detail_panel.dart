@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:billing_baba/features/inventory/application/inventory_item_share_handler.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
 import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
@@ -61,6 +64,19 @@ class InventoryItemDetailPanel extends ConsumerWidget {
         onAction: mode == InventoryDetailHeaderMode.product
             ? () => showAdjustStockDialog(context, item: displayItem)
             : null,
+        onShareChannelSelected: (channel) {
+          unawaited(
+            InventoryItemShareHandler.share(
+              context: context,
+              ref: ref,
+              channel: channel,
+              item: displayItem,
+              mode: mode,
+              stockMetrics: stockMetrics,
+              categoryName: contextData.categoryName,
+            ),
+          );
+        },
       ),
       body: InventoryTransactionsTable(
         itemId: itemId,

@@ -179,26 +179,32 @@ class _ProductTransactionDetailDialog extends StatelessWidget {
         : transaction.referenceNo;
   }
 
-  static String? _documentRoute(ProductTransaction transaction) {
-    final documentId = transaction.referenceDocumentId;
-    if (documentId == null || documentId.isEmpty) return null;
+  static String? _documentRoute(ProductTransaction transaction) =>
+      productTransactionDocumentRoute(transaction);
+}
 
-    final type = (transaction.referenceDocumentType ?? '').toLowerCase();
-    if (type.contains('purchase')) {
-      return '${AppRoutes.editPurchase}/$documentId';
-    }
-    if (type.contains('sales')) {
-      return '${AppRoutes.editSale}/$documentId';
-    }
+/// Deep link to the sale/purchase document for a product transaction, if any.
+String? productTransactionDocumentRoute(ProductTransaction transaction) {
+  final documentId = transaction.referenceDocumentId;
+  if (documentId == null || documentId.isEmpty) return null;
 
-    return switch (transaction.movementType) {
-      'purchase' || 'purchase_document' || 'purchase_return' =>
-        '${AppRoutes.editPurchase}/$documentId',
-      'sale' || 'sales_document' || 'sales_return' =>
-        '${AppRoutes.editSale}/$documentId',
-      _ => null,
-    };
+  final type = (transaction.referenceDocumentType ?? '').toLowerCase();
+  if (type.contains('purchase')) {
+    return '${AppRoutes.editPurchase}/$documentId';
   }
+  if (type.contains('sales')) {
+    return '${AppRoutes.editSale}/$documentId';
+  }
+
+  return switch (transaction.movementType) {
+    'purchase' ||
+    'purchase_document' ||
+    'purchase_return' => '${AppRoutes.editPurchase}/$documentId',
+    'sale' ||
+    'sales_document' ||
+    'sales_return' => '${AppRoutes.editSale}/$documentId',
+    _ => null,
+  };
 }
 
 class _DetailRow extends StatelessWidget {
@@ -232,7 +238,8 @@ class _DetailRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: valueStyle ??
+              style:
+                  valueStyle ??
                   const TextStyle(
                     fontSize: 13,
                     color: AppColors.textPrimary,

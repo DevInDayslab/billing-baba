@@ -39,6 +39,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'business_service.g.dart';
 
+typedef BusinessCreateProgressCallback =
+    void Function({required int progress, required String message});
+
 @Riverpod(keepAlive: true)
 Future<BusinessService> businessService(Ref ref) async {
   final api = await ref.watch(apiClientProvider.future);
@@ -84,21 +87,26 @@ class BusinessService {
       }
     }
 
-    if (!forceRefresh) {
+    if (!forceRefresh && !await _cacheHasLoginSummaries()) {
       final cached = await _loadFromCache(selectedId);
       if (cached.isNotEmpty) {
-        unawaited(_refreshInBackground(accountId, selectedId));
+        unawaited(_refreshInBackground(accountId));
         return cached;
       }
     }
 
     try {
       final remote = await _repository.listBusinesses();
+      final remoteJson = remote.map(_businessToJson).toList();
       if (accountId != null) {
-        await _cache.saveBusinesses(
-          remote.map(_businessToJson).toList(),
-          accountId: accountId,
-        );
+        final previousCached = await _cache.readBusinesses();
+        final merged = _mergeCachedBrandingFields(previousCached, remoteJson);
+        await _cache.saveBusinesses(merged, accountId: accountId);
+        return merged
+            .map(
+              (json) => _toModel(BusinessDetailDto.fromJson(json), selectedId),
+            )
+            .toList();
       }
       return remote.map((b) => _toModel(b, selectedId)).toList();
     } on DioException {
@@ -118,24 +126,79 @@ class BusinessService {
     return id;
   }
 
-  Future<void> _refreshInBackground(
-    String? accountId,
-    String? selectedId,
-  ) async {
+  /// True right after login, before `GET /businesses` has filled the cache.
+  /// Those rows are only an offline fallback.
+  Future<bool> _cacheHasLoginSummaries() async {
+    final cached = await _cache.readBusinesses();
+    return cached.any((row) => row[BusinessCache.loginSummaryKey] == true);
+  }
+
+  Future<void> _refreshInBackground(String? accountId) async {
     try {
       final previousCached = await _cache.readBusinesses();
       final remote = await _repository.listBusinesses();
       final remoteJson = remote.map(_businessToJson).toList();
+      final merged = _mergeCachedBrandingFields(previousCached, remoteJson);
       if (accountId != null) {
-        await _cache.saveBusinesses(remoteJson, accountId: accountId);
+        await _cache.saveBusinesses(merged, accountId: accountId);
       }
-      if (!_businessListsJsonEqual(previousCached, remoteJson) &&
-          _ref.mounted) {
-        _ref.invalidate(businessListProvider);
+      if (!_businessListsJsonEqual(previousCached, merged) && _ref.mounted) {
+        unawaited(
+          Future.microtask(() {
+            if (_ref.mounted) {
+              // The list depends on this service, so Ref.read would throw
+              // CircularDependencyError in debug builds.
+              unawaited(
+                _ref.container.read(businessListProvider.notifier).refresh(),
+              );
+            }
+          }),
+        );
       }
     } on DioException {
       // Keep showing cache.
     }
+  }
+
+  /// `/businesses` often omits logos; keep locally known branding on refresh.
+  List<Map<String, dynamic>> _mergeCachedBrandingFields(
+    List<Map<String, dynamic>> previousCached,
+    List<Map<String, dynamic>> remoteJson,
+  ) {
+    if (previousCached.isEmpty) return remoteJson;
+
+    final previousById = {
+      for (final business in previousCached) business['id'] as String: business,
+    };
+
+    return remoteJson.map((remote) {
+      final id = remote['id'];
+      if (id is! String) return remote;
+      final previous = previousById[id];
+      if (previous == null) return remote;
+
+      var merged = remote;
+      for (final field in [
+        'logo_url',
+        'owner_name',
+        'phone',
+        'email',
+        'address',
+      ]) {
+        final remoteValue = remote[field];
+        final cachedValue = previous[field];
+        final remoteEmpty =
+            remoteValue == null ||
+            (remoteValue is String && remoteValue.trim().isEmpty);
+        final cachedPresent =
+            cachedValue != null &&
+            (cachedValue is! String || cachedValue.trim().isNotEmpty);
+        if (remoteEmpty && cachedPresent) {
+          merged = {...merged, field: cachedValue};
+        }
+      }
+      return merged;
+    }).toList();
   }
 
   bool _businessListsJsonEqual(
@@ -176,11 +239,17 @@ class BusinessService {
         state: request.state,
         currency: request.currency,
         address: request.address,
+        pincode: request.pincode,
+        upiId: request.upiId,
         refreshToken: refreshToken,
       );
 
       final outcome = await _repository.createBusiness(enriched);
-      await _syncPendingCreates();
+      try {
+        await _syncPendingCreates();
+      } on Object {
+        // Primary create succeeded; stale pending rows can sync later.
+      }
       return outcome;
     } on DioException catch (e) {
       final validation = ApiErrorParser.parseValidation(e);
@@ -217,6 +286,8 @@ class BusinessService {
           state: item['state'] as String?,
           currency: item['currency'] as String?,
           address: item['address'] as String?,
+          pincode: item['pincode'] as String?,
+          upiId: item['upi_id'] as String?,
         ),
       );
     }
@@ -425,6 +496,47 @@ class BusinessService {
     await _ref.read(authProvider.notifier).selectBusiness(businessId);
   }
 
+  Future<BusinessProfileModel?> _resolveStoredProfileFallback(
+    String? businessId,
+  ) async {
+    if (businessId == null || businessId.isEmpty) return null;
+
+    final cached = await _cache.readBusinessProfile();
+    if (cached != null && cached.id == businessId) {
+      return cached;
+    }
+
+    for (final business in await readCachedBusinesses()) {
+      if (business.id == businessId) {
+        return BusinessProfileModel(
+          id: business.id,
+          name: business.name,
+          ownerName: business.ownerName,
+          phone: business.phone,
+          email: business.email,
+          gstin: business.gstin,
+          address: business.address,
+          logoUrl: business.logoUrl,
+        );
+      }
+    }
+
+    final authBusinesses = _ref.read(authProvider).session?.businesses;
+    if (authBusinesses != null) {
+      for (final business in authBusinesses) {
+        if (business.id == businessId) {
+          return BusinessProfileModel(
+            id: business.id,
+            name: business.name,
+            gstin: business.gstin,
+          );
+        }
+      }
+    }
+
+    return null;
+  }
+
   Future<BusinessProfileModel> fetchBusinessProfile({
     bool forceRefresh = false,
   }) async {
@@ -502,11 +614,19 @@ class BusinessService {
         return remote;
       }
 
-      final cached = await _cache.readBusinessProfile();
-      if (cached != null &&
-          (selectedBusinessId == null || cached.id == selectedBusinessId)) {
-        return cached;
+      if (ApiErrorParser.errorCode(e) == 'LICENSE_REQUIRED') {
+        final fallback = await _resolveStoredProfileFallback(
+          selectedBusinessId ?? scopeId,
+        );
+        if (fallback != null) {
+          BusinessProfileDebugLog.log(
+            'Returning stored business profile (preview — no license)',
+          );
+          return fallback;
+        }
       }
+
+      // Do not mask server/schema errors with a stale partial profile.
       rethrow;
     }
   }
@@ -595,7 +715,7 @@ class BusinessService {
     return BusinessModel(
       id: dto.id,
       name: dto.name,
-      syncStatus: SyncStatus.on,
+      syncStatus: dto.syncStatus,
       isShared: dto.isShared,
       isCurrent: selectedId != null && selectedId == dto.id,
       gstin: dto.gstin,
@@ -606,7 +726,12 @@ class BusinessService {
       role: dto.role,
       logoUrl: dto.logoUrl,
       scheduledDeletionAt: dto.scheduledDeletionAt,
+      createdAt: dto.createdAt,
     );
+  }
+
+  Future<void> upsertCreatedBusinessInCache(BusinessDetailDto dto) async {
+    await _cache.upsertBusinessEntry(_businessToJson(dto));
   }
 
   Map<String, dynamic> _businessToJson(BusinessDetailDto dto) => {
@@ -622,10 +747,30 @@ class BusinessService {
     'is_shared': dto.isShared,
     'logo_url': dto.logoUrl,
     'scheduled_deletion_at': dto.scheduledDeletionAt?.toIso8601String(),
+    'created_at': dto.createdAt?.toIso8601String(),
+    'sync_status': dto.syncStatus == SyncStatus.off ? 'off' : 'on',
   };
 
-  Future<void> scheduleBusinessDeletion(String businessId) async {
+  Future<void> updateCachedBusinessSyncStatus(
+    String businessId,
+    SyncStatus status,
+  ) async {
+    await _cache.updateBusinessSyncStatus(
+      businessId,
+      syncOn: status == SyncStatus.on,
+    );
+  }
+
+  Future<void> scheduleBusinessDeletion(
+    String businessId, {
+    required DateTime scheduledDeletionAt,
+  }) async {
     await _repository.scheduleBusinessDeletion(businessId);
+    // The list loads cache-first, so a stale row would undo the pending state.
+    await _cache.updateBusinessScheduledDeletion(
+      businessId,
+      scheduledDeletionAt,
+    );
     final selectedId = _cache.readLastOpenedBusinessId();
     if (selectedId == businessId) {
       final storage = await _ref.read(storageServiceProvider.future);
@@ -688,8 +833,17 @@ class BusinessSelectionFailed implements Exception {
   String toString() => message;
 }
 
-bool authHasBusinessScope(AuthState auth) =>
-    auth.status == AuthStatus.authenticated && auth.session?.user.role != null;
+bool authHasBusinessScope(AuthState auth) {
+  if (auth.status != AuthStatus.authenticated) return false;
+  final token = auth.session?.accessToken;
+  if (token == null || token.isEmpty) return false;
+  final businessId = JwtUtils.businessId(token);
+  final role = JwtUtils.role(token);
+  return businessId != null &&
+      businessId.isNotEmpty &&
+      role != null &&
+      role.isNotEmpty;
+}
 
 class BusinessOfflineException implements Exception {
   const BusinessOfflineException();
@@ -781,8 +935,9 @@ class BusinessList extends _$BusinessList {
       );
       _ensureOpenRefMounted('after invalidate');
 
-      BusinessOpenDebugLog.step('openBusiness', 'warm providers');
-      await warmBusinessScopedProviders(ref, businessId: id);
+      BusinessOpenDebugLog.step('openBusiness', 'warm providers (critical)');
+      await warmBusinessScopedProvidersCritical(ref, businessId: id);
+      unawaited(warmBusinessScopedProvidersDeferred(ref, businessId: id));
       BusinessOpenDebugLog.step('openBusiness', 'complete');
     } finally {
       SyncPauseGate.instance.resume();
@@ -804,36 +959,134 @@ class BusinessList extends _$BusinessList {
     );
   }
 
-  Future<BusinessModel> createBusiness(CreateBusinessRequest request) async {
-    final service = await ref.read(businessServiceProvider.future);
-    final outcome = await service.createBusiness(request);
-
-    if (outcome.session != null) {
-      await ref
-          .read(authProvider.notifier)
-          .commitSessionAfterBusinessCreate(
-            outcome.session!,
-            businessId: outcome.business.id,
-          );
+  Future<BusinessModel> createBusiness(
+    CreateBusinessRequest request, {
+    BusinessCreateProgressCallback? onProgress,
+  }) async {
+    void report(int progress, String message) {
+      try {
+        onProgress?.call(progress: progress, message: message);
+      } on Object {
+        // Progress UI must never block business creation.
+      }
     }
 
-    await _activateBusiness(outcome.business.id);
-    _ensureOpenRefMounted('createBusiness after activate');
+    report(8, 'Creating your business…');
+    final service = await ref.read(businessServiceProvider.future);
+    final outcome = await service.createBusiness(request);
+    report(35, 'Securing your account…');
+    SyncPauseGate.instance.pause();
+    late final BusinessModel model;
+    try {
+      if (outcome.session != null) {
+        await ref
+            .read(authProvider.notifier)
+            .commitSessionAfterBusinessCreate(
+              outcome.session!,
+              businessId: outcome.business.id,
+            );
+      }
 
-    await ref.read(authProvider.notifier).refreshBusinesses();
-    await service.fetchBusinesses(forceRefresh: true);
-    invalidateAllBusinessScopedProviders(
-      ref,
-      includeBusinessService: false,
-    );
-    _ensureOpenRefMounted('createBusiness after invalidate');
+      report(48, 'Opening your business…');
+      await _activateBusiness(outcome.business.id);
+      _ensureOpenRefMounted('createBusiness after activate');
 
-    await warmBusinessScopedProviders(ref, businessId: outcome.business.id);
-    await refresh();
-    return service.businessModelFromDetail(
-      outcome.business,
-      selectedId: outcome.business.id,
+      model = service.businessModelFromDetail(
+        outcome.business,
+        selectedId: outcome.business.id,
+      );
+      await service.upsertCreatedBusinessInCache(outcome.business);
+
+      report(58, 'Preparing your workspace…');
+      invalidateAllBusinessScopedProviders(
+        ref,
+        includeBusinessService: false,
+      );
+      _ensureOpenRefMounted('createBusiness after invalidate');
+
+      report(68, 'Loading essentials…');
+      try {
+        await warmBusinessScopedProvidersCritical(
+          ref,
+          businessId: outcome.business.id,
+        );
+      } on Object catch (error) {
+        BusinessOpenDebugLog.step(
+          'createBusiness',
+          'warm-critical failed ($error)',
+        );
+      }
+      unawaited(
+        warmBusinessScopedProvidersDeferred(
+          ref,
+          businessId: outcome.business.id,
+        ),
+      );
+
+      state = AsyncData(
+        _mergeCreatedBusiness(state.asData?.value ?? [], model),
+      );
+    } finally {
+      SyncPauseGate.instance.resume();
+    }
+
+    unawaited(_refreshBusinessListInBackground(service));
+    report(82, 'Almost ready…');
+    return model;
+  }
+
+  List<BusinessModel> _mergeCreatedBusiness(
+    List<BusinessModel> existing,
+    BusinessModel created,
+  ) {
+    final others = existing
+        .where((business) => business.id != created.id)
+        .map((business) => business.copyWith(isCurrent: false))
+        .toList();
+    return [...others, created.copyWith(isCurrent: true)];
+  }
+
+  Future<void> _refreshBusinessListInBackground(BusinessService service) async {
+    try {
+      final remote = await service.fetchBusinesses(forceRefresh: true);
+      if (ref.mounted) {
+        state = AsyncData(remote);
+      }
+    } on Object {
+      // Optimistic list is already shown.
+    }
+  }
+
+  void markCloudBackupSynced(String businessId) {
+    final businesses = state.asData?.value;
+    if (businesses == null) return;
+
+    state = AsyncData(
+      businesses
+          .map(
+            (business) => business.id == businessId
+                ? business.copyWith(syncStatus: SyncStatus.on)
+                : business,
+          )
+          .toList(),
     );
+  }
+
+  Future<void> applySyncStatus(String businessId, SyncStatus status) async {
+    final businesses = state.asData?.value;
+    if (businesses != null) {
+      state = AsyncData(
+        businesses
+            .map(
+              (business) => business.id == businessId
+                  ? business.copyWith(syncStatus: status)
+                  : business,
+            )
+            .toList(),
+      );
+    }
+    final service = await ref.read(businessServiceProvider.future);
+    await service.updateCachedBusinessSyncStatus(businessId, status);
   }
 
   void applyProfileUpdate(BusinessProfileModel profile) {
@@ -859,6 +1112,8 @@ class BusinessList extends _$BusinessList {
                     role: business.role,
                     logoUrl: profile.logoUrl,
                     scheduledDeletionAt: business.scheduledDeletionAt,
+                    createdAt: business.createdAt,
+                    salesLastWeek: business.salesLastWeek,
                   )
                 : business,
           )
@@ -866,13 +1121,33 @@ class BusinessList extends _$BusinessList {
     );
   }
 
+  /// Marks the company as pending deletion right away, then confirms with the
+  /// server. The mark is undone and the error rethrown if the request fails.
   Future<void> scheduleBusinessDeletion(String id) async {
     _ensureOpenRefMounted('scheduleBusinessDeletion start');
-    final service = await ref.read(businessServiceProvider.future);
-    final activeId = await service.readActiveBusinessId();
-    final wasActive = activeId == id;
+    final scheduledDeletionAt = DateTime.now().add(const Duration(days: 30));
+    final previous = state.asData?.value
+        .where((business) => business.id == id)
+        .firstOrNull;
+    if (previous != null) {
+      _replaceBusinessInState(
+        previous.copyWith(scheduledDeletionAt: scheduledDeletionAt),
+      );
+    }
 
-    await service.scheduleBusinessDeletion(id);
+    late final BusinessService service;
+    late final bool wasActive;
+    try {
+      service = await ref.read(businessServiceProvider.future);
+      wasActive = await service.readActiveBusinessId() == id;
+      await service.scheduleBusinessDeletion(
+        id,
+        scheduledDeletionAt: scheduledDeletionAt,
+      );
+    } on Object {
+      if (previous != null && ref.mounted) _replaceBusinessInState(previous);
+      rethrow;
+    }
     _ensureOpenRefMounted('scheduleBusinessDeletion after API');
 
     if (wasActive) {
@@ -881,7 +1156,22 @@ class BusinessList extends _$BusinessList {
     }
 
     await ref.read(authProvider.notifier).refreshBusinesses();
-    await refresh();
+    // Not [refresh]: its loading state would briefly show the old row again.
+    await _refreshBusinessListInBackground(service);
+  }
+
+  void _replaceBusinessInState(BusinessModel replacement) {
+    final businesses = state.asData?.value;
+    if (businesses == null) return;
+
+    state = AsyncData(
+      businesses
+          .map(
+            (business) =>
+                business.id == replacement.id ? replacement : business,
+          )
+          .toList(),
+    );
   }
 
   Future<void> restoreScheduledBusiness(String id) async {

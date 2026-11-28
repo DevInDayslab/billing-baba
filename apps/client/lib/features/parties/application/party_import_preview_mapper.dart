@@ -1,5 +1,5 @@
 import 'package:billing_baba/features/parties/models/add_party_result.dart';
-import 'package:billing_baba/features/parties/models/party_contact_import_models.dart';
+import 'package:billing_baba/features/parties/models/contact_import_row.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/utilities/models/import_item_preview_row.dart';
 import 'package:billing_baba/features/utilities/models/import_party_preview_row.dart';
@@ -11,10 +11,29 @@ abstract final class PartyImportPreviewMapper {
   static const _uuid = Uuid();
   static const _defaultState = 'Andhra Pradesh';
 
-  static List<ImportPartyPreviewRow> fromContactStaging({
-    required List<PartyContactImportStagingRowDto> staging,
+  static List<ImportPartyPreviewRow> fromContactRows({
+    required List<ContactImportRow> contacts,
     required List<PartyModel> existingParties,
   }) {
+    return _fromContactPayload(
+      contacts
+          .map(
+            (row) => _ContactPayload(
+              displayName: row.displayName,
+              primaryPhone: row.primaryPhone,
+              email: row.email,
+              address: row.address,
+            ),
+          )
+          .toList(),
+      existingParties,
+    );
+  }
+
+  static List<ImportPartyPreviewRow> _fromContactPayload(
+    List<_ContactPayload> staging,
+    List<PartyModel> existingParties,
+  ) {
     final existingNames = {
       for (final party in existingParties) party.name.trim().toLowerCase(),
     };
@@ -179,6 +198,20 @@ abstract final class PartyImportPreviewMapper {
       importResult: importResult,
     );
   }
+}
+
+class _ContactPayload {
+  const _ContactPayload({
+    required this.displayName,
+    required this.primaryPhone,
+    this.email,
+    this.address,
+  });
+
+  final String displayName;
+  final String primaryPhone;
+  final String? email;
+  final String? address;
 }
 
 class _DisplayValues {

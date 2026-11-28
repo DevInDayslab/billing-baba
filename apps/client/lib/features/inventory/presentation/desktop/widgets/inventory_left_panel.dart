@@ -49,7 +49,6 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
     required this.itemType,
     required this.onMenuSelected,
     this.onItemDoubleTap,
-    this.onSearchMatchSelected,
     this.toolbarMenuItems = const [],
     this.onLoadMore,
     this.hasMore = false,
@@ -57,8 +56,8 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
     this.leadingIcon = Icons.inventory_2_outlined,
     this.showListFilters = true,
     this.showBulkItemsUpdateCallout = true,
-    this.qtySort = const InventoryListPanelQtySort(),
-    this.onQtySortToggle,
+    this.listSort = const InventoryListPanelSort(),
+    this.onSortToggle,
     super.key,
   });
 
@@ -90,14 +89,13 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
   final VoidCallback onAddPressed;
   final VoidCallback onImportItems;
   final void Function(String value, InventoryItem item) onMenuSelected;
-  final ValueChanged<InventoryItem>? onSearchMatchSelected;
   final List<SalesActionMenuItem> toolbarMenuItems;
   final IconData leadingIcon;
   final bool showListFilters;
   final ItemType itemType;
   final bool showBulkItemsUpdateCallout;
-  final InventoryListPanelQtySort qtySort;
-  final VoidCallback? onQtySortToggle;
+  final InventoryListPanelSort listSort;
+  final void Function(InventoryListPanelSortColumn column)? onSortToggle;
 
   @override
   ConsumerState<InventoryLeftPanel> createState() => _InventoryLeftPanelState();
@@ -106,6 +104,7 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
 class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
   bool _bulkCalloutVisible = false;
   var _bulkCalloutLoaded = false;
+  var _pointerOverItemList = false;
 
   @override
   void initState() {
@@ -164,9 +163,6 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
             searchHint: widget.searchHint,
             addButtonLabel: widget.addButtonLabel,
             initialSearchQuery: widget.searchQuery,
-            searchMatches: widget.searchQuery.trim().isEmpty
-                ? const []
-                : widget.items,
             textStyle: saleFieldTextStyle.copyWith(fontSize: 12),
             onSearchChanged: widget.onSearchChanged,
             onSearchDebounced: widget.onSearchDebounced,
@@ -176,7 +172,6 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
             onEnter: widget.onEnter,
             onAddPressed: widget.onAddPressed,
             onImportItems: widget.onImportItems,
-            onSearchMatchSelected: widget.onSearchMatchSelected,
             toolbarMenuItems: widget.toolbarMenuItems,
           ),
         ),
@@ -195,17 +190,30 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
           ),
         InventoryListHeader(
           height: inventoryListHeaderCompactHeight,
+          includeTrailingSpace: false,
           showColumnSeparators: false,
           labelStyle: InventoryStyles.listPanelCompactHeaderStyle,
           columns: [
             InventoryListColumn(
               label: widget.primaryColumnLabel,
               flex: inventoryListPrimaryColumnFlex,
+              sortable: widget.onSortToggle != null,
+              isSorted: widget.listSort.isSorted(
+                InventoryListPanelSortColumn.name,
+              ),
+              sortAscending: widget.listSort.isAscending(
+                InventoryListPanelSortColumn.name,
+              ),
+              onSort: widget.onSortToggle == null
+                  ? null
+                  : () => widget.onSortToggle!(
+                      InventoryListPanelSortColumn.name,
+                    ),
             ),
             InventoryListColumn(
               label: widget.secondaryColumnLabel,
-              fixedWidth: inventoryListQtyHeaderWidth,
               alignEnd: true,
+              fixedWidth: inventoryListCompactQtyHeaderBandWidth,
               leading: widget.showListFilters
                   ? InventoryItemsFilterTrigger(
                       compact: true,
@@ -215,45 +223,66 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
                           .apply,
                     )
                   : null,
-              sortable: widget.onQtySortToggle != null,
-              isSorted: widget.qtySort.isSorted,
-              sortAscending: widget.qtySort.isAscending,
-              onSort: widget.onQtySortToggle,
+              sortable: widget.onSortToggle != null,
+              isSorted: widget.listSort.isSorted(
+                InventoryListPanelSortColumn.quantity,
+              ),
+              sortAscending: widget.listSort.isAscending(
+                InventoryListPanelSortColumn.quantity,
+              ),
+              onSort: widget.onSortToggle == null
+                  ? null
+                  : () => widget.onSortToggle!(
+                      InventoryListPanelSortColumn.quantity,
+                    ),
             ),
           ],
         ),
         Expanded(
-          child: InventoryAsyncList<InventoryItem>(
-            asyncValue: widget.itemsAsync,
-            items: widget.items,
-            showCachedWhileLoading: true,
-            estimatedItemExtent: inventoryItemListRowHeight,
-            onRefresh: widget.onRefresh,
-            onLoadMore: widget.onLoadMore,
-            hasMore: widget.hasMore,
-            isLoadingMore: widget.isLoadingMore,
-            emptyMessage: widget.emptyMessage,
-            onPrefetchItems: (window) {
-              ref.read(inventoryListImageWarmupProvider).warmItems(window);
+          child: MouseRegion(
+            onEnter: (_) {
+              if (!_pointerOverItemList) {
+                setState(() => _pointerOverItemList = true);
+              }
             },
-            itemBuilder: (context, item, index) {
-              return InventoryItemListTile(
-                key: ValueKey(item.id),
-                item: item,
-                title: item.name,
-                trailingValue: widget.trailingValueBuilder(item),
-                trailingColor: widget.trailingColorBuilder(item),
-                isSelected: item.id == widget.selectedId,
-                isFocused: index == widget.focusedIndex,
-                searchQuery: widget.searchQuery,
-                leadingIcon: widget.leadingIcon,
-                onTap: () => widget.onItemSelected(item.id),
-                onDoubleTap: widget.onItemDoubleTap == null
-                    ? null
-                    : () => widget.onItemDoubleTap!(item),
-                onMenuSelected: (value) => widget.onMenuSelected(value, item),
-              );
+            onExit: (_) {
+              if (_pointerOverItemList) {
+                setState(() => _pointerOverItemList = false);
+              }
             },
+            child: InventoryAsyncList<InventoryItem>(
+              asyncValue: widget.itemsAsync,
+              items: widget.items,
+              showCachedWhileLoading: true,
+              estimatedItemExtent: inventoryItemListRowHeight,
+              onRefresh: widget.onRefresh,
+              onLoadMore: widget.onLoadMore,
+              hasMore: widget.hasMore,
+              isLoadingMore: widget.isLoadingMore,
+              emptyMessage: widget.emptyMessage,
+              onPrefetchItems: (window) {
+                ref.read(inventoryListImageWarmupProvider).warmItems(window);
+              },
+              itemBuilder: (context, item, index) {
+                return InventoryItemListTile(
+                  key: ValueKey(item.id),
+                  item: item,
+                  title: item.name,
+                  trailingValue: widget.trailingValueBuilder(item),
+                  trailingColor: widget.trailingColorBuilder(item),
+                  isSelected: item.id == widget.selectedId,
+                  isFocused: index == widget.focusedIndex,
+                  suppressFocusHighlight: _pointerOverItemList,
+                  searchQuery: widget.searchQuery,
+                  leadingIcon: widget.leadingIcon,
+                  onTap: () => widget.onItemSelected(item.id),
+                  onDoubleTap: widget.onItemDoubleTap == null
+                      ? null
+                      : () => widget.onItemDoubleTap!(item),
+                  onMenuSelected: (value) => widget.onMenuSelected(value, item),
+                );
+              },
+            ),
           ),
         ),
       ],

@@ -1,0 +1,73 @@
+# Website CI for apps/website (billingbaba.com).
+# On push to main, triggers Vercel deploy hook when WEBSITE_DEPLOY_HOOK_URL is set.
+
+name: Website CI
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'apps/website/**'
+      - '.github/workflows/website-ci.yml'
+  push:
+    branches:
+      - develop
+      - main
+    paths:
+      - 'apps/website/**'
+      - '.github/workflows/website-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: website-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: apps/website
+
+jobs:
+  ci:
+    name: Typecheck, test, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run lint
+
+      - name: Test
+        run: bun run test
+
+      - name: Build
+        run: bun run build
+
+  deploy-production:
+    name: Trigger production deploy
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Vercel deploy hook
+        env:
+          WEBSITE_DEPLOY_HOOK_URL: ${{ secrets.WEBSITE_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$WEBSITE_DEPLOY_HOOK_URL" ]; then
+            echo "WEBSITE_DEPLOY_HOOK_URL not set — skipping website redeploy hook"
+            exit 0
+          fi
+          curl -fsS -X POST "$WEBSITE_DEPLOY_HOOK_URL"
+          echo "Website deploy hook invoked."

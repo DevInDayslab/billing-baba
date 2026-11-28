@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.d
 import 'package:billing_baba/features/inventory/models/dto/unit_dto.dart';
 import 'package:billing_baba/features/inventory/models/requests/unit_requests.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _unitsEntity = 'unit_definitions';
@@ -73,6 +74,7 @@ class UnitMasterRepository {
   }
 
   Future<UnitDetailDto> create(CreateUnitRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -112,6 +114,7 @@ class UnitMasterRepository {
   }
 
   Future<UnitDetailDto> update(String id, UpdateUnitRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
@@ -158,6 +161,7 @@ class UnitMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
@@ -182,7 +186,10 @@ class UnitMasterRepository {
     }
 
     final count = await _local.countActive(businessId);
-    if (count > 0) return;
+    if (count > 0) {
+      await _ensureDefaultLocalUnits(businessId);
+      return;
+    }
     try {
       var page = 1;
       while (true) {
@@ -219,9 +226,18 @@ class UnitMasterRepository {
   }
 
   Future<void> _ensureDefaultLocalUnits(String businessId) async {
-    if (await _local.countActive(businessId) > 0) return;
+    final existing = await _local.listActive(businessId);
+    final seenIds = {for (final unit in existing) unit.id};
+    final seenShortNames = {
+      for (final unit in existing) unit.shortName.toLowerCase(),
+    };
+    // The server's built-in units use other short names ("Hr" for HOUR).
+    final seenNames = {for (final unit in existing) unit.name.toLowerCase()};
     final now = DateTime.now().toUtc();
     for (final seed in defaultInventoryUnitSeeds) {
+      if (seenIds.contains(seed.id)) continue;
+      if (seenNames.contains(seed.fullName.toLowerCase())) continue;
+      if (seenShortNames.contains(seed.shortName.toLowerCase())) continue;
       await _local.upsertRow(
         id: seed.id,
         businessId: businessId,
@@ -233,6 +249,22 @@ class UnitMasterRepository {
         isSystem: true,
         isActive: true,
         deviceId: _deviceIdReader?.call(),
+      );
+      await _syncQueue.enqueueRowMutation(
+        businessId: businessId,
+        deviceId: _deviceIdReader?.call(),
+        entityType: _unitsEntity,
+        entityId: seed.id,
+        operation: SyncQueueOperation.create,
+        payload: _domainPayload(
+          name: seed.fullName,
+          shortName: seed.shortName,
+          symbol: null,
+          decimalPlaces: 0,
+          isSystem: true,
+          isActive: true,
+        ),
+        clientUpdatedAt: now,
       );
     }
   }

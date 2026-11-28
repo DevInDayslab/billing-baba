@@ -22,6 +22,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/godown_
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
 import 'package:billing_baba/shared/widgets/document_barcode_keyboard_host.dart';
@@ -242,6 +243,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
               child: _LabeledField(
                 label: 'Party *',
                 child: BillingNamePartySearchField(
+                  allowRelationshipStatusChange: false,
                   value: form.party,
                   selectedPartyId: form.partyId,
                   hasError: form.partyHasError,
@@ -374,11 +376,8 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                 flex: 2,
                 child: _LabeledField(
                   label: 'State of supply',
-                  child: SaleGenericSelectDropdown(
+                  child: SaleIndianStateSelectDropdown(
                     value: form.stateOfSupply,
-                    options: SaleDropdownOptions.indianStates,
-                    hintText: 'Select state',
-                    maxMenuHeight: 280,
                     onSelected: notifier.updateStateOfSupply,
                   ),
                 ),

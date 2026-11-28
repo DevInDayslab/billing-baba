@@ -1,14 +1,16 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/collaboration/application/collaboration_error_mapper.dart';
-import 'package:billing_baba/features/collaboration/application/collaboration_repository_provider.dart';
 import 'package:billing_baba/features/collaboration/application/collaboration_service_types.dart';
+import 'package:billing_baba/features/collaboration/application/company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/invitations_provider.dart';
 import 'package:billing_baba/features/collaboration/application/members_provider.dart';
 import 'package:billing_baba/features/collaboration/application/permission_preset_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/business_member.dart';
+import 'package:billing_baba/features/collaboration/domain/models/invitation.dart';
 import 'package:billing_baba/features/collaboration/domain/models/role.dart';
 import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/permission_matrix_table.dart';
 import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/role_select_field.dart';
+import 'package:billing_baba/features/collaboration/presentation/widgets/collaboration_invite_share_panel.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:flutter/material.dart';
@@ -69,6 +71,8 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog> {
   late Role _selectedRole;
   bool _isSubmitting = false;
   String? _errorMessage;
+  Invitation? _inviteSuccess;
+  String? _invitedMemberName;
 
   @override
   void initState() {
@@ -139,17 +143,10 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog> {
               ),
             );
         if (!mounted) return;
-        Navigator.of(context).pop(true);
-
-        final service = ref.read(collaborationServiceProvider);
-        service.shareViaWhatsApp(result.invitation);
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Invitation sent to $name'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        setState(() {
+          _inviteSuccess = result.invitation;
+          _invitedMemberName = name;
+        });
       }
     } on Object catch (error) {
       setState(() {
@@ -162,12 +159,46 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog> {
     }
   }
 
+  String get _businessName {
+    return ref.watch(companyAccessProvider).value?.businessName ??
+        'your business';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.isEditing) {
       return _buildEditDialog(context);
     }
+    if (_inviteSuccess != null && _invitedMemberName != null) {
+      return _buildInviteSuccessDialog(context);
+    }
     return _buildInviteDialog(context);
+  }
+
+  Widget _buildInviteSuccessDialog(BuildContext context) {
+    final invitation = _inviteSuccess!;
+    final memberName = _invitedMemberName!;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _inviteDialogMaxWidth),
+        child: Material(
+          color: AppColors.surface,
+          borderRadius: AppRadius.lgBorder,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: CollaborationInviteSharePanel(
+              invitation: invitation,
+              businessName: _businessName,
+              memberName: memberName,
+              onDone: () => Navigator.of(context).pop(true),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildInviteDialog(BuildContext context) {

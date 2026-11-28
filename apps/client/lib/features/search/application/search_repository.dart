@@ -1,6 +1,8 @@
+import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/collaboration/application/navigation_permission_registry.dart';
 import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/search/application/recent_search_storage.dart';
 import 'package:billing_baba/features/search/application/search_matcher.dart';
@@ -28,10 +30,16 @@ class SearchRepository {
     final permissions = _ref.read(permissionServiceProvider);
     final general =
         _ref.read(generalSettingsProvider).value ?? GeneralSettings.defaults();
+    final hiddenLedgerEnabled = _ref.read(partyHiddenLedgerEnabledProvider);
+    final showCompanySwitcher = _ref
+        .read(accountCompanyAccessProvider)
+        .showCompanySwitcher;
     final pages = SearchMatcher.filter(
       items: SearchRegistry.visiblePages(
         permissions,
         generalSettings: general,
+        hiddenLedgerEnabled: hiddenLedgerEnabled,
+        showCompanySwitcher: showCompanySwitcher,
       ),
       query: query,
     );
@@ -51,11 +59,16 @@ class SearchRepository {
   /// Suggested pages only — sync, no I/O.
   List<SearchResultSection> suggestedSections() {
     final permissions = _ref.read(permissionServiceProvider);
+    final hiddenLedgerEnabled = _ref.read(partyHiddenLedgerEnabledProvider);
     final suggestedItems = <SearchItem>[];
     for (final id in SearchShortcuts.suggestedPageIds) {
       final item = SearchRegistry.byId(id);
       if (item == null || item.route == null) continue;
-      if (!NavigationPermissionRegistry.isVisible(item.route!, permissions)) {
+      if (!NavigationPermissionRegistry.isVisible(
+        item.route!,
+        permissions,
+        hiddenLedgerEnabled: hiddenLedgerEnabled,
+      )) {
         continue;
       }
       suggestedItems.add(item);

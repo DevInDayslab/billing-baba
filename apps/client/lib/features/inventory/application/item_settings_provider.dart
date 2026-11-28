@@ -5,6 +5,7 @@ import 'package:billing_baba/features/settings/application/settings_save_message
 import 'package:billing_baba/features/inventory/application/item_settings_guard.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/repositories/item_settings_repository.dart';
+import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -17,11 +18,23 @@ final itemQuantityDecimalPlacesProvider = Provider<int>((ref) {
       ItemSettings.defaults().quantityDecimalPlaces;
 });
 
+/// Item settings → Show Low Stock Dialog (requires stock maintenance).
+final showLowStockDialogEnabledProvider = Provider<bool>((ref) {
+  final settings = ref.watch(itemSettingsProvider).value;
+  if (settings == null || !settings.stockMaintenance) return false;
+  final vyapar = settings.vyapar;
+  if (vyapar.lowStockDialogSuppressed) return false;
+  return vyapar.showLowStockDialog;
+});
+
 @Riverpod(keepAlive: true)
 Future<ItemSettingsRepository> itemSettingsRepository(Ref ref) async {
   final storage = await ref.watch(storageServiceProvider.future);
   final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-  return ItemSettingsRepository(storage, businessId);
+  final cloudSync = await ref.watch(
+    businessClientPreferencesSyncProvider.future,
+  );
+  return ItemSettingsRepository(storage, businessId, cloudSync: cloudSync);
 }
 
 @Riverpod(keepAlive: true)
@@ -51,8 +64,8 @@ class ItemSettingsNotifier extends _$ItemSettingsNotifier {
     }
   }
 
-  Future<void> patch(ItemSettingsUpdater update) async {
+  Future<void> patch(ItemSettingsUpdater update, {bool silent = false}) async {
     final current = state.value ?? await future;
-    await save(update(current));
+    await save(update(current), silent: silent);
   }
 }

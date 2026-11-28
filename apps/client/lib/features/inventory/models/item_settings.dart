@@ -114,7 +114,7 @@ class ItemSettings {
     calculateTaxBasedOnMrp: false,
     itemWiseDiscount: false,
     updateSalePriceFromTxn: true,
-    descriptionEnabled: true,
+    descriptionEnabled: false,
     descriptionText: '',
     hsnSacCode: true,
     additionalCess: false,
@@ -309,12 +309,5 @@ class ItemSettings {
     ItemVyaparExtension Function(ItemVyaparExtension current) update,
   ) {
     return copyWith(vyapar: update(vyapar));
-  }
-
-  /// Label for the item description field (Item Settings → Description → Change Text).
-  String get resolvedDescriptionFieldLabel {
-    final custom = vyapar.descriptionFieldLabel.trim();
-    if (custom.isNotEmpty) return custom;
-    return 'Description';
   }
 }

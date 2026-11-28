@@ -352,6 +352,6 @@ describe('ItemMediaService', () => {
     );
 
     expect(intent.intentId).toBe('intent-1');
-    expect(capturedMax).toBe(2 * 1024 * 1024);
+    expect(capturedMax).toBe(10 * 1024 * 1024);
   });
 });

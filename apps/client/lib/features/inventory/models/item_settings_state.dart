@@ -80,7 +80,7 @@ class ItemSettingsState {
       calculateTaxOnMrp: false,
       itemWiseDiscount: true,
       updateSalePriceFromTxn: false,
-      descriptionEnabled: true,
+      descriptionEnabled: false,
       descriptionText: '',
       hsnSacCode: true,
       additionalCess: false,

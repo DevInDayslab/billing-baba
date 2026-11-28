@@ -24,9 +24,7 @@ export function startSubscriptionScheduler(
         app.log.info({ count }, 'Subscription expiry job completed');
       }
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Unknown scheduler error';
-      app.log.error({ err: message }, 'Subscription expiry job failed');
+      app.log.error(error, 'Subscription expiry job failed');
     }
   };
 

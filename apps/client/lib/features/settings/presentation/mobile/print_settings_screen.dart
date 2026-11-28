@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class MobilePrintSettingsScreen extends ConsumerStatefulWidget {
-  const MobilePrintSettingsScreen({super.key});
+  const MobilePrintSettingsScreen({this.embedded = false, super.key});
+
+  final bool embedded;
 
   @override
   ConsumerState<MobilePrintSettingsScreen> createState() =>
@@ -42,15 +44,21 @@ class _MobilePrintSettingsScreenState
     final settingsAsync = ref.watch(printSettingsProvider);
 
     return settingsAsync.when(
-      loading: () => const MobileSettingsDetailPage(
+      loading: () => MobileSettingsDetailPage(
         title: 'Print Settings',
-        subtitle: 'Printer type, layout, and invoice content',
+        subtitle: widget.embedded
+            ? null
+            : 'Printer type, layout, and invoice content',
+        embedded: widget.embedded,
         isLoading: true,
-        body: SizedBox.shrink(),
+        body: const SizedBox.shrink(),
       ),
       error: (error, _) => MobileSettingsDetailPage(
         title: 'Print Settings',
-        subtitle: 'Printer type, layout, and invoice content',
+        subtitle: widget.embedded
+            ? null
+            : 'Printer type, layout, and invoice content',
+        embedded: widget.embedded,
         errorMessage: 'Failed to load print settings',
         onRetry: () => ref.invalidate(printSettingsProvider),
         body: const SizedBox.shrink(),
@@ -61,7 +69,10 @@ class _MobilePrintSettingsScreenState
 
         return MobileSettingsDetailPage(
           title: 'Print Settings',
-          subtitle: 'Printer type, layout, and invoice content',
+          subtitle: widget.embedded
+              ? null
+              : 'Printer type, layout, and invoice content',
+          embedded: widget.embedded,
           saveLabel: 'Save',
           onSave: _save,
           isSaving: _saving,

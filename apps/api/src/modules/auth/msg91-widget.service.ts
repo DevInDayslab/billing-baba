@@ -5,6 +5,10 @@ const MSG91_VERIFY_URL =
 
 const TEN_DIGIT_MSISDN = /^\d{10}$/;
 
+export function resolveIndianTenDigitMobile(raw: string): string | undefined {
+  return normalizeToTenDigits(raw);
+}
+
 function normalizeToTenDigits(raw: string): string | undefined {
   const digits = raw.replace(/\D/g, '');
   if (digits.length >= 12 && digits.startsWith('91')) {

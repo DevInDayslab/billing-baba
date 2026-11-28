@@ -4,6 +4,7 @@ import 'package:billing_baba/features/crm/data/sources/contact_local_source.dart
 import 'package:billing_baba/features/crm/data/sources/contact_remote_source.dart';
 import 'package:billing_baba/features/crm/domain/models/contact.dart';
 import 'package:billing_baba/features/crm/domain/models/contact_activity.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 class ContactRepository {
   ContactRepository({
@@ -40,6 +41,7 @@ class ContactRepository {
     Contact contact, {
     required String operation,
   }) async {
+    assertLicensedMutation();
     await _local.upsertContact(contact);
     await _enqueue(
       businessId: contact.businessId,
@@ -55,6 +57,7 @@ class ContactRepository {
     ContactActivity activity, {
     required String operation,
   }) async {
+    assertLicensedMutation();
     await _local.upsertActivity(activity);
     await _enqueue(
       businessId: activity.businessId,

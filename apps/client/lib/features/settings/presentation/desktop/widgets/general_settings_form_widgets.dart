@@ -30,18 +30,20 @@ class GeneralSettingsSectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title.toUpperCase(),
-                  style: ListPanelStyles.listHeaderStyle,
+          if (title.isNotEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title.toUpperCase(),
+                    style: ListPanelStyles.listHeaderStyle,
+                  ),
                 ),
-              ),
-              if (titleTrailing != null) titleTrailing!,
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
+                ?titleTrailing,
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           ...children,
         ],
       ),
@@ -87,11 +89,10 @@ class GeneralSettingsCheckboxRow extends StatelessWidget {
         bottom: AppSpacing.xs + 2,
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Checkbox(
             value: value,
-            onChanged: onChanged == null ? null : onChanged,
+            onChanged: onChanged,
             activeColor: AppColors.primary,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.compact,
@@ -172,7 +173,8 @@ class GeneralSettingsDecimalField extends StatefulWidget {
       _GeneralSettingsDecimalFieldState();
 }
 
-class _GeneralSettingsDecimalFieldState extends State<GeneralSettingsDecimalField> {
+class _GeneralSettingsDecimalFieldState
+    extends State<GeneralSettingsDecimalField> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
 

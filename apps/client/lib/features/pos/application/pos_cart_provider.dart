@@ -6,17 +6,31 @@ import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_categories_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
+import 'package:billing_baba/features/pos/application/pos_return_cart_sync.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/application/pos_cart_clipboard.dart';
 import 'package:billing_baba/features/pos/application/pos_catalog.dart';
 import 'package:billing_baba/features/pos/application/pos_repository_provider.dart';
 import 'package:billing_baba/features/pos/data/pos_local_data_source.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
+import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_item.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
+import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
+import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/utils/sale_mrp_pricing.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'pos_cart_provider.g.dart';
@@ -42,9 +56,19 @@ class PosCart extends _$PosCart {
     unawaited(
       Future(() {
         if (!ref.mounted) return;
-        state = const PosCartState();
+        state = _freshDocumentHeaderFields(const PosCartState());
         unawaited(_loadHeldBills());
       }),
+    );
+  }
+
+  static PosCartState _freshDocumentHeaderFields(PosCartState base) {
+    final now = DateTime.now();
+    return base.copyWith(
+      invoiceNumber: 'Auto',
+      invoiceNumberMode: InvoiceNumberMode.auto,
+      documentDate: DateTime(now.year, now.month, now.day),
+      clearInvoiceTime: true,
     );
   }
 
@@ -59,7 +83,7 @@ class PosCart extends _$PosCart {
     });
     // Defer so we never mutate state while the widget tree is building.
     _scheduleLoadHeldBills();
-    return const PosCartState();
+    return _freshDocumentHeaderFields(const PosCartState());
   }
 
   String? get _businessId => ref.read(currentBusinessProvider)?.id;
@@ -76,6 +100,51 @@ class PosCart extends _$PosCart {
         item;
   }
 
+  CartItem _applyWholesaleQtyPricing(CartItem cartItem, int quantity) {
+    final live = _livePosItem(cartItem.item) ?? cartItem.item;
+    final inventory = ref
+        .read(inventoryItemListProvider)
+        .where((item) => item.id == live.id)
+        .firstOrNull;
+
+    if (inventory == null) {
+      return cartItem.copyWith(item: live, quantity: quantity);
+    }
+
+    final itemSettings =
+        ref.read(itemSettingsProvider).value ?? ItemSettings.defaults();
+    final wholesaleEnabled = itemSettings.wholesalePrice;
+    final tierPrices =
+        ref.read(itemTierPricesProvider).value?[live.id] ?? const {};
+    final catalog = saleItemOptionFromInventory(
+      inventory,
+      tierPrices: tierPrices,
+    );
+
+    final unitPrice = resolveCatalogLineUnitPrice(
+      catalog: catalog,
+      batchNo: '',
+      calculateSalePriceFromMrpDisc:
+          itemSettings.vyapar.mrpEnabled &&
+          itemSettings.vyapar.calculateSalePriceFromMrpDisc,
+      useMrpForBatchTracking:
+          itemSettings.vyapar.mrpEnabled &&
+          itemSettings.vyapar.useMrpForBatchTracking,
+      itemWholesaleSettingEnabled: wholesaleEnabled,
+      invoiceWholesaleToggle: false,
+      partyPriceTier: null,
+      qty: quantity.toDouble(),
+    );
+
+    final override = (unitPrice - live.price).abs() > 0.0001 ? unitPrice : null;
+
+    return cartItem.copyWith(
+      item: live,
+      quantity: quantity,
+      unitPriceOverride: override,
+    );
+  }
+
   bool _canAddQuantity(
     PosItem item,
     int targetTotalQty, {
@@ -85,6 +154,37 @@ class PosCart extends _$PosCart {
     final live = _livePosItem(item);
     if (live == null || live.stock <= 0) return false;
     return targetTotalQty <= live.stock;
+  }
+
+  PosItem resolveLiveItem(PosItem item) => _livePosItem(item) ?? item;
+
+  int cartQuantityFor(String itemId) =>
+      state.items
+          .where((c) => c.item.id == itemId)
+          .map((c) => c.quantity)
+          .firstOrNull ??
+      0;
+
+  bool isBlockedFromAddingOne(PosItem item) {
+    final live = resolveLiveItem(item);
+    final existing = state.items.where((c) => c.item.id == live.id).firstOrNull;
+    final allowStock = existing?.allowInsufficientStock ?? false;
+    final nextQty = (existing?.quantity ?? 0) + 1;
+    return !_canAddQuantity(
+      live,
+      nextQty,
+      allowInsufficientStock: allowStock,
+    );
+  }
+
+  bool isBlockedQuantity(String itemId, int targetQty) {
+    final cartItem = state.items.where((c) => c.item.id == itemId).firstOrNull;
+    if (cartItem == null) return false;
+    return !_canAddQuantity(
+      cartItem.item,
+      targetQty,
+      allowInsufficientStock: cartItem.allowInsufficientStock,
+    );
   }
 
   Future<void> _loadHeldBills() async {
@@ -117,23 +217,24 @@ class PosCart extends _$PosCart {
 
     if (index >= 0) {
       final updated = List<CartItem>.from(state.items);
-      updated[index] = updated[index].copyWith(
-        item: live,
-        quantity: nextQty,
-        allowInsufficientStock: allowStock,
+      updated[index] = _applyWholesaleQtyPricing(
+        updated[index].copyWith(
+          item: live,
+          allowInsufficientStock: allowStock,
+        ),
+        nextQty,
       );
       state = state.copyWith(items: updated);
     } else {
-      state = state.copyWith(
-        items: [
-          ...state.items,
-          CartItem(
-            item: live,
-            quantity: 1,
-            allowInsufficientStock: allowInsufficientStock,
-          ),
-        ],
+      final line = _applyWholesaleQtyPricing(
+        CartItem(
+          item: live,
+          quantity: 1,
+          allowInsufficientStock: allowInsufficientStock,
+        ),
+        1,
       );
+      state = state.copyWith(items: [...state.items, line]);
     }
     _syncSinglePaymentAmount();
   }
@@ -163,19 +264,27 @@ class PosCart extends _$PosCart {
     _syncSinglePaymentAmount();
   }
 
-  void updateQuantity(String itemId, int qty) {
+  void updateQuantity(
+    String itemId,
+    int qty, {
+    bool allowInsufficientStock = false,
+  }) {
     if (qty <= 0) {
       removeItem(itemId);
       return;
     }
 
     final cartItem = state.items.where((c) => c.item.id == itemId).firstOrNull;
+    if (cartItem == null) return;
+
+    final allowStock =
+        allowInsufficientStock || cartItem.allowInsufficientStock;
     var nextQty = qty;
-    if (cartItem != null &&
+    if (!allowStock &&
         !_canAddQuantity(
           cartItem.item,
           nextQty,
-          allowInsufficientStock: cartItem.allowInsufficientStock,
+          allowInsufficientStock: false,
         )) {
       final live = _livePosItem(cartItem.item);
       nextQty = live?.stock ?? cartItem.item.stock;
@@ -188,7 +297,10 @@ class PosCart extends _$PosCart {
     final updated = state.items.map((c) {
       if (c.item.id == itemId) {
         final live = _livePosItem(c.item) ?? c.item;
-        return c.copyWith(item: live, quantity: nextQty);
+        return _applyWholesaleQtyPricing(
+          c.copyWith(item: live, allowInsufficientStock: allowStock),
+          nextQty,
+        );
       }
       return c;
     }).toList();
@@ -204,9 +316,9 @@ class PosCart extends _$PosCart {
       final catalogPrice = _livePosItem(c.item)?.price ?? c.item.price;
       final matchesCatalog = (price - catalogPrice).abs() < 0.0001;
       if (matchesCatalog) {
-        return c.copyWith(clearUnitPriceOverride: true);
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
       }
-      return c.copyWith(unitPriceOverride: price);
+      return c.copyWith(discountPercent: 0, unitPriceOverride: price);
     }).toList();
     state = state.copyWith(items: updated);
     _syncSinglePaymentAmount();
@@ -221,6 +333,44 @@ class PosCart extends _$PosCart {
     }).toList();
     state = state.copyWith(items: updated);
     _syncSinglePaymentAmount();
+  }
+
+  /// Applies line discounts by updating each line's rate (0–100 per item).
+  void applyLineDiscountPercents(Map<String, double> itemIdToPercent) {
+    if (itemIdToPercent.isEmpty) return;
+    final updated = state.items.map((c) {
+      final percent = itemIdToPercent[c.item.id];
+      if (percent == null) return c;
+      final clamped = percent.clamp(0, 100).toDouble();
+      if (clamped <= 0) {
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
+      }
+      final newRate = c.unitPriceForLineDiscountPercent(clamped);
+      final catalogPrice = _livePosItem(c.item)?.price ?? c.item.price;
+      final matchesCatalog = (newRate - catalogPrice).abs() < 0.0001;
+      if (matchesCatalog) {
+        return c.copyWith(discountPercent: 0, clearUnitPriceOverride: true);
+      }
+      return c.copyWith(discountPercent: 0, unitPriceOverride: newRate);
+    }).toList();
+    state = state.copyWith(items: updated);
+    _syncSinglePaymentAmount();
+  }
+
+  void applyLineAdditionalInformation(
+    Map<String, List<String>> itemIdToFields,
+  ) {
+    if (itemIdToFields.isEmpty) return;
+    final updated = state.items.map((c) {
+      final fields = itemIdToFields[c.item.id];
+      if (fields == null) return c;
+      return c.copyWith(
+        additionalInformationFields: normalizeCartLineAdditionalFields(
+          fields: fields,
+        ),
+      );
+    }).toList();
+    state = state.copyWith(items: updated);
   }
 
   void addPayment(PaymentEntry entry) {
@@ -297,6 +447,8 @@ class PosCart extends _$PosCart {
       heldAt: DateTime.now(),
       payments: List<PaymentEntry>.from(state.payments),
       customerName: state.customerName,
+      orderType: state.orderType,
+      partyId: state.partyId,
     );
     await _localDataSource.saveHeldBill(businessId, bill);
     state = state.copyWith(
@@ -304,8 +456,12 @@ class PosCart extends _$PosCart {
       items: [],
       payments: [],
       billDiscountPercent: 0,
+      billDiscountFixedAmount: 0,
       clearCustomerName: true,
+      invoiceNumber: 'Auto',
+      invoiceNumberMode: InvoiceNumberMode.auto,
     );
+    _refreshDocumentHeaderDateTime();
   }
 
   void resumeBill(HeldBill bill) {
@@ -315,6 +471,9 @@ class PosCart extends _$PosCart {
       payments: List<PaymentEntry>.from(bill.payments),
       customerName: bill.customerName,
       clearCustomerName: bill.customerName == null,
+      partyId: bill.partyId,
+      clearPartyId: bill.partyId == null,
+      orderType: bill.orderType,
     );
     unawaited(_localDataSource.deleteHeldBill(_businessId ?? '', bill.id));
     _syncSinglePaymentAmount();
@@ -332,18 +491,211 @@ class PosCart extends _$PosCart {
 
   void updateBillDiscount(double percent) {
     final clamped = percent.clamp(0, 100).toDouble();
-    state = state.copyWith(billDiscountPercent: clamped);
+    state = state.copyWith(
+      billDiscountPercent: clamped,
+      billDiscountFixedAmount: 0,
+    );
+    _syncSinglePaymentAmount();
+  }
+
+  void updateBillDiscountAmount(double amount) {
+    final taxable = state.taxableAmount;
+    final clamped = amount.clamp(0, taxable).toDouble();
+    state = state.copyWith(
+      billDiscountFixedAmount: clamped,
+      billDiscountPercent: 0,
+    );
+    _syncSinglePaymentAmount();
+  }
+
+  void updateTaxOption(String option) {
+    final trimmed = option.trim();
+    if (trimmed.isEmpty) return;
+    state = state.copyWith(taxOption: trimmed);
     _syncSinglePaymentAmount();
   }
 
   void clearCart() {
-    state = state.copyWith(items: [], payments: [], billDiscountPercent: 0);
+    state = _freshDocumentHeaderFields(
+      state.copyWith(
+        items: [],
+        payments: [],
+        billDiscountPercent: 0,
+        billDiscountFixedAmount: 0,
+        clearReturnSourceDocumentId: true,
+        clearReturnQtyBySourceLineId: true,
+        clearReturnSourceDocumentsById: true,
+        clearEditingDocumentId: true,
+      ),
+    );
   }
 
-  void setCustomerName(String? name) {
+  void applyHydratedState(PosCartState hydrated) {
+    state = hydrated.copyWith(heldBills: state.heldBills);
+    _syncSinglePaymentAmount();
+  }
+
+  void clearReturnContext() {
+    state = state.clearedReturnContext();
+    _syncSinglePaymentAmount();
+  }
+
+  void selectReturnSourceDocument(SalesDocumentDto document) {
+    final updatedDocs = Map<String, SalesDocumentDto>.from(
+      state.returnSourceDocumentsById,
+    )..[document.id] = document;
     state = state.copyWith(
-      customerName: name,
-      clearCustomerName: name == null,
+      returnSourceDocumentId: document.id,
+      returnSourceDocumentsById: updatedDocs,
+    );
+  }
+
+  void updateReturnLineQuantity({
+    required SalesDocumentDto sourceDocument,
+    required String sourceLineId,
+    required int quantity,
+    required Map<String, PosItem> itemsById,
+  }) {
+    final updatedQtys = Map<String, int>.from(state.returnQtyBySourceLineId);
+    if (quantity <= 0) {
+      updatedQtys.remove(sourceLineId);
+    } else {
+      updatedQtys[sourceLineId] = quantity;
+    }
+
+    var updatedDocs = Map<String, SalesDocumentDto>.from(
+      state.returnSourceDocumentsById,
+    )..[sourceDocument.id] = sourceDocument;
+    updatedDocs = pruneReturnSourceDocuments(
+      sourceDocumentsById: updatedDocs,
+      qtyBySourceLineId: updatedQtys,
+    );
+
+    final mergedItemsById = <String, PosItem>{
+      for (final cartItem in state.items) cartItem.item.id: cartItem.item,
+      ...itemsById,
+    };
+    final cartItems = buildReturnCartItems(
+      sourceDocumentsById: updatedDocs,
+      qtyBySourceLineId: updatedQtys,
+      itemsById: mergedItemsById,
+    );
+    final shouldInferTax = state.items.isEmpty && cartItems.isNotEmpty;
+    state = state.copyWith(
+      returnSourceDocumentId: sourceDocument.id,
+      returnSourceDocumentsById: updatedDocs,
+      returnQtyBySourceLineId: updatedQtys,
+      items: cartItems,
+      taxOption: shouldInferTax
+          ? inferReturnTaxOption(sourceDocument)
+          : state.taxOption,
+    );
+    _syncSinglePaymentAmount();
+  }
+
+  PosCartPasteResult pasteCartLines(List<CartItem> pasted) {
+    if (pasted.isEmpty) {
+      return const PosCartPasteResult(
+        pastedLineCount: 0,
+        skippedLineCount: 0,
+      );
+    }
+
+    final merged = mergePastedCartLines(
+      current: state.items,
+      pasted: pasted,
+      resolveLive: resolveLiveItem,
+      canAddQuantity: _canAddQuantity,
+    );
+    if (merged.result.pastedLineCount > 0) {
+      state = state.copyWith(items: merged.items);
+      _syncSinglePaymentAmount();
+    }
+    return merged.result;
+  }
+
+  void updateInvoiceDate(DateTime date) {
+    state = state.copyWith(
+      documentDate: DateTime(date.year, date.month, date.day),
+    );
+  }
+
+  void updateInvoiceTime(TimeOfDay time) {
+    state = state.copyWith(invoiceTime: time);
+  }
+
+  void updateInvoiceNumberFromUser(String value) {
+    state = state.copyWith(
+      invoiceNumber: value,
+      invoiceNumberMode: InvoiceNumberMode.manual,
+    );
+  }
+
+  void enableManualInvoiceNumber(String seedValue) {
+    state = state.copyWith(
+      invoiceNumber: seedValue,
+      invoiceNumberMode: InvoiceNumberMode.manual,
+    );
+  }
+
+  void toggleInvoiceNumberMode(InvoiceNumberMode mode) {
+    if (mode == InvoiceNumberMode.auto) {
+      state = state.copyWith(
+        invoiceNumber: 'Auto',
+        invoiceNumberMode: mode,
+      );
+      return;
+    }
+    state = state.copyWith(invoiceNumberMode: mode);
+  }
+
+  void _refreshDocumentHeaderDateTime() {
+    final now = DateTime.now();
+    state = state.copyWith(
+      documentDate: DateTime(now.year, now.month, now.day),
+      clearInvoiceTime: true,
+    );
+  }
+
+  void setCustomerName(String? name, {String? partyId}) {
+    final walkIn = name == null || isWalkInCartCustomerName(name);
+    final partyChanged = partyId != null && partyId != state.partyId;
+    state = state.copyWith(
+      customerName: walkIn ? null : name,
+      clearCustomerName: walkIn,
+      partyId: walkIn ? null : partyId,
+      clearPartyId: walkIn || partyId == null,
+      clearReturnSourceDocumentId: partyChanged || walkIn,
+      clearReturnQtyBySourceLineId: partyChanged || walkIn,
+      items: partyChanged || walkIn ? const [] : null,
+      payments: partyChanged || walkIn ? const [] : null,
+    );
+    if (partyChanged || walkIn) {
+      _syncSinglePaymentAmount();
+    }
+  }
+
+  /// Clears line items and applies [orderType] for navigation-driven new documents.
+  void prepareNewDocument(SaleScreenOrderType orderType) {
+    clearCart();
+    setOrderType(orderType);
+  }
+
+  /// Switches document kind; party is validated at checkout, not here.
+  void setOrderType(SaleScreenOrderType orderType) {
+    final previousType = state.orderType;
+    final enteringReturn = orderType == SaleScreenOrderType.saleReturn;
+    final leavingReturn = previousType == SaleScreenOrderType.saleReturn;
+    state = _freshDocumentHeaderFields(
+      state.copyWith(
+        orderType: orderType,
+        invoiceNumber: 'Auto',
+        invoiceNumberMode: InvoiceNumberMode.auto,
+        clearReturnSourceDocumentId: enteringReturn || leavingReturn,
+        clearReturnQtyBySourceLineId: enteringReturn || leavingReturn,
+        items: enteringReturn || leavingReturn ? const [] : null,
+        payments: enteringReturn || leavingReturn ? const [] : null,
+      ),
     );
   }
 
@@ -360,11 +712,15 @@ class PosCart extends _$PosCart {
     }
 
     final repository = await ref.read(posRepositoryProvider.future);
+    final useSystemDocumentDateTime = !ref.read(
+      saleEditTransactionDateAndTimeEnabledProvider,
+    );
     try {
       final itemIds = state.items.map((cartItem) => cartItem.item.id).toList();
       final sale = await repository.submitSale(
         cart: state,
         businessId: businessId,
+        useSystemDocumentDateTime: useSystemDocumentDateTime,
       );
       if (clearCartOnSuccess) {
         clearCart();

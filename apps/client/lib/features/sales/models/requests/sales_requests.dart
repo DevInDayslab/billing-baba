@@ -89,6 +89,12 @@ class CreateSalesLineRequest {
     this.taxType = 'none',
     this.taxRate = '0',
     this.sortOrder,
+    this.serialNo,
+    this.batchNo,
+    this.modelNo,
+    this.expDate,
+    this.mfgDate,
+    this.size,
   });
 
   final String itemId;
@@ -100,6 +106,12 @@ class CreateSalesLineRequest {
   final String taxType;
   final String taxRate;
   final int? sortOrder;
+  final String? serialNo;
+  final String? batchNo;
+  final String? modelNo;
+  final String? expDate;
+  final String? mfgDate;
+  final String? size;
 
   Map<String, dynamic> toJson() => {
     'item_id': itemId,
@@ -111,6 +123,12 @@ class CreateSalesLineRequest {
     'tax_type': taxType,
     'tax_rate': taxRate,
     if (sortOrder != null) 'sort_order': sortOrder,
+    if (serialNo != null) 'serial_no': serialNo,
+    if (batchNo != null) 'batch_no': batchNo,
+    if (modelNo != null) 'model_no': modelNo,
+    if (expDate != null) 'exp_date': expDate,
+    if (mfgDate != null) 'mfg_date': mfgDate,
+    if (size != null) 'size': size,
   };
 }
 
@@ -234,6 +252,12 @@ class UpdateSalesLineRequest {
     this.taxType,
     this.taxRate,
     this.sortOrder,
+    this.serialNo,
+    this.batchNo,
+    this.modelNo,
+    this.expDate,
+    this.mfgDate,
+    this.size,
   });
 
   final String? itemId;
@@ -245,6 +269,12 @@ class UpdateSalesLineRequest {
   final String? taxType;
   final String? taxRate;
   final int? sortOrder;
+  final String? serialNo;
+  final String? batchNo;
+  final String? modelNo;
+  final String? expDate;
+  final String? mfgDate;
+  final String? size;
 
   Map<String, dynamic> toJson() => {
     if (itemId != null) 'item_id': itemId,
@@ -256,6 +286,12 @@ class UpdateSalesLineRequest {
     if (taxType != null) 'tax_type': taxType,
     if (taxRate != null) 'tax_rate': taxRate,
     if (sortOrder != null) 'sort_order': sortOrder,
+    if (serialNo != null) 'serial_no': serialNo,
+    if (batchNo != null) 'batch_no': batchNo,
+    if (modelNo != null) 'model_no': modelNo,
+    if (expDate != null) 'exp_date': expDate,
+    if (mfgDate != null) 'mfg_date': mfgDate,
+    if (size != null) 'size': size,
   };
 }
 

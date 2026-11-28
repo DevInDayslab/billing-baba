@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/settings/data/business_settings_local_source.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _settingsEntity = 'business_settings';
@@ -40,6 +43,7 @@ class BusinessSettingsMasterRepository {
   Future<BusinessSettingsDto> upsert(
     UpdateBusinessSettingsRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getByBusinessId(businessId);
     final now = DateTime.now().toUtc();
@@ -59,6 +63,11 @@ class BusinessSettingsMasterRepository {
       final taxRate = request.clearDefaultInvoiceTaxRate
           ? null
           : request.defaultInvoiceTaxRate;
+      final enableTds = request.enableTds ?? false;
+      final enableTcs = request.enableTcs ?? false;
+      final clientPrefsJson = request.clientPreferences == null
+          ? null
+          : jsonEncode(request.clientPreferences);
       await _local.upsertRow(
         id: id,
         businessId: businessId,
@@ -69,6 +78,9 @@ class BusinessSettingsMasterRepository {
         creditLimitAction: creditLimitAction,
         pricingTierLabels: labelsJson,
         defaultInvoiceTaxRate: taxRate,
+        enableTds: enableTds,
+        enableTcs: enableTcs,
+        clientPreferences: clientPrefsJson,
         syncVersion: 0,
         createdAt: now,
         updatedAt: now,
@@ -88,6 +100,9 @@ class BusinessSettingsMasterRepository {
           creditLimitAction: creditLimitAction,
           pricingTierLabels: request.pricingTierLabels,
           defaultInvoiceTaxRate: taxRate,
+          enableTds: enableTds,
+          enableTcs: enableTcs,
+          clientPreferences: request.clientPreferences,
         ),
         clientUpdatedAt: now,
       );
@@ -109,6 +124,11 @@ class BusinessSettingsMasterRepository {
     final taxRate = request.clearDefaultInvoiceTaxRate
         ? null
         : (request.defaultInvoiceTaxRate ?? existing.defaultInvoiceTaxRate);
+    final enableTds = request.enableTds ?? existing.enableTds;
+    final enableTcs = request.enableTcs ?? existing.enableTcs;
+    final clientPrefsJson = request.clientPreferences == null
+        ? existing.clientPreferences
+        : jsonEncode(request.clientPreferences);
 
     await _local.upsertRow(
       id: existing.id,
@@ -120,11 +140,28 @@ class BusinessSettingsMasterRepository {
       creditLimitAction: creditLimitAction,
       pricingTierLabels: labelsJson,
       defaultInvoiceTaxRate: taxRate,
+      enableTds: enableTds,
+      enableTcs: enableTcs,
+      clientPreferences: clientPrefsJson,
       syncVersion: existing.syncVersion,
       createdAt: existing.createdAt,
       updatedAt: now,
       deviceId: _deviceIdReader?.call() ?? existing.deviceId,
     );
+    Map<String, dynamic>? clientPreferencesPayload;
+    if (request.clientPreferences != null) {
+      clientPreferencesPayload = request.clientPreferences;
+    } else if (existing.clientPreferences != null &&
+        existing.clientPreferences!.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(existing.clientPreferences!);
+        if (decoded is Map) {
+          clientPreferencesPayload = Map<String, dynamic>.from(decoded);
+        }
+      } on Object {
+        clientPreferencesPayload = null;
+      }
+    }
     await _syncQueue.enqueueRowMutation(
       businessId: businessId,
       deviceId: _deviceIdReader?.call(),
@@ -141,6 +178,9 @@ class BusinessSettingsMasterRepository {
             request.pricingTierLabels ??
             (await _local.getActiveDto(existing.id))?.pricingTierLabels,
         defaultInvoiceTaxRate: taxRate,
+        enableTds: enableTds,
+        enableTcs: enableTcs,
+        clientPreferences: clientPreferencesPayload,
       ),
       baseSyncVersion: existing.syncVersion,
       clientUpdatedAt: now,
@@ -149,6 +189,7 @@ class BusinessSettingsMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
@@ -174,6 +215,9 @@ class BusinessSettingsMasterRepository {
     String? invoiceTerms,
     Map<String, String>? pricingTierLabels,
     String? defaultInvoiceTaxRate,
+    bool? enableTds,
+    bool? enableTcs,
+    Map<String, dynamic>? clientPreferences,
   }) {
     return {
       'valuation_method': valuationMethod,
@@ -183,6 +227,9 @@ class BusinessSettingsMasterRepository {
       'credit_limit_action': creditLimitAction,
       'pricing_tier_labels': pricingTierLabels,
       'default_invoice_tax_rate': defaultInvoiceTaxRate,
+      if (enableTds != null) 'enable_tds': enableTds,
+      if (enableTcs != null) 'enable_tcs': enableTcs,
+      if (clientPreferences != null) 'client_preferences': clientPreferences,
     };
   }
 }

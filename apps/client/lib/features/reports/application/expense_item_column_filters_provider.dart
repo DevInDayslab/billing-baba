@@ -41,7 +41,8 @@ class ExpenseItemColumnFiltersState {
 
 class ExpenseItemColumnFilters extends Notifier<ExpenseItemColumnFiltersState> {
   @override
-  ExpenseItemColumnFiltersState build() => const ExpenseItemColumnFiltersState();
+  ExpenseItemColumnFiltersState build() =>
+      const ExpenseItemColumnFiltersState();
 
   void reset() {
     state = const ExpenseItemColumnFiltersState();

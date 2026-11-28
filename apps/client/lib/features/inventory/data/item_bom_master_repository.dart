@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/models/dto/item_bom_dto.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _materialsEntity = 'item_bom_materials';
@@ -86,6 +87,7 @@ class ItemBomMasterRepository {
     required List<ItemBomReplaceMaterialInput> materials,
     required List<ItemBomReplaceCostInput> costs,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
 

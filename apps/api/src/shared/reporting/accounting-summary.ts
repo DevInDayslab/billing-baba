@@ -331,7 +331,10 @@ export async function getLoansOutstandingAsOf(
     })
     .from(loanAccounts)
     .where(
-      and(eq(loanAccounts.businessId, businessId), eq(loanAccounts.isDeleted, false)),
+      and(
+        eq(loanAccounts.businessId, businessId),
+        eq(loanAccounts.isDeleted, false),
+      ),
     );
 
   let total = 0;

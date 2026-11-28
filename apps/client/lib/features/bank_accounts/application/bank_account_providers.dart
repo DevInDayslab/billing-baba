@@ -57,11 +57,12 @@ final bankAccountsStreamProvider = StreamProvider<List<BankAccountDto>>((ref) {
   return ref.watch(bankAccountLocalSourceProvider).watchActive(businessId);
 });
 
-final bankAccountBalancesProvider =
-    FutureProvider<List<BankAccountBalanceDto>>((ref) async {
-  final remote = await ref.watch(bankAccountRemoteProvider.future);
-  return remote.listBalances();
-});
+final bankAccountBalancesProvider = FutureProvider<List<BankAccountBalanceDto>>(
+  (ref) async {
+    final remote = await ref.watch(bankAccountRemoteProvider.future);
+    return remote.listBalances();
+  },
+);
 
 final defaultBankAccountProvider = Provider<BankAccountDto?>((ref) {
   final accounts =

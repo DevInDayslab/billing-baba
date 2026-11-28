@@ -1,4 +1,6 @@
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
+import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/application/pos_sale_mapper.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
 import 'package:billing_baba/features/pos/models/pos_sale_line_item.dart';
@@ -16,7 +18,6 @@ import 'package:uuid/uuid.dart';
 part 'pos_return_service.g.dart';
 
 const _uuid = Uuid();
-const _posReturnTaxOption = '18%';
 
 @Riverpod(keepAlive: true)
 Future<PosReturnService> posReturnService(Ref ref) async {
@@ -36,6 +37,36 @@ class PosReturnService {
     required PosSale originalSale,
     required List<ReturnItem> returnItems,
     required PaymentMode refundMode,
+    String? taxOption,
+    String? godownId,
+  }) async {
+    final totalRefundAmount = returnItems.fold<double>(
+      0,
+      (sum, item) => sum + item.lineTotal,
+    );
+    return processReturnFromDocument(
+      originalDocumentId: originalSale.id,
+      originalDocNumber: originalSale.docNumber,
+      partyId: originalSale.partyId,
+      customerName: originalSale.customerName,
+      returnItems: returnItems,
+      payments: [
+        PaymentEntry(mode: refundMode, amount: totalRefundAmount),
+      ],
+      taxOption: taxOption,
+      godownId: godownId,
+    );
+  }
+
+  Future<PosSale> processReturnFromDocument({
+    required String originalDocumentId,
+    required String originalDocNumber,
+    required String? partyId,
+    required String? customerName,
+    required List<ReturnItem> returnItems,
+    required List<PaymentEntry> payments,
+    String? taxOption,
+    String? godownId,
   }) async {
     if (returnItems.isEmpty) {
       throw const PosRepositoryException(
@@ -48,12 +79,17 @@ class PosReturnService {
       (sum, item) => sum + item.lineTotal,
     );
 
+    final resolvedTaxOption = taxOption?.trim().isNotEmpty == true
+        ? taxOption!.trim()
+        : PosCartState.defaultTaxOption;
+
     final draftInput = SalesDocumentDraftInput(
       documentType: SalesDocumentType.salesReturn,
-      documentSeries: 'POS-RET',
-      partyId: originalSale.partyId ?? PosConstants.walkInPartyId,
-      convertedFromId: originalSale.id,
+      documentSeries: SalesConstants.posReturnSeries,
+      partyId: partyId ?? PosConstants.walkInPartyId,
+      convertedFromId: originalDocumentId,
       documentDate: DateTime.now(),
+      godownId: godownId,
       items: returnItems
           .map(
             (item) => SaleLineItem(
@@ -68,8 +104,8 @@ class PosReturnService {
             ),
           )
           .toList(),
-      taxOption: _posReturnTaxOption,
-      notes: 'Return for ${originalSale.docNumber}',
+      taxOption: resolvedTaxOption,
+      notes: 'Return for $originalDocNumber',
     );
 
     final itemNameToId = {
@@ -81,13 +117,21 @@ class PosReturnService {
       itemNameToId: itemNameToId,
     );
 
+    final paymentLines = mapPosPaymentsToFinalizeCommands(
+      payments: payments,
+      totalPayable: totalRefundAmount,
+    );
+
     await _commandRepository.finalize(
       documentId: draft.id,
       localDocumentNumber: draft.documentNumber,
-      payment: FinalizeSalePaymentCommand(
-        amount: totalRefundAmount.toStringAsFixed(2),
-        paymentMode: _paymentModeToApi(refundMode),
-      ),
+      godownId: godownId,
+      payment: paymentLines != null && paymentLines.isNotEmpty
+          ? paymentLines.first
+          : FinalizeSalePaymentCommand(
+              amount: totalRefundAmount.toStringAsFixed(2),
+              paymentMode: 'cash',
+            ),
     );
 
     final finalizedDto =
@@ -95,11 +139,15 @@ class PosReturnService {
     final completedAt =
         DateTime.tryParse(finalizedDto.createdAt) ?? DateTime.now();
 
+    final resolvedPayments = payments.isNotEmpty
+        ? payments
+        : [PaymentEntry(mode: PaymentMode.cash, amount: totalRefundAmount)];
+
     return PosSale(
       id: finalizedDto.id,
       docNumber: finalizedDto.documentNumber ?? finalizedDto.id,
-      partyId: originalSale.partyId,
-      customerName: originalSale.customerName,
+      partyId: partyId,
+      customerName: customerName,
       items: returnItems
           .map(
             (item) => PosSaleLineItem(
@@ -112,16 +160,14 @@ class PosReturnService {
             ),
           )
           .toList(),
-      payments: [
-        PaymentEntry(mode: refundMode, amount: totalRefundAmount),
-      ],
-      paymentMethod: _paymentModeToApi(refundMode),
+      payments: resolvedPayments,
+      paymentMethod: _paymentModeToApi(resolvedPayments.first.mode),
       totalAmount: totalRefundAmount,
       taxAmount: double.tryParse(finalizedDto.taxAmount) ?? 0,
       finalAmount: totalRefundAmount,
       completedAt: completedAt,
       itemCount: returnItems.fold<int>(0, (sum, item) => sum + item.quantity),
-      notes: 'Return for ${originalSale.docNumber}',
+      notes: 'Return for $originalDocNumber',
     );
   }
 

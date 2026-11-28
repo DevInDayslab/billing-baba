@@ -9,6 +9,7 @@ enum PartySettingsInfoKey {
   paymentReminderDueDays,
   additionalFields,
   enableLoyaltyPoint,
+  enableHiddenLedger,
 }
 
 abstract final class PartySettingsInfoCatalog {
@@ -58,6 +59,14 @@ abstract final class PartySettingsInfoCatalog {
             'Setup loyalty by adding reward and redemption rate and other additional features like point expiry. Once setup is complete, every purchase of user will help your users get points that can be redeemed in later purchases.',
         why:
             'Loyalty points program helps in bringing customers back. By giving rewards for shopping, it makes customers happy and more likely to choose your store again.',
+      ),
+      PartySettingsInfoKey.enableHiddenLedger => _sections(
+        what:
+            'Track short payments separately from the official party balance. Hidden ledger amounts are visible only to owners and managers.',
+        how:
+            'When a customer pays less than due, you can route the shortfall to hidden ledger. Recover it manually on later sales or payment-ins.',
+        why:
+            'Use when you need to record partial payments without increasing the customer-facing outstanding balance.',
       ),
     };
   }

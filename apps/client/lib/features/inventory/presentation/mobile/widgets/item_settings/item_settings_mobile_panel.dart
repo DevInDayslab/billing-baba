@@ -5,6 +5,8 @@ import 'package:billing_baba/shared/widgets/mobile/mobile_option_sheet.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_additional_fields_section.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_custom_fields_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/item_settings/item_settings_mobile_rows.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +33,44 @@ class _ItemSettingsMobilePanelState
     widget.onUpdate(updater);
   }
 
+  Future<void> _patchFromPanel(ItemSettingsUpdater updater) async {
+    _update(updater);
+  }
+
+  Future<void> _openAdditionalItemFields(ItemSettings settings) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (pageContext) {
+          return Scaffold(
+            backgroundColor: AppColors.surface,
+            appBar: AppBar(
+              title: const Text('Additional Item Fields'),
+              backgroundColor: AppColors.surface,
+              foregroundColor: AppColors.textPrimary,
+              elevation: 0,
+            ),
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ItemSettingsAdditionalFieldsSection(
+                settings: settings,
+                onPatch: _patchFromPanel,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _openCustomFields(ItemSettings settings) async {
+    final saved = await showItemCustomFieldsDialog(
+      context: context,
+      initial: settings.vyapar.customFields,
+    );
+    if (saved == null || !mounted) return;
+    _update((s) => s.copyWithVyapar((vy) => vy.copyWith(customFields: saved)));
+  }
+
   Future<void> _pickItemType(ItemSettings settings) async {
     final selected = await showMobileOptionSheet<ItemTypeScope>(
       context: context,
@@ -43,77 +83,6 @@ class _ItemSettingsMobilePanelState
     );
     if (selected == null || !mounted) return;
     _update((s) => s.copyWith(itemTypeScope: selected));
-  }
-
-  Future<void> _editDescription(ItemSettings settings) async {
-    final controller = TextEditingController(text: settings.descriptionText);
-    final result = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: AppSpacing.lg,
-            right: AppSpacing.lg,
-            top: AppSpacing.lg,
-            bottom:
-                MediaQuery.viewInsetsOf(sheetContext).bottom + AppSpacing.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Default Description',
-                style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextField(
-                controller: controller,
-                maxLines: 4,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: 'Description',
-                  filled: true,
-                  fillColor: AppColors.background,
-                  border: OutlineInputBorder(
-                    borderRadius: AppRadius.mdBorder,
-                    borderSide: const BorderSide(color: Color(0xFFE8EAED)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: AppRadius.mdBorder,
-                    borderSide: const BorderSide(color: Color(0xFFE8EAED)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: AppRadius.mdBorder,
-                    borderSide: const BorderSide(
-                      color: AppColors.primary,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: () =>
-                    Navigator.of(sheetContext).pop(controller.text.trim()),
-                child: const Text('Save'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    controller.dispose();
-    if (result == null || !mounted) return;
-    _update((s) => s.copyWith(descriptionText: result));
   }
 
   Future<void> _pickDefaultUnit(
@@ -362,40 +331,13 @@ class _ItemSettingsMobilePanelState
               children: [
                 ItemSettingsMobileNavTile(
                   label: 'Additional Item Fields',
-                  isPremium: true,
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Additional item fields coming soon'),
-                      ),
-                    );
-                  },
+                  onTap: () => _openAdditionalItemFields(settings),
                 ),
                 const ItemSettingsMobileDivider(),
                 ItemSettingsMobileNavTile(
                   label: 'Item Custom Fields',
                   infoTooltip: 'Create custom fields for items.',
-                  isPremium: true,
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Item custom fields coming soon'),
-                      ),
-                    );
-                  },
-                ),
-                const ItemSettingsMobileDivider(),
-                ItemSettingsMobileCheckboxTile(
-                  label: 'Description',
-                  infoTooltip: 'Show description field when creating items.',
-                  value: settings.descriptionEnabled,
-                  onChanged: (value) => _update(
-                    (s) => s.copyWith(descriptionEnabled: value ?? false),
-                  ),
-                  child: ItemSettingsMobileDescriptionFooter(
-                    descriptionText: settings.descriptionText,
-                    onEdit: () => _editDescription(settings),
-                  ),
+                  onTap: () => _openCustomFields(settings),
                 ),
               ],
             ),

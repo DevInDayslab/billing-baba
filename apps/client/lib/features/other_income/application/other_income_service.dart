@@ -55,7 +55,9 @@ class OtherIncomeService {
   Future<List<IncomeCategoryModel>> fetchCategories() async {
     try {
       final response = await _repository.listCategories();
-      return response.categories.map(OtherIncomeMapper.toCategoryModel).toList();
+      return response.categories
+          .map(OtherIncomeMapper.toCategoryModel)
+          .toList();
     } on DioException catch (error) {
       throw mapPurchaseError(error);
     }
@@ -100,7 +102,9 @@ class OtherIncomeService {
     }
   }
 
-  Future<OtherIncomeDto> createOtherIncome(CreateOtherIncomeRequest request) async {
+  Future<OtherIncomeDto> createOtherIncome(
+    CreateOtherIncomeRequest request,
+  ) async {
     try {
       return _repository.createOtherIncome(request);
     } on DioException catch (error) {

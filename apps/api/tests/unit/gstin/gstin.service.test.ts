@@ -64,24 +64,35 @@ function createMockProvider(
 }
 
 describe('GstinService', () => {
-  test('verifyGSTIN returns mock when API key is missing', async () => {
+  test('verifyGSTIN throws when API key is missing', async () => {
     const service = new GstinService(baseConfig());
-    const result = await service.verifyGSTIN(VALID_GSTIN);
 
-    expect(result.success).toBe(true);
-    expect(result.cached).toBe(false);
-    expect(result.credits_remaining).toBe(99);
-    expect(result.data.gstin).toBe(VALID_GSTIN);
-    expect(result.data.legal_name).toBe('EXAMPLE COMPANY PRIVATE LIMITED');
-    expect(result.data.status).toBe('Active');
+    try {
+      await service.verifyGSTIN(VALID_GSTIN);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      const appError = error as AppError;
+      expect(appError.code).toBe('GST_VERIFY_NOT_CONFIGURED');
+      expect(appError.statusCode).toBe(503);
+      expect(appError.message).toBe(
+        'GST verification is temporarily unavailable.',
+      );
+    }
   });
 
-  test('verifyGSTIN returns mock when API key is whitespace', async () => {
+  test('verifyGSTIN throws when API key is whitespace', async () => {
     const service = new GstinService(baseConfig({ gstverifyApiKey: '   ' }));
-    const result = await service.verifyGSTIN(VALID_GSTIN);
 
-    expect(result.credits_remaining).toBe(99);
-    expect(result.data.legal_name).toBe('EXAMPLE COMPANY PRIVATE LIMITED');
+    try {
+      await service.verifyGSTIN(VALID_GSTIN);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      const appError = error as AppError;
+      expect(appError.code).toBe('GST_VERIFY_NOT_CONFIGURED');
+      expect(appError.statusCode).toBe(503);
+    }
   });
 
   test('verifyGSTIN calls provider when API key is configured', async () => {
@@ -226,7 +237,7 @@ describe('GstinService', () => {
     }
   });
 
-  test('verifyGSTIN falls back to mock in development when provider fails', async () => {
+  test('verifyGSTIN propagates provider error in development', async () => {
     const provider = createMockProvider(async () => {
       throw new AppError(
         'GST_VERIFY_UNAVAILABLE',
@@ -242,9 +253,14 @@ describe('GstinService', () => {
       provider,
     );
 
-    const result = await service.verifyGSTIN(VALID_GSTIN);
-
-    expect(result.credits_remaining).toBe(99);
-    expect(result.data.legal_name).toBe('EXAMPLE COMPANY PRIVATE LIMITED');
+    try {
+      await service.verifyGSTIN(VALID_GSTIN);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(AppError);
+      const appError = error as AppError;
+      expect(appError.statusCode).toBe(503);
+      expect(appError.message).toBe('GST verification service unavailable.');
+    }
   });
 });

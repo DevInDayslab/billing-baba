@@ -50,6 +50,9 @@ abstract final class CreateBusinessErrorMessages {
       case 'RATE_LIMITED':
       case 'SERVER_BUSY':
         return 'Our servers are busy. Wait a moment and try again.';
+      case 'GST_COMPANY_LIMIT_REACHED':
+        return ApiErrorParser.errorMessage(error) ??
+            'You have reached the GST company limit on your plan.';
       case 'INTERNAL_SERVER_ERROR':
         return _serverFailureMessage();
       default:

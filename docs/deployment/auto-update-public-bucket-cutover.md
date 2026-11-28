@@ -175,6 +175,8 @@ Plan support messaging with your team before cutover.
 | `AccessDenied` on manifest | Wrong bucket in `UPDATE_S3_*`; or `PUBLIC_BASE` does not match where objects are served |
 | “You’re up to date” with newer manifest live | Installed app has old/broken manifest URL or same version as manifest; check app logs for `[UPDATE] checkForUpdate failed` |
 | CI publish fails | Wrong endpoint; try path-style (default). Set GitHub variable `UPDATE_S3_FORCE_PATH_STYLE` to `false` only if your provider requires virtual-hosted style |
+| `SignatureDoesNotMatch` on upload (AWS CLI) | GitHub `windows-latest` may ship AWS CLI 2.22+; `publish-update.ps1` sets `AWS_REQUEST_CHECKSUM_CALCULATION=when_required`. If it still fails, re-copy **public files** credentials into GitHub `UPDATE_S3_*` secrets and confirm Railway is healthy |
+| `SignatureDoesNotMatch` on presigner GET | Fix **s3-public-presigner** service env (same bucket keys as public files) or point `UPDATE_*_URL` vars at the bucket’s direct public HTTPS base |
 | Host mismatch in CI | Align `UPDATE_MANIFEST_URL` and `UPDATE_DOWNLOAD_BASE_URL` hosts |
 | Manifest OK, download fails | Installer missing in bucket or not reachable on same host as manifest |
 

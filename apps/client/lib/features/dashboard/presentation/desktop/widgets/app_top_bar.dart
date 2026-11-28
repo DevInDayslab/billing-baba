@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/platform/desktop_menu_actions.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
@@ -8,6 +9,9 @@ import 'package:billing_baba/features/dashboard/application/shell_sidebar_provid
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/global_search_field.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/quick_create_menu.dart';
+import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/sync_toolbar_controls.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/application/license_action_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -81,22 +85,46 @@ class _TopBarActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final showMacSyncToolbar = AppPlatform.current.isMacOS;
+    final previewMode = ref.watch(isDemoExperienceProvider);
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (showMacSyncToolbar) ...[
+          const SyncNowToolbarButton(),
+          const CloudSyncToolbarButton(),
+          const SizedBox(width: AppSpacing.sm),
+        ],
         if (showQuickButtons) ...[
           _QuickActionButton(
-            label: 'Add Sale',
+            label: previewMode ? 'Subscribe to sell' : 'Add Sale',
             icon: Icons.add,
             backgroundColor: AppColors.error,
-            onPressed: () => context.push(AppRoutes.addSale),
+            onPressed: () async {
+              if (previewMode) {
+                if (!context.mounted) return;
+                await LicenseActionGuard(ref).ensureLicensed(context);
+                return;
+              }
+              if (!context.mounted) return;
+              unawaited(context.push(AppRoutes.addSale));
+            },
           ),
           const SizedBox(width: AppSpacing.sm),
           _QuickActionButton(
-            label: 'Add Purchase',
+            label: previewMode ? 'Subscribe to buy' : 'Add Purchase',
             icon: Icons.add,
             backgroundColor: AppColors.primary,
-            onPressed: () => context.push(AppRoutes.addPurchase),
+            onPressed: () async {
+              if (previewMode) {
+                if (!context.mounted) return;
+                await LicenseActionGuard(ref).ensureLicensed(context);
+                return;
+              }
+              if (!context.mounted) return;
+              unawaited(context.push(AppRoutes.addPurchase));
+            },
           ),
           const SizedBox(width: AppSpacing.sm),
         ],

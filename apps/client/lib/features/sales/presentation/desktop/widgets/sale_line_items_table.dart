@@ -5,11 +5,14 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/out
 import 'package:billing_baba/features/sales/application/add_sale_form_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_tax_options_provider.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
 import 'package:billing_baba/features/sales/application/sale_transaction_features.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_line_item_columns.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/compact_number_field.dart';
-import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_item_name_autocomplete_field.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_line_item_rate_tax_cells.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
@@ -67,7 +70,9 @@ class _SaleLineItemsTableState extends ConsumerState<SaleLineItemsTable> {
     final itemSettings =
         ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
     final items = form.items;
-    final quickEntryEnabled = ref.watch(saleTransactionFeaturesProvider).quickEntry;
+    final quickEntryEnabled = ref
+        .watch(saleTransactionFeaturesProvider)
+        .quickEntry;
 
     int? quickEntryIndex;
     if (quickEntryEnabled) {
@@ -158,7 +163,11 @@ class _SaleLineItemsTableState extends ConsumerState<SaleLineItemsTable> {
                         );
                       },
                     ),
-                  for (var display = 0; display < gridRowIndices.length; display++)
+                  for (
+                    var display = 0;
+                    display < gridRowIndices.length;
+                    display++
+                  )
                     _LineItemRow(
                       index: gridRowIndices[display],
                       item: items[gridRowIndices[display]],
@@ -235,31 +244,31 @@ class _SaleLineItemsTableState extends ConsumerState<SaleLineItemsTable> {
           ),
         if (!quickEntryEnabled)
           Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(
-              onPressed: () {
-                notifier.addLineItem();
-                setState(() => _activeRowIndex = items.length);
-              },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _addRowColor,
-                side: const BorderSide(color: _addRowColor),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                onPressed: () {
+                  notifier.addLineItem();
+                  setState(() => _activeRowIndex = items.length);
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _addRowColor,
+                  side: const BorderSide(color: _addRowColor),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: const Text(
-                'ADD ROW',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                child: const Text(
+                  'ADD ROW',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
 
@@ -509,6 +518,7 @@ class _LineItemRow extends ConsumerWidget {
       addSaleFormProvider(sessionKey: sessionKey).notifier,
     );
     final showBarcodeScan = isBarcodeScanningEnabled(ref);
+    final lineTaxOptions = ref.watch(saleLineTaxOptionsProvider);
 
     void focusBarcodeScanner() {
       DocumentBarcodeKeyboardScope.maybeOf(context)?.requestScannerFocus();
@@ -601,14 +611,10 @@ class _LineItemRow extends ConsumerWidget {
                         child: SaleCompactFieldBox(
                           height: _cellFieldHeight,
                           bordered: true,
-                          child: ItemNameAutocompleteField(
+                          child: SaleItemNameAutocompleteField(
                             value: item.itemName,
                             borderless: _gridBorderless,
                             fieldHeight: _cellFieldHeight,
-                            displayPurchasePrice:
-                                tableSettings.displayPurchasePrice,
-                            showLast5SalePrice:
-                                tableSettings.showLast5SalePrice,
                             onChanged: (value) => notifier.updateLineItem(
                               index,
                               item.copyWith(itemName: value),
@@ -853,63 +859,28 @@ class _LineItemRow extends ConsumerWidget {
                   column: SaleLineItemColumn.price,
                   visibility: visibility,
                   width: widths.price,
-                  child: tableSettings.allowInclusiveExclusiveTax
-                      ? Row(
-                          children: [
-                            Expanded(
-                              child: CompactNumberField(
-                                value: item.pricePerUnit,
-                                hintText: '0',
-                                borderless: _gridBorderless,
-                                fieldHeight: _cellFieldHeight,
-                                onChanged: (value) => notifier.updateLineItem(
-                                  index,
-                                  item.copyWith(
-                                    pricePerUnit: value,
-                                    priceManuallyOverridden: true,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            SizedBox(
-                              width: 72,
-                              child: SaleGenericSelectDropdown(
-                                value: item.priceIsTaxInclusive
-                                    ? 'With Tax'
-                                    : 'Without Tax',
-                                options: salePriceTaxModes,
-                                hintText: '',
-                                highlight: SaleDropdownHighlight.red,
-                                compact: true,
-                                triggerHeight: _cellFieldHeight,
-                                minMenuWidth: 132,
-                                onSelected: (value) {
-                                  final withTax = value == 'With Tax';
-                                  notifier.updateLineItem(
-                                    index,
-                                    item.copyWith(
-                                      priceIsTaxInclusive: withTax,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        )
-                      : CompactNumberField(
-                          value: item.pricePerUnit,
-                          hintText: '0',
-                          borderless: _gridBorderless,
-                          fieldHeight: _cellFieldHeight,
-                          onChanged: (value) => notifier.updateLineItem(
-                            index,
-                            item.copyWith(
-                              pricePerUnit: value,
-                              priceManuallyOverridden: true,
-                            ),
+                  child: SaleLineItemRateCell(
+                    pricePerUnit: item.pricePerUnit,
+                    priceIsTaxInclusive: item.priceIsTaxInclusive,
+                    taxPercent: item.taxPercent,
+                    allowInclusiveExclusiveTax:
+                        tableSettings.allowInclusiveExclusiveTax,
+                    borderless: _gridBorderless,
+                    fieldHeight: _cellFieldHeight,
+                    onRateChanged:
+                        ({
+                          required pricePerUnit,
+                          required priceIsTaxInclusive,
+                        }) => notifier.updateLineItem(
+                          index,
+                          item.copyWith(
+                            pricePerUnit: pricePerUnit,
+                            priceIsTaxInclusive: priceIsTaxInclusive,
+                            priceManuallyOverridden: true,
                           ),
                         ),
+                    onTaxPercentChanged: (_) {},
+                  ),
                 ),
                 SaleLineItemOptionalCell(
                   column: SaleLineItemColumn.discount,
@@ -930,26 +901,16 @@ class _LineItemRow extends ConsumerWidget {
                   column: SaleLineItemColumn.taxPercent,
                   visibility: visibility,
                   width: widths.taxPercent,
-                  child: IgnorePointer(
-                    ignoring: tableSettings.allowInclusiveExclusiveTax &&
-                        !item.priceIsTaxInclusive,
-                    child: Opacity(
-                      opacity: tableSettings.allowInclusiveExclusiveTax &&
-                              !item.priceIsTaxInclusive
-                          ? 0.45
-                          : 1,
-                      child: SaleGenericSelectDropdown(
-                        value: taxLabelForPercent(item.taxPercent),
-                        options: SaleDropdownOptions.taxSlabs,
-                        highlight: SaleDropdownHighlight.red,
-                        compact: true,
-                        triggerHeight: _cellFieldHeight,
-                        minMenuWidth: 88,
-                        onSelected: (value) => notifier.updateLineItem(
-                          index,
-                          item.copyWith(taxPercent: saleTaxSlabs[value] ?? 0),
-                        ),
-                      ),
+                  child: SaleLineItemTaxPercentCell(
+                    taxPercent: item.taxPercent,
+                    priceIsTaxInclusive: item.priceIsTaxInclusive,
+                    allowInclusiveExclusiveTax:
+                        tableSettings.allowInclusiveExclusiveTax,
+                    borderless: _gridBorderless,
+                    fieldHeight: _cellFieldHeight,
+                    onTaxPercentChanged: (value) => notifier.updateLineItem(
+                      index,
+                      item.copyWith(taxPercent: value),
                     ),
                   ),
                 ),
@@ -958,7 +919,9 @@ class _LineItemRow extends ConsumerWidget {
                   visibility: visibility,
                   width: widths.taxAmount,
                   child: Text(
-                    SaleLineItemsTable._amountFormat.format(item.lineTax),
+                    SaleLineItemsTable._amountFormat.format(
+                      saleLineTax(item, options: lineTaxOptions),
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: item.taxPercent > 0
@@ -972,7 +935,9 @@ class _LineItemRow extends ConsumerWidget {
                   width: widths.amount,
                   alignment: Alignment.centerRight,
                   child: Text(
-                    SaleLineItemsTable._amountFormat.format(item.amount),
+                    SaleLineItemsTable._amountFormat.format(
+                      saleLineAmount(item, options: lineTaxOptions),
+                    ),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,

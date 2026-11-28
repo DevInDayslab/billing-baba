@@ -68,9 +68,7 @@ class OtherIncomeLocalDataSource {
               )
               ..orderBy([(t) => OrderingTerm.asc(t.name)]))
             .get();
-    return rows
-        .map((row) => _categoryToDto(row, aggregates[row.id]))
-        .toList();
+    return rows.map((row) => _categoryToDto(row, aggregates[row.id])).toList();
   }
 
   Future<List<OtherIncomeDto>> listOtherIncomes(
@@ -329,7 +327,9 @@ class OtherIncomeLocalDataSource {
   }
 
   Future<void> softDeleteOtherIncome(String id, DateTime deletedAt) async {
-    await (_db.update(_db.otherIncomesLocal)..where((t) => t.id.equals(id))).write(
+    await (_db.update(
+      _db.otherIncomesLocal,
+    )..where((t) => t.id.equals(id))).write(
       OtherIncomesLocalCompanion(
         isDeleted: const Value(true),
         deletedAt: Value(deletedAt.toUtc()),

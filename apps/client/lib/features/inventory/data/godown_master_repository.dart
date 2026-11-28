@@ -6,6 +6,7 @@ import 'package:billing_baba/features/inventory/models/dto/godown_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/pagination_meta_dto.dart';
 import 'package:billing_baba/features/inventory/models/requests/godown_requests.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _godownsEntity = 'godowns';
@@ -68,6 +69,7 @@ class GodownMasterRepository {
   }
 
   Future<GodownDto> create(CreateGodownRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -98,6 +100,7 @@ class GodownMasterRepository {
   }
 
   Future<GodownDto> update(String id, UpdateGodownRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
@@ -135,6 +138,7 @@ class GodownMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;

@@ -5,6 +5,7 @@ class SyncResult {
     required this.completedAt,
     this.message,
     this.acceptedCount = 0,
+    this.downloadedCount = 0,
     this.conflictCount = 0,
     this.errorCount = 0,
   });
@@ -23,6 +24,7 @@ class SyncResult {
   final DateTime completedAt;
   final String? message;
   final int acceptedCount;
+  final int downloadedCount;
   final int conflictCount;
   final int errorCount;
 }

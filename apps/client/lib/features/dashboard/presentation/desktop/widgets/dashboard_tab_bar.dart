@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/dashboard/application/dashboard_widget_preferences_provider.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_side_widget.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_chat_provider.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_orders_provider.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/notifications/presentation/desktop/desktop_notification_popover.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +14,12 @@ class DashboardTabBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeTab = ref.watch(dashboardActiveTabProvider);
+    final pendingOnlineOrders = ref
+        .watch(nazdikwalaOnlineOrdersProvider)
+        .pendingCount;
+    final unreadMessages = ref
+        .watch(nazdikwalaConversationsProvider)
+        .unreadCount;
 
     return Container(
       width: double.infinity,
@@ -27,6 +35,10 @@ class DashboardTabBar extends ConsumerWidget {
               child: _DashboardTabItem(
                 label: tab.label,
                 isActive: activeTab == tab,
+                showAttentionDot:
+                    (tab == DashboardHomeTab.myOnlineStore &&
+                        pendingOnlineOrders > 0) ||
+                    (tab == DashboardHomeTab.messages && unreadMessages > 0),
                 onTap: () =>
                     ref.read(dashboardActiveTabProvider.notifier).select(tab),
               ),
@@ -46,11 +58,13 @@ class _DashboardTabItem extends StatefulWidget {
     required this.label,
     required this.isActive,
     required this.onTap,
+    this.showAttentionDot = false,
   });
 
   final String label;
   final bool isActive;
   final VoidCallback onTap;
+  final bool showAttentionDot;
 
   @override
   State<_DashboardTabItem> createState() => _DashboardTabItemState();
@@ -84,16 +98,34 @@ class _DashboardTabItemState extends State<_DashboardTabItem> {
           alignment: Alignment.center,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              widget.label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              style: DashboardTypography.tabLabel.copyWith(
-                fontWeight: widget.isActive ? FontWeight.w600 : FontWeight.w500,
-                color: widget.isActive
-                    ? AppColors.textPrimary
-                    : AppColors.textSecondary,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  style: DashboardTypography.tabLabel.copyWith(
+                    fontWeight: widget.isActive
+                        ? FontWeight.w600
+                        : FontWeight.w500,
+                    color: widget.isActive
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                  ),
+                ),
+                if (widget.showAttentionDot) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: AppColors.warning,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),

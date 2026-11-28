@@ -19,6 +19,7 @@ import type {
 } from './business.types';
 import { BusinessBrandingService } from './business-branding.service';
 import type { UpdateCommerceSettingsBody } from './business-commerce-settings.schema';
+import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 
 function mapCreateBusinessError(error: unknown): AppError | unknown {
   if (error instanceof AppError) {
@@ -85,6 +86,13 @@ export class BusinessService {
       app?: FastifyInstance;
     },
   ): Promise<CreateBusinessResponse> {
+    const gstin = input.gstin?.trim();
+    if (gstin) {
+      await AccountEntitlementService.fromGlobalDb().assertCanAddGstCompany(
+        accountId,
+      );
+    }
+
     try {
       const business = await this.repository.createWithBootstrap(
         accountId,
@@ -138,6 +146,24 @@ export class BusinessService {
     accountId: string,
     input: UpdateBusinessProfileBody,
   ): Promise<BusinessProfile> {
+    const existing = await this.repository.getProfile(businessId, accountId);
+    if (!existing) {
+      throw new AppError(
+        'BUSINESS_NOT_FOUND',
+        'Business not found or you do not have access',
+        404,
+      );
+    }
+
+    const gstin = input.gstin?.trim();
+    const hadGstin = Boolean(existing.gstin?.trim());
+    if (gstin && !hadGstin) {
+      await AccountEntitlementService.fromGlobalDb().assertCanAddGstCompany(
+        accountId,
+        businessId,
+      );
+    }
+
     try {
       const profile = await this.repository.updateProfile(
         businessId,

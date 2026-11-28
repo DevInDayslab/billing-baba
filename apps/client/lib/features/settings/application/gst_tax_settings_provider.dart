@@ -6,6 +6,7 @@ import 'package:billing_baba/features/settings/application/settings_save_feedbac
 import 'package:billing_baba/features/settings/application/settings_save_messages.dart';
 import 'package:billing_baba/features/settings/models/gst_tax_settings.dart';
 import 'package:billing_baba/features/settings/models/gst_tax_settings_behavior.dart';
+import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
 import 'package:billing_baba/features/settings/repositories/gst_tax_settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +14,14 @@ final gstTaxSettingsRepositoryProvider =
     FutureProvider<GstTaxSettingsRepository>((ref) async {
       final storage = await ref.watch(storageServiceProvider.future);
       final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-      return GstTaxSettingsRepository(storage, businessId);
+      final cloudSync = await ref.watch(
+        businessClientPreferencesSyncProvider.future,
+      );
+      return GstTaxSettingsRepository(
+        storage,
+        businessId,
+        cloudSync: cloudSync,
+      );
     });
 
 final gstTaxSettingsProvider =
@@ -34,7 +42,9 @@ final gstAllowsTransactionTaxesProvider = Provider<bool>((ref) {
 });
 
 final gstPlaceOfSupplyEnabledProvider = Provider<bool>((ref) {
-  return ref.watch(effectiveGstTaxSettingsProvider).showPlaceOfSupplyOnTransactions;
+  return ref
+      .watch(effectiveGstTaxSettingsProvider)
+      .showPlaceOfSupplyOnTransactions;
 });
 
 final gstReverseChargeFeatureEnabledProvider = Provider<bool>((ref) {
@@ -84,9 +94,11 @@ class GstTaxSettingsNotifier extends AsyncNotifier<GstTaxSettings> {
           .save(nextItems, silent: true);
     }
 
-    await ref.read(saleInvoiceSettingsProvider.notifier).updateSettings(
-      (sale) => sale.copyWith(reverseCharge: settings.reverseCharge),
-      silent: true,
-    );
+    await ref
+        .read(saleInvoiceSettingsProvider.notifier)
+        .updateSettings(
+          (sale) => sale.copyWith(reverseCharge: settings.reverseCharge),
+          silent: true,
+        );
   }
 }

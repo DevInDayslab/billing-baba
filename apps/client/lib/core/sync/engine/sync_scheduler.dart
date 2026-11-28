@@ -6,6 +6,13 @@ import 'package:flutter/widgets.dart';
 
 typedef SyncScheduleCallback = void Function(SyncScheduleTrigger trigger);
 
+/// Default interval when a test or caller does not specify one.
+const Duration kDefaultSyncInterval = Duration(minutes: 5);
+
+/// Foreground poll so another device's sale/purchase appears quickly. A quiet
+/// pass is a single small request.
+const Duration kForegroundSyncInterval = Duration(seconds: 15);
+
 enum SyncScheduleTrigger {
   appStartup,
   connectivityRestored,
@@ -17,7 +24,7 @@ enum SyncScheduleTrigger {
 /// Schedules sync triggers without executing sync work.
 class SyncScheduler with WidgetsBindingObserver {
   SyncScheduler({
-    this.periodicInterval = const Duration(minutes: 5),
+    this.periodicInterval = kDefaultSyncInterval,
     this._onTrigger,
   });
 
@@ -71,6 +78,8 @@ class SyncScheduler with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Leaving the foreground does not cancel a running pass: an interrupted
+    // request is already treated as "retry later".
     if (state == AppLifecycleState.resumed) {
       _emit(SyncScheduleTrigger.applicationResume);
     }

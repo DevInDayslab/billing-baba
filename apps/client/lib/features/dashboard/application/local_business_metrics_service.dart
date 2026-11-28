@@ -43,6 +43,7 @@ class LocalBusinessMetricsService {
     required this.businessIdReader,
     required PartyLedgerService partyLedgerService,
     required PartyService partyService,
+    required Future<bool> Function() syncPartyPaymentLedger,
   }) : _salesLocal = SalesLocalDataSource(db),
        _purchaseLocal = PurchaseLocalDataSource(db),
        _expenseLocal = ExpenseLocalDataSource(db),
@@ -51,7 +52,8 @@ class LocalBusinessMetricsService {
        _categoriesLocal = CategoryLocalSource(db),
        _stockLocal = InventoryStockLocalDataSource(db),
        _partyLedgerService = partyLedgerService,
-       _partyService = partyService;
+       _partyService = partyService,
+       _syncPartyPaymentLedger = syncPartyPaymentLedger;
 
   final String Function() businessIdReader;
   final SalesLocalDataSource _salesLocal;
@@ -63,6 +65,7 @@ class LocalBusinessMetricsService {
   final InventoryStockLocalDataSource _stockLocal;
   final PartyLedgerService _partyLedgerService;
   final PartyService _partyService;
+  final Future<bool> Function() _syncPartyPaymentLedger;
 
   String? get _businessId {
     final id = businessIdReader().trim();
@@ -86,6 +89,8 @@ class LocalBusinessMetricsService {
         payablePartyCount: 0,
       );
     }
+
+    await _syncPartyPaymentLedger();
 
     final parties = await _partyService.loadPartiesForGroupDiscovery();
     final outstandingIndex = await _partyLedgerService.fetchOutstandingIndex(
@@ -395,7 +400,9 @@ class LocalBusinessMetricsService {
     );
   }
 
-  Future<BillWiseProfitReportData?> buildBillWiseProfit(ReportQuery query) async {
+  Future<BillWiseProfitReportData?> buildBillWiseProfit(
+    ReportQuery query,
+  ) async {
     final businessId = _businessId;
     if (businessId == null) return null;
 
@@ -475,6 +482,8 @@ class LocalBusinessMetricsService {
   ) async {
     final businessId = _businessId;
     if (businessId == null) return null;
+
+    await _syncPartyPaymentLedger();
 
     final parties = await _partyService.loadPartiesForGroupDiscovery();
     if (parties.isEmpty) return null;
@@ -712,7 +721,9 @@ class LocalBusinessMetricsService {
 
     final partyGroup = query.partyGroup?.trim();
     if (partyGroup != null && partyGroup.isNotEmpty) {
-      groupRows = groupRows.where((row) => row.partyGroup == partyGroup).toList();
+      groupRows = groupRows
+          .where((row) => row.partyGroup == partyGroup)
+          .toList();
     }
 
     groupRows.sort(
@@ -725,7 +736,9 @@ class LocalBusinessMetricsService {
     final pageRows = start >= groupRows.length
         ? const <ReportSalePurchaseByPartyGroupRow>[]
         : groupRows.skip(start).take(limit).toList();
-    final totalPages = groupRows.isEmpty ? 1 : (groupRows.length / limit).ceil();
+    final totalPages = groupRows.isEmpty
+        ? 1
+        : (groupRows.length / limit).ceil();
 
     return SalePurchaseByPartyGroupReportData(
       rows: pageRows,
@@ -1212,7 +1225,9 @@ class LocalBusinessMetricsService {
     final range = dateRangeForReportQuery(query);
     final items = await _itemsLocal.listActive(businessId);
     final itemNameById = {for (final item in items) item.id: item.name};
-    final categoryByItemId = {for (final item in items) item.id: item.categoryId};
+    final categoryByItemId = {
+      for (final item in items) item.id: item.categoryId,
+    };
 
     final byItem = <String, _ItemWiseDiscountAgg>{};
 
@@ -1523,8 +1538,7 @@ class LocalBusinessMetricsService {
     for (final expense in expenses) {
       if (!_inRange(expense.expenseDate, range)) continue;
       final amount = _parseAmount(expense.amount);
-      final date =
-          parseDocumentCalendarDay(expense.expenseDate) ?? range.start;
+      final date = parseDocumentCalendarDay(expense.expenseDate) ?? range.start;
       rows.add(
         ReportTransactionRow(
           id: expense.id,
@@ -1629,8 +1643,7 @@ class LocalBusinessMetricsService {
       if (!_inRange(expense.expenseDate, range)) continue;
       final amount = _parseAmount(expense.amount);
       if (amount <= 0) continue;
-      final date =
-          parseDocumentCalendarDay(expense.expenseDate) ?? range.start;
+      final date = parseDocumentCalendarDay(expense.expenseDate) ?? range.start;
       rows.add(
         ReportTransactionRow(
           id: expense.id,
@@ -1723,7 +1736,11 @@ class LocalBusinessMetricsService {
       range.end.day,
     );
 
-    final salesTotal = await _sumSalesInRange(businessId, range, revenueSalesTypes);
+    final salesTotal = await _sumSalesInRange(
+      businessId,
+      range,
+      revenueSalesTypes,
+    );
     final salesReturnTotal = await _sumSalesInRange(
       businessId,
       range,
@@ -1755,14 +1772,16 @@ class LocalBusinessMetricsService {
       stockValue: stockValue,
     ).netProfit;
 
-    final openingOutstanding = await _partyLedgerService.fetchOutstandingTotalsAsOf(
-      businessId: businessId,
-      asOfInclusive: openingAsOf,
-    );
-    final closingOutstanding = await _partyLedgerService.fetchOutstandingTotalsAsOf(
-      businessId: businessId,
-      asOfInclusive: closingAsOf,
-    );
+    final openingOutstanding = await _partyLedgerService
+        .fetchOutstandingTotalsAsOf(
+          businessId: businessId,
+          asOfInclusive: openingAsOf,
+        );
+    final closingOutstanding = await _partyLedgerService
+        .fetchOutstandingTotalsAsOf(
+          businessId: businessId,
+          asOfInclusive: closingAsOf,
+        );
 
     final openingCash = await _localOpeningCashBalance(businessId, range.start);
     final cashRows = await _buildLocalCashFlowRows(businessId, range);
@@ -1827,7 +1846,11 @@ class LocalBusinessMetricsService {
       range.start.day,
     ).subtract(const Duration(days: 1));
 
-    final salesTotal = await _sumSalesInRange(businessId, range, revenueSalesTypes);
+    final salesTotal = await _sumSalesInRange(
+      businessId,
+      range,
+      revenueSalesTypes,
+    );
     final salesReturnTotal = await _sumSalesInRange(
       businessId,
       range,
@@ -1859,14 +1882,16 @@ class LocalBusinessMetricsService {
       stockValue: stockValue,
     ).netProfit;
 
-    final closingOutstanding = await _partyLedgerService.fetchOutstandingTotalsAsOf(
-      businessId: businessId,
-      asOfInclusive: asOn,
-    );
-    final openingOutstanding = await _partyLedgerService.fetchOutstandingTotalsAsOf(
-      businessId: businessId,
-      asOfInclusive: openingAsOf,
-    );
+    final closingOutstanding = await _partyLedgerService
+        .fetchOutstandingTotalsAsOf(
+          businessId: businessId,
+          asOfInclusive: asOn,
+        );
+    final openingOutstanding = await _partyLedgerService
+        .fetchOutstandingTotalsAsOf(
+          businessId: businessId,
+          asOfInclusive: openingAsOf,
+        );
 
     final cash = await _localCashBalanceAsOf(businessId, asOn);
     final openingCash = await _localCashBalanceAsOf(businessId, openingAsOf);
@@ -1947,7 +1972,11 @@ class LocalBusinessMetricsService {
     if (businessId == null) return null;
 
     final range = dateRangeForReportQuery(query);
-    final salesTotal = await _sumSalesInRange(businessId, range, revenueSalesTypes);
+    final salesTotal = await _sumSalesInRange(
+      businessId,
+      range,
+      revenueSalesTypes,
+    );
     final salesReturnTotal = await _sumSalesInRange(
       businessId,
       range,
@@ -2282,7 +2311,8 @@ class LocalBusinessMetricsService {
       for (final movement in movements) {
         final delta = _parseAmount(movement.quantity);
         if (delta > 0) {
-          periodIn[movement.itemId] = (periodIn[movement.itemId] ?? 0.0) + delta;
+          periodIn[movement.itemId] =
+              (periodIn[movement.itemId] ?? 0.0) + delta;
         } else if (delta < 0) {
           periodOut[movement.itemId] =
               (periodOut[movement.itemId] ?? 0.0) - delta;
@@ -2583,8 +2613,7 @@ class LocalBusinessMetricsService {
 
   Future<CategoryAmountReportData?> buildItemCategoryWiseProfitLoss(
     ReportQuery query,
-  ) =>
-      buildSalePurchaseByItemCategory(query);
+  ) => buildSalePurchaseByItemCategory(query);
 
   Future<CategoryAmountReportData?> buildStockSummaryByItemCategory(
     ReportQuery query,
@@ -2760,13 +2789,13 @@ class LocalBusinessMetricsService {
     required String businessId,
     String? godownId,
   }) async {
-    final levelRows = await _stockLocal.listAllStockLevels(businessId: businessId);
+    final levelRows = await _stockLocal.listAllStockLevels(
+      businessId: businessId,
+    );
     final totals = <String, _LocalStockAggregate>{};
 
     for (final row in levelRows) {
-      if (godownId != null &&
-          godownId.isNotEmpty &&
-          row.godownId != godownId) {
+      if (godownId != null && godownId.isNotEmpty && row.godownId != godownId) {
         continue;
       }
       final qty = _parseAmount(row.currentQuantity);

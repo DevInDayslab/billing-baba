@@ -11,27 +11,42 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Business Overview tab — matches home mockup section order.
-///
-/// [scrollChrome] (search + home tabs) scrolls with content, like Items.
-class MobileHomeBusinessOverviewTab extends ConsumerWidget {
+class MobileHomeBusinessOverviewTab extends ConsumerStatefulWidget {
   const MobileHomeBusinessOverviewTab({
-    required this.scrollChrome,
+    this.scrollChrome,
     super.key,
   });
 
-  final Widget scrollChrome;
+  /// Optional chrome that scrolls with this tab. Home pins search and tabs
+  /// above the page view, so this stays null there.
+  final Widget? scrollChrome;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MobileHomeBusinessOverviewTab> createState() =>
+      _MobileHomeBusinessOverviewTabState();
+}
+
+class _MobileHomeBusinessOverviewTabState
+    extends ConsumerState<MobileHomeBusinessOverviewTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
     final dashboardAsync = ref.watch(dashboardProvider);
 
     return dashboardAsync.when(
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => RefreshIndicator(
         onRefresh: () => ref.read(dashboardProvider.notifier).refresh(),
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(child: scrollChrome),
+            if (widget.scrollChrome != null)
+              SliverToBoxAdapter(child: widget.scrollChrome),
             const SliverFillRemaining(
               hasScrollBody: false,
               child: Center(child: CircularProgressIndicator()),
@@ -44,7 +59,8 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(child: scrollChrome),
+            if (widget.scrollChrome != null)
+              SliverToBoxAdapter(child: widget.scrollChrome),
             SliverFillRemaining(
               hasScrollBody: false,
               child: AppError(
@@ -58,12 +74,16 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
       data: (viewState) {
         final dashboard = viewState.dashboard;
 
+        final scrollBottomInset =
+            MobileBottomNavigation.homeTabScrollBottomInset(context);
+
         return RefreshIndicator(
           onRefresh: () => ref.read(dashboardProvider.notifier).refresh(),
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverToBoxAdapter(child: scrollChrome),
+              if (widget.scrollChrome != null)
+                SliverToBoxAdapter(child: widget.scrollChrome),
               const SliverToBoxAdapter(child: MobileHomeQuickActions()),
               const SliverToBoxAdapter(
                 child: Padding(
@@ -88,10 +108,9 @@ class MobileHomeBusinessOverviewTab extends ConsumerWidget {
               SliverToBoxAdapter(
                 child: MobileFinancialAssetsRow(dashboard: dashboard),
               ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: MobileBottomNavigation.contentBottomPadding(context),
-                ),
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: scrollBottomInset),
+                sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
               ),
             ],
           ),

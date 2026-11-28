@@ -10,7 +10,11 @@ abstract final class ApiErrorParser {
     final envelope = _readErrorEnvelope(data);
     final code = envelope?['code']?.toString() ?? data['code']?.toString();
     final rawErrors = envelope?['details'] ?? data['errors'];
-    if (code != 'VALIDATION_ERROR' || rawErrors is! Map) return null;
+    final isValidationCode =
+        code == 'VALIDATION_ERROR' ||
+        code == 'VALIDATION_FAILED' ||
+        code == 'STORAGE_VALIDATION_ERROR';
+    if (!isValidationCode || rawErrors is! Map) return null;
 
     final fieldErrors = <String, String>{};
     for (final entry in rawErrors.entries) {
@@ -62,12 +66,19 @@ abstract final class ApiErrorParser {
 
     switch (code) {
       case 'BUSINESS_NOT_SELECTED':
+      case 'BUSINESS_REQUIRED':
         return 'No company is selected in your session. Open a company from the Company List, then try again.';
       case 'UNAUTHORIZED':
       case 'INVALID_TOKEN':
       case 'TOKEN_EXPIRED':
+      case 'AUTH_EXPIRED':
         return message ?? 'Your session expired. Please sign in again.';
       case 'VALIDATION_ERROR':
+      case 'VALIDATION_FAILED':
+      case 'STORAGE_VALIDATION_ERROR':
+      case 'STORAGE_UPLOAD_FAILED':
+        final detail = firstValidationDetail(error);
+        if (detail != null && detail.isNotEmpty) return detail;
         return message ??
             'Some fields are invalid. Please review and try again.';
       default:
@@ -83,7 +94,7 @@ abstract final class ApiErrorParser {
       return OfflineUiMessages.workingOffline;
     }
 
-    return 'Unable to save business profile. Please try again.';
+    return 'Something went wrong. Please try again.';
   }
 
   static bool isOffline(DioException error) {

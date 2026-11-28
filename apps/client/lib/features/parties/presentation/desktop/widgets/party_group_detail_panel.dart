@@ -4,9 +4,12 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
 import 'package:billing_baba/features/parties/application/party_group_providers.dart';
+import 'package:billing_baba/features/parties/application/party_groups_provider.dart';
+import 'package:billing_baba/features/parties/utils/party_group_registry.dart';
 import 'package:billing_baba/features/parties/models/party_group_summary.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_group_dialog_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/party_name_stack.dart';
@@ -26,7 +29,9 @@ class PartyGroupDetailPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final registry = ref.watch(partyGroupsProvider);
     final summary = ref.watch(selectedPartyGroupSummaryProvider);
+    final title = formatPartyGroupSelectionLabel(registry, groupName);
     final parties = ref.watch(partiesInSelectedGroupProvider);
     final isLoading = ref.watch(partyGroupMembersLoadingProvider);
     final selectedPartyId = ref.watch(selectedPartyIdProvider);
@@ -35,12 +40,19 @@ class PartyGroupDetailPanel extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    final entry = partyGroupByName(registry, groupName);
+    final isRootGroup = entry?.parentName == null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PartyGroupDetailHeader(
           summary: summary,
+          title: title.isEmpty ? summary.name : title,
           onBack: onBack,
+          onAddSubgroup: isRootGroup
+              ? () => openDesktopAddSubgroupDialog(context, ref, groupName)
+              : null,
         ),
         const Divider(height: 1, color: inventoryCardBorder),
         const InventoryListHeader(
@@ -94,11 +106,15 @@ class PartyGroupDetailPanel extends ConsumerWidget {
 class _PartyGroupDetailHeader extends StatelessWidget {
   const _PartyGroupDetailHeader({
     required this.summary,
+    required this.title,
     this.onBack,
+    this.onAddSubgroup,
   });
 
   final PartyGroupSummary summary;
+  final String title;
   final VoidCallback? onBack;
+  final VoidCallback? onAddSubgroup;
 
   @override
   Widget build(BuildContext context) {
@@ -124,13 +140,25 @@ class _PartyGroupDetailHeader extends StatelessWidget {
                 constraints: const BoxConstraints(),
               ),
             ),
-          Text(
-            summary.name,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              if (onAddSubgroup != null)
+                TextButton.icon(
+                  onPressed: onAddSubgroup,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add subgroup'),
+                ),
+            ],
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -244,6 +272,7 @@ class _PartyInGroupTile extends StatelessWidget {
             Expanded(
               child: PartyNameStack(
                 party: party,
+                showStatusDot: true,
                 nameStyle: InventoryStyles.listCellStyle.copyWith(
                   fontWeight: FontWeight.w500,
                   color: party.isActive

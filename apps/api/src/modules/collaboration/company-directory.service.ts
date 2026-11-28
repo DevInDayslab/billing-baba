@@ -34,28 +34,37 @@ export class CompanyDirectoryService {
     const memberships =
       await this.repository.listActiveSharedCompanies(accountId);
 
-    const results: SharedCompanyDto[] = [];
-    for (const membership of memberships) {
-      const owner = await this.repository.getBusinessOwnerInfo(
-        membership.companyId,
-      );
-      if (!owner) continue;
+    const owners = await Promise.all(
+      memberships.map(async (membership) => {
+        const owner = await this.repository.getBusinessOwnerInfo(
+          membership.companyId,
+        );
+        return owner ? { membership, owner } : null;
+      }),
+    );
+    const present = owners.filter(
+      (row): row is NonNullable<(typeof owners)[number]> => row != null,
+    );
 
-      const logoUrl = this.branding
-        ? await this.branding.resolveLogoUrl(
-            owner.companyId,
+    const logoUrls = this.branding
+      ? await this.branding.resolveLogoUrls(
+          present.map(({ owner }) => ({
+            businessId: owner.companyId,
             accountId,
-            owner.logoUrl,
-            owner.logoMediaAssetId,
-          )
-        : owner.logoUrl;
+            fallbackLogoUrl: owner.logoUrl,
+            logoMediaAssetId: owner.logoMediaAssetId,
+          })),
+        )
+      : new Map<string, string | null>();
 
-      results.push(
-        toSharedCompanyDto(owner, membership.role, membership.id, logoUrl),
-      );
-    }
-
-    return results;
+    return present.map(({ membership, owner }) =>
+      toSharedCompanyDto(
+        owner,
+        membership.role,
+        membership.id,
+        logoUrls.get(owner.companyId) ?? owner.logoUrl,
+      ),
+    );
   }
 
   async listPendingInvitations(

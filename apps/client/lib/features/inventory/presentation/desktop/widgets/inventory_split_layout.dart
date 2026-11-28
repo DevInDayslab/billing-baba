@@ -1,10 +1,38 @@
+import 'dart:math' as math;
+
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:flutter/material.dart';
 
-/// Reference split for Products/Services list vs detail (responsive flex).
+/// Reference split for Products/Services list vs detail (Figma artboard widths).
 const inventoryListPanelFlex = 573;
 const inventoryDetailPanelFlex = 1986;
+
+/// Design-time list pane width share (573 / (573 + 1986)).
+double get inventoryListPanelWidthFraction =>
+    inventoryListPanelFlex /
+    (inventoryListPanelFlex + inventoryDetailPanelFlex);
+
+/// Minimum list pane width so party/product lists stay readable on smaller desktops.
+const inventoryListPanelMinWidth = 340.0;
+
+/// Upper bound when applying [inventoryListPanelMinWidth] (matches master/detail split).
+const inventoryListPanelMaxWidthFraction = 0.42;
+
+/// Resolves list pane width: design ratio on wide workspaces, floored on narrow ones.
+double inventoryListPanelWidthFor(
+  double totalWidth, {
+  int listFlex = inventoryListPanelFlex,
+  int detailFlex = inventoryDetailPanelFlex,
+}) {
+  if (totalWidth <= 0) return 0;
+
+  final ratio = listFlex / (listFlex + detailFlex);
+  final proportional = totalWidth * ratio;
+  final boosted = math.max(proportional, inventoryListPanelMinWidth);
+  final cap = totalWidth * inventoryListPanelMaxWidthFraction;
+  return math.min(boosted, cap).clamp(0, totalWidth);
+}
 
 /// Parties list pane (same flex ratio as inventory list/detail split).
 const partyListPanelFlex = inventoryListPanelFlex;
@@ -47,18 +75,28 @@ class InventorySplitLayout extends StatelessWidget {
           borderRadius: innerRadius,
           child: ColoredBox(
             color: AppColors.surface,
-            child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                flex: listFlex,
-                child: _SplitPaneChrome(
-                  borderOnRight: true,
-                  child: listPanel,
-                ),
-              ),
-              Expanded(flex: detailFlex, child: detailPanel),
-            ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final listWidth = inventoryListPanelWidthFor(
+                  constraints.maxWidth,
+                  listFlex: listFlex,
+                  detailFlex: detailFlex,
+                );
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: listWidth,
+                      child: _SplitPaneChrome(
+                        borderOnRight: true,
+                        child: listPanel,
+                      ),
+                    ),
+                    Expanded(child: detailPanel),
+                  ],
+                );
+              },
             ),
           ),
         ),

@@ -4,6 +4,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/hidden_ledger/models/short_payment_handling.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/widgets/short_payment_handling_dialog.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/payments/presentation/mobile/widgets/payment_recovery_banner.dart';
 import 'package:billing_baba/features/payments/presentation/shared/payment_flow_launcher.dart';
 import 'package:billing_baba/features/payments/presentation/shared/payment_intent_builder.dart';
@@ -63,23 +64,33 @@ class _MobileAddPaymentInPageState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final notifier = ref.read(paymentInFormProvider.notifier);
       notifier.reset();
-      final partyId = widget.initialPartyId?.trim();
-      final partyName = widget.initialPartyName?.trim();
-      if (partyId != null &&
-          partyId.isNotEmpty &&
-          partyName != null &&
-          partyName.isNotEmpty) {
-        notifier.updateParty(partyName, partyId: partyId);
-        unawaited(notifier.refreshBalanceDue());
+      final paymentId = widget.paymentId?.trim();
+      if (paymentId != null && paymentId.isNotEmpty) {
+        await notifier.loadForEditById(paymentId);
+        _savedPaymentId = paymentId;
+      } else {
+        final partyId = widget.initialPartyId?.trim();
+        final partyName = widget.initialPartyName?.trim();
+        if (partyId != null &&
+            partyId.isNotEmpty &&
+            partyName != null &&
+            partyName.isNotEmpty) {
+          notifier.updateParty(partyName, partyId: partyId);
+          unawaited(notifier.refreshBalanceDue());
+        }
       }
+      if (!mounted) return;
       final form = ref.read(paymentInFormProvider);
       _receiptController.text = form.receiptNo;
       _descriptionController.text = form.description;
       if (form.discount > 0) {
         _discountController.text = form.discount.toStringAsFixed(2);
+      }
+      if (form.receivedAmount > 0) {
+        _receivedController.text = form.receivedAmount.toStringAsFixed(2);
       }
     });
   }
@@ -108,6 +119,7 @@ class _MobileAddPaymentInPageState
       context,
       paidAmount: form.receivedAmount + form.discount,
       targetAmount: form.balanceDue,
+      allowHiddenLedger: ref.read(canUseHiddenLedgerProvider),
     );
   }
 
@@ -115,10 +127,18 @@ class _MobileAddPaymentInPageState
     final payment = notifier.buildPaymentModel();
     if (payment == null) return;
 
-    final form = ref.read(paymentInFormProvider);
     final handling = await _resolveShortPaymentHandling(notifier);
-    if (!mounted || handling == null) return;
+    if (!mounted) return;
+    if (handling == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose how to record the shortfall to continue.'),
+        ),
+      );
+      return;
+    }
 
+    final form = ref.read(paymentInFormProvider);
     final shortfall = form.hasShortPayment
         ? (form.balanceDue - form.receivedAmount - form.discount)
               .clamp(0, double.infinity)
@@ -236,12 +256,16 @@ class _MobileAddPaymentInPageState
               notifier.updateReceivedAmount(double.tryParse(value) ?? 0);
             },
           ),
-          if (ref.watch(saleTransactionFeaturesProvider).discountDuringPayment) ...[
+          if (ref
+              .watch(saleTransactionFeaturesProvider)
+              .discountDuringPayment) ...[
             const SizedBox(height: AppSpacing.lg),
             MobileSaleFormField(
               label: 'Discount',
               controller: _discountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
               ],

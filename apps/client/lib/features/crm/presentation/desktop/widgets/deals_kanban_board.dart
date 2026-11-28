@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/platform/app_platform.dart';
+import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/crm/application/deals_provider.dart';
 import 'package:billing_baba/features/crm/domain/models/deal.dart';
@@ -50,9 +51,8 @@ class _DealsKanbanBoardState extends ConsumerState<DealsKanbanBoard> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        return Scrollbar(
+        return AppScrollbar(
           controller: _horizontalScrollController,
-          thumbVisibility: true,
           child: SingleChildScrollView(
             controller: _horizontalScrollController,
             scrollDirection: Axis.horizontal,

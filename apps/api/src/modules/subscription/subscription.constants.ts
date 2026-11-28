@@ -1,6 +1,8 @@
-export const PURCHASABLE_PLANS = ['gold', 'platinum'] as const;
+export const PURCHASABLE_PLANS = ['pro'] as const;
 
 export type PurchasablePlan = (typeof PURCHASABLE_PLANS)[number];
+
+export const GST_COMPANY_LIMIT = 2;
 
 export const SUBSCRIPTION_HISTORY_EVENTS = {
   PURCHASED: 'PURCHASED',
@@ -8,6 +10,7 @@ export const SUBSCRIPTION_HISTORY_EVENTS = {
   RENEWED: 'RENEWED',
   EXPIRED: 'EXPIRED',
   DOWNGRADED: 'DOWNGRADED',
+  CANCELLED: 'CANCELLED',
 } as const;
 
 export const RAZORPAY_WEBHOOK_EVENTS = {
@@ -19,4 +22,5 @@ export const PLAN_DISPLAY_NAMES: Record<string, string> = {
   no_plan: 'No Plan',
   gold: 'Gold',
   platinum: 'Platinum',
+  pro: 'Billing Baba Pro',
 };

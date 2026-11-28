@@ -29,8 +29,7 @@ class SalesDocumentsLocal extends Table {
   TextColumn get originalDocumentId => text().nullable()();
   TextColumn get originalDocumentNumber => text().nullable()();
   TextColumn get originalDocumentDate => text().nullable()();
-  TextColumn get supplyType =>
-      text().withDefault(const Constant('domestic'))();
+  TextColumn get supplyType => text().withDefault(const Constant('domestic'))();
   TextColumn get notes => text().nullable()();
   TextColumn get godownId => text().nullable()();
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
@@ -66,6 +65,14 @@ class SalesDocumentLinesLocal extends Table {
   TextColumn get cessRate => text().withDefault(const Constant('0'))();
   TextColumn get cessAmount => text().withDefault(const Constant('0'))();
   TextColumn get lineTotal => text()();
+  TextColumn get serialNo => text().nullable()();
+  TextColumn get batchNo => text().nullable()();
+  TextColumn get modelNo => text().nullable()();
+  TextColumn get expDate => text().nullable()();
+  TextColumn get mfgDate => text().nullable()();
+  TextColumn get size => text().nullable()();
+  TextColumn get freeQuantity => text().nullable()();
+  TextColumn get packetCount => text().nullable()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();

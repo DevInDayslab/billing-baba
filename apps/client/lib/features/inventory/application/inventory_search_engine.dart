@@ -427,7 +427,11 @@ class InventorySearchEngine {
       return _TokenMatchType.partial;
     }
 
-    if (queryToken.length >= 3 && queryToken.contains(itemToken)) {
+    // Avoid matching single-letter name tokens (e.g. "s" from "S/F") inside
+    // unrelated long queries.
+    if (queryToken.length >= 3 &&
+        itemToken.length >= 2 &&
+        queryToken.contains(itemToken)) {
       return _TokenMatchType.partial;
     }
 

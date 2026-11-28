@@ -817,6 +817,41 @@ export class StorageService {
     );
   }
 
+  /**
+   * Signed URLs for assets the caller already authorized (company list).
+   * Skips a membership lookup per logo.
+   */
+  async resolveReadyAssetUrls(
+    assets: ReadonlyArray<{ businessId: string; assetId: string }>,
+  ): Promise<Map<string, string>> {
+    if (assets.length === 0) return new Map();
+    const provider = this.requireProvider();
+    const allowed = new Set(
+      assets.map((asset) => `${asset.businessId}:${asset.assetId}`),
+    );
+    const rows = await this.repository.findReadyByIds(
+      assets.map((asset) => asset.assetId),
+    );
+    const urls = new Map<string, string>();
+    await Promise.all(
+      rows.map(async (row) => {
+        if (!row.businessId || !allowed.has(`${row.businessId}:${row.id}`)) {
+          return;
+        }
+        if (row.visibility === 'public') {
+          urls.set(row.id, this.buildPublicUrl(row.storageKey));
+          return;
+        }
+        const download = await provider.createDownloadUrl({
+          key: row.storageKey,
+          expiresInSeconds: this.config.storageDownloadUrlTtlSeconds,
+        });
+        urls.set(row.id, download.url);
+      }),
+    );
+    return urls;
+  }
+
   /** Resolve a download URL for a ready business asset (caller must authorize). */
   async resolveBusinessAssetUrl(
     businessId: string,

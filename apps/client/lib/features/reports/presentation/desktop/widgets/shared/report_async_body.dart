@@ -121,7 +121,8 @@ class ReportAsyncBody<T> extends ConsumerWidget {
           return const ReportLoadingSkeleton();
         },
         error: (error, _) {
-          if (previous == null && ReportsErrorMapper.isTransientLoadError(error)) {
+          if (previous == null &&
+              ReportsErrorMapper.isTransientLoadError(error)) {
             return const ReportLoadingSkeleton();
           }
           if (previous != null) {

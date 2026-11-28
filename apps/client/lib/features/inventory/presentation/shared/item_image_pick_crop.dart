@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/media/safe_pick_image.dart';
 import 'dart:typed_data';
 
 import 'package:billing_baba/core/platform/app_platform.dart';
@@ -95,8 +96,8 @@ Future<Uint8List?> pickRawItemImageBytes(BuildContext context) async {
     return picked?.bytes;
   }
 
-  final picker = ImagePicker();
-  final picked = await picker.pickImage(
+  final picked = await pickImageSafely(
+    context,
     source: ImageSource.gallery,
     imageQuality: 92,
   );

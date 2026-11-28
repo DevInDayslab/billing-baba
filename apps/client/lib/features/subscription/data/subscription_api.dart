@@ -7,28 +7,53 @@ import 'package:dio/dio.dart';
 
 class PlanCatalogItemDto {
   const PlanCatalogItemDto({
+    required this.id,
     required this.plan,
     required this.name,
     required this.price,
     required this.durationDays,
     required this.isActive,
+    this.appleProductId,
   });
 
   factory PlanCatalogItemDto.fromJson(Map<String, dynamic> json) {
     return PlanCatalogItemDto(
+      id: json['id'] as String? ?? '',
       plan: json['plan'] as String? ?? 'no_plan',
       name: json['name'] as String? ?? '',
       price: json['price'] as String? ?? '0',
       durationDays: json['durationDays'] as int? ?? 365,
       isActive: json['isActive'] as bool? ?? true,
+      appleProductId: json['appleProductId'] as String?,
     );
   }
 
+  final String id;
   final String plan;
   final String name;
   final String price;
   final int durationDays;
   final bool isActive;
+
+  /// Apple product id for this plan (null when not sold through Apple).
+  final String? appleProductId;
+}
+
+class CancelSubscriptionResultDto {
+  const CancelSubscriptionResultDto({
+    required this.expiresAt,
+    required this.status,
+  });
+
+  factory CancelSubscriptionResultDto.fromJson(Map<String, dynamic> json) {
+    return CancelSubscriptionResultDto(
+      expiresAt: json['expiresAt'] as String?,
+      status: json['status'] as String? ?? 'cancelled',
+    );
+  }
+
+  final String? expiresAt;
+  final String status;
 }
 
 class CurrentSubscriptionDto {
@@ -129,11 +154,11 @@ class SubscriptionApi {
     });
   }
 
-  Future<CreateOrderResult> createOrder(SubscriptionPlanType planType) async {
+  Future<CreateOrderResult> createOrder({required String planId}) async {
     return _run(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         ApiEndpoints.subscriptionCreateOrder,
-        data: {'plan': planType.apiValue},
+        data: {'planId': planId},
       );
       return CreateOrderResult.fromJson(_readData(response));
     });
@@ -163,6 +188,15 @@ class SubscriptionApi {
         ),
         expiresAt: DateTime.parse(data['expiresAt'] as String).toLocal(),
       );
+    });
+  }
+
+  Future<CancelSubscriptionResultDto> cancelSubscription() async {
+    return _run(() async {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.subscriptionCancel,
+      );
+      return CancelSubscriptionResultDto.fromJson(_readData(response));
     });
   }
 

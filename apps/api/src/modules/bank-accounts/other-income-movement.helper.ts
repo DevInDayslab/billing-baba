@@ -24,13 +24,7 @@ export async function syncOtherIncomeMovement(
   const bankService = new BankAccountService(db);
   const accountId = await bankService.resolveAccountId(
     businessId,
-    mode as
-      | 'cash'
-      | 'upi'
-      | 'card'
-      | 'cheque'
-      | 'bank_transfer'
-      | 'other',
+    mode as 'cash' | 'upi' | 'card' | 'cheque' | 'bank_transfer' | 'other',
     income.bank_account_id ?? null,
     userId,
   );

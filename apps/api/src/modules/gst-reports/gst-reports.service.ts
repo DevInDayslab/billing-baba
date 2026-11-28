@@ -55,7 +55,14 @@ export class GstReportsService {
     });
     return this.withMeta(
       {
-        meta: { period: '', from: '', to: '', business_id: businessId, generated_at: '', flags: {} },
+        meta: {
+          period: '',
+          from: '',
+          to: '',
+          business_id: businessId,
+          generated_at: '',
+          flags: {},
+        },
         sections: [section],
         totals: section.totals ?? {},
         warnings: warnings.toArray(),
@@ -78,7 +85,14 @@ export class GstReportsService {
     });
     return this.withMeta(
       {
-        meta: { period: '', from: '', to: '', business_id: businessId, generated_at: '', flags: {} },
+        meta: {
+          period: '',
+          from: '',
+          to: '',
+          business_id: businessId,
+          generated_at: '',
+          flags: {},
+        },
         sections: [section],
         totals: section.totals ?? {},
         warnings: warnings.toArray(),

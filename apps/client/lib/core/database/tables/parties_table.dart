@@ -17,6 +17,7 @@ class PartiesLocal extends Table {
   TextColumn get areaCode => text().nullable()();
   TextColumn get partyType => text().withDefault(const Constant('customer'))();
   TextColumn get partyCategory => text().nullable()();
+  TextColumn get partyStatus => text().withDefault(const Constant('regular'))();
   TextColumn get pricingTier => text().withDefault(const Constant('tier_1'))();
   TextColumn get gstin => text().nullable()();
   TextColumn get pan => text().nullable()();

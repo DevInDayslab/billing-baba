@@ -182,6 +182,13 @@ export class PaymentGatewayService {
       throw new AppError('NOT_FOUND', 'Party not found', 404);
     }
 
+    const customerContact =
+      (await repo.getPartyContactMobile(
+        input.businessId,
+        party.id,
+        party.mobile,
+      )) ?? '';
+
     const amountPaise = moneyToPaise(input.amount);
     if (amountPaise <= 0) {
       throw new AppError('VALIDATION_ERROR', 'Amount must be positive', 400);
@@ -221,7 +228,7 @@ export class PaymentGatewayService {
       intentPayload,
       businessName: business.name,
       customerName: party.name,
-      customerPhone: party.mobile,
+      customerPhone: customerContact || null,
       customerEmail: party.email,
       amountPaise,
       currency: business.currency ?? 'INR',
@@ -259,7 +266,7 @@ export class PaymentGatewayService {
       businessName: business.name,
       partyName: party.name,
       partyEmail: party.email?.trim() ?? '',
-      partyPhone: party.mobile?.trim() ?? '',
+      partyPhone: customerContact,
       intentType: input.intentType,
     });
   }

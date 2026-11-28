@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/parties/models/party_additional_phone_detail.dart';
+import 'package:billing_baba/features/parties/models/party_relationship_status.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 
 /// Data captured from the Add Party dialog on save.
@@ -8,6 +9,8 @@ class AddPartyResult {
     this.legalName = '',
     this.alias = '',
     this.partyType = 'customer',
+    this.relationshipStatus = PartyRelationshipStatus.regular,
+    this.isActive = true,
     this.gstin = '',
     this.phone = '',
     this.additionalPhones = const [],
@@ -48,6 +51,8 @@ class AddPartyResult {
   final String legalName;
   final String alias;
   final String partyType;
+  final PartyRelationshipStatus relationshipStatus;
+  final bool isActive;
   final String gstin;
   final String phone;
   final List<String> additionalPhones;

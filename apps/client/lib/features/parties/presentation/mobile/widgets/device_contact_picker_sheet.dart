@@ -12,7 +12,8 @@ Future<DeviceContactEntry?> showDeviceContactPickerSheet(
   return showMobileBottomSheet<DeviceContactEntry>(
     context: context,
     title: 'Import from Contacts',
-    maxHeightFraction: 0.92,
+    heightFraction: 0.92,
+    scrollBody: false,
     builder: (_) => const _DeviceContactPickerBody(),
   );
 }

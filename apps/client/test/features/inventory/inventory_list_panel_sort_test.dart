@@ -21,7 +21,7 @@ void main() {
   test('none sorts alphabetically by name', () {
     final sorted = sortInventoryListPanelItems(
       items,
-      const InventoryListPanelQtySort(),
+      const InventoryListPanelSort(),
     );
     expect(sorted.map((e) => e.name).toList(), ['Alpha', 'Beta', 'Zebra']);
   });
@@ -29,8 +29,9 @@ void main() {
   test('ascending sorts by quantity', () {
     final sorted = sortInventoryListPanelItems(
       items,
-      const InventoryListPanelQtySort(
-        direction: InventoryListPanelQtySortDirection.ascending,
+      const InventoryListPanelSort(
+        column: InventoryListPanelSortColumn.quantity,
+        direction: InventoryListPanelSortDirection.ascending,
       ),
     );
     expect(sorted.map((e) => e.quantity).toList(), [-5.0, 0.0, 10.0]);
@@ -39,10 +40,33 @@ void main() {
   test('descending sorts by quantity', () {
     final sorted = sortInventoryListPanelItems(
       items,
-      const InventoryListPanelQtySort(
-        direction: InventoryListPanelQtySortDirection.descending,
+      const InventoryListPanelSort(
+        column: InventoryListPanelSortColumn.quantity,
+        direction: InventoryListPanelSortDirection.descending,
       ),
     );
     expect(sorted.map((e) => e.quantity).toList(), [10.0, 0.0, -5.0]);
+  });
+
+  test('ascending sorts by name', () {
+    final sorted = sortInventoryListPanelItems(
+      items,
+      const InventoryListPanelSort(
+        column: InventoryListPanelSortColumn.name,
+        direction: InventoryListPanelSortDirection.ascending,
+      ),
+    );
+    expect(sorted.map((e) => e.name).toList(), ['Alpha', 'Beta', 'Zebra']);
+  });
+
+  test('descending sorts by name', () {
+    final sorted = sortInventoryListPanelItems(
+      items,
+      const InventoryListPanelSort(
+        column: InventoryListPanelSortColumn.name,
+        direction: InventoryListPanelSortDirection.descending,
+      ),
+    );
+    expect(sorted.map((e) => e.name).toList(), ['Zebra', 'Beta', 'Alpha']);
   });
 }

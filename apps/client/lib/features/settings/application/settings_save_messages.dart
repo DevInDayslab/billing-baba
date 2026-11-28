@@ -3,7 +3,8 @@ abstract final class SettingsSaveMessages {
   static const defaultSuccess = 'Settings have been saved successfully.';
 
   static const general = 'General settings have been saved successfully.';
-  static const transaction = 'Transaction settings have been saved successfully.';
+  static const transaction =
+      'Transaction settings have been saved successfully.';
   static const print = 'Print settings have been saved successfully.';
   static const taxesGst = 'Taxes & GST settings have been saved successfully.';
   static const transactionMessages =

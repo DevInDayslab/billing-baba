@@ -288,9 +288,7 @@ class _SalePurchaseByPartyTableRows {
     required bool isOdd,
   }) {
     final balance = row.party?.balance ?? 0;
-    final receivable = balance > 0
-        ? formatReportCurrencyCompact(balance)
-        : '—';
+    final receivable = balance > 0 ? formatReportCurrencyCompact(balance) : '—';
     final payable = balance < 0
         ? formatReportCurrencyCompact(balance.abs())
         : '—';

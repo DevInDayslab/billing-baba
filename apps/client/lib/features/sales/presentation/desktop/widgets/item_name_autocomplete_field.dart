@@ -5,11 +5,13 @@ import 'package:billing_baba/features/inventory/application/inventory_items_prov
 import 'package:billing_baba/features/inventory/application/inventory_search_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
 import 'package:billing_baba/features/inventory/application/item_alternatives_index_provider.dart';
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/paginated_inventory_items.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item_dialog.dart';
-import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
 import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
+import 'package:billing_baba/features/sales/application/purchase_unit_price_history_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_unit_price_history_provider.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
@@ -38,6 +40,17 @@ SaleItemOption saleItemOptionFromInventory(
     barcode: item.barcode,
     tierPrices: tierPrices,
     defaultTaxPercent: item.defaultTaxRate ?? 0,
+    mrp: item.mrp ?? 0,
+    salePriceTaxInclusive: item.salePriceTaxInclusive,
+    minWholesaleQty: item.minWholesaleQty ?? 0,
+    mrpSaleDiscount: item.pricingForm.mrpSaleDiscount ?? 0,
+    mrpSaleDiscountKind:
+        item.pricingForm.mrpSaleDiscountKind ?? PriceDiscountKind.percentage,
+    mrpWholesaleDiscount: item.pricingForm.mrpWholesaleDiscount ?? 0,
+    mrpWholesaleDiscountKind:
+        item.pricingForm.mrpWholesaleDiscountKind ??
+        PriceDiscountKind.percentage,
+    openingStockBatches: item.openingStockBatches,
     isAlternativeSuggestion: isAlternativeSuggestion,
   );
 }
@@ -61,8 +74,9 @@ class ItemNameAutocompleteField extends ConsumerStatefulWidget {
     this.onSubmitted,
     this.borderless = false,
     this.fieldHeight,
-    this.displayPurchasePrice = true,
+    this.displayPurchasePrice = false,
     this.showLast5SalePrice = false,
+    this.showLast5PurchasePrice = false,
     super.key,
   });
 
@@ -75,6 +89,7 @@ class ItemNameAutocompleteField extends ConsumerStatefulWidget {
   final double? fieldHeight;
   final bool displayPurchasePrice;
   final bool showLast5SalePrice;
+  final bool showLast5PurchasePrice;
 
   @override
   ConsumerState<ItemNameAutocompleteField> createState() =>
@@ -269,12 +284,15 @@ class ItemNameAutocompleteFieldState
       builder: (overlayContext) {
         return Consumer(
           builder: (context, overlayRef, _) {
-            final priceFormat =
-                overlayRef.watch(businessAmountFormatterProvider);
-            final blockQuickAddItem =
-                overlayRef.watch(blockNewItemsFromTxnProvider);
-            final itemsAsync =
-                overlayRef.watch(inventoryItemsProvider).itemsOnly;
+            final priceFormat = overlayRef.watch(
+              businessAmountFormatterProvider,
+            );
+            final blockQuickAddItem = overlayRef.watch(
+              blockNewItemsFromTxnProvider,
+            );
+            final itemsAsync = overlayRef
+                .watch(inventoryItemsProvider)
+                .itemsOnly;
             final panelWidth = triggerWidth < 420 ? 420.0 : triggerWidth;
 
             if (_shouldShowItemsLoading(itemsAsync)) {
@@ -306,234 +324,246 @@ class ItemNameAutocompleteFieldState
               data: (inventory) {
                 final items = _buildItemOptions(overlayRef, inventory);
                 return _buildOverlayScaffold(
-              triggerWidth: triggerWidth,
-              child: SizedBox(
-                width: panelWidth,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            flex: 3,
-                            child: Text(
-                              'ITEM',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
+                  triggerWidth: triggerWidth,
+                  child: SizedBox(
+                    width: panelWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                          const Expanded(
-                            child: Text(
-                              'SALE PRICE',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
-                              textAlign: TextAlign.right,
-                            ),
-                          ),
-                          if (widget.displayPurchasePrice)
-                            const Expanded(
-                              child: Text(
-                                'PURCHASE',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
+                          child: Row(
+                            children: [
+                              const Expanded(
+                                flex: 3,
+                                child: Text(
+                                  'ITEM',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
-                                textAlign: TextAlign.right,
                               ),
-                            ),
-                          const Expanded(
-                            child: Text(
-                              'STOCK',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
+                              const Expanded(
+                                child: Text(
+                                  'SALE PRICE',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  textAlign: TextAlign.right,
+                                ),
                               ),
-                              textAlign: TextAlign.right,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 200),
-                      child: items.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: Text('No items found'),
-                            )
-                          : ListView.builder(
-                              shrinkWrap: true,
-                              padding: EdgeInsets.zero,
-                              itemCount: items.length,
-                              itemBuilder: (context, index) {
-                                final item = items[index];
-                                final isSelected = item.name == widget.value;
-                                return InkWell(
-                                  onTap: () async {
-                                    await ref
-                                        .read(
-                                          itemTierPricesProvider.notifier,
-                                        )
-                                        .ensureInitialized();
-                                    if (!mounted) return;
-
-                                    final tierStore =
-                                        ref
-                                            .read(itemTierPricesProvider)
-                                            .value ??
-                                        const {};
-                                    final resolved =
-                                        saleItemOptionFromInventory(
-                                          inventory.firstWhere(
-                                            (entry) => entry.id == item.id,
-                                            orElse: () => InventoryItem(
-                                              id: item.id,
-                                              name: item.name,
-                                              type: ItemType.product,
-                                              salePrice: item.salePrice,
-                                              purchasePrice: item.purchasePrice,
-                                              defaultTaxRate:
-                                                  item.defaultTaxPercent,
-                                            ),
-                                          ),
-                                          tierPrices:
-                                              tierStore[item.id] ?? const {},
-                                          isAlternativeSuggestion:
-                                              item.isAlternativeSuggestion,
-                                        );
-                                    _controller.text = resolved.name;
-                                    widget.onChanged(resolved.name);
-                                    widget.onItemSelected(resolved);
-                                    _removeOverlay();
-                                    _focusNode.unfocus();
-                                  },
-                                  hoverColor: const Color(0xFFF5F5F5),
-                                  child: Container(
-                                    color: isSelected
-                                        ? const Color(
-                                            0xFFD32F2F,
-                                          ).withValues(alpha: 0.06)
-                                        : null,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
+                              if (widget.displayPurchasePrice)
+                                const Expanded(
+                                  child: Text(
+                                    'PURCHASE',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textSecondary,
                                     ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 3,
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                item.name,
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: isSelected
-                                                      ? FontWeight.w600
-                                                      : FontWeight.normal,
-                                                  color: isSelected
-                                                      ? const Color(
-                                                          0xFFD32F2F,
-                                                        )
-                                                      : AppColors.textPrimary,
+                                    textAlign: TextAlign.right,
+                                  ),
+                                ),
+                              const Expanded(
+                                child: Text(
+                                  'STOCK',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  textAlign: TextAlign.right,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 200),
+                          child: items.isEmpty
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Text('No items found'),
+                                )
+                              : ListView.builder(
+                                  shrinkWrap: true,
+                                  padding: EdgeInsets.zero,
+                                  itemCount: items.length,
+                                  itemBuilder: (context, index) {
+                                    final item = items[index];
+                                    final isSelected =
+                                        item.name == widget.value;
+                                    return InkWell(
+                                      onTap: () async {
+                                        await ref
+                                            .read(
+                                              itemTierPricesProvider.notifier,
+                                            )
+                                            .ensureInitialized();
+                                        if (!mounted) return;
+
+                                        final tierStore =
+                                            ref
+                                                .read(itemTierPricesProvider)
+                                                .value ??
+                                            const {};
+                                        final resolved =
+                                            saleItemOptionFromInventory(
+                                              inventory.firstWhere(
+                                                (entry) => entry.id == item.id,
+                                                orElse: () => InventoryItem(
+                                                  id: item.id,
+                                                  name: item.name,
+                                                  type: ItemType.product,
+                                                  salePrice: item.salePrice,
+                                                  purchasePrice:
+                                                      item.purchasePrice,
+                                                  defaultTaxRate:
+                                                      item.defaultTaxPercent,
                                                 ),
                                               ),
-                                              if (item.isAlternativeSuggestion)
-                                                const Text(
-                                                  'Alternative',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    color:
-                                                        AppColors.textSecondary,
+                                              tierPrices:
+                                                  tierStore[item.id] ??
+                                                  const {},
+                                              isAlternativeSuggestion:
+                                                  item.isAlternativeSuggestion,
+                                            );
+                                        _controller.text = resolved.name;
+                                        widget.onChanged(resolved.name);
+                                        widget.onItemSelected(resolved);
+                                        _removeOverlay();
+                                        _focusNode.unfocus();
+                                      },
+                                      hoverColor: const Color(0xFFF5F5F5),
+                                      child: Container(
+                                        color: isSelected
+                                            ? const Color(
+                                                0xFFD32F2F,
+                                              ).withValues(alpha: 0.06)
+                                            : null,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              flex: 3,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    item.name,
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight: isSelected
+                                                          ? FontWeight.w600
+                                                          : FontWeight.normal,
+                                                      color: isSelected
+                                                          ? const Color(
+                                                              0xFFD32F2F,
+                                                            )
+                                                          : AppColors
+                                                                .textPrimary,
+                                                    ),
+                                                  ),
+                                                  if (item
+                                                      .isAlternativeSuggestion)
+                                                    const Text(
+                                                      'Alternative',
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        color: AppColors
+                                                            .textSecondary,
+                                                      ),
+                                                    ),
+                                                  if (widget
+                                                          .showLast5SalePrice &&
+                                                      item.id.isNotEmpty)
+                                                    _LastSalePricesLine(
+                                                      itemId: item.id,
+                                                    ),
+                                                  if (widget
+                                                          .showLast5PurchasePrice &&
+                                                      item.id.isNotEmpty)
+                                                    _LastPurchasePricesLine(
+                                                      itemId: item.id,
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Text(
+                                                priceFormat.format(
+                                                  item.salePrice,
+                                                ),
+                                                textAlign: TextAlign.right,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ),
+                                            if (widget.displayPurchasePrice)
+                                              Expanded(
+                                                child: Text(
+                                                  priceFormat.format(
+                                                    item.purchasePrice,
+                                                  ),
+                                                  textAlign: TextAlign.right,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
                                                   ),
                                                 ),
-                                              if (widget.showLast5SalePrice &&
-                                                  item.id.isNotEmpty)
-                                                _LastSalePricesLine(
-                                                  itemId: item.id,
+                                              ),
+                                            Expanded(
+                                              child: Text(
+                                                '${item.stock.toInt()}',
+                                                textAlign: TextAlign.right,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
                                                 ),
-                                            ],
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            priceFormat.format(
-                                              item.salePrice,
-                                            ),
-                                            textAlign: TextAlign.right,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ),
-                                        if (widget.displayPurchasePrice)
-                                          Expanded(
-                                            child: Text(
-                                              priceFormat.format(
-                                                item.purchasePrice,
-                                              ),
-                                              textAlign: TextAlign.right,
-                                              style: const TextStyle(
-                                                fontSize: 12,
                                               ),
                                             ),
-                                          ),
-                                        Expanded(
-                                          child: Text(
-                                            '${item.stock.toInt()}',
-                                            textAlign: TextAlign.right,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
-                                          ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
+                                      ),
+                                    );
+                                  },
+                                ),
+                        ),
+                        if (!blockQuickAddItem) ...[
+                          const Divider(height: 1),
+                          ListTile(
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            leading: const Icon(
+                              Icons.add,
+                              color: AppColors.primary,
+                              size: 20,
                             ),
-                    ),
-                    if (!blockQuickAddItem) ...[
-                      const Divider(height: 1),
-                      ListTile(
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
-                        leading: const Icon(
-                          Icons.add,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                        title: const Text(
-                          '+ Add Item',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
+                            title: const Text(
+                              '+ Add Item',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            onTap: _openAddItemDialog,
                           ),
-                        ),
-                        onTap: _openAddItemDialog,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+                        ],
+                      ],
+                    ),
+                  ),
                 );
               },
             );
@@ -576,20 +606,58 @@ class _LastSalePricesLine extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final history = ref.watch(priceHistoryProvider(itemId));
+    final history = ref.watch(saleUnitPriceHistoryProvider(itemId));
     return history.when(
       data: (entries) {
         if (entries.isEmpty) return const SizedBox.shrink();
         final prices = entries
-            .take(5)
-            .map((e) => NumberFormat.currency(
-                  locale: 'en_IN',
-                  symbol: '₹',
-                  decimalDigits: 0,
-                ).format(e.price))
+            .map(
+              (price) => NumberFormat.currency(
+                locale: 'en_IN',
+                symbol: '₹',
+                decimalDigits: 0,
+              ).format(price),
+            )
             .join(', ');
         return Text(
-          'Last: $prices',
+          'Last sale: $prices',
+          style: const TextStyle(
+            fontSize: 10,
+            color: AppColors.textSecondary,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _LastPurchasePricesLine extends ConsumerWidget {
+  const _LastPurchasePricesLine({required this.itemId});
+
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final history = ref.watch(purchaseUnitPriceHistoryProvider(itemId));
+    return history.when(
+      data: (prices) {
+        if (prices.isEmpty) return const SizedBox.shrink();
+        final formatted = prices
+            .take(5)
+            .map(
+              (e) => NumberFormat.currency(
+                locale: 'en_IN',
+                symbol: '₹',
+                decimalDigits: 0,
+              ).format(e),
+            )
+            .join(', ');
+        return Text(
+          'Last purchase: $formatted',
           style: const TextStyle(
             fontSize: 10,
             color: AppColors.textSecondary,

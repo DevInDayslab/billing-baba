@@ -29,9 +29,10 @@ Map<String, dynamic> buildPurchaseDocumentRowPayload({
     'document_number': ?documentNumber,
     'document_date': documentDate,
     'converted_from_id': ?convertedFromId,
-    'supplier_invoice_number': ?supplierInvoiceNumber,
-    'due_date': ?dueDate,
-    'notes': ?notes,
+    // Always sent, so clearing a field also syncs.
+    'supplier_invoice_number': supplierInvoiceNumber,
+    'due_date': dueDate,
+    'notes': notes,
     'subtotal': subtotal,
     'discount_total': discountTotal,
     'tax_amount': taxAmount,

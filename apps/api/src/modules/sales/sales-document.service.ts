@@ -176,7 +176,8 @@ export class SalesDocumentService extends SalesServiceBase {
         : undefined,
       convertedFromId: input.converted_from_id ?? null,
       originalDocumentId: originalFromSource?.originalDocumentId ?? null,
-      originalDocumentNumber: originalFromSource?.originalDocumentNumber ?? null,
+      originalDocumentNumber:
+        originalFromSource?.originalDocumentNumber ?? null,
       originalDocumentDate: originalFromSource?.originalDocumentDate,
       posSessionId: input.pos_session_id ?? null,
       notes: input.notes ?? null,
@@ -302,7 +303,13 @@ export class SalesDocumentService extends SalesServiceBase {
         sgstAmount: tax.sgstAmount,
         igstAmount: tax.igstAmount,
         lineTotal: tax.lineTotal,
-        sortOrder: input.sort_order,
+        sortOrder: input.sort_order ?? 0,
+        serialNo: input.serial_no ?? null,
+        batchNo: input.batch_no ?? null,
+        modelNo: input.model_no ?? null,
+        expDate: input.exp_date ?? null,
+        mfgDate: input.mfg_date ?? null,
+        size: input.size ?? null,
         createdBy: userId ?? null,
         updatedBy: userId ?? null,
       });
@@ -344,7 +351,7 @@ export class SalesDocumentService extends SalesServiceBase {
       discount_amount: input.discount_amount ?? existing.discountAmount,
       tax_type: input.tax_type ?? existing.taxType,
       tax_rate: input.tax_rate ?? existing.taxRate,
-      sort_order: input.sort_order,
+      sort_order: input.sort_order ?? existing.sortOrder,
     };
 
     const tax = await this.computeLineTax(businessId, document, merged);
@@ -365,6 +372,12 @@ export class SalesDocumentService extends SalesServiceBase {
         igstAmount: tax.igstAmount,
         lineTotal: tax.lineTotal,
         sortOrder: merged.sort_order,
+        serialNo: input.serial_no,
+        batchNo: input.batch_no,
+        modelNo: input.model_no,
+        expDate: input.exp_date,
+        mfgDate: input.mfg_date,
+        size: input.size,
         updatedBy: userId ?? null,
       });
 
@@ -555,8 +568,10 @@ export class SalesDocumentService extends SalesServiceBase {
         documentDate: new Date(),
         convertedFromId: documentId,
         originalDocumentId: sourceRow?.id ?? documentId,
-        originalDocumentNumber: sourceRow?.documentNumber ?? source.document_number,
-        originalDocumentDate: sourceRow?.documentDate ?? new Date(source.document_date),
+        originalDocumentNumber:
+          sourceRow?.documentNumber ?? source.document_number,
+        originalDocumentDate:
+          sourceRow?.documentDate ?? new Date(source.document_date),
         notes: source.notes,
         createdBy: userId ?? null,
         updatedBy: userId ?? null,

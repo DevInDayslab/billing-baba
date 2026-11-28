@@ -39,7 +39,8 @@ export async function syncLoanTransactionMovement(
         ? 'loan_repayment'
         : 'loan_charges';
 
-  const direction = txn.transaction_type === 'increase' ? 'deposit' : 'withdrawal';
+  const direction =
+    txn.transaction_type === 'increase' ? 'deposit' : 'withdrawal';
 
   await new AccountMovementService(db).replaceForSource({
     businessId,

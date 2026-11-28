@@ -4,6 +4,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/parties/application/party_reminder_schedule_provider.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/repositories/party_reminder_schedule_repository.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/notifications_remote_provider.dart';
 import 'package:billing_baba/features/settings/application/whatsapp_settings_provider.dart';
 import 'package:billing_baba/features/settings/data/notifications_remote_data_source.dart';
@@ -12,19 +13,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-/// Party Details SMS / WhatsApp / Reminder actions (Vyapar workflow).
+/// Party detail WhatsApp payment reminder and schedule actions.
 ///
-/// SMS and WhatsApp both call the same party reminder API immediately.
-/// Only Reminder opens the schedule dialog.
+/// Immediate send uses `POST /parties/:id/reminders` (WhatsApp). Schedule uses
+/// the local reminder dialog until a backend schedules API exists.
 abstract final class PartyWhatsAppActions {
-  /// Immediate payment reminder (SMS or WhatsApp button).
-  /// Both channels reuse `POST /parties/:id/reminders`.
+  /// Sends a WhatsApp payment reminder now via `POST /parties/:id/reminders`.
   static Future<void> sendPaymentReminderNow(
     BuildContext context,
     WidgetRef ref,
     PartyModel party, {
     required double outstanding,
   }) async {
+    if (!ref.read(partyPaymentReminderEnabledProvider)) return;
+
     if (outstanding <= 0) {
       _snack(context, 'No outstanding balance for this party');
       return;
@@ -63,6 +65,8 @@ abstract final class PartyWhatsAppActions {
     PartyModel party, {
     required double outstanding,
   }) async {
+    if (!ref.read(partyPaymentReminderEnabledProvider)) return;
+
     final existing = ref.read(partyNextReminderProvider(party.id));
     var frequency = existing?.frequency ?? PartyReminderFrequency.once;
     var date =

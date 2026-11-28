@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/data/inventory_remote_data_sourc
 import 'package:billing_baba/features/inventory/data/item_supplier_local_source.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_supplier_dto.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _itemSuppliersEntity = 'item_suppliers';
@@ -55,6 +56,7 @@ class ItemSupplierMasterRepository {
     List<String> partyIds, {
     String? defaultPartyId,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await migrateFromLegacyStorageIfNeeded();
     final cleaned = partyIds

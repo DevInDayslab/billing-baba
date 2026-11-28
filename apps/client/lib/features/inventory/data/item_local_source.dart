@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:drift/drift.dart';
 
 typedef ItemLocalFilter = ({
@@ -119,6 +122,29 @@ class ItemLocalSource {
     )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
+  /// Returns conflicting item id when another active row shares the same name.
+  Future<String?> findActiveNameConflict(
+    String businessId,
+    String name, {
+    String? excludeItemId,
+  }) async {
+    final normalized = Validators.normalizeMasterName(name);
+    final query = _db.select(_db.itemsLocal)
+      ..where((t) {
+        var predicate =
+            t.businessId.equals(businessId) &
+            t.isDeleted.equals(false) &
+            t.name.equals(normalized);
+        if (excludeItemId != null && excludeItemId.isNotEmpty) {
+          predicate = predicate & t.id.equals(excludeItemId).not();
+        }
+        return predicate;
+      })
+      ..limit(1);
+    final row = await query.getSingleOrNull();
+    return row?.id;
+  }
+
   Future<ItemDetailDto?> getActiveDetail(String id) async {
     final row = await getById(id);
     if (row == null || row.isDeleted) return null;
@@ -151,17 +177,19 @@ class ItemLocalSource {
     String? reorderLevel,
     String? defaultTaxRate,
     String? primaryImageUrl,
+    String? customFields,
     DateTime? deletedAt,
     bool isDeleted = false,
     String? deviceId,
   }) {
+    final storedName = Validators.normalizeMasterName(name);
     return _db
         .into(_db.itemsLocal)
         .insertOnConflictUpdate(
           ItemsLocalCompanion.insert(
             id: id,
             businessId: businessId,
-            name: name,
+            name: storedName,
             shortName: Value(shortName),
             alias: Value(alias),
             searchKeywords: Value(searchKeywords),
@@ -181,6 +209,7 @@ class ItemLocalSource {
             reorderLevel: Value(reorderLevel),
             defaultTaxRate: Value(defaultTaxRate),
             primaryImageUrl: Value(primaryImageUrl),
+            customFields: Value(customFields),
             syncVersion: Value(syncVersion),
             createdAt: createdAt.toUtc(),
             updatedAt: updatedAt.toUtc(),
@@ -219,6 +248,7 @@ class ItemLocalSource {
       reorderLevel: dto.reorderLevel,
       defaultTaxRate: dto.defaultTaxRate,
       primaryImageUrl: dto.primaryImageUrl,
+      customFields: _encodeCustomFields(dto.customFields),
       syncVersion: 1,
       createdAt: created,
       updatedAt: updated,
@@ -262,6 +292,7 @@ class ItemLocalSource {
       marketPrice: row.marketPrice,
       reorderLevel: row.reorderLevel,
       primaryImageUrl: row.primaryImageUrl,
+      customFields: _decodeCustomFields(row.customFields),
     );
   }
 
@@ -289,7 +320,27 @@ class ItemLocalSource {
       marketPrice: row.marketPrice,
       reorderLevel: row.reorderLevel,
       primaryImageUrl: row.primaryImageUrl,
+      customFields: _decodeCustomFields(row.customFields),
     );
+  }
+
+  static String? _encodeCustomFields(Map<String, dynamic>? fields) {
+    if (fields == null || fields.isEmpty) return null;
+    return jsonEncode(fields);
+  }
+
+  static Map<String, dynamic>? _decodeCustomFields(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+      if (decoded is Map) {
+        return decoded.map((key, value) => MapEntry(key.toString(), value));
+      }
+    } on Object {
+      return null;
+    }
+    return null;
   }
 
   static List<String> _splitKeywords(String? raw) {

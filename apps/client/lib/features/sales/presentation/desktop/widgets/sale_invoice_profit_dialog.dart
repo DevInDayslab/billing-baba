@@ -82,9 +82,7 @@ class _ProfitRow extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 14,
-              color: muted
-                  ? AppColors.textSecondary
-                  : AppColors.textPrimary,
+              color: muted ? AppColors.textSecondary : AppColors.textPrimary,
             ),
           ),
         ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
@@ -24,6 +25,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 enum AdjustStockFormVariant { mobile, desktop }
+
+/// Width for the borderless unit suffix beside Total Qty (label + chevron only).
+double _qtyUnitPickerWidth(List<String> unitShortNames) {
+  const textStyle = TextStyle(fontSize: 12, height: 1);
+  const chevronWidth = 16.0;
+  const triggerHorizontalPadding = 4.0; // SaleFieldTrigger borderless
+  const layoutSlop = 8.0; // subpixel / font metric vs TextPainter
+  var maxLabelWidth = 0.0;
+  for (final label in unitShortNames) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: textStyle),
+      textDirection: ui.TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    if (painter.width > maxLabelWidth) {
+      maxLabelWidth = painter.width;
+    }
+  }
+  return maxLabelWidth.ceilToDouble() +
+      chevronWidth +
+      triggerHorizontalPadding +
+      layoutSlop;
+}
 
 /// Shared adjust-stock form — compact vertical (mobile) or horizontal (desktop).
 class AdjustStockForm extends ConsumerStatefulWidget {
@@ -74,7 +98,9 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
       if (current == null || current.isEmpty) {
         unawaited(ref.read(inventoryGodownsProvider.notifier).refresh());
       }
-      _hydrateUnitIds(ref.read(inventoryUnitsProvider).value ?? catalogInventoryUnits());
+      _hydrateUnitIds(
+        ref.read(inventoryUnitsProvider).value ?? catalogInventoryUnits(),
+      );
       unawaited(_hydrateBaseUnitFromDetail());
     });
   }
@@ -154,7 +180,8 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
     );
     secondaryId ??= conversions
         .map((conversion) {
-          if (conversion.toUnitId != null && conversion.toUnitId != baseUnitId) {
+          if (conversion.toUnitId != null &&
+              conversion.toUnitId != baseUnitId) {
             return conversion.toUnitId;
           }
           if (conversion.fromUnitId != null &&
@@ -169,7 +196,8 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
       baseUnitId: baseUnitId,
       conversions: conversions,
     );
-    if (listEquals(linkedIds, _linkedUnitIds) && secondaryId == _secondaryUnitId) {
+    if (listEquals(linkedIds, _linkedUnitIds) &&
+        secondaryId == _secondaryUnitId) {
       return;
     }
     setState(() {
@@ -768,19 +796,36 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
     required List<InventoryUnit> unitOptions,
     required List<InventoryUnit> units,
   }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(child: _buildQtyField()),
-        const SizedBox(width: AppSpacing.sm),
-        _buildUnitPicker(unitOptions: unitOptions, units: units),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = AppSpacing.sm;
+        const minQtyFieldWidth = 56.0;
+        final maxPickerWidth = (constraints.maxWidth - gap - minQtyFieldWidth)
+            .clamp(0.0, double.infinity);
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: _buildQtyField()),
+            const SizedBox(width: gap),
+            Flexible(
+              fit: FlexFit.loose,
+              child: _buildUnitPicker(
+                unitOptions: unitOptions,
+                units: units,
+                maxWidth: maxPickerWidth,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   Widget _buildUnitPicker({
     required List<InventoryUnit> unitOptions,
     required List<InventoryUnit> units,
+    double? maxWidth,
   }) {
     final shortNameOptions = unitOptions
         .map((unit) => unit.shortName)
@@ -802,10 +847,15 @@ class _AdjustStockFormState extends ConsumerState<AdjustStockForm> {
         ) ??
         shortNameOptions.first;
 
+    final pickerWidth = _qtyUnitPickerWidth(shortNameOptions);
+    final width = maxWidth == null
+        ? pickerWidth
+        : pickerWidth.clamp(0.0, maxWidth);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: SizedBox(
-        width: 88,
+        width: width,
         child: SaleGenericSelectDropdown(
           borderless: true,
           compact: true,

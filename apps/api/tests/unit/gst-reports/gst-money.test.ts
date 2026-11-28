@@ -12,9 +12,11 @@ describe('gst-money', () => {
   });
 
   test('adds paise without float error', () => {
-    expect(formatPaise(addPaise(parseMoneyToPaise('0.10'), parseMoneyToPaise('0.20')))).toBe(
-      '0.30',
-    );
+    expect(
+      formatPaise(
+        addPaise(parseMoneyToPaise('0.10'), parseMoneyToPaise('0.20')),
+      ),
+    ).toBe('0.30');
   });
 
   test('B2CL threshold boundary', () => {

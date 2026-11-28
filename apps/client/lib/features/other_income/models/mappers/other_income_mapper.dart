@@ -76,7 +76,8 @@ class OtherIncomeMapper {
       id: dto.id,
       categoryId: dto.categoryId,
       incomeItemId: incomeItemId,
-      itemId: incomeItemId ??
+      itemId:
+          incomeItemId ??
           itemGroupKey(
             categoryId: dto.categoryId,
             description: description,

@@ -900,6 +900,15 @@ Phase 1 authentication uses phone OTP via MSG91 on the Flutter client. The backe
 
 **References:** [05-api.md](05-api.md#authentication-apis), [01-architecture.md](01-architecture.md#authentication-flow)
 
+### Collaborator login and company lock (client)
+
+Invited users (`users.role` = `staff` on the API JWT) receive Vyapar-style collaboration roles (`biller`, etc.) from `company_members`, not from the access token. The Flutter client:
+
+- Seeds `CompanySession.shared` from the company directory (not owner bootstrap) when the scoped membership is non-owner.
+- Auto-runs the company `openCompany` pipeline after login when the account has a single shared membership.
+- Hides **Switch Company** / **Manage Companies** when the account has no owned businesses and only one membership; still allows the company picker when multiple shared memberships exist.
+- Blocks navigation to the business list while authenticated and locked to one shared company.
+
 ---
 
 ## ADR-019: Sale Order Document Type
@@ -1412,6 +1421,34 @@ Billing Baba needs cloud-backed plan purchase and storage for Gold and Platinum 
 
 ---
 
+## ADR-042: Account-Level Licensing and Preview Mode
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-11-03 |
+| **Status** | Accepted |
+
+#### Context
+
+Billing Baba needs a single **Pro** subscription per **account**, server-enforced licensing, a local **preview** experience for unlicensed users, Razorpay for 1/3/6/12 month tiers, and at most **two GST-registered companies** per licensed account.
+
+#### Decision
+
+- Authoritative plan state on **`accounts`**; mirror to owned **`businesses`** when the account plan changes.
+- Multiple **`subscription_plans`** rows for `pro` × `{30,90,180,365}` days; checkout uses **`planId`**.
+- Subscription **`create-order` / `verify`** use **`account_id`** from JWT.
+- **`GET /auth/me`** includes **`entitlements`**; **`GET /subscription/account/entitlements`** also available.
+- **`ENFORCE_ACCOUNT_LICENSE`** (default on in production) blocks sync and mutating APIs with **`403 LICENSE_REQUIRED`** when the owner account has no active plan.
+- GST cap enforced when setting **`gstin`** on create/update profile.
+- Collaborators use the **owner account** license; business profile/commerce writes require **owner** role.
+
+#### Consequences
+
+- Legacy business subscriptions migrate to account (longest active expiry wins).
+- Client preview mode seeds local demo data, disables sync, and shows upgrade paywall on save actions.
+
+---
+
 ## ADR-039: Client Checkout Rebuild — Clean WebView, No DOM Hacks
 
 | Field | Value |
@@ -1643,6 +1680,33 @@ Sale invoices showed an out-of-stock warning for zero-stock items, but clicking 
 - POS cart still blocks adding beyond available stock (unchanged in this ADR).
 
 **References:** [05-api.md](05-api.md), [ADR-016: Event-based Inventory Ledger](#adr-016-event-based-inventory-ledger)
+
+---
+
+## ADR-043: Nazdikwala integration authentication (BB API)
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-11-09 |
+| **Status** | Accepted |
+| **Author** | Billing Baba team |
+
+### Context
+
+Nazdikwala linking requires server-to-server verification before per-integration `partner_secret` credentials exist. Contract `2026-11-09.5.2` adds Platform-HMAC bootstrap and authorization-code exchange (env naming amendment: per-app counterpart secrets).
+
+### Decision
+
+1. **Platform-HMAC** with counterpart env (`NAZDIKWALA_INTEGRATION_PLATFORM_SECRET` on BB, `BILLING_BABA_INTEGRATION_PLATFORM_SECRET` on NW), plus DB-encrypted rotation for overlap (no `*_PREVIOUS` env vars) secures `link/authorize` and `link/complete`. Nazdikwala → Billing Baba signing uses NW outbound DB secrets only.
+2. **Partner-HMAC** uses encrypted-at-rest `partner_secret` (AES-256-GCM with `INTEGRATION_SECRET_ENCRYPTION_KEY`).
+3. **Challenges** are six-digit, hashed, attempt-limited; **authorization codes** are bound to business, integration, vendor, and challenge; single-use only.
+4. **`partner_secret` is shown once**; idempotent complete does not re-emit; rotation/reconnect reissuance only.
+5. **Disconnect** immediately revokes credentials and invalidates pending authorization codes.
+
+### Consequences
+
+- BB can implement auth independently; end-to-end link requires NW Platform-HMAC client and shared secret provisioning.
+- See [integrations/BB_AUTH_IMPLEMENTATION.md](integrations/BB_AUTH_IMPLEMENTATION.md).
 
 ---
 
@@ -1881,7 +1945,7 @@ Vyapar tracks non-invoice cash inflows as **Other Income** and bank borrowings a
 | Field | Value |
 |-------|-------|
 | **Date** | 2026-03-26 |
-| **Status** | Accepted |
+| **Status** | Superseded by [ADR-035](#adr-035-desktop-google-contacts-import) |
 
 #### Context
 
@@ -1902,6 +1966,37 @@ Desktop cannot read phone address books. Vyapar-style “import from phone” ne
 
 - Phone creates parties via API immediately — rejected for this release (desktop review/commit chosen).
 - Sync staging rows as `parties` drafts — rejected (unnecessary complexity and conflict with local-first writes).
+
+---
+
+## ADR-035: Desktop Google contacts import
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-11-04 |
+| **Status** | Accepted |
+
+#### Context
+
+The QR / SMS / website / mobile-session handoff for “Import from phone” (ADR-032) added operational complexity (People API not needed on server, ephemeral Postgres sessions, public website routes). Desktop can authenticate with Google in the system browser and read the user’s Google contacts directly.
+
+#### Decision
+
+- **Import from phone** on desktop runs **Google OAuth (PKCE, loopback redirect)** and fetches contacts via **Google People API** on the client (`contacts.readonly`).
+- Normalized contacts are previewed in-app (same validation and local `createParty` commit path as Excel / device bulk import). Optional **Edit** opens the add-party form pre-filled before save.
+- Remove server `party_contact_import_*` tables, API routes, WhatsApp/SMS import-link notifications, and website `/import-contacts/*` handoff.
+- **Mobile** device contact picker (Add Party / bulk import on-device) is unchanged.
+
+#### Consequences
+
+- Requires `GOOGLE_OAUTH_CLIENT_ID` (Desktop OAuth client, People API enabled) in the Flutter client environment.
+- No contact PII transits Billing Baba API for this flow; network needed only for Google OAuth/API during import.
+- Users without a valid 10-digit Indian mobile on a contact still cannot auto-create that party (same rule as prior import mappers).
+
+#### Alternatives Considered
+
+- Keep ADR-032 session API and add Google on server — rejected (stores tokens/PII, duplicates client commit UX).
+- `google_sign_in` plugin only — rejected in favor of explicit PKCE + People REST for desktop loopback control.
 
 ---
 
@@ -1963,3 +2058,126 @@ Desktop clients read a public `version.json` manifest. Previously only `latest_b
 
 - Build-only comparison — rejected (semver bumps with reset build numbers).
 - Tag-only publish — rejected (branch CI artifacts did not update the live manifest).
+
+---
+
+## ADR-046: Per-item custom field values (`items.custom_fields`)
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-10-24 |
+| **Status** | Accepted |
+
+#### Context
+
+Vyapar-style item settings define up to six optional custom field slots per business (`ItemSettings.vyapar.customFields`). Add Item must show enabled slots and persist values per item across devices.
+
+#### Decision
+
+- Store per-item values on `items.custom_fields` as JSON: keys are slot indices `"0"`–`"5"` (string), values are user-entered strings; omit empty slots.
+- Field **definitions** (labels, enabled flags) remain in business item settings only.
+- API: nullable `jsonb` column; REST/sync snake_case `custom_fields`. Client Drift `items_local.custom_fields` stores the same JSON as a text column.
+- Add Item visibility and tabs are driven by `ItemSettings` via `item_add_item_visibility.dart` (shared desktop/mobile).
+
+#### Consequences
+
+- Enabling/disabling a slot in settings shows or hides inputs immediately; existing values for disabled slots remain in JSON until cleared on edit.
+- Serial tracking on Add Item is a Stock-tab stub until an `item_serials` entity exists.
+
+#### Manual test matrix
+
+1. Enable wholesale, description, MRP, and custom fields 1–2 in Item Settings → Add Item shows matching sections without closing the dialog.
+2. Disable MRP → Pricing tab hides MRP block.
+3. Disable item-wise tax/discount → tax and discount fields hide.
+4. Save item with custom values → edit reloads values; sync pull on a second device shows the same JSON.
+5. Batch tracking selector still works when batch sub-fields are enabled.
+
+#### Alternatives Considered
+
+- Normalized `item_custom_field_values` table — rejected for MVP (six slots, JSON matches Vyapar export patterns and sync row payload simplicity).
+- UI-only custom fields without persistence — rejected (data loss on save/sync).
+
+---
+
+## ADR-047: Local `item_locations_local` for rack/shelf UI
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-10-30 |
+| **Status** | Accepted |
+
+#### Context
+
+Rack name, capacity (`shelf`), and rack photos are stored in `item_locations` on the server. The client previously embedded location changes only in the **items** sync payload and reloaded Stock tab data exclusively via live `GET /item-locations`. Local item detail rows had no locations, so reopening Add/Edit Item showed an empty Rack & Shelf section even after a successful save/sync.
+
+#### Decision
+
+- Add Drift table `item_locations_local` (schema v37), keyed by location id, indexed by `(business_id, item_id)`.
+- On item create/update (local-first), upsert the location row from the form payload immediately.
+- Enrich local `ItemDetailDto` with locations for edit hydrate without requiring network.
+- `getItemLocations`: read local first; merge remote pages when online and reconcile ids by `(item_id, godown_id)`.
+- Rack photo upload updates local `photo_url` / `photo_taken_at` after successful REST upload.
+
+#### Consequences
+
+- Rack/shelf fields survive app restart and offline edit; photos still require network for upload but display from local cache once uploaded.
+- Server remains authoritative; pull/merge refreshes ids and media URLs after sync.
+
+#### Alternatives Considered
+
+- REST-only reload — rejected (broken offline-first UX, race before sync creates server row).
+- Full row-sync entity for `item_locations` on client — deferred; embedded item payload + local mirror covers Add Item flow.
+
+---
+
+## ADR-048: Sale document create UI preference (classic form vs sale screen)
+
+| Field | Value |
+|-------|-------|
+| **Date** | 2026-10-31 |
+| **Status** | Accepted |
+
+#### Context
+
+Desktop has two ways to create sale-side documents: Vyapar-style full-page forms (`/sale/add`, `/sale/add-estimate`, …) and the unified keyboard-first sale screen (`/sale-screen`) with a per-tab document-type dropdown (`SaleScreenOrderType`). Users wanted Add actions from list pages and shortcuts to open the counter with the correct type pre-selected, without removing classic forms.
+
+#### Decision
+
+- Add `SaleTransactionCreateUi` on `SaleInvoiceSettings` (`transactionCreateUi`: `classicForm` | `saleScreen`, default `classicForm`), synced via existing sale-invoice client preferences JSON.
+- Settings → Transaction exposes a radio control **Create new sale documents using**.
+- When `saleScreen` is selected **on desktop only**, GoRouter redirects these create routes to `/sale-screen?orderType=…`: add sale (→ tax invoice), estimate, proforma, sale order, delivery challan, credit note / sale return. Optional `partyId` / `partyName` query params are forwarded from add sale.
+- `SaleScreenPage` reads `orderType` once, bootstraps the active tab cart (`prepareNewDocument` / `setOrderType`), then strips query params via `context.go(/sale-screen)`.
+- Edit, duplicate, view, and mobile create flows stay on classic routes. Mobile keeps classic forms even if the preference is `saleScreen` until mobile counter supports multi-type documents.
+- **2026-10-31 update:** When `transactionCreateUi` is `saleScreen` on desktop, tapping a transaction to edit (sale invoice, estimate, proforma, sale order, delivery challan, credit note) redirects edit routes to `/sale-screen?documentId=…`, hydrates the active tab cart, and saves via sale-screen checkout. With `classicForm`, edit keeps the existing full-page forms. Payment-in, sale FA, and job-work edits always use classic forms.
+
+#### Consequences
+
+- One setting toggles all desktop Add entry points without editing each list FAB.
+- POS sidebar navigation to `/sale-screen` without query remains POS-default.
+- Bill of supply has no dedicated add route; users select it on the sale-screen dropdown only.
+
+#### Alternatives Considered
+
+- Remove classic forms when sale screen is enabled — rejected (user requirement to keep generic screens).
+- Mobile redirect to `/sale-screen` — rejected for now (`MobilePosPage` has no document-type dropdown).
+
+---
+
+## ADR: Nazdikwala pairing UX (contract v2026-11-09.5.3)
+
+**Decision:** v5.3 structured `qr_payload` (`billingbaba://pairing/v1/{token}`), non-consuming `link/preview` (Platform-HMAC), `code_lookup_hash` for six-digit-only mobile pairing, preview→confirm→complete lifecycle, without exposing challenge UUIDs in vendor UI.
+
+**Rationale:** Frozen authorize still requires both identifiers server-side; preview resolves them securely while preserving TTL, attempt limits, and single-use consume.
+
+**Detail:** [docs/integrations/AMENDMENT_v5.3_pairing_ux.md](integrations/AMENDMENT_v5.3_pairing_ux.md)
+
+---
+
+#### App-wide passcode (2026-11-09, revised 2026-11-26)
+
+- **Synced:** nothing. Enabling a passcode affects only the device it was enabled on.
+- **Per device:** switches for app lock and transaction edit/delete in secure storage (`device_passcode_settings_<businessId>`), sharing one SHA-256 salted PIN hash (`app_passcode_hash_<businessId>`). No PIN means both are off. Legacy `appPasscode` in preferences/JSON is stripped on load/save and never synced.
+- **Legacy fields:** `GeneralSettings.enablePasscode` and `SaleInvoiceSettings.passcodeForEditDeleteEnabled` are still carried in synced preferences for older app versions. Newer versions read them once, only on a device that already has a PIN, and never write them. `SaleInvoiceSettings.passcode` is unused.
+- **Forgot PIN:** OTP to the signed-in account's phone (MSG91 send + verify, no new login), then set a new PIN or turn the passcode off on that device. Requires internet.
+- **UI gate:** `AppLockOverlay` in `MaterialApp.builder` — sync, notifications, and background jobs are not paused.
+- **Lifecycle:** Mobile re-lock on `paused`/`hidden`/`inactive`; desktop re-lock on window blur/minimize/restore.

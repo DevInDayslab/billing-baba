@@ -8,11 +8,22 @@ abstract final class StorageKeys {
   /// Survives logout — used for login greeting ("Welcome" vs "Welcome Back").
   static const hasLoggedInBefore = 'has_logged_in_before';
   static const cachedBusinesses = 'cached_businesses';
+
+  /// Last server-verified plan, so a paid user stays unlocked when the app
+  /// opens offline. Cleared on logout and account deletion.
+  static const cachedEntitlements = 'cached_entitlements';
   static const cachedBusinessesAccountId = 'cached_businesses_account_id';
   static const cachedProfile = 'cached_profile';
   static const lastOpenedBusinessId = 'last_opened_business_id';
   static const pendingBusinessCreates = 'pending_business_creates';
   static const cachedBusinessProfile = 'cached_business_profile';
+
+  /// Per-business cloud sync preference on the company list (`on` / `off`).
+  static const companyListSyncByBusinessId = 'company_list_sync_by_business_id';
+
+  /// Business ids the user marked inactive on the company list.
+  static const companyListInactiveBusinessIds =
+      'company_list_inactive_business_ids';
   static const bulkItemsUpdateCalloutDismissed =
       'bulk_items_update_callout_dismissed';
   static const sidebarCollapsed = 'sidebar_collapsed';
@@ -38,6 +49,9 @@ abstract final class StorageKeys {
       'item_tier_prices_migrated_$businessId';
   static const saleLineItemColumnVisibility =
       'sale_line_item_column_visibility';
+  static const saleInvoiceTableColumnVisibility =
+      'sale_invoice_table_column_visibility';
+  static const transactionTableColumnWidths = 'transaction_table_column_widths';
   static const itemSettings = 'item_settings';
   static const generalSettings = 'general_settings';
   static const partySettings = 'party_settings';
@@ -45,6 +59,7 @@ abstract final class StorageKeys {
   static const gstTaxSettings = 'gst_tax_settings';
   static const gstTaxCatalogSeeded = 'gst_tax_catalog_seeded';
   static const lastLocalBackupAt = 'last_local_backup_at';
+  static const autoBackupLastError = 'auto_backup_last_error';
   static const saleInvoiceSettings = 'sale_invoice_settings';
   static const dashboardTasks = 'dashboard_tasks';
 
@@ -73,6 +88,15 @@ abstract final class StorageKeys {
   static String scheduledRemindersFor(String businessId) =>
       'scheduled_reminders_$businessId';
 
+  /// Per-business app passcode hash (salt + sha256) — secure storage only.
+  static String appPasscodeHashFor(String businessId) =>
+      'app_passcode_hash_$businessId';
+
+  /// Which passcode protections are on for this device — secure storage only,
+  /// never synced.
+  static String devicePasscodeSettingsFor(String businessId) =>
+      'device_passcode_settings_$businessId';
+
   /// Stable install-lifetime sync device id (UUID).
   static const syncDeviceId = 'sync_device_id';
 
@@ -91,6 +115,10 @@ abstract final class StorageKeys {
   static String syncPullCursorFor(String businessId) =>
       'sync_pull_cursor_$businessId';
 
+  /// `<appVersion>|<iso8601>` of the last successful device registration.
+  static String syncDeviceRegisteredFor(String businessId) =>
+      'sync_device_registered_$businessId';
+
   static String syncBootstrappedAtFor(String businessId) =>
       'sync_bootstrapped_at_$businessId';
 
@@ -104,4 +132,18 @@ abstract final class StorageKeys {
   /// Per-business local POS session id used while offline.
   static String localPosSessionId(String businessId) =>
       'local_pos_session_$businessId';
+
+  static String nazdikwalaIntegrationStatusFor(String businessId) =>
+      'nazdikwala_integration_status_$businessId';
+
+  /// Online order ids the user closed from the Nazdikwala new-order pop-up.
+  static String nazdikwalaDismissedOrderPopupsFor(String businessId) =>
+      'nazdikwala_dismissed_order_popups_$businessId';
+
+  /// Nazdikwala online orders that already raised an in-app notification.
+  static String nazdikwalaNotifiedOrderIdsFor(String businessId) =>
+      'nazdikwala_notified_order_ids_$businessId';
+
+  static String nazdikwalaSeenNotificationIdsFor(String businessId) =>
+      'nazdikwala_seen_notification_ids_$businessId';
 }

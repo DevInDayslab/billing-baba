@@ -15,10 +15,6 @@ export const createRecycleBinRoutes = (): FastifyPluginAsync => {
       { preHandler },
       controller.restore,
     );
-    app.delete(
-      '/:entityType/:entityId',
-      { preHandler },
-      controller.purge,
-    );
+    app.delete('/:entityType/:entityId', { preHandler }, controller.purge);
   };
 };

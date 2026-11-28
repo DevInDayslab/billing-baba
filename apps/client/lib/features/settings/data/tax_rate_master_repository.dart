@@ -3,6 +3,7 @@ import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/settings/data/tax_rate_local_source.dart';
 import 'package:billing_baba/features/settings/models/tax_rate_models.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _taxRatesEntity = 'tax_rates';
@@ -36,6 +37,7 @@ class TaxRateMasterRepository {
   }
 
   Future<TaxRateDto> create(CreateTaxRateRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -69,6 +71,7 @@ class TaxRateMasterRepository {
   }
 
   Future<TaxRateDto> update(String id, UpdateTaxRateRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) {
@@ -107,6 +110,7 @@ class TaxRateMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;

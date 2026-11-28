@@ -5,7 +5,9 @@ import 'package:billing_baba/features/recycle_bin/data/recycle_bin_remote_data_s
 import 'package:billing_baba/features/recycle_bin/models/recycle_bin_item.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final recycleBinServiceProvider = FutureProvider<RecycleBinService>((ref) async {
+final recycleBinServiceProvider = FutureProvider<RecycleBinService>((
+  ref,
+) async {
   final api = await ref.watch(apiClientProvider.future);
   return RecycleBinService(
     remote: RecycleBinRemoteDataSource(api.dio),
@@ -17,8 +19,8 @@ class RecycleBinService {
   RecycleBinService({
     required RecycleBinRemoteDataSource remote,
     required RecycleBinLocalDataSource local,
-  })  : _remote = remote,
-        _local = local;
+  }) : _remote = remote,
+       _local = local;
 
   final RecycleBinRemoteDataSource _remote;
   final RecycleBinLocalDataSource _local;

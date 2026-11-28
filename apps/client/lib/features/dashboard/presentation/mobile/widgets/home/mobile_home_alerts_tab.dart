@@ -19,15 +19,14 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Alerts / daily-todo tab — mobile home reminders and tasks.
-///
-/// [scrollChrome] (search + home tabs) scrolls with content, like Items.
 class MobileHomeAlertsTab extends ConsumerStatefulWidget {
   const MobileHomeAlertsTab({
-    required this.scrollChrome,
+    this.scrollChrome,
     super.key,
   });
 
-  final Widget scrollChrome;
+  /// Optional chrome that scrolls with this tab.
+  final Widget? scrollChrome;
 
   @override
   ConsumerState<MobileHomeAlertsTab> createState() =>
@@ -185,7 +184,8 @@ class _MobileHomeAlertsTabState extends ConsumerState<MobileHomeAlertsTab>
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(child: widget.scrollChrome),
+          if (widget.scrollChrome != null)
+            SliverToBoxAdapter(child: widget.scrollChrome),
           SliverToBoxAdapter(
             child: _sectionHeader(
               primary: primary,
@@ -232,7 +232,7 @@ class _MobileHomeAlertsTabState extends ConsumerState<MobileHomeAlertsTab>
                     ),
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: MobileBottomNavigation.contentBottomPadding(
+                        height: MobileBottomNavigation.homeTabScrollBottomInset(
                           context,
                         ),
                       ),
@@ -273,7 +273,7 @@ class _MobileHomeAlertsTabState extends ConsumerState<MobileHomeAlertsTab>
                     AppSpacing.lg,
                     AppSpacing.xs,
                     AppSpacing.lg,
-                    MobileBottomNavigation.contentBottomPadding(context),
+                    MobileBottomNavigation.homeTabScrollBottomInset(context),
                   ),
                   sliver: SliverList.separated(
                     itemCount: tasks.length,

@@ -184,4 +184,95 @@ describe('InvoiceShareService.notifySaleInvoice', () => {
       'preview-asset',
     );
   });
+
+  test('uses default idempotency key that dedupes on repeat notify', async () => {
+    const keys: string[] = [];
+    const sendSaleInvoice = mock(
+      async (
+        _phone: unknown,
+        _payload: unknown,
+        opts: { idempotencyKey: string },
+      ) => {
+        const seen = keys.filter((k) => k === opts.idempotencyKey).length > 0;
+        keys.push(opts.idempotencyKey);
+        return { success: !seen, deduped: seen };
+      },
+    );
+
+    const service = new InvoiceShareService(baseConfig(), {
+      repository: shareRepository() as never,
+      notificationService: { sendSaleInvoice } as never,
+      mediaService: {} as never,
+      artifacts: {
+        ensurePdf: async () => ({ cached: true }),
+        generatePreview: async () => Buffer.from('png'),
+        uploadTemporaryPreview: async () => ({
+          mediaAssetId: 'preview-asset',
+          downloadUrl: 'https://cdn.example.com/preview.png',
+          expiresAt: null,
+        }),
+        deleteTemporaryArtifacts: async () => undefined,
+      } as unknown as InvoiceArtifactService,
+    });
+
+    const first = await service.notifySaleInvoice(
+      businessId,
+      invoiceId,
+      accountId,
+    );
+    const second = await service.notifySaleInvoice(
+      businessId,
+      invoiceId,
+      accountId,
+    );
+
+    expect(first.notified).toBe(true);
+    expect(first.deduped).toBe(false);
+    expect(second.deduped).toBe(true);
+    expect(keys).toEqual([`invoice:${invoiceId}`, `invoice:${invoiceId}`]);
+  });
+
+  test('resend=true uses a unique idempotency key', async () => {
+    const keys: string[] = [];
+    const sendSaleInvoice = mock(
+      async (
+        _phone: unknown,
+        _payload: unknown,
+        opts: { idempotencyKey: string },
+      ) => {
+        keys.push(opts.idempotencyKey);
+        return { success: true, deduped: false };
+      },
+    );
+
+    const service = new InvoiceShareService(baseConfig(), {
+      repository: shareRepository() as never,
+      notificationService: { sendSaleInvoice } as never,
+      mediaService: {} as never,
+      artifacts: {
+        ensurePdf: async () => ({ cached: true }),
+        generatePreview: async () => Buffer.from('png'),
+        uploadTemporaryPreview: async () => ({
+          mediaAssetId: 'preview-asset',
+          downloadUrl: 'https://cdn.example.com/preview.png',
+          expiresAt: null,
+        }),
+        deleteTemporaryArtifacts: async () => undefined,
+      } as unknown as InvoiceArtifactService,
+    });
+
+    await service.notifySaleInvoice(
+      businessId,
+      invoiceId,
+      accountId,
+      undefined,
+      true,
+    );
+
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(
+      new RegExp(`^invoice:${invoiceId.replace(/-/g, '\\-')}:[0-9a-f\\-]{36}$`),
+    );
+    expect(keys[0]).not.toBe(`invoice:${invoiceId}`);
+  });
 });

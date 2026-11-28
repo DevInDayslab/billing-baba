@@ -289,7 +289,7 @@ class SaleLineItemColumnWidths {
       for (final column in SaleLineItemColumn.values)
         if (column != SaleLineItemColumn.freeQty &&
             column != SaleLineItemColumn.count)
-        if (visibility.isVisible(column)) widthFor(column),
+          if (visibility.isVisible(column)) widthFor(column),
     ];
     return values.fold<double>(0, (sum, value) => sum + value) +
         gap * (values.length - 1);

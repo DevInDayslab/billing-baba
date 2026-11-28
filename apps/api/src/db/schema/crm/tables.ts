@@ -25,6 +25,7 @@ import {
   leadStatusEnum,
   loyaltyTransactionTypeEnum,
   partyCategoryEnum,
+  partyRelationshipStatusEnum,
   partyTypeEnum,
   pricingTierEnum,
   visitPurposeEnum,
@@ -51,6 +52,9 @@ export const parties = pgTable(
     areaCode: text('area_code'),
     partyType: partyTypeEnum('party_type').notNull().default('customer'),
     partyCategory: partyCategoryEnum('party_category'),
+    partyStatus: partyRelationshipStatusEnum('party_status')
+      .notNull()
+      .default('regular'),
     pricingTier: pricingTierEnum('pricing_tier').notNull().default('tier_1'),
     gstin: text('gstin'),
     pan: text('pan'),

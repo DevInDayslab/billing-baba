@@ -89,6 +89,7 @@ export class ItemRepository {
       reorderLevel: items.reorderLevel,
       defaultTaxRate: items.defaultTaxRate,
       primaryImageUrl: items.primaryImageUrl,
+      customFields: items.customFields,
       createdAt: items.createdAt,
       updatedAt: items.updatedAt,
     };
@@ -259,6 +260,30 @@ export class ItemRepository {
     return row ? (row as ItemRow) : null;
   }
 
+  async findActiveNameConflict(
+    businessId: string,
+    name: string,
+    excludeItemId?: string,
+  ): Promise<string | null> {
+    const conditions = [
+      eq(items.businessId, businessId),
+      eq(items.isDeleted, false),
+      sql`lower(${items.name}) = lower(${name})`,
+    ];
+
+    if (excludeItemId) {
+      conditions.push(ne(items.id, excludeItemId));
+    }
+
+    const [row] = await this.db
+      .select({ id: items.id })
+      .from(items)
+      .where(and(...conditions))
+      .limit(1);
+
+    return row?.id ?? null;
+  }
+
   async findActiveBarcodeConflict(
     businessId: string,
     barcode: string,
@@ -378,6 +403,7 @@ export class ItemRepository {
         reorderLevel: values.reorderLevel ?? null,
         defaultTaxRate: values.defaultTaxRate ?? null,
         primaryImageUrl: values.primaryImageUrl ?? null,
+        customFields: values.customFields ?? null,
         createdBy: values.createdBy ?? null,
         updatedBy: values.updatedBy ?? null,
       })
@@ -407,6 +433,7 @@ export class ItemRepository {
         reorderLevel: items.reorderLevel,
         defaultTaxRate: items.defaultTaxRate,
         primaryImageUrl: items.primaryImageUrl,
+        customFields: items.customFields,
         createdAt: items.createdAt,
         updatedAt: items.updatedAt,
       });
@@ -457,6 +484,43 @@ export class ItemRepository {
       createdBy: userId ?? null,
       updatedBy: userId ?? null,
     });
+  }
+
+  async upsertLocation(
+    tx: DbTransaction,
+    businessId: string,
+    itemId: string,
+    location: CreateItemLocationInput,
+    userId?: string | null,
+  ): Promise<void> {
+    const [existing] = await tx
+      .select({ id: itemLocations.id })
+      .from(itemLocations)
+      .where(
+        and(
+          eq(itemLocations.businessId, businessId),
+          eq(itemLocations.itemId, itemId),
+          eq(itemLocations.godownId, location.godownId),
+          eq(itemLocations.isDeleted, false),
+        ),
+      )
+      .limit(1);
+
+    if (existing) {
+      await tx
+        .update(itemLocations)
+        .set({
+          rack: location.rack ?? null,
+          shelf: location.shelf ?? null,
+          updatedBy: userId ?? null,
+          updatedAt: new Date(),
+          syncVersion: sql`${itemLocations.syncVersion} + 1`,
+        })
+        .where(eq(itemLocations.id, existing.id));
+      return;
+    }
+
+    await this.insertLocation(tx, businessId, itemId, location, userId);
   }
 
   async hasItemLocation(
@@ -545,6 +609,9 @@ export class ItemRepository {
         ...(values.primaryImageUrl !== undefined
           ? { primaryImageUrl: values.primaryImageUrl }
           : {}),
+        ...(values.customFields !== undefined
+          ? { customFields: values.customFields }
+          : {}),
         ...(values.updatedBy !== undefined
           ? { updatedBy: values.updatedBy }
           : {}),
@@ -584,6 +651,7 @@ export class ItemRepository {
         reorderLevel: items.reorderLevel,
         defaultTaxRate: items.defaultTaxRate,
         primaryImageUrl: items.primaryImageUrl,
+        customFields: items.customFields,
         createdAt: items.createdAt,
         updatedAt: items.updatedAt,
       });
@@ -1131,6 +1199,7 @@ export class ItemRepository {
           .update(itemImages)
           .set({
             sortOrder: index,
+            isPrimary: index === 0,
             updatedAt: new Date(),
             syncVersion: sql`${itemImages.syncVersion} + 1`,
           })
@@ -1143,9 +1212,36 @@ export class ItemRepository {
             ),
           );
       }
+
+      if (imageIds.length > 0) {
+        await tx
+          .update(itemImages)
+          .set({ isPrimary: false, updatedAt: new Date() })
+          .where(
+            and(
+              eq(itemImages.businessId, businessId),
+              eq(itemImages.itemId, itemId),
+              eq(itemImages.isDeleted, false),
+              notInArray(itemImages.id, imageIds.filter(Boolean)),
+            ),
+          );
+      }
     });
 
-    return this.listImages(businessId, itemId);
+    const images = await this.listImages(businessId, itemId);
+    const primary = images.find((image) => image.is_primary);
+    if (primary?.image_url) {
+      await this.db
+        .update(items)
+        .set({
+          primaryImageUrl: primary.image_url,
+          updatedAt: new Date(),
+          syncVersion: sql`${items.syncVersion} + 1`,
+        })
+        .where(and(eq(items.businessId, businessId), eq(items.id, itemId)));
+    }
+
+    return images;
   }
 
   async getTierPrices(

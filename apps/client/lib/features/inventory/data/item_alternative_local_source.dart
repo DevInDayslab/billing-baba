@@ -32,12 +32,14 @@ class ItemAlternativeLocalSource {
   /// Used to avoid re-hydrating from remote after local deletes (which would
   /// revive tombstoned links via upsert).
   Future<bool> hasLocalStateForItem(String businessId, String itemId) async {
-    final row = await (_db.select(_db.itemAlternativesLocal)
-          ..where(
-            (t) => t.businessId.equals(businessId) & t.itemId.equals(itemId),
-          )
-          ..limit(1))
-        .getSingleOrNull();
+    final row =
+        await (_db.select(_db.itemAlternativesLocal)
+              ..where(
+                (t) =>
+                    t.businessId.equals(businessId) & t.itemId.equals(itemId),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     return row != null;
   }
 

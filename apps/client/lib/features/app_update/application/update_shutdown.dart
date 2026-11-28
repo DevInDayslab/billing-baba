@@ -15,8 +15,13 @@ final shutdownForUpdateProvider = Provider<Future<void> Function(Ref ref)>(
 
 Future<void> shutdownForUpdate(Ref ref) async {
   try {
-    final engine = await ref.read(commandAwareSyncEngineProvider.future);
-    await engine.stop();
+    // Bounded: a sync engine that cannot start (e.g. signed out) must not keep
+    // the app open, since the installer waits for this process to exit.
+    const limit = Duration(seconds: 5);
+    final engine = await ref
+        .read(commandAwareSyncEngineProvider.future)
+        .timeout(limit);
+    await engine.stop().timeout(limit);
   } on Object {
     // Continue shutdown even if sync stop fails.
   }

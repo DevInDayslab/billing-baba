@@ -26,7 +26,8 @@ abstract final class PartyAdditionalFieldCatalog {
     PartyAdditionalFieldDateFormatOption(id: 'MM/dd/yyyy', label: 'mm/dd/yyyy'),
   ];
 
-  static String defaultLabelForIndex(int index) => 'Additional Field ${index + 1}';
+  static String defaultLabelForIndex(int index) =>
+      'Additional Field ${index + 1}';
 
   static PartyAdditionalFieldConfig defaultField(int index) {
     return PartyAdditionalFieldConfig(
@@ -121,6 +122,7 @@ class PartySettings {
     required this.paymentReminderDueDays,
     required this.reminderAdditionalMessage,
     required this.loyaltyPointsEnabled,
+    required this.hiddenLedgerEnabled,
     required this.additionalFields,
   });
 
@@ -133,6 +135,7 @@ class PartySettings {
     paymentReminderDueDays: 15,
     reminderAdditionalMessage: '',
     loyaltyPointsEnabled: false,
+    hiddenLedgerEnabled: true,
     additionalFields: PartyAdditionalFieldCatalog.defaultFields(),
   );
 
@@ -151,7 +154,8 @@ class PartySettings {
     }
     return PartySettings(
       partyGroupingEnabled:
-          json['partyGroupingEnabled'] as bool? ?? defaults.partyGroupingEnabled,
+          json['partyGroupingEnabled'] as bool? ??
+          defaults.partyGroupingEnabled,
       shippingAddressEnabled:
           json['shippingAddressEnabled'] as bool? ??
           defaults.shippingAddressEnabled,
@@ -172,7 +176,10 @@ class PartySettings {
           json['reminderAdditionalMessage'] as String? ??
           defaults.reminderAdditionalMessage,
       loyaltyPointsEnabled:
-          json['loyaltyPointsEnabled'] as bool? ?? defaults.loyaltyPointsEnabled,
+          json['loyaltyPointsEnabled'] as bool? ??
+          defaults.loyaltyPointsEnabled,
+      hiddenLedgerEnabled:
+          json['hiddenLedgerEnabled'] as bool? ?? defaults.hiddenLedgerEnabled,
       additionalFields: fields,
     );
   }
@@ -185,6 +192,7 @@ class PartySettings {
   final int paymentReminderDueDays;
   final String reminderAdditionalMessage;
   final bool loyaltyPointsEnabled;
+  final bool hiddenLedgerEnabled;
   final List<PartyAdditionalFieldConfig> additionalFields;
 
   PartySettings copyWith({
@@ -196,6 +204,7 @@ class PartySettings {
     int? paymentReminderDueDays,
     String? reminderAdditionalMessage,
     bool? loyaltyPointsEnabled,
+    bool? hiddenLedgerEnabled,
     List<PartyAdditionalFieldConfig>? additionalFields,
   }) {
     return PartySettings(
@@ -213,6 +222,7 @@ class PartySettings {
       reminderAdditionalMessage:
           reminderAdditionalMessage ?? this.reminderAdditionalMessage,
       loyaltyPointsEnabled: loyaltyPointsEnabled ?? this.loyaltyPointsEnabled,
+      hiddenLedgerEnabled: hiddenLedgerEnabled ?? this.hiddenLedgerEnabled,
       additionalFields: additionalFields ?? this.additionalFields,
     );
   }
@@ -226,6 +236,7 @@ class PartySettings {
     'paymentReminderDueDays': paymentReminderDueDays,
     'reminderAdditionalMessage': reminderAdditionalMessage,
     'loyaltyPointsEnabled': loyaltyPointsEnabled,
+    'hiddenLedgerEnabled': hiddenLedgerEnabled,
     'additionalFields': [
       for (var i = 0; i < additionalFields.length; i++)
         additionalFields[i].toJson(i),

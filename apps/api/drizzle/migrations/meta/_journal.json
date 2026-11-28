@@ -449,6 +449,209 @@
       "when": 1788900000000,
       "tag": "0063_party_contact_import",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1789000000000,
+      "tag": "0064_party_relationship_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1789100000000,
+      "tag": "0065_items_custom_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1789200000000,
+      "tag": "0066_business_account_books_beginning_date",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1789300000000,
+      "tag": "0067_business_settings_client_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1789400000000,
+      "tag": "0068_business_account_books_beginning_date_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1789500000000,
+      "tag": "0069_sales_document_line_tracking",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1789600000000,
+      "tag": "0070_account_subscriptions_enum",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1789700000000,
+      "tag": "0071_account_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1789800000000,
+      "tag": "0072_pro_plan_seed",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1789900000000,
+      "tag": "0073_cancelled_accounts_to_no_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1790000000000,
+      "tag": "0074_fix_legacy_account_phone_dedup",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1790100000000,
+      "tag": "0075_drop_party_contact_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1790200000000,
+      "tag": "0076_nazdikwala_integration_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1790300000000,
+      "tag": "0077_integration_platform_secrets",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1790400000000,
+      "tag": "0078_integration_link_challenge_code_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1790500000000,
+      "tag": "0079_integration_credential_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+"when": 1790600000000,
+      "tag": "0080_library_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1790700000000,
+      "tag": "0081_apple_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1790750000000,
+      "tag": "0082_library_snacks_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1790800000000,
+      "tag": "0083_library_ready_to_eat",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1790850000000,
+      "tag": "0084_library_general_medical",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1790900000000,
+      "tag": "0085_library_vitamins_minerals",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1790950000000,
+      "tag": "0086_library_dairy",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1791000000000,
+      "tag": "0087_library_ice_cream",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1791050000000,
+      "tag": "0088_library_household_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1791100000000,
+      "tag": "0089_library_bakery_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1791150000000,
+      "tag": "0090_library_detergents_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1791200000000,
+      "tag": "0091_library_chocolates_toffees_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1791250000000,
+      "tag": "0092_library_vendor_sync",
+      "breakpoints": true
     }
   ]
 }

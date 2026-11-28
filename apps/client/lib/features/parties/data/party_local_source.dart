@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/utils/party_search_match.dart';
+import 'package:billing_baba/features/parties/utils/walk_in_party_ids.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:drift/drift.dart';
 
 /// Drift-backed local store for party masters. Does not enqueue SyncJobs.
@@ -86,6 +88,7 @@ class PartyLocalSource {
     String? areaCode,
     String partyType = 'customer',
     String? partyCategory,
+    String partyStatus = 'regular',
     String pricingTier = 'tier_1',
     String? gstin,
     String? stateCode,
@@ -102,13 +105,17 @@ class PartyLocalSource {
     bool isDeleted = false,
     String? deviceId,
   }) {
+    final storedName =
+        isWalkInPartyId(businessId, id) || isWalkInPartyName(name)
+        ? name.trim()
+        : Validators.normalizeMasterName(name);
     return _db
         .into(_db.partiesLocal)
         .insertOnConflictUpdate(
           PartiesLocalCompanion.insert(
             id: id,
             businessId: businessId,
-            name: name,
+            name: storedName,
             legalName: Value(legalName),
             alias: Value(alias),
             mobile: Value(mobile),
@@ -117,6 +124,7 @@ class PartyLocalSource {
             areaCode: Value(areaCode),
             partyType: Value(partyType),
             partyCategory: Value(partyCategory),
+            partyStatus: Value(partyStatus),
             pricingTier: Value(pricingTier),
             gstin: Value(gstin),
             stateCode: Value(stateCode),
@@ -155,6 +163,7 @@ class PartyLocalSource {
       areaCode: dto.areaCode,
       partyType: dto.partyType,
       partyCategory: dto.partyCategory,
+      partyStatus: dto.partyStatus ?? 'regular',
       pricingTier: dto.pricingTier,
       gstin: dto.gstin,
       stateCode: dto.stateCode,
@@ -195,6 +204,7 @@ class PartyLocalSource {
       email: row.email,
       partyType: row.partyType,
       partyCategory: row.partyCategory,
+      partyStatus: row.partyStatus,
       partyGroup: row.partyGroup,
       areaCode: row.areaCode,
       pricingTier: row.pricingTier,

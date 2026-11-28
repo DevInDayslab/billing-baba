@@ -11,6 +11,7 @@ import 'package:billing_baba/core/sync/engine/sync_metadata_store.dart';
 import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
+import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
 import 'package:billing_baba/features/inventory/data/brand_local_source.dart';
 import 'package:billing_baba/features/inventory/data/brand_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/category_local_source.dart';
@@ -29,18 +30,22 @@ import 'package:billing_baba/features/inventory/data/item_bom_cost_local_source.
 import 'package:billing_baba/features/inventory/data/item_bom_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_bom_material_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_media_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_supplier_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_supplier_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_tier_price_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_tier_price_master_repository.dart';
+import 'package:billing_baba/features/inventory/data/unit_conversion_local_source.dart';
+import 'package:billing_baba/features/inventory/data/unit_conversion_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/unit_local_source.dart';
 import 'package:billing_baba/features/inventory/data/unit_master_repository.dart';
 import 'package:billing_baba/features/inventory/inventory_constants.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/brand_model.dart';
+import 'package:billing_baba/features/inventory/models/bulk_item_row_draft.dart';
 import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/dto/category_dto.dart';
@@ -62,6 +67,7 @@ import 'package:billing_baba/features/inventory/models/mappers/item_bom_mapper.d
 import 'package:billing_baba/features/inventory/models/mappers/item_image_mapper.dart';
 import 'package:billing_baba/features/inventory/models/mappers/item_location_history_mapper.dart';
 import 'package:billing_baba/features/inventory/models/mappers/item_location_mapper.dart';
+import 'package:billing_baba/features/inventory/utils/rack_location_capacity.dart';
 import 'package:billing_baba/features/inventory/models/mappers/item_mapper.dart';
 import 'package:billing_baba/features/inventory/models/mappers/item_supplier_mapper.dart';
 import 'package:billing_baba/features/inventory/models/mappers/movement_mapper.dart';
@@ -75,6 +81,7 @@ import 'package:billing_baba/features/inventory/models/requests/category_request
 import 'package:billing_baba/features/inventory/models/requests/godown_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_bom_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 import 'package:billing_baba/features/inventory/models/requests/movement_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/unit_requests.dart';
 import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
@@ -140,6 +147,9 @@ Future<InventoryService> inventoryService(Ref ref) async {
       remote: remote,
       businessIdReader: businessIdReader,
       deviceIdReader: deviceIdReader,
+      stockLocal: InventoryStockLocalDataSource(db),
+      godowns: GodownLocalSource(db),
+      itemLocations: ItemLocationLocalSource(db),
     ),
     units: UnitMasterRepository(
       local: UnitLocalSource(db),
@@ -194,6 +204,14 @@ Future<InventoryService> inventoryService(Ref ref) async {
       syncQueue: queue,
       remote: remote,
       storage: storage,
+      businessIdReader: businessIdReader,
+      deviceIdReader: deviceIdReader,
+    ),
+    unitConversions: UnitConversionMasterRepository(
+      local: UnitConversionLocalSource(db),
+      unitsLocal: UnitLocalSource(db),
+      syncQueue: queue,
+      remote: remote,
       businessIdReader: businessIdReader,
       deviceIdReader: deviceIdReader,
     ),
@@ -545,6 +563,8 @@ class InventoryService {
         ),
       );
       return UnitConversionMapper.fromDto(dto);
+    } on UnitConversionConflictException catch (error) {
+      throw InventoryException(error.message);
     } on DioException catch (error) {
       final validation = ApiErrorParser.parseValidation(error);
       if (validation != null) rethrow;
@@ -791,10 +811,13 @@ class InventoryService {
       final takenAt = takenRaw == null
           ? null
           : DateTime.tryParse(takenRaw)?.toLocal();
+      await _repository.itemLocations.patchPhoto(
+        locationId: locationId,
+        photoUrl: url,
+        photoTakenAt: takenAt,
+      );
       return (url: url, takenAt: takenAt);
     } on DioException catch (error) {
-      final validation = ApiErrorParser.parseValidation(error);
-      if (validation != null) rethrow;
       InventoryErrorMapper.mapAndThrow(error);
     }
   }
@@ -844,6 +867,17 @@ class InventoryService {
 
   Future<List<TierPriceModel>> fetchItemTierPrices(String itemId) async {
     try {
+      final local = await _repository.getItemTierPricesForItem(itemId);
+      if (local.isNotEmpty) {
+        return local
+            .map(
+              (tier) => TierPriceModel(
+                pricingTier: tier.pricingTier,
+                price: tier.price,
+              ),
+            )
+            .toList();
+      }
       final dtos = await _repository.getItemTierPrices(itemId);
       return dtos
           .map(
@@ -872,6 +906,99 @@ class InventoryService {
       return locations.map(ItemLocationMapper.fromDto).toList();
     } on DioException catch (error) {
       InventoryErrorMapper.mapAndThrow(error);
+    }
+  }
+
+  Future<ItemLocationModel?> findItemLocationForGodown({
+    required String itemId,
+    required String godownId,
+  }) async {
+    final local = await _repository.getLocalItemLocationForGodown(
+      itemId: itemId,
+      godownId: godownId,
+    );
+    if (local != null) return local;
+    try {
+      final locations = await fetchItemLocations(itemId);
+      return locations
+          .where((location) => location.godownId == godownId)
+          .firstOrNull;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Ensures a server-side `item_locations` row exists and returns it.
+  /// Local-only ids must not be used for rack photo/history REST calls.
+  Future<ItemLocationModel?> ensureServerItemLocationForGodown({
+    required String itemId,
+    String? godownId,
+    String? rack,
+    int? rackCapacity,
+  }) async {
+    final resolvedGodown = godownId ?? (await getDefaultGodown())?.id;
+    if (resolvedGodown == null || resolvedGodown.isEmpty) return null;
+
+    final shelf = RackLocationCapacity.toShelf(rackCapacity ?? 0);
+    final rackValue = rack?.trim();
+    final rackPayload = rackValue == null || rackValue.isEmpty
+        ? null
+        : rackValue;
+
+    try {
+      final remote = await _repository.refreshItemLocationsFromRemote(itemId);
+      var existing = remote
+          .where((dto) => dto.godownId == resolvedGodown)
+          .map(ItemLocationMapper.fromDto)
+          .firstOrNull;
+      if (existing == null && remote.isNotEmpty) {
+        // Godown id may differ locally until godown sync remaps; use the
+        // sole location row when unambiguous.
+        if (remote.length == 1) {
+          existing = ItemLocationMapper.fromDto(remote.first);
+        }
+      }
+      if (existing != null) {
+        final rackChanged =
+            rackPayload != null && (existing.rack?.trim() ?? '') != rackPayload;
+        final shelfChanged =
+            shelf != null && (existing.shelf?.trim() ?? '') != shelf;
+        if (rackChanged || shelfChanged) {
+          try {
+            return await updateItemLocation(
+              existing.id,
+              rack: rackPayload,
+              shelf: shelf,
+            );
+          } on Object {
+            return existing;
+          }
+        }
+        return existing;
+      }
+    } on InventoryOfflineException {
+      return null;
+    } on DioException {
+      // Location list may fail transiently; still attempt create below.
+    }
+
+    try {
+      return await createItemLocation(
+        itemId: itemId,
+        godownId: resolvedGodown,
+        rack: rackPayload,
+        shelf: shelf,
+      );
+    } on InventoryException {
+      try {
+        final remote = await _repository.refreshItemLocationsFromRemote(itemId);
+        return remote
+            .where((dto) => dto.godownId == resolvedGodown)
+            .map(ItemLocationMapper.fromDto)
+            .firstOrNull;
+      } on Object {
+        return null;
+      }
     }
   }
 
@@ -932,10 +1059,13 @@ class InventoryService {
           employeeLabel: employeeLabel,
         ),
       );
+      await _repository.itemLocations.patchRackShelf(
+        locationId: id,
+        rack: rack,
+        shelf: shelf,
+      );
       return ItemLocationMapper.fromDto(dto);
     } on DioException catch (error) {
-      final validation = ApiErrorParser.parseValidation(error);
-      if (validation != null) rethrow;
       InventoryErrorMapper.mapAndThrow(error);
     }
   }
@@ -985,6 +1115,13 @@ class InventoryService {
 
   Future<void> createMovement(CreateMovementRequest request) async {
     await _repository.createMovement(request);
+  }
+
+  Future<void> deleteStockAdjustment(String movementId) async {
+    final deleted = await _repository.deleteStockAdjustment(movementId);
+    if (!deleted) {
+      throw const InventoryException('Stock adjustment could not be deleted');
+    }
   }
 
   Future<List<InventoryItem>> fetchItems({
@@ -1096,10 +1233,17 @@ class InventoryService {
 
     return itemDtos.map((dto) {
       final stockQty = stockByItem[dto.id];
+      final quantity = stockQty ?? _parseDecimal(dto.quantity);
+      final stockValue = quantity == null
+          ? null
+          : InventoryStockCalculator.resolveStockValue(
+              quantity: quantity,
+              purchasePrice: _parseDecimal(dto.purchasePrice),
+            );
       return ItemMapper.fromListDto(
         dto,
-        quantity: stockQty ?? _parseDecimal(dto.quantity),
-        stockValue: stockQty == null ? null : 0,
+        quantity: quantity,
+        stockValue: stockValue,
         reservedQuantity: _parseDecimal(dto.reservedQuantity),
         availableForSale: _parseDecimal(dto.availableForSale),
       );
@@ -1189,13 +1333,57 @@ class InventoryService {
 
     try {
       final dto = await _repository.createItem(request);
-      return ItemMapper.fromDetailDto(dto);
+      final qty = await _repository.localStockQuantityForItem(dto.id);
+      return ItemMapper.fromDetailDto(
+        dto,
+        quantity: qty > 0 ? qty : _parseDecimal(dto.quantity),
+      );
     } on DioException catch (error) {
       final validation = ApiErrorParser.parseValidation(error);
       if (validation != null) throw validation;
       InventoryErrorMapper.mapAndThrow(error);
     } on Object {
       rethrow;
+    }
+  }
+
+  /// Saves GST-inclusive selling rate for items whose purchase price is ex-tax.
+  Future<InventoryItem> saveGstInclusiveSalePrice({
+    required String itemId,
+    required double gstInclusivePrice,
+  }) async {
+    if (gstInclusivePrice <= 0) {
+      throw const InventoryException('Enter a valid GST selling rate.');
+    }
+
+    final detail = await fetchItemDetailDto(itemId);
+    final merged = Map<String, String>.from(
+      ItemPricingTaxCodec.decodeAllStringFields(detail.customFields),
+    );
+    ItemPricingTaxCodec.setGstInclusiveSalePrice(merged, gstInclusivePrice);
+
+    final price = gstInclusivePrice == gstInclusivePrice.roundToDouble()
+        ? gstInclusivePrice.toStringAsFixed(0)
+        : gstInclusivePrice.toStringAsFixed(2);
+
+    try {
+      final dto = await _repository.updateItem(
+        itemId,
+        UpdateItemRequest(
+          salePrice: price,
+          customFields: merged,
+        ),
+      );
+      return ItemMapper.fromDetailDto(
+        dto,
+        quantity: _parseDecimal(dto.quantity),
+        reservedQuantity: _parseDecimal(dto.reservedQuantity),
+        availableForSale: _parseDecimal(dto.availableForSale),
+      );
+    } on DioException catch (error) {
+      final validation = ApiErrorParser.parseValidation(error);
+      if (validation != null) throw validation;
+      InventoryErrorMapper.mapAndThrow(error);
     }
   }
 
@@ -1231,9 +1419,10 @@ class InventoryService {
 
     try {
       final dto = await _repository.updateItem(itemId, request);
+      final qty = await _repository.localStockQuantityForItem(itemId);
       return ItemMapper.fromDetailDto(
         dto,
-        quantity: _parseDecimal(dto.quantity),
+        quantity: qty > 0 ? qty : _parseDecimal(dto.quantity),
         reservedQuantity: _parseDecimal(dto.reservedQuantity),
         availableForSale: _parseDecimal(dto.availableForSale),
       );
@@ -1336,6 +1525,43 @@ class InventoryService {
     }
   }
 
+  Future<void> bulkUpdateItemRows({
+    required List<BulkItemRowDraft> drafts,
+  }) async {
+    if (drafts.isEmpty) return;
+
+    final defaultGodown = await getDefaultGodown();
+    final defaultGodownId = defaultGodown?.id;
+
+    try {
+      for (final draft in drafts) {
+        if (!draft.hasAnyChanges) continue;
+
+        Map<String, String>? existingCustomFields;
+        if (draft.pricingTaxModesChanged) {
+          final detail = await fetchItemDetailDto(draft.itemId);
+          existingCustomFields = ItemPricingTaxCodec.decodeAllStringFields(
+            detail.customFields,
+          );
+        }
+
+        final apiCategoryId = draft.categoryId == null
+            ? null
+            : CategoryMapper.toApiCategoryId(draft.categoryId);
+
+        final request = draft.buildUpdateRequest(
+          apiCategoryId: apiCategoryId,
+          defaultGodownId: defaultGodownId,
+          existingCustomFields: existingCustomFields,
+        );
+        if (request == null) continue;
+        await _repository.updateItem(draft.itemId, request);
+      }
+    } on DioException catch (error) {
+      InventoryErrorMapper.mapAndThrow(error);
+    }
+  }
+
   String _generateItemBarcode() {
     final timestamp = DateTime.now().microsecondsSinceEpoch;
     final suffix = Random().nextInt(9000) + 1000;
@@ -1412,8 +1638,7 @@ class InventoryService {
     final movements = await _repository.listLocalMovementsForItem(itemId);
     return movements.fold<double>(
       0,
-      (sum, movement) =>
-          sum + (double.tryParse(movement.quantityDelta) ?? 0),
+      (sum, movement) => sum + (double.tryParse(movement.quantityDelta) ?? 0),
     );
   }
 

@@ -15,6 +15,7 @@ import 'package:billing_baba/core/database/tables/inventory_stock_tables.dart';
 import 'package:billing_baba/core/database/tables/item_alternatives_table.dart';
 import 'package:billing_baba/core/database/tables/item_bom_costs_table.dart';
 import 'package:billing_baba/core/database/tables/item_bom_materials_table.dart';
+import 'package:billing_baba/core/database/tables/item_locations_table.dart';
 import 'package:billing_baba/core/database/tables/item_suppliers_table.dart';
 import 'package:billing_baba/core/database/tables/item_tier_prices_table.dart';
 import 'package:billing_baba/core/database/tables/items_table.dart';
@@ -27,7 +28,9 @@ import 'package:billing_baba/core/database/tables/sales_document_tables.dart';
 import 'package:billing_baba/core/database/tables/sync_queue_table.dart';
 import 'package:billing_baba/core/database/tables/tax_rates_table.dart';
 import 'package:billing_baba/core/database/tables/todos_table.dart';
+import 'package:billing_baba/core/database/tables/unit_conversions_table.dart';
 import 'package:billing_baba/core/database/tables/unit_definitions_table.dart';
+import 'package:billing_baba/features/inventory/default_inventory_units.dart';
 import 'package:billing_baba/core/database/tables/withholding_tax_tables.dart';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
@@ -55,7 +58,9 @@ part 'database.g.dart';
     ItemBomMaterialsLocal,
     ItemBomCostsLocal,
     ItemTierPricesLocal,
+    ItemLocationsLocal,
     UnitDefinitionsLocal,
+    UnitConversionsLocal,
     TaxRatesLocal,
     BankAccountsLocal,
     GodownsLocal,
@@ -86,8 +91,17 @@ part 'database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
+  /// Removes every row from every table (account deletion / full local reset).
+  Future<void> wipeAllData() async {
+    await transaction(() async {
+      for (final table in allTables) {
+        await delete(table).go();
+      }
+    });
+  }
+
   /// Drift schema version — keep in sync with [schemaVersion].
-  static const currentSchemaVersion = 32;
+  static const currentSchemaVersion = 39;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -401,8 +415,110 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(loanAccountsLocal);
         await m.createTable(loanTransactionsLocal);
       }
+      if (from < 33) {
+        await _addColumnIfMissing(m, partiesLocal, partiesLocal.partyStatus);
+      }
+      if (from < 34) {
+        await m.createTable(unitConversionsLocal);
+        await _migrateLegacyCatalogUnitIds(m);
+      }
+      if (from < 35) {
+        await _addColumnIfMissing(m, itemsLocal, itemsLocal.customFields);
+      }
+      if (from < 36) {
+        await _addColumnIfMissing(
+          m,
+          businessSettingsLocal,
+          businessSettingsLocal.clientPreferences,
+        );
+      }
+      if (from < 37) {
+        await m.createTable(itemLocationsLocal);
+        await m.database.customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_item_locations_local_business_item '
+          'ON item_locations_local (business_id, item_id)',
+        );
+      }
+      if (from < 39) {
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.freeQuantity,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.packetCount,
+        );
+        await _addColumnIfMissing(
+          m,
+          purchaseDocumentLinesLocal,
+          purchaseDocumentLinesLocal.freeQuantity,
+        );
+        await _addColumnIfMissing(
+          m,
+          purchaseDocumentLinesLocal,
+          purchaseDocumentLinesLocal.packetCount,
+        );
+      }
+      if (from < 38) {
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.serialNo,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.batchNo,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.modelNo,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.expDate,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.mfgDate,
+        );
+        await _addColumnIfMissing(
+          m,
+          salesDocumentLinesLocal,
+          salesDocumentLinesLocal.size,
+        );
+      }
     },
   );
+
+  static Future<void> _migrateLegacyCatalogUnitIds(Migrator m) async {
+    for (final seed in defaultInventoryUnitSeeds) {
+      final legacyId = seed.key;
+      final stableId = seed.id;
+      if (legacyId == stableId) continue;
+      await m.database.customStatement(
+        'UPDATE unit_definitions_local SET id = ? WHERE id = ?',
+        [stableId, legacyId],
+      );
+      await m.database.customStatement(
+        'UPDATE item_bom_materials_local SET unit_id = ? WHERE unit_id = ?',
+        [stableId, legacyId],
+      );
+      await m.database.customStatement(
+        'UPDATE unit_conversions_local SET from_unit_id = ? WHERE from_unit_id = ?',
+        [stableId, legacyId],
+      );
+      await m.database.customStatement(
+        'UPDATE unit_conversions_local SET to_unit_id = ? WHERE to_unit_id = ?',
+        [stableId, legacyId],
+      );
+    }
+  }
 
   static Future<void> _createSyncQueueIndexes(Migrator m) async {
     const statements = [

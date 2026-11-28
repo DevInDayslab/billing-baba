@@ -37,7 +37,7 @@ Optional:
 | `JWT_SECRET` | Access token signing secret |
 | `JWT_REFRESH_SECRET` | Refresh token signing secret |
 | `MSG91_AUTH_KEY` | MSG91 server auth key for OTP verification |
-| `GSTVERIFY_API_KEY` | GSTVerify API key for live GSTIN verification; omit or leave empty to use mock responses locally |
+| `GSTVERIFY_API_KEY` | GSTVerify API key for GSTIN verification (required for verify to work; requests fail if unset) |
 | `ENABLE_DEV_LOGIN` | `true` to register `POST /auth/dev-login` locally; **must be `false` in production** |
 | `CORS_ORIGINS` | Comma-separated allowed origins (production) |
 
@@ -178,6 +178,8 @@ Each step is logged. Duplicate signals during shutdown are ignored.
 |---------|-------------|
 | `bun run db:generate` | Generate migration SQL from schema changes |
 | `bun run db:migrate` | Apply migrations to Neon |
+
+**Production (Railway):** after each API deploy that includes new files under `drizzle/migrations/`, run `bun run db:migrate` against the production `DATABASE_URL` (Railway shell or one-off job). Skipping this breaks endpoints that reference new columns — notably `GET /api/v1/business/profile` (needs `account_books_beginning_date`) and sync for `business_settings` (needs `client_preferences`).
 | `bun run db:seed` | Seed development data |
 | `bun run db:studio` | Open Drizzle Studio |
 

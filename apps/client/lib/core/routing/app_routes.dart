@@ -3,6 +3,9 @@ abstract final class AppRoutes {
   static const splash = '/';
   static const login = '/login';
   static const verifyOtp = '/verify-otp';
+
+  /// Standalone About screen, reachable without signing in so users can update.
+  static const about = '/about';
   static const home = '/home';
   static const accountant = '/accountant';
   static const journalEntries = '/accountant/journal-entries';
@@ -12,8 +15,6 @@ abstract final class AppRoutes {
   static const partyDetails = '/parties/party-details';
   static const partyGroups = '/parties/groups';
   static const partyHiddenLedger = '/parties/hidden-ledger';
-  static String partyContactImport(String token) =>
-      '/parties/import-contacts/$token';
   static const crm = '/crm';
   static const crmLeads = '/crm/leads';
   static const crmContacts = '/crm/contacts';
@@ -82,10 +83,12 @@ abstract final class AppRoutes {
   static const editExpense = '/purchase/edit-expense';
   static const editDebitNote = '/purchase/edit-debit-note';
   static const loanAccounts = '$otherProductsAccounts/loan-accounts';
-  static const loanAccountDetail = '$otherProductsAccounts/loan-accounts/detail';
+  static const loanAccountDetail =
+      '$otherProductsAccounts/loan-accounts/detail';
   static const addLoanAccount = '$otherProductsAccounts/add-loan-account';
   static const editLoanAccount = '$otherProductsAccounts/edit-loan-account';
-  static const addLoanTransaction = '$otherProductsAccounts/add-loan-transaction';
+  static const addLoanTransaction =
+      '$otherProductsAccounts/add-loan-transaction';
 
   /// Legacy sale/purchase paths (redirected in [app_route_table]).
   static const legacyOtherIncome = '/sale/other-income';
@@ -138,6 +141,7 @@ abstract final class AppRoutes {
   static const developerComponentsEmptyStates =
       '/developer/components/empty-states';
   static const settings = '/settings';
+  static const settingsMenu = '/settings/menu';
   static const settingsGeneral = '/settings/general';
   static const settingsTransaction = '/settings/transaction';
   static const settingsTaxes = '/settings/taxes';
@@ -148,6 +152,8 @@ abstract final class AppRoutes {
   static const settingsServiceReminders = '/settings/service-reminders';
   static const settingsAccounting = '/settings/accounting';
   static const settingsMultiCurrency = '/settings/multi-currency';
+  static const settingsIntegrationsNazdikwala =
+      '/settings/integrations/nazdikwala';
   static const settingsBackup = '/settings/backup';
   static const settingsNotifications = '/settings/notifications';
   static const settingsReports = '/settings/reports';
@@ -163,6 +169,10 @@ abstract final class AppRoutes {
 
   static const plansPricing = '/plans-pricing';
 
+  /// Plans & Pricing and the checkout pages under it.
+  static bool isPlansPricingRoute(String path) =>
+      path == plansPricing || path.startsWith('$plansPricing/');
+
   /// Fast counter billing. Kept off the `/sale` prefix so it does not expand
   /// the Sale document group in the sidebar.
   static const saleScreen = '/sale-screen';
@@ -170,23 +180,22 @@ abstract final class AppRoutes {
   static const subscriptionPaymentProcessing =
       '/plans-pricing/payment-processing';
   static const subscriptionPaymentSuccess = '/plans-pricing/payment-success';
-  static const plansPricingLicenseInfo = '/plans-pricing/license-info';
   static const editProfile = '/edit-profile';
   static const userProfile = '/my-profile';
   static const accessDenied = '/access-denied';
 
-  /// Sale transaction add/edit/view flows use the full window (no shell sidebar/top bar).
+  /// Classic sale transaction add/edit/view flows use the full window (no shell
+  /// sidebar/top bar). The sale screen route uses [shouldHideShellChrome] so
+  /// work-area mode can keep the app sidebar visible.
   static bool isSaleInvoiceFormRoute(String path) {
     const exactFormRoutes = <String>{
       addSale,
-      saleScreen,
       addEstimate,
       addProforma,
       addSaleOrder,
       addDeliveryChallan,
       addCreditNote,
       addSaleFa,
-      addPaymentIn,
       addJobWork,
     };
     if (exactFormRoutes.contains(path)) return true;
@@ -208,5 +217,17 @@ abstract final class AppRoutes {
       if (path == prefix || path.startsWith('$prefix/')) return true;
     }
     return false;
+  }
+
+  /// Desktop shell chrome (sidebar + top bar) for the current route.
+  ///
+  /// [saleScreenUsesFullWindow] is true when POS / sale screen is in full-screen
+  /// window mode; work-area mode keeps the normal shell on [saleScreen].
+  static bool shouldHideShellChrome(
+    String path, {
+    required bool saleScreenUsesFullWindow,
+  }) {
+    if (path == saleScreen) return saleScreenUsesFullWindow;
+    return isSaleInvoiceFormRoute(path);
   }
 }

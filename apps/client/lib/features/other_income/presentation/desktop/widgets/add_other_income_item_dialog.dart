@@ -173,7 +173,9 @@ class _AddExpenseItemDialogState extends ConsumerState<AddExpenseItemDialog> {
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: SaleGenericSelectDropdown(
-                    value: _priceIsTaxInclusive ? 'Tax Included' : 'Tax Excluded',
+                    value: _priceIsTaxInclusive
+                        ? 'Tax Included'
+                        : 'Tax Excluded',
                     options: const ['Tax Excluded', 'Tax Included'],
                     onSelected: (value) => setState(
                       () => _priceIsTaxInclusive = value == 'Tax Included',

@@ -1,5 +1,7 @@
 import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
+import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:drift/drift.dart';
 
 /// Drift-backed local store for sales documents. Does not enqueue SyncJobs.
@@ -19,15 +21,8 @@ class SalesLocalDataSource {
             .getSingleOrNull();
     if (header == null) return null;
 
-    final lines =
-        await (_db.select(_db.salesDocumentLinesLocal)
-              ..where(
-                (t) => t.salesDocumentId.equals(id) & t.isDeleted.equals(false),
-              )
-              ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-            .get();
-
-    return _toDto(header, lines);
+    final lines = await _linesForDocuments([id]);
+    return _toDto(header, lines[id] ?? const []);
   }
 
   Future<List<SalesDocumentDto>> listByType({
@@ -45,20 +40,180 @@ class SalesLocalDataSource {
               ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
             .get();
 
-    final results = <SalesDocumentDto>[];
-    for (final header in headers) {
-      final lines =
-          await (_db.select(_db.salesDocumentLinesLocal)
-                ..where(
-                  (t) =>
-                      t.salesDocumentId.equals(header.id) &
-                      t.isDeleted.equals(false),
-                )
-                ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-              .get();
-      results.add(_toDto(header, lines));
+    return _documentsFromHeaders(headers);
+  }
+
+  static const returnSourceDocumentTypes = [
+    'pos',
+    'tax_invoice',
+    'bill_of_supply',
+  ];
+
+  Future<List<SalesDocumentDto>> listReturnSourceInvoices({
+    required String businessId,
+    required List<String> partyIds,
+    bool includeWalkInNullParty = false,
+    int limit = 5,
+    DateTime? onDate,
+    String? invoiceQuery,
+  }) async {
+    final ids = partyIds.where((id) => id.trim().isNotEmpty).toSet().toList();
+    if (ids.isEmpty && !includeWalkInNullParty) {
+      return const [];
     }
-    return results;
+
+    final trimmedQuery = invoiceQuery?.trim().toLowerCase();
+    final isSearch = trimmedQuery != null && trimmedQuery.isNotEmpty;
+    // Universal match runs in memory; load a wider window than invoice-no SQL alone.
+    final effectiveLimit = isSearch ? 100 : limit;
+
+    final headers =
+        await (_db.select(_db.salesDocumentsLocal)
+              ..where(
+                (t) {
+                  var predicate =
+                      t.businessId.equals(businessId) &
+                      t.status.equals('finalized') &
+                      t.isDeleted.equals(false) &
+                      t.documentType.isIn(returnSourceDocumentTypes);
+
+                  final Expression<bool> partyMatch;
+                  if (includeWalkInNullParty && ids.isNotEmpty) {
+                    partyMatch = t.partyId.isIn(ids) | t.partyId.isNull();
+                  } else if (includeWalkInNullParty) {
+                    partyMatch = t.partyId.isNull();
+                  } else {
+                    partyMatch = t.partyId.isIn(ids);
+                  }
+                  predicate &= partyMatch;
+
+                  if (onDate != null) {
+                    final dayStart = DateTime(
+                      onDate.year,
+                      onDate.month,
+                      onDate.day,
+                    );
+                    final dayEnd = dayStart.add(const Duration(days: 1));
+                    predicate &=
+                        t.documentDate.isBiggerOrEqualValue(
+                          DateTimeUtils.toApiIso(dayStart),
+                        ) &
+                        t.documentDate.isSmallerThanValue(
+                          DateTimeUtils.toApiIso(dayEnd),
+                        );
+                  }
+
+                  return predicate;
+                },
+              )
+              ..orderBy([(t) => OrderingTerm.desc(t.documentDate)])
+              ..limit(effectiveLimit))
+            .get();
+
+    return _documentsFromHeaders(headers);
+  }
+
+  Future<List<SalesDocumentDto>> listFinalizedReturnsForSource({
+    required String businessId,
+    required String sourceDocumentId,
+  }) async {
+    final headers =
+        await (_db.select(_db.salesDocumentsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.documentType.equals(
+                    SalesDocumentType.salesReturn.apiValue,
+                  ) &
+                  t.status.equals('finalized') &
+                  t.convertedFromId.equals(sourceDocumentId) &
+                  t.isDeleted.equals(false),
+            ))
+            .get();
+
+    return _documentsFromHeaders(headers);
+  }
+
+  /// Caches a finalized sale document pulled from the API for offline return flow.
+  Future<void> cacheFinalizedSalesDocument({
+    required String businessId,
+    required SalesDocumentDto dto,
+  }) async {
+    if (dto.status != 'finalized' || dto.lines.isEmpty) return;
+    final existing = await getDocument(dto.id);
+    if (existing != null && existing.lines.isNotEmpty) return;
+    if (!returnSourceDocumentTypes.contains(dto.documentType) &&
+        dto.documentType != SalesDocumentType.salesReturn.apiValue) {
+      return;
+    }
+
+    final createdAt = DateTimeUtils.parseApiDateTime(dto.createdAt);
+    final updatedAt = DateTimeUtils.parseApiDateTime(dto.updatedAt);
+    await upsertDocument(
+      id: dto.id,
+      businessId: businessId,
+      documentType: dto.documentType,
+      status: dto.status,
+      documentSeries: dto.documentSeries,
+      isGstFormal: dto.isGstFormal,
+      subtotal: dto.subtotal,
+      discountTotal: dto.discountTotal,
+      taxAmount: dto.taxAmount,
+      totalAmount: dto.totalAmount,
+      documentDate: dto.documentDate,
+      syncVersion: 0,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      documentNumber: dto.documentNumber,
+      partyId: dto.partyId,
+      partyStateCode: dto.partyStateCode,
+      convertedFromId: dto.convertedFromId,
+      notes: dto.notes,
+      paidAmount: dto.paidAmount,
+      paymentMode: dto.paymentMode,
+    );
+
+    final lineRows = dto.lines
+        .map(
+          (line) => SalesDocumentLineLocalData(
+            id: line.id,
+            businessId: businessId,
+            salesDocumentId: dto.id,
+            itemId: line.itemId,
+            quantity: line.quantity,
+            unit: line.unit,
+            unitPrice: line.unitPrice,
+            marketPrice: line.marketPrice,
+            discountAmount: line.discountAmount,
+            taxType: line.taxType,
+            taxRate: line.taxRate,
+            cgstAmount: line.cgstAmount,
+            sgstAmount: line.sgstAmount,
+            igstAmount: line.igstAmount,
+            cessRate: '0',
+            cessAmount: '0',
+            lineTotal: line.lineTotal,
+            serialNo: line.serialNo,
+            batchNo: line.batchNo,
+            modelNo: line.modelNo,
+            expDate: line.expDate,
+            mfgDate: line.mfgDate,
+            size: line.size,
+            freeQuantity: line.freeQuantity,
+            packetCount: line.packetCount,
+            sortOrder: line.sortOrder,
+            syncVersion: 0,
+            isDeleted: false,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+          ),
+        )
+        .toList();
+
+    await replaceLines(
+      businessId: businessId,
+      salesDocumentId: dto.id,
+      lines: lineRows,
+    );
   }
 
   Future<List<String>> listFinalizedDocumentIds(String businessId) async {
@@ -165,6 +320,14 @@ class SalesLocalDataSource {
               sgstAmount: Value(line.sgstAmount),
               igstAmount: Value(line.igstAmount),
               lineTotal: line.lineTotal,
+              serialNo: Value(line.serialNo),
+              batchNo: Value(line.batchNo),
+              modelNo: Value(line.modelNo),
+              expDate: Value(line.expDate),
+              mfgDate: Value(line.mfgDate),
+              size: Value(line.size),
+              freeQuantity: Value(line.freeQuantity),
+              packetCount: Value(line.packetCount),
               sortOrder: Value(line.sortOrder),
               syncVersion: Value(line.syncVersion),
               createdAt: line.createdAt.toUtc(),
@@ -225,6 +388,40 @@ class SalesLocalDataSource {
     );
   }
 
+  Future<List<SalesDocumentDto>> _documentsFromHeaders(
+    List<SalesDocumentLocalData> headers,
+  ) async {
+    if (headers.isEmpty) return const [];
+    final linesByDocument = await _linesForDocuments(
+      headers.map((header) => header.id).toList(),
+    );
+    return [
+      for (final header in headers)
+        _toDto(header, linesByDocument[header.id] ?? const []),
+    ];
+  }
+
+  Future<Map<String, List<SalesDocumentLineLocalData>>> _linesForDocuments(
+    List<String> documentIds,
+  ) async {
+    if (documentIds.isEmpty) return const {};
+    final lines =
+        await (_db.select(_db.salesDocumentLinesLocal)
+              ..where(
+                (t) =>
+                    t.salesDocumentId.isIn(documentIds) &
+                    t.isDeleted.equals(false),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+            .get();
+
+    final grouped = <String, List<SalesDocumentLineLocalData>>{};
+    for (final line in lines) {
+      grouped.putIfAbsent(line.salesDocumentId, () => []).add(line);
+    }
+    return grouped;
+  }
+
   SalesDocumentDto _toDto(
     SalesDocumentLocalData header,
     List<SalesDocumentLineLocalData> lines,
@@ -266,6 +463,14 @@ class SalesLocalDataSource {
               igstAmount: line.igstAmount,
               lineTotal: line.lineTotal,
               sortOrder: line.sortOrder,
+              serialNo: line.serialNo,
+              batchNo: line.batchNo,
+              modelNo: line.modelNo,
+              expDate: line.expDate,
+              mfgDate: line.mfgDate,
+              size: line.size,
+              freeQuantity: line.freeQuantity,
+              packetCount: line.packetCount,
             ),
           )
           .toList(),

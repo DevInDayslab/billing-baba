@@ -40,7 +40,8 @@ class _DashboardTrendChartState extends State<DashboardTrendChart> {
   @override
   void didUpdateWidget(covariant DashboardTrendChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.points != widget.points || oldWidget.period != widget.period) {
+    if (oldWidget.points != widget.points ||
+        oldWidget.period != widget.period) {
       _config = _ChartConfig.from(points: widget.points);
     }
   }
@@ -294,8 +295,7 @@ class _ChartConfig {
   }) {
     final hasPositiveAmount =
         points.isNotEmpty && points.any((point) => point.amount > 0);
-    final hasPlottableData =
-        hasPositiveAmount || points.length >= 2;
+    final hasPlottableData = hasPositiveAmount || points.length >= 2;
     final amounts = points.map((point) => point.amount);
     final yScale = ChartAxisFormatters.calculateYAxis(
       hasPlottableData ? amounts : const [0],

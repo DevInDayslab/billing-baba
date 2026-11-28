@@ -1,0 +1,25 @@
+name: integration-acceptance
+
+on:
+  workflow_dispatch:
+
+jobs:
+  bilateral:
+    runs-on: ubuntu-latest
+    env:
+      REQUIRE_INTEGRATION_ACCEPTANCE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install Billing Baba API deps
+        working-directory: apps/api
+        run: bun install
+      - name: Run integration acceptance script
+        working-directory: apps/api
+        run: |
+          if [[ -z "${DATABASE_URL:-}" ]]; then
+            echo "DATABASE_URL not configured for acceptance — failing job (no silent skip)." >&2
+            exit 1
+          fi
+          chmod +x scripts/integration-e2e/run-integration-acceptance.sh
+          ./scripts/integration-e2e/run-integration-acceptance.sh

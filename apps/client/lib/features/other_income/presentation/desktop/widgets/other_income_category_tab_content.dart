@@ -285,7 +285,8 @@ class _CategoryDetailPanel extends ConsumerWidget {
                   onChanged: (query) =>
                       ref
                               .read(
-                                otherIncomeTransactionSearchQueryProvider.notifier,
+                                otherIncomeTransactionSearchQueryProvider
+                                    .notifier,
                               )
                               .query =
                           query,

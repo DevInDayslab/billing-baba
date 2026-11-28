@@ -6,17 +6,22 @@ import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/utils/item_unit_qty_conversion.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
+import 'package:billing_baba/shared/constants/item_quantity_limits.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
+import 'package:billing_baba/shared/widgets/forms/form_spacing.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Stock tab — Vyapar-aligned flat grid (Opening Stock through Rack Image).
+/// Stock tab — Opening Stock and Rack & Shelf section cards (Vyapar-style).
 class StockSection extends StatelessWidget {
   const StockSection({
     required this.openingQtyController,
     required this.openingPriceController,
     required this.minStockController,
     required this.locationController,
+    required this.rackCapacityController,
+    required this.onRackCapacityChanged,
     required this.employeeController,
     required this.asOfDate,
     required this.onOpeningQtyChanged,
@@ -31,8 +36,10 @@ class StockSection extends StatelessWidget {
     required this.baseToSecondaryRate,
     required this.openingQtyUnitId,
     required this.minStockUnitId,
+    required this.rackCapacityUnitId,
     required this.onOpeningQtyUnitChanged,
     required this.onMinStockUnitChanged,
+    required this.onRackCapacityUnitChanged,
     this.rackLocationId,
     this.rackPhotoUrl,
     this.rackPhotoTakenAt,
@@ -49,6 +56,10 @@ class StockSection extends StatelessWidget {
     this.onRackEmployeeChanged,
     this.onRackPhotoUploaded,
     this.onRackLocationSynced,
+    this.itemId,
+    this.godownId,
+    this.rackCapacity = 0,
+    this.onServerLocationIdResolved,
     this.decimalInputFormatter,
     required this.quantityDecimalPlaces,
     this.showOpeningBatchButton = false,
@@ -60,6 +71,8 @@ class StockSection extends StatelessWidget {
   final TextEditingController openingPriceController;
   final TextEditingController minStockController;
   final TextEditingController locationController;
+  final TextEditingController rackCapacityController;
+  final ValueChanged<int> onRackCapacityChanged;
   final TextEditingController employeeController;
   final DateTime? asOfDate;
   final ValueChanged<double> onOpeningQtyChanged;
@@ -74,8 +87,10 @@ class StockSection extends StatelessWidget {
   final double? baseToSecondaryRate;
   final String? openingQtyUnitId;
   final String? minStockUnitId;
+  final String? rackCapacityUnitId;
   final ValueChanged<String> onOpeningQtyUnitChanged;
   final ValueChanged<String> onMinStockUnitChanged;
+  final ValueChanged<String> onRackCapacityUnitChanged;
   final String? rackLocationId;
   final String? rackPhotoUrl;
   final DateTime? rackPhotoTakenAt;
@@ -92,22 +107,72 @@ class StockSection extends StatelessWidget {
   final VoidCallback? onRackEmployeeChanged;
   final VoidCallback? onRackPhotoUploaded;
   final ValueChanged<String>? onRackLocationSynced;
+  final String? itemId;
+  final String? godownId;
+  final int rackCapacity;
+  final ValueChanged<String>? onServerLocationIdResolved;
   final TextInputFormatter? decimalInputFormatter;
   final int quantityDecimalPlaces;
   final bool showOpeningBatchButton;
   final VoidCallback? onOpeningBatchTap;
 
-  List<TextInputFormatter> get _formatters => [
-    decimalInputFormatter ??
-        ItemQuantityInput.formatter(quantityDecimalPlaces),
+  static const EdgeInsets _cardPadding = EdgeInsets.all(12);
+
+  /// Half of each Stock tab section column (span 6 of the 12-col reference).
+  static const double _stockTabInputWidthFactor = 0.5;
+
+  static double get _stockTabInputWidth =>
+      FormSpacing.contentColumnWidth *
+      6 /
+      FormSpacing.columns *
+      _stockTabInputWidthFactor;
+
+  static const List<TextInputFormatter> _priceFormatters = [
+    indianItemPriceInputFormatter,
   ];
 
-  Widget _floatingField({required String label, required Widget child}) {
-    return AppFormField(
-      label: label,
-      floatingLabel: true,
-      child: child,
+  TextInputFormatter get _qtyFormatter => IndianDecimalInputFormatter(
+    maxDecimalDigits: quantityDecimalPlaces,
+    maxWholeDigitCount: ItemQuantityLimits.maxWholeDigits,
+    maxAmount: ItemQuantityLimits.maxQuantity,
+  );
+
+  static const TextInputFormatter _rackCapacityFormatter =
+      IndianDecimalInputFormatter(
+        maxDecimalDigits: 0,
+        maxWholeDigitCount: ItemQuantityLimits.maxWholeDigits,
+        maxAmount: ItemQuantityLimits.maxQuantity,
+      );
+
+  Widget _floatingField({
+    required String label,
+    required Widget child,
+  }) {
+    return SizedBox(
+      width: _stockTabInputWidth,
+      child: AppFormField(
+        label: label,
+        floatingLabel: true,
+        child: child,
+      ),
     );
+  }
+
+  String _formatQtyDisplay(double value) {
+    if (value == 0) return '';
+    final rounded = ItemQuantityInput.roundToPlaces(
+      value,
+      quantityDecimalPlaces,
+    );
+    return IndianDecimalInputFormatter.formatCleanedDecimal(
+      ItemQuantityInput.formatStored(rounded, quantityDecimalPlaces),
+    );
+  }
+
+  String _formatRackCapacityDisplay(double value) {
+    if (value == 0) return '';
+    final whole = value.round();
+    return IndianDecimalInputFormatter.formatCleanedDecimal(whole.toString());
   }
 
   String _effectiveUnitId(String? selectedUnitId) {
@@ -120,10 +185,11 @@ class StockSection extends StatelessWidget {
     required String newUnitId,
     required ValueChanged<String> onUnitChanged,
     required ValueChanged<double> onBaseQtyChanged,
+    required String Function(double displayQty) formatDisplay,
   }) {
     if (baseUnitId == null) return;
     final fromUnitId = _effectiveUnitId(currentUnitId);
-    final displayQty = double.tryParse(controller.text.trim()) ?? 0;
+    final displayQty = parseIndianDecimalInput(controller.text.trim());
     final baseQty = qtyInBaseUnit(
       qty: displayQty,
       qtyUnitId: fromUnitId,
@@ -139,10 +205,7 @@ class StockSection extends StatelessWidget {
       secondaryUnitId: secondaryUnitId,
       baseToSecondaryRate: baseToSecondaryRate,
     );
-    controller.text = formatItemQtyFieldValue(
-      newDisplay,
-      decimalPlaces: quantityDecimalPlaces,
-    );
+    controller.text = formatDisplay(newDisplay);
     onBaseQtyChanged(baseQty);
   }
 
@@ -151,7 +214,7 @@ class StockSection extends StatelessWidget {
     required String? displayUnitId,
     required ValueChanged<double> onBaseQtyChanged,
   }) {
-    final parsed = double.tryParse(text) ?? 0;
+    final parsed = parseIndianDecimalInput(text);
     final displayQty = ItemQuantityInput.roundToPlaces(
       parsed,
       quantityDecimalPlaces,
@@ -171,14 +234,44 @@ class StockSection extends StatelessWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return FormGrid(
-      rowGap: 12,
-      cells: [
-        FormGridCell(
-          span: 4,
-          child: _floatingField(
+  void _onRackCapacityDisplayChanged(String text, String? displayUnitId) {
+    final parsed = parseIndianDecimalInput(text);
+    final displayQty = parsed.round();
+    if (baseUnitId == null) {
+      onRackCapacityChanged(displayQty);
+      return;
+    }
+    final baseQty = qtyInBaseUnit(
+      qty: displayQty.toDouble(),
+      qtyUnitId: _effectiveUnitId(displayUnitId),
+      baseUnitId: baseUnitId!,
+      secondaryUnitId: secondaryUnitId,
+      baseToSecondaryRate: baseToSecondaryRate,
+    );
+    onRackCapacityChanged(baseQty.round());
+  }
+
+  void _onRackCapacityUnitChanged(String unitId) {
+    _onQtyUnitChanged(
+      controller: rackCapacityController,
+      currentUnitId: rackCapacityUnitId,
+      newUnitId: unitId,
+      onUnitChanged: onRackCapacityUnitChanged,
+      onBaseQtyChanged: (base) => onRackCapacityChanged(base.round()),
+      formatDisplay: _formatRackCapacityDisplay,
+    );
+  }
+
+  Widget _buildOpeningStockSection() {
+    return FormSection(
+      title: 'Opening Stock',
+      padding: _cardPadding,
+      hugWidth: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _floatingField(
             label: 'Opening Stock',
             child: TextField(
               controller: openingQtyController,
@@ -211,6 +304,7 @@ class StockSection extends StatelessWidget {
                         newUnitId: unitId,
                         onUnitChanged: onOpeningQtyUnitChanged,
                         onBaseQtyChanged: onOpeningQtyChanged,
+                        formatDisplay: _formatQtyDisplay,
                       ),
                     ),
                   ],
@@ -219,7 +313,7 @@ class StockSection extends StatelessWidget {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              inputFormatters: _formatters,
+              inputFormatters: [_qtyFormatter],
               onChanged: (v) => _onDisplayQtyChanged(
                 text: v,
                 displayUnitId: openingQtyUnitId,
@@ -227,26 +321,30 @@ class StockSection extends StatelessWidget {
               ),
             ),
           ),
-        ),
-        FormGridCell(
-          span: 4,
-          child: _floatingField(
-            label: 'At Price',
+          const SizedBox(height: 12),
+          _floatingField(
+            label: 'At Purchase Price',
             child: TextField(
               controller: openingPriceController,
               style: saleFieldTextStyle,
-              decoration: buildFormControlDecoration(labelText: 'At Price'),
+              decoration: buildFormControlDecoration(
+                labelText: 'At Purchase Price',
+              ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              inputFormatters: _formatters,
-              onChanged: (v) => onOpeningPriceChanged(double.tryParse(v) ?? 0),
+              inputFormatters: _priceFormatters,
+              onChanged: (v) {
+                final parsed = parseIndianItemPriceInput(v);
+                onOpeningPriceChanged(parsed);
+                if (parsed == 0 && openingPriceController.text.isNotEmpty) {
+                  openingPriceController.text = '';
+                }
+              },
             ),
           ),
-        ),
-        FormGridCell(
-          span: 4,
-          child: _floatingField(
+          const SizedBox(height: 12),
+          _floatingField(
             label: 'As of Date',
             child: SaleEditableSingleDateField(
               datePickerKey: asOfDatePickerKey,
@@ -255,10 +353,8 @@ class StockSection extends StatelessWidget {
               decoration: buildFormControlDecoration(labelText: 'As of Date'),
             ),
           ),
-        ),
-        FormGridCell(
-          span: 4,
-          child: _floatingField(
+          const SizedBox(height: 12),
+          _floatingField(
             label: 'Minimum Stock',
             child: TextField(
               controller: minStockController,
@@ -275,13 +371,14 @@ class StockSection extends StatelessWidget {
                     newUnitId: unitId,
                     onUnitChanged: onMinStockUnitChanged,
                     onBaseQtyChanged: onMinStockChanged,
+                    formatDisplay: _formatQtyDisplay,
                   ),
                 ),
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              inputFormatters: _formatters,
+              inputFormatters: [_qtyFormatter],
               onChanged: (v) => _onDisplayQtyChanged(
                 text: v,
                 displayUnitId: minStockUnitId,
@@ -289,32 +386,86 @@ class StockSection extends StatelessWidget {
               ),
             ),
           ),
-        ),
-        FormGridCell(
-          span: 12,
-          child: RackShelfSection(
-            locationController: locationController,
-            employeeController: employeeController,
-            onLocationChanged: onLocationChanged,
-            locationId: rackLocationId,
-            photoUrl: rackPhotoUrl,
-            photoTakenAt: rackPhotoTakenAt,
-            lastUpdatedAt: rackLastUpdatedAt,
-            history: rackHistory,
-            onPhotoChanged: onRackPhotoChanged,
-            onHistoryRefresh: onRackHistoryRefresh,
-            pendingPhotoBytes: pendingRackPhotoBytes,
-            onPendingPhotoChanged: onPendingRackPhotoChanged,
-            pendingRawPhotoBytes: pendingRackPhotoRawBytes,
-            onPendingRawPhotoChanged: onPendingRackPhotoRawChanged,
-            initialRackLocation: initialRackLocation,
-            employeeError: rackEmployeeError,
-            onEmployeeChanged: onRackEmployeeChanged,
-            onRackPhotoUploaded: onRackPhotoUploaded,
-            onRackLocationSynced: onRackLocationSynced,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRackShelfSection() {
+    return FormSection(
+      title: 'Rack & Shelf',
+      padding: _cardPadding,
+      hugWidth: true,
+      child: RackShelfSection(
+        stockTabInputWidth: _stockTabInputWidth,
+        locationController: locationController,
+        employeeController: employeeController,
+        onLocationChanged: onLocationChanged,
+        locationId: rackLocationId,
+        photoUrl: rackPhotoUrl,
+        photoTakenAt: rackPhotoTakenAt,
+        lastUpdatedAt: rackLastUpdatedAt,
+        history: rackHistory,
+        onPhotoChanged: onRackPhotoChanged,
+        onHistoryRefresh: onRackHistoryRefresh,
+        pendingPhotoBytes: pendingRackPhotoBytes,
+        onPendingPhotoChanged: onPendingRackPhotoChanged,
+        pendingRawPhotoBytes: pendingRackPhotoRawBytes,
+        onPendingRawPhotoChanged: onPendingRackPhotoRawChanged,
+        initialRackLocation: initialRackLocation,
+        employeeError: rackEmployeeError,
+        onEmployeeChanged: onRackEmployeeChanged,
+        onRackPhotoUploaded: onRackPhotoUploaded,
+        onRackLocationSynced: onRackLocationSynced,
+        itemId: itemId,
+        godownId: godownId,
+        rackCapacity: rackCapacity,
+        onServerLocationIdResolved: onServerLocationIdResolved,
+        rackCapacityController: rackCapacityController,
+        onRackCapacityChanged: onRackCapacityChanged,
+        rackCapacityUnitOptions: stockQtyUnitOptions,
+        baseUnitId: baseUnitId,
+        secondaryUnitId: secondaryUnitId,
+        baseToSecondaryRate: baseToSecondaryRate,
+        rackCapacityUnitId: rackCapacityUnitId,
+        onRackCapacityUnitSelected: _onRackCapacityUnitChanged,
+        onRackCapacityDisplayChanged: _onRackCapacityDisplayChanged,
+        rackCapacityInputFormatter: _rackCapacityFormatter,
+        formatRackCapacityDisplay: _formatRackCapacityDisplay,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stackVertically =
+            constraints.maxWidth < FormSpacing.narrowBreakpoint;
+        if (stackVertically) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildOpeningStockSection(),
+              const SizedBox(height: 12),
+              _buildRackShelfSection(),
+            ],
+          );
+        }
+
+        return SizedBox(
+          width: constraints.maxWidth,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildOpeningStockSection(),
+              const SizedBox(width: FormSpacing.gutter),
+              _buildRackShelfSection(),
+            ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }

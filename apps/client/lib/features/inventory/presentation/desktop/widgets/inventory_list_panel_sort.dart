@@ -1,47 +1,67 @@
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 
-enum InventoryListPanelQtySortDirection { none, ascending, descending }
+enum InventoryListPanelSortColumn { name, quantity }
 
-class InventoryListPanelQtySort {
-  const InventoryListPanelQtySort({
-    this.direction = InventoryListPanelQtySortDirection.none,
+enum InventoryListPanelSortDirection { none, ascending, descending }
+
+class InventoryListPanelSort {
+  const InventoryListPanelSort({
+    this.column = InventoryListPanelSortColumn.name,
+    this.direction = InventoryListPanelSortDirection.none,
   });
 
-  final InventoryListPanelQtySortDirection direction;
+  final InventoryListPanelSortColumn column;
+  final InventoryListPanelSortDirection direction;
 
-  bool get isSorted => direction != InventoryListPanelQtySortDirection.none;
+  InventoryListPanelSort toggle(InventoryListPanelSortColumn target) {
+    if (column == target) {
+      final nextDirection = switch (direction) {
+        InventoryListPanelSortDirection.none =>
+          InventoryListPanelSortDirection.ascending,
+        InventoryListPanelSortDirection.ascending =>
+          InventoryListPanelSortDirection.descending,
+        InventoryListPanelSortDirection.descending =>
+          InventoryListPanelSortDirection.none,
+      };
+      return InventoryListPanelSort(column: target, direction: nextDirection);
+    }
 
-  bool get isAscending =>
-      direction == InventoryListPanelQtySortDirection.ascending;
-
-  InventoryListPanelQtySort cycle() {
-    final next = switch (direction) {
-      InventoryListPanelQtySortDirection.none =>
-        InventoryListPanelQtySortDirection.ascending,
-      InventoryListPanelQtySortDirection.ascending =>
-        InventoryListPanelQtySortDirection.descending,
-      InventoryListPanelQtySortDirection.descending =>
-        InventoryListPanelQtySortDirection.none,
-    };
-    return InventoryListPanelQtySort(direction: next);
+    return InventoryListPanelSort(
+      column: target,
+      direction: InventoryListPanelSortDirection.ascending,
+    );
   }
+
+  bool isSorted(InventoryListPanelSortColumn target) =>
+      column == target && direction != InventoryListPanelSortDirection.none;
+
+  bool isAscending(InventoryListPanelSortColumn target) =>
+      column == target &&
+      direction == InventoryListPanelSortDirection.ascending;
 }
 
-/// Client-side sort for Products/Services left list (mirrors party amount column).
+/// Client-side sort for Products/Services left list (mirrors party list columns).
 List<InventoryItem> sortInventoryListPanelItems(
   List<InventoryItem> items,
-  InventoryListPanelQtySort sort,
+  InventoryListPanelSort sort,
 ) {
-  if (sort.direction == InventoryListPanelQtySortDirection.none) {
+  if (sort.direction == InventoryListPanelSortDirection.none) {
     final sorted = List<InventoryItem>.from(items)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     return sorted;
   }
 
-  final ascending = sort.isAscending;
+  final ascending = sort.isAscending(sort.column);
   final sorted = List<InventoryItem>.from(items)
     ..sort((a, b) {
-      final comparison = (a.quantity ?? 0).compareTo(b.quantity ?? 0);
+      final comparison = switch (sort.column) {
+        InventoryListPanelSortColumn.name => a.name.toLowerCase().compareTo(
+          b.name.toLowerCase(),
+        ),
+        InventoryListPanelSortColumn.quantity => (a.quantity ?? 0).compareTo(
+          b.quantity ?? 0,
+        ),
+      };
       return ascending ? comparison : -comparison;
     });
   return sorted;

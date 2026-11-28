@@ -3,6 +3,7 @@ import 'package:billing_baba/features/parties/models/add_party_result.dart';
 import 'package:billing_baba/features/parties/models/create_party_request.dart';
 import 'package:billing_baba/features/parties/models/party_additional_phone_detail.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
+import 'package:billing_baba/features/parties/models/party_relationship_status.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:intl/intl.dart';
@@ -33,6 +34,7 @@ class PartyModel {
     this.unrecoveredAmount = 0,
     this.openingBalance = 0,
     this.isActive = true,
+    this.relationshipStatus = PartyRelationshipStatus.regular,
     this.gstin = '',
     this.gstType = '',
     this.state = '',
@@ -94,6 +96,7 @@ class PartyModel {
       unrecoveredAmount: dto.unrecoveredAmount,
       openingBalance: openingBalance,
       isActive: dto.isActive,
+      relationshipStatus: PartyRelationshipStatus.fromApi(dto.partyStatus),
       gstin: dto.gstin ?? '',
       gstType: extension.gstType,
       state: dto.state ?? '',
@@ -154,6 +157,9 @@ class PartyModel {
           double.tryParse(json['opening_balance']?.toString() ?? '') ??
           0,
       isActive: json['is_active'] as bool? ?? true,
+      relationshipStatus: PartyRelationshipStatus.fromApi(
+        json['party_status'] as String?,
+      ),
       gstin: json['gstin'] as String? ?? '',
       email: json['email'] as String? ?? '',
       notes: json['notes'] as String? ?? '',
@@ -189,6 +195,7 @@ class PartyModel {
           .toList(),
       additionalPhoneDetails: result.additionalPhoneDetails,
       partyType: result.partyType,
+      relationshipStatus: result.relationshipStatus,
       balance: openingBalance,
       openingBalance: openingBalance,
       gstin: result.gstin.trim(),
@@ -242,6 +249,7 @@ class PartyModel {
   final double unrecoveredAmount;
   final double openingBalance;
   final bool isActive;
+  final PartyRelationshipStatus relationshipStatus;
   final String gstin;
   final String gstType;
   final String state;
@@ -285,6 +293,12 @@ class PartyModel {
   };
 
   String get statusLabel => isActive ? 'Active' : 'Inactive';
+
+  PartyRelationshipStatus get displayRelationshipStatus =>
+      PartyRelationshipStatus.forParty(
+        isActive: isActive,
+        stored: relationshipStatus,
+      );
 
   static String displayOrDash(String? value) {
     final trimmed = value?.trim() ?? '';
@@ -351,12 +365,15 @@ class PartyModel {
 
   static String displayPhones(PartyModel party) {
     final phones = <String>[
-      if (party.phone.trim().isNotEmpty) party.phone,
-      ...party.additionalPhones,
+      if (party.phone.trim().isNotEmpty) formatPhoneForDisplay(party.phone),
+      ...party.additionalPhones.map(formatPhoneForDisplay),
     ];
     if (phones.isEmpty) return '—';
     return phones.join(', ');
   }
+
+  /// Canonical display formatting for Indian mobile numbers.
+  static String formatPhoneForDisplay(String phone) => _formatPhone(phone);
 
   /// True when legal name is present and differs from the display/party name.
   static bool hasDistinctLegalName(PartyModel party) {
@@ -386,6 +403,7 @@ class PartyModel {
     double? unrecoveredAmount,
     double? openingBalance,
     bool? isActive,
+    PartyRelationshipStatus? relationshipStatus,
     String? gstin,
     String? gstType,
     String? state,
@@ -431,6 +449,7 @@ class PartyModel {
       unrecoveredAmount: unrecoveredAmount ?? this.unrecoveredAmount,
       openingBalance: openingBalance ?? this.openingBalance,
       isActive: isActive ?? this.isActive,
+      relationshipStatus: relationshipStatus ?? this.relationshipStatus,
       gstin: gstin ?? this.gstin,
       gstType: gstType ?? this.gstType,
       state: state ?? this.state,
@@ -499,8 +518,9 @@ class PartyModel {
   static String _formatPhone(String? mobile) {
     if (mobile == null || mobile.isEmpty) return '';
     final digits = mobile.replaceAll(RegExp(r'\D'), '');
-    if (digits.length == 10) {
-      return '+91 ${digits.substring(0, 5)} ${digits.substring(5)}';
+    if (digits.length >= 10) {
+      final local = digits.substring(digits.length - 10);
+      return '+91 $local';
     }
     return mobile;
   }
@@ -538,7 +558,7 @@ class PartyModel {
   }
 
   static String _normalizedPartyName(String value) {
-    return Validators.capitalizeFirstLetter(value);
+    return Validators.normalizeMasterName(value);
   }
 
   static String _normalizedLegalName(String value) {
@@ -564,6 +584,7 @@ class PartyModel {
       email: result.email.trim().isEmpty ? null : result.email.trim(),
       gstin: _optionalNormalizedGstin(result.gstin),
       partyType: result.partyType,
+      partyStatus: result.relationshipStatus.apiValue,
       partyGroup: result.partyGroup.trim().isEmpty
           ? null
           : result.partyGroup.trim(),
@@ -574,6 +595,7 @@ class PartyModel {
           : null,
       openingBalance: Validators.normalizeDecimalString(result.openingBalance),
       pricingTier: PriceTier.toApiTier(result.defaultPriceTier),
+      isActive: result.isActive,
     );
   }
 
@@ -592,6 +614,7 @@ class PartyModel {
           ? ''
           : result.gstin.trim().toUpperCase(),
       partyType: result.partyType,
+      partyStatus: result.relationshipStatus.apiValue,
       partyGroup: result.partyGroup.trim(),
       areaCode: result.areaCode.trim(),
       state: result.state.trim(),
@@ -601,7 +624,7 @@ class PartyModel {
           : '0',
       openingBalance:
           Validators.normalizeDecimalString(result.openingBalance) ?? '0',
-      isActive: isActive,
+      isActive: isActive ?? result.isActive,
     );
   }
 }

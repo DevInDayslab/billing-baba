@@ -29,6 +29,7 @@ BorderRadius inventoryWorkspacePanelInnerRadius() {
 }
 
 const inventoryTabActiveColor = Color(0xFF1565C0);
+
 /// Desktop inventory primary CTA (matches parties Add Party button).
 const inventoryPrimaryOrange = Color(0xFFE53935);
 const Color inventorySelectedRowColor = listPanelSelectedRowColor;
@@ -37,14 +38,45 @@ const inventoryPositiveColor = Color(0xFF2E7D32);
 const inventoryButtonHeight = 48.0;
 const inventoryDropdownWidth = 36.0;
 
-/// Reserved width for compact list row overflow menus.
-const inventoryListRowMenuWidth = 32.0;
+/// Reserved width for compact list row overflow menus (18px icon, minimal padding).
+const inventoryListRowMenuWidth = 24.0;
+
+/// Gap between quantity column and the row overflow menu in compact list panels.
+const inventoryListQtyMenuGap = 4.0;
+
+/// Trailing space for menu column + gap before the menu (header/row alignment).
+const inventoryListRowMenuTrailingWidth =
+    inventoryListRowMenuWidth + inventoryListQtyMenuGap;
+
+/// Compact row action popup (View/Edit + Delete).
+const inventoryListRowPopupMenuMinWidth = 112.0;
+
+const inventoryListRowPopupMenuConstraints = BoxConstraints(
+  minWidth: inventoryListRowPopupMenuMinWidth,
+);
+
+/// Extra gap below the ⋮ when using [PopupMenuPosition.under].
+const inventoryListRowPopupMenuOffset = Offset(0, 2);
+
+/// Offset for MenuAnchor menus on ⋮ buttons (below the icon, end-aligned).
+const inventoryListRowMenuAnchorOffset = Offset(0, 22);
 
 /// Max width for quantity / numeric cells in compact list rows.
 const inventoryListQtyColumnMaxWidth = 40.0;
 
-/// Header width for QTY column (filter + label + sort arrow).
+/// Width for quantity / price column in compact list panels (full header + sort).
 const inventoryListQtyHeaderWidth = 88.0;
+
+/// Reserved on the right for filter + quantity header when sizing thumbnails.
+const inventoryListCompactTrailingClusterReserve = 112.0;
+
+/// List header band over quantity + row-menu columns (header row has no ⋮).
+const inventoryListCompactQtyHeaderBandWidth =
+    inventoryListCompactTrailingClusterReserve +
+    inventoryListRowMenuTrailingWidth;
+
+/// Reserved at the right edge of the quantity column for sort arrows (always held).
+const inventoryListQtySortIconWidth = 12.0;
 
 /// Flex weights for item name vs trailing value columns in compact list panels.
 const inventoryListPrimaryColumnFlex = 5;
@@ -77,6 +109,8 @@ class InventoryPopupMenuButton<T> extends StatelessWidget {
     this.tooltip,
     this.padding = EdgeInsets.zero,
     this.splashRadius = 18,
+    this.constraints = inventoryPopupMenuConstraints,
+    this.position,
     super.key,
   });
 
@@ -87,6 +121,8 @@ class InventoryPopupMenuButton<T> extends StatelessWidget {
   final String? tooltip;
   final EdgeInsets padding;
   final double splashRadius;
+  final BoxConstraints constraints;
+  final PopupMenuPosition? position;
 
   /// Light popup theme so menu text stays dark on the white menu panel even
   /// when the OS/app uses dark mode (onSurface would otherwise be near-white).
@@ -123,12 +159,13 @@ class InventoryPopupMenuButton<T> extends StatelessWidget {
         splashRadius: splashRadius,
         tooltip: tooltip ?? '',
         offset: offset,
+        position: position,
         color: Colors.white,
         shadowColor: Colors.black26,
         elevation: 4,
         surfaceTintColor: Colors.transparent,
         shape: inventoryPopupMenuShape,
-        constraints: inventoryPopupMenuConstraints,
+        constraints: constraints,
         itemBuilder: itemBuilder,
         child: child,
       ),
@@ -167,6 +204,10 @@ abstract final class InventoryStyles {
 
   /// Narrow list panel (Products/Services sidebar).
   static const double listPanelCompactFontSize = 11;
+
+  /// Trailing quantity column in compact list rows (slightly larger than names).
+  static const double listPanelCompactQtyFontSize =
+      listPanelCompactFontSize + 2;
 
   static TextStyle get listPanelCompactCellStyle => listCellStyle.copyWith(
     fontSize: listPanelCompactFontSize,

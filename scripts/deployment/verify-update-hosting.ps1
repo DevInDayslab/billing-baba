@@ -60,6 +60,8 @@ if ($UploadSmokeTest) {
   $env:AWS_SECRET_ACCESS_KEY = $secretKey
   $env:AWS_DEFAULT_REGION = "auto"
   $env:AWS_S3_ADDRESSING_STYLE = "path"
+  $env:AWS_REQUEST_CHECKSUM_CALCULATION = "when_required"
+  $env:AWS_RESPONSE_CHECKSUM_VALIDATION = "when_required"
 
   Write-Host "Uploading smoke test to s3://$bucket/$key ..."
   aws s3 cp $tempFile "s3://$bucket/$key" `

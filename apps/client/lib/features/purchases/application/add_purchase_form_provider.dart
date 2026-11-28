@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/application/party_wise_item_rate.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
@@ -401,10 +402,19 @@ class AddPurchaseForm extends _$AddPurchaseForm {
     state = state.copyWith(items: items, isDirty: true);
   }
 
-  void selectCatalogItem(int index, SaleItemOption catalogItem) {
+  Future<void> selectCatalogItem(int index, SaleItemOption catalogItem) async {
     if (index < 0 || index >= state.items.length) return;
     final line = state.items[index];
-    final applied = applyCatalogItemToPurchaseLine(line, catalogItem);
+    final partyWisePrice = await readPartyWiseLastPurchaseUnitPrice(
+      ref,
+      partyId: state.partyId,
+      itemId: catalogItem.id,
+    );
+    final applied = applyCatalogItemToPurchaseLine(
+      line,
+      catalogItem,
+      partyWiseUnitPrice: partyWisePrice,
+    );
     final items = selectCatalogItemOnPurchaseLines(
       items: state.items,
       targetIndex: index,
@@ -511,7 +521,9 @@ class AddPurchaseForm extends _$AddPurchaseForm {
   }
 
   void updateTransactionDiscountPercent(double value) {
-    if (!ref.read(saleTransactionTotalsSettingsProvider).transactionWiseDiscount) {
+    if (!ref
+        .read(saleTransactionTotalsSettingsProvider)
+        .transactionWiseDiscount) {
       return;
     }
     state = state.copyWith(

@@ -6,7 +6,8 @@ import { listViewableEntityTypes } from '../../shared/permissions/sync-entity-pe
 import { canSyncPullEntity } from '../../shared/permissions/sync-permission.guard';
 import { RowApplier } from './apply/row-applier';
 import { isRegisteredRowEntity } from './apply/row-entities';
-import { decodeCursor, encodeCursor, watermarkCursor } from './cursor';
+import { decodeCursor, nextPullCursor } from './cursor';
+import { SYNC_PULL_SAFETY_LAG_MS } from './sync.constants';
 import type { PullQuery } from './sync.schema';
 
 export type PullProcessResult = {
@@ -18,7 +19,10 @@ export type PullProcessResult = {
 
 /** Incremental pull for registered master-data row entities. */
 export class PullService {
-  constructor(private readonly applier?: RowApplier) {}
+  constructor(
+    private readonly applier?: RowApplier,
+    private readonly safetyLagMs: number = SYNC_PULL_SAFETY_LAG_MS,
+  ) {}
 
   private getApplier(): RowApplier {
     if (this.applier) return this.applier;
@@ -56,6 +60,18 @@ export class PullService {
       }
     }
 
+    // Captured before querying so the safety window covers this request too.
+    const serverTime = new Date();
+
+    if (registeredFilter && registeredFilter.length === 0) {
+      return {
+        changes: [],
+        next_cursor: query.cursor,
+        has_more: false,
+        server_time: serverTime.toISOString(),
+      };
+    }
+
     const { changes, hasMore } = await this.getApplier().pullChanges({
       businessId,
       entityTypes: registeredFilter,
@@ -71,17 +87,15 @@ export class PullService {
             canSyncPullEntity(access, change.entity_type),
           );
 
-    const serverTime = new Date();
-    let nextCursor: string;
-    if (filteredChanges.length === 0) {
-      nextCursor = watermarkCursor(serverTime);
-    } else {
-      const last = filteredChanges[filteredChanges.length - 1]!;
-      nextCursor = encodeCursor({
-        t: last.updated_at,
-        i: last.entity_id,
-      });
-    }
+    // Advance past rows the role may not see too, or paging would stall.
+    const last = changes.at(-1);
+    const nextCursor = nextPullCursor({
+      previous: cursor,
+      last: last ? { t: last.updated_at, i: last.entity_id } : null,
+      hasMore,
+      now: serverTime,
+      safetyLagMs: this.safetyLagMs,
+    });
 
     return {
       changes: filteredChanges,

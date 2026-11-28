@@ -9,10 +9,14 @@ import 'package:url_launcher/url_launcher.dart';
 /// PowerShell script: wait for the app to exit, then run the installer elevated.
 String buildWindowsUpdateApplyScript(String installerPath) {
   final escaped = installerPath.replaceAll("'", "''");
-  return r"$ErrorActionPreference = 'Stop'" '\n'
-      r"while (Get-Process -Name billing_baba -ErrorAction SilentlyContinue) {" '\n'
-      r"  Start-Sleep -Milliseconds 500" '\n'
-      r"}" '\n'
+  return r"$ErrorActionPreference = 'Stop'"
+      '\n'
+      r"while (Get-Process -Name billing_baba -ErrorAction SilentlyContinue) {"
+      '\n'
+      r"  Start-Sleep -Milliseconds 500"
+      '\n'
+      r"}"
+      '\n'
       "Start-Process -FilePath '$escaped' "
       r"-ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' "
       r"-Verb RunAs -Wait";
@@ -26,12 +30,15 @@ typedef WindowsInstallerProcessRunner =
     });
 
 /// PowerShell args for the post-exit elevated installer helper.
+///
+/// Must not use `-WindowStyle Hidden` — elevation from a hidden helper often
+/// fails to show the UAC consent prompt on Windows.
 List<String> windowsUpdateHelperPowerShellArgs(String scriptPath) => [
   '-NoProfile',
   '-ExecutionPolicy',
   'Bypass',
   '-WindowStyle',
-  'Hidden',
+  'Normal',
   '-File',
   scriptPath,
 ];
@@ -41,7 +48,6 @@ List<String> windowsUpdateHelperPowerShellArgs(String scriptPath) => [
 List<String> windowsUpdateHelperCmdStartArgs(List<String> powerShellArgs) => [
   '/c',
   'start',
-  '/min',
   '',
   'powershell.exe',
   ...powerShellArgs,

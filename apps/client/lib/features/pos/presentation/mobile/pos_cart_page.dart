@@ -8,6 +8,7 @@ import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
+import 'package:billing_baba/features/pos/pos_constants.dart';
 import 'package:billing_baba/features/pos/pos_exceptions.dart';
 import 'package:billing_baba/features/pos/presentation/widgets/pos_quantity_pad_sheet.dart';
 import 'package:billing_baba/features/sales/presentation/mobile/widgets/mobile_sale_settings_panel.dart';
@@ -80,6 +81,28 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     _invoiceNumber = _nextInvoiceNumber;
     _openedAt = DateTime.now();
     _customerNameController.addListener(_onCustomerNameChanged);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _ensureDefaultWalkInCustomer(),
+    );
+  }
+
+  void _ensureDefaultWalkInCustomer() {
+    if (!mounted) return;
+    final cartState = ref.read(posCartProvider());
+    final existing = cartState.customerName?.trim();
+    final name = existing == null || existing.isEmpty
+        ? PosConstants.walkInCustomerLabel
+        : existing;
+    ref.read(posCartProvider().notifier).setCustomerName(name);
+    if (_customerNameController.text.trim().isEmpty) {
+      _customerNameController.text = name;
+    }
+  }
+
+  String _customerDisplayLabel(PosCartState cartState) {
+    final name = cartState.customerName?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return PosConstants.walkInCustomerLabel;
   }
 
   void _onCustomerNameChanged() {
@@ -87,7 +110,7 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     ref
         .read(posCartProvider().notifier)
         .setCustomerName(
-          trimmed.isEmpty ? null : trimmed,
+          trimmed.isEmpty ? PosConstants.walkInCustomerLabel : trimmed,
         );
   }
 
@@ -223,6 +246,7 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     final navigator = Navigator.of(context);
     navigator.pop();
     cart.clearCart();
+    cart.setCustomerName(PosConstants.walkInCustomerLabel);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ScaffoldMessenger.of(navigator.context).showSnackBar(
         const SnackBar(
@@ -366,13 +390,23 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                 const SizedBox(height: AppSpacing.md),
                 _CustomerSection(
                   expanded: _customerExpanded,
+                  collapsedLabel: _customerDisplayLabel(cartState),
                   initialCustomerName: cartState.customerName,
                   nameController: _customerNameController,
                   phoneController: _customerPhoneController,
                   addressController: _customerAddressController,
                   gstinController: _customerGstinController,
                   onExpand: () => setState(() => _customerExpanded = true),
-                  onCollapse: () => setState(() => _customerExpanded = false),
+                  onCollapse: () {
+                    if (_customerNameController.text.trim().isEmpty) {
+                      _customerNameController.text =
+                          PosConstants.walkInCustomerLabel;
+                      ref
+                          .read(posCartProvider().notifier)
+                          .setCustomerName(PosConstants.walkInCustomerLabel);
+                    }
+                    setState(() => _customerExpanded = false);
+                  },
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _ItemsSection(
@@ -517,6 +551,7 @@ class _InfoColumn extends StatelessWidget {
 class _CustomerSection extends StatefulWidget {
   const _CustomerSection({
     required this.expanded,
+    required this.collapsedLabel,
     required this.initialCustomerName,
     required this.nameController,
     required this.phoneController,
@@ -527,6 +562,7 @@ class _CustomerSection extends StatefulWidget {
   });
 
   final bool expanded;
+  final String collapsedLabel;
   final String? initialCustomerName;
   final TextEditingController nameController;
   final TextEditingController phoneController;
@@ -629,11 +665,13 @@ class _CustomerSectionState extends State<_CustomerSection> {
                         child: Text(
                           widget.expanded
                               ? 'Customer Details'
-                              : 'Add Customer Details',
+                              : widget.collapsedLabel,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w500,
                             color: AppColors.textPrimary,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       if (widget.expanded)
@@ -657,8 +695,8 @@ class _CustomerSectionState extends State<_CustomerSection> {
                         )
                       else
                         const Icon(
-                          LucideIcons.plus,
-                          color: AppColors.primary,
+                          LucideIcons.chevronDown,
+                          color: AppColors.textSecondary,
                           size: AppIconSize.md,
                         ),
                     ],

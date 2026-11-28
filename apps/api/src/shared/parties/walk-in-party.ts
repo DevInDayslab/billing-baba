@@ -8,7 +8,7 @@ type DbLike = Pick<Database, 'select' | 'insert'>;
 /** Legacy client constant — one row per business when used. */
 export const LEGACY_WALK_IN_PARTY_ID = 'a0000000-0000-4000-8000-000000000001';
 
-export const WALK_IN_PARTY_NAME = 'Walk-in Customer';
+export const WALK_IN_PARTY_NAME = 'WALK-IN CUSTOMER';
 
 const WALK_IN_NAMESPACE = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 

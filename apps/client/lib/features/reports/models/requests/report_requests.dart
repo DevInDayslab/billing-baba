@@ -393,7 +393,9 @@ class ReportFiltersState {
   }
 
   ReportQuery toQuery({int? page, int? limit, String? format}) {
-    final customRange = period == ReportPeriod.custom ? effectiveDateRange : null;
+    final customRange = period == ReportPeriod.custom
+        ? effectiveDateRange
+        : null;
     return ReportQuery(
       period: period,
       from: customRange?.start,

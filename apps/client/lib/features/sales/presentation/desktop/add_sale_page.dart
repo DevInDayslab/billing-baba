@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/models/short_payment_handling.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/widgets/hidden_ledger_recovery_dialog.dart';
 import 'package:billing_baba/features/hidden_ledger/presentation/desktop/widgets/hidden_ledger_summary_tile.dart';
@@ -35,13 +35,16 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_na
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_profit_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_item_serial_no_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_line_items_table.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_party_phone_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_tabs_bar.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:billing_baba/features/sales/utils/sale_low_stock_confirm_flow.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_item_catalog.dart';
 import 'package:billing_baba/shared/forms/transaction_form_validation.dart';
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
@@ -49,7 +52,9 @@ import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:billing_baba/shared/widgets/barcode_scan_feedback.dart';
 import 'package:billing_baba/shared/widgets/document_barcode_keyboard_host.dart';
 import 'package:billing_baba/shared/widgets/document_barcode_scan.dart';
+import 'package:billing_baba/features/settings/services/sale_invoice_whatsapp_actions.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -59,9 +64,10 @@ const _sectionGap = 16.0;
 const _addressFieldLines = 3;
 const _invoiceMetaWidth = 200.0;
 const _narrowBreakpoint = 720.0;
-const _billingNameRowFlex = 6;
-const _phoneRowFlex = 5;
-const _phoneRowTrailingSpacerFlex = 9;
+
+/// Customer + phone share equal width (~30% narrower than the old 6/5 split).
+const _partyContactFieldFlex = 4;
+const _phoneRowTrailingSpacerFlex = 12;
 const _billingAddressRowFlex = 6;
 const _eWayBillRowFlex = 5;
 const _addressRowTrailingSpacerFlex = 8;
@@ -238,7 +244,9 @@ class _AddSalePageState extends ConsumerState<DesktopAddSalePage> {
     String barcode,
     String sessionKey,
   ) async {
-    final handler = BarcodeScanHandler(debounce: BarcodeScanHandler.hidDebounce);
+    final handler = BarcodeScanHandler(
+      debounce: BarcodeScanHandler.hidDebounce,
+    );
     final serialRow = saleDocumentBarcodeSerialRow(ref, sessionKey);
     if (serialRow != null) {
       final result = await handler.process(
@@ -264,7 +272,9 @@ class _AddSalePageState extends ConsumerState<DesktopAddSalePage> {
           final line = form.items[serialRow];
           notifier.updateLineItem(
             serialRow,
-            line.copyWith(serialNo: _mergeSerialNo(line.serialNo, result.barcode)),
+            line.copyWith(
+              serialNo: _mergeSerialNo(line.serialNo, result.barcode),
+            ),
           );
         }
       }
@@ -847,6 +857,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
   final _invoiceDatePickerKey = GlobalKey<SaleSingleDatePickerAnchorState>();
   final _dueDatePickerKey = GlobalKey<SaleSingleDatePickerAnchorState>();
   final _customerPoDatePickerKey = GlobalKey<SaleSingleDatePickerAnchorState>();
+  bool _shippingSameAsBilling = false;
 
   @override
   void initState() {
@@ -870,9 +881,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
     final notifier = ref.read(
       addSaleFormProvider(sessionKey: widget.sessionKey).notifier,
     );
-    final canViewHiddenLedger = ref
-        .watch(permissionServiceProvider)
-        .canViewHiddenLedger;
+    final canViewHiddenLedger = ref.watch(canUseHiddenLedgerProvider);
     final partyId = form.partyId;
     final showHiddenLedgerBanner =
         canViewHiddenLedger && partyId != null && partyId.isNotEmpty;
@@ -881,9 +890,16 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
         : null;
     final headerVisibility = ref.watch(saleTransactionHeaderVisibilityProvider);
     final transactionFeatures = ref.watch(saleTransactionFeaturesProvider);
-    final isLiteSale = ref.watch(saleTransactionTotalsSettingsProvider).isLiteSale;
-    final showEWayBill =
-        !isLiteSale && transactionFeatures.showEWayBillNumber;
+    final isLiteSale = ref
+        .watch(saleTransactionTotalsSettingsProvider)
+        .isLiteSale;
+    final showEWayBill = !isLiteSale && transactionFeatures.showEWayBillNumber;
+    final selectedParty = form.partyId == null || form.partyId!.isEmpty
+        ? null
+        : ref
+              .watch(partiesListProvider)
+              .where((party) => party.id == form.partyId)
+              .firstOrNull;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -926,8 +942,8 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
             },
           ),
         );
-        final billingNameOnInvoiceField = !isLiteSale &&
-                headerVisibility.showBillingNameOnInvoice
+        final billingNameOnInvoiceField =
+            !isLiteSale && headerVisibility.showBillingNameOnInvoice
             ? _LabeledField(
                 label: 'Billing Name (Optional)',
                 child: _SaleTextField(
@@ -939,14 +955,9 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
             : null;
         final phoneField = _LabeledField(
           label: 'Phone No.',
-          child: _SaleTextField(
-            initialValue: form.phone,
-            hintText: 'Phone number',
-            keyboardType: TextInputType.phone,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
-            ],
+          child: SalePartyPhoneField(
+            value: form.phone,
+            party: selectedParty,
             hasError: form.phoneHasError,
             errorText: form.phoneErrorMessage,
             onChanged: notifier.updatePhone,
@@ -959,18 +970,27 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
             hintText: 'Billing address',
             minLines: _addressFieldLines,
             maxLines: _addressFieldLines,
-            onChanged: (value) => notifier.updateAddresses(billing: value),
+            onChanged: (value) {
+              if (_shippingSameAsBilling) {
+                notifier.updateAddresses(billing: value, shipping: value);
+              } else {
+                notifier.updateAddresses(billing: value);
+              }
+            },
           ),
         );
-        final shippingAddressField = _LabeledField(
-          label: 'Shipping Address',
-          child: _SaleTextField(
-            initialValue: form.shippingAddress,
-            hintText: 'Shipping address',
-            minLines: _addressFieldLines,
-            maxLines: _addressFieldLines,
-            onChanged: (value) => notifier.updateAddresses(shipping: value),
-          ),
+        final shippingAddressField = _ShippingAddressField(
+          billingAddress: form.billingAddress,
+          shippingAddress: form.shippingAddress,
+          sameAsBilling: _shippingSameAsBilling,
+          onSameAsBillingChanged: (same) {
+            setState(() => _shippingSameAsBilling = same);
+            if (same) {
+              notifier.updateAddresses(shipping: form.billingAddress);
+            }
+          },
+          onShippingChanged: (value) =>
+              notifier.updateAddresses(shipping: value),
         );
         final eWayBillField = showEWayBill
             ? _LabeledField(
@@ -1010,18 +1030,21 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        flex: _billingNameRowFlex,
+                        flex: _partyContactFieldFlex,
                         child: partySearchField,
                       ),
                       if (billingNameOnInvoiceField != null) ...[
                         const SizedBox(width: _sectionGap),
                         Expanded(
-                          flex: _billingNameRowFlex,
+                          flex: _partyContactFieldFlex,
                           child: billingNameOnInvoiceField,
                         ),
                       ],
                       const SizedBox(width: _sectionGap),
-                      Expanded(flex: _phoneRowFlex, child: phoneField),
+                      Expanded(
+                        flex: _partyContactFieldFlex,
+                        child: phoneField,
+                      ),
                       Expanded(
                         flex: _phoneRowTrailingSpacerFlex,
                         child: const SizedBox.shrink(),
@@ -1061,7 +1084,10 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                         ),
                         if (eWayBillField != null) ...[
                           const SizedBox(width: _sectionGap),
-                          Expanded(flex: _eWayBillRowFlex, child: eWayBillField),
+                          Expanded(
+                            flex: _eWayBillRowFlex,
+                            child: eWayBillField,
+                          ),
                         ],
                         Expanded(
                           flex: _addressRowTrailingSpacerFlex,
@@ -1114,7 +1140,9 @@ class _InvoiceDetailsFields extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final headerVisibility = ref.watch(saleTransactionHeaderVisibilityProvider);
     final transactionFeatures = ref.watch(saleTransactionFeaturesProvider);
-    final isLiteSale = ref.watch(saleTransactionTotalsSettingsProvider).isLiteSale;
+    final isLiteSale = ref
+        .watch(saleTransactionTotalsSettingsProvider)
+        .isLiteSale;
     final paymentTermOptions = ref.watch(salePaymentTermNameOptionsProvider);
     final form = ref.watch(addSaleFormProvider(sessionKey: sessionKey));
     final notifier = ref.read(
@@ -1139,6 +1167,7 @@ class _InvoiceDetailsFields extends ConsumerWidget {
     final fieldValue = isManualNumber ? form.invoiceNumber : displayNumber;
     final fieldReadOnly = !allowManualInvoiceToggle || !isManualNumber;
     final showPlaceOfSupply = ref.watch(gstPlaceOfSupplyEnabledProvider);
+    final allowEditDateTime = headerVisibility.allowEditTransactionDateAndTime;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1195,12 +1224,16 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           child: SaleSingleDatePickerAnchor(
             key: invoiceDatePickerKey,
             selectedDate: form.invoiceDate,
-            onDateSelected: notifier.updateInvoiceDate,
+            onDateSelected: allowEditDateTime
+                ? notifier.updateInvoiceDate
+                : (_) {},
             child: _PickerField(
               value: formatSaleSingleDate(form.invoiceDate),
               icon: Icons.calendar_today_outlined,
               compact: true,
-              onTap: () => invoiceDatePickerKey.currentState?.toggle(),
+              onTap: allowEditDateTime
+                  ? () => invoiceDatePickerKey.currentState?.toggle()
+                  : () {},
             ),
           ),
         ),
@@ -1208,11 +1241,24 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           const SizedBox(height: _sectionGap),
           _LabeledField(
             label: 'Time',
-            child: SaleTimeDropdown(
-              value: form.invoiceTime,
-              compact: true,
-              onSelected: notifier.updateInvoiceTime,
-            ),
+            child: allowEditDateTime
+                ? SaleTimeDropdown(
+                    value: form.invoiceTime,
+                    compact: true,
+                    onSelected: notifier.updateInvoiceTime,
+                  )
+                : Opacity(
+                    opacity: 0.65,
+                    child: _PickerField(
+                      value: formatSaleTime(
+                        form.invoiceTime,
+                        placeholder: '--:--',
+                      ),
+                      icon: Icons.schedule_outlined,
+                      compact: true,
+                      onTap: () {},
+                    ),
+                  ),
           ),
         ],
         if (form.saleType == SaleType.credit &&
@@ -1254,12 +1300,8 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           const SizedBox(height: _sectionGap),
           _LabeledField(
             label: 'State of supply',
-            child: SaleGenericSelectDropdown(
+            child: SaleIndianStateSelectDropdown(
               value: form.stateOfSupply,
-              options: SaleDropdownOptions.indianStates,
-              hintText: 'Select state',
-              maxMenuHeight: 280,
-              compact: true,
               onSelected: notifier.updateStateOfSupply,
             ),
           ),
@@ -1317,6 +1359,7 @@ class _BottomActionBar extends ConsumerStatefulWidget {
 class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
   /// Synchronous guard — blocks duplicate taps before async dialogs / isSaving.
   bool _submitInFlight = false;
+  final Map<String, bool> _draftByDocumentId = {};
 
   Future<void> _runExclusive(Future<void> Function() action) async {
     if (_submitInFlight) return;
@@ -1329,8 +1372,35 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshDraftFlag());
+  }
+
+  @override
+  void didUpdateWidget(covariant _BottomActionBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _refreshDraftFlag();
+  }
+
+  Future<void> _refreshDraftFlag() async {
+    final form = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
+    final docId = form.documentId;
+    if (docId == null || docId.isEmpty) return;
+    final isDraft = await SaleInvoiceWhatsAppActions.resolveIsDraft(ref, docId);
+    if (!mounted) return;
+    setState(() => _draftByDocumentId[docId] = isDraft);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final form = ref.watch(addSaleFormProvider(sessionKey: widget.sessionKey));
+    final docId = form.documentId;
+    if (docId != null &&
+        docId.isNotEmpty &&
+        !_draftByDocumentId.containsKey(docId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refreshDraftFlag());
+    }
     final notifier = ref.read(
       addSaleFormProvider(sessionKey: widget.sessionKey).notifier,
     );
@@ -1351,6 +1421,34 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
                   icon: const Icon(Icons.print_outlined, size: 16),
                   label: const Text(
                     'Print / Preview',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    side: const BorderSide(color: _cardBorder),
+                  ),
+                )
+              : null;
+          final draftCached = docId != null ? _draftByDocumentId[docId] : null;
+          final showWhatsApp =
+              docId != null &&
+              docId.isNotEmpty &&
+              widget.isEditing &&
+              draftCached == false;
+          final whatsAppButton = showWhatsApp
+              ? OutlinedButton.icon(
+                  onPressed: isBusy
+                      ? null
+                      : () => _runExclusive(
+                          () =>
+                              _handleSendOnWhatsApp(context, docId, form.phone),
+                        ),
+                  icon: const Icon(LucideIcons.messageCircle, size: 16),
+                  label: const Text(
+                    'Send on WhatsApp',
                     style: TextStyle(fontSize: 13),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -1411,6 +1509,10 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
                 ],
                 Row(
                   children: [
+                    if (whatsAppButton != null) ...[
+                      whatsAppButton,
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
                     shareButton,
                     const Spacer(),
                     saveButton,
@@ -1424,6 +1526,10 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
             children: [
               ?printButton,
               const Spacer(),
+              if (whatsAppButton != null) ...[
+                whatsAppButton,
+                const SizedBox(width: AppSpacing.sm),
+              ],
               shareButton,
               const SizedBox(width: AppSpacing.sm),
               saveButton,
@@ -1445,6 +1551,36 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
     return id == null ? 'invoice' : SaleInvoicePrintActions.filenameFor(id);
   }
 
+  Future<void> _handleSendOnWhatsApp(
+    BuildContext context,
+    String documentId,
+    String formPhone,
+  ) async {
+    final isDraft = await SaleInvoiceWhatsAppActions.resolveIsDraft(
+      ref,
+      documentId,
+    );
+    final partyPhone = SaleInvoiceWhatsAppActions.resolvePartyPhone(
+      formPhone: formPhone,
+    );
+    final outcome = await SaleInvoiceWhatsAppActions.sendInvoiceNow(
+      context,
+      ref,
+      documentId: documentId,
+      isDraft: isDraft,
+      partyPhone: partyPhone,
+    );
+    if (outcome == null || !context.mounted) return;
+    await SaleInvoiceWhatsAppActions.handleOutcome(
+      context,
+      ref,
+      documentId: documentId,
+      isDraft: isDraft,
+      partyPhone: partyPhone,
+      outcome: outcome,
+    );
+  }
+
   Future<void> _handlePrintPreview(BuildContext context) async {
     final form = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
     final docId = _documentIdForForm(form);
@@ -1462,6 +1598,11 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
     );
   }
 
+  Future<bool> _confirmLowStockBeforeSave(BuildContext context) async {
+    final form = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
+    return confirmSaleLowStockBeforeFinalize(context, ref, form.items);
+  }
+
   Future<({String? shortPaymentHandling, double? shortfallAmount})>
   _resolveShortPaymentHandling(BuildContext context) async {
     final form = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
@@ -1470,9 +1611,7 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
     }
 
     final paidAmount = form.displayReceivedAmount;
-    final allowHiddenLedger = ref
-        .read(permissionServiceProvider)
-        .canViewHiddenLedger;
+    final allowHiddenLedger = ref.read(canUseHiddenLedgerProvider);
 
     final handling = await showShortPaymentHandlingDialog(
       context,
@@ -1496,7 +1635,7 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
   }
 
   Future<double?> _resolveHiddenLedgerRecovery(BuildContext context) async {
-    if (!ref.read(permissionServiceProvider).canViewHiddenLedger) return 0;
+    if (!ref.read(canUseHiddenLedgerProvider)) return 0;
 
     final form = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
     if (!form.hasRecoverableMarkup) return 0;
@@ -1531,6 +1670,8 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
     if (latestForm.hasRecoverableMarkup && recoveryAmount == null) {
       return;
     }
+
+    if (!await _confirmLowStockBeforeSave(context)) return;
 
     final result = await notifier.saveInvoice(
       shortPaymentHandling: shortPayment.shortPaymentHandling,
@@ -1586,6 +1727,8 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
       return;
     }
 
+    if (!await _confirmLowStockBeforeSave(context)) return;
+
     final result = await notifier.saveInvoice(
       shortPaymentHandling: shortPayment.shortPaymentHandling,
       shortfallAmount: shortPayment.shortfallAmount,
@@ -1602,12 +1745,11 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
 
     final saved = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
     final docId = saved.documentId;
-    final showPreview = ref.read(saleTransactionFeaturesProvider).showInvoicePreviewOnSave;
+    final showPreview = ref
+        .read(saleTransactionFeaturesProvider)
+        .showInvoicePreviewOnSave;
 
-    if (!widget.isEditing &&
-        showPreview &&
-        docId != null &&
-        docId.isNotEmpty) {
+    if (!widget.isEditing && showPreview && docId != null && docId.isNotEmpty) {
       await SaleInvoicePrintActions.preview(
         context,
         ref,
@@ -1712,6 +1854,80 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ShippingAddressField extends StatelessWidget {
+  const _ShippingAddressField({
+    required this.billingAddress,
+    required this.shippingAddress,
+    required this.sameAsBilling,
+    required this.onSameAsBillingChanged,
+    required this.onShippingChanged,
+  });
+
+  final String billingAddress;
+  final String shippingAddress;
+  final bool sameAsBilling;
+  final ValueChanged<bool> onSameAsBillingChanged;
+  final ValueChanged<String> onShippingChanged;
+
+  void _toggleSameAsBilling() {
+    onSameAsBillingChanged(!sameAsBilling);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: Checkbox(
+                value: sameAsBilling,
+                activeColor: AppColors.primary,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
+                onChanged: (checked) =>
+                    onSameAsBillingChanged(checked ?? false),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: GestureDetector(
+                onTap: _toggleSameAsBilling,
+                behavior: HitTestBehavior.opaque,
+                child: Text(
+                  'Same as billing address',
+                  style: saleFieldLabelStyle.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Shipping Address',
+          style: saleFieldLabelStyle,
+        ),
+        const SizedBox(height: 4),
+        _SaleTextField(
+          initialValue: sameAsBilling ? billingAddress : shippingAddress,
+          hintText: 'Shipping address',
+          minLines: _addressFieldLines,
+          maxLines: _addressFieldLines,
+          readOnly: sameAsBilling,
+          onChanged: onShippingChanged,
+        ),
+      ],
     );
   }
 }
@@ -1900,7 +2116,9 @@ class _SaleTabsActiveFormLabelListener extends ConsumerWidget {
             previous?.billingName == next.billingName) {
           return;
         }
-        ref.read(saleTabsProvider().notifier).updateTabLabel(
+        ref
+            .read(saleTabsProvider().notifier)
+            .updateTabLabel(
               tabsState.activeIndex,
               saleTabLabelForForm(
                 saleNumber: tabsState.activeTab.saleNumber,

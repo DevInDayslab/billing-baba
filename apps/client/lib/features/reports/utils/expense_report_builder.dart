@@ -268,7 +268,9 @@ ExpenseByItemReportData? buildLocalExpenseByItemReport({
   required ReportQuery query,
 }) {
   final range = dateRangeForReportQuery(query);
-  final catalogItemNames = {for (final item in catalogItems) item.id: item.name};
+  final catalogItemNames = {
+    for (final item in catalogItems) item.id: item.name,
+  };
   final grouped =
       <
         String,

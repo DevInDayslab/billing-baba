@@ -5,6 +5,7 @@ import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/models/party_type_filter.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/add_party_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_selector.dart';
 import 'package:billing_baba/features/parties/utils/party_search_match.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
@@ -25,6 +26,7 @@ class PartySearchField extends ConsumerStatefulWidget {
     this.hasError = false,
     this.emptyPlaceholder = 'Select party',
     this.errorMessage = 'Billing name is required',
+    this.allowRelationshipStatusChange = false,
     super.key,
   });
 
@@ -38,6 +40,7 @@ class PartySearchField extends ConsumerStatefulWidget {
   final bool hasError;
   final String emptyPlaceholder;
   final String errorMessage;
+  final bool allowRelationshipStatusChange;
 
   @override
   ConsumerState<PartySearchField> createState() => PartySearchFieldState();
@@ -93,9 +96,9 @@ class PartySearchFieldState extends ConsumerState<PartySearchField> {
   void _selectParty(PartyModel party) {
     _lastSelectedPartyId = party.id;
     _removeOverlay();
-    widget.onSelected(party.name);
-    widget.onPartySelected?.call(party);
     widget.onPartySelectedWithId?.call(party.id, party.name);
+    widget.onPartySelected?.call(party);
+    widget.onSelected(party.name);
   }
 
   List<PartyModel> get _filteredParties {
@@ -311,6 +314,9 @@ class PartySearchFieldState extends ConsumerState<PartySearchField> {
                     ),
                     title: AppEllipsisText(party.name),
                     subtitle: subtitle.isEmpty ? null : Text(subtitle),
+                    trailing: widget.allowRelationshipStatusChange
+                        ? PartyRelationshipStatusSelector(party: party)
+                        : null,
                     onTap: () => _selectParty(party),
                   );
                 },
@@ -343,6 +349,7 @@ class PartySearchFieldState extends ConsumerState<PartySearchField> {
         ? widget.emptyPlaceholder
         : widget.value;
     final canEditParty = widget.value.isNotEmpty;
+    final selectedParty = _resolveSelectedParty();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,6 +373,11 @@ class PartySearchFieldState extends ConsumerState<PartySearchField> {
                     ),
                   ),
                 ),
+                if (widget.allowRelationshipStatusChange &&
+                    selectedParty != null) ...[
+                  PartyRelationshipStatusSelector(party: selectedParty),
+                  const SizedBox(width: 4),
+                ],
                 if (canEditParty)
                   IconButton(
                     onPressed: _openEditPartyDialog,

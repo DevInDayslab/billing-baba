@@ -69,7 +69,14 @@ class UnitSync {
             shortName: (shortName != null && shortName.isNotEmpty)
                 ? shortName
                 : (existing?.shortName ?? ''),
-            symbol: Value(_str(payload, 'symbol') ?? existing?.symbol),
+            symbol: Value(
+              pulledValue(
+                payload,
+                'symbol',
+                _str(payload, 'symbol'),
+                existing?.symbol,
+              ),
+            ),
             decimalPlaces: Value(
               _int(payload, 'decimal_places') ?? existing?.decimalPlaces ?? 0,
             ),
@@ -87,6 +94,38 @@ class UnitSync {
             deviceId: Value(deviceId),
           ),
         );
+  }
+
+  /// Moves a unit that never reached the server onto [newId]: either a new
+  /// id for the same unit, or an existing server unit with the same name.
+  Future<void> replaceUnitId({
+    required String businessId,
+    required String oldId,
+    required String newId,
+    required bool keepRow,
+  }) async {
+    final unit = _db.unitDefinitionsLocal;
+    if (keepRow) {
+      await (_db.update(unit)..where(
+            (t) => t.businessId.equals(businessId) & t.id.equals(oldId),
+          ))
+          .write(UnitDefinitionsLocalCompanion(id: Value(newId)));
+    } else {
+      await (_db.delete(unit)..where(
+            (t) => t.businessId.equals(businessId) & t.id.equals(oldId),
+          ))
+          .go();
+    }
+    for (final (table, column) in const [
+      ('item_bom_materials_local', 'unit_id'),
+      ('unit_conversions_local', 'from_unit_id'),
+      ('unit_conversions_local', 'to_unit_id'),
+    ]) {
+      await _db.customStatement(
+        'UPDATE $table SET $column = ? WHERE business_id = ? AND $column = ?',
+        [newId, businessId, oldId],
+      );
+    }
   }
 
   Future<void> updateAckMeta({

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/features/payments/data/razorpay_checkout_gateway.dart';
 import 'package:billing_baba/features/payments/domain/models/payment_models.dart'
     hide PaymentResult;
+import 'package:billing_baba/features/subscription/application/apple/apple_checkout_flow.dart';
 import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
 import 'package:billing_baba/features/subscription/application/plans_pricing_view_provider.dart';
 import 'package:billing_baba/features/subscription/application/purchase_history_provider.dart';
@@ -9,10 +12,12 @@ import 'package:billing_baba/features/subscription/application/subscription_chec
 import 'package:billing_baba/features/subscription/application/subscription_checkout_session.dart';
 import 'package:billing_baba/features/subscription/application/subscription_create_order_mapper.dart';
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_plans_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_service_provider.dart';
 import 'package:billing_baba/features/subscription/domain/models/payment_outcome.dart';
 import 'package:billing_baba/features/subscription/domain/models/payment_result.dart';
+import 'package:billing_baba/features/subscription/domain/models/subscription_plan.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -55,6 +60,11 @@ class SubscriptionMobileCheckoutFlow {
   Future<SubscriptionMobileCheckoutResult> process(
     SubscriptionCheckoutSession session,
   ) async {
+    // iOS sells subscriptions only through Apple (StoreKit 2).
+    if (AppConfig.useAppleBilling) {
+      return AppleCheckoutFlow(_ref).process(session);
+    }
+
     final planType = session.input.planType;
     if (!planType.isPurchasable) {
       return const SubscriptionMobileCheckoutResult(
@@ -75,7 +85,32 @@ class SubscriptionMobileCheckoutFlow {
 
     try {
       final service = await _ref.read(subscriptionServiceProvider.future);
-      final order = await service.createOrder(planType);
+      SubscriptionPlan? catalogPlan;
+      final catalogPlanId = session.input.catalogPlanId;
+      if (catalogPlanId != null && catalogPlanId.isNotEmpty) {
+        final plans = await service.getPlans();
+        for (final candidate in plans) {
+          if (candidate.id == catalogPlanId) {
+            catalogPlan = candidate;
+            break;
+          }
+        }
+      } else {
+        final plans = await service.getPlans();
+        for (final candidate in plans) {
+          if (candidate.planType == planType) {
+            catalogPlan = candidate;
+            break;
+          }
+        }
+      }
+      if (catalogPlan == null) {
+        return const SubscriptionMobileCheckoutResult(
+          outcome: PaymentOutcome.failed,
+          errorMessage: 'Selected plan is not available for purchase.',
+        );
+      }
+      final order = await service.createOrder(planId: catalogPlan.id);
 
       final callback = await gateway.openCheckout(
         order: order.toGatewayOrderResult(),
@@ -193,5 +228,6 @@ class SubscriptionMobileCheckoutFlow {
       ..invalidate(purchaseHistoryStateProvider)
       ..invalidate(subscriptionPlansProvider)
       ..invalidate(plansPricingViewProvider);
+    unawaited(_ref.read(accountEntitlementsProvider.notifier).refresh());
   }
 }

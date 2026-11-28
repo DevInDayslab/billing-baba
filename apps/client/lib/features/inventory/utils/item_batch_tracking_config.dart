@@ -1,7 +1,9 @@
 import 'package:billing_baba/features/inventory/models/item_vyapar_settings.dart';
+import 'package:billing_baba/features/inventory/utils/item_vyapar_label_codec.dart';
 
 enum ItemBatchTrackingField {
   batchNo,
+  mrp,
   mfgDate,
   expDate,
   modelNo,
@@ -33,13 +35,41 @@ extension ItemVyaparBatchTracking on ItemVyaparExtension {
     return copyWith(batchTrackingEnabled: hasBatchTrackingFieldsConfigured);
   }
 
+  /// Vyapar allows serial **or** batch tracking — not both at business settings level.
+  ItemVyaparExtension withSerialTrackingExclusive(bool enabled) {
+    if (!enabled) return copyWith(serialTrackingEnabled: false);
+    return copyWith(
+      serialTrackingEnabled: true,
+      batchNoEnabled: false,
+      batchExpDateEnabled: false,
+      batchMfgDateEnabled: false,
+      batchModelNoEnabled: false,
+      batchSizeEnabled: false,
+      batchTrackingEnabled: false,
+    );
+  }
+
   List<ItemBatchTrackingColumn> openingStockBatchColumns() {
     final columns = <ItemBatchTrackingColumn>[];
     if (batchNoEnabled) {
       columns.add(
         ItemBatchTrackingColumn(
           field: ItemBatchTrackingField.batchNo,
-          label: batchNoLabel.trim().isEmpty ? 'Batch No.' : batchNoLabel,
+          label: ItemVyaparLabelCodec.resolve(
+            batchNoLabel,
+            ItemVyaparDefaultLabels.batchNo,
+          ),
+        ),
+      );
+    }
+    if (useMrpForBatchTracking) {
+      columns.add(
+        ItemBatchTrackingColumn(
+          field: ItemBatchTrackingField.mrp,
+          label: ItemVyaparLabelCodec.resolve(
+            mrpLabel,
+            ItemVyaparDefaultLabels.mrp,
+          ),
         ),
       );
     }
@@ -47,8 +77,10 @@ extension ItemVyaparBatchTracking on ItemVyaparExtension {
       columns.add(
         ItemBatchTrackingColumn(
           field: ItemBatchTrackingField.modelNo,
-          label:
-              batchModelNoLabel.trim().isEmpty ? 'Model No.' : batchModelNoLabel,
+          label: ItemVyaparLabelCodec.resolve(
+            batchModelNoLabel,
+            ItemVyaparDefaultLabels.modelNo,
+          ),
         ),
       );
     }
@@ -56,7 +88,10 @@ extension ItemVyaparBatchTracking on ItemVyaparExtension {
       columns.add(
         ItemBatchTrackingColumn(
           field: ItemBatchTrackingField.mfgDate,
-          label: batchMfgDateLabel.trim().isEmpty ? 'Mfg. Date' : batchMfgDateLabel,
+          label: ItemVyaparLabelCodec.resolve(
+            batchMfgDateLabel,
+            ItemVyaparDefaultLabels.mfgDate,
+          ),
           dateFormatId: ItemFieldCatalog.resolveBatchDateFormatId(
             batchMfgDateFormatId,
           ),
@@ -67,7 +102,10 @@ extension ItemVyaparBatchTracking on ItemVyaparExtension {
       columns.add(
         ItemBatchTrackingColumn(
           field: ItemBatchTrackingField.expDate,
-          label: batchExpDateLabel.trim().isEmpty ? 'Exp. Date' : batchExpDateLabel,
+          label: ItemVyaparLabelCodec.resolve(
+            batchExpDateLabel,
+            ItemVyaparDefaultLabels.expDate,
+          ),
           dateFormatId: ItemFieldCatalog.resolveBatchDateFormatId(
             batchExpDateFormatId,
           ),
@@ -78,7 +116,10 @@ extension ItemVyaparBatchTracking on ItemVyaparExtension {
       columns.add(
         ItemBatchTrackingColumn(
           field: ItemBatchTrackingField.size,
-          label: batchSizeLabel.trim().isEmpty ? 'Size' : batchSizeLabel,
+          label: ItemVyaparLabelCodec.resolve(
+            batchSizeLabel,
+            ItemVyaparDefaultLabels.size,
+          ),
         ),
       );
     }

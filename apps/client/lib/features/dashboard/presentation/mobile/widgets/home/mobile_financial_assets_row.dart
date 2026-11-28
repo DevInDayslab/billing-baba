@@ -1,8 +1,11 @@
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/dashboard/dashboard_navigation.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_model.dart';
-import 'package:billing_baba/features/dashboard/models/dashboard_side_widget.dart';
+import 'package:billing_baba/features/reports/application/mobile_report_navigation.dart';
+import 'package:billing_baba/features/reports/models/business_status_report_subsection.dart';
+import 'package:billing_baba/features/reports/models/item_stock_report_subsection.dart';
+import 'package:billing_baba/features/reports/models/reports_nav_intent.dart';
+import 'package:billing_baba/features/reports/models/transaction_report_subsection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -55,10 +58,12 @@ class MobileFinancialAssetsRow extends ConsumerWidget {
         icon: LucideIcons.box,
         color: primary,
         cardColor: const Color(0xFFF5F1FF),
-        onTap: () => DashboardNavigation.openSideWidget(
-          context,
-          ref,
-          DashboardSideWidget.stockValue,
+        onTap: () => context.push(
+          MobileReportNavigation.routeForIntent(
+            ReportsNavIntent.itemStock(
+              ItemStockReportSubSection.stockSummary,
+            ),
+          ),
         ),
       ),
       _AssetItem(
@@ -68,10 +73,12 @@ class MobileFinancialAssetsRow extends ConsumerWidget {
         icon: LucideIcons.banknote,
         color: AppColors.success,
         cardColor: const Color(0xFFEEF7EF),
-        onTap: () => DashboardNavigation.openSideWidget(
-          context,
-          ref,
-          DashboardSideWidget.cashInHand,
+        onTap: () => context.push(
+          MobileReportNavigation.routeForIntent(
+            ReportsNavIntent.transaction(
+              TransactionReportSubSection.cashFlow,
+            ),
+          ),
         ),
       ),
       _AssetItem(
@@ -81,10 +88,12 @@ class MobileFinancialAssetsRow extends ConsumerWidget {
         icon: LucideIcons.landmark,
         color: const Color(0xFF1976D2),
         cardColor: const Color(0xFFEEF4FB),
-        onTap: () => DashboardNavigation.openSideWidget(
-          context,
-          ref,
-          DashboardSideWidget.bankBalance,
+        onTap: () => context.push(
+          MobileReportNavigation.routeForIntent(
+            ReportsNavIntent.businessStatus(
+              BusinessStatusReportSubSection.bankStatement,
+            ),
+          ),
         ),
       ),
     ];

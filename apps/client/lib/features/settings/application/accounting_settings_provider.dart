@@ -3,6 +3,7 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/settings/application/settings_save_feedback.dart';
 import 'package:billing_baba/features/settings/application/settings_save_messages.dart';
 import 'package:billing_baba/features/settings/models/accounting_settings.dart';
+import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
 import 'package:billing_baba/features/settings/repositories/accounting_settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,7 +11,14 @@ final accountingSettingsRepositoryProvider =
     FutureProvider<AccountingSettingsRepository>((ref) async {
       final storage = await ref.watch(storageServiceProvider.future);
       final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-      return AccountingSettingsRepository(storage, businessId);
+      final cloudSync = await ref.watch(
+        businessClientPreferencesSyncProvider.future,
+      );
+      return AccountingSettingsRepository(
+        storage,
+        businessId,
+        cloudSync: cloudSync,
+      );
     });
 
 final accountingSettingsProvider =
@@ -19,10 +27,7 @@ final accountingSettingsProvider =
     );
 
 final accountingModuleEnabledProvider = Provider<bool>((ref) {
-  return ref
-          .watch(accountingSettingsProvider)
-          .value
-          ?.enableAccountingModule ??
+  return ref.watch(accountingSettingsProvider).value?.enableAccountingModule ??
       false;
 });
 

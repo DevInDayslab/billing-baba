@@ -50,21 +50,20 @@ class _NotificationsCenterViewState
   }
 
   Future<void> _showPermissionDialog() async {
-    final enable = await showDialog<bool>(
+    // 5.1.1(iv): one neutral button that opens the system prompt.
+    await showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('Enable notifications'),
+        title: const Text('Notifications'),
         content: const Text(
-          'Enable notifications to receive business alerts.',
+          'Billing Baba can send payment reminders and business alerts. '
+          'You can change this anytime in Settings.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Later'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Enable'),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Continue'),
           ),
         ],
       ),
@@ -72,13 +71,9 @@ class _NotificationsCenterViewState
 
     if (!mounted) return;
 
-    if (enable == true) {
-      await ref
-          .read(notificationPermissionStateProvider.notifier)
-          .request(force: true);
-    } else {
-      await ref.read(notificationPermissionStateProvider.notifier).dismiss();
-    }
+    await ref
+        .read(notificationPermissionStateProvider.notifier)
+        .request(force: true);
   }
 
   Future<void> _handleNotificationTap(AppNotification notification) async {
@@ -86,7 +81,11 @@ class _NotificationsCenterViewState
         .read(notificationActionsProvider.notifier)
         .markRead(notification.id);
     if (!mounted) return;
-    NotificationNavigation.navigate(GoRouter.of(context), notification);
+    NotificationNavigation.navigate(
+      GoRouter.of(context),
+      notification,
+      ref: ref,
+    );
   }
 
   @override

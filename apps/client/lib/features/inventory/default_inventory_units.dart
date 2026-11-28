@@ -1,79 +1,171 @@
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:uuid/uuid.dart';
+
+const _uuid = Uuid();
+
+/// Stable UUID for a built-in catalog unit (same on every device).
+String stableCatalogUnitId(String seedKey) {
+  return _uuid.v5(Namespace.url.value, 'billing-baba.catalog-unit.$seedKey');
+}
+
+/// Legacy slug ids used before catalog units were assigned stable UUIDs.
+const legacyCatalogUnitIds = <String>{
+  'bags',
+  'bottles',
+  'box',
+  'bundles',
+  'cans',
+  'cartons',
+  'cubic_meter',
+  'day',
+  'dozens',
+  'grammes',
+  'hour',
+  'kilograms',
+  'kilometer',
+  'litre',
+  'meters',
+  'mililitre',
+  'numbers',
+  'packs',
+  'pairs',
+  'pcs',
+  'quintal',
+  'rolls',
+  'service',
+  'set',
+  'square_feet',
+  'square_meters',
+  'tablets',
+  'ton',
+  'unit',
+};
 
 /// Stable ids for Vyapar-style default units (offline seed + UI catalog).
 class DefaultInventoryUnitSeed {
   const DefaultInventoryUnitSeed({
-    required this.id,
+    required this.key,
     required this.fullName,
     required this.shortName,
   });
 
-  final String id;
+  final String key;
   final String fullName;
   final String shortName;
+
+  String get id => stableCatalogUnitId(key);
 }
 
+/// Vyapar default unit list (FULLNAME / SHORTNAME), alphabetical by full name.
 const defaultInventoryUnitSeeds = <DefaultInventoryUnitSeed>[
-  DefaultInventoryUnitSeed(id: 'pcs', fullName: 'PIECES', shortName: 'PCS'),
-  DefaultInventoryUnitSeed(id: 'bags', fullName: 'BAGS', shortName: 'Bag'),
+  DefaultInventoryUnitSeed(key: 'bags', fullName: 'BAGS', shortName: 'Bag'),
   DefaultInventoryUnitSeed(
-    id: 'bottles',
+    key: 'bottles',
     fullName: 'BOTTLES',
     shortName: 'Btl',
   ),
-  DefaultInventoryUnitSeed(id: 'box', fullName: 'BOX', shortName: 'Box'),
+  DefaultInventoryUnitSeed(key: 'box', fullName: 'BOX', shortName: 'Box'),
   DefaultInventoryUnitSeed(
-    id: 'bundles',
+    key: 'bundles',
     fullName: 'BUNDLES',
     shortName: 'Bdl',
   ),
-  DefaultInventoryUnitSeed(id: 'cans', fullName: 'CANS', shortName: 'Cns'),
+  DefaultInventoryUnitSeed(key: 'cans', fullName: 'CANS', shortName: 'Can'),
   DefaultInventoryUnitSeed(
-    id: 'cartons',
+    key: 'cartons',
     fullName: 'CARTONS',
     shortName: 'Ctn',
   ),
-  DefaultInventoryUnitSeed(id: 'dozens', fullName: 'DOZENS', shortName: 'Dzn'),
-  DefaultInventoryUnitSeed(id: 'grammes', fullName: 'GRAMMES', shortName: 'Gm'),
   DefaultInventoryUnitSeed(
-    id: 'kilograms',
+    key: 'cubic_meter',
+    fullName: 'CUBIC METER',
+    shortName: 'Mtq',
+  ),
+  DefaultInventoryUnitSeed(key: 'day', fullName: 'DAY', shortName: 'Day'),
+  DefaultInventoryUnitSeed(key: 'dozens', fullName: 'DOZENS', shortName: 'Dzn'),
+  DefaultInventoryUnitSeed(
+    key: 'grammes',
+    fullName: 'GRAMMES',
+    shortName: 'Gm',
+  ),
+  DefaultInventoryUnitSeed(key: 'hour', fullName: 'HOUR', shortName: 'Hur'),
+  DefaultInventoryUnitSeed(
+    key: 'kilograms',
     fullName: 'KILOGRAMS',
     shortName: 'Kg',
   ),
-  DefaultInventoryUnitSeed(id: 'litre', fullName: 'LITRE', shortName: 'Ltr'),
-  DefaultInventoryUnitSeed(id: 'meters', fullName: 'METERS', shortName: 'Mtr'),
   DefaultInventoryUnitSeed(
-    id: 'mililitre',
+    key: 'kilometer',
+    fullName: 'KILOMETER',
+    shortName: 'Kmt',
+  ),
+  DefaultInventoryUnitSeed(key: 'litre', fullName: 'LITRE', shortName: 'Ltr'),
+  DefaultInventoryUnitSeed(key: 'meters', fullName: 'METERS', shortName: 'Mtr'),
+  DefaultInventoryUnitSeed(
+    key: 'mililitre',
     fullName: 'MILILITRE',
     shortName: 'Ml',
   ),
+  DefaultInventoryUnitSeed(
+    key: 'numbers',
+    fullName: 'NUMBERS',
+    shortName: 'Nos',
+  ),
+  DefaultInventoryUnitSeed(key: 'packs', fullName: 'PACKS', shortName: 'Pac'),
+  DefaultInventoryUnitSeed(key: 'pairs', fullName: 'PAIRS', shortName: 'Prs'),
+  DefaultInventoryUnitSeed(key: 'pcs', fullName: 'PIECES', shortName: 'Pcs'),
+  DefaultInventoryUnitSeed(
+    key: 'quintal',
+    fullName: 'QUINTAL',
+    shortName: 'Qtl',
+  ),
+  DefaultInventoryUnitSeed(key: 'rolls', fullName: 'ROLLS', shortName: 'Rol'),
+  DefaultInventoryUnitSeed(
+    key: 'service',
+    fullName: 'SERVICE',
+    shortName: 'Ser',
+  ),
+  DefaultInventoryUnitSeed(key: 'set', fullName: 'SET', shortName: 'Set'),
+  DefaultInventoryUnitSeed(
+    key: 'square_feet',
+    fullName: 'SQUARE FEET',
+    shortName: 'Sqf',
+  ),
+  DefaultInventoryUnitSeed(
+    key: 'square_meters',
+    fullName: 'SQUARE METERS',
+    shortName: 'Sqm',
+  ),
+  DefaultInventoryUnitSeed(
+    key: 'tablets',
+    fullName: 'TABLETS',
+    shortName: 'Tbs',
+  ),
+  DefaultInventoryUnitSeed(
+    key: 'ton',
+    fullName: 'TON / METRIC TON',
+    shortName: 'Ton',
+  ),
+  DefaultInventoryUnitSeed(key: 'unit', fullName: 'UNIT', shortName: 'Unit'),
 ];
 
-/// Demo catalog units (includes sample conversion metadata for UI mocks).
+String? legacyCatalogUnitIdToStableId(String legacyId) {
+  for (final seed in defaultInventoryUnitSeeds) {
+    if (seed.key == legacyId) return seed.id;
+  }
+  return null;
+}
+
+/// Demo catalog units for loading / empty API fallback.
 List<InventoryUnit> catalogInventoryUnits() {
   return [
     for (final seed in defaultInventoryUnitSeeds)
-      if (seed.id == 'bags')
-        InventoryUnit(
-          id: seed.id,
-          fullName: seed.fullName,
-          shortName: seed.shortName,
-          isSystem: true,
-          conversions: const [
-            UnitConversion(
-              id: 'conv-bags-bottles',
-              label: '1 BAGS = 10 BOTTLES',
-              factor: 10,
-            ),
-          ],
-        )
-      else
-        InventoryUnit(
-          id: seed.id,
-          fullName: seed.fullName,
-          shortName: seed.shortName,
-          isSystem: true,
-        ),
+      InventoryUnit(
+        id: seed.id,
+        fullName: seed.fullName,
+        shortName: seed.shortName,
+        isSystem: true,
+      ),
   ];
 }
 

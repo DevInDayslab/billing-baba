@@ -6,6 +6,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/auth/presentation/desktop/widgets/network_error_banner.dart';
 import 'package:billing_baba/features/auth/presentation/mobile/widgets/mobile_auth_layout.dart';
+import 'package:billing_baba/features/auth/presentation/shared/about_link_button.dart';
 import 'package:billing_baba/shared/widgets/legal/legal_consent_footer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,7 +27,18 @@ class _MobileLoginPageState extends ConsumerState<MobileLoginPage> {
   final _phoneFocus = FocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    _phoneController.addListener(_onPhoneChanged);
+  }
+
+  void _onPhoneChanged() {
+    ref.read(authProvider.notifier).clearLoginError();
+  }
+
+  @override
   void dispose() {
+    _phoneController.removeListener(_onPhoneChanged);
     _phoneController.dispose();
     _phoneFocus.dispose();
     super.dispose();
@@ -111,6 +123,7 @@ class _MobileLoginPageState extends ConsumerState<MobileLoginPage> {
                         devLoginLoading: isDevLoginLoading,
                         onDevLogin: _devLogin,
                       ),
+                      const Center(child: AboutLinkButton()),
                       const LegalConsentFooter(
                         padding: EdgeInsets.fromLTRB(
                           0,

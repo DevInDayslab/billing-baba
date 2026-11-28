@@ -76,9 +76,9 @@ Future<List<PosCustomer>> posCustomerSearch(Ref ref, String query) async {
   final parties = await ref.watch(partyPickerListProvider.future);
   final q = trimmed.toLowerCase();
   return customerPartiesExcludingWalkIn(
-    parties,
-    businessId: businessId,
-  )
+        parties,
+        businessId: businessId,
+      )
       .where((party) {
         final phone = party.phone.replaceAll(RegExp(r'\D'), '');
         final queryDigits = trimmed.replaceAll(RegExp(r'\D'), '');

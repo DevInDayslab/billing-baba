@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
@@ -9,6 +10,7 @@ import 'package:billing_baba/features/tasks/data/todo_repository.dart';
 import 'package:billing_baba/features/tasks/models/task_category.dart';
 import 'package:billing_baba/features/tasks/models/task_model.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _todosEntity = 'todos';
@@ -41,7 +43,19 @@ class TodoMasterRepository {
 
   Future<List<TaskModel>> listActive() async {
     final businessId = _requireBusinessId();
+
+    final localFirst = await _local.listActive(businessId);
+    if (localFirst.isNotEmpty) {
+      return localFirst;
+    }
+
     await migrateFromLegacyStorageIfNeeded();
+
+    final afterMigrate = await _local.listActive(businessId);
+    if (afterMigrate.isNotEmpty) {
+      return afterMigrate;
+    }
+
     await _hydrateIfEmpty(businessId);
     return _local.listActive(businessId);
   }
@@ -52,6 +66,7 @@ class TodoMasterRepository {
     TaskCategory? category,
     DateTime? reminderAt,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -89,6 +104,7 @@ class TodoMasterRepository {
   }
 
   Future<TaskModel> createFromTask(TaskModel task) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
 
@@ -127,6 +143,7 @@ class TodoMasterRepository {
   }
 
   Future<TaskModel> update(TaskModel task) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(task.id);
     if (existing == null || existing.isDeleted) {
@@ -170,6 +187,7 @@ class TodoMasterRepository {
   }
 
   Future<void> softDelete(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.getById(id);
     if (existing == null || existing.isDeleted) return;
@@ -237,15 +255,17 @@ class TodoMasterRepository {
             updatedAt: task.updatedAt.toUtc(),
             deviceId: _deviceIdReader?.call(),
           );
-          await _syncQueue.enqueueRowMutation(
-            businessId: businessId,
-            deviceId: _deviceIdReader?.call(),
-            entityType: _todosEntity,
-            entityId: task.id,
-            operation: SyncQueueOperation.create,
-            payload: _domainPayloadFromTask(task),
-            clientUpdatedAt: now,
-          );
+          if (LicenseMutationGate.instance.isLicensed) {
+            await _syncQueue.enqueueRowMutation(
+              businessId: businessId,
+              deviceId: _deviceIdReader?.call(),
+              entityType: _todosEntity,
+              entityId: task.id,
+              operation: SyncQueueOperation.create,
+              payload: _domainPayloadFromTask(task),
+              clientUpdatedAt: now,
+            );
+          }
         }
       }
     } on Object {
@@ -259,7 +279,10 @@ class TodoMasterRepository {
   Future<void> _hydrateIfEmpty(String businessId) async {
     if (await _local.countActive(businessId) > 0) return;
     try {
-      final remote = await _remote.listTodos();
+      final remote = await _remote.listTodos().timeout(
+        const Duration(seconds: 20),
+        onTimeout: () => const [],
+      );
       for (final dto in remote) {
         await _local.upsertRow(
           id: dto.id,

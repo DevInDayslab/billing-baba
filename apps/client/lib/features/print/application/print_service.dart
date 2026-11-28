@@ -6,6 +6,7 @@ import 'package:billing_baba/features/print/application/print_output_service.dar
 import 'package:billing_baba/features/print/models/pdf_page_profile.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
 import 'package:billing_baba/features/print/models/printable_document.dart';
+import 'package:billing_baba/features/print/models/printable_document_kind.dart';
 import 'package:billing_baba/features/print/models/printable_pdf.dart';
 import 'package:billing_baba/features/print/templates/template_registry.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
@@ -94,8 +95,15 @@ class PrintService {
     }());
   }
 
-  bool _usesPrintSettings(PrintableDocument document) =>
-      document.kind.isCommercial && document.hasLineItems;
+  bool _usesPrintSettings(PrintableDocument document) {
+    if (document.kind == PrintableDocumentKind.deliveryChallan &&
+        !document.deliveryChallanShowPricing) {
+      // [A4CommercialDocumentTemplate] honors the general-settings toggle;
+      // [InvoicePrintDocumentService] always includes line rates and totals.
+      return false;
+    }
+    return document.kind.isCommercial && document.hasLineItems;
+  }
 
   Future<void> preview({
     required BuildContext context,

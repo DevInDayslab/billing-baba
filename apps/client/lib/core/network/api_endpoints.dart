@@ -14,16 +14,6 @@ abstract final class ApiEndpoints {
   static const authAvatar = '/api/v1/auth/me/avatar';
   static const gstinVerify = '/api/v1/gstin/verify';
   static const parties = '/api/v1/parties';
-  static const partyContactImportSessions =
-      '/api/v1/parties/contact-import-sessions';
-  static String partyContactImportSession(String id) =>
-      '$partyContactImportSessions/$id';
-  static String partyContactImportSessionCommit(String id) =>
-      '${partyContactImportSession(id)}/commit';
-  static String partyContactImportSessionByToken(String token) =>
-      '$partyContactImportSessions/by-token/$token';
-  static String partyContactImportStagingByToken(String token) =>
-      '${partyContactImportSessionByToken(token)}/staging';
   static String party(String id) => '/api/v1/parties/$id';
   static String partyDeleteStatus(String id) =>
       '/api/v1/parties/$id/delete-status';
@@ -60,6 +50,8 @@ abstract final class ApiEndpoints {
   static const syncMediaUploadsComplete = '$sync/media/uploads/complete';
   static String syncMediaUrl(String assetId) => '$sync/media/$assetId/url';
   static const health = '/api/v1/health';
+
+  static const nazdikwalaIntegration = '/api/v1/integrations/nazdikwala';
 
   static const inventory = '/api/v1/inventory';
   static const inventoryCategories = '$inventory/categories';
@@ -145,6 +137,12 @@ abstract final class ApiEndpoints {
       '$inventoryPriceHistory/$id';
 
   static const barcodeGeminiLookup = '$inventory/barcode/lookup';
+
+  static const inventoryLibrary = '$inventory/library';
+  static const inventoryLibraryIndustries = '$inventoryLibrary/industries';
+  static const inventoryLibraryCategories = '$inventoryLibrary/categories';
+  static const inventoryLibraryBrands = '$inventoryLibrary/brands';
+  static const inventoryLibraryItems = '$inventoryLibrary/items';
 
   static const sales = '/api/v1/sales';
   static const salesDocuments = '$sales/sales-documents';
@@ -291,7 +289,8 @@ abstract final class ApiEndpoints {
   static const reportsConsumption = '$reports/consumption';
   static const reportsStockTransfer = '$reports/stock-transfer';
   static const reportsBankStatement = '$reports/bank-statement';
-  static const reportsBusinessBankStatement = '$reports/business/bank-statement';
+  static const reportsBusinessBankStatement =
+      '$reports/business/bank-statement';
   static const reportsTax = '$reports/tax';
   static const reportsTaxGstRegister = '$reportsTax/gst-register';
   static const reportsTaxGstRateSummary = '$reportsTax/gst-rate-summary';
@@ -356,6 +355,10 @@ abstract final class ApiEndpoints {
   static const subscriptionCreateOrder = '$subscription/create-order';
   static const subscriptionVerify = '$subscription/verify';
   static const subscriptionRefresh = '$subscription/refresh';
+  static const subscriptionCancel = '$subscription/cancel';
+  static const subscriptionAppleVerify = '$subscription/apple/verify';
+  static const subscriptionAppleRestore = '$subscription/apple/restore';
+  static const subscriptionAppleEligibility = '$subscription/apple/eligibility';
 
   static const paymentGateway = '/api/v1/payments';
   static const paymentGatewayCreateOrder = '$paymentGateway/create-order';

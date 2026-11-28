@@ -1,6 +1,6 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/shared/widgets/mobile/mobile_header_icon_button.dart';
 import 'package:flutter/material.dart';
-
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Notification bell with unread badge for mobile headers.
@@ -27,14 +27,13 @@ class NotificationIconButton extends StatelessWidget {
           onPressed: onTap,
           icon: Icon(icon),
           color: AppColors.textPrimary,
-          iconSize: 22,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          iconSize: MobileHeaderIconMetrics.iconSize,
+          style: MobileHeaderIconMetrics.buttonStyle(),
         ),
         if (unreadCount > 0)
           Positioned(
-            right: 4,
-            top: 4,
+            right: 0,
+            top: 2,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
               constraints: const BoxConstraints(minWidth: 16, minHeight: 16),

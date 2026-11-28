@@ -43,32 +43,34 @@ class MobileTierPricingSection extends StatelessWidget {
           child: Column(
             children: [
               for (final tierKey in PriceTier.all) ...[
-                MobileAddItemField(
-                  controller: priceControllerFor(
-                    rowsByTier[tierKey]!.id,
-                    _initialPrice(rowsByTier[tierKey]),
+                if (rowsByTier[tierKey] case final row?) ...[
+                  MobileAddItemField(
+                    controller: priceControllerFor(
+                      row.id,
+                      _initialPrice(row),
+                    ),
+                    label: PriceTier.labelFor(
+                      tierKey,
+                      apiTierLabels: apiTierLabels,
+                    ),
+                    hint: PriceTier.labelFor(
+                      tierKey,
+                      apiTierLabels: apiTierLabels,
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                    ],
+                    onChanged: (value) => onUpdateTierPrice(
+                      row.id,
+                      price: double.tryParse(value) ?? 0,
+                    ),
                   ),
-                  label: PriceTier.labelFor(
-                    tierKey,
-                    apiTierLabels: apiTierLabels,
-                  ),
-                  hint: PriceTier.labelFor(
-                    tierKey,
-                    apiTierLabels: apiTierLabels,
-                  ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                  ],
-                  onChanged: (value) => onUpdateTierPrice(
-                    rowsByTier[tierKey]!.id,
-                    price: double.tryParse(value) ?? 0,
-                  ),
-                ),
-                if (tierKey != PriceTier.all.last)
-                  const SizedBox(height: MobileAddItemTheme.fieldSpacing),
+                  if (tierKey != PriceTier.all.last)
+                    const SizedBox(height: MobileAddItemTheme.fieldSpacing),
+                ],
               ],
             ],
           ),

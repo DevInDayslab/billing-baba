@@ -2,6 +2,8 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_relationship_status_dot_row.dart';
+import 'package:billing_baba/features/parties/presentation/widgets/party_status_chip.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:flutter/material.dart';
 
@@ -67,23 +69,13 @@ class MobilePartyDetailHeader extends StatelessWidget {
                         maxLines: 2,
                       ),
                     ),
-                    if (!party.isActive)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade200,
-                          borderRadius: AppRadius.smBorder,
-                        ),
-                        child: Text(
-                          'Inactive',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Tooltip(
+                      message: PartyRelationshipStatusDotRow.tooltipMessage(
+                        party.displayRelationshipStatus,
                       ),
+                      child: PartyStatusDot.forParty(party, size: 10),
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xs),

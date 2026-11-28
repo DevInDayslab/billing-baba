@@ -10,12 +10,14 @@ import 'package:billing_baba/core/sync/network/sync_api.dart';
 import 'package:billing_baba/core/sync/queue/sync_queue.dart';
 import 'package:billing_baba/features/inventory/data/category_local_source.dart';
 import 'package:billing_baba/features/inventory/data/category_sync.dart';
+import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_movement_projector.dart';
 import 'package:billing_baba/features/inventory/data/inventory_repository.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
 import 'package:billing_baba/features/inventory/models/requests/category_requests.dart';
@@ -32,11 +34,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../support/sync_test_session.dart';
+
 /// Isolated prefs so multi-device harnesses do not share sync metadata.
 class _MapStorage extends StorageService {
   _MapStorage(this._map) : super(preferences: null);
 
   final Map<String, String> _map;
+
+  @override
+  Future<String?> readSecure(String key) async => key == StorageKeys.accessToken
+      ? fakeAccessToken(_map[StorageKeys.lastOpenedBusinessId]!)
+      : null;
 
   @override
   String? read(String key) => _map[key];
@@ -322,6 +331,9 @@ Future<_DeviceHarness> _openDevice({
       remote: remote,
       businessIdReader: () => 'biz-1',
       deviceIdReader: () => deviceId,
+      stockLocal: InventoryStockLocalDataSource(db),
+      godowns: GodownLocalSource(db),
+      itemLocations: ItemLocationLocalSource(db),
     ),
   );
   final partyRepo = PartyMasterRepository(
@@ -337,6 +349,9 @@ Future<_DeviceHarness> _openDevice({
     remote: remote,
     businessIdReader: () => 'biz-1',
     deviceIdReader: () => deviceId,
+    stockLocal: InventoryStockLocalDataSource(db),
+    godowns: GodownLocalSource(db),
+    itemLocations: ItemLocationLocalSource(db),
   );
 
   final metadata = SyncMetadataStore(storage);
@@ -455,7 +470,7 @@ void main() {
       expect(android.metadata.pullCursor, isNotNull);
       expect(
         android.api.lastPullEntityTypes,
-        'categories,brands,parties,items,unit_definitions,tax_rates,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,stock_levels',
+        'categories,brands,parties,items,item_suppliers,item_bom_materials,item_bom_costs,item_alternatives,item_tier_prices,unit_definitions,unit_conversions,tax_rates,bank_accounts,withholding_tax_sections,withholding_tax_entries,tax_deposits,godowns,business_settings,sales_documents,sales_document_lines,purchase_documents,purchase_document_lines,leads,lead_activities,contacts,contact_activities,deals,expenses,expense_categories,expense_items,other_incomes,income_categories,income_items,loan_accounts,loan_transactions,stock_levels,todos',
       );
 
       final cats = await android.categories.listActive('biz-1');
@@ -510,11 +525,11 @@ void main() {
       );
       expect(
         (await android.parties.listActive('biz-1')).map((p) => p.name),
-        ['Vendor Co'],
+        ['VENDOR CO'],
       );
       expect(
         (await android.items.listActive('biz-1')).map((i) => i.name),
-        ['Cable'],
+        ['CABLE'],
       );
 
       // Android edits all three.
@@ -536,8 +551,8 @@ void main() {
       // Desktop pulls edits.
       await desktop.sync();
       expect((await desktop.categories.getById(cat.id))!.name, 'Electronics++');
-      expect((await desktop.parties.getById(party.id))!.name, 'Vendor Co Pvt');
-      expect((await desktop.items.getById(item.id))!.name, 'Cable XL');
+      expect((await desktop.parties.getById(party.id))!.name, 'VENDOR CO PVT');
+      expect((await desktop.items.getById(item.id))!.name, 'CABLE XL');
 
       // Desktop soft-deletes; Android pulls soft deletes.
       await desktop.categoryRepo.deleteCategory(cat.id);
@@ -555,57 +570,52 @@ void main() {
     },
   );
 
-  test('PART3 conflict keeps local Drift and marks queue conflict', () async {
-    final desktop = await _openDevice(
-      label: 'macos',
-      deviceId: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
-      server: server,
-    );
-    final android = await _openDevice(
-      label: 'android',
-      deviceId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
-      server: server,
-    );
-    addTearDown(desktop.dispose);
-    addTearDown(android.dispose);
+  test(
+    'PART3 concurrent edit: the later upload wins on both devices',
+    () async {
+      final desktop = await _openDevice(
+        label: 'macos',
+        deviceId: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+        server: server,
+      );
+      final android = await _openDevice(
+        label: 'android',
+        deviceId: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+        server: server,
+      );
+      addTearDown(desktop.dispose);
+      addTearDown(android.dispose);
 
-    final item = await desktop.itemRepo.create(
-      const CreateItemRequest(name: 'Shared', baseUnit: 'kg'),
-    );
-    await desktop.sync();
-    await android.sync();
+      final item = await desktop.itemRepo.create(
+        const CreateItemRequest(name: 'Shared', baseUnit: 'kg'),
+      );
+      await desktop.sync();
+      await android.sync();
 
-    await desktop.itemRepo.update(
-      item.id,
-      const UpdateItemRequest(name: 'DesktopEdit'),
-    );
-    await android.itemRepo.update(
-      item.id,
-      const UpdateItemRequest(name: 'AndroidEdit'),
-    );
+      await desktop.itemRepo.update(
+        item.id,
+        const UpdateItemRequest(name: 'DesktopEdit'),
+      );
+      await android.itemRepo.update(
+        item.id,
+        const UpdateItemRequest(name: 'AndroidEdit'),
+      );
 
-    await desktop.sync();
+      await desktop.sync();
 
-    // Isolate push-conflict handling from the subsequent pull apply.
-    android.api.suppressPullChanges = true;
-    final androidState = await android.sync();
-    android.api.suppressPullChanges = false;
+      // The conflict is resolved by the push itself, without needing a pull.
+      android.api.suppressPullChanges = true;
+      await android.sync();
+      android.api.suppressPullChanges = false;
 
-    expect((await android.items.getById(item.id))!.name, 'AndroidEdit');
-    expect((await android.items.getById(item.id))!.syncVersion, 1);
-    final jobs = await (android.db.select(
-      android.db.syncQueue,
-    )..where((t) => t.entityId.equals(item.id))).get();
-    expect(jobs, isNotEmpty);
-    expect(jobs.any((j) => j.status == SyncQueueStatus.conflict.wire), isTrue);
-    expect(androidState.lastResultMessage, contains('conflicts=1'));
-    final conflictJob = jobs.firstWhere(
-      (j) => j.status == SyncQueueStatus.conflict.wire,
-    );
-    expect(conflictJob.lastError, contains('VERSION_CONFLICT'));
-    expect(conflictJob.lastError, contains('server_payload'));
-    expect(conflictJob.lastError, contains('DesktopEdit'));
-  });
+      expect((await android.items.getById(item.id))!.name, 'ANDROIDEDIT');
+      expect((await android.items.getById(item.id))!.syncVersion, 3);
+      expect(await android.queue.listUnresolved(businessId: 'biz-1'), isEmpty);
+
+      await desktop.sync();
+      expect((await desktop.items.getById(item.id))!.name, 'ANDROIDEDIT');
+    },
+  );
 
   test(
     'PART4 duplicate mutation replay completes without duplicating rows',
@@ -638,7 +648,7 @@ void main() {
       expect(await device.queue.pendingCount(), 0);
       final listed = await device.items.listActive('biz-1');
       expect(listed, hasLength(1));
-      expect(listed.single.name, 'ReplayMe');
+      expect(listed.single.name, 'REPLAYME');
       expect(listed.single.id, created.id);
     },
   );

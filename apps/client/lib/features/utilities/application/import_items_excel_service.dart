@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/utilities/application/import_items_excel_parser.dart';
 import 'package:billing_baba/features/utilities/models/import_item_preview_row.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:uuid/uuid.dart';
 
 abstract final class ImportItemsExcelService {
@@ -74,7 +75,7 @@ abstract final class ImportItemsExcelService {
 
       final form = AddItemFormState(
         itemType: itemType,
-        itemName: row.itemName,
+        itemName: Validators.normalizeMasterName(row.itemName),
         hsn: row.hsnSac,
         baseUnitId: unitForImport.id,
         salePrice: salePrice,

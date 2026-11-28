@@ -53,7 +53,22 @@ abstract final class AppConfig {
 
   /// When true, shows the local-only developer login button on the login screen.
   static bool get enableDevLogin =>
+      !lockedDownRelease &&
       dotenv.env['ENABLE_DEV_LOGIN']?.toLowerCase() == 'true';
+
+  /// Store-distributed mobile builds (release on Android/iOS). Debug switches
+  /// from a bundled `.env` (verbose logs, dev login, diagnostics) are ignored.
+  static bool get lockedDownRelease =>
+      kReleaseMode && AppPlatform.current.isMobile;
+
+  /// Subscriptions on iOS are sold only through Apple (StoreKit 2, App Store
+  /// guideline 3.1.1). Android, Windows and macOS use Razorpay. Customer
+  /// "Payment In" collection is unrelated and keeps using Razorpay everywhere.
+  static bool get useAppleBilling => AppPlatform.current.isIOS;
+
+  /// Mock OTP / offline dev sessions are disabled in store (mobile) releases.
+  /// Desktop behaviour is unchanged.
+  static bool get mockAuthAllowed => !lockedDownRelease;
 
   /// When true, shows Developer menu in the app shell (debug / dev profile).
   static bool get showDeveloperMenu => kDebugMode || enableDevLogin;
@@ -65,10 +80,11 @@ abstract final class AppConfig {
   ///
   /// Set `VERBOSE_LOGGING=true` or `DEBUG=true` in `.env` when debugging.
   static bool get consoleVerbose =>
-      dotenv.env['VERBOSE_LOGGING']?.toLowerCase() == 'true' ||
-      dotenv.env['DEBUG']?.toLowerCase() == 'true' ||
-      dotenv.env['APP_ENV']?.toLowerCase() == 'development' ||
-      _isDiagnosticsAppEnv;
+      !lockedDownRelease &&
+      (dotenv.env['VERBOSE_LOGGING']?.toLowerCase() == 'true' ||
+          dotenv.env['DEBUG']?.toLowerCase() == 'true' ||
+          dotenv.env['APP_ENV']?.toLowerCase() == 'development' ||
+          _isDiagnosticsAppEnv);
 
   /// When true, logs are written to a local rotating file on disk.
   ///
@@ -97,6 +113,7 @@ abstract final class AppConfig {
   static bool get diagnosticsEnabled => consoleVerbose || _isDiagnosticsAppEnv;
 
   static bool get _isDiagnosticsAppEnv {
+    if (lockedDownRelease) return false;
     final env = dotenv.env['APP_ENV']?.toLowerCase();
     return env == 'alpha' || env == 'demo' || env == 'internal';
   }
@@ -177,9 +194,14 @@ abstract final class AppConfig {
   /// Marketing site reachable from a phone (never localhost).
   static String get publicWebsiteUrl => PublicWebsiteUrl.resolve(websiteUrl);
 
-  /// Web page opened when scanning the party contact import QR code.
-  static String partyContactImportWebUrl(String token) =>
-      '$publicWebsiteUrl/import-contacts/$token';
+  /// Google OAuth client ID for desktop contact import (People API).
+  static String? get googleOAuthClientId {
+    const fromDefine = String.fromEnvironment('GOOGLE_OAUTH_CLIENT_ID');
+    if (fromDefine.isNotEmpty) return fromDefine;
+    final fromEnv = dotenv.env['GOOGLE_OAUTH_CLIENT_ID']?.trim();
+    if (fromEnv != null && fromEnv.isNotEmpty) return fromEnv;
+    return null;
+  }
 
   /// Mobile notifications center.
   static const showMobileNotifications = true;
@@ -199,9 +221,16 @@ abstract final class AppConfig {
   /// Support inbox for issue reports and mailto: actions.
   static const supportEmail = 'support@billingbaba.com';
 
-  /// Builds `https://example.com/invite/{code}` from [inviteCode].
+  /// Builds a public invite URL from [inviteCode] using [publicWebsiteUrl] so
+  /// local `WEBSITE_URL` values match links sent by the API on Twilio.
   static String inviteLinkForCode(String inviteCode) {
-    return '$_websiteBase/invite/$inviteCode';
+    return '$publicWebsiteUrl/invite/$inviteCode';
+  }
+
+  @visibleForTesting
+  static String inviteLinkForWebsite(String websiteUrl, String inviteCode) {
+    final base = PublicWebsiteUrl.resolve(websiteUrl);
+    return '$base/invite/$inviteCode';
   }
 
   /// Default OTP for local development when MSG91 is not configured.
@@ -217,6 +246,7 @@ abstract final class AppConfig {
 
   /// Frontend-only mock subscription payments — set `SUBSCRIPTION_MOCK_PAYMENT=true`.
   static bool get subscriptionMockPayment =>
+      !lockedDownRelease &&
       dotenv.env['SUBSCRIPTION_MOCK_PAYMENT']?.toLowerCase() == 'true';
 
   /// WebView Razorpay fallback when native SDK cannot initialize.

@@ -73,6 +73,8 @@ $env:AWS_ACCESS_KEY_ID = $AccessKeyId
 $env:AWS_SECRET_ACCESS_KEY = $SecretAccessKey
 $env:AWS_DEFAULT_REGION = "auto"
 $env:AWS_S3_ADDRESSING_STYLE = "path"
+$env:AWS_REQUEST_CHECKSUM_CALCULATION = "when_required"
+$env:AWS_RESPONSE_CHECKSUM_VALIDATION = "when_required"
 
 if (-not $SkipUpload) {
   Write-Host "Uploading s3://$Bucket/$key ..."

@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { PURCHASABLE_PLANS } from './subscription.constants';
 
 export const createOrderBodySchema = z.object({
-  plan: z.enum(PURCHASABLE_PLANS),
+  planId: z.string().uuid(),
 });
 
 export const verifyPaymentBodySchema = z.object({

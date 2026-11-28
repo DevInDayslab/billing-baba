@@ -1,9 +1,13 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/providers/data_refresh.dart';
-import 'package:billing_baba/features/collaboration/application/permission_service_provider.dart';
+import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/application/party_wise_item_rate.dart';
+import 'package:billing_baba/features/inventory/application/update_sale_price_from_transaction.dart';
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/loyalty/application/loyalty_service.dart';
 import 'package:billing_baba/features/loyalty/loyalty_points_calculator.dart';
 import 'package:billing_baba/features/loyalty/models/loyalty_dto.dart';
@@ -30,6 +34,8 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dr
 import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
 import 'package:billing_baba/features/sales/utils/sale_negative_stock_validation.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_item_catalog.dart';
+import 'package:billing_baba/features/sales/utils/sale_mrp_pricing.dart';
+import 'package:billing_baba/features/sales/utils/sale_wholesale_line_price.dart';
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/settings/services/whatsapp_auto_notify.dart';
 import 'package:billing_baba/shared/attachments/document_attachment_entity_type.dart';
@@ -223,6 +229,8 @@ class AddSaleForm extends _$AddSaleForm {
           taxPercent: line.taxPercent,
           isConfirmed: true,
           priceManuallyOverridden: line.priceManuallyOverridden,
+          freeQty: line.freeQty,
+          packetCount: line.packetCount,
         ),
     ];
   }
@@ -444,10 +452,51 @@ class AddSaleForm extends _$AddSaleForm {
     unawaited(_refreshHiddenLedgerBalance(partyId));
   }
 
+  Future<String?> _ensurePartyLinked({required bool requireParty}) async {
+    if (!requireParty &&
+        state.billingName.trim().isEmpty &&
+        (state.partyId == null || state.partyId!.isEmpty)) {
+      return null;
+    }
+
+    var parties = ref.read(partiesListProvider);
+    var resolved = resolveTransactionParty(
+      parties: parties,
+      partyId: state.partyId,
+      partyName: state.billingName,
+    );
+
+    if (resolved == null) {
+      try {
+        parties = await ref.read(partyPickerListProvider.future);
+        resolved = resolveTransactionParty(
+          parties: parties,
+          partyId: state.partyId,
+          partyName: state.billingName,
+        );
+      } on Object {
+        // Best-effort refresh before save.
+      }
+    }
+
+    if (resolved == null) {
+      if (requireParty) {
+        if (state.billingName.trim().isEmpty) return kPartyValidationMessage;
+        return 'Select a valid party from the list.';
+      }
+      return null;
+    }
+
+    if (resolved.id != state.partyId ||
+        resolved.name != state.billingName ||
+        state.partyId == null) {
+      applyPartyDetails(resolved);
+    }
+    return null;
+  }
+
   void applyPartyDetails(PartyModel party) {
-    final canViewHiddenLedger = ref
-        .read(permissionServiceProvider)
-        .canViewHiddenLedger;
+    final canViewHiddenLedger = ref.read(canUseHiddenLedgerProvider);
     final loyaltyAvailable = LoyaltyRules.isEligibleParty(party)
         ? _cachedLoyaltyAvailable(party.id)
         : 0.0;
@@ -494,7 +543,7 @@ class AddSaleForm extends _$AddSaleForm {
   }
 
   Future<void> _refreshHiddenLedgerBalance(String partyId) async {
-    if (!ref.read(permissionServiceProvider).canViewHiddenLedger) {
+    if (!ref.read(canUseHiddenLedgerProvider)) {
       state = state.copyWith(clearHiddenLedgerBalance: true);
       return;
     }
@@ -515,9 +564,71 @@ class AddSaleForm extends _$AddSaleForm {
     _repriceLineItemsForPartyTier();
   }
 
-  String? _effectivePriceTier() {
-    if (state.useWholesalePriceOnInvoice) return PriceTier.wholesale;
-    return state.partyPriceTier;
+  bool get _itemWholesaleSettingEnabled =>
+      ref.read(itemSettingsProvider).value?.wholesalePrice ??
+      ItemSettings.defaults().wholesalePrice;
+
+  ItemSettings get _itemSettings =>
+      ref.read(itemSettingsProvider).value ?? ItemSettings.defaults();
+
+  bool get _calculateSalePriceFromMrpDisc =>
+      _itemSettings.vyapar.mrpEnabled &&
+      _itemSettings.vyapar.calculateSalePriceFromMrpDisc;
+
+  bool get _useMrpForBatchTracking =>
+      _itemSettings.vyapar.mrpEnabled &&
+      _itemSettings.vyapar.useMrpForBatchTracking;
+
+  SaleLineItem _repriceLineForWholesaleIfNeeded(SaleLineItem line) {
+    final itemId = line.itemId;
+    if (itemId == null || itemId.isEmpty) return line;
+
+    final inventory = ref
+        .read(inventoryItemListProvider)
+        .where((item) => item.id == itemId)
+        .firstOrNull;
+    if (inventory == null) return line;
+
+    final tierStore = ref.read(itemTierPricesProvider).value ?? {};
+    final catalog = saleItemOptionFromInventory(
+      inventory,
+      tierPrices: tierStore[itemId] ?? const {},
+    );
+
+    return repriceSaleLineForWholesaleRules(
+      line: line,
+      catalog: catalog,
+      itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
+      invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
+      partyPriceTier: state.partyPriceTier,
+    );
+  }
+
+  SaleLineItem _repriceLineForMrpIfNeeded(SaleLineItem line) {
+    final itemId = line.itemId;
+    if (itemId == null || itemId.isEmpty) return line;
+
+    final inventory = ref
+        .read(inventoryItemListProvider)
+        .where((item) => item.id == itemId)
+        .firstOrNull;
+    if (inventory == null) return line;
+
+    final tierStore = ref.read(itemTierPricesProvider).value ?? {};
+    final catalog = saleItemOptionFromInventory(
+      inventory,
+      tierPrices: tierStore[itemId] ?? const {},
+    );
+
+    return repriceSaleLineForMrpRules(
+      line: line,
+      catalog: catalog,
+      calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
+      useMrpForBatchTracking: _useMrpForBatchTracking,
+      itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
+      invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
+      partyPriceTier: state.partyPriceTier,
+    );
   }
 
   List<PaymentTermSetting> _configuredPaymentTerms() {
@@ -550,11 +661,19 @@ class AddSaleForm extends _$AddSaleForm {
   }
 
   Future<void> _repriceLineItemsForPartyTier() async {
-    final partyTier = _effectivePriceTier();
     final fallback = await readInvoiceFallbackTaxPercent(ref);
     final tierStore = ref.read(itemTierPricesProvider).value ?? {};
     final inventory = ref.read(inventoryItemListProvider);
     final inventoryById = {for (final item in inventory) item.id: item};
+
+    final partyId = state.partyId;
+    final partyWiseByItem = partyId != null && partyId.isNotEmpty
+        ? await readPartyWiseLastSaleUnitPricesForItems(
+            ref,
+            partyId: partyId,
+            itemIds: state.items.map((l) => l.itemId).whereType<String>(),
+          )
+        : const <String, double>{};
 
     final items = state.items.map((line) {
       if (line.priceManuallyOverridden || line.itemId == null) return line;
@@ -569,9 +688,14 @@ class AddSaleForm extends _$AddSaleForm {
       return applyCatalogItemToLine(
         line,
         catalogItem,
-        partyPriceTier: partyTier,
+        partyPriceTier: state.partyPriceTier,
         resetQtyWhenEmpty: false,
         fallbackTaxPercent: fallback,
+        partyWiseUnitPrice: partyWiseByItem[line.itemId],
+        itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
+        invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
+        calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
+        useMrpForBatchTracking: _useMrpForBatchTracking,
       );
     }).toList();
 
@@ -622,7 +746,12 @@ class AddSaleForm extends _$AddSaleForm {
       dueDate: dueDate,
       receivedEnabled: type == SaleType.credit && state.receivedEnabled,
       payments: type == SaleType.cash
-          ? [payments.first.copyWith(type: 'Cash', amount: _invoiceTotalAfterLoyalty())]
+          ? [
+              payments.first.copyWith(
+                type: 'Cash',
+                amount: _invoiceTotalAfterLoyalty(),
+              ),
+            ]
           : payments,
       isDirty: true,
     );
@@ -715,8 +844,7 @@ class AddSaleForm extends _$AddSaleForm {
     final features = ref.read(saleTransactionFeaturesProvider);
     final totalsSettings = ref.read(saleTransactionTotalsSettingsProvider);
     final settings = ref.read(saleInvoiceSettingsProvider).value;
-    final target =
-        header.cashSaleByDefault ? SaleType.cash : SaleType.credit;
+    final target = header.cashSaleByDefault ? SaleType.cash : SaleType.credit;
 
     final payments = [...state.payments];
     if (payments.isEmpty) {
@@ -753,13 +881,13 @@ class AddSaleForm extends _$AddSaleForm {
       final due = target == SaleType.cash
           ? null
           : _dueDateForCurrentPaymentTerms(next.invoiceDate) ??
-              (next.invoiceDate != null
-                  ? dueDateFromPaymentTerm(
-                      invoiceDate: next.invoiceDate!,
-                      termName: defaultTerm.name,
-                      terms: terms,
-                    )
-                  : null);
+                (next.invoiceDate != null
+                    ? dueDateFromPaymentTerm(
+                        invoiceDate: next.invoiceDate!,
+                        termName: defaultTerm.name,
+                        terms: terms,
+                      )
+                    : null);
       next = next.copyWith(
         paymentTerms: defaultTerm.name,
         dueDate: due,
@@ -825,7 +953,9 @@ class AddSaleForm extends _$AddSaleForm {
   }
 
   void updateTransactionDiscountPercent(double value) {
-    if (!ref.read(saleTransactionTotalsSettingsProvider).transactionWiseDiscount) {
+    if (!ref
+        .read(saleTransactionTotalsSettingsProvider)
+        .transactionWiseDiscount) {
       return;
     }
     final clamped = value.clamp(0, 100).toDouble();
@@ -854,8 +984,11 @@ class AddSaleForm extends _$AddSaleForm {
   void updateLineItem(int index, SaleLineItem item) {
     if (index < 0 || index >= state.items.length) return;
     final previous = state.items[index];
+    final repriced = _repriceLineForMrpIfNeeded(
+      _repriceLineForWholesaleIfNeeded(item),
+    );
     final items = [...state.items];
-    items[index] = item;
+    items[index] = repriced;
     final clearBillTax =
         item.taxPercent > 0 && isBillLevelTaxActive(state.taxOption);
     state = state.copyWith(
@@ -864,7 +997,7 @@ class AddSaleForm extends _$AddSaleForm {
       isDirty: true,
       clearSaveError: true,
     );
-    rememberInvoiceLineTaxIfChanged(ref, previous, item);
+    rememberInvoiceLineTaxIfChanged(ref, previous, repriced);
   }
 
   Future<void> selectCatalogItem(
@@ -877,12 +1010,22 @@ class AddSaleForm extends _$AddSaleForm {
     // Use cached tax only — never await remote commerce settings here.
     // Offline / unreachable API must not prevent adding a selected item.
     final fallback = ref.read(invoiceFallbackTaxPercentProvider).value;
+    final partyWisePrice = await readPartyWiseLastSaleUnitPrice(
+      ref,
+      partyId: state.partyId,
+      itemId: catalogItem.id,
+    );
     final applied = applyCatalogItemToLine(
       line,
       catalogItem,
-      partyPriceTier: _effectivePriceTier(),
+      partyPriceTier: state.partyPriceTier,
       fallbackTaxPercent: fallback,
-    ).copyWith(mrp: catalogItem.salePrice);
+      partyWiseUnitPrice: partyWisePrice,
+      itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
+      invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
+      calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
+      useMrpForBatchTracking: _useMrpForBatchTracking,
+    );
     if (applied.taxPercent > 0) {
       unawaited(rememberInvoiceLineTax(ref, applied.taxPercent));
     }
@@ -1091,16 +1234,26 @@ class AddSaleForm extends _$AddSaleForm {
 
   Future<String?> saveDraft() async {
     if (state.isSaving) return null;
+    final partyError = await _ensurePartyLinked(requireParty: false);
+    if (partyError != null) {
+      state = state.copyWith(showValidationErrors: true, saveError: partyError);
+      return partyError;
+    }
     if (!validate()) return _validationError();
 
     state = state.copyWith(isSaving: true, clearSaveError: true);
     try {
       final service = await ref.read(salesServiceProvider.future);
       final isGstFormal = ref.read(gstFormalDocumentProvider);
+      final calculateTaxOnMrp =
+          _itemSettings.vyapar.mrpEnabled &&
+          _itemSettings.itemWiseTax &&
+          _itemSettings.calculateTaxBasedOnMrp;
       final document = await service.saveDraft(
         state,
         itemNameToId: _itemNameToId(),
         isGstFormal: isGstFormal,
+        calculateTaxBasedOnMrp: calculateTaxOnMrp,
       );
       final synced = await syncTransactionAttachments(
         ref,
@@ -1148,6 +1301,12 @@ class AddSaleForm extends _$AddSaleForm {
   }) async {
     if (state.isSaving) return const AddSaleSaveResult();
 
+    final partyError = await _ensurePartyLinked(requireParty: finalize);
+    if (partyError != null) {
+      state = state.copyWith(showValidationErrors: true, saveError: partyError);
+      return AddSaleSaveResult(error: partyError);
+    }
+
     if (!validate(finalize: finalize)) {
       return AddSaleSaveResult(error: _validationError(finalize: finalize));
     }
@@ -1155,7 +1314,10 @@ class AddSaleForm extends _$AddSaleForm {
     if (finalize) {
       final stockError = validateSaleLinesForNegativeStock(ref, state.items);
       if (stockError != null) {
-        state = state.copyWith(showValidationErrors: true, saveError: stockError);
+        state = state.copyWith(
+          showValidationErrors: true,
+          saveError: stockError,
+        );
         return AddSaleSaveResult(error: stockError);
       }
     }
@@ -1169,6 +1331,7 @@ class AddSaleForm extends _$AddSaleForm {
       var pointsAvailable = 0.0;
       var loyaltyPointsUsedForExpense = 0.0;
       if (finalize) {
+        final linesForCatalogPrice = List<SaleLineItem>.from(state.items);
         final invoiceTotal = _invoiceTotalAfterLoyalty();
         final loyaltyPointsUsed = state.loyaltyPointsUsed;
         loyaltyPointsUsedForExpense = loyaltyPointsUsed;
@@ -1240,10 +1403,20 @@ class AddSaleForm extends _$AddSaleForm {
           ref,
           documentId: result.document.id,
         );
+
+        await applyUpdateSalePriceFromTransaction(
+          ref,
+          lines: saleTxnPricesFromSaleLines(linesForCatalogPrice),
+        );
       } else {
+        final calculateTaxOnMrp =
+            _itemSettings.vyapar.mrpEnabled &&
+            _itemSettings.itemWiseTax &&
+            _itemSettings.calculateTaxBasedOnMrp;
         final document = await service.saveDraft(
           state,
           itemNameToId: _itemNameToId(),
+          calculateTaxBasedOnMrp: calculateTaxOnMrp,
         );
         final synced = await syncTransactionAttachments(
           ref,

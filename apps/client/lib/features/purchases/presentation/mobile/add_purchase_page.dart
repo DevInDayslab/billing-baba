@@ -15,6 +15,7 @@ import 'package:billing_baba/features/settings/application/gst_tax_settings_prov
 import 'package:billing_baba/features/purchases/utils/purchase_line_item_catalog.dart';
 import 'package:billing_baba/features/inventory/application/barcode_scan_handler.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/screens/mobile_barcode_scanner_screen.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
@@ -97,7 +98,7 @@ class _MobileAddPurchasePageState extends ConsumerState<MobileAddPurchasePage> {
   }
 
   Future<void> _addLine() async {
-    final result = await pickMobileDocumentItem(context);
+    final result = await pickMobileDocumentItem(context, isPurchase: true);
     if (result == null) return;
     final notifier = _notifier();
     final items = _form().items;
@@ -185,6 +186,10 @@ class _MobileAddPurchasePageState extends ConsumerState<MobileAddPurchasePage> {
     final confirmed = form.items
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
+    final purchaseTableSettings = ref.watch(
+      purchaseLineItemTableSettingsProvider,
+    );
+    final lineEditFields = mobilePurchaseLineEditFields(ref);
     final partySelected = form.party.trim().isNotEmpty;
     final visibility = MobileDocumentVisibility(
       showDocumentNumber: _visibility.showDocumentNumber,
@@ -351,7 +356,8 @@ class _MobileAddPurchasePageState extends ConsumerState<MobileAddPurchasePage> {
                     name: item.itemName,
                     qtyLabel:
                         '${item.qty} × ${MobileDocumentItemsSection.formatAmount(ref, item.pricePerUnit)}',
-                    amountLabel: MobileDocumentItemsSection.formatAmount(ref, 
+                    amountLabel: MobileDocumentItemsSection.formatAmount(
+                      ref,
                       item.amount,
                     ),
                   ),
@@ -373,13 +379,14 @@ class _MobileAddPurchasePageState extends ConsumerState<MobileAddPurchasePage> {
                 final draft = await showMobileDocumentLineEditSheet(
                   context: context,
                   itemName: item.itemName,
-                  fields: MobileDocumentLineEditFields.purchase,
+                  fields: lineEditFields,
                   initial: MobileDocumentLineEditDraft(
                     qty: item.qty,
                     unit: item.unit,
                     pricePerUnit: item.pricePerUnit,
                     taxPercent: item.taxPercent,
                     description: item.description,
+                    freeQty: item.freeQty,
                   ),
                 );
                 if (draft == null || !mounted) return;
@@ -391,6 +398,7 @@ class _MobileAddPurchasePageState extends ConsumerState<MobileAddPurchasePage> {
                     pricePerUnit: draft.pricePerUnit,
                     taxPercent: draft.taxPercent,
                     description: draft.description,
+                    freeQty: draft.freeQty,
                   ),
                 );
               },

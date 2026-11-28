@@ -21,55 +21,58 @@ class CashAndBankPage extends ConsumerWidget {
     final balancesAsync = ref.watch(bankAccountBalancesProvider);
 
     final body = accountsAsync.when(
-        data: (accounts) {
-          final balanceMap = {
-            for (final b in balancesAsync.asData?.value ??
-                <BankAccountBalanceDto>[])
-              b.accountId: b.balance,
-          };
-          if (accounts.isEmpty) {
-            return const Center(child: Text('No accounts yet. Sync or add a bank.'));
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            itemCount: accounts.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (context, index) {
-              final account = accounts[index];
-              final balance = balanceMap[account.id] ?? account.openingBalance;
-              return Card(
-                child: ListTile(
-                  title: Text(account.label),
-                  subtitle: Text(
-                    account.isCash
-                        ? 'Cash in hand'
-                        : [account.ifsc, account.accountNumber]
-                            .where((e) => e != null && e.isNotEmpty)
-                            .join(' · '),
-                  ),
-                  trailing: Text(
-                    balance,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  onTap: account.isCash
-                      ? null
-                      : () {
-                          context.push(
-                            AppRoutes.reports,
-                            extra: ReportsNavIntent.businessStatus(
-                              BusinessStatusReportSubSection.bankStatement,
-                              bankAccountId: account.id,
-                            ),
-                          );
-                        },
-                ),
-              );
-            },
+      data: (accounts) {
+        final balanceMap = {
+          for (final b
+              in balancesAsync.asData?.value ?? <BankAccountBalanceDto>[])
+            b.accountId: b.balance,
+        };
+        if (accounts.isEmpty) {
+          return const Center(
+            child: Text('No accounts yet. Sync or add a bank.'),
           );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-      );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          itemCount: accounts.length,
+          separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+          itemBuilder: (context, index) {
+            final account = accounts[index];
+            final balance = balanceMap[account.id] ?? account.openingBalance;
+            return Card(
+              child: ListTile(
+                title: Text(account.label),
+                subtitle: Text(
+                  account.isCash
+                      ? 'Cash in hand'
+                      : [
+                          account.ifsc,
+                          account.accountNumber,
+                        ].where((e) => e != null && e.isNotEmpty).join(' · '),
+                ),
+                trailing: Text(
+                  balance,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                onTap: account.isCash
+                    ? null
+                    : () {
+                        context.push(
+                          AppRoutes.reports,
+                          extra: ReportsNavIntent.businessStatus(
+                            BusinessStatusReportSubSection.bankStatement,
+                            bankAccountId: account.id,
+                          ),
+                        );
+                      },
+              ),
+            );
+          },
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Center(child: Text('Error: $e')),
+    );
 
     final fab = FloatingActionButton.extended(
       onPressed: () => _showAddBankDialog(context, ref),
@@ -136,8 +139,7 @@ class CashAndBankPage extends ConsumerWidget {
               TextFormField(
                 controller: ifscController,
                 decoration: const InputDecoration(labelText: 'IFSC (optional)'),
-                validator: (v) =>
-                    validateIfsc(v) ? null : 'Invalid IFSC',
+                validator: (v) => validateIfsc(v) ? null : 'Invalid IFSC',
               ),
             ],
           ),

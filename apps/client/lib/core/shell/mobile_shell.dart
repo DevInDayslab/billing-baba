@@ -3,9 +3,13 @@ import 'dart:async';
 import 'package:billing_baba/core/platform/mobile_platform_scope.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/routing/mobile_document_routes.dart';
+import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/application/mobile_home_controller.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_order_notification_watcher.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_vendor_notification_watcher.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_overlay.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/application/mobile_home_models.dart';
 import 'package:billing_baba/shared/image/image_startup_warmup.dart';
@@ -53,11 +57,11 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     final location = router.state.uri.path;
     final alreadyAtRoot = location == destination.route;
 
-    // Re-selecting Home always restores the default transactions view.
+    // Coming back to Home always opens Business Overview.
     if (tab == MobileNavTab.home) {
       ref
           .read(mobileHomeControllerProvider.notifier)
-          .setView(MobileHomeView.transactionDetails);
+          .setView(MobileHomeView.businessOverview);
     }
 
     if (tab == MobileNavTab.parties) {
@@ -76,8 +80,19 @@ class _MobileShellState extends ConsumerState<MobileShell> {
     }
   }
 
+  /// The child is owned by GoRouter and may contain a Navigator/page subtree
+  /// with global keys. Keeping the previous child alive during an
+  /// AnimatedSwitcher transition can temporarily mount the same route key
+  /// twice when switching tabs, which causes duplicate GlobalKey errors and
+  /// truncates the active form on iOS. Let GoRouter replace the child directly.
+  Widget _routeBody() {
+    return widget.child;
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.watch(nazdikwalaOnlineOrderNotificationWatcherProvider);
+    ref.watch(nazdikwalaVendorNotificationWatcherProvider);
     final location = GoRouter.of(context).state.uri.path;
     final currentTab = MobileNavDestinations.tabForLocation(location);
     final hideBottomNav =
@@ -86,19 +101,28 @@ class _MobileShellState extends ConsumerState<MobileShell> {
         location == AppRoutes.utilitiesAddItemsBarcode ||
         MobileDocumentRoutes.hidesBottomNavigation(location);
 
-    return MobilePlatformScope(
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: AppTheme.lightSystemUi,
-        child: Scaffold(
-          backgroundColor: AppColors.background,
-          extendBody: true,
-          body: widget.child,
-          bottomNavigationBar: hideBottomNav
-              ? null
-              : MobileBottomNavigation(
-                  currentTab: currentTab,
-                  onTabSelected: _onTabSelected,
-                ),
+    return ShellSystemBackScope(
+      onBeforeHome: () {
+        ref
+            .read(mobileHomeControllerProvider.notifier)
+            .setView(MobileHomeView.businessOverview);
+      },
+      child: MobilePlatformScope(
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.lightSystemUi,
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            extendBody: true,
+            body: NazdikwalaOrderPopupOverlay(
+              child: _routeBody(),
+            ),
+            bottomNavigationBar: hideBottomNav
+                ? null
+                : MobileBottomNavigation(
+                    currentTab: currentTab,
+                    onTabSelected: _onTabSelected,
+                  ),
+          ),
         ),
       ),
     );

@@ -10,8 +10,7 @@ class LoanAccountLocalSource {
   Stream<List<LoanAccountDto>> watchActive(String businessId) {
     return (_db.select(_db.loanAccountsLocal)
           ..where(
-            (t) =>
-                t.businessId.equals(businessId) & t.isDeleted.equals(false),
+            (t) => t.businessId.equals(businessId) & t.isDeleted.equals(false),
           )
           ..orderBy([(t) => OrderingTerm.asc(t.name)]))
         .watch()
@@ -31,10 +30,11 @@ class LoanAccountLocalSource {
   }
 
   Future<LoanAccountDto?> getById(String id) async {
-    final row = await (_db.select(
-      _db.loanAccountsLocal,
-    )..where((t) => t.id.equals(id) & t.isDeleted.equals(false)))
-        .getSingleOrNull();
+    final row =
+        await (_db.select(
+              _db.loanAccountsLocal,
+            )..where((t) => t.id.equals(id) & t.isDeleted.equals(false)))
+            .getSingleOrNull();
     return row == null ? null : _toDto(row);
   }
 

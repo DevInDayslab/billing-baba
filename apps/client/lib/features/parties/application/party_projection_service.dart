@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/parties/data/party_payment_ledger_local_sync.dart';
 import 'package:billing_baba/features/parties/data/party_ledger_local_data_source.dart';
 import 'package:billing_baba/features/parties/data/party_timeline_sources.dart';
 import 'package:billing_baba/features/parties/models/party_ledger_model.dart';
@@ -325,6 +326,26 @@ class PartyProjectionService {
 
     for (final doc in salesDocs) {
       if (doc.status != 'finalized') continue;
+
+      if (doc.documentType ==
+          PartyPaymentLedgerLocalSync.paymentInDocumentType) {
+        final amount = parseTimelineMoney(doc.totalAmount);
+        if (amount <= 0) continue;
+        entries.add(
+          _LedgerEntryDraft(
+            id: 'payment-in:${doc.id}',
+            date: doc.documentDate,
+            createdAt: doc.createdAt,
+            entryType: 'payment',
+            debit: 0,
+            credit: amount,
+            referenceId: doc.id,
+            referenceType: 'payments',
+          ),
+        );
+        continue;
+      }
+
       if (!ledgerSalesDocumentTypes.contains(doc.documentType)) continue;
 
       final total = parseTimelineMoney(doc.totalAmount);
@@ -362,6 +383,26 @@ class PartyProjectionService {
 
     for (final doc in purchaseDocs) {
       if (doc.status != 'finalized') continue;
+
+      if (doc.documentType ==
+          PartyPaymentLedgerLocalSync.paymentOutDocumentType) {
+        final amount = parseTimelineMoney(doc.totalAmount);
+        if (amount <= 0) continue;
+        entries.add(
+          _LedgerEntryDraft(
+            id: 'payment-out:${doc.id}',
+            date: doc.documentDate,
+            createdAt: doc.createdAt,
+            entryType: 'payment',
+            debit: amount,
+            credit: 0,
+            referenceId: doc.id,
+            referenceType: 'payments',
+          ),
+        );
+        continue;
+      }
+
       if (!ledgerPurchaseDocumentTypes.contains(doc.documentType)) continue;
 
       final total = parseTimelineMoney(doc.totalAmount);

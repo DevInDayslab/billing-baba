@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/shared/utils/desktop_global_text_selection_fix.dart';
+import 'package:billing_baba/features/gst_reference/models/hsn_sac_input_formatters.dart';
+import 'package:billing_baba/features/gst_reference/models/hsn_sac_entry.dart';
+import 'package:billing_baba/features/gst_reference/presentation/select_hsn_sac_dialog.dart';
 import 'package:billing_baba/features/inventory/application/inventory_brands_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_search_provider.dart';
@@ -11,6 +15,7 @@ import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_category_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternative_items_field.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_field.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/brands/mobile_add_brand_sheet.dart';
 import 'package:collection/collection.dart';
@@ -25,13 +30,12 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
     required this.itemType,
     required this.itemNameController,
     required this.itemCodeController,
-    required this.descriptionController,
     required this.hsnController,
     required this.itemNameError,
+    this.itemNameErrorText,
     required this.baseUnitError,
     required this.onItemNameChanged,
     required this.onItemCodeChanged,
-    required this.onDescriptionChanged,
     required this.onHsnChanged,
     required this.onAssignCode,
     required this.onSelectUnit,
@@ -46,9 +50,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
     required this.onAddManufacturingDetails,
     this.onScanBarcode,
     this.showCategory = true,
-    this.showDescription = true,
     this.showHsnSacCode = true,
-    this.descriptionFieldLabel = 'Description',
     this.showManufacturing = false,
     this.selectedAlternativeItemIds = const [],
     this.excludeAlternativeItemId,
@@ -60,13 +62,12 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
   final ItemType itemType;
   final TextEditingController itemNameController;
   final TextEditingController itemCodeController;
-  final TextEditingController descriptionController;
   final TextEditingController hsnController;
   final bool itemNameError;
+  final String? itemNameErrorText;
   final bool baseUnitError;
   final ValueChanged<String> onItemNameChanged;
   final ValueChanged<String> onItemCodeChanged;
-  final ValueChanged<String> onDescriptionChanged;
   final ValueChanged<String> onHsnChanged;
   final VoidCallback onAssignCode;
   final VoidCallback onSelectUnit;
@@ -81,9 +82,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
   final VoidCallback onAddManufacturingDetails;
   final VoidCallback? onScanBarcode;
   final bool showCategory;
-  final bool showDescription;
   final bool showHsnSacCode;
-  final String descriptionFieldLabel;
   final bool showManufacturing;
   final List<String> selectedAlternativeItemIds;
   final String? excludeAlternativeItemId;
@@ -101,11 +100,26 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
   String? get _nameFieldErrorText {
     final parts = <String>[
       if (itemNameError)
-        _isProduct ? 'Item name is required' : 'Service name is required',
+        itemNameErrorText ??
+            (_isProduct ? 'Item name is required' : 'Service name is required'),
       if (baseUnitError) 'Please select a base unit.',
     ];
     if (parts.isEmpty) return null;
     return parts.join('\n');
+  }
+
+  Future<void> _openHsnSacPicker(BuildContext context) async {
+    final scope = _isProduct
+        ? HsnSacPickerScope.goods
+        : HsnSacPickerScope.services;
+    final code = await showSelectHsnSacDialog(
+      context,
+      scope: scope,
+      initialQuery: hsnController.text,
+    );
+    if (code == null) return;
+    applyPickedValueToField(hsnController, code, context: context);
+    onHsnChanged(code);
   }
 
   @override
@@ -130,6 +144,7 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
               controller: itemNameController,
               label: nameLabel,
               hint: nameLabel,
+              inputFormatters: const [UpperCaseTextFormatter()],
               hasError: itemNameError || baseUnitError,
               errorText: _nameFieldErrorText,
               helperText: baseUnitError ? null : _unitHelper,
@@ -203,25 +218,20 @@ class MobileAddItemGeneralSection extends ConsumerWidget {
                 onChanged: onAlternativeItemIdsChanged!,
               ),
             ],
-            if (showDescription) ...[
-              const SizedBox(height: MobileAddItemTheme.fieldSpacing),
-              MobileAddItemField(
-                controller: descriptionController,
-                label: descriptionFieldLabel,
-                hint: descriptionFieldLabel,
-                maxLines: 3,
-                onChanged: onDescriptionChanged,
-              ),
-            ],
             if (showHsnSacCode) ...[
               const SizedBox(height: MobileAddItemTheme.fieldSpacing),
               MobileAddItemField(
                 controller: hsnController,
                 label: taxLabel,
                 hint: taxLabel,
+                keyboardType: TextInputType.number,
+                enableInteractiveSelection: false,
+                inputFormatters: HsnSacInputFormatters.digitsOnly(
+                  isService: itemType == ItemType.service,
+                ),
                 onChanged: onHsnChanged,
                 suffixIcon: IconButton(
-                  onPressed: () {},
+                  onPressed: () => unawaited(_openHsnSacPicker(context)),
                   icon: const Icon(
                     LucideIcons.search,
                     size: 20,

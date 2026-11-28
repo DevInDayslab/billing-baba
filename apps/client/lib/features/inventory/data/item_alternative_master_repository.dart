@@ -9,6 +9,7 @@ import 'package:billing_baba/features/inventory/data/item_alternatives_remote_da
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
 import 'package:billing_baba/features/inventory/data/models/item_alternative_dto.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _itemAlternativesEntity = 'item_alternatives';
@@ -60,6 +61,7 @@ class ItemAlternativeMasterRepository {
     String itemId,
     String alternativeItemId,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     await _hydrateItemIfEmpty(businessId, itemId);
 
@@ -114,6 +116,7 @@ class ItemAlternativeMasterRepository {
     String alternativeItemId, {
     String? relationId,
   }) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     ItemAlternativeTableData? existing;
     final trimmedRelationId = relationId?.trim();
@@ -153,6 +156,7 @@ class ItemAlternativeMasterRepository {
     String itemId,
     List<String> orderedAlternativeItemIds,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.listActiveRowsForItem(businessId, itemId);
     final byAltId = {
@@ -197,6 +201,7 @@ class ItemAlternativeMasterRepository {
     String itemId,
     List<String> alternativeItemIds,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final cleaned = <String>[];
     for (final id in alternativeItemIds) {
@@ -289,6 +294,7 @@ class ItemAlternativeMasterRepository {
 
   /// Soft-deletes every alternative owned by [itemId] and enqueues DELETE sync jobs.
   Future<void> removeAllForItem(String itemId) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.listActiveRowsForItem(businessId, itemId);
     if (existing.isEmpty) return;
@@ -311,6 +317,7 @@ class ItemAlternativeMasterRepository {
 
   /// Soft-deletes rows where [itemId] is referenced as an alternative on other items.
   Future<void> removeAllReferencingItem(String itemId) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.listActiveRowsReferencingItem(
       businessId,

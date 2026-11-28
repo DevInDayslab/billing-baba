@@ -57,6 +57,7 @@ _ItemImageDto _$ItemImageDtoFromJson(Map<String, dynamic> json) =>
       thumbnailUrl: json['thumbnail_url'] as String?,
       mediumUrl: json['medium_url'] as String?,
       mediaAssetId: json['media_asset_id'] as String?,
+      mimeType: json['mime_type'] as String?,
     );
 
 Map<String, dynamic> _$ItemImageDtoToJson(_ItemImageDto instance) =>
@@ -70,6 +71,7 @@ Map<String, dynamic> _$ItemImageDtoToJson(_ItemImageDto instance) =>
       'thumbnail_url': instance.thumbnailUrl,
       'medium_url': instance.mediumUrl,
       'media_asset_id': instance.mediaAssetId,
+      'mime_type': instance.mimeType,
     };
 
 _ItemLocationSummaryDto _$ItemLocationSummaryDtoFromJson(

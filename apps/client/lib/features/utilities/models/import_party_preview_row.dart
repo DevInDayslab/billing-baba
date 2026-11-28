@@ -35,9 +35,7 @@ class ImportPartyPreviewRow {
   final AddPartyResult? importResult;
 
   bool get canImport =>
-      status == ImportRowStatus.valid &&
-      isSelected &&
-      importResult != null;
+      status == ImportRowStatus.valid && isSelected && importResult != null;
 
   ImportPartyPreviewRow copyWith({
     ImportRowStatus? status,

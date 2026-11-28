@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/auth/models/auth_session.dart';
+import 'package:billing_baba/features/business/models/business_model.dart';
 
 class CreateBusinessRequest {
   const CreateBusinessRequest({
@@ -12,6 +13,8 @@ class CreateBusinessRequest {
     this.state,
     this.currency,
     this.address,
+    this.pincode,
+    this.upiId,
     this.refreshToken,
   });
 
@@ -25,6 +28,8 @@ class CreateBusinessRequest {
   final String? state;
   final String? currency;
   final String? address;
+  final String? pincode;
+  final String? upiId;
   final String? refreshToken;
 
   Map<String, dynamic> toJson() => {
@@ -40,6 +45,8 @@ class CreateBusinessRequest {
     if (state != null && state!.isNotEmpty) 'state': state,
     if (currency != null && currency!.isNotEmpty) 'currency': currency,
     if (address != null && address!.isNotEmpty) 'address': address,
+    if (pincode != null && pincode!.isNotEmpty) 'pincode': pincode,
+    if (upiId != null && upiId!.isNotEmpty) 'upi_id': upiId,
     if (refreshToken != null && refreshToken!.isNotEmpty)
       'refresh_token': refreshToken,
   };
@@ -69,6 +76,8 @@ class BusinessDetailDto {
     this.isShared = false,
     this.logoUrl,
     this.scheduledDeletionAt,
+    this.createdAt,
+    this.syncStatus = SyncStatus.on,
   });
 
   factory BusinessDetailDto.fromJson(Map<String, dynamic> json) {
@@ -85,6 +94,8 @@ class BusinessDetailDto {
       isShared: json['is_shared'] as bool? ?? false,
       logoUrl: json['logo_url'] as String?,
       scheduledDeletionAt: _parseDate(json['scheduled_deletion_at']),
+      createdAt: _parseDate(json['created_at']),
+      syncStatus: json['sync_status'] == 'off' ? SyncStatus.off : SyncStatus.on,
     );
   }
 
@@ -105,4 +116,6 @@ class BusinessDetailDto {
   final bool isShared;
   final String? logoUrl;
   final DateTime? scheduledDeletionAt;
+  final DateTime? createdAt;
+  final SyncStatus syncStatus;
 }

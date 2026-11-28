@@ -537,13 +537,22 @@ abstract final class SearchRegistry {
   static List<SearchItem> visiblePages(
     PermissionService permissions, {
     GeneralSettings? generalSettings,
+    bool hiddenLedgerEnabled = true,
+    bool showCompanySwitcher = true,
   }) {
     final general = generalSettings ?? GeneralSettings.defaults();
     return pages
         .where((item) {
           final route = item.route;
           if (route == null) return true;
-          if (!NavigationPermissionRegistry.isVisible(route, permissions)) {
+          if (route == AppRoutes.businessList && !showCompanySwitcher) {
+            return false;
+          }
+          if (!NavigationPermissionRegistry.isVisible(
+            route,
+            permissions,
+            hiddenLedgerEnabled: hiddenLedgerEnabled,
+          )) {
             return false;
           }
           return general.isTransactionPathEnabled(route);

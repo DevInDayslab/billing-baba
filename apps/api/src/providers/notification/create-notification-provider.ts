@@ -22,7 +22,9 @@ export function createNotificationProvider(
       accountSid: twilioAccountSid,
       authToken: twilioAuthToken,
       phoneNumber: twilioPhoneNumber,
+      invoiceNotificationContentSid: config.twilioContentSidInvoiceNotification,
       paymentReminderContentSid: config.twilioContentSidPaymentReminder,
+      businessInvitationContentSid: config.twilioContentSidBusinessInvitation,
     });
   }
 

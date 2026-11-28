@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/subscription/application/payment_state_provider.dart';
@@ -256,7 +257,9 @@ class _PaymentProcessingPageState extends ConsumerState<PaymentProcessingPage>
                   const SizedBox(height: 24),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  'Powered by Razorpay',
+                  AppConfig.useAppleBilling
+                      ? 'Secure payment with the App Store'
+                      : 'Powered by Razorpay',
                   style: TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary.withValues(alpha: 0.8),

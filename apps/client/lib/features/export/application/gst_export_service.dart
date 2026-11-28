@@ -62,7 +62,8 @@ abstract final class GstExportService {
           sheetName: 'Warnings',
           headers: const ['Code', 'Message', 'Count'],
           rows: [
-            for (final w in envelope.warnings) [w.code, w.message, '${w.count}'],
+            for (final w in envelope.warnings)
+              [w.code, w.message, '${w.count}'],
           ],
         ),
       );

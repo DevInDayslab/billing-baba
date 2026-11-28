@@ -229,34 +229,34 @@ class _DesktopAddItemImageEditorDialogState
         unawaited(_requestClose());
       },
       child: Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      child: SizedBox(
-        width: _dialogWidth,
-        height: _dialogHeight,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildHeader(),
-            const Divider(height: 1),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildSidebar(),
-                  Expanded(child: _buildCropCanvas()),
-                ],
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        child: SizedBox(
+          width: _dialogWidth,
+          height: _dialogHeight,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeader(),
+              const Divider(height: 1),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildSidebar(),
+                    Expanded(child: _buildCropCanvas()),
+                  ],
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            _buildToolbar(),
-            const Divider(height: 1),
-            _buildFooter(),
-          ],
+              const Divider(height: 1),
+              _buildToolbar(),
+              const Divider(height: 1),
+              _buildFooter(),
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 

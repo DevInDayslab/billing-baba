@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/desktop_app_toast.dart';
 import 'package:flutter/material.dart';
 
 export 'mobile_document_form_scaffold.dart';
@@ -13,6 +14,7 @@ export 'mobile_form_fields.dart';
 export 'mobile_form_scaffold.dart';
 export 'mobile_item_picker_sheet.dart';
 export 'mobile_line_items_editor.dart';
+export 'mobile_transaction_line_edit_fields.dart';
 export 'mobile_offline_banner.dart';
 export 'mobile_party_picker_sheet.dart';
 export 'mobile_select_spinner_dialog.dart';
@@ -25,12 +27,18 @@ void showMobileFormResult(
 }) {
   if (error != null) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error)),
+      billingFeedbackSnackBar(
+        message: error,
+        variant: DesktopToastVariant.error,
+      ),
     );
     return;
   }
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(successMessage)),
+    billingFeedbackSnackBar(
+      message: successMessage,
+      variant: DesktopToastVariant.success,
+    ),
   );
   // Explicit pop — maybePop is blocked by PopScope(canPop: false) on forms.
   Navigator.of(context).pop();

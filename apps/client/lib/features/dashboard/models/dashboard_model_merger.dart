@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/dashboard/application/local_business_metrics_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_model.dart';
 import 'package:billing_baba/features/dashboard/models/requests/dashboard_requests.dart';
 import 'package:billing_baba/features/dashboard/utils/dashboard_trend_series.dart';
@@ -46,24 +47,33 @@ abstract final class DashboardModelMerger {
     );
   }
 
+  @visibleForTesting
+  static DashboardOverviewModel mergeOverview(
+    DashboardOverviewModel remote,
+    DashboardOverviewModel local,
+  ) => _mergeOverview(remote, local);
+
   static DashboardOverviewModel _mergeOverview(
     DashboardOverviewModel remote,
     DashboardOverviewModel local,
   ) {
+    // Local ledger wins when this device already has outstanding. When local
+    // is still empty, keep the server totals so another device is not stuck at 0.
+    final useRemoteReceivable =
+        local.totalReceivable == 0 && remote.totalReceivable != 0;
+    final useRemotePayable =
+        local.totalPayable == 0 && remote.totalPayable != 0;
     return DashboardOverviewModel(
-      totalReceivable: _preferLocalAmount(
-        remote.totalReceivable,
-        local.totalReceivable,
-      ),
-      receivablePartyCount: _preferLocalCount(
-        remote.receivablePartyCount,
-        local.receivablePartyCount,
-      ),
-      totalPayable: _preferLocalAmount(remote.totalPayable, local.totalPayable),
-      payablePartyCount: _preferLocalCount(
-        remote.payablePartyCount,
-        local.payablePartyCount,
-      ),
+      totalReceivable: useRemoteReceivable
+          ? remote.totalReceivable
+          : local.totalReceivable,
+      receivablePartyCount: useRemoteReceivable
+          ? remote.receivablePartyCount
+          : local.receivablePartyCount,
+      totalPayable: useRemotePayable ? remote.totalPayable : local.totalPayable,
+      payablePartyCount: useRemotePayable
+          ? remote.payablePartyCount
+          : local.payablePartyCount,
     );
   }
 

@@ -4,12 +4,19 @@ import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/models/transaction_form_extras.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_keys.dart';
+import 'package:billing_baba/features/settings/data/business_client_preferences_sync.dart';
 
 class SaleInvoiceSettingsRepository {
-  SaleInvoiceSettingsRepository(this._storage, this._businessId);
+  SaleInvoiceSettingsRepository(
+    this._storage,
+    this._businessId, {
+    BusinessClientPreferencesSync? cloudSync,
+  }) : _cloudSync = cloudSync;
 
   final StorageService _storage;
   final String _businessId;
+  final BusinessClientPreferencesSync? _cloudSync;
 
   String get _key => '${StorageKeys.saleInvoiceSettings}_$_businessId.json';
 
@@ -28,7 +35,12 @@ class SaleInvoiceSettingsRepository {
   }
 
   Future<void> save(SaleInvoiceSettings settings) async {
-    await _storage.write(_key, jsonEncode(_toJson(settings)));
+    final json = _toJson(settings);
+    await _storage.write(_key, jsonEncode(json));
+    await _cloudSync?.pushPreference(
+      BusinessClientPreferenceKeys.saleInvoice,
+      json,
+    );
   }
 
   Map<String, dynamic> _toJson(SaleInvoiceSettings settings) {
@@ -39,6 +51,8 @@ class SaleInvoiceSettingsRepository {
       'billingNameOfParties': settings.billingNameOfParties,
       'poDetailsForCustomer': settings.poDetailsForCustomer,
       'addTimeOnTransactions': settings.addTimeOnTransactions,
+      'editTransactionDateAndTimeEnabled':
+          settings.editTransactionDateAndTimeEnabled,
       'printTimeOnInvoices': settings.printTimeOnInvoices,
       'allowInclusiveExclusiveTax': settings.allowInclusiveExclusiveTax,
       'displayPurchasePrice': settings.displayPurchasePrice,
@@ -57,6 +71,8 @@ class SaleInvoiceSettingsRepository {
       'repeatInvoices': settings.repeatInvoices,
       'wholesalePriceToggleOnInvoice': settings.wholesalePriceToggleOnInvoice,
       'billingFormMode': settings.billingFormMode.name,
+      'transactionCreateUi': settings.transactionCreateUi.name,
+      'saleScreenWindowMode': settings.saleScreenWindowMode.name,
       'shareTransactionAs': settings.shareTransactionAs.name,
       'passcodeForEditDeleteEnabled': settings.passcodeForEditDeleteEnabled,
       'passcode': settings.passcode,
@@ -119,6 +135,9 @@ class SaleInvoiceSettingsRepository {
       addTimeOnTransactions:
           json['addTimeOnTransactions'] as bool? ??
           defaults.addTimeOnTransactions,
+      editTransactionDateAndTimeEnabled:
+          json['editTransactionDateAndTimeEnabled'] as bool? ??
+          defaults.editTransactionDateAndTimeEnabled,
       printTimeOnInvoices:
           json['printTimeOnInvoices'] as bool? ?? defaults.printTimeOnInvoices,
       allowInclusiveExclusiveTax:
@@ -163,6 +182,12 @@ class SaleInvoiceSettingsRepository {
           defaults.wholesalePriceToggleOnInvoice,
       billingFormMode: SaleBillingFormMode.fromStorage(
         json['billingFormMode'] as String?,
+      ),
+      transactionCreateUi: SaleTransactionCreateUi.fromStorage(
+        json['transactionCreateUi'] as String?,
+      ),
+      saleScreenWindowMode: SaleScreenWindowMode.fromStorage(
+        json['saleScreenWindowMode'] as String?,
       ),
       shareTransactionAs: SaleInvoiceShareFormat.fromStorage(
         json['shareTransactionAs'] as String?,

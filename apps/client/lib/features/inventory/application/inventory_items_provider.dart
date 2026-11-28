@@ -11,10 +11,13 @@ import 'package:billing_baba/features/inventory/application/inventory_units_prov
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
+import 'package:billing_baba/features/inventory/models/bulk_item_row_draft.dart';
 import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/paginated_inventory_items.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
+import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -136,6 +139,17 @@ class InventoryItems extends _$InventoryItems {
         );
 
     return initial;
+  }
+
+  /// Re-reads the rows already on screen (stock may have changed) without a
+  /// loading state or losing loaded pages.
+  Future<void> reloadQuietly() async {
+    if (state.value == null) return;
+    final service = await ref.read(inventoryServiceProvider.future);
+    if (!ref.mounted) return;
+    final page = await _startWatching(service);
+    if (!ref.mounted) return;
+    state = AsyncData(page);
   }
 
   Future<void> loadMore() async {
@@ -303,6 +317,8 @@ class InventoryItems extends _$InventoryItems {
       );
     } on ApiValidationException {
       rethrow;
+    } on LicenseRequiredException {
+      rethrow;
     } on InventoryException {
       rethrow;
     } on InventoryOfflineException {
@@ -368,6 +384,8 @@ class InventoryItems extends _$InventoryItems {
       return item;
     } on ApiValidationException {
       rethrow;
+    } on LicenseRequiredException {
+      rethrow;
     } on InventoryException {
       rethrow;
     } on InventoryOfflineException {
@@ -375,6 +393,33 @@ class InventoryItems extends _$InventoryItems {
     } catch (error) {
       throw InventoryException(InventoryErrorMapper.messageFor(error));
     }
+  }
+
+  void patchItemPricingTax({
+    required String itemId,
+    bool? purchasePriceTaxInclusive,
+    bool? salePriceTaxInclusive,
+    double? gstInclusiveSalePrice,
+    double? salePrice,
+  }) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      current.copyWith(
+        items: [
+          for (final item in current.items)
+            if (item.id == itemId)
+              item.copyWith(
+                purchasePriceTaxInclusive: purchasePriceTaxInclusive,
+                salePriceTaxInclusive: salePriceTaxInclusive,
+                gstInclusiveSalePrice: gstInclusiveSalePrice,
+                salePrice: salePrice ?? item.salePrice,
+              )
+            else
+              item,
+        ],
+      ),
+    );
   }
 
   void patchItemQuantity(String itemId, double newQuantity) {
@@ -466,6 +511,17 @@ class InventoryItems extends _$InventoryItems {
   Future<String?> bulkAssignBaseUnit({
     required List<InventoryItem> items,
     required String baseUnitShortName,
+  }) {
+    return bulkAssignUnits(
+      items: items,
+      baseUnitShortName: baseUnitShortName,
+    );
+  }
+
+  Future<String?> bulkAssignUnits({
+    required List<InventoryItem> items,
+    required String baseUnitShortName,
+    String? secondaryUnitId,
   }) async {
     try {
       final service = await ref.read(inventoryServiceProvider.future);
@@ -473,6 +529,34 @@ class InventoryItems extends _$InventoryItems {
         items: items,
         baseUnitShortName: baseUnitShortName,
       );
+
+      if (secondaryUnitId != null) {
+        final units = ref.read(inventoryUnitsProvider).value ?? const [];
+        final baseUnit = units
+            .where((unit) => unit.shortName == baseUnitShortName)
+            .firstOrNull;
+        if (baseUnit == null) {
+          return 'Base unit not found.';
+        }
+        if (secondaryUnitId != baseUnit.id) {
+          final unitsNotifier = ref.read(inventoryUnitsProvider.notifier);
+          final existing = await unitsNotifier.lookupConversionForBaseSecondary(
+            baseUnitId: baseUnit.id,
+            secondaryUnitId: secondaryUnitId,
+          );
+          if (existing == null) {
+            final conversion = await unitsNotifier.addConversion(
+              baseUnitId: baseUnit.id,
+              secondaryUnitId: secondaryUnitId,
+              rate: 1,
+            );
+            if (conversion.error != null) {
+              return conversion.error;
+            }
+          }
+        }
+      }
+
       await refresh();
       invalidateDashboard(ref);
       for (final item in items) {
@@ -497,6 +581,25 @@ class InventoryItems extends _$InventoryItems {
       invalidateDashboard(ref);
       for (final item in items) {
         invalidateItemCaches(ref, item.id);
+      }
+      return null;
+    } on InventoryException catch (error) {
+      return error.message;
+    } catch (error) {
+      return InventoryErrorMapper.messageFor(error);
+    }
+  }
+
+  Future<String?> bulkUpdateItemRows({
+    required List<BulkItemRowDraft> drafts,
+  }) async {
+    try {
+      final service = await ref.read(inventoryServiceProvider.future);
+      await service.bulkUpdateItemRows(drafts: drafts);
+      await refresh();
+      invalidateDashboard(ref);
+      for (final draft in drafts) {
+        invalidateItemCaches(ref, draft.itemId);
       }
       return null;
     } on InventoryException catch (error) {
@@ -583,7 +686,7 @@ InventoryItem _itemFromForm(
   final unit = units.where((u) => u.id == form.baseUnitId).firstOrNull;
   return InventoryItem(
     id: 'item-local-${_uuid.v4()}',
-    name: form.itemName.trim(),
+    name: Validators.normalizeMasterName(form.itemName),
     type: form.itemType,
     salePrice: form.salePrice,
     purchasePrice: form.atPrice,

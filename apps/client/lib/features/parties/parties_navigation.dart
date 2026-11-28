@@ -13,30 +13,30 @@ abstract final class PartiesNavigation {
     ref.read(partySearchQueryProvider.notifier).query = '';
     ref.read(partyBackendSearchProvider.notifier).query = '';
     unawaited(
-      ref.read(partyListProvider.notifier).refresh(
-        filter: PartyListFilter.all,
-        searchQuery: '',
-      ),
+      ref
+          .read(partyListProvider.notifier)
+          .refresh(
+            filter: PartyListFilter.all,
+            searchQuery: '',
+          ),
     );
     unawaited(
-      ref.read(partyServiceProvider.future).then(
-        (service) => service.rememberListFilter(PartyListFilter.all),
-      ),
+      ref
+          .read(partyServiceProvider.future)
+          .then(
+            (service) => service.rememberListFilter(PartyListFilter.all),
+          ),
     );
   }
 
-  /// Dashboard receivable/payable drill-down — must not be cleared by page init.
-  static bool isDashboardBalanceFilter(PartyListFilter filter) {
+  /// Balance drill-down from dashboard — keep filter until user changes it.
+  static bool isBalanceListFilter(PartyListFilter filter) {
     return filter == PartyListFilter.toReceive ||
         filter == PartyListFilter.toPay;
   }
 
-  /// Filters restored from storage — receivable/payable are dashboard-only.
+  /// Filters restored from storage when reopening the Parties screen.
   static PartyListFilter filterForPageRestore(PartyListFilter? remembered) {
-    if (remembered == null) return PartyListFilter.all;
-    return switch (remembered) {
-      PartyListFilter.toReceive || PartyListFilter.toPay => PartyListFilter.all,
-      _ => remembered,
-    };
+    return remembered ?? PartyListFilter.all;
   }
 }

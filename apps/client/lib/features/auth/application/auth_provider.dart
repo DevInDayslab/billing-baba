@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/core/startup/startup_timing.dart';
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/platform/desktop_app_instance.dart';
+import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/business_selection_retry_guard.dart';
@@ -12,6 +14,7 @@ import 'package:billing_baba/core/network/network_error_details.dart';
 import 'package:billing_baba/core/network/network_exception_classifier.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
+import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/core/services/session_cache_cleanup.dart';
 import 'package:billing_baba/features/auth/models/auth_session.dart';
 import 'package:billing_baba/features/auth/models/auth_user.dart';
@@ -27,6 +30,9 @@ import 'package:billing_baba/features/business/models/business_model.dart'
     as business;
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access.dart';
+import 'package:billing_baba/features/collaboration/application/collaborator_company_open.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_relationship.dart';
@@ -39,7 +45,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'auth_provider.g.dart';
 
 const _resendCooldown = Duration(seconds: 30);
-const _splashMinDuration = Duration(milliseconds: 2400);
 
 enum AuthStatus {
   initializing,
@@ -276,6 +281,9 @@ class Auth extends _$Auth {
   Future<AuthService> _service() => ref.read(authServiceProvider.future);
   OtpService get _otp => ref.read(otpServiceProvider);
 
+  /// Placeholder request id for the App Review number (no MSG91 session).
+  static const _reviewReqId = 'review-login';
+
   void _commitState(AuthState next) {
     if (next == state) return;
     state = next;
@@ -355,6 +363,69 @@ class Auth extends _$Auth {
       clearMsg91Token: true,
       backendLoginCompleted: true,
     );
+    unawaited(_applyEntitlementsAfterLogin(session));
+  }
+
+  Future<void> _applyEntitlementsAfterLogin(AuthSession session) async {
+    try {
+      final entitlements = await ref
+          .read(accountEntitlementsProvider.notifier)
+          .refresh();
+      if (!ref.mounted) return;
+
+      // Entitlements load async (often unawaited from OTP login). The user may
+      // have opened a company meanwhile — do not downgrade scoped auth.
+      if (state.status == AuthStatus.authenticated &&
+          authHasBusinessScope(state)) {
+        return;
+      }
+
+      final sessionForStatus = state.session ?? session;
+      // Preview mode may browse without a plan, but never without a company:
+      // the app shell has nothing of its own to show then.
+      if (!entitlements.licensed && _hasBusinessScope(sessionForStatus)) {
+        _setAuthStatus(AuthStatus.authenticated);
+      } else {
+        _setAuthStatus(_statusForSession(sessionForStatus));
+      }
+      if (state.status == AuthStatus.authenticated) {
+        // Do not block splash/auto-login; failures are retried from bootstrap.
+        unawaited(
+          ensureCollaboratorCompanyOpened(ref).catchError((
+            Object e,
+            StackTrace st,
+          ) {
+            LoggingService.instance.error(
+              'Collaborator company open after login failed',
+              e,
+              st,
+            );
+          }),
+        );
+      }
+    } on Object catch (e, st) {
+      LoggingService.instance.error(
+        '_applyEntitlementsAfterLogin failed',
+        e,
+        st,
+      );
+      if (state.status == AuthStatus.authenticated &&
+          authHasBusinessScope(state)) {
+        return;
+      }
+      _setAuthStatus(_statusForSession(state.session ?? session));
+      state = state.copyWith(
+        session: session,
+        phone: session.user.phone,
+        backendLoginCompleted: true,
+      );
+    }
+  }
+
+  /// Clears a stale banner left from auto-login or a prior Continue attempt.
+  void clearLoginError() {
+    if (state.error == null && state.networkError == null) return;
+    state = state.copyWith(clearError: true, clearNetworkError: true);
   }
 
   Future<void> _completeMockOtpLogin() async {
@@ -532,14 +603,18 @@ class Auth extends _$Auth {
     _setAuthStatus(AuthStatus.initializing);
     state = state.copyWith(clearError: true, backendLoginCompleted: false);
 
-    // Keep branded splash visible for the full animation on all platforms.
-    final splashWait = Future<void>.delayed(_splashMinDuration);
+    // Keep branded splash visible at least [kStartupSplashMinDuration]; overlap
+    // auth service + session restore with that window.
+    final splashWait = Future<void>.delayed(kStartupSplashMinDuration);
 
     try {
-      final service = await _service().timeout(const Duration(seconds: 8));
-      final sessionFuture = service.loadStoredSession().timeout(
-        const Duration(seconds: 8),
-      );
+      final sessionFuture = _service()
+          .timeout(const Duration(seconds: 8))
+          .then(
+            (service) => service.loadStoredSession().timeout(
+              const Duration(seconds: 8),
+            ),
+          );
       final results = await Future.wait<Object?>([
         splashWait,
         sessionFuture,
@@ -574,7 +649,7 @@ class Auth extends _$Auth {
         return;
       }
 
-      _setAuthStatus(nextStatus);
+      await _applyEntitlementsAfterLogin(session);
       if (AuthService.isOfflineDevSession(session)) {
         // Bootstrap must not wipe a restored session — failures are best-effort.
         try {
@@ -669,6 +744,14 @@ class Auth extends _$Auth {
             'Backend unreachable before OTP — MSG91 send will still be attempted',
           );
         }
+      }
+
+      // App Review number: no SMS is sent (reviewers cannot receive Indian
+      // SMS). The OTP is checked by the API in [verifyOtp].
+      if (!_otp.isMockMode && await (await _service()).isReviewPhone(phone)) {
+        stopwatch.stop();
+        _onOtpSent(_reviewReqId, phone: phone);
+        return;
       }
 
       LoggingService.instance.info('Sending OTP request...');
@@ -840,6 +923,25 @@ class Auth extends _$Auth {
     state = state.copyWith(clearError: true);
 
     try {
+      if (reqId == _reviewReqId) {
+        var error = 'Invalid OTP. Please check and try again.';
+        try {
+          if (await _tryReviewLogin(otp, generation, reportFailures: true)) {
+            return;
+          }
+        } on DioException catch (e) {
+          // Not a wrong code: say so, or the user keeps retyping a good one.
+          error = e.response == null
+              ? "Can't reach the Billing Baba server. Check your connection "
+                    'and try again.'
+              : _messageFromError(e);
+        }
+        if (generation == _verifyGeneration) {
+          _setOtpPhase(OtpPhase.otpSent);
+          state = state.copyWith(error: error);
+        }
+        return;
+      }
       AuthDebugLogger.log('verifyOtp: calling MSG91 SDK');
       final msg91Token = await _otp.verifyOtp(reqId: reqId, otp: otp);
 
@@ -864,6 +966,10 @@ class Auth extends _$Auth {
       state = state.copyWith(msg91AccessToken: msg91Token);
       await _attemptBackendLogin(generation);
     } on OtpException catch (e, st) {
+      // App Review account: the API accepts one configured phone + OTP pair.
+      if (!e.isNetwork && await _tryReviewLogin(otp, generation)) {
+        return;
+      }
       AuthDebugLogger.log(
         'verifyOtp OtpException: ${e.message} code=${e.code}',
       );
@@ -903,6 +1009,36 @@ class Auth extends _$Auth {
           state.otpPhase != OtpPhase.backendLogin) {
         _verifyInFlight = false;
       }
+    }
+  }
+
+  /// False when [otp] is not the reviewer's code. With [reportFailures], a
+  /// request that failed for any other reason throws instead.
+  Future<bool> _tryReviewLogin(
+    String otp,
+    int generation, {
+    bool reportFailures = false,
+  }) async {
+    try {
+      final service = await _service();
+      final session = await service.tryReviewLogin(
+        phone: state.phone,
+        otp: otp,
+      );
+      if (session == null || generation != _verifyGeneration) {
+        return false;
+      }
+      _completeOtpLogin(session);
+      if (session.businesses.length == 1 &&
+          _statusForSession(session) == AuthStatus.authenticated) {
+        await ref
+            .read(businessListProvider.notifier)
+            .openBusiness(session.businesses.first.id);
+      }
+      return true;
+    } on Object {
+      if (reportFailures) rethrow;
+      return false;
     }
   }
 
@@ -1008,6 +1144,11 @@ class Auth extends _$Auth {
 
     try {
       String reqId;
+      if (state.reqId == _reviewReqId) {
+        // Nothing was sent for the review number; just restart the cooldown.
+        _onOtpSent(_reviewReqId, phone: phone);
+        return;
+      }
       try {
         reqId = await _otp.retryOtp(state.reqId);
       } on OtpException catch (e) {
@@ -1099,24 +1240,26 @@ class Auth extends _$Auth {
     ref.read(companySessionProvider.notifier).setSession(companySession);
   }
 
-  Future<void> selectBusiness(String businessId) {
-    // If a prior connectivity failure blocked selection but we are still on the
-    // company picker (unscoped), clear the guard so Open can scope the JWT.
-    if (BusinessSelectionRetryGuard.isBlocked(businessId) &&
-        state.status != AuthStatus.authenticated) {
-      BusinessSelectionRetryGuard.reset();
+  Future<void> selectBusiness(String businessId) async {
+    // Clear a stuck guard when Open must re-scope (picker or switching company).
+    if (BusinessSelectionRetryGuard.isBlocked(businessId)) {
+      if (state.status != AuthStatus.authenticated) {
+        BusinessSelectionRetryGuard.reset();
+      } else if (!await _isJwtScopedToBusiness(businessId)) {
+        BusinessSelectionRetryGuard.reset();
+      }
     }
 
     if (BusinessSelectionRetryGuard.isBlocked(businessId)) {
       BusinessSelectionRetryGuard.logBlockedOnce('selectBusiness', businessId);
-      return Future<void>.value();
+      return;
     }
 
     final operation = _businessSelectionChain
         .catchError((_) {})
         .then((_) => _selectBusinessInternal(businessId));
     _businessSelectionChain = operation;
-    return operation;
+    await operation;
   }
 
   Future<void> _selectBusinessInternal(String businessId) async {
@@ -1210,6 +1353,9 @@ class Auth extends _$Auth {
 
     final jwtBusinessId = JwtUtils.businessId(token);
     final role = JwtUtils.role(token);
+    if (JwtUtils.isExpired(token)) {
+      return false;
+    }
     return jwtBusinessId == businessId && role != null && role.isNotEmpty;
   }
 
@@ -1244,10 +1390,18 @@ class Auth extends _$Auth {
   }
 
   Future<void> enterBusinessSelection() async {
+    if (!AccountCompanyAccess.showCompanySwitcher(state.session)) {
+      SwitchCompanyDebugLog.action(
+        'enterBusinessSelection blocked (member-only single company)',
+      );
+      return;
+    }
+
     final refreshToken = state.session?.refreshToken;
     if (refreshToken == null) return;
 
     SwitchCompanyDebugLog.action('enterBusinessSelection begin');
+    SyncPauseGate.instance.pause();
     ref.read(companySessionProvider.notifier).clear();
     SwitchCompanyDebugLog.action('companySession cleared');
     state = state.copyWith(clearError: true);
@@ -1343,6 +1497,11 @@ class Auth extends _$Auth {
       );
       _setAuthStatus(_statusForSession(updated));
       state = state.copyWith(session: updated);
+      if (me.entitlements != null) {
+        unawaited(
+          ref.read(accountEntitlementsProvider.notifier).refresh(),
+        );
+      }
     } on DioException {
       // Keep existing session on network failure.
     }
@@ -1398,9 +1557,18 @@ class Auth extends _$Auth {
       );
       final credentialsCleared =
           storedRefreshToken == null || storedRefreshToken.isEmpty;
-      if (credentialsCleared &&
-          state.status != AuthStatus.unauthenticated &&
-          state.status != AuthStatus.initializing) {
+      // Only a signed-in state can lose its session. During OTP sign-in there
+      // are no credentials yet, and a late 401 from an earlier session must
+      // not reset the flow.
+      final signedIn = switch (state.status) {
+        AuthStatus.authenticated ||
+        AuthStatus.needsBusinessSelection ||
+        AuthStatus.needsBusinessCreation => true,
+        AuthStatus.initializing ||
+        AuthStatus.unauthenticated ||
+        AuthStatus.otpSent => false,
+      };
+      if (credentialsCleared && signedIn) {
         await _transitionToUnauthenticatedAfterCredentialLoss();
       }
       return null;
@@ -1423,6 +1591,34 @@ class Auth extends _$Auth {
     });
     AuthFlowLogger.reset();
     state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  /// Deletes the account on the server, then wipes all local data.
+  ///
+  /// If the server call fails this throws and leaves the session, tokens and
+  /// local data untouched so the user stays signed in and can retry.
+  Future<void> deleteAccount() async {
+    final service = await _service();
+    await service.deleteAccount();
+
+    try {
+      await ref.read(appDatabaseProvider).wipeAllData();
+    } on Object catch (e, st) {
+      LoggingService.instance.error(
+        'Local data wipe after deletion failed',
+        e,
+        st,
+      );
+    }
+    ref.read(companySessionProvider.notifier).clear();
+    BusinessSelectionRetryGuard.reset();
+    AuthFlowLogger.reset();
+    state = const AuthState(status: AuthStatus.unauthenticated);
+    Future.microtask(() {
+      if (ref.mounted) {
+        invalidateAllBusinessScopedProviders(ref, includeBusinessList: true);
+      }
+    });
   }
 
   Future<void> logout() async {
@@ -1456,6 +1652,9 @@ class Auth extends _$Auth {
   }
 
   String _messageFromError(Object error) {
+    if (error is TimeoutException) {
+      return 'The server took too long to respond. Check that the API is running and try again.';
+    }
     if (error is OtpException) {
       return error.isNetwork
           ? 'Please check your internet connection.'

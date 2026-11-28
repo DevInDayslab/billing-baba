@@ -1,43 +1,77 @@
+import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
+import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.dart';
 import 'package:billing_baba/features/sales/data/sales_invoice_command_repository.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/models/sales_document_draft_input.dart';
-import 'package:billing_baba/features/sales/sales_constants.dart';
+import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 const _uuid = Uuid();
-const _posTaxOption = '18%';
+String _posTaxOptionForCart(PosCartState cart) {
+  final option = cart.taxOption;
+  if (option == 'None' || option == 'Exempt') return 'NONE';
+  if (cart.billGstPercent <= 0) return 'NONE';
+  if (cart.usesIgst) return option;
+  final saleLabel = taxLabelForPercent(cart.billGstPercent);
+  return saleLabel == 'NONE' ? option : saleLabel;
+}
 
 /// Maps POS cart state into command-sync sales draft input.
 SalesDocumentDraftInput mapPosCartToDraftInput({
   required PosCartState cart,
-  required String posSessionId,
+  String? posSessionId,
   String? partyId,
   String? notes,
+  SaleScreenOrderType? orderType,
+  bool useSystemDocumentDateTime = false,
+  bool calculateTaxBasedOnMrp = false,
 }) {
+  final resolvedType = orderType ?? cart.orderType;
+  final now = DateTime.now();
+  final documentDate = useSystemDocumentDateTime
+      ? DateTime(now.year, now.month, now.day)
+      : cart.effectiveDocumentDate;
+  final documentTime = useSystemDocumentDateTime
+      ? TimeOfDay.fromDateTime(now)
+      : cart.invoiceTime;
   return SalesDocumentDraftInput(
-    documentType: SalesDocumentType.pos,
-    documentSeries: SalesConstants.posSeries,
-    partyId: partyId,
-    documentDate: DateTime.now(),
+    documentId: cart.editingDocumentId,
+    documentType: resolvedType.documentType,
+    documentSeries: resolvedType.documentSeries,
+    partyId: partyId ?? cart.partyId,
+    documentDate: documentDate,
+    documentTime: documentTime,
     notes: notes,
-    items: mapPosCartItemsToSaleLines(cart.items, cart.billDiscountPercent),
-    taxOption: _posTaxOption,
-    posSessionId: posSessionId,
+    requestedDocumentNumber: requestedPosDocumentNumber(cart),
+    items: mapPosCartItemsToSaleLines(
+      cart.items,
+      billDiscountAmount: cart.billDiscountAmount,
+    ),
+    taxOption: _posTaxOptionForCart(cart),
+    posSessionId: resolvedType == SaleScreenOrderType.pos ? posSessionId : null,
+    calculateTaxBasedOnMrp: calculateTaxBasedOnMrp,
   );
 }
 
+String? requestedPosDocumentNumber(PosCartState cart) {
+  if (cart.invoiceNumberMode != InvoiceNumberMode.manual) return null;
+  final number = cart.invoiceNumber.trim();
+  if (number.isEmpty || isUnsetDocumentNumber(number)) return null;
+  return number;
+}
+
 List<SaleLineItem> mapPosCartItemsToSaleLines(
-  List<CartItem> items,
-  double billDiscountPercent,
-) {
+  List<CartItem> items, {
+  required double billDiscountAmount,
+}) {
   final taxableBeforeBill = items.fold<double>(
     0,
     (sum, item) => sum + item.lineTotal,
   );
-  final billDiscountAmount = taxableBeforeBill * billDiscountPercent / 100;
 
   return [
     for (final cartItem in items)
@@ -54,19 +88,24 @@ SaleLineItem _mapCartItemToSaleLine(
   CartItem cartItem, {
   required double billDiscountShare,
 }) {
-  final gross = cartItem.grossTotal;
-  final totalDiscount = cartItem.discountAmount + billDiscountShare;
+  final gross = cartItem.lineDiscountBaseGross;
+  final lineDiscount = cartItem.lineDiscountSavings;
+  final totalDiscount = lineDiscount + billDiscountShare;
   final discountPercent = gross > 0 ? totalDiscount / gross * 100 : 0.0;
 
   return SaleLineItem(
     id: _uuid.v4(),
+    serverLineId: cartItem.serverLineId,
     itemId: cartItem.item.id,
     itemName: cartItem.item.name,
     qty: cartItem.quantity.toDouble(),
     unit: cartItem.item.unit,
-    pricePerUnit: cartItem.unitPrice,
+    pricePerUnit: cartItem.lineDiscountBaseUnitPrice,
     discountPercent: discountPercent,
     mrp: cartItem.item.mrp ?? 0,
+    serialNo: cartLineAdditionalInformationForSerialNo(
+      cartItem.additionalInformationFields,
+    ),
   );
 }
 

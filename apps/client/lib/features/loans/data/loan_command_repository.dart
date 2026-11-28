@@ -5,6 +5,7 @@ import 'package:billing_baba/features/loans/data/loan_account_local_source.dart'
 import 'package:billing_baba/features/loans/data/loan_sync.dart';
 import 'package:billing_baba/features/loans/models/loan_models.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _loanAccountsEntity = 'loan_accounts';
 const _loanTransactionsEntity = 'loan_transactions';
@@ -15,13 +16,13 @@ class LoanCommandRepository {
     required SyncQueue syncQueue,
     required String Function() businessIdReader,
     String? Function()? deviceIdReader,
-  })  : _db = db,
-        _syncQueue = syncQueue,
-        _businessIdReader = businessIdReader,
-        _deviceIdReader = deviceIdReader,
-        _accountSync = LoanAccountSync(db),
-        _transactionSync = LoanTransactionSync(db),
-        _accounts = LoanAccountLocalSource(db);
+  }) : _db = db,
+       _syncQueue = syncQueue,
+       _businessIdReader = businessIdReader,
+       _deviceIdReader = deviceIdReader,
+       _accountSync = LoanAccountSync(db),
+       _transactionSync = LoanTransactionSync(db),
+       _accounts = LoanAccountLocalSource(db);
 
   final AppDatabase _db;
   final SyncQueue _syncQueue;
@@ -41,6 +42,7 @@ class LoanCommandRepository {
   }
 
   Future<LoanAccountDto> createAccount(Map<String, dynamic> body) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -77,6 +79,7 @@ class LoanCommandRepository {
     String id,
     Map<String, dynamic> body,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _accounts.getById(id);
     final now = DateTime.now().toUtc();
@@ -111,6 +114,7 @@ class LoanCommandRepository {
   Future<LoanTransactionDto> createTransaction(
     Map<String, dynamic> body,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -136,9 +140,9 @@ class LoanCommandRepository {
       clientUpdatedAt: now,
     );
 
-    final row = await (_db.select(_db.loanTransactionsLocal)
-          ..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.loanTransactionsLocal,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (row == null) {
       throw StateError('Failed to persist loan transaction locally');
     }

@@ -1,7 +1,8 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
-import 'package:billing_baba/core/providers/data_refresh.dart';
+import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/core/sync/application/sync_activity_log.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state.dart';
 import 'package:billing_baba/core/sync/models/sync_job.dart';
@@ -22,6 +23,41 @@ class ManualSyncVisualStateNotifier extends Notifier<ManualSyncVisualState> {
   @override
   ManualSyncVisualState build() {
     ref.onDispose(() => _resetTimer?.cancel());
+
+    ref.listen(syncStateProvider, (previous, next) {
+      next.whenData((state) {
+        final prevLifecycle = previous?.asData?.value.lifecycle;
+
+        // Show the spinner for the first sync after launch only. Later
+        // background passes (every ~2 min) run silently; the spinner is for a
+        // manual tap or the initial load.
+        if (state.lifecycle == SyncLifecycleState.syncing &&
+            state.lastSyncTime == null &&
+            this.state != ManualSyncVisualState.syncing) {
+          setSyncing();
+        }
+
+        if (prevLifecycle == SyncLifecycleState.syncing &&
+            state.lifecycle == SyncLifecycleState.idle) {
+          final failed = state.errorMessage?.isNotEmpty ?? false;
+          if (failed) {
+            if (this.state != ManualSyncVisualState.failed) {
+              setFailed();
+            }
+            return;
+          }
+          if (this.state == ManualSyncVisualState.syncing) {
+            setCompleted();
+          }
+        }
+
+        if (state.lifecycle == SyncLifecycleState.failed &&
+            prevLifecycle != SyncLifecycleState.failed) {
+          setFailed();
+        }
+      });
+    });
+
     return ManualSyncVisualState.idle;
   }
 
@@ -56,6 +92,7 @@ class ManualSyncVisualStateNotifier extends Notifier<ManualSyncVisualState> {
       final engine = await ref.read(commandAwareSyncEngineProvider.future);
       final startedAt = DateTime.now();
       final result = await engine.syncNow();
+      if (!ref.mounted) return;
       final duration = DateTime.now().difference(startedAt);
 
       if (result.success) {
@@ -101,14 +138,14 @@ final syncActivityWatcherProvider = Provider<void>((ref) {
   SyncLifecycleState? lastLifecycle;
   int? lastPendingCount;
   String? lastResultMessage;
-
   void recordFromState(SyncState state, int pendingCount) {
     final log = ref.read(syncActivityLogProvider.notifier);
 
     if (lastLifecycle != state.lifecycle) {
       switch (state.lifecycle) {
         case SyncLifecycleState.syncing:
-          log.add('Synchronizing...');
+          // Background passes run every few seconds; only transfers are news.
+          break;
         case SyncLifecycleState.offline:
           log.add('Waiting for connection', kind: SyncActivityKind.warning);
         case SyncLifecycleState.failed:
@@ -116,21 +153,16 @@ final syncActivityWatcherProvider = Provider<void>((ref) {
             log.add(state.errorMessage!, kind: SyncActivityKind.error);
           }
         case SyncLifecycleState.idle:
+          final message = state.lastResultMessage;
           if (lastLifecycle == SyncLifecycleState.syncing &&
-              state.lastResultMessage != null &&
-              state.lastResultMessage != lastResultMessage) {
-            final message = state.lastResultMessage!;
+              message != null &&
+              message != lastResultMessage) {
             lastResultMessage = message;
-            if (message.contains('push=')) {
-              log.add('Uploading rows');
+            if (message.contains('push=') && !message.contains('push=0,')) {
+              log.add('Uploaded local changes', kind: SyncActivityKind.success);
             }
-            if (message.contains('pull=')) {
-              log.add('Downloading updates');
-            }
-            if (message.contains('Sync complete')) {
-              log.add('Queue empty', kind: SyncActivityKind.success);
-              invalidatePartyOutstandingIndex(ref);
-              invalidateInventoryLists(ref);
+            if (state.lastDownloadedCount > 0) {
+              log.add('Downloaded updates', kind: SyncActivityKind.success);
             }
           }
         case SyncLifecycleState.paused:
@@ -175,7 +207,11 @@ class _PendingCounts {
 }
 
 final _pendingCountsProvider = Provider<_PendingCounts>((ref) {
-  final jobs = ref.watch(syncPendingJobsProvider).value ?? const <SyncJob>[];
+  final jobs = [
+    for (final job
+        in ref.watch(syncOutstandingJobsProvider).value ?? const <SyncJob>[])
+      if (!job.needsAttention) job,
+  ];
   var rows = 0;
   var commands = 0;
   for (final job in jobs) {
@@ -202,6 +238,12 @@ final syncUiStateProvider = Provider<SyncUiSnapshot>((ref) {
   final activity = ref.watch(syncActivityLogProvider);
   final lastDuration = ref.watch(_lastSyncDurationNotifierProvider);
 
+  final issues = [
+    for (final job
+        in ref.watch(syncOutstandingJobsProvider).value ?? const <SyncJob>[])
+      if (job.needsAttention) SyncIssue.fromJob(job),
+  ];
+
   final metadata = ref.watch(syncMetadataStoreProvider).value;
   final identity = ref.watch(syncDeviceIdentityProvider).value;
 
@@ -209,6 +251,7 @@ final syncUiStateProvider = Provider<SyncUiSnapshot>((ref) {
     syncState: syncState,
     pendingCount: pending.queueSize,
     manualState: manualState,
+    issueCount: issues.length,
   );
 
   final currentOperation = switch (syncState.lifecycle) {
@@ -241,6 +284,7 @@ final syncUiStateProvider = Provider<SyncUiSnapshot>((ref) {
     cloudState: cloudState,
     manualSyncState: manualState,
     isEngineRunning: syncState.isEngineRunning,
+    issues: issues,
   );
 });
 
@@ -248,17 +292,23 @@ SyncCloudVisualState _resolveCloudState({
   required SyncState syncState,
   required int pendingCount,
   required ManualSyncVisualState manualState,
+  required int issueCount,
 }) {
   if (syncState.connectivity == SyncConnectivityStatus.offline ||
       syncState.lifecycle == SyncLifecycleState.offline) {
     return SyncCloudVisualState.offline;
   }
-  if (syncState.lifecycle == SyncLifecycleState.failed ||
+  if (manualState == ManualSyncVisualState.syncing) {
+    return SyncCloudVisualState.syncing;
+  }
+  if (issueCount > 0 ||
+      syncState.lifecycle == SyncLifecycleState.failed ||
       (syncState.errorMessage?.isNotEmpty ?? false)) {
     return SyncCloudVisualState.error;
   }
-  if (syncState.lifecycle == SyncLifecycleState.syncing ||
-      manualState == ManualSyncVisualState.syncing) {
+  // A quiet background check keeps the "synced" icon instead of flickering.
+  if (syncState.lifecycle == SyncLifecycleState.syncing &&
+      (pendingCount > 0 || syncState.lastSyncTime == null)) {
     return SyncCloudVisualState.syncing;
   }
   if (pendingCount > 0) {
@@ -268,8 +318,22 @@ SyncCloudVisualState _resolveCloudState({
 }
 
 String _operationLabel(String? message) {
-  if (message == null || message.isEmpty) return 'Synchronizing';
-  if (message.toLowerCase().contains('push')) return 'Uploading...';
-  if (message.toLowerCase().contains('pull')) return 'Downloading...';
+  if (message == null || message.isEmpty) return 'Synchronizing…';
+  final lower = message.toLowerCase();
+  if (lower.startsWith('sync complete')) return 'Finishing…';
+  if (lower.contains('downloading')) return 'Downloading…';
+  if (lower.contains('uploading local')) return 'Uploading…';
+  if (lower.contains('synchronizing')) return 'Synchronizing…';
   return message;
 }
+
+/// Retries every blocked change and syncs now.
+final retryBlockedSyncProvider = Provider<Future<void> Function()>((ref) {
+  return () async {
+    final storage = await ref.read(storageServiceProvider.future);
+    final businessId = storage.read(StorageKeys.lastOpenedBusinessId);
+    if (businessId == null || businessId.isEmpty) return;
+    await ref.read(syncQueueProvider).retryAllBlocked(businessId: businessId);
+    await ref.read(manualSyncVisualStateProvider.notifier).syncNow();
+  };
+});

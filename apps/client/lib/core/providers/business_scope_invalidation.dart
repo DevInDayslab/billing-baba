@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/database/app_database_provider.dart';
+import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/business_selection_retry_guard.dart';
 import 'package:billing_baba/core/sync/providers/sync_providers.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
@@ -9,7 +10,9 @@ import 'package:billing_baba/features/business/application/commerce_settings_pro
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
 import 'package:billing_baba/features/business/utils/switch_company_debug_log.dart';
+import 'package:billing_baba/features/collaboration/application/account_company_access.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
+import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
 import 'package:billing_baba/features/crm/application/contacts_provider.dart';
@@ -48,6 +51,8 @@ import 'package:billing_baba/features/sales/application/job_work_orders_provider
 import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_fa_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_table_column_visibility_provider.dart';
+import 'package:billing_baba/shared/application/transaction_table_column_widths_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_return_provider.dart';
@@ -63,6 +68,7 @@ import 'package:billing_baba/features/tasks/application/tasks_provider.dart';
 import 'package:billing_baba/features/tasks/data/task_repository.dart';
 import 'package:billing_baba/shared/attachments/document_attachment_providers.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Non-null while a business open/switch initialization is in progress.
@@ -110,6 +116,11 @@ Future<void> switchToBusinessSelection(
   required Future<void> Function() navigateToBusinessList,
 }) async {
   final container = ref.container;
+  final session = container.read(authProvider).session;
+  if (!AccountCompanyAccess.showCompanySwitcher(session)) {
+    SwitchCompanyDebugLog.action('switchToBusinessSelection blocked');
+    return;
+  }
   SwitchCompanyDebugLog.action('switchToBusinessSelection begin');
   container.read(businessSelectionTransitionProvider.notifier).start();
   try {
@@ -192,6 +203,8 @@ void invalidateAllBusinessScopedProvidersOn(
     ..invalidate(partyReminderScheduleRepositoryProvider)
     ..invalidate(dashboardWidgetPreferencesProvider)
     ..invalidate(saleLineItemColumnVisibilityStateProvider)
+    ..invalidate(saleInvoiceTableColumnVisibilityProvider)
+    ..invalidate(transactionTableColumnWidthsProvider)
     ..invalidate(itemTierPricesProvider)
     ..invalidate(itemSuppliersProvider)
     ..invalidate(itemBomProvider)
@@ -213,7 +226,9 @@ void invalidateAllBusinessScopedProvidersOn(
     ..invalidate(commandAwareSyncEngineProvider);
 
   if (includeBusinessService) {
-    container.invalidate(businessServiceProvider);
+    container
+      ..invalidate(businessServiceProvider)
+      ..invalidate(companySessionServiceProvider);
   }
 
   container
@@ -242,20 +257,24 @@ void invalidateAllBusinessScopedProvidersOn(
 
 /// Seeds sidebar/profile UI immediately from list-card data before API warm-up.
 void seedBusinessProfilePreview(Ref ref, {required CompanyListEntry entry}) {
-  ref
-      .read(businessProfileProvider.notifier)
-      .replaceWith(
-        BusinessProfileModel(
-          id: entry.id,
-          name: entry.name,
-          ownerName: entry.ownerName,
-          phone: entry.phone,
-          email: entry.email,
-          gstin: entry.gstin,
-          address: entry.address,
-          logoUrl: entry.logoUrl,
+  final profile = BusinessProfileModel(
+    id: entry.id,
+    name: entry.name,
+    ownerName: entry.ownerName,
+    phone: entry.phone,
+    email: entry.email,
+    gstin: entry.gstin,
+    address: entry.address,
+    logoUrl: entry.logoUrl,
+  );
+  ref.read(businessProfileProvider.notifier).replaceWith(profile);
+  unawaited(
+    ref
+        .read(businessServiceProvider.future)
+        .then(
+          (service) => service.persistSavedProfile(profile),
         ),
-      );
+  );
 }
 
 /// Fast path for company open — cache/local reads only; blocks the overlay.
@@ -433,17 +452,28 @@ Future<void> _warmBusinessProfileNetwork(
 
   // Cache-first; network only when cache is missing or stale.
   BusinessOpenDebugLog.step('warm', 'profile network fetch');
-  final profile = await service.fetchBusinessProfile();
-  _ensureRefMounted(ref, 'warm after profile fetch');
+  try {
+    final profile = await service.fetchBusinessProfile();
+    _ensureRefMounted(ref, 'warm after profile fetch');
 
-  if (profile.id != businessId) {
-    throw const BusinessSelectionFailed(
-      'Could not load company data. Please try again.',
-    );
+    if (profile.id != businessId) {
+      throw const BusinessSelectionFailed(
+        'Could not load company data. Please try again.',
+      );
+    }
+    await service.persistSavedProfile(profile);
+    ref.read(businessProfileProvider.notifier).replaceWith(profile);
+    BusinessOpenDebugLog.step('warm', 'profile network ok (${profile.name})');
+  } on DioException catch (error) {
+    if (ApiErrorParser.errorCode(error) == 'LICENSE_REQUIRED') {
+      BusinessOpenDebugLog.step(
+        'warm',
+        'profile network skipped — preview (no license)',
+      );
+      return;
+    }
+    rethrow;
   }
-  await service.persistSavedProfile(profile);
-  ref.read(businessProfileProvider.notifier).replaceWith(profile);
-  BusinessOpenDebugLog.step('warm', 'profile network ok (${profile.name})');
 }
 
 Future<void> _warmDashboardCache(Ref ref) async {

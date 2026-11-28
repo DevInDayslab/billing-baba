@@ -1,15 +1,22 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/export/presentation/desktop/widgets/module_export_actions.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/module_print_actions.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/sale_invoice_print_actions.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_table_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_transaction_features.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_model.dart';
+import 'package:billing_baba/features/sales/models/sale_invoice_table_columns.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_actions_menu_button.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_status_badge.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_table_column_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_table_shared.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
+import 'package:billing_baba/shared/application/transaction_table_column_widths_provider.dart';
 import 'package:billing_baba/shared/widgets/expandable_table_search_field.dart';
 import 'package:billing_baba/shared/widgets/resizable_data_table.dart';
 import 'package:billing_baba/shared/widgets/table_filters/table_filters.dart';
@@ -31,10 +38,20 @@ const _loyaltyColWidth = 108.0;
 const _balanceColWidth = 96.0;
 const _dueDateColWidth = 108.0;
 const _statusColWidth = 88.0;
-const _actionsColWidth = 120.0;
-const _actionsColWidthCompact = 88.0;
+const _actionsColWidth = 96.0;
+const _actionsColWidthCompact = 72.0;
 const double _cellHorizontalPadding = AppSpacing.sm;
 const double _cellHorizontalPaddingCompact = 6;
+
+Future<void> _openInvoice(
+  BuildContext context,
+  WidgetRef ref,
+  String invoiceId,
+) async {
+  if (!await requireTransactionPasscode(context, ref)) return;
+  if (!context.mounted) return;
+  await context.push('${AppRoutes.editSale}/$invoiceId');
+}
 
 class SaleInvoiceTable extends ConsumerWidget {
   const SaleInvoiceTable({super.key});
@@ -75,62 +92,61 @@ class SaleInvoiceTable extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ExpandableTableSearchField(
-                              hint: 'Search Data',
-                              initialQuery:
-                                  ref.read(saleInvoiceSearchQueryProvider),
-                              onQueryChanged: ref
-                                  .read(saleInvoiceSearchQueryProvider.notifier)
-                                  .setQuery,
-                            ),
-                            IconButton(
-                              onPressed: () => ModuleExportActions
-                                  .exportSaleInvoices(context, ref),
-                              icon: Icon(
-                                Icons.bar_chart_outlined,
-                                size: compactToolbar ? 18 : 20,
-                              ),
-                              color: AppColors.textSecondary,
-                              tooltip: 'Report',
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            _XlsChip(
-                              onTap: () => ModuleExportActions.exportSaleInvoices(
-                                context,
-                                ref,
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () => ModulePrintActions.printSaleInvoices(
-                                context,
-                                ref,
-                              ),
-                              icon: Icon(
-                                Icons.print_outlined,
-                                size: compactToolbar ? 18 : 20,
-                              ),
-                              color: AppColors.textSecondary,
-                              tooltip: 'Print',
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            if (!compactToolbar)
-                              IconButton(
-                                onPressed: notifier.refresh,
-                                icon: const Icon(Icons.refresh, size: 20),
-                                color: AppColors.textSecondary,
-                                tooltip: 'Refresh',
-                                visualDensity: VisualDensity.compact,
-                              ),
-                          ],
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ExpandableTableSearchField(
+                          hint: 'Search Data',
+                          initialQuery: ref.read(
+                            saleInvoiceSearchQueryProvider,
+                          ),
+                          onQueryChanged: ref
+                              .read(saleInvoiceSearchQueryProvider.notifier)
+                              .setQuery,
                         ),
-                      ),
+                        IconButton(
+                          onPressed: () =>
+                              ModuleExportActions.exportSaleInvoices(
+                                context,
+                                ref,
+                              ),
+                          icon: Icon(
+                            Icons.bar_chart_outlined,
+                            size: compactToolbar ? 18 : 20,
+                          ),
+                          color: AppColors.textSecondary,
+                          tooltip: 'Report',
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        _XlsChip(
+                          onTap: () => ModuleExportActions.exportSaleInvoices(
+                            context,
+                            ref,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => ModulePrintActions.printSaleInvoices(
+                            context,
+                            ref,
+                          ),
+                          icon: Icon(
+                            Icons.print_outlined,
+                            size: compactToolbar ? 18 : 20,
+                          ),
+                          color: AppColors.textSecondary,
+                          tooltip: 'Print',
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        if (!compactToolbar)
+                          IconButton(
+                            onPressed: notifier.refresh,
+                            icon: const Icon(Icons.refresh, size: 20),
+                            color: AppColors.textSecondary,
+                            tooltip: 'Refresh',
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        const SaleInvoiceTableColumnPickerButton(),
+                      ],
                     ),
                   ],
                 );
@@ -168,6 +184,18 @@ class _SaleInvoiceTransactionsTable extends ConsumerStatefulWidget {
 
 class _SaleInvoiceTransactionsTableState
     extends ConsumerState<_SaleInvoiceTransactionsTable> {
+  static const _tableLayoutId = TransactionTableLayoutIds.saleInvoices;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(transactionTableColumnWidthsProvider.notifier)
+          .ensureLoaded(_tableLayoutId);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final filters = ref.watch(saleInvoiceFiltersProvider);
@@ -186,6 +214,12 @@ class _SaleInvoiceTransactionsTableState
         final columnFlags = SaleInvoiceTableColumnFlags.fromFeatures(
           ref.watch(saleTransactionFeaturesProvider),
         );
+        final columnVisibility = ref.watch(
+          saleInvoiceTableColumnVisibilityProvider,
+        );
+        final savedColumnWidths = ref.watch(
+          transactionTableColumnWidthsProvider,
+        )[_tableLayoutId];
 
         final rows = [
           for (var i = 0; i < widget.items.length; i++)
@@ -198,12 +232,13 @@ class _SaleInvoiceTransactionsTableState
               compact: compact,
               cellPadding: cellPadding,
               columnFlags: columnFlags,
+              columnVisibility: columnVisibility,
               onTap: () {
                 final invoice = widget.items[i];
                 ref
                     .read(selectedSaleInvoiceIdProvider.notifier)
                     .select(invoice.id);
-                context.push('${AppRoutes.editSale}/${invoice.id}');
+                unawaited(_openInvoice(context, ref, invoice.id));
               },
             ),
         ];
@@ -214,6 +249,7 @@ class _SaleInvoiceTransactionsTableState
           compact: compact,
           cellPadding: cellPadding,
           columnFlags: columnFlags,
+          columnVisibility: columnVisibility,
           onStatusFilter: (status) =>
               ref.read(saleInvoiceFiltersProvider.notifier).setStatus(status),
         );
@@ -225,10 +261,18 @@ class _SaleInvoiceTransactionsTableState
               padding: EdgeInsets.symmetric(
                 horizontal: compact ? AppSpacing.xs : AppSpacing.sm,
               ),
-              child: ResizableDataTable(
-                shrinkToFit: true,
-                columns: columns,
-                rows: rows,
+              child: SizedBox(
+                width: constraints.maxWidth,
+                child: ResizableDataTable(
+                  shrinkToFit: true,
+                  expandToFill: true,
+                  columns: columns,
+                  rows: rows,
+                  columnWidthsByKey: savedColumnWidths,
+                  onColumnWidthsChanged: (widths) => ref
+                      .read(transactionTableColumnWidthsProvider.notifier)
+                      .mergeWidths(_tableLayoutId, widths),
+                ),
               ),
             ),
             if (widget.items.isEmpty)
@@ -264,7 +308,12 @@ class SaleInvoiceTableRows {
     double cellPadding = _cellHorizontalPadding,
     SaleInvoiceTableColumnFlags columnFlags =
         const SaleInvoiceTableColumnFlags(),
+    SaleInvoiceTableColumnVisibility columnVisibility =
+        SaleInvoiceTableColumnVisibility.defaults,
   }) {
+    bool showColumn(SaleInvoiceTableColumn column) =>
+        saleInvoiceTableColumnShown(column, columnVisibility, columnFlags);
+
     final dateText = compact
         ? _dateFormatCompact.format(invoice.date)
         : _dateFormat.format(invoice.date);
@@ -279,72 +328,79 @@ class SaleInvoiceTableRows {
       onTap: onTap,
       backgroundColor: isOdd ? _zebraRowBg : Colors.transparent,
       cells: [
-        _DataCell(
-          padding: cellPadding,
-          child: Text(dateText, overflow: TextOverflow.ellipsis),
-        ),
-        _DataCell(
-          padding: cellPadding,
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  invoice.invoiceNo,
-                  overflow: TextOverflow.ellipsis,
+        if (showColumn(SaleInvoiceTableColumn.date))
+          _DataCell(
+            padding: cellPadding,
+            child: Text(dateText, overflow: TextOverflow.ellipsis),
+          ),
+        if (showColumn(SaleInvoiceTableColumn.invoiceNo))
+          _DataCell(
+            padding: cellPadding,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    invoice.invoiceNo,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              if (!compact && invoice.syncState != SaleInvoiceSyncState.none)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: _SyncStateBadge(state: invoice.syncState),
-                ),
-            ],
-          ),
-        ),
-        _DataCell(
-          padding: cellPadding,
-          child: Text(
-            invoice.partyName,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
-        ),
-        _DataCell(
-          padding: cellPadding,
-          child: Text(
-            invoice.transactionType,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        _DataCell(
-          padding: cellPadding,
-          child: Text(
-            invoice.paymentType,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        _DataCell(
-          padding: cellPadding,
-          alignment: Alignment.centerRight,
-          child: Text(
-            _currencyFormat.format(invoice.amount),
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: Color(0xFF2E7D32), // debit = green (money out from party)
-              fontFeatures: [FontFeature.tabularFigures()],
+                if (!compact && invoice.syncState != SaleInvoiceSyncState.none)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: _SyncStateBadge(state: invoice.syncState),
+                  ),
+              ],
             ),
           ),
-        ),
-        _DataCell(
-          padding: cellPadding,
-          alignment: Alignment.centerRight,
-          child: Text(
-            _currencyFormat.format(invoice.loyaltyRedeemed),
-            overflow: TextOverflow.ellipsis,
+        if (showColumn(SaleInvoiceTableColumn.partyName))
+          _DataCell(
+            padding: cellPadding,
+            child: Text(
+              invoice.partyName,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
           ),
-        ),
-        if (columnFlags.showBalance)
+        if (showColumn(SaleInvoiceTableColumn.transactionType))
+          _DataCell(
+            padding: cellPadding,
+            child: Text(
+              invoice.transactionType,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        if (showColumn(SaleInvoiceTableColumn.paymentType))
+          _DataCell(
+            padding: cellPadding,
+            child: Text(
+              invoice.paymentType,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        if (showColumn(SaleInvoiceTableColumn.amount))
+          _DataCell(
+            padding: cellPadding,
+            alignment: Alignment.centerRight,
+            child: Text(
+              _currencyFormat.format(invoice.amount),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF2E7D32),
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        if (showColumn(SaleInvoiceTableColumn.loyalty))
+          _DataCell(
+            padding: cellPadding,
+            alignment: Alignment.centerRight,
+            child: Text(
+              _currencyFormat.format(invoice.loyaltyRedeemed),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        if (showColumn(SaleInvoiceTableColumn.balance))
           _DataCell(
             padding: cellPadding,
             alignment: Alignment.centerRight,
@@ -354,7 +410,7 @@ class SaleInvoiceTableRows {
                   ? const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFFC62828), // outstanding balance = red
+                      color: Color(0xFFC62828),
                       fontFeatures: [FontFeature.tabularFigures()],
                     )
                   : const TextStyle(
@@ -364,66 +420,71 @@ class SaleInvoiceTableRows {
                     ),
             ),
           ),
-        if (columnFlags.showDueDate)
+        if (showColumn(SaleInvoiceTableColumn.dueDate))
           _DataCell(
             padding: cellPadding,
             child: Text(dueText, overflow: TextOverflow.ellipsis),
           ),
-        if (columnFlags.showStatus)
+        if (showColumn(SaleInvoiceTableColumn.status))
           _DataCell(
             padding: cellPadding,
             child: SaleInvoiceStatusBadge(status: invoice.status, plain: true),
           ),
-        _DataCell(
-          padding: cellPadding,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              const tightIcon = BoxConstraints(minWidth: 24, minHeight: 24);
-              final showInlineActions =
-                  !compact && constraints.maxWidth >= 100;
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showInlineActions)
-                    IconButton(
-                      onPressed: () => SaleInvoicePrintActions.preview(
-                        context,
-                        ref,
-                        invoice.id,
-                        filename: SaleInvoicePrintActions.filenameFor(
-                          invoice.invoiceNo,
-                        ),
+        if (showColumn(SaleInvoiceTableColumn.actions))
+          _DataCell(
+            padding: cellPadding,
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (!compact)
+                  IconButton(
+                    onPressed: () => SaleInvoicePrintActions.preview(
+                      context,
+                      ref,
+                      invoice.id,
+                      filename: SaleInvoicePrintActions.filenameFor(
+                        invoice.invoiceNo,
                       ),
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      color: AppColors.textSecondary,
-                      padding: EdgeInsets.zero,
-                      constraints: tightIcon,
-                      tooltip: 'Print',
                     ),
-                  if (showInlineActions)
-                    IconButton(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Sharing is not available yet'),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.share_outlined, size: 18),
-                      color: AppColors.textSecondary,
-                      padding: EdgeInsets.zero,
-                      constraints: tightIcon,
-                      tooltip: 'Share',
+                    icon: const Icon(Icons.print_outlined, size: 18),
+                    color: AppColors.textSecondary,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 24,
+                      minHeight: 24,
                     ),
-                  SaleInvoiceActionsMenuButton(
-                    invoice: invoice,
-                    iconButtonConstraints: tightIcon,
+                    tooltip: 'Print',
                   ),
-                ],
-              );
-            },
+                if (!compact)
+                  IconButton(
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Sharing is not available yet'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.share_outlined, size: 18),
+                    color: AppColors.textSecondary,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 24,
+                      minHeight: 24,
+                    ),
+                    tooltip: 'Share',
+                  ),
+                SaleInvoiceActionsMenuButton(
+                  invoice: invoice,
+                  iconButtonConstraints: const BoxConstraints(
+                    minWidth: 24,
+                    minHeight: 24,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
@@ -440,7 +501,12 @@ class _SaleInvoiceTableColumns {
     double cellPadding = _cellHorizontalPadding,
     SaleInvoiceTableColumnFlags columnFlags =
         const SaleInvoiceTableColumnFlags(),
+    SaleInvoiceTableColumnVisibility columnVisibility =
+        SaleInvoiceTableColumnVisibility.defaults,
   }) {
+    bool showColumn(SaleInvoiceTableColumn column) =>
+        saleInvoiceTableColumnShown(column, columnVisibility, columnFlags);
+
     final dateWidth = compact ? 88.0 : _dateColWidth;
     final invoiceWidth = compact ? 72.0 : _invoiceColWidth;
     final partyWidth = compact ? 100.0 : _partyColWidth;
@@ -451,8 +517,7 @@ class _SaleInvoiceTableColumns {
     final balanceWidth = compact ? 68.0 : _balanceColWidth;
     final dueWidth = compact ? 72.0 : _dueDateColWidth;
     final statusWidth = compact ? 64.0 : _statusColWidth;
-    final actionsWidth =
-        compact ? _actionsColWidthCompact : _actionsColWidth;
+    final actionsWidth = compact ? _actionsColWidthCompact : _actionsColWidth;
     final colMin = compact ? 40.0 : 48.0;
     final filters = ref.watch(saleInvoiceFiltersProvider);
     final filtersNotifier = ref.read(saleInvoiceFiltersProvider.notifier);
@@ -464,130 +529,147 @@ class _SaleInvoiceTableColumns {
     );
 
     return [
-      ResizableDataColumn(
-        initialWidth: dateWidth,
-        minWidth: compact ? 64 : 96,
-        maxWidth: 280,
-        header: TableColumnFilterTrigger(
-          config: const ColumnFilter(
-            id: 'date',
-            title: 'Date',
-            type: FilterType.date,
-          ),
-          initialValue: filters.dateColumnFilter,
-          onApply: (result) => filtersNotifier.setDateColumnFilter(
-            FilterUtils.fromResult(result) as DateColumnFilter?,
-          ),
-        ),
-      ),
-      ResizableDataColumn(
-        initialWidth: invoiceWidth,
-        minWidth: colMin,
-        header: TableColumnFilterTrigger(
-          config: ColumnFilter(
-            id: 'invoiceNo',
-            title: compact ? 'Inv…' : 'Invoice no',
-            type: FilterType.text,
-            hintText: 'Invoice number',
-          ),
-          initialValue: filters.invoiceNoColumnFilter,
-          onApply: (result) => filtersNotifier.setInvoiceNoColumnFilter(
-            FilterUtils.fromResult(result) as TextColumnFilter?,
-          ),
-        ),
-      ),
-      ResizableDataColumn(
-        initialWidth: partyWidth,
-        minWidth: compact ? 72 : 100,
-        header: TableColumnFilterTrigger(
-          config: ColumnFilter(
-            id: 'partyName',
-            title: compact ? 'Party' : 'Party Name',
-            type: FilterType.text,
-            hintText: 'Party name',
-          ),
-          initialValue: filters.partyNameColumnFilter,
-          onApply: (result) => filtersNotifier.setPartyNameColumnFilter(
-            FilterUtils.fromResult(result) as TextColumnFilter?,
-          ),
-        ),
-      ),
-      ResizableDataColumn(
-        initialWidth: transactionWidth,
-        minWidth: colMin,
-        header: TableColumnFilterTrigger(
-          config: ColumnFilter(
-            id: 'transaction',
-            title: compact ? 'Txn' : 'Transaction',
-            type: FilterType.singleSelect,
-            values: transactionOptions,
-          ),
-          initialValue: filters.transactionTypeColumnFilter != null
-              ? SelectColumnFilter(
-                  value: filters.transactionTypeColumnFilter!.value,
-                )
-              : null,
-          onApply: (result) => filtersNotifier.setTransactionTypeColumnFilter(
-            FilterUtils.fromResult(result) as SelectColumnFilter?,
-          ),
-        ),
-      ),
-      ResizableDataColumn(
-        initialWidth: paymentWidth,
-        minWidth: colMin,
-        header: TableColumnFilterTrigger(
-          config: ColumnFilter(
-            id: 'paymentType',
-            title: compact ? 'Pay…' : 'Payment Type',
-            type: FilterType.singleSelect,
-            values: paymentOptions,
-          ),
-          initialValue: filters.paymentTypeColumnFilter != null
-              ? SelectColumnFilter(
-                  value: filters.paymentTypeColumnFilter!.value,
-                )
-              : null,
-          onApply: (result) => filtersNotifier.setPaymentTypeColumnFilter(
-            FilterUtils.fromResult(result) as SelectColumnFilter?,
-          ),
-        ),
-      ),
-      ResizableDataColumn(
-        initialWidth: amountWidth,
-        minWidth: colMin,
-        header: TableColumnFilterTrigger(
-          config: ColumnFilter(
-            id: 'amount',
-            title: compact ? 'Amt' : 'Amount',
-            type: FilterType.number,
-          ),
-          alignment: Alignment.centerRight,
-          initialValue: filters.amountColumnFilter,
-          onApply: (result) => filtersNotifier.setAmountColumnFilter(
-            FilterUtils.fromResult(result) as AmountColumnFilter?,
-          ),
-        ),
-      ),
-      ResizableDataColumn(
-        initialWidth: loyaltyWidth,
-        minWidth: colMin,
-        header: TableColumnFilterTrigger(
-          config: ColumnFilter(
-            id: 'loyalty',
-            title: compact ? 'Loyal…' : 'Loyalty redee...',
-            type: FilterType.rangeSlider,
-            maxValue: 5000,
-            rangeLabel: 'Loyalty points',
-          ),
-          alignment: Alignment.centerRight,
-          initialValue: filters.loyaltyColumnFilter,
-          onApply: (result) => filtersNotifier.setLoyaltyColumnFilter(
-            FilterUtils.fromResult(result) as RangeSliderColumnFilter?,
-          ),
-        ),
-      ),
-      if (columnFlags.showBalance)
+      if (showColumn(SaleInvoiceTableColumn.date))
         ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.date.storageKey,
+          initialWidth: dateWidth,
+          minWidth: compact ? 64 : 96,
+          maxWidth: 280,
+          header: TableColumnFilterTrigger(
+            config: const ColumnFilter(
+              id: 'date',
+              title: 'Date',
+              type: FilterType.date,
+            ),
+            initialValue: filters.dateColumnFilter,
+            onApply: (result) => filtersNotifier.setDateColumnFilter(
+              FilterUtils.fromResult(result) as DateColumnFilter?,
+            ),
+          ),
+        ),
+      if (showColumn(SaleInvoiceTableColumn.invoiceNo))
+        ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.invoiceNo.storageKey,
+          initialWidth: invoiceWidth,
+          minWidth: colMin,
+          header: TableColumnFilterTrigger(
+            config: ColumnFilter(
+              id: 'invoiceNo',
+              title: compact ? 'Inv…' : 'Invoice no',
+              type: FilterType.text,
+              hintText: 'Invoice number',
+            ),
+            initialValue: filters.invoiceNoColumnFilter,
+            onApply: (result) => filtersNotifier.setInvoiceNoColumnFilter(
+              FilterUtils.fromResult(result) as TextColumnFilter?,
+            ),
+          ),
+        ),
+      if (showColumn(SaleInvoiceTableColumn.partyName))
+        ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.partyName.storageKey,
+          initialWidth: partyWidth,
+          minWidth: compact ? 72 : 100,
+          maxWidth: 2000,
+          shrinkPriority: 10,
+          header: TableColumnFilterTrigger(
+            config: ColumnFilter(
+              id: 'partyName',
+              title: compact ? 'Party' : 'Party Name',
+              type: FilterType.text,
+              hintText: 'Party name',
+            ),
+            initialValue: filters.partyNameColumnFilter,
+            onApply: (result) => filtersNotifier.setPartyNameColumnFilter(
+              FilterUtils.fromResult(result) as TextColumnFilter?,
+            ),
+          ),
+        ),
+      if (showColumn(SaleInvoiceTableColumn.transactionType))
+        ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.transactionType.storageKey,
+          initialWidth: transactionWidth,
+          minWidth: colMin,
+          header: TableColumnFilterTrigger(
+            config: ColumnFilter(
+              id: 'transaction',
+              title: compact ? 'Txn' : 'Transaction',
+              type: FilterType.singleSelect,
+              values: transactionOptions,
+            ),
+            initialValue: filters.transactionTypeColumnFilter != null
+                ? SelectColumnFilter(
+                    value: filters.transactionTypeColumnFilter!.value,
+                  )
+                : null,
+            onApply: (result) => filtersNotifier.setTransactionTypeColumnFilter(
+              FilterUtils.fromResult(result) as SelectColumnFilter?,
+            ),
+          ),
+        ),
+      if (showColumn(SaleInvoiceTableColumn.paymentType))
+        ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.paymentType.storageKey,
+          initialWidth: paymentWidth,
+          minWidth: colMin,
+          header: TableColumnFilterTrigger(
+            config: ColumnFilter(
+              id: 'paymentType',
+              title: compact ? 'Pay…' : 'Payment Type',
+              type: FilterType.singleSelect,
+              values: paymentOptions,
+            ),
+            initialValue: filters.paymentTypeColumnFilter != null
+                ? SelectColumnFilter(
+                    value: filters.paymentTypeColumnFilter!.value,
+                  )
+                : null,
+            onApply: (result) => filtersNotifier.setPaymentTypeColumnFilter(
+              FilterUtils.fromResult(result) as SelectColumnFilter?,
+            ),
+          ),
+        ),
+      if (showColumn(SaleInvoiceTableColumn.amount))
+        ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.amount.storageKey,
+          initialWidth: amountWidth,
+          minWidth: colMin,
+          header: TableColumnFilterTrigger(
+            config: ColumnFilter(
+              id: 'amount',
+              title: compact ? 'Amt' : 'Amount',
+              type: FilterType.number,
+            ),
+            alignment: Alignment.centerRight,
+            initialValue: filters.amountColumnFilter,
+            onApply: (result) => filtersNotifier.setAmountColumnFilter(
+              FilterUtils.fromResult(result) as AmountColumnFilter?,
+            ),
+          ),
+        ),
+      if (showColumn(SaleInvoiceTableColumn.loyalty))
+        ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.loyalty.storageKey,
+          initialWidth: loyaltyWidth,
+          minWidth: colMin,
+          header: TableColumnFilterTrigger(
+            config: ColumnFilter(
+              id: 'loyalty',
+              title: compact ? 'Loyal…' : 'Loyalty redee...',
+              type: FilterType.rangeSlider,
+              maxValue: 5000,
+              rangeLabel: 'Loyalty points',
+            ),
+            alignment: Alignment.centerRight,
+            initialValue: filters.loyaltyColumnFilter,
+            onApply: (result) => filtersNotifier.setLoyaltyColumnFilter(
+              FilterUtils.fromResult(result) as RangeSliderColumnFilter?,
+            ),
+          ),
+        ),
+      if (showColumn(SaleInvoiceTableColumn.balance))
+        ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.balance.storageKey,
           initialWidth: balanceWidth,
           minWidth: colMin,
           header: TableColumnFilterTrigger(
@@ -603,8 +685,9 @@ class _SaleInvoiceTableColumns {
             ),
           ),
         ),
-      if (columnFlags.showDueDate)
+      if (showColumn(SaleInvoiceTableColumn.dueDate))
         ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.dueDate.storageKey,
           initialWidth: dueWidth,
           minWidth: colMin,
           header: TableColumnFilterTrigger(
@@ -619,8 +702,9 @@ class _SaleInvoiceTableColumns {
             ),
           ),
         ),
-      if (columnFlags.showStatus)
+      if (showColumn(SaleInvoiceTableColumn.status))
         ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.status.storageKey,
           initialWidth: statusWidth,
           minWidth: colMin,
           header: _StatusColumnFilterHeader(
@@ -630,15 +714,19 @@ class _SaleInvoiceTableColumns {
             horizontalPadding: cellPadding,
           ),
         ),
-      ResizableDataColumn(
-        initialWidth: actionsWidth,
-        minWidth: compact ? 56 : 88,
-        resizable: false,
-        header: _HeaderCell(
-          label: compact ? '' : 'Actions',
-          horizontalPadding: cellPadding,
+      if (showColumn(SaleInvoiceTableColumn.actions))
+        ResizableDataColumn(
+          persistenceKey: SaleInvoiceTableColumn.actions.storageKey,
+          initialWidth: actionsWidth,
+          minWidth: compact ? 56 : 72,
+          maxWidth: compact ? 88 : 112,
+          resizable: true,
+          shrinkPriority: 0,
+          header: _HeaderCell(
+            label: compact ? '' : 'Actions',
+            horizontalPadding: cellPadding,
+          ),
         ),
-      ),
     ];
   }
 }
@@ -788,8 +876,9 @@ class _StatusColumnFilterHeaderState extends State<_StatusColumnFilterHeader> {
                   child: Icon(
                     Icons.filter_list,
                     size: 14,
-                    color:
-                        isActive ? AppColors.primary : AppColors.textSecondary,
+                    color: isActive
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
                   ),
                 ),
               ),

@@ -12,11 +12,14 @@ import 'package:billing_baba/features/inventory/data/item_supplier_master_reposi
 import 'package:billing_baba/features/inventory/data/item_tier_price_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/inventory_document_stock_applier.dart';
 import 'package:billing_baba/features/inventory/data/inventory_local_data_source.dart';
+import 'package:billing_baba/features/inventory/data/inventory_movement_list_resolver.dart';
 import 'package:billing_baba/features/inventory/data/inventory_movement_projector.dart';
 import 'package:billing_baba/features/inventory/data/inventory_remote_data_source.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
+import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/stock_adjustment_command_repository.dart';
+import 'package:billing_baba/features/inventory/data/unit_conversion_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/unit_master_repository.dart';
 import 'package:billing_baba/features/inventory/models/dto/brand_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/category_dto.dart';
@@ -35,6 +38,7 @@ import 'package:billing_baba/features/inventory/models/dto/stock_level_dto.dart'
 import 'package:billing_baba/features/inventory/models/dto/unit_conversion_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/unit_dto.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/models/item_location_model.dart';
 import 'package:billing_baba/features/inventory/models/requests/brand_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/category_requests.dart';
 import 'package:billing_baba/features/inventory/models/requests/godown_requests.dart';
@@ -45,6 +49,7 @@ import 'package:billing_baba/features/inventory/models/requests/movement_request
 import 'package:billing_baba/features/inventory/models/requests/unit_requests.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:uuid/uuid.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
 const _uuid = Uuid();
 const _categoriesEntity = 'categories';
@@ -65,6 +70,7 @@ class InventoryRepository {
     this._itemBom,
     this._itemAlternatives,
     this._itemTierPrices,
+    this._unitConversions,
     this._deviceIdReader,
     this._stockApplier,
     this._metadata,
@@ -84,6 +90,7 @@ class InventoryRepository {
   final ItemBomMasterRepository? _itemBom;
   final ItemAlternativeMasterRepository? _itemAlternatives;
   final ItemTierPriceMasterRepository? _itemTierPrices;
+  final UnitConversionMasterRepository? _unitConversions;
   final String? Function()? _deviceIdReader;
   final InventoryDocumentStockApplier? _stockApplier;
   final SyncMetadataStore? _metadata;
@@ -130,6 +137,7 @@ class InventoryRepository {
   }
 
   Future<CategoryDto> createCategory(CreateCategoryRequest request) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -165,6 +173,7 @@ class InventoryRepository {
     String id,
     UpdateCategoryRequest request,
   ) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.categories.getById(id);
     if (existing == null || existing.isDeleted) {
@@ -203,6 +212,7 @@ class InventoryRepository {
   }
 
   Future<void> deleteCategory(String id) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final existing = await _local.categories.getById(id);
     if (existing == null || existing.isDeleted) return;
@@ -398,7 +408,10 @@ class InventoryRepository {
 
   Future<UnitDetailDto> getUnit(String id) async {
     final local = await _units?.getActive(id);
-    if (local != null) return local;
+    if (local != null) {
+      final conversions = await _unitConversions?.listForFromUnit(id) ?? [];
+      return local.copyWith(conversions: conversions);
+    }
     return _remote.getUnit(id);
   }
 
@@ -413,19 +426,39 @@ class InventoryRepository {
 
   Future<PaginatedUnitConversionsDto> getUnitConversions(
     UnitConversionListQuery query,
-  ) => _remote.listUnitConversions(query);
+  ) async {
+    if (_unitConversions != null) {
+      await _unitConversions.hydrateFromRemoteIfEmpty();
+      return _unitConversions.list(query);
+    }
+    return _remote.listUnitConversions(query);
+  }
 
   Future<UnitConversionDto> createUnitConversion(
     CreateUnitConversionRequest request,
-  ) => _remote.createUnitConversion(request);
+  ) {
+    if (_unitConversions != null) {
+      return _unitConversions.create(request);
+    }
+    return _remote.createUnitConversion(request);
+  }
 
   Future<UnitConversionDto> updateUnitConversion(
     String id,
     UpdateUnitConversionRequest request,
-  ) => _remote.updateUnitConversion(id, request);
+  ) {
+    if (_unitConversions != null) {
+      return _unitConversions.update(id, request);
+    }
+    return _remote.updateUnitConversion(id, request);
+  }
 
-  Future<void> deleteUnitConversion(String id) =>
-      _remote.deleteUnitConversion(id);
+  Future<void> deleteUnitConversion(String id) {
+    if (_unitConversions != null) {
+      return _unitConversions.softDelete(id);
+    }
+    return _remote.deleteUnitConversion(id);
+  }
 
   Future<PaginatedGodownsDto> getGodowns(GodownListQuery query) =>
       _godowns?.list(query) ?? _remote.listGodowns(query);
@@ -599,6 +632,20 @@ class InventoryRepository {
     await alternatives.removeAllReferencingItem(itemId);
   }
 
+  ItemLocationLocalSource get itemLocations => _items.itemLocations;
+
+  Future<ItemLocationModel?> getLocalItemLocationForGodown({
+    required String itemId,
+    required String godownId,
+  }) async {
+    final businessId = _requireBusinessId();
+    return _items.itemLocations.findForGodown(
+      businessId: businessId,
+      itemId: itemId,
+      godownId: godownId,
+    );
+  }
+
   Future<ItemDetailDto> createItem(CreateItemRequest request) =>
       _items.create(request);
 
@@ -646,16 +693,97 @@ class InventoryRepository {
     int limit = 100,
     String? itemId,
     String? godownId,
-  }) => _remote.listItemLocations(
-    page: page,
-    limit: limit,
-    itemId: itemId,
-    godownId: godownId,
-  );
+  }) async {
+    final businessId = _requireBusinessId();
+    final trimmedItemId = itemId?.trim();
+    if (trimmedItemId == null || trimmedItemId.isEmpty) {
+      return _remote.listItemLocations(
+        page: page,
+        limit: limit,
+        itemId: itemId,
+        godownId: godownId,
+      );
+    }
+
+    final localSource = _items.itemLocations;
+    List<ItemLocationDto> localDtos = [];
+    try {
+      final localModels = await localSource.listForItem(
+        businessId: businessId,
+        itemId: trimmedItemId,
+      );
+      localDtos = localModels.map(localSource.toDto).toList();
+    } on Object {
+      localDtos = const [];
+    }
+
+    try {
+      final remote = await _remote.listItemLocations(
+        page: page,
+        limit: limit,
+        itemId: trimmedItemId,
+        godownId: godownId,
+      );
+      await localSource.mergeFromRemoteDtos(
+        businessId: businessId,
+        remote: remote.locations,
+      );
+      final merged = await localSource.listForItem(
+        businessId: businessId,
+        itemId: trimmedItemId,
+      );
+      final dtos = merged.map(localSource.toDto).toList();
+      return PaginatedItemLocationsDto(
+        locations: dtos,
+        meta: PaginationMetaDto(
+          page: page,
+          limit: limit,
+          total: dtos.length,
+        ),
+      );
+    } on Object {
+      if (localDtos.isNotEmpty) {
+        return PaginatedItemLocationsDto(
+          locations: localDtos,
+          meta: PaginationMetaDto(
+            page: page,
+            limit: limit,
+            total: localDtos.length,
+          ),
+        );
+      }
+      rethrow;
+    }
+  }
+
+  /// Fetches item locations from the API and merges into local cache.
+  /// Does not fall back to local-only rows (those ids are not valid for REST).
+  Future<List<ItemLocationDto>> refreshItemLocationsFromRemote(
+    String itemId,
+  ) async {
+    final businessId = _requireBusinessId();
+    final remote = await _remote.listItemLocations(
+      page: 1,
+      limit: 100,
+      itemId: itemId,
+    );
+    await _items.itemLocations.mergeFromRemoteDtos(
+      businessId: businessId,
+      remote: remote.locations,
+    );
+    return remote.locations;
+  }
 
   Future<ItemLocationDto> createItemLocation(
     CreateItemLocationRecordRequest request,
-  ) => _remote.createItemLocation(request);
+  ) async {
+    final dto = await _remote.createItemLocation(request);
+    await _items.itemLocations.mergeFromRemoteDtos(
+      businessId: _requireBusinessId(),
+      remote: [dto],
+    );
+    return dto;
+  }
 
   Future<ItemLocationDto> updateItemLocation(
     String id,
@@ -758,15 +886,25 @@ class InventoryRepository {
     ).applyAdjustment(request);
   }
 
+  Future<bool> deleteStockAdjustment(String movementId) {
+    return _stockLocal.softDeleteStockAdjustment(
+      businessId: _requireBusinessId(),
+      movementId: movementId,
+    );
+  }
+
   Future<List<MovementDto>> listLocalMovementsForItem(String itemId) async {
     final businessId = _requireBusinessId();
     final stored = await _stockLocal.listMovementsForItem(
       businessId: businessId,
       itemId: itemId,
     );
-    final projected = await _movementProjector.projectForItem(
-      businessId: businessId,
-      itemId: itemId,
+    final projected = InventoryMovementListResolver.dropRedundantProjections(
+      stored: stored,
+      projected: await _movementProjector.projectForItem(
+        businessId: businessId,
+        itemId: itemId,
+      ),
     );
 
     final byId = <String, MovementDto>{};
@@ -800,9 +938,12 @@ class InventoryRepository {
   }
 
   Future<double> reconcileLocalItemStockFromLedger(String itemId) async {
+    assertLicensedMutation();
     final businessId = _requireBusinessId();
     final movements = await listLocalMovementsForItem(itemId);
-    final defaultGodownId = await _godowns?.local.getDefaultGodownId(businessId);
+    final defaultGodownId = await _godowns?.local.getDefaultGodownId(
+      businessId,
+    );
 
     final byGodown = <String, double>{};
     for (final movement in movements) {

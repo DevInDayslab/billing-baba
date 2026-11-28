@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
-/// Tier-based pricing rows for the item pricing tab (local dummy data).
+/// Tier-based pricing rows for the Add Item tier pricing tab.
 class TierPricingSection extends StatelessWidget {
   const TierPricingSection({
     required this.tierPrices,

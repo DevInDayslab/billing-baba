@@ -121,14 +121,33 @@ abstract final class PlatformFileOutput {
     required Uint8List bytes,
     String? text,
   }) async {
-    final safeName = _ensureExtension(_basename(filename), 'pdf');
+    return shareMediaFromTemp(
+      filename: filename,
+      bytes: bytes,
+      mimeType: 'application/pdf',
+      text: text,
+      extension: 'pdf',
+    );
+  }
+
+  /// Shares a file via [SharePlus] with optional caption text.
+  static Future<String> shareMediaFromTemp({
+    required String filename,
+    required Uint8List bytes,
+    required String mimeType,
+    String? text,
+    String? extension,
+  }) async {
+    final normalizedExt =
+        _normalizeExtension(extension) ?? _extensionFromMimeType(mimeType);
+    final safeName = _ensureExtension(_basename(filename), normalizedExt);
     final directory = await getTemporaryDirectory();
     final output = File('${directory.path}/$safeName');
     await output.writeAsBytes(bytes, flush: true);
 
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile(output.path, mimeType: 'application/pdf')],
+        files: [XFile(output.path, mimeType: mimeType)],
         text: text,
       ),
     );

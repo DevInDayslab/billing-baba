@@ -2,10 +2,18 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/collaboration/application/members_provider.dart';
+import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/application/inventory_service.dart';
+import 'package:billing_baba/features/inventory/application/rack_shelf_employee_provider.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
 import 'package:billing_baba/features/inventory/models/item_location_history_model.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/rack_location_history_dialog.dart';
+import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/widgets/item_qty_unit_suffix.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
+import 'package:billing_baba/shared/constants/item_quantity_limits.dart';
+import 'package:billing_baba/shared/utils/desktop_text_selection_guard.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart'
     show
@@ -22,6 +30,7 @@ import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:billing_baba/shared/widgets/transaction_success_toast.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -32,6 +41,13 @@ const int _rackPhotoMaxBytes = 2 * 1024 * 1024;
 /// Matches server retention ([InventoryService.rackLocationHistoryLimit]).
 const int _maxRackLocationHistory = 5;
 const double _rackListThumbSize = 100;
+const double _rackSuffixIconSize = 32;
+const _rackFormTextHeightBehavior = TextHeightBehavior(
+  applyHeightToFirstAscent: false,
+  applyHeightToLastDescent: false,
+);
+const double _rackPhotoDetailDialogWidth = 440.0;
+const double _rackPhotoDetailImageHeight = 320.0;
 
 class _RackGalleryPhoto {
   const _RackGalleryPhoto({
@@ -117,8 +133,27 @@ class RackShelfSection extends ConsumerStatefulWidget {
     this.onEmployeeChanged,
     this.onRackPhotoUploaded,
     this.onRackLocationSynced,
+    this.itemId,
+    this.godownId,
+    this.rackCapacity = 0,
+    this.onServerLocationIdResolved,
+    this.rackCapacityController,
+    this.onRackCapacityChanged,
+    this.rackCapacityUnitOptions = const [],
+    this.baseUnitId,
+    this.secondaryUnitId,
+    this.baseToSecondaryRate,
+    this.rackCapacityUnitId,
+    this.onRackCapacityUnitSelected,
+    this.onRackCapacityDisplayChanged,
+    this.rackCapacityInputFormatter,
+    this.formatRackCapacityDisplay,
+    this.stockTabInputWidth,
     super.key,
   });
+
+  /// When set (Add Item → Stock tab), text fields use this width so section cards hug content.
+  final double? stockTabInputWidth;
 
   final TextEditingController locationController;
   final TextEditingController employeeController;
@@ -139,12 +174,34 @@ class RackShelfSection extends ConsumerStatefulWidget {
   final VoidCallback? onEmployeeChanged;
   final VoidCallback? onRackPhotoUploaded;
   final ValueChanged<String>? onRackLocationSynced;
+  final String? itemId;
+  final String? godownId;
+  final int rackCapacity;
+  final ValueChanged<String>? onServerLocationIdResolved;
+  final TextEditingController? rackCapacityController;
+  final ValueChanged<int>? onRackCapacityChanged;
+  final List<InventoryUnit> rackCapacityUnitOptions;
+  final String? baseUnitId;
+  final String? secondaryUnitId;
+  final double? baseToSecondaryRate;
+  final String? rackCapacityUnitId;
+  final ValueChanged<String>? onRackCapacityUnitSelected;
+  final void Function(String text, String? displayUnitId)?
+  onRackCapacityDisplayChanged;
+  final TextInputFormatter? rackCapacityInputFormatter;
+  final String Function(double displayQty)? formatRackCapacityDisplay;
 
   @override
   ConsumerState<RackShelfSection> createState() => _RackShelfSectionState();
 }
 
 class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
+  Widget _stockTabInput(Widget child) {
+    final width = widget.stockTabInputWidth;
+    if (width == null) return child;
+    return SizedBox(width: width, child: child);
+  }
+
   bool _isUploading = false;
   String? _photoUrl;
   bool _sectionExpanded = false;
@@ -154,6 +211,7 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
   DateTime? _previewStampedAt;
   String? _historyRefreshForLocationId;
   final _focusNode = FocusNode();
+  DesktopTextSelectionGuard? _rackSelectionGuard;
 
   void _requestHistoryRefreshIfNeeded() {
     final locationId = widget.locationId;
@@ -185,11 +243,22 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
         widget.pendingPhotoBytes != null ||
         widget.history.isNotEmpty;
     _focusNode.addListener(_onFocusChange);
+    _rackSelectionGuard = DesktopTextSelectionGuard(
+      controller: widget.locationController,
+      focusNode: _focusNode,
+    )..attach();
     if (widget.history.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _requestHistoryRefreshIfNeeded();
       });
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final defaultLabel = ref.read(rackShelfDefaultEmployeeLabelProvider);
+      if (defaultLabel == null || defaultLabel.isEmpty) return;
+      if (widget.employeeController.text.trim().isNotEmpty) return;
+      _setEmployeeLabel(defaultLabel);
+    });
   }
 
   @override
@@ -219,6 +288,7 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
   @override
   void dispose() {
     _stampRefreshDebounce?.cancel();
+    _rackSelectionGuard?.dispose();
     _focusNode
       ..removeListener(_onFocusChange)
       ..dispose();
@@ -256,8 +326,128 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
   }
 
   bool _hasActiveRackPhoto() {
-    return widget.pendingPhotoBytes != null ||
-        (_photoUrl != null && _photoUrl!.trim().isNotEmpty);
+    if (widget.pendingPhotoBytes != null) return true;
+    final url = (_photoUrl ?? widget.photoUrl)?.trim();
+    return url != null && url.isNotEmpty;
+  }
+
+  /// Unsaved pick in this edit session only (not prior uploads).
+  _RackGalleryPhoto? _primaryPreviewPhoto() {
+    return _pendingUploadPreview();
+  }
+
+  bool _historyEntryMatchesPreview(
+    _RackGalleryPhoto entry,
+    _RackGalleryPhoto preview,
+  ) {
+    if (!preview.isPending) return false;
+    final previewKey = _rackPhotoIdentity(
+      url: preview.url,
+      mediaAssetId: preview.mediaAssetId,
+    );
+    final entryKey = _rackPhotoIdentity(
+      url: entry.url,
+      mediaAssetId: entry.mediaAssetId,
+    );
+    return previewKey != null &&
+        previewKey.isNotEmpty &&
+        previewKey == entryKey;
+  }
+
+  Future<void> _removePreviewPhoto(_RackGalleryPhoto photo) async {
+    widget.onPendingPhotoChanged?.call(null);
+    widget.onPendingRawPhotoChanged?.call(null);
+    _lastPickedRawBytes = null;
+    if (mounted) setState(() {});
+  }
+
+  Widget _buildRackPhotoPreviewStrip(_RackGalleryPhoto photo) {
+    assert(photo.isPending);
+    final canRemove = !_isUploading;
+    final subtitle = widget.locationId == null
+        ? 'Saves when you save the item'
+        : (_isUploading ? 'Uploading…' : 'Tap to view — uploads when you save');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'New rack photo (this session)',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Material(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _isUploading ? null : () => unawaited(_viewRackPhoto(photo)),
+            child: SizedBox(
+              width: _rackListThumbSize + 8,
+              height: _rackListThumbSize + 8,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: Center(child: _RackShelfThumbImage(photo: photo)),
+                  ),
+                  if (_isUploading)
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.35),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        onTap: canRemove
+                            ? () => unawaited(_removePreviewPhoto(photo))
+                            : null,
+                        customBorder: const CircleBorder(),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            LucideIcons.x,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 11,
+            color: AppColors.textSecondary,
+          ),
+        ),
+      ],
+    );
   }
 
   _RackGalleryPhoto? _pendingUploadPreview() {
@@ -341,15 +531,20 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     final imageKey = photo.bytes != null
         ? ValueKey(photo.bytes.hashCode)
         : ValueKey(photo.url);
-    const dialogWidth = 400.0;
-    const imageHeight = 280.0;
+    final dateFormat = DateFormat('dd MMM yyyy');
+    final timeFormat = DateFormat('hh:mm a');
+    final when = photo.createdAt?.toLocal();
+    final employee = photo.employeeLabel?.trim();
+    final rack = photo.rackLabel?.trim();
 
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
         insetPadding: const EdgeInsets.all(AppSpacing.lg),
-        child: SizedBox(
-          width: dialogWidth,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: _rackPhotoDetailDialogWidth,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -362,12 +557,10 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(
+                    const Expanded(
                       child: Text(
-                        photo.isPending
-                            ? 'New rack photo'
-                            : 'Rack photo (view only)',
-                        style: const TextStyle(
+                        'Rack photo details',
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
@@ -388,8 +581,8 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
                   child: ColoredBox(
                     color: const Color(0xFFF5F5F5),
                     child: SizedBox(
-                      width: dialogWidth - AppSpacing.md * 2,
-                      height: imageHeight,
+                      width: double.infinity,
+                      height: _rackPhotoDetailImageHeight,
                       child: InteractiveViewer(
                         minScale: 0.5,
                         maxScale: 4,
@@ -404,6 +597,10 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
                                 sourceMediaAssetId: photo.mediaAssetId,
                                 displayContext: ImageDisplayContext.zoom,
                                 fit: BoxFit.contain,
+                                width:
+                                    _rackPhotoDetailDialogWidth -
+                                    AppSpacing.md * 2,
+                                height: _rackPhotoDetailImageHeight,
                                 loadWhenVisible: false,
                               ),
                       ),
@@ -411,44 +608,75 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
                   ),
                 ),
               ),
-              if (photo.isPending)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                    AppSpacing.md,
-                    0,
-                  ),
-                  child: Text(
-                    widget.locationId == null
-                        ? 'This stamped preview uploads when you save the item.'
-                        : _isUploading
-                        ? 'Uploading stamped photo to your business storage…'
-                        : 'Stamped with rack, employee, and time on this device.',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                )
-              else
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.xs,
-                    AppSpacing.md,
-                    0,
-                  ),
-                  child: Text(
-                    'Past rack photos are read-only. Add a new photo to record another update.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (when != null) ...[
+                      _RackPhotoDetailRow(
+                        label: 'Date',
+                        value: dateFormat.format(when),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      _RackPhotoDetailRow(
+                        label: 'Time',
+                        value: timeFormat.format(when),
+                      ),
+                    ] else
+                      const _RackPhotoDetailRow(
+                        label: 'Last updated',
+                        value: 'Not recorded',
+                      ),
+                    const SizedBox(height: AppSpacing.xs),
+                    _RackPhotoDetailRow(
+                      label: 'Employee',
+                      value: (employee == null || employee.isEmpty)
+                          ? 'Not recorded'
+                          : employee,
+                    ),
+                    if (rack != null && rack.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      _RackPhotoDetailRow(label: 'Rack', value: rack),
+                    ],
+                    if (photo.isPending) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        widget.locationId == null
+                            ? 'This preview uploads when you save the item.'
+                            : _isUploading
+                            ? 'Uploading to your business storage…'
+                            : 'Stamped with rack, employee, and time on this device.',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      const Text(
+                        'Past rack photos are read-only. Upload a new photo to record another update.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                ),
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: FilledButton.tonal(
@@ -464,6 +692,23 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     );
   }
 
+  Future<void> _openLatestRackPhotoDetails() async {
+    final snapshot = _resolveLatestUploadSnapshot();
+    final photo = snapshot.photo;
+    if (photo == null) {
+      showOverlaySnackBar(
+        context,
+        message: snapshot.emptyMessage ?? 'No rack photo uploaded yet.',
+      );
+      return;
+    }
+    await _viewRackPhoto(photo);
+  }
+
+  bool _canViewRackPhotoDetails() {
+    return _resolveLatestUploadSnapshot().photo != null;
+  }
+
   Widget _buildRackAuditGallery() {
     final dateFormat = DateFormat('dd MMM yyyy, hh:mm a');
     if (widget.locationId == null) {
@@ -473,29 +718,37 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
       );
     }
 
-    final pending = _pendingUploadPreview();
-    final historyPhotos = _readonlyHistoryPhotos();
+    final previewPhoto = _primaryPreviewPhoto();
+    final historyPhotos = _readonlyHistoryPhotos()
+        .where(
+          (entry) =>
+              previewPhoto == null ||
+              !_historyEntryMatchesPreview(entry, previewPhoto),
+        )
+        .toList();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Expanded(
-              child: Text(
-                'Add rack photo',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
+            const Text(
+              'Add rack photo',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
               ),
             ),
-            if (_isUploading)
+            if (_isUploading) ...[
+              const SizedBox(width: AppSpacing.sm),
               const SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
+            ],
           ],
         ),
         const SizedBox(height: 2),
@@ -505,25 +758,6 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
               : 'Enter rack name and who is updating (employee name or ID) to enable photo upload.',
           style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
         ),
-        if (pending != null) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              _RackAuditTile(
-                photo: pending,
-                showLatestBadge: false,
-                showUploading: _isUploading,
-                dateFormat: dateFormat,
-                captionPrefix: 'Preview',
-                onTap: _isUploading
-                    ? null
-                    : () => unawaited(_viewRackPhoto(pending)),
-              ),
-            ],
-          ),
-        ],
         const SizedBox(height: AppSpacing.sm),
         const Text(
           'Recent rack photos (last 5)',
@@ -623,35 +857,68 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     ({Uint8List bytes, String mimeType}) picked,
   ) async {
     try {
+      final itemId = widget.itemId?.trim();
+      final godownRaw = widget.godownId?.trim();
+      final godownId = godownRaw == null || godownRaw.isEmpty
+          ? null
+          : godownRaw;
+      final rack = widget.locationController.text.trim();
+      final service = await ref.read(inventoryServiceProvider.future);
+
+      if (itemId == null || itemId.isEmpty) {
+        if (mounted) {
+          showOverlaySnackBar(
+            context,
+            message: 'Save the item before uploading a rack photo.',
+          );
+        }
+        return;
+      }
+
+      final ensured = await service.ensureServerItemLocationForGodown(
+        itemId: itemId,
+        godownId: godownId,
+        rack: rack,
+        rackCapacity: widget.rackCapacity,
+      );
+      if (ensured == null) {
+        if (mounted) {
+          showOverlaySnackBar(
+            context,
+            message:
+                'Rack location is not on the server yet. Save the item, sync, '
+                'then add the photo again.',
+          );
+        }
+        return;
+      }
+      widget.onServerLocationIdResolved?.call(ensured.id);
+
       final stamped = await _stampBytes(picked.bytes);
       final prepared = await prepareMediaUploadBytes(
         bytes: stamped.bytes,
         mimeType: stamped.mimeType,
+        maxBytes: _rackPhotoMaxBytes,
       );
+
+      if (prepared.bytes.length > _rackPhotoMaxBytes) {
+        if (mounted) {
+          showOverlaySnackBar(
+            context,
+            message: 'Image must be 2 MB or smaller after compression.',
+          );
+        }
+        return;
+      }
 
       if (!mounted) return;
       widget.onPendingPhotoChanged?.call(prepared.bytes);
       setState(() {});
 
-      final locationId = widget.locationId;
-      if (locationId == null) {
-        return;
-      }
-
-      final rack = widget.locationController.text.trim();
-      final service = await ref.read(inventoryServiceProvider.future);
-      if (rack != widget.initialRackLocation) {
-        await service.updateItemLocation(
-          locationId,
-          rack: rack.isEmpty ? '' : rack,
-        );
-        widget.onRackLocationSynced?.call(rack);
-      }
-
       final previousUrl = _photoUrl;
       final employee = widget.employeeController.text.trim();
       final upload = await service.uploadRackPhoto(
-        locationId: locationId,
+        locationId: ensured.id,
         bytes: prepared.bytes,
         mimeType: prepared.mimeType,
         employeeLabel: employee.isEmpty ? null : employee,
@@ -676,10 +943,13 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
               newCacheKey: buildImageCacheKey(fallbackUrl: upload.url),
             ),
       );
-    } on Exception catch (error) {
+    } on Object catch (error) {
       if (mounted) {
         widget.onPendingPhotoChanged?.call(null);
-        showOverlaySnackBar(context, message: 'Upload failed: $error');
+        showOverlaySnackBar(
+          context,
+          message: 'Upload failed: ${InventoryErrorMapper.messageFor(error)}',
+        );
       }
     } finally {
       if (mounted) setState(() => _isUploading = false);
@@ -691,23 +961,132 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
     await _upload();
   }
 
-  void _openHistory() {
-    _activateSection();
-    if (widget.locationId == null) {
-      showOverlaySnackBar(
-        context,
-        message: 'Save the item to view rack history.',
-      );
-      return;
+  _RackUploadSnapshot _resolveLatestUploadSnapshot() {
+    final pending = _pendingUploadPreview();
+    if (pending != null) {
+      return _RackUploadSnapshot(photo: pending);
     }
-    unawaited(showRackLocationHistoryDialog(context, history: widget.history));
+
+    final fromHistory = _readonlyHistoryPhotos();
+    if (fromHistory.isNotEmpty) {
+      return _RackUploadSnapshot(photo: fromHistory.first);
+    }
+
+    final url = (_photoUrl ?? widget.photoUrl)?.trim();
+    if (url != null && url.isNotEmpty) {
+      final sortedHistory = [...widget.history]
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      ItemLocationHistoryModel? match;
+      for (final entry in sortedHistory) {
+        final entryUrl = entry.photoUrl?.trim();
+        if (entryUrl == null || entryUrl.isEmpty) continue;
+        final entryKey = _rackPhotoIdentity(
+          url: entryUrl,
+          mediaAssetId: coalesceStorageMediaAssetId(
+            storedMediaAssetId: entry.photoMediaAssetId,
+            imageUrl: entryUrl,
+          ),
+        );
+        final urlKey = _rackPhotoIdentity(
+          url: url,
+          mediaAssetId: coalesceStorageMediaAssetId(imageUrl: url),
+        );
+        if (entryKey != null && entryKey == urlKey) {
+          match = entry;
+          break;
+        }
+      }
+      final employee = match?.employeeLabel?.trim();
+      return _RackUploadSnapshot(
+        photo: _RackGalleryPhoto(
+          url: url,
+          mediaAssetId: coalesceStorageMediaAssetId(
+            storedMediaAssetId: match?.photoMediaAssetId,
+            imageUrl: url,
+          ),
+          createdAt:
+              widget.photoTakenAt ?? widget.lastUpdatedAt ?? match?.createdAt,
+          rackLabel: widget.locationController.text.trim().isEmpty
+              ? match?.rack
+              : widget.locationController.text.trim(),
+          employeeLabel: (employee == null || employee.isEmpty)
+              ? (widget.employeeController.text.trim().isEmpty
+                    ? null
+                    : widget.employeeController.text.trim())
+              : employee,
+        ),
+      );
+    }
+
+    if (widget.locationId == null) {
+      return const _RackUploadSnapshot(
+        emptyMessage: 'Save the item to upload rack photos.',
+      );
+    }
+    return const _RackUploadSnapshot(
+      emptyMessage: 'No rack photo uploaded yet.',
+    );
   }
 
-  Widget _rackSuffixIcons() {
+  Widget _compactSuffixIcon({
+    required String tooltip,
+    required Widget icon,
+    VoidCallback? onPressed,
+    Color? iconColor,
+  }) {
+    final color = onPressed == null
+        ? AppColors.textSecondary.withValues(alpha: 0.45)
+        : (iconColor ?? AppColors.textSecondary);
     return IconButton(
-      tooltip: 'Location update history',
-      onPressed: _openHistory,
-      icon: const Icon(LucideIcons.clock, size: 18),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        foregroundColor: color,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: icon,
+      constraints: const BoxConstraints(
+        minWidth: _rackSuffixIconSize,
+        minHeight: _rackSuffixIconSize,
+        maxWidth: _rackSuffixIconSize,
+        maxHeight: _rackSuffixIconSize,
+      ),
+    );
+  }
+
+  Widget _rackSuffixActions() {
+    final infoIconColor = _isUploading
+        ? AppColors.textSecondary.withValues(alpha: 0.45)
+        : AppColors.textSecondary.withValues(alpha: 0.85);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _compactSuffixIcon(
+          tooltip: _isUploading ? 'Uploading…' : 'Upload rack photo',
+          icon: Icon(
+            LucideIcons.camera,
+            size: 18,
+            color: _isUploading
+                ? AppColors.textSecondary.withValues(alpha: 0.45)
+                : saleFieldFocusColor,
+          ),
+          iconColor: saleFieldFocusColor,
+          onPressed: _isUploading ? null : () => unawaited(_onCameraPressed()),
+        ),
+        if (_canViewRackPhotoDetails()) ...[
+          const SizedBox(width: AppSpacing.sm),
+          _compactSuffixIcon(
+            tooltip: 'View rack photo details',
+            icon: Icon(Icons.info_outline, size: 16, color: infoIconColor),
+            onPressed: _isUploading
+                ? null
+                : () => unawaited(_openLatestRackPhotoDetails()),
+          ),
+        ],
+      ],
     );
   }
 
@@ -716,89 +1095,285 @@ class _RackShelfSectionState extends ConsumerState<RackShelfSection> {
         widget.employeeController.text.trim().isNotEmpty;
   }
 
+  void _setEmployeeLabel(String label) {
+    if (widget.employeeController.text == label) return;
+    widget.employeeController.text = label;
+    if (label.trim().isNotEmpty) {
+      _logEmployee = true;
+      _sectionExpanded = true;
+    }
+    widget.onEmployeeChanged?.call();
+    _scheduleStampPreviewRefresh();
+    setState(() {});
+  }
+
+  Widget _buildEmployeeTextField({required bool readOnly}) {
+    return AppFormField(
+      label: 'Employee name or ID *',
+      floatingLabel: true,
+      child: TextField(
+        controller: widget.employeeController,
+        readOnly: readOnly,
+        enableInteractiveSelection: true,
+        style: saleFieldTextStyle,
+        decoration: buildFormControlDecoration(
+          labelText: 'Employee name or ID *',
+          hasError: widget.employeeError != null,
+        ),
+        onTap: _activateSection,
+        onChanged: readOnly
+            ? null
+            : (_) {
+                widget.onEmployeeChanged?.call();
+                _scheduleStampPreviewRefresh();
+                setState(() {});
+              },
+      ),
+    );
+  }
+
+  Widget _buildEmployeeStaffDropdown(List<String> options) {
+    final current = widget.employeeController.text.trim();
+    final dropdownValue = options.contains(current)
+        ? current
+        : (options.isNotEmpty ? options.first : '');
+
+    return AppFormField(
+      label: 'Employee name or ID *',
+      floatingLabel: true,
+      child: SaleGenericSelectDropdown(
+        value: dropdownValue,
+        hintText: 'Select employee',
+        options: options,
+        hasError: widget.employeeError != null,
+        useRootOverlay: false,
+        onSelected: (selected) {
+          _activateSection();
+          _setEmployeeLabel(selected);
+        },
+      ),
+    );
+  }
+
   Widget _buildEmployeeField() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppFormField(
-          label: 'Employee name or ID *',
-          floatingLabel: true,
-          child: TextField(
-            controller: widget.employeeController,
-            style: saleFieldTextStyle,
-            decoration: buildFormControlDecoration(
-              labelText: 'Employee name or ID *',
-              hasError: widget.employeeError != null,
+    final canPickStaff = ref.watch(rackShelfCanPickStaffProvider);
+
+    Widget field;
+    if (canPickStaff) {
+      final optionsAsync = ref.watch(rackShelfStaffEmployeeLabelsProvider);
+      field = optionsAsync.when(
+        loading: () => _buildEmployeeTextField(readOnly: true),
+        error: (error, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildEmployeeTextField(readOnly: false),
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => ref.invalidate(membersProvider),
+                child: const Text('Retry loading staff'),
+              ),
             ),
-            onTap: _activateSection,
-            onChanged: (_) {
-              widget.onEmployeeChanged?.call();
-              _scheduleStampPreviewRefresh();
-              setState(() {});
-            },
-          ),
+          ],
         ),
-        const SizedBox(height: 2),
-        const Text(
-          'Required for each new rack photo (stored on the stamped image).',
-          style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-        ),
-        if (widget.employeeError != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            widget.employeeError!,
-            style: const TextStyle(fontSize: 12, color: AppColors.error),
-          ),
+        data: (options) {
+          if (options.length > 1) {
+            return _buildEmployeeStaffDropdown(options);
+          }
+          return _buildEmployeeTextField(readOnly: false);
+        },
+      );
+    } else {
+      field = _buildEmployeeTextField(readOnly: true);
+    }
+
+    return _stockTabInput(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          field,
+          if (widget.employeeError != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              widget.employeeError!,
+              style: const TextStyle(fontSize: 12, color: AppColors.error),
+            ),
+          ],
         ],
-      ],
+      ),
+    );
+  }
+
+  Widget? _buildRackCapacityField() {
+    final controller = widget.rackCapacityController;
+    final onChanged = widget.onRackCapacityChanged;
+    if (controller == null || onChanged == null) return null;
+
+    final formatter =
+        widget.rackCapacityInputFormatter ??
+        const IndianDecimalInputFormatter(
+          maxDecimalDigits: 0,
+          maxWholeDigitCount: ItemQuantityLimits.maxWholeDigits,
+          maxAmount: ItemQuantityLimits.maxQuantity,
+        );
+
+    return _stockTabInput(
+      AppFormField(
+        label: 'Rack Capacity',
+        floatingLabel: true,
+        child: TextField(
+          controller: controller,
+          style: saleFieldTextStyle,
+          decoration: buildFormControlDecoration(
+            labelText: 'Rack Capacity',
+            suffix: ItemQtyUnitSuffix(
+              unitOptions: widget.rackCapacityUnitOptions,
+              selectedUnitId: widget.rackCapacityUnitId,
+              fallbackBaseUnitId: widget.baseUnitId,
+              onUnitSelected: (unitId) =>
+                  widget.onRackCapacityUnitSelected?.call(unitId),
+            ),
+          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [formatter],
+          onChanged: (value) => widget.onRackCapacityDisplayChanged?.call(
+            value,
+            widget.rackCapacityUnitId,
+          ),
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(rackShelfDefaultEmployeeLabelProvider, (previous, next) {
+      if (next == null || next.isEmpty) return;
+      if (widget.employeeController.text.trim().isNotEmpty) return;
+      _setEmployeeLabel(next);
+    });
+
     final showEmployee =
         widget.locationId != null ||
         _sectionExpanded ||
         _hasActiveRackPhoto() ||
         widget.history.isNotEmpty;
 
+    final columnAlign = widget.stockTabInputWidth != null
+        ? CrossAxisAlignment.start
+        : CrossAxisAlignment.stretch;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: columnAlign,
       mainAxisSize: MainAxisSize.min,
       children: [
-        AppFormField(
-          label: 'Rack *',
-          floatingLabel: true,
-          child: TextField(
-            controller: widget.locationController,
-            focusNode: _focusNode,
-            style: saleFieldTextStyle,
-            decoration: buildFormControlDecoration(
-              labelText: 'Rack *',
-              suffix: _rackSuffixIcons(),
+        _stockTabInput(
+          AppFormField(
+            label: 'Rack *',
+            floatingLabel: true,
+            child: DefaultTextHeightBehavior(
+              textHeightBehavior: _rackFormTextHeightBehavior,
+              child: TextField(
+                controller: widget.locationController,
+                focusNode: _focusNode,
+                style: saleFieldTextStyle,
+                textAlignVertical: TextAlignVertical.center,
+                cursorHeight: saleFieldTextStyle.fontSize,
+                strutStyle: StrutStyle(
+                  fontSize: saleFieldTextStyle.fontSize ?? 14,
+                  height: 1,
+                  forceStrutHeight: true,
+                  leading: 0,
+                ),
+                decoration: buildFormControlDecoration(
+                  labelText: 'Rack *',
+                  suffix: _rackSuffixActions(),
+                  contentPadding: const EdgeInsets.fromLTRB(
+                    12,
+                    10,
+                    8,
+                    14,
+                  ),
+                ),
+                onTap: _activateSection,
+                onChanged: (value) {
+                  if (value.trim() != widget.initialRackLocation) {
+                    setState(() {
+                      _logEmployee = true;
+                      _sectionExpanded = true;
+                    });
+                  }
+                  widget.onLocationChanged(value);
+                  _scheduleStampPreviewRefresh();
+                  setState(() {});
+                },
+              ),
             ),
-            onTap: _activateSection,
-            onChanged: (value) {
-              if (value.trim() != widget.initialRackLocation) {
-                setState(() {
-                  _logEmployee = true;
-                  _sectionExpanded = true;
-                });
-              }
-              widget.onLocationChanged(value);
-              _scheduleStampPreviewRefresh();
-              setState(() {});
-            },
           ),
         ),
         if (showEmployee) ...[
           const SizedBox(height: AppSpacing.sm),
           _buildEmployeeField(),
         ],
+        if (_buildRackCapacityField() case final capacityField?) ...[
+          const SizedBox(height: AppSpacing.sm),
+          capacityField,
+        ],
+        if (_primaryPreviewPhoto() case final previewPhoto?) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _buildRackPhotoPreviewStrip(previewPhoto),
+        ],
         if (widget.locationId != null) ...[
           const SizedBox(height: AppSpacing.sm),
           _buildRackAuditGallery(),
         ],
+      ],
+    );
+  }
+}
+
+class _RackUploadSnapshot {
+  const _RackUploadSnapshot({this.photo, this.emptyMessage});
+
+  final _RackGalleryPhoto? photo;
+  final String? emptyMessage;
+}
+
+class _RackPhotoDetailRow extends StatelessWidget {
+  const _RackPhotoDetailRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 88,
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
       ],
     );
   }

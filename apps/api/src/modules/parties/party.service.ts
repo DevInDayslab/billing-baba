@@ -27,6 +27,7 @@ import {
   validateNormalizedMobile,
 } from './party.utils';
 import { PartyProfileImageService } from './party-profile-image.service';
+import { normalizeMasterName } from '../../shared/utils/master-name';
 
 export class PartyService {
   private readonly repository: PartyRepository;
@@ -143,13 +144,14 @@ export class PartyService {
 
     const created = await this.repository.create({
       businessId,
-      name: input.name.trim(),
+      name: normalizeMasterName(input.name),
       legalName: input.legal_name?.trim() || null,
       alias: input.alias?.trim() || null,
       mobile,
       email: input.email?.trim() || null,
       partyType: input.party_type,
       partyCategory: input.party_category ?? null,
+      partyStatus: input.party_status ?? 'regular',
       partyGroup: input.party_group?.trim() || null,
       areaCode: input.area_code?.trim() || null,
       pricingTier: resolvePartyPricingTier(input) ?? 'tier_1',
@@ -243,7 +245,9 @@ export class PartyService {
     const resolvedPricingTier = resolvePartyPricingTier(input);
 
     const updated = await this.repository.update(businessId, partyId, {
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.name !== undefined
+        ? { name: normalizeMasterName(input.name) }
+        : {}),
       ...(input.legal_name !== undefined
         ? { legalName: input.legal_name?.trim() || null }
         : {}),
@@ -259,6 +263,9 @@ export class PartyService {
         : {}),
       ...(input.party_category !== undefined
         ? { partyCategory: input.party_category ?? null }
+        : {}),
+      ...(input.party_status !== undefined
+        ? { partyStatus: input.party_status }
         : {}),
       ...(input.party_group !== undefined
         ? { partyGroup: input.party_group?.trim() || null }

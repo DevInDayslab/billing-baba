@@ -35,7 +35,7 @@ class ItemQtyUnitSuffix extends StatelessWidget {
 
     if (unitOptions.length == 1) {
       return Padding(
-        padding: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.only(left: 4, right: 8),
         child: Text(
           selectedShortName,
           style: saleFieldTextStyle.copyWith(

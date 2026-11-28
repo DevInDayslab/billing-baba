@@ -31,10 +31,7 @@ export class BankStatementService {
 
     const range = resolveRange(query);
     const movementRepo = new AccountMovementRepository(this.db);
-    const rows = await movementRepo.listAllForBusiness(
-      businessId,
-      account.id,
-    );
+    const rows = await movementRepo.listAllForBusiness(businessId, account.id);
 
     const movements = rows.map((m) => ({
       id: m.id,

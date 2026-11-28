@@ -164,7 +164,6 @@ class ReportsRemoteDataSource {
     SalePurchaseByPartyGroupPayloadDto.fromJson,
   );
 
-
   Future<PaginatedReportResponse<ItemReportByPartyPayloadDto>>
   getItemReportByParty(ReportQuery query) => _getPaginated(
     ApiEndpoints.reportsItemReportByParty,

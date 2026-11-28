@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/licensing/application/license_action_guard.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_items_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_receipt_printer.dart';
@@ -128,6 +129,9 @@ class _PosTerminalViewState extends ConsumerState<DesktopPosTerminalView> {
   }
 
   Future<void> _completeSale() async {
+    final licensed = await LicenseActionGuard(ref).ensureLicensed(context);
+    if (!licensed || !mounted) return;
+
     final session = ref.read(posSessionProvider);
     if (!session.hasActiveSession) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -271,7 +275,7 @@ class _PosTerminalViewState extends ConsumerState<DesktopPosTerminalView> {
       unawaited(_printCurrentBill());
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.f9) {
+    if (event.logicalKey == LogicalKeyboardKey.f2) {
       _completeSale();
       return KeyEventResult.handled;
     }
@@ -786,7 +790,7 @@ class _ShortcutHintsBar extends StatelessWidget {
       'F3: Search',
       'F7: Hold Bill',
       'F8: Print',
-      'F9: Complete Sale',
+      'F2: Complete Sale',
       'Esc: Back to list',
       'Alt+S: Search',
     ];

@@ -1,5 +1,7 @@
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
+import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:flutter/material.dart';
@@ -29,12 +31,13 @@ Map<String, dynamic> buildSalesDocumentRowPayload({
     'document_type': documentType,
     'status': 'draft',
     'document_series': documentSeries,
-    'party_id': ?partyId,
+    // Always sent, so removing a party or note also syncs.
+    'party_id': partyId,
     'is_gst_formal': isGstFormal,
     'document_number': ?documentNumber,
     'document_date': documentDate,
     'converted_from_id': ?convertedFromId,
-    'notes': ?notes,
+    'notes': notes,
     'pos_session_id': ?posSessionId,
     'subtotal': subtotal,
     'discount_total': discountTotal,
@@ -53,13 +56,14 @@ Map<String, dynamic> buildSalesLineRowPayload({
   required SaleLineItem item,
   required int sortOrder,
   required String taxOption,
+  SaleLineTaxOptions lineTaxOptions = SaleLineTaxOptions.standard,
 }) {
   final taxPercent = effectiveSaleLineTaxPercent(
     taxOption: taxOption,
     lineTaxPercent: item.taxPercent,
   );
   final taxType = taxPercent > 0 ? 'gst' : 'none';
-  final lineTax = item.lineTax;
+  final lineTax = saleLineTax(item, options: lineTaxOptions);
   final halfTax = money(lineTax / 2);
 
   return {
@@ -77,8 +81,9 @@ Map<String, dynamic> buildSalesLineRowPayload({
     'cgst_amount': halfTax,
     'sgst_amount': halfTax,
     'igst_amount': '0',
-    'line_total': money(item.amount),
+    'line_total': money(saleLineAmount(item, options: lineTaxOptions)),
     'sort_order': sortOrder,
+    ...SaleLineTrackingCodec.toPayload(item),
   };
 }
 
@@ -86,20 +91,23 @@ Map<String, dynamic> buildSalesLineRowPayload({
 computeSalesTotals({
   required List<SaleLineItem> items,
   required String taxOption,
+  SaleLineTaxOptions lineTaxOptions = SaleLineTaxOptions.standard,
 }) {
   final subtotalValue = items.fold<double>(
     0,
-    (sum, item) => sum + item.lineSubtotal,
+    (sum, item) => sum + saleLineSubtotal(item, options: lineTaxOptions),
   );
   final taxValue = resolveSaleTotalTax(
     taxOption: taxOption,
     subtotal: subtotalValue,
     items: items,
+    lineTaxOptions: lineTaxOptions,
   );
   final totalValue = resolveSaleRawGrandTotal(
     taxOption: taxOption,
     subtotal: subtotalValue,
     items: items,
+    lineTaxOptions: lineTaxOptions,
   );
   return (
     subtotal: money(subtotalValue),

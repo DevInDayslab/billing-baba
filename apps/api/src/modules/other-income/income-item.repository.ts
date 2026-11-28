@@ -1,9 +1,6 @@
 import { and, asc, count, desc, eq, ilike, ne, sql, sum } from 'drizzle-orm';
 import type { Database } from '../../db/client';
-import {
-  incomeItems,
-  otherIncomes,
-} from '../../db/schema/other-income/tables';
+import { incomeItems, otherIncomes } from '../../db/schema/other-income/tables';
 import { toIncomeItemRecord } from './income-item.mapper';
 import type {
   IncomeItemInsertValues,

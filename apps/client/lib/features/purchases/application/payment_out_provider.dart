@@ -7,6 +7,9 @@ import 'package:billing_baba/features/sales/application/sale_invoice_settings_pr
 import 'package:billing_baba/features/purchases/application/purchase_bills_provider.dart';
 import 'package:billing_baba/features/purchases/application/purchase_error_mapper.dart';
 import 'package:billing_baba/features/purchases/application/purchase_list_filter_utils.dart';
+import 'package:billing_baba/features/parties/application/party_service.dart';
+import 'package:billing_baba/features/parties/utils/party_outstanding_sync.dart';
+import 'package:billing_baba/features/parties/utils/party_projected_balance.dart';
 import 'package:billing_baba/features/purchases/application/purchase_service.dart';
 import 'package:billing_baba/features/purchases/models/payment_out_model.dart';
 import 'package:billing_baba/features/purchases/models/requests/purchase_requests.dart';
@@ -721,9 +724,11 @@ class PaymentOutForm extends _$PaymentOutForm {
     final linkedId = state.partyId;
     if (linkedId != null && linkedId.isNotEmpty) {
       try {
-        final service = await ref.read(purchaseServiceProvider.future);
-        final balanceDue = await service.fetchPartyBalanceDue(linkedId);
-        state = state.copyWith(balanceDue: balanceDue, isLoadingBalance: false);
+        final partyService = await ref.read(partyServiceProvider.future);
+        final party = await partyService.getParty(linkedId);
+        final outstandingIndex = await fetchSyncedPartyOutstandingIndex(ref);
+        final payable = partyPayableAmount(party, outstandingIndex);
+        state = state.copyWith(balanceDue: payable, isLoadingBalance: false);
       } catch (_) {
         state = state.copyWith(isLoadingBalance: false);
       }
@@ -880,7 +885,10 @@ class PaymentOutForm extends _$PaymentOutForm {
             settings,
             paymentOutDocumentSeries,
           );
-          receiptNo = formatDocumentNumberPreview(prefix: prefix, nextNumber: 1);
+          receiptNo = formatDocumentNumberPreview(
+            prefix: prefix,
+            nextNumber: 1,
+          );
         }
       }
 

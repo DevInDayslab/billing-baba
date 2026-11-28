@@ -1,9 +1,13 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import { resolveStorageProvider } from '../../providers/storage/create-storage-provider';
+import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { AppError } from '../../shared/errors/app-error';
+import { BusinessRepository } from '../business/business.repository';
 import { AccountAvatarService } from '../business/business-branding.service';
+import { CollaborationRepository } from '../collaboration/collaboration.repository';
 import { AuthRepository } from './auth.repository';
 import type {
   AccountProfileResponse,
@@ -16,6 +20,8 @@ import type {
 } from './auth.types';
 import {
   phoneLookupVariants,
+  resolveIndianTenDigitMobile,
+  toAccountPhone,
   verifyMsg91WidgetAccessToken,
 } from './msg91-widget.service';
 
@@ -24,6 +30,7 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const DEVICE_TRUST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 import { ensureDemoCatalogIfEmpty } from '../../db/seed/demo-seeder';
+import { createSampleBusiness } from '../../db/seed/sample-business';
 import {
   DEV_ACCOUNT_NAME,
   DEV_BUSINESS_NAME,
@@ -74,6 +81,9 @@ function buildProfileResponse(account: AccountRecord): AccountProfileResponse {
     language: account.language,
   };
 }
+
+/** Timestamps of recent failed review-login attempts (process-local throttle). */
+let reviewLoginFailures: number[] = [];
 
 export class AuthService {
   private readonly repository: AuthRepository;
@@ -131,14 +141,55 @@ export class AuthService {
   }
 
   private async findOrCreateAccountByPhone(phone: string) {
-    const variants = phoneLookupVariants(phone);
-    for (const variant of variants) {
-      const account = await this.repository.findAccountByPhone(variant);
-      if (account) {
-        return account;
-      }
+    const tenDigit = resolveIndianTenDigitMobile(phone);
+    if (tenDigit == null) {
+      return this.repository.createAccount(phone);
     }
-    return this.repository.createAccount(phone);
+
+    const canonicalPhone = toAccountPhone(tenDigit);
+    let account = await this.repository.findAccountForLoginMobile(tenDigit);
+    if (account) {
+      if (account.phone !== canonicalPhone) {
+        await this.repository.removeEmptyAccountWithPhone(canonicalPhone);
+        account = await this.repository.updateAccountPhone(
+          account.id,
+          canonicalPhone,
+        );
+      }
+      return account;
+    }
+
+    return this.repository.createAccount(canonicalPhone, tenDigit);
+  }
+
+  /**
+   * Gives a new account a sample business to explore. Accounts that have ever
+   * had a company, or are waiting on an invitation, get nothing. Never blocks
+   * sign-in.
+   */
+  private async provisionSampleBusiness(account: {
+    id: string;
+    phone: string;
+  }): ReturnType<AuthRepository['findMembershipsByAccountId']> {
+    const db = getDb();
+    if (!db) return [];
+    try {
+      if (await this.repository.hasCompanyHistory(account.id)) return [];
+
+      const invitations = await new CollaborationRepository(
+        db,
+      ).listPendingInvitationsForAccount(account.phone, null);
+      if (invitations.length > 0) return [];
+
+      await createSampleBusiness(db, account);
+    } catch (error) {
+      this.app.log.warn(
+        { err: error, accountId: account.id },
+        'Sample business setup failed',
+      );
+    }
+    // Also picks up a business whose sample catalog failed part-way.
+    return this.repository.findMembershipsByAccountId(account.id);
   }
 
   private signAccessToken(payload: JwtAccessPayload): string {
@@ -288,9 +339,12 @@ export class AuthService {
     const account = await this.findOrCreateAccountByPhone(phone);
     await this.repository.ensureAccountProfile(account.id, account.phone);
 
-    const memberships = await this.repository.findMembershipsByAccountId(
+    let memberships = await this.repository.findMembershipsByAccountId(
       account.id,
     );
+    if (memberships.length === 0) {
+      memberships = await this.provisionSampleBusiness(account);
+    }
 
     if (rememberFor30Days && deviceId) {
       const deviceTrust = await this.issueDeviceTrust(account, deviceId);
@@ -343,6 +397,78 @@ export class AuthService {
     );
 
     return this.issueSession(accountRow, memberships);
+  }
+
+  /**
+   * App Store review access. Accepts exactly one configured phone + OTP pair
+   * (REVIEW_LOGIN_PHONE / REVIEW_LOGIN_OTP). Disabled unless both are set.
+   */
+  /** True when [phone] is the configured App Review number (no SMS is sent). */
+  isReviewPhone(phone: string): boolean {
+    const expectedPhone = this.config.reviewLoginPhone;
+    if (!expectedPhone || !this.config.reviewLoginOtp) {
+      return false;
+    }
+    const digits = (value: string) => value.replace(/\D/g, '').slice(-10);
+    return digits(phone) === digits(expectedPhone);
+  }
+
+  async reviewLogin(phone: string, otp: string): Promise<AuthSessionResponse> {
+    const expectedPhone = this.config.reviewLoginPhone;
+    const expectedOtp = this.config.reviewLoginOtp;
+    if (!expectedPhone || !expectedOtp) {
+      throw new AppError('NOT_FOUND', 'Not found', 404);
+    }
+
+    const now = Date.now();
+    reviewLoginFailures = reviewLoginFailures.filter((t) => now - t < 60_000);
+    if (reviewLoginFailures.length >= 10) {
+      throw new AppError('RATE_LIMITED', 'Too many attempts', 429);
+    }
+
+    const digits = (value: string) => value.replace(/\D/g, '').slice(-10);
+    const phoneOk = digits(phone) === digits(expectedPhone);
+    const a = Buffer.from(otp);
+    const b = Buffer.from(expectedOtp);
+    const otpOk = a.length === b.length && timingSafeEqual(a, b);
+    if (!phoneOk || !otpOk) {
+      reviewLoginFailures.push(now);
+      throw new AppError('UNAUTHORIZED', 'Invalid phone number or OTP', 401);
+    }
+
+    this.ensureJwtSecrets();
+    const normalized = `91${digits(expectedPhone)}`;
+    let account = await this.repository.findAccountByPhone(normalized);
+    if (!account) {
+      account = await this.repository.createAccount(normalized, 'App Review');
+    }
+
+    let memberships = await this.repository.findMembershipsByAccountId(
+      account.id,
+    );
+    if (memberships.length === 0) {
+      const membership = await this.repository.createBusinessWithOwner({
+        accountId: account.id,
+        businessName: DEV_BUSINESS_NAME,
+        ownerName: 'App Review',
+        phone: digits(expectedPhone),
+      });
+      memberships = [membership];
+    }
+
+    const db = getDb();
+    for (const membership of memberships) {
+      await this.repository.ensureInventorySeeds(membership.businessId);
+      if (db) {
+        await ensureDemoCatalogIfEmpty(db, {
+          businessId: membership.businessId,
+          accountId: account.id,
+          userId: membership.userId,
+        });
+      }
+    }
+
+    return this.issueSession(account, memberships);
   }
 
   async devLogin(): Promise<AuthSessionResponse> {
@@ -509,6 +635,11 @@ export class AuthService {
       }
     }
 
+    const entitlements =
+      await AccountEntitlementService.fromGlobalDb().getAccountEntitlements(
+        payload.account_id,
+      );
+
     return {
       user,
       businesses,
@@ -524,6 +655,57 @@ export class AuthService {
           accountRow.avatarUrl,
         ),
       },
+      entitlements,
+    };
+  }
+
+  async deleteAccount(payload: JwtAccessPayload): Promise<void> {
+    const accountId = payload.account_id;
+    const accountRow = await this.repository.findAccountById(accountId);
+    if (!accountRow) {
+      throw new AppError('NOT_FOUND', 'Account not found', 404);
+    }
+
+    // One transaction: either everything is deleted or nothing is.
+    const objects = await this.repository.purgeAccount(accountId);
+
+    // Uploaded files are removed after commit; a failure here must not
+    // resurrect the account, so it is logged for follow-up instead.
+    const storage = resolveStorageProvider(this.config);
+    if (storage) {
+      for (const object of objects) {
+        try {
+          await storage.delete(object.storageKey);
+        } catch (error) {
+          this.app.log.error(
+            { err: error, storageKey: object.storageKey },
+            'account deletion: failed to delete stored object',
+          );
+        }
+      }
+    }
+  }
+
+  async updateAccountContact(
+    payload: JwtAccessPayload,
+    input: { email: string; phone: string },
+  ): Promise<AccountProfileResponse> {
+    const accountRow = await this.repository.updateAccountContact({
+      accountId: payload.account_id,
+      email: input.email.trim(),
+      phone: input.phone.trim(),
+    });
+
+    return {
+      ...buildProfileResponse(accountRow),
+      avatar_url: await new AccountAvatarService({
+        config: this.config,
+        authRepository: this.repository,
+      }).resolveAvatarUrl(
+        accountRow.id,
+        accountRow.avatarMediaAssetId,
+        accountRow.avatarUrl,
+      ),
     };
   }
 }

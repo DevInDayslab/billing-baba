@@ -7,7 +7,11 @@ import 'package:billing_baba/features/sales/models/sale_invoice_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/clone_alternatives_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_cancel_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_invoice_delete_dialog.dart';
+import 'package:billing_baba/features/parties/application/party_service.dart';
+import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
+import 'package:billing_baba/features/settings/services/sale_invoice_whatsapp_actions.dart';
+import 'package:billing_baba/shared/security/require_transaction_passcode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -88,6 +92,11 @@ class SaleInvoiceTableActions {
       const SaleInvoiceMenuEntry(action: 'open_pdf', label: 'Open PDF'),
       const SaleInvoiceMenuEntry(action: 'preview', label: 'Preview'),
       const SaleInvoiceMenuEntry(action: 'print', label: 'Print'),
+      if (!invoice.isDraft && !invoice.isCancelled)
+        const SaleInvoiceMenuEntry(
+          action: 'send_whatsapp',
+          label: 'Send on WhatsApp',
+        ),
       const SaleInvoiceMenuEntry(
         action: 'view_history',
         label: 'View History',
@@ -103,6 +112,10 @@ class SaleInvoiceTableActions {
     SaleInvoiceModel invoice,
     String action,
   ) async {
+    if (transactionActionNeedsPasscode(action)) {
+      if (!await requireTransactionPasscode(context, ref)) return;
+    }
+
     final notifier = ref.read(saleInvoicesProvider.notifier);
     final filename = SaleInvoicePrintActions.filenameFor(invoice.invoiceNo);
 
@@ -151,6 +164,8 @@ class SaleInvoiceTableActions {
           invoice.id,
           filename: filename,
         );
+      case 'send_whatsapp':
+        await _sendOnWhatsApp(context, ref, invoice);
       case 'finalize':
         final error = await notifier.finalizeInvoice(invoice.id);
         if (!context.mounted) return;
@@ -292,6 +307,41 @@ class SaleInvoiceTableActions {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Invoice ${invoice.invoiceNo} deleted')),
+    );
+  }
+
+  static Future<void> _sendOnWhatsApp(
+    BuildContext context,
+    WidgetRef ref,
+    SaleInvoiceModel invoice,
+  ) async {
+    String? partyPhone;
+    final partyId = invoice.partyId;
+    if (partyId != null && partyId.isNotEmpty) {
+      try {
+        final partyService = await ref.read(partyServiceProvider.future);
+        final party = await partyService.getParty(partyId);
+        partyPhone = PartyModel.normalizePhone(party.phone);
+      } on Object {
+        partyPhone = null;
+      }
+    }
+
+    final outcome = await SaleInvoiceWhatsAppActions.sendInvoiceNow(
+      context,
+      ref,
+      documentId: invoice.id,
+      isDraft: invoice.isDraft,
+      partyPhone: partyPhone,
+    );
+    if (outcome == null || !context.mounted) return;
+    await SaleInvoiceWhatsAppActions.handleOutcome(
+      context,
+      ref,
+      documentId: invoice.id,
+      isDraft: invoice.isDraft,
+      partyPhone: partyPhone,
+      outcome: outcome,
     );
   }
 

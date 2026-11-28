@@ -66,7 +66,7 @@ void main() {
       itemNameToId: {'Widget': 'item-1'},
     );
 
-    expect(draft.documentNumber?.startsWith('LOCAL-'), isTrue);
+    expect(draft.documentNumber, 'CN1');
 
     final pending = await queue.listPending();
     expect(pending.length, 2);
@@ -149,7 +149,7 @@ void main() {
         'document_id': draft.id,
         'status': 'finalized',
         'document_number_remap': {
-          'local_document_number': draft.documentNumber,
+          'local_document_number': 'LOCAL-000001',
           'server_document_number': 'CN-2026-000001',
         },
       },

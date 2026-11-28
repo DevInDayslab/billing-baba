@@ -294,8 +294,9 @@ class AlternativesSection extends ConsumerWidget {
     WidgetRef ref,
     List<ItemAlternativeDto> alternatives,
   ) async {
-    final existingIds =
-        alternatives.map((alt) => alt.alternativeItemId).toList();
+    final existingIds = alternatives
+        .map((alt) => alt.alternativeItemId)
+        .toList();
 
     final picked = await showAlternativeItemsPickerDialog(
       context: context,
@@ -401,9 +402,7 @@ class _DraftAlternativesContent extends ConsumerWidget {
                 child: _DraftAlternativeCard(
                   item: item,
                   onRemove: () => onChanged(
-                    selectedItemIds
-                        .where((id) => id != item.id)
-                        .toList(),
+                    selectedItemIds.where((id) => id != item.id).toList(),
                   ),
                 ),
               ),

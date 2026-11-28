@@ -8,6 +8,7 @@ class SessionCacheCleanup {
   final StorageService _storage;
 
   Future<void> clearAll() async {
+    await _storage.remove(StorageKeys.cachedEntitlements);
     await clearBusinessListCache();
     await clearActiveBusinessSession();
     await _clearAllBusinessPreferenceKeys();
@@ -60,6 +61,10 @@ class SessionCacheCleanup {
             key.startsWith('${StorageKeys.localItemTierPrices}_') ||
             key.startsWith('${StorageKeys.localItemSuppliers}_') ||
             key.startsWith('${StorageKeys.saleLineItemColumnVisibility}_') ||
+            key.startsWith(
+              '${StorageKeys.saleInvoiceTableColumnVisibility}_',
+            ) ||
+            key.startsWith('${StorageKeys.transactionTableColumnWidths}_') ||
             key.startsWith('${StorageKeys.dashboardTasks}_') ||
             key.startsWith('${StorageKeys.dashboardSideWidgets}_') ||
             key.startsWith('${StorageKeys.printSettings}_') ||
@@ -78,6 +83,8 @@ class SessionCacheCleanup {
         key.startsWith('${StorageKeys.localItemTierPrices}_') ||
         key.startsWith('${StorageKeys.localItemSuppliers}_') ||
         key.startsWith('${StorageKeys.saleLineItemColumnVisibility}_') ||
+        key.startsWith('${StorageKeys.saleInvoiceTableColumnVisibility}_') ||
+        key.startsWith('${StorageKeys.transactionTableColumnWidths}_') ||
         key.startsWith('${StorageKeys.dashboardTasks}_') ||
         key.startsWith('${StorageKeys.dashboardSideWidgets}_') ||
         key.startsWith('${StorageKeys.printSettings}_') ||

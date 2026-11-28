@@ -16,6 +16,12 @@ export const partyCategoryEnum = pgEnum('party_category', [
   'custom',
 ]);
 
+export const partyRelationshipStatusEnum = pgEnum('party_relationship_status', [
+  'good',
+  'risky',
+  'regular',
+]);
+
 export const pricingTierEnum = pgEnum('pricing_tier', [
   'tier_1',
   'tier_2',
@@ -350,6 +356,7 @@ export const subscriptionPlanEnum = pgEnum('subscription_plan', [
   'no_plan',
   'gold',
   'platinum',
+  'pro',
 ]);
 
 export const subscriptionStatusEnum = pgEnum('subscription_status', [
@@ -366,7 +373,10 @@ export const paymentStatusEnum = pgEnum('payment_status', [
   'refunded',
 ]);
 
-export const bankAccountTypeEnum = pgEnum('bank_account_type', ['cash', 'bank']);
+export const bankAccountTypeEnum = pgEnum('bank_account_type', [
+  'cash',
+  'bank',
+]);
 
 export const accountMovementDirectionEnum = pgEnum(
   'account_movement_direction',
@@ -399,14 +409,29 @@ export const accountAdjustmentKindEnum = pgEnum('account_adjustment_kind', [
   'decrease',
 ]);
 
-export const partyContactImportStatusEnum = pgEnum(
-  'party_contact_import_status',
-  [
-    'pending',
-    'opened',
-    'submitted',
-    'completed',
-    'expired',
-    'cancelled',
-  ],
+export const integrationProviderEnum = pgEnum('integration_provider', [
+  'nazdikwala',
+]);
+
+export const integrationStatusEnum = pgEnum('integration_status', [
+  'pending',
+  'connected',
+  'disconnected',
+]);
+
+export const integrationCredentialStatusEnum = pgEnum(
+  'integration_credential_status',
+  ['active', 'rotating', 'revoked'],
 );
+
+export const integrationCredentialRoleEnum = pgEnum(
+  'integration_credential_role',
+  ['verify_inbound', 'sign_outbound'],
+);
+
+export const integrationAuditActorEnum = pgEnum('integration_audit_actor', [
+  'user_jwt',
+  'platform_hmac',
+  'partner_hmac',
+  'system',
+]);

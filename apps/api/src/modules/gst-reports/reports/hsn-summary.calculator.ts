@@ -53,7 +53,11 @@ export function buildHsnSummary(
       );
     }
     if (doc.party.gstin && !isValidGstin(doc.party.gstin)) {
-      warnings.add('INVALID_PARTY_GSTIN', 'Invalid party GSTIN format.', doc.id);
+      warnings.add(
+        'INVALID_PARTY_GSTIN',
+        'Invalid party GSTIN format.',
+        doc.id,
+      );
     }
 
     const sign = lineSignMultiplier(doc);
@@ -163,9 +167,7 @@ export function buildHsnSummary(
     section: {
       key: options.itemType === 'product' ? 'hsn_summary' : 'sac_summary',
       title:
-        options.itemType === 'product'
-          ? 'Sale Summary By HSN'
-          : 'SAC Report',
+        options.itemType === 'product' ? 'Sale Summary By HSN' : 'SAC Report',
       rows,
       totals,
     },
