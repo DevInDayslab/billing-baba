@@ -2,6 +2,7 @@
 param(
   [string]$PubspecPath = "apps/client/pubspec.yaml",
   [string]$DistDir = "dist",
+  [string]$MacInstallerPath = (Join-Path $DistDir "BillingBaba-macOS-v$($env:APP_VERSION).dmg"),
   [string]$DownloadBaseUrl = $env:UPDATE_DOWNLOAD_BASE_URL,
   [bool]$ForceUpdate = ($env:FORCE_UPDATE -eq 'true' -or $env:FORCE_UPDATE -eq 'True'),
   [int]$MinSupportedBuild = $(if ($env:MIN_SUPPORTED_BUILD) { [int]$env:MIN_SUPPORTED_BUILD } else { 1 })
@@ -57,6 +58,12 @@ $manifest = [ordered]@{
   release_notes = $releaseNotes.Trim()
   force_update = $ForceUpdate
   published_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+}
+
+if (Test-Path $MacInstallerPath) {
+  $macName = Split-Path $MacInstallerPath -Leaf
+  $manifest.mac_installer_url = "$base/$macName"
+  $manifest.mac_sha256 = (Get-FileHash -Path $MacInstallerPath -Algorithm SHA256).Hash.ToLower()
 }
 
 $outPath = Join-Path $DistDir "version.json"

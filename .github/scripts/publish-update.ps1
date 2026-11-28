@@ -194,6 +194,7 @@ function Invoke-UploadArtifacts {
     [string]$Bucket,
     [string]$Prefix,
     [string]$InstallerLocalPath,
+    [string[]]$AdditionalArtifactPaths = @(),
     [string]$ManifestLocalPath,
     [string]$Endpoint,
     [switch]$DryRun,
@@ -209,6 +210,17 @@ function Invoke-UploadArtifacts {
 
   if ($SimulateInstallerUploadFailure) {
     Write-Error "Simulated installer upload failure"
+  }
+
+  foreach ($artifactPath in $AdditionalArtifactPaths) {
+    if (-not (Test-Path $artifactPath)) { continue }
+    $artifactKey = if ($prefix) { "$prefix/$(Split-Path $artifactPath -Leaf)" } else { Split-Path $artifactPath -Leaf }
+    if ($DryRun) {
+      Write-Host "[DryRun] Would upload artifact to s3://$Bucket/$artifactKey"
+    } else {
+      Write-Host "Uploading artifact to s3://$Bucket/$artifactKey"
+      Invoke-AwsCli s3 cp $artifactPath "s3://$Bucket/$artifactKey" @s3Args --cache-control "public, max-age=31536000, immutable" --content-type "application/octet-stream"
+    }
   }
 
   if ($DryRun) {
@@ -242,6 +254,7 @@ if (-not $Version) {
 
 $installerName = "BillingBabaSetup-v$Version.exe"
 $installerPath = Join-Path $DistDir $installerName
+$macInstallerPath = Join-Path $DistDir "BillingBaba-macOS-v$Version.dmg"
 $manifestPath = Join-Path $DistDir "version.json"
 
 foreach ($path in @($installerPath, $manifestPath)) {
@@ -298,6 +311,7 @@ Invoke-UploadArtifacts `
   -Bucket $bucket `
   -Prefix $prefix `
   -InstallerLocalPath $installerPath `
+  -AdditionalArtifactPaths @($macInstallerPath) `
   -ManifestLocalPath $manifestPath `
   -Endpoint $endpoint `
   -DryRun:$DryRun `

@@ -1,6 +1,6 @@
 # Windows desktop auto-update
 
-Billing Baba desktop (Windows) checks a **public** `version.json` manifest hosted on your infrastructure. The app never downloads updates from GitHub (the repository is private).
+Billing Baba desktop uses a **public** `version.json` manifest hosted on your infrastructure. Windows uses `installer_url`; the website uses the optional `mac_installer_url` for macOS. The app never downloads updates from GitHub (the repository is private).
 
 ## Shipping a release
 
@@ -13,7 +13,7 @@ Billing Baba desktop (Windows) checks a **public** `version.json` manifest hoste
 3. The [`build-demo`](../../.github/workflows/build-demo.yml) workflow on those branches (and `v*` tags):
    - Builds `dist/BillingBabaSetup-v1.1.0.exe`
    - Writes `dist/version.json` (when `UPDATE_DOWNLOAD_BASE_URL` is set)
-   - Publishes **installer first**, then **`version.json` last** (`publish-update.ps1`)
+   - Publishes installers first, then **`version.json` last** (`publish-update.ps1`)
    - Optionally POSTs `WEBSITE_DEPLOY_HOOK_URL` (non-fatal if it fails)
    - **Prunes** old installers last (`publish-update.ps1 -PruneOnly`; semver-based retention, non-fatal on error)
    - Uploads all `dist/*` assets to the GitHub Release as an internal backup
@@ -107,7 +107,7 @@ CI fails if manifest and download-base hosts differ (`generate-update-manifest.p
 
 | Setting | Example | Notes |
 |---------|---------|--------|
-| `WEBSITE_UPDATE_MANIFEST_URL` | `https://updates.billingbaba.com/windows/version.json` | **Build-time** env in Vercel (not `VITE_`). Same URL as `UPDATE_MANIFEST_URL`. |
+| `WEBSITE_UPDATE_MANIFEST_URL` | `https://updates.billingbaba.com/windows/version.json` | **Build-time** env in Vercel (not `VITE_`). Same URL as `UPDATE_MANIFEST_URL`; the manifest may also contain `mac_installer_url`. |
 
 Optional secret:
 
