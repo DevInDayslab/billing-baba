@@ -779,6 +779,46 @@ describe('voice, photos and files', () => {
   });
 });
 
+describe('payment confirmation re-sends the updated invoice PDF', () => {
+  test('the settled invoice is sent again, rebuilt (fresh)', async () => {
+    setUpOwner();
+    const sentDocs: { number: string; fresh?: boolean }[] = [];
+    const confirm = {
+      pending: async () => null,
+      handle: async () => ({
+        kind: 'done',
+        reply: '✅ Payment of ₹500 recorded.',
+        settled: [
+          {
+            id: 'd1',
+            number: 'INV3',
+            type: 'bill_of_supply',
+            partyName: 'Rahul',
+          },
+        ],
+      }),
+    } as unknown as ConfirmationService;
+    const handler = createAssistantHandler({
+      access: new AccessService(identity),
+      identity,
+      store: { getRecentTurns: async () => [] },
+      send: async (_to, body) => {
+        sent.push(body);
+      },
+      llm: { generate: (i) => llmImpl(i) },
+      buildRegistry: () =>
+        new ToolRegistry([], { isLicensed: async () => true }),
+      confirmation: confirm,
+      sendDocument: async (_p, d) => {
+        sentDocs.push({ number: d.number, fresh: d.fresh });
+        return true;
+      },
+    });
+    await handler(message('1'), { log });
+    expect(sentDocs).toEqual([{ number: 'INV3', fresh: true }]);
+  });
+});
+
 describe('carrying on after a new party or item is saved', () => {
   const confirmDone = (continues: boolean) =>
     ({

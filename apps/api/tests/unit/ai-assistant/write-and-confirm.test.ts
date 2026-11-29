@@ -549,12 +549,20 @@ describe('propose_record_payment', () => {
     expect(a.previewText).toContain('Kept on account: ₹1,000');
   });
 
-  test('a customer with no unpaid invoices: kept on account', async () => {
+  test('a customer with no unpaid invoices: asks first (quotation? advance?), then keeps on account only when told', async () => {
     ports.unpaid = [];
+    const first = await run('propose_record_payment', {
+      party_id: 'p-sharma',
+      amount: 500,
+      mode: 'cash',
+    });
+    expect(!first.ok && first.error.message).toContain('convert');
+    expect(store.actions).toHaveLength(0);
     await run('propose_record_payment', {
       party_id: 'p-sharma',
       amount: 500,
       mode: 'cash',
+      keep_on_account: true,
     });
     expect(store.actions[0]!.previewText).toContain('kept on account');
   });

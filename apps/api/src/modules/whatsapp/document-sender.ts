@@ -9,6 +9,8 @@ export type OutgoingDocument = {
   type: string;
   number: string;
   caption: string;
+  /** Rebuild the PDF first (after a payment the stored one shows the old status). */
+  fresh?: boolean;
 };
 
 /** Sends a document's PDF to a WhatsApp number. Resolves true when WhatsApp accepted it. */
@@ -40,13 +42,28 @@ export function createDocumentSender(
       : null;
   const resolvePdf =
     options?.resolvePdf ??
-    ((doc: OutgoingDocument) =>
-      new InvoiceArtifactService({ config }).resolveCanonicalPdfDownload(
+    (async (doc: OutgoingDocument) => {
+      const artifacts = new InvoiceArtifactService({ config });
+      if (doc.fresh) {
+        const made = await artifacts.ensurePdf(
+          doc.businessId,
+          doc.accountId,
+          doc.id,
+          doc.type,
+          true,
+        );
+        return {
+          download_url: made.download_url as string,
+          file_name: made.file_name,
+        };
+      }
+      return artifacts.resolveCanonicalPdfDownload(
         doc.businessId,
         doc.accountId,
         doc.id,
         doc.type,
-      ));
+      );
+    });
   const sendMedia = options?.sendMedia ?? sendMediaMessage;
 
   return async (phoneE164, doc) => {

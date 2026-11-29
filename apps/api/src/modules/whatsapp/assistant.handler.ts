@@ -266,6 +266,28 @@ export function createAssistantHandler(deps: AssistantDeps) {
             );
           }
         }
+        // A payment changes the invoice's paid status: send the updated PDF.
+        if (
+          outcome.kind === 'done' &&
+          outcome.settled?.length &&
+          deps.sendDocument
+        ) {
+          for (const doc of outcome.settled) {
+            const ok = await deps.sendDocument(phone, {
+              businessId: decision.businessId,
+              accountId: decision.accountId,
+              id: doc.id,
+              type: doc.type,
+              number: doc.number,
+              caption: `${doc.number} - ${doc.partyName} (updated with the payment)`,
+              fresh: true,
+            });
+            if (!ok)
+              await reply(
+                `I could not attach the updated PDF of ${doc.number}. Say "send PDF ${doc.number}" to get it.`,
+              );
+          }
+        }
         if (!(outcome.kind === 'done' && outcome.continues)) return;
         continueAfter = outcome.reply;
       }

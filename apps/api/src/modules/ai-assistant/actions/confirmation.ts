@@ -76,6 +76,13 @@ export type ConfirmResult =
   | {
       kind: 'done';
       reply: string;
+      /** Invoices that this payment settled: their PDFs are re-sent with the paid status. */
+      settled?: {
+        id: string;
+        number: string;
+        type: string;
+        partyName: string;
+      }[];
       /** A new party or item was added: the owner's earlier request may still be waiting for it. */
       continues?: boolean;
       document?: {
@@ -196,8 +203,30 @@ export class ConfirmationService {
           const applied = pay.allocations.length
             ? `Applied to ${pay.allocations.map((a) => a.number).join(', ')}.`
             : 'Kept on account.';
+          const settled: {
+            id: string;
+            number: string;
+            type: string;
+            partyName: string;
+          }[] = [];
+          if (!paid) {
+            for (const a of pay.allocations) {
+              const found = await this.ports
+                .findDocument(ctx, a.number)
+                .catch(() => []);
+              const hit = found.find((f) => f.id === a.documentId);
+              if (hit)
+                settled.push({
+                  id: hit.id,
+                  number: hit.number,
+                  type: hit.type,
+                  partyName: pay.partyName,
+                });
+            }
+          }
           return {
             kind: 'done',
+            settled,
             reply: paid
               ? `✅ Payment of ${rupees(pay.amount)} made to ${pay.partyName} (${MODE_LABEL[pay.mode]}).\n${applied}`
               : `✅ Payment of ${rupees(pay.amount)} recorded from ${pay.partyName} (${MODE_LABEL[pay.mode]}).\n${applied}`,
@@ -252,6 +281,7 @@ export class ConfirmationService {
           });
           return {
             kind: 'done',
+            continues: true,
             reply: `✅ Quotation ${c.number} converted to invoice ${created.number} for ${c.partyName}.\nTotal: ${rupees(created.total)}\nPayment: not recorded (unpaid).`,
             document: {
               id: created.id,

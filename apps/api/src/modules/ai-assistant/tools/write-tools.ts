@@ -632,6 +632,12 @@ export function createWriteTools(deps: {
         amount: z.number().positive().max(1_000_000_000),
         mode: z.enum(['cash', 'upi', 'card', 'cheque', 'bank_transfer']),
         direction: z.enum(['received', 'paid']).default('received'),
+        keep_on_account: z
+          .boolean()
+          .optional()
+          .describe(
+            'true ONLY when the owner confirmed the money should be kept as an advance because there is no invoice to settle',
+          ),
       })
       .strict(),
     run: async (ctx, args) => {
@@ -640,6 +646,7 @@ export function createWriteTools(deps: {
         amount: number;
         mode: PaymentPayload['mode'];
         direction: 'received' | 'paid';
+        keep_on_account?: boolean;
       };
       const party = await ports.getParty(ctx, a.party_id);
       if (!party)
@@ -674,6 +681,11 @@ export function createWriteTools(deps: {
           amount: take.toFixed(2),
         });
         remaining = Math.round((remaining - take) * 100) / 100;
+      }
+      if (allocations.length === 0 && !a.keep_on_account) {
+        throw new NeedsInfo(
+          `${party.name} has no unpaid ${paid ? 'bills' : 'invoices'}, so this payment would not settle anything. Check recent_documents for an open quotation or an invoice for this party. If there is a quotation, offer to convert it to an invoice first (propose_convert_quotation) and then record the payment against it. If there is nothing at all, ask whether to keep the amount as an advance on account (then call again with keep_on_account true).`,
+        );
       }
       const payload: PaymentPayload = {
         direction: a.direction,
