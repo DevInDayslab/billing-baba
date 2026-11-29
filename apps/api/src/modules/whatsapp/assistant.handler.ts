@@ -70,6 +70,10 @@ export type AssistantDeps = {
   historyTurns?: number;
 };
 
+/** Sign-up conversation lines (menus, prompts, button taps) that never belong in assistant history. */
+const ONBOARDING_TURN =
+  /^(register|existing|learn more|register my business|i use billing baba)$|welcome to billing baba|welcome back!|please type your reply|type cancel anytime|setup cancelled/i;
+
 const STOP = /^\s*(stop|unlink|stop whatsapp)\s*$/i;
 const SWITCH = /^\s*switch(?:\s+(?:business\s+)?(\d{1,2}))?\s*$/i;
 const NUMBER = /^\s*(\d{1,2})\s*$/;
@@ -85,6 +89,8 @@ export function toHistory(
 ): LlmContent[] {
   const out: LlmContent[] = [];
   for (const turn of turns) {
+    // Sign-up menus from before the owner was linked must not teach the model to answer with a welcome menu.
+    if (ONBOARDING_TURN.test(turn.body.trim())) continue;
     const role = turn.direction === 'inbound' ? 'user' : 'model';
     const last = out.at(-1);
     if (last && last.role === role) {

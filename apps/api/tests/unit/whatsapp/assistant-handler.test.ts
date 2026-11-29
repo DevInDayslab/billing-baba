@@ -773,3 +773,27 @@ describe('voice, photos and files', () => {
     expect(sent).toEqual([REPLIES.trouble]);
   });
 });
+
+describe('history hygiene', () => {
+  test('old sign-up menus and button taps are not shown to the model', () => {
+    const out = toHistory([
+      { direction: 'inbound', body: 'hi' },
+      {
+        direction: 'outbound',
+        body: 'Namaste! Welcome to Billing Baba. How can I help you today?',
+      },
+      { direction: 'inbound', body: 'existing' },
+      {
+        direction: 'outbound',
+        body: 'Welcome back! If this is the number you registered with...',
+      },
+      {
+        direction: 'outbound',
+        body: 'Please type your reply. You can type CANCEL anytime.',
+      },
+      { direction: 'inbound', body: 'aaj ka business kaisa raha' },
+    ]);
+    expect(JSON.stringify(out)).not.toContain('Welcome');
+    expect(JSON.stringify(out)).toContain('aaj ka business');
+  });
+});
