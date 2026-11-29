@@ -270,7 +270,11 @@ describe('with onboarding enabled', () => {
   type Entry = { kind: string; accountId?: string };
   function buildWithOnboarding(session = false) {
     const started: Entry[] = [];
+    const cancelled: string[] = [];
     const onboarding = {
+      cancel: async (p: string) => {
+        cancelled.push(p);
+      },
       handle: async (_p: string, text: string) =>
         session ? [`onboarding got: ${text}`] : null,
       start: async (_p: string, entry: Entry) => {
@@ -290,7 +294,7 @@ describe('with onboarding enabled', () => {
         new ToolRegistry([], { isLicensed: async () => true }),
       onboarding: onboarding as never,
     });
-    return { handler, started };
+    return { handler, started, cancelled };
   }
 
   test('an unknown number starts onboarding and gets every reply, in order', async () => {
@@ -329,6 +333,14 @@ describe('with onboarding enabled', () => {
     const { handler } = buildWithOnboarding(true);
     await handler(message('stop'), { log });
     expect(sent).toEqual([REPLIES.stopped]);
+  });
+
+  test('a licensed owner stuck in an old sign-up session is dropped into the assistant', async () => {
+    setUpOwner();
+    const { handler, cancelled } = buildWithOnboarding(true);
+    await handler(message('hi'), { log });
+    expect(cancelled).toEqual([PHONE]);
+    expect(sent).toEqual(['Hello owner']);
   });
 
   test('a licensed owner never sees onboarding and reaches the AI', async () => {

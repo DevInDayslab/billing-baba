@@ -143,12 +143,20 @@ export function createAssistantHandler(deps: AssistantDeps) {
     }
 
     // Someone in the middle of sign-up or paying for a plan continues that conversation.
+    // A number that is already a licensed owner never stays stuck in an old sign-up conversation.
+    let decision = await deps.access.resolve(phone);
     if (deps.onboarding) {
-      const replies = await deps.onboarding.handle(phone, text);
-      if (replies) return replyAll(replies);
+      if (
+        decision.kind === 'allowed' ||
+        decision.kind === 'needs_business_choice'
+      ) {
+        await deps.onboarding.cancel(phone);
+      } else {
+        const replies = await deps.onboarding.handle(phone, text);
+        if (replies) return replyAll(replies);
+        decision = await deps.access.resolve(phone);
+      }
     }
-
-    const decision = await deps.access.resolve(phone);
 
     switch (decision.kind) {
       case 'unknown_number':
