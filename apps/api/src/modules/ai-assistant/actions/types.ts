@@ -74,7 +74,14 @@ export type PaymentPayload = {
   allocations: { documentId: string; number: string; amount: string }[];
 };
 
+export type DriveDeletePayload = {
+  fileId: string;
+  title: string;
+  fileSize: number;
+};
+
 export type ActionKind =
+  | 'delete_drive_file'
   | 'create_party'
   | 'create_sale_invoice'
   | 'create_quotation'
@@ -89,7 +96,8 @@ export type ActionPayload =
   | ConvertPayload
   | PaymentPayload
   | PurchasePayload
-  | ItemPayload;
+  | ItemPayload
+  | DriveDeletePayload;
 
 export type PendingAction = {
   id: string;

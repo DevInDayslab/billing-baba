@@ -34,6 +34,7 @@ import { reportsModule } from './reports';
 import { taxReportingModule } from './tax-reporting';
 import { createSalesModule } from './sales';
 import { settingsModule } from './settings';
+import { createDriveRoutes } from './drive/drive.routes';
 import { createStorageModule } from './storage';
 import { createSubscriptionModule } from './subscription';
 import { syncModule } from './sync';
@@ -76,6 +77,7 @@ export async function registerModules(
       await api.register(taxReportingModule, { prefix: '/reports/tax' });
       await api.register(settingsModule, { prefix: '/settings' });
       await api.register(createStorageModule(config), { prefix: '/storage' });
+      await api.register(createDriveRoutes(config), { prefix: '/drive' });
       await api.register(documentAttachmentsModule(config), {
         prefix: '/document-attachments',
       });

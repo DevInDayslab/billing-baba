@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   date,
   index,
@@ -199,5 +200,41 @@ export const aiUsage = pgTable(
       columns: [table.accountId, table.day],
       name: 'ai_usage_pkey',
     }),
+  ],
+);
+
+/**
+ * Billing Baba Drive: files the owner sends on WhatsApp. Bytes live in S3 (see media_assets);
+ * the quota is the sum of file_size of live rows per account.
+ */
+export const driveFiles = pgTable(
+  'drive_files',
+  {
+    id: uuidPrimaryKey(),
+    accountId: uuid('account_id').notNull(),
+    businessId: uuid('business_id').notNull(),
+    assetId: uuid('asset_id'),
+    storageKey: text('storage_key').notNull(),
+    title: text('title').notNull(),
+    category: text('category').notNull().default('other'),
+    summary: text('summary').notNull().default(''),
+    keywords: text('keywords').notNull().default(''),
+    extractedText: text('extracted_text').notNull().default(''),
+    originalName: text('original_name'),
+    mimeType: text('mime_type').notNull(),
+    fileSize: bigint('file_size', { mode: 'number' }).notNull(),
+    /** uploading (space reserved) | ready */
+    status: text('status').notNull().default('uploading'),
+    docDate: date('doc_date'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    deletedAt: timestamptz('deleted_at'),
+  },
+  (table) => [
+    index('idx_drive_files_account_live')
+      .on(table.accountId)
+      .where(sql`${table.deletedAt} is null`),
+    index('idx_drive_files_business_created')
+      .on(table.businessId, table.createdAt.desc())
+      .where(sql`${table.deletedAt} is null`),
   ],
 );

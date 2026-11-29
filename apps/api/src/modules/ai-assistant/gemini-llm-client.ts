@@ -9,6 +9,8 @@ export type GeminiLlmOptions = {
   thinkingBudget?: number;
   temperature?: number;
   fetchImpl?: typeof fetch;
+  /** Per request (audio and PDFs take longer than text). Default 90 s. */
+  timeoutMs?: number;
   /** Retry delays for 429/500/503. */
   retryDelaysMs?: number[];
 };
@@ -44,6 +46,7 @@ export class GeminiLlmClient implements LlmClient {
     system: string;
     contents: LlmContent[];
     tools: ToolDeclaration[];
+    json?: boolean;
   }): Promise<{ content: LlmContent; usage: LlmUsage }> {
     const body = {
       systemInstruction: { parts: [{ text: input.system }] },
@@ -53,6 +56,7 @@ export class GeminiLlmClient implements LlmClient {
         : {}),
       generationConfig: {
         temperature: this.temperature,
+        ...(input.json ? { responseMimeType: 'application/json' } : {}),
         thinkingConfig: { thinkingBudget: this.thinkingBudget },
       },
     };
@@ -70,6 +74,7 @@ export class GeminiLlmClient implements LlmClient {
               'x-goog-api-key': this.options.apiKey,
             },
             body: JSON.stringify(body),
+            signal: AbortSignal.timeout(this.options.timeoutMs ?? 90_000),
           },
         );
       } catch (error) {

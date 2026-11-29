@@ -94,3 +94,33 @@ describe('GeminiLlmClient', () => {
     );
   });
 });
+
+describe('media input', () => {
+  test('inlineData parts and json mode are sent to Gemini', async () => {
+    let body: Record<string, unknown> = {};
+    const fetchImpl = (async (_u: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { role: 'model', parts: [{ text: '{}' }] } }],
+        }),
+      );
+    }) as unknown as typeof fetch;
+    const client = new GeminiLlmClient({ apiKey: 'k', fetchImpl });
+    await client.generate({
+      system: 's',
+      tools: [],
+      json: true,
+      contents: [
+        {
+          role: 'user',
+          parts: [{ inlineData: { mimeType: 'audio/ogg', data: 'AAAA' } }],
+        },
+      ],
+    });
+    const cfg = body.generationConfig as Record<string, unknown>;
+    expect(cfg.responseMimeType).toBe('application/json');
+    expect(cfg.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(JSON.stringify(body.contents)).toContain('inlineData');
+  });
+});

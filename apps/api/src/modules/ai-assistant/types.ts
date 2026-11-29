@@ -1,6 +1,8 @@
 /** Provider-neutral conversation format (shaped like Gemini's, which is what we use first). */
 export type LlmPart =
   | { text: string }
+  /** Audio, image or PDF bytes (base64) for the model to read. Never stored in history. */
+  | { inlineData: { mimeType: string; data: string } }
   | { functionCall: { name: string; args: Record<string, unknown> } }
   | {
       functionResponse: { name: string; response: Record<string, unknown> };
@@ -31,5 +33,7 @@ export interface LlmClient {
     system: string;
     contents: LlmContent[];
     tools: ToolDeclaration[];
+    /** Ask for a JSON answer only (cannot be combined with tools). */
+    json?: boolean;
   }): Promise<{ content: LlmContent; usage: LlmUsage }>;
 }

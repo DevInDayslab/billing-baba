@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { z } from 'zod';
+import type { ConfirmationService } from '../../../src/modules/ai-assistant/actions/confirmation';
 import { ToolRegistry } from '../../../src/modules/ai-assistant/tool-registry';
 import type {
   LlmClient,
   LlmContent,
 } from '../../../src/modules/ai-assistant/types';
+import type { MediaIntake } from '../../../src/modules/media/intake';
 import {
   createAssistantHandler,
   REPLIES,
@@ -14,6 +16,7 @@ import {
   AccessService,
   type IdentityStore,
 } from '../../../src/modules/whatsapp/identity';
+import type { ReplySender } from '../../../src/modules/whatsapp/reply-sender';
 
 const PHONE = '+919811111111';
 const log = { info() {}, error() {}, warn() {}, debug() {} } as never;
@@ -79,6 +82,9 @@ let llmImpl: LlmClient['generate'];
 function build(opts?: {
   sendFails?: boolean;
   turns?: { direction: 'inbound' | 'outbound'; body: string }[];
+  media?: MediaIntake;
+  confirm?: ConfirmationService;
+  confirmSend?: (to: string, body: string) => Promise<void>;
 }) {
   const registry = () =>
     new ToolRegistry(
@@ -93,14 +99,18 @@ function build(opts?: {
       ],
       { isLicensed: async () => true },
     );
+  const send = (async (_to: string, body: string) => {
+    if (opts?.sendFails) throw new Error('send failed: X');
+    sent.push(body);
+  }) as ReplySender;
+  if (opts?.confirmSend) send.confirm = opts.confirmSend;
   return createAssistantHandler({
+    media: opts?.media,
+    confirmation: opts?.confirm,
     access: new AccessService(identity),
     identity,
     store: { getRecentTurns: async () => opts?.turns ?? [] },
-    send: async (_to, body) => {
-      if (opts?.sendFails) throw new Error('send failed: X');
-      sent.push(body);
-    },
+    send,
     llm: {
       generate: (i) => {
         llmCalls.push([...i.contents]);
@@ -618,5 +628,136 @@ describe('usage tracking and the daily cap', () => {
     const { handler } = build(2_999_999);
     await handler(message('hello'), { log });
     expect(sent).toEqual(['Hello owner']);
+  });
+});
+
+describe('voice, photos and files', () => {
+  const usage = { inputTokens: 0, outputTokens: 0 };
+  const media =
+    (r: Awaited<ReturnType<MediaIntake>>): MediaIntake =>
+    async () =>
+      r;
+  const withMedia = (body: string | null = null) => ({
+    ...message(body, 1),
+    mediaJson: [
+      { url: 'https://api.twilio.com/m/1', content_type: 'audio/ogg' },
+    ],
+  });
+
+  test('voice: the answer starts with what was heard and the transcript reaches the model', async () => {
+    setUpOwner();
+    llmImpl = answer('Which Rahul do you mean?');
+    await build({
+      media: media({
+        kind: 'turn',
+        userText: '[Voice note...]\nRahul ko 5 pipe',
+        heard: 'Rahul ko 5 pipe 500 rupaye ke rate se bech do',
+        fromFile: false,
+        notices: [],
+        usage,
+      }),
+    })(withMedia(), { log });
+    expect(sent[0]).toStartWith(
+      'I heard: "Rahul ko 5 pipe 500 rupaye ke rate se bech do"',
+    );
+    expect(sent[0]).toContain('Which Rahul do you mean?');
+    expect(JSON.stringify(llmCalls[0]?.at(-1))).toContain('Rahul ko 5 pipe');
+  });
+
+  test('a prepared preview from a voice note also starts with "I heard"', async () => {
+    setUpOwner();
+    llmImpl = answer('ok');
+    const shown: string[] = [];
+    let pending: { id: string; previewText: string } | null = null;
+    const confirm = {
+      pending: async () => pending,
+      handle: async () => null,
+    } as unknown as ConfirmationService;
+    llmImpl = async () => {
+      pending = {
+        id: 'p1',
+        previewText: 'Sales invoice for Rahul\nTotal: Rs 2,500',
+      };
+      return {
+        content: { role: 'model', parts: [{ text: 'Prepared.' }] },
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    };
+    await build({
+      confirm,
+      confirmSend: async (_to, body) => {
+        shown.push(body);
+      },
+      media: media({
+        kind: 'turn',
+        userText: 'x',
+        heard: 'Rahul ko 5 pipe',
+        fromFile: false,
+        notices: [],
+        usage,
+      }),
+    })(withMedia(), { log });
+    expect(shown[0]).toStartWith('I heard: "Rahul ko 5 pipe"');
+    expect(shown[0]).toContain('Sales invoice for Rahul');
+  });
+
+  test('a photo-based preview asks the owner to check the details', async () => {
+    setUpOwner();
+    llmImpl = answer('Who is the customer?');
+    await build({
+      media: media({
+        kind: 'turn',
+        userText: 'x',
+        heard: null,
+        fromFile: true,
+        notices: [],
+        usage,
+      }),
+    })(withMedia(), { log });
+    expect(sent[0]).toContain('I read this from your file');
+  });
+
+  test('a direct reply (stored file, rejected voice note) skips the model', async () => {
+    setUpOwner();
+    await build({
+      media: media({ kind: 'reply', text: 'Saved to your Drive', usage }),
+    })(withMedia(), { log });
+    expect(sent).toEqual(['Saved to your Drive']);
+    expect(llmCalls).toHaveLength(0);
+  });
+
+  test('a voice "yes" cannot confirm a financial action', async () => {
+    setUpOwner();
+    let handled = false;
+    const confirm = {
+      pending: async () => ({ id: 'p1', previewText: 'x' }),
+      handle: async () => {
+        handled = true;
+        return { kind: 'done', reply: 'created' };
+      },
+    } as unknown as ConfirmationService;
+    llmImpl = answer('Please tap Confirm.');
+    await build({
+      confirm,
+      media: media({
+        kind: 'turn',
+        userText: 'haan kar do',
+        heard: 'haan kar do',
+        fromFile: false,
+        notices: [],
+        usage,
+      }),
+    })(withMedia(), { log });
+    expect(handled).toBe(false);
+  });
+
+  test('an intake crash answers the user and does not throw', async () => {
+    setUpOwner();
+    await build({
+      media: async () => {
+        throw new Error('boom');
+      },
+    })(withMedia(), { log });
+    expect(sent).toEqual([REPLIES.trouble]);
   });
 });

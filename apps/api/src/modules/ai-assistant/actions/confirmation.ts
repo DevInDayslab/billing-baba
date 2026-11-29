@@ -4,6 +4,7 @@ import type {
   CommercePorts,
   ConvertPayload,
   DocumentPayload,
+  DriveDeletePayload,
   ItemPayload,
   PartyPayload,
   PaymentPayload,
@@ -19,6 +20,14 @@ const MODE_LABEL: Record<PaymentPayload['mode'], string> = {
   cheque: 'Cheque',
   bank_transfer: 'Bank transfer',
 };
+
+/** What the Drive delete confirmation needs from Billing Baba Drive. */
+export interface DriveRemover {
+  remove(
+    scope: { accountId: string; businessId: string },
+    fileId: string,
+  ): Promise<{ title: string; fileSize: number } | null>;
+}
 
 export type Decision = 'confirm' | 'edit' | 'cancel';
 
@@ -91,6 +100,7 @@ export class ConfirmationService {
     private readonly store: PendingActionStore,
     private readonly ports: CommercePorts,
     private readonly now: () => Date = () => new Date(),
+    private readonly drive?: DriveRemover,
   ) {}
 
   /** The action waiting for this number, if any. */
@@ -209,6 +219,24 @@ export class ConfirmationService {
           return {
             kind: 'done',
             reply: `✅ Item added: ${created.name} (${it.unit}, ${rupees(it.salePrice)}).`,
+          };
+        }
+        case 'delete_drive_file': {
+          const d = action.payload as DriveDeletePayload;
+          const removed = this.drive
+            ? await this.drive.remove(ctx, d.fileId)
+            : null;
+          if (!removed) {
+            await this.store.complete(action.id, { deleted: false });
+            return {
+              kind: 'failed',
+              reply: 'That file was not found (it may already be deleted).',
+            };
+          }
+          await this.store.complete(action.id, { deleted: true });
+          return {
+            kind: 'done',
+            reply: `🗑️ Deleted "${removed.title}" from your Drive.`,
           };
         }
         case 'convert_quotation': {

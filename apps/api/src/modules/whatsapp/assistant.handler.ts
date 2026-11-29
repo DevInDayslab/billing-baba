@@ -5,6 +5,7 @@ import { buildSystemPrompt } from '../ai-assistant/system-prompt';
 import type { ToolContext, ToolRegistry } from '../ai-assistant/tool-registry';
 import type { LlmClient, LlmContent } from '../ai-assistant/types';
 import type { UsageStore } from '../ai-assistant/usage';
+import { type MediaIntake, readMediaRefs } from '../media/intake';
 import type { DocumentSender } from './document-sender';
 import type { AccessService, IdentityStore } from './identity';
 import { MAX_LINKED_NUMBERS } from './identity';
@@ -59,6 +60,8 @@ export type AssistantDeps = {
   confirmation?: ConfirmationService;
   /** Sends the PDF of a document that was just created. */
   sendDocument?: DocumentSender;
+  /** Reads voice notes, photos, PDFs and files the owner sends (omit to answer "text only"). */
+  media?: MediaIntake;
   /** Records model usage per account and enforces a daily token cap (abuse and cost guard). */
   usage?: UsageStore;
   /** Tokens per account per day before the assistant pauses until tomorrow. Default 3,000,000. */
@@ -213,10 +216,12 @@ export function createAssistantHandler(deps: AssistantDeps) {
       return reply(`Switched to ${chosen.name}. How can I help?`);
     }
 
-    if (!text) return reply(REPLIES.media);
+    const mediaRefs = readMediaRefs(message.mediaJson);
+    const hasMedia = message.numMedia > 0 && !!deps.media;
+    if (!text && !hasMedia) return reply(REPLIES.media);
 
     // An answer to a preview we just showed (Confirm / Edit / Cancel, typed or tapped).
-    if (deps.confirmation) {
+    if (deps.confirmation && text && !hasMedia) {
       const outcome = await deps.confirmation.handle(phone, text);
       if (outcome) {
         await reply(outcome.reply);
@@ -261,6 +266,44 @@ export function createAssistantHandler(deps: AssistantDeps) {
         return reply(REPLIES.dailyLimit);
     }
 
+    // Voice notes, photos, PDFs and files become text for the assistant (or are stored straight away).
+    let userText = text;
+    let prefix = '';
+    let extraUsage = { inputTokens: 0, outputTokens: 0 };
+    if (deps.media && hasMedia) {
+      try {
+        const intake = await deps.media({
+          phone,
+          scope: {
+            accountId: decision.accountId,
+            businessId: decision.businessId,
+          },
+          media: mediaRefs,
+          caption: text,
+        });
+        extraUsage = intake.usage;
+        if (intake.kind === 'reply') {
+          void deps.usage
+            ?.record(decision.accountId, { ...extraUsage, llmCalls: 1 })
+            .catch(() => {});
+          return reply(intake.text);
+        }
+        userText = intake.userText;
+        const lines: string[] = [...intake.notices];
+        if (intake.heard)
+          lines.push(`I heard: "${intake.heard.slice(0, 300)}"`);
+        else if (intake.fromFile)
+          lines.push('I read this from your file. Please check every detail:');
+        prefix = lines.length ? `${lines.join('\n')}\n\n` : '';
+      } catch (error) {
+        log.error(
+          { reason: error instanceof Error ? error.message : 'unknown' },
+          'media intake failed',
+        );
+        return reply(REPLIES.trouble);
+      }
+    }
+
     const pendingBefore = deps.confirmation
       ? await deps.confirmation.pending(phone)
       : null;
@@ -274,11 +317,17 @@ export function createAssistantHandler(deps: AssistantDeps) {
           now: now(),
         }),
         history: toHistory(turns),
-        userText: text,
+        userText,
         ctx,
       });
       answer = result.reply;
-      void deps.usage?.record(decision.accountId, result.usage).catch(() => {});
+      void deps.usage
+        ?.record(decision.accountId, {
+          ...result.usage,
+          inputTokens: result.usage.inputTokens + extraUsage.inputTokens,
+          outputTokens: result.usage.outputTokens + extraUsage.outputTokens,
+        })
+        .catch(() => {});
       log.info(
         {
           tools: result.toolCalls.map((t) => t.name),
@@ -299,13 +348,13 @@ export function createAssistantHandler(deps: AssistantDeps) {
     if (deps.confirmation) {
       const pendingAfter = await deps.confirmation.pending(phone);
       if (pendingAfter && pendingAfter.id !== pendingBefore?.id) {
-        if (deps.send.confirm)
-          return deps.send.confirm(phone, pendingAfter.previewText);
+        const shown = `${prefix}${pendingAfter.previewText}`;
+        if (deps.send.confirm) return deps.send.confirm(phone, shown);
         return reply(
-          `${pendingAfter.previewText}\n\nReply 1 to confirm, 2 to change something, or 3 to cancel.`,
+          `${shown}\n\nReply 1 to confirm, 2 to change something, or 3 to cancel.`,
         );
       }
     }
-    await reply(answer);
+    await reply(`${prefix}${answer}`);
   };
 }

@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import { resolveStorageProvider } from '../../providers/storage';
 import { maskPhoneE164 } from '../../shared/utils/phone-number';
 import { createCommercePorts } from '../ai-assistant/actions/commerce';
 import { ConfirmationService } from '../ai-assistant/actions/confirmation';
@@ -8,13 +9,19 @@ import { DbPendingActionStore } from '../ai-assistant/actions/store';
 import { GeminiLlmClient } from '../ai-assistant/gemini-llm-client';
 import { kbSearchTool } from '../ai-assistant/knowledge';
 import { ToolRegistry } from '../ai-assistant/tool-registry';
+import { createDriveTools } from '../ai-assistant/tools/drive-tools';
 import { createReadTools } from '../ai-assistant/tools/read-tools';
 import { createWriteTools } from '../ai-assistant/tools/write-tools';
 import { DbAuditStore, DbUsageStore } from '../ai-assistant/usage';
 import { DashboardService } from '../dashboard/dashboard.service';
+import { DbDriveStore } from '../drive/drive.repository';
+import { DriveService } from '../drive/drive.service';
+import { AttachmentHold } from '../media/attachment-hold';
+import { createMediaIntake } from '../media/intake';
 import { ReportsService } from '../reports/reports.service';
 import { createAssistantHandler } from './assistant.handler';
 import { createDocumentSender } from './document-sender';
+import { createDriveFileSender } from './drive-sender';
 import { AccessService } from './identity';
 import { IdentityRepository } from './identity.repository';
 import { LinkService } from './link';
@@ -115,20 +122,44 @@ function buildHandler(
     createOnboardingPorts(db, config, app.log),
   );
   startOnboardingNotifier(app, onboarding, send);
+  const llm = new GeminiLlmClient({
+    apiKey,
+    model: process.env.GEMINI_MODEL?.trim() || undefined,
+  });
+  // Drive and media need object storage; without it the assistant stays text-only.
+  const provider = resolveStorageProvider(config);
+  const drive = provider
+    ? new DriveService(new DbDriveStore(db), provider, {
+        environment: config.environment,
+        downloadTtlSeconds: 600,
+      })
+    : null;
+  const hold = new AttachmentHold();
+  const creds =
+    config.twilioAccountSid && config.twilioAuthToken
+      ? {
+          accountSid: config.twilioAccountSid,
+          authToken: config.twilioAuthToken,
+        }
+      : null;
+  const sendDriveFile = createDriveFileSender(config);
   return createAssistantHandler({
+    media: createMediaIntake({ creds, llm, hold, drive: drive ?? undefined }),
     onboarding,
     link: new LinkService(identity, identity),
-    confirmation: new ConfirmationService(pendingStore, commerce),
+    confirmation: new ConfirmationService(
+      pendingStore,
+      commerce,
+      undefined,
+      drive ?? undefined,
+    ),
     usage,
     sendDocument,
     access: new AccessService(identity),
     identity,
     store: repo,
     send,
-    llm: new GeminiLlmClient({
-      apiKey,
-      model: process.env.GEMINI_MODEL?.trim() || undefined,
-    }),
+    llm,
     buildRegistry: () =>
       new ToolRegistry(
         [
@@ -142,6 +173,14 @@ function buildHandler(
             store: pendingStore,
             sendDocument,
           }),
+          ...(drive
+            ? createDriveTools({
+                drive,
+                hold,
+                store: pendingStore,
+                sendFile: sendDriveFile,
+              })
+            : []),
         ],
         {
           isLicensed: (accountId) => identity.isLicensed(accountId),
