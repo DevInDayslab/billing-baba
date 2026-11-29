@@ -11,6 +11,7 @@ import { PurchaseDocumentService } from '../../purchases/purchase-document.servi
 import { ReportsService } from '../../reports/reports.service';
 import { SalesDocumentService } from '../../sales/sales-document.service';
 import type { ToolContext } from '../tool-registry';
+import { multiWordSearch } from './fuzzy-search';
 import type {
   CommercePorts,
   ConvertPayload,
@@ -73,24 +74,38 @@ export function createCommercePorts(db: Database): CommercePorts {
 
   return {
     async searchParties(ctx, query) {
-      const res = await parties.listParties(
-        ctx.businessId,
-        ctx.accountId,
-        { page: 1, limit: 8, q: query } as never,
-        'owner',
+      const rows = await multiWordSearch(
+        async (q) =>
+          (
+            await parties.listParties(
+              ctx.businessId,
+              ctx.accountId,
+              { page: 1, limit: 8, q } as never,
+              'owner',
+            )
+          ).data,
+        query,
+        (p) => p.name,
       );
-      return res.data.map(toParty);
+      return rows.map(toParty);
     },
 
     async searchItems(ctx, query) {
-      const res = await items.listItems(ctx.businessId, ctx.accountId, {
-        page: 1,
-        limit: 8,
-        q: query,
-        sort: 'name',
-        order: 'asc',
-      } as never);
-      return (res.data as unknown as Record<string, unknown>[]).map(toItem);
+      const rows = await multiWordSearch(
+        async (q) =>
+          (
+            await items.listItems(ctx.businessId, ctx.accountId, {
+              page: 1,
+              limit: 8,
+              q,
+              sort: 'name',
+              order: 'asc',
+            } as never)
+          ).data as unknown as Record<string, unknown>[],
+        query,
+        (i) => String(i.name),
+      );
+      return rows.map(toItem);
     },
 
     async getBusiness(ctx) {
