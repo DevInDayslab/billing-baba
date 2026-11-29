@@ -347,6 +347,35 @@ describe('plan and payment', () => {
   });
 });
 
+describe('plan labels', () => {
+  test('names that already contain the duration are not repeated', async () => {
+    fake.plans = [
+      {
+        id: 'a',
+        name: 'Billing Baba Pro — 1 Month',
+        durationDays: 30,
+        price: '1000.0000',
+      },
+      {
+        id: 'b',
+        name: 'Billing Baba Pro — 1 Year',
+        durationDays: 365,
+        price: '9000.0000',
+      },
+    ];
+    fake.accounts.set(PHONE, { id: 'acc-9', name: 'Mohan', email: 'm@x.in' });
+    const menu = (
+      await svc.start(PHONE, { kind: 'unlicensed_owner', accountId: 'acc-9' })
+    ).join('\n');
+    expect(menu).toContain('1. Billing Baba Pro — 1 Month - ₹1,000');
+    expect(menu).toContain('2. Billing Baba Pro — 1 Year - ₹9,000');
+    expect(menu).not.toContain('1 month - ₹');
+    expect(last(await say('2'))).toContain(
+      'Billing Baba Pro — 1 Year - ₹9,000',
+    );
+  });
+});
+
 describe('other entry points', () => {
   test('registered account without a business skips the name when known', async () => {
     fake.accounts.set(PHONE, { id: 'acc-9', name: 'Mohan', email: 'm@x.in' });

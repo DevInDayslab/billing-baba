@@ -95,11 +95,16 @@ function summary(d: OnboardingData): string {
   ].join('\n');
 }
 
+function planLabel(p: PlanOption): string {
+  // Catalogue names like "Billing Baba Pro — 3 Months" already say the duration.
+  const hasDuration = /\b(day|days|month|months|year|years)\b/i.test(p.name);
+  return hasDuration
+    ? `${p.name} - ${formatRupees(p.price)}`
+    : `${p.name} - ${formatDuration(p.durationDays)} - ${formatRupees(p.price)}`;
+}
+
 function planMenu(plans: PlanOption[]): string {
-  const lines = plans.map(
-    (p, i) =>
-      `${i + 1}. ${p.name} - ${formatDuration(p.durationDays)} - ${formatRupees(p.price)}`,
-  );
+  const lines = plans.map((p, i) => `${i + 1}. ${planLabel(p)}`);
   return `Choose a plan 🎉\n${lines.join('\n')}\n\nReply with a number. ${CANCEL_HINT}`;
 }
 
@@ -494,7 +499,7 @@ export class OnboardingService {
       retries: 0,
     });
     return [
-      `${plan.name} - ${formatDuration(plan.durationDays)} - ${formatRupees(plan.price)}\n\nPay securely here (UPI, cards, net banking):\n${url}\n\nI will message you here as soon as the payment is confirmed. ✅`,
+      `${planLabel(plan)}\n\nPay securely here (UPI, cards, net banking):\n${url}\n\nI will message you here as soon as the payment is confirmed. ✅`,
     ];
   }
 
