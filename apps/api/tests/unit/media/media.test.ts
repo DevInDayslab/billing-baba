@@ -341,6 +341,21 @@ describe('intake', () => {
     expect(provider.objects.size).toBe(1);
   });
 
+  test('a photo that could not be read is not saved blind; it is held for "save anyway"', async () => {
+    const broken: LlmClient = {
+      generate: async () => {
+        throw new Error('429');
+      },
+    };
+    const { intake, store, hold } = intakeSetup(broken, {
+      p: { bytes: new Uint8Array(300), type: 'image/jpeg' },
+    });
+    const r = await run(intake, 'p', 'image/jpeg');
+    expect(r.kind === 'reply' && r.text).toBe(MEDIA_REPLIES.readFailed);
+    expect(store.rows).toHaveLength(0);
+    expect(hold.get('+91')).toHaveLength(1);
+  });
+
   test('a file of any other type is stored without being read', async () => {
     let called = false;
     const llm: LlmClient = {

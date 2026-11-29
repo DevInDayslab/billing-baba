@@ -8,6 +8,8 @@ export type HeldAttachment = {
   /** Title hint when nothing could be read (file name, caption). */
   fallbackTitle: string;
   originalName: string | null;
+  /** A photo or PDF the model could not read (temporary problem). */
+  readFailed?: boolean;
 };
 
 type Entry = { items: HeldAttachment[]; expiresAt: number };

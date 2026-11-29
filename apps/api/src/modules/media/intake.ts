@@ -27,6 +27,8 @@ export const MEDIA_REPLIES = {
     'I could not hear any words in that voice note. Please record it again, or type your request.',
   voiceFailed:
     'I could not understand that voice note right now. Please try again or type your request.',
+  readFailed:
+    'I could not read that file right now, so I did not save it (it would not be searchable). Please send it again in a minute. To keep it anyway, reply "save anyway".',
   notConfigured:
     'Receiving files on WhatsApp is not set up yet. Please type your request.',
   extra: `I read the first ${MAX_ATTACHMENTS} files only. Please send the rest again.`,
@@ -80,7 +82,9 @@ export function describeAttachment(
 ): string {
   const a = item.analysis;
   if (!a) {
-    return `File ${index + 1}: ${item.mimeType}, not read (stored files only).`;
+    return item.readFailed
+      ? `File ${index + 1}: ${item.mimeType}. It could NOT be read right now (temporary problem). Tell the owner and offer to save it anyway or to try again.`
+      : `File ${index + 1}: ${item.mimeType}, not read (stored files only).`;
   }
   const data = {
     kind: a.kind,
@@ -166,15 +170,14 @@ export function createMediaIntake(deps: MediaIntakeDeps) {
         (GEMINI_IMAGE_MIME.has(mime) || mime === 'application/pdf') &&
         bytes.byteLength <= MAX_INLINE_BYTES;
       let analysis = null;
+      let readFailed = false;
       if (readable) {
         try {
           const r = await analyzeDocument(deps.llm, bytes, mime);
           usage = addUsage(usage, r.usage);
           analysis = r.analysis;
         } catch {
-          notices.push(
-            'I could not read one of your files, but I can still save it to your Drive.',
-          );
+          readFailed = true;
         }
       }
       held.push({
@@ -183,6 +186,7 @@ export function createMediaIntake(deps: MediaIntakeDeps) {
         analysis,
         fallbackTitle: input.caption.slice(0, 80) || 'File from WhatsApp',
         originalName: null,
+        readFailed,
       });
     }
 
@@ -199,6 +203,9 @@ export function createMediaIntake(deps: MediaIntakeDeps) {
       held.length > 0 &&
       held.every((h) => !h.analysis || !isBillingKind(h.analysis.kind)) &&
       held.every((h) => h.analysis?.kind !== 'product_photo');
+    if (onlyPlainFiles && held.some((h) => h.readFailed)) {
+      return reply(MEDIA_REPLIES.readFailed);
+    }
     if (onlyPlainFiles && deps.drive) {
       const saved = await saveHeldToDrive(deps.drive, input.scope, held);
       if (saved.saved > 0 || saved.lines.length) {
