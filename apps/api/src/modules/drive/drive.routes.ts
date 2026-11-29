@@ -7,10 +7,17 @@ import { requireBusiness } from '../../middleware/require-business.middleware';
 import { resolveStorageProvider } from '../../providers/storage';
 import { AppError } from '../../shared/errors/app-error';
 import { sendData } from '../../shared/http/response';
+import { GeminiLlmClient } from '../ai-assistant/gemini-llm-client';
 import { requireAuthContext } from '../inventory/inventory.controller-helpers';
+import { analyzeDocument, GEMINI_IMAGE_MIME } from '../media/analyzer';
+import { createReplySender } from '../whatsapp/reply-sender';
+import { WhatsAppRepository } from '../whatsapp/whatsapp.repository';
 import { DbDriveStore } from './drive.repository';
 import { DriveService } from './drive.service';
 import type { DriveFile } from './drive.types';
+import { formatBytes } from './drive.types';
+import { UPLOAD_PAGE } from './drive-upload-page';
+import { verifyUploadToken } from './drive-upload-token';
 
 const listQuery = z.object({
   q: z.string().max(100).optional(),
@@ -46,10 +53,33 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
     const db = getDb();
     const provider = resolveStorageProvider(config);
     if (!db || !provider) return;
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    const llm = apiKey
+      ? new GeminiLlmClient({
+          apiKey,
+          model: process.env.GEMINI_MODEL?.trim() || undefined,
+        })
+      : null;
     const service = new DriveService(new DbDriveStore(db), provider, {
       environment: config.environment,
       downloadTtlSeconds: config.storageDownloadUrlTtlSeconds,
+      enrich: async (bytes, mimeType) => {
+        if (!llm) return null;
+        if (!GEMINI_IMAGE_MIME.has(mimeType) && mimeType !== 'application/pdf')
+          return null;
+        const { analysis: a } = await analyzeDocument(llm, bytes, mimeType);
+        return {
+          title: a.title,
+          category: a.category,
+          summary: a.summary,
+          keywords: a.keywords,
+          extractedText: a.text,
+          docDate: a.docDate,
+        };
+      },
     });
+    const notify = createReplySender(config, new WhatsAppRepository(db));
+    const secret = config.jwtSecret;
     const preHandler = [authenticate, requireBusiness];
     const notFound = () => new AppError('NOT_FOUND', 'File not found', 404);
 
@@ -99,5 +129,89 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
       if (!removed) throw notFound();
       return sendData(reply, { deleted: true, freed_bytes: removed.fileSize });
     });
+
+    // Upload link for files of any size (WhatsApp itself carries at most 16 MB).
+    // Public, but only with a signed token that the owner got on WhatsApp.
+    if (secret) {
+      await app.register(async (up) => {
+        up.addContentTypeParser('*', (_req, payload, done) =>
+          done(null, payload),
+        );
+        const claimsFor = (token: string) => verifyUploadToken(token, secret);
+
+        up.get('/upload/:token', async (request, reply) => {
+          const { token } = z
+            .object({ token: z.string().max(2000) })
+            .parse(request.params);
+          if (!claimsFor(token)) {
+            return reply
+              .status(410)
+              .type('text/html; charset=utf-8')
+              .send(
+                '<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:sans-serif;padding:24px"><h3>This link has expired</h3><p>Ask Billing Baba AI on WhatsApp for a new upload link.</p>',
+              );
+          }
+          return reply
+            .header('cache-control', 'no-store')
+            .header('referrer-policy', 'no-referrer')
+            .type('text/html; charset=utf-8')
+            .send(UPLOAD_PAGE);
+        });
+
+        up.put(
+          '/upload/:token',
+          { bodyLimit: 4 * 1024 ** 3 },
+          async (request, reply) => {
+            const { token } = z
+              .object({ token: z.string().max(2000) })
+              .parse(request.params);
+            const claims = claimsFor(token);
+            if (!claims)
+              return reply
+                .status(410)
+                .send({ error: 'This link has expired.' });
+            const q = z
+              .object({
+                name: z.string().min(1).max(200),
+                type: z.string().max(100).default('application/octet-stream'),
+              })
+              .parse(request.query);
+            const size = Number(request.headers['content-length']);
+            if (!Number.isFinite(size) || size <= 0)
+              return reply.status(411).send({ error: 'Empty file.' });
+            const result = await service.saveStream(claims, {
+              body: request.body as AsyncIterable<Uint8Array>,
+              declaredSize: size,
+              mimeType:
+                q.type.split(';')[0]?.trim().toLowerCase() ||
+                'application/octet-stream',
+              originalName: q.name,
+            });
+            if (!result.ok) {
+              const message =
+                result.reason === 'quota' && result.usage
+                  ? `Your Drive is full: this file is ${formatBytes(size)} but only ${formatBytes(result.usage.freeBytes)} is free (limit ${formatBytes(result.usage.quotaBytes)}).`
+                  : result.reason === 'blocked_type'
+                    ? 'Programs and installers cannot be stored.'
+                    : 'The upload failed. Please try again.';
+              void notify(claims.phoneE164, `❌ ${message}`).catch(() => {});
+              return reply
+                .status(result.reason === 'quota' ? 413 : 400)
+                .send({ error: message });
+            }
+            const used = `Drive: ${formatBytes(result.usage.usedBytes)} of ${formatBytes(result.usage.quotaBytes)} used (${result.usage.percent}%).`;
+            void notify(
+              claims.phoneE164,
+              `✅ Saved to your Drive: "${result.file.title}" (${formatBytes(result.file.fileSize)}).\n${used}${result.warning ? `\n⚠️ ${result.warning}` : ''}`,
+            ).catch(() => {});
+            return reply.send({
+              ok: true,
+              title: result.file.title,
+              size: result.file.fileSize,
+            });
+          },
+        );
+      });
+    }
   };
 }

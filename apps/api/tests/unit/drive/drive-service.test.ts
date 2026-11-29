@@ -103,11 +103,10 @@ describe('quota (2 GB hard limit)', () => {
 });
 
 describe('validation and isolation', () => {
-  test('rejects empty, over 16 MB and program files', async () => {
+  test('rejects empty and program files; big files are limited only by the quota', async () => {
     const { drive } = setup(DRIVE_QUOTA_BYTES);
     expect((await drive.save(A, file(0))).ok).toBe(false);
-    const big = await drive.save(A, file(16 * 1024 * 1024 + 1));
-    expect(big.ok === false && big.reason).toBe('too_large');
+    expect((await drive.save(A, file(20 * 1024 * 1024))).ok).toBe(true);
     const exe = await drive.save(A, {
       ...file(10),
       mimeType: 'application/x-msdownload',
@@ -146,5 +145,48 @@ describe('validation and isolation', () => {
     });
     expect(store.rows[0]?.title.length).toBe(120);
     expect(store.rows[0]?.text.length).toBe(8000);
+  });
+});
+
+async function* chunks(sizes: number[]) {
+  for (const n of sizes) yield new Uint8Array(n).fill(2);
+}
+
+describe('saveStream (any size, web upload link)', () => {
+  const up = (n: number, declared = n) => ({
+    body: chunks([n]),
+    declaredSize: declared,
+    mimeType: 'video/mp4',
+    originalName: 'Site walkthrough.mp4',
+  });
+
+  test('stores a file far bigger than WhatsApp allows, titled from its name', async () => {
+    const { drive, provider, store } = setup(DRIVE_QUOTA_BYTES);
+    const big = 200 * 1024 * 1024;
+    const r = await drive.saveStream(A, {
+      body: chunks([big / 2, big / 2]),
+      declaredSize: big,
+      mimeType: 'video/mp4',
+      originalName: 'Site walkthrough.mp4',
+    });
+    expect(r.ok).toBe(true);
+    expect(store.rows[0]?.title).toBe('Site walkthrough');
+    expect([...provider.objects.values()][0]).toBe(big);
+  });
+
+  test('refuses a file that would pass the quota before uploading anything', async () => {
+    const { drive, provider } = setup(1000);
+    const r = await drive.saveStream(A, up(10, 2000));
+    expect(r.ok === false && r.reason).toBe('quota');
+    expect(provider.objects.size).toBe(0);
+  });
+
+  test('a stream bigger or smaller than declared is rejected and the space freed', async () => {
+    const { drive, provider, store } = setup(1000);
+    expect((await drive.saveStream(A, up(600, 500))).ok).toBe(false);
+    expect((await drive.saveStream(A, up(400, 500))).ok).toBe(false);
+    expect(provider.objects.size).toBe(0);
+    expect(await store.usedBytes('acc1')).toBe(0);
+    expect((await drive.saveStream(A, up(1000))).ok).toBe(true);
   });
 });

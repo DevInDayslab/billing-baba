@@ -3,7 +3,6 @@ import type { AppConfig } from '../../config/app_config';
 import type { StorageProvider } from '../../providers/storage';
 import { buildStoragePath } from '../storage/storage-path.builder';
 import {
-  DRIVE_MAX_FILE_BYTES,
   DRIVE_MAX_TEXT_CHARS,
   DRIVE_QUOTA_BYTES,
   DRIVE_WARN_RATIO,
@@ -63,6 +62,12 @@ export class DriveService {
     private readonly provider: StorageProvider,
     private readonly options: {
       environment: AppConfig['environment'];
+      /** Reads a stored file to fill in its title and searchable text (optional). */
+      enrich?: (
+        bytes: Uint8Array,
+        mimeType: string,
+        originalName: string | null,
+      ) => Promise<Partial<DriveMeta> | null>;
       quotaBytes?: number;
       downloadTtlSeconds?: number;
     },
@@ -95,8 +100,7 @@ export class DriveService {
   /** Stores a file for the account, refusing anything that would pass the quota. */
   async save(scope: DriveScope, input: SaveInput): Promise<SaveResult> {
     const size = input.bytes.byteLength;
-    if (size <= 0 || size > DRIVE_MAX_FILE_BYTES)
-      return { ok: false, reason: 'too_large' };
+    if (size <= 0) return { ok: false, reason: 'too_large' };
     if (BLOCKED_MIME.test(input.mimeType))
       return { ok: false, reason: 'blocked_type' };
 
@@ -172,6 +176,125 @@ export class DriveService {
           docDate: meta.docDate,
           createdAt: new Date(),
         } as DriveFile),
+      usage,
+      warning: usage.nearLimit
+        ? `Your Drive is ${usage.percent}% full. Delete files you no longer need to make space.`
+        : null,
+    };
+  }
+
+  /**
+   * Stores a file of any size from a stream (the web upload link). Space is
+   * reserved for the declared size first, and the stream may not exceed it, so
+   * the quota stays exact.
+   */
+  async saveStream(
+    scope: DriveScope,
+    input: {
+      body: AsyncIterable<Uint8Array>;
+      declaredSize: number;
+      mimeType: string;
+      originalName: string;
+    },
+  ): Promise<SaveResult> {
+    if (!(input.declaredSize > 0)) return { ok: false, reason: 'too_large' };
+    if (BLOCKED_MIME.test(input.mimeType))
+      return { ok: false, reason: 'blocked_type' };
+    if (!this.provider.putStream) return { ok: false, reason: 'storage' };
+
+    const id = randomUUID();
+    const storageKey = buildStoragePath({
+      environment: this.options.environment,
+      businessId: scope.businessId,
+      purpose: 'documents',
+      assetId: id,
+      mimeType: input.mimeType,
+      ownerType: 'drive',
+      extension: extensionFor(input.mimeType, input.originalName),
+    });
+    const baseTitle = clip(
+      input.originalName.replace(/\.[a-z0-9]{1,6}$/i, ''),
+      120,
+    );
+    const meta: DriveMeta = {
+      title: baseTitle || 'Uploaded file',
+      category: 'other',
+      summary: '',
+      keywords: clip(input.originalName, 200),
+      extractedText: '',
+      docDate: null,
+    };
+    const reserved = await this.store.reserve({
+      ...scope,
+      id,
+      storageKey,
+      mimeType: input.mimeType,
+      fileSize: input.declaredSize,
+      originalName: input.originalName.slice(0, 200),
+      meta,
+      quotaBytes: this.quota,
+    });
+    if (!reserved.ok) {
+      return {
+        ok: false,
+        reason: 'quota',
+        usage: this.toUsage(
+          reserved.usedBytes,
+          await this.store.count(scope.accountId),
+        ),
+      };
+    }
+
+    const hash = createHash('sha256');
+    let received = 0;
+    const declared = input.declaredSize;
+    async function* counted() {
+      for await (const chunk of input.body) {
+        received += chunk.byteLength;
+        if (received > declared) throw new Error('file larger than declared');
+        hash.update(chunk);
+        yield chunk;
+      }
+    }
+    try {
+      await this.provider.putStream({
+        key: storageKey,
+        body: counted(),
+        mimeType: input.mimeType,
+      });
+      if (received !== declared) throw new Error('incomplete upload');
+      await this.store.markReady(id, this.provider.bucket, hash.digest('hex'));
+    } catch {
+      await this.provider.delete(storageKey).catch(() => {});
+      await this.store.release(id).catch(() => {});
+      return { ok: false, reason: 'storage' };
+    }
+
+    // Small enough to read: fill in title, summary and searchable text.
+    if (this.options.enrich && declared <= 12 * 1024 * 1024) {
+      try {
+        const object = await this.provider.getObject(storageKey);
+        const found = await this.options.enrich(
+          object.body,
+          input.mimeType,
+          input.originalName,
+        );
+        if (found?.title)
+          await this.store.updateMeta(id, {
+            ...meta,
+            ...found,
+            title: clip(found.title, 120),
+          });
+      } catch {
+        /* the file is stored; it just keeps its file-name title */
+      }
+    }
+
+    const file = await this.store.get(scope, id);
+    const usage = await this.usage(scope.accountId);
+    return {
+      ok: true,
+      file: file as DriveFile,
       usage,
       warning: usage.nearLimit
         ? `Your Drive is ${usage.percent}% full. Delete files you no longer need to make space.`

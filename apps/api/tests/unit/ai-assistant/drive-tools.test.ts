@@ -82,6 +82,7 @@ beforeEach(() => {
       drive,
       hold,
       store,
+      uploadLink: (sc) => `https://x.test/upload/${sc.accountId}`,
       sendFile: async (phone, f) => {
         sentFiles.push({ phone, ...f });
         return sendOk;
@@ -115,6 +116,13 @@ describe('searchTerms', () => {
 });
 
 describe('drive tools', () => {
+  test('upload link is scoped to the caller and offered for any size', async () => {
+    const r = await registry.execute('drive_upload_link', {}, ctx);
+    expect(r.ok && JSON.stringify(r.result)).toContain(
+      'https://x.test/upload/acc1',
+    );
+  });
+
   test('the model never gets account or business ids as parameters', () => {
     for (const d of registry.declarations()) {
       expect(JSON.stringify(d.parameters ?? {})).not.toMatch(

@@ -103,7 +103,7 @@ filled in automatically so you can search by content.
 | "GST certificate delete kar do" | Preview "Delete this file from your Drive?" with Confirm / Cancel; only Confirm deletes and frees the space |
 | A file that would pass 2 GB | "Your Billing Baba Drive is full..." and nothing is stored |
 | Usage reaches 90% | A warning after saving |
-| A file over 16 MB | Refused (WhatsApp's own limit) |
+| "Upload link" / "badi file save karni hai" | A private link (30 min). Open it on your phone, pick a file of ANY size (video, scan...); you get a WhatsApp message when it is saved. WhatsApp itself carries only 16 MB, so this is the way for bigger files. The 2 GB limit still applies |
 
 For a future app screen: `GET /api/v1/drive/files?q=&category=&from=&to=`, `GET /api/v1/drive/usage`,
 `GET /api/v1/drive/files/:id/url` (signed link), `DELETE /api/v1/drive/files/:id`.

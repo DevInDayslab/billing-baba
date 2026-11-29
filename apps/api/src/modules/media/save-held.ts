@@ -1,5 +1,5 @@
 import type { DriveService } from '../drive/drive.service';
-import { DRIVE_MAX_FILE_BYTES, formatBytes } from '../drive/drive.types';
+import { formatBytes } from '../drive/drive.types';
 import type { HeldAttachment } from './attachment-hold';
 
 export const driveFullMessage = (
@@ -46,9 +46,7 @@ export async function saveHeldToDrive(
       } else if (result.reason === 'quota' && result.usage) {
         lines.push(driveFullMessage(item.bytes.byteLength, result.usage));
       } else if (result.reason === 'too_large') {
-        lines.push(
-          `That file is over ${formatBytes(DRIVE_MAX_FILE_BYTES)}, which is the most WhatsApp allows. It was not saved.`,
-        );
+        lines.push('That file could not be saved (it looks empty).');
       } else if (result.reason === 'blocked_type') {
         lines.push(
           'I cannot store that type of file (programs and installers are not allowed).',

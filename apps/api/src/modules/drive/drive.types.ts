@@ -1,7 +1,5 @@
 export const DRIVE_QUOTA_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB per account, hard limit
 export const DRIVE_WARN_RATIO = 0.9;
-/** Twilio's WhatsApp media limit is about 16 MB. */
-export const DRIVE_MAX_FILE_BYTES = 16 * 1024 * 1024;
 export const DRIVE_MAX_TEXT_CHARS = 8000;
 
 export type DriveMeta = {
@@ -55,6 +53,8 @@ export type ReserveResult = { ok: true } | { ok: false; usedBytes: number };
 export interface DriveStore {
   /** Atomically checks the account's quota and reserves space (race-safe). */
   reserve(input: ReserveInput): Promise<ReserveResult>;
+  /** Replaces the searchable details of a stored file (after the file was read). */
+  updateMeta(id: string, meta: DriveMeta): Promise<void>;
   /** Records the stored object and makes the file visible. */
   markReady(id: string, bucket: string, checksum: string): Promise<void>;
   /** Gives the space back (upload failed). */

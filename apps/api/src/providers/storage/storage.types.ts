@@ -51,6 +51,13 @@ export type PutObjectParams = {
   mimeType: string;
 };
 
+export type PutStreamParams = {
+  key: string;
+  /** Read once, in order; never held in memory as a whole. */
+  body: AsyncIterable<Uint8Array>;
+  mimeType: string;
+};
+
 export type PutObjectResult = {
   etag?: string;
   contentLength: number;

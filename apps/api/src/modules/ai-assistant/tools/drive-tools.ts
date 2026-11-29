@@ -92,6 +92,12 @@ export function createDriveTools(deps: {
     phoneE164: string,
     file: { url: string; caption: string },
   ) => Promise<boolean>;
+  /** A short-lived web link where the owner can upload a file of any size (null when not available). */
+  uploadLink?: (scope: {
+    accountId: string;
+    businessId: string;
+    phoneE164: string;
+  }) => string | null;
   now?: () => Date;
 }): ToolDefinition[] {
   const { drive, hold, store } = deps;
@@ -268,5 +274,33 @@ export function createDriveTools(deps: {
     },
   };
 
-  return [search, send, usage, saveAttachment, readAttachment, proposeDelete];
+  const uploadLink: ToolDefinition = {
+    name: 'drive_upload_link',
+    description:
+      'Give the owner a private web link (valid 30 minutes) to upload a file of ANY size to their Drive. WhatsApp itself only carries files up to 16 MB, so use this for bigger files, videos, or when the owner says a file is too big to send. The 2 GB Drive limit still applies.',
+    kind: 'read',
+    input: z.object({}).strict(),
+    run: async (ctx) => {
+      const url =
+        ctx.phoneE164 && deps.uploadLink
+          ? deps.uploadLink({ ...ctx, phoneE164: ctx.phoneE164 })
+          : null;
+      if (!url)
+        throw new NeedsInfo('Upload links are not available right now.');
+      return {
+        url,
+        note: 'Send the link to the owner as it is and say it works for 30 minutes and for files of any size; they will get a WhatsApp message when it is saved.',
+      };
+    },
+  };
+
+  return [
+    search,
+    send,
+    usage,
+    saveAttachment,
+    readAttachment,
+    proposeDelete,
+    uploadLink,
+  ];
 }

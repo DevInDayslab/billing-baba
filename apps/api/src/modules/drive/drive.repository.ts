@@ -4,6 +4,7 @@ import { mediaAssets } from '../../db/schema/storage/tables';
 import { driveFiles } from '../../db/schema/whatsapp/tables';
 import type {
   DriveFile,
+  DriveMeta,
   DriveScope,
   DriveSearchFilter,
   DriveStore,
@@ -12,7 +13,7 @@ import type {
 } from './drive.types';
 
 /** A reservation whose upload never finished stops counting after this long. */
-const STALE_RESERVATION_MINUTES = 10;
+const STALE_RESERVATION_MINUTES = 60;
 
 const liveSpace = (accountId: string) =>
   and(
@@ -109,6 +110,20 @@ export class DbDriveStore implements DriveStore {
         .set({ status: 'ready', assetId: asset?.id ?? null })
         .where(eq(driveFiles.id, id));
     });
+  }
+
+  async updateMeta(id: string, meta: DriveMeta): Promise<void> {
+    await this.db
+      .update(driveFiles)
+      .set({
+        title: meta.title,
+        category: meta.category,
+        summary: meta.summary,
+        keywords: meta.keywords,
+        extractedText: meta.extractedText,
+        docDate: meta.docDate,
+      })
+      .where(eq(driveFiles.id, id));
   }
 
   async release(id: string): Promise<void> {

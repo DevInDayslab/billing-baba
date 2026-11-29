@@ -16,6 +16,7 @@ import { DbAuditStore, DbUsageStore } from '../ai-assistant/usage';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { DbDriveStore } from '../drive/drive.repository';
 import { DriveService } from '../drive/drive.service';
+import { signUploadToken } from '../drive/drive-upload-token';
 import { AttachmentHold } from '../media/attachment-hold';
 import { createMediaIntake } from '../media/intake';
 import { ReportsService } from '../reports/reports.service';
@@ -179,6 +180,11 @@ function buildHandler(
                 hold,
                 store: pendingStore,
                 sendFile: sendDriveFile,
+                uploadLink:
+                  config.jwtSecret && config.publicApiUrl
+                    ? (scope) =>
+                        `${config.publicApiUrl?.replace(/\/$/, '')}${config.apiPrefix}/drive/upload/${signUploadToken(scope, config.jwtSecret as string)}`
+                    : undefined,
               })
             : []),
         ],

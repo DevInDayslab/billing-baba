@@ -49,6 +49,26 @@ export class FakeDriveStore implements DriveStore {
     const r = this.rows.find((x) => x.id === id);
     if (r) r.status = 'ready';
   }
+  async updateMeta(
+    id: string,
+    meta: {
+      title: string;
+      summary: string;
+      keywords: string;
+      extractedText: string;
+      category: string;
+    },
+  ) {
+    const r = this.rows.find((x) => x.id === id);
+    if (r)
+      Object.assign(r, {
+        title: meta.title,
+        summary: meta.summary,
+        keywords: meta.keywords,
+        text: meta.extractedText,
+        category: meta.category,
+      });
+  }
   async release(id: string) {
     this.rows = this.rows.filter((r) => r.id !== id);
   }
@@ -106,6 +126,19 @@ export class FakeProvider {
   }
   async delete(key: string) {
     this.objects.delete(key);
+  }
+  async putStream(p: { key: string; body: AsyncIterable<Uint8Array> }) {
+    if (this.failPut) throw new Error('s3 down');
+    let n = 0;
+    for await (const c of p.body) n += c.byteLength;
+    this.objects.set(p.key, n);
+    return { contentLength: n };
+  }
+  async getObject(key: string) {
+    return {
+      body: Buffer.alloc(this.objects.get(key) ?? 0),
+      contentLength: this.objects.get(key) ?? 0,
+    };
   }
   async createDownloadUrl(p: { key: string; expiresInSeconds: number }) {
     return {

@@ -21,7 +21,7 @@ export const MEDIA_REPLIES = {
   unavailable:
     'I could not download that file from WhatsApp. Please send it again.',
   tooLarge:
-    'That file is over 16 MB, the most WhatsApp lets me receive. Please send a smaller one.',
+    'WhatsApp only lets me receive files up to 16 MB. To store a bigger file in your Drive, say "upload link" and I will send you a private link that accepts any size.',
   voiceTooLong: `That voice note is longer than ${MAX_VOICE_SECONDS / 60} minutes. Please send a shorter one (or type it).`,
   voiceEmpty:
     'I could not hear any words in that voice note. Please record it again, or type your request.',
