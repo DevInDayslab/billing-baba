@@ -139,7 +139,7 @@ describe('business_summary', () => {
       businessId: 'biz1',
       accountId: 'acc1',
     });
-    expect((calls[0]?.query as { period: string }).period).toBe('custom');
+    expect(calls[0]?.query).toMatchObject({ period: 'custom' });
   });
 
   test('other periods never claim payments received (the dashboard only tracks today)', async () => {
