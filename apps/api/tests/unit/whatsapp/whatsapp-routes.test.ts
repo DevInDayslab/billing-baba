@@ -34,6 +34,9 @@ class FakeStore implements WhatsAppStore {
   async updateStatus(sid: string, status: string, err: string | null) {
     this.statuses.push([sid, status, err]);
   }
+  async getRecentTurns() {
+    return [];
+  }
   async claimNextJob() {
     return this.queue.shift() ?? null;
   }

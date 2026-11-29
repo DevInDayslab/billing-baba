@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   index,
   integer,
@@ -8,6 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { timestamptz, uuidPrimaryKey } from '../columns';
+import { accounts } from '../identity/tables';
 
 /**
  * Server-only WhatsApp assistant tables (never synced to devices).
@@ -66,5 +68,35 @@ export const waJobs = pgTable(
   (table) => [
     index('idx_wa_jobs_claim').on(table.status, table.runAt),
     index('idx_wa_jobs_phone').on(table.phoneE164, table.status),
+  ],
+);
+
+/**
+ * A WhatsApp number linked to a Billing Baba account. Created automatically on
+ * first contact when the sender's number equals the account's login phone (the
+ * same trust the app's OTP login uses). A revoked row means the owner opted out.
+ */
+export const waIdentities = pgTable(
+  'wa_identities',
+  {
+    id: uuidPrimaryKey(),
+    phoneE164: text('phone_e164').notNull(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    /** active | revoked */
+    status: text('status').notNull().default('active'),
+    /** Business the assistant currently acts on (owners with several businesses can switch). */
+    activeBusinessId: uuid('active_business_id'),
+    linkedAt: timestamptz('linked_at').notNull().defaultNow(),
+    revokedAt: timestamptz('revoked_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_wa_identities_active_phone')
+      .on(table.phoneE164)
+      .where(sql`${table.status} = 'active'`),
+    index('idx_wa_identities_account').on(table.accountId),
   ],
 );

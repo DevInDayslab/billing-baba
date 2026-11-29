@@ -1,8 +1,14 @@
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
-import { createNotificationProvider } from '../../providers/notification/create-notification-provider';
 import { maskPhoneE164 } from '../../shared/utils/phone-number';
+import { GeminiLlmClient } from '../ai-assistant/gemini-llm-client';
+import { kbSearchTool } from '../ai-assistant/knowledge';
+import { ToolRegistry } from '../ai-assistant/tool-registry';
+import { createAssistantHandler } from './assistant.handler';
+import { AccessService } from './identity';
+import { IdentityRepository } from './identity.repository';
+import { createReplySender, type ReplySender } from './reply-sender';
 import {
   type StoredMessage,
   WhatsAppRepository,
@@ -26,29 +32,13 @@ export const logHandler: InboundHandler = async (message, { log }) => {
   );
 };
 
-/** Dev/test only: replies with the received text. Needs Twilio sending to be approved. */
-export function createEchoHandler(
-  config: AppConfig,
-  store: WhatsAppStore,
-): InboundHandler {
-  const provider = createNotificationProvider(config);
+/** Dev/test only: replies with the received text. */
+export function createEchoHandler(send: ReplySender): InboundHandler {
   return async (message, { log }) => {
-    const text = message.body?.trim() || '(no text)';
-    const result = await provider.sendText({
-      to: message.phoneE164,
-      body: `Echo: ${text}`.slice(0, 1000),
-    });
-    if (!result.success) {
-      // Throw so the job is retried with backoff and ends up `failed` if it persists.
-      throw new Error(`send failed: ${result.error?.code ?? 'UNKNOWN'}`);
-    }
-    if (result.providerMessageId) {
-      await store.recordOutbound({
-        providerMessageId: result.providerMessageId,
-        phoneE164: message.phoneE164,
-        body: `Echo: ${text}`.slice(0, 1000),
-      });
-    }
+    await send(
+      message.phoneE164,
+      `Echo: ${message.body?.trim() || '(no text)'}`,
+    );
     log.info({ phone: maskPhoneE164(message.phoneE164) }, 'whatsapp echo sent');
   };
 }
@@ -85,6 +75,42 @@ export async function processNextJob(
   return true;
 }
 
+function buildHandler(
+  app: FastifyInstance,
+  config: AppConfig,
+  repo: WhatsAppStore,
+): InboundHandler | null {
+  if (config.whatsappAssistantMode === 'log') return logHandler;
+  const send = createReplySender(config, repo);
+  if (config.whatsappAssistantMode === 'echo') return createEchoHandler(send);
+
+  // assistant mode
+  const db = getDb();
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!db || !apiKey) {
+    app.log.error(
+      'WhatsApp assistant mode needs a database and GEMINI_API_KEY; worker not started',
+    );
+    return null;
+  }
+  const identity = new IdentityRepository(db);
+  return createAssistantHandler({
+    access: new AccessService(identity),
+    identity,
+    store: repo,
+    send,
+    llm: new GeminiLlmClient({
+      apiKey,
+      model: process.env.GEMINI_MODEL?.trim() || undefined,
+    }),
+    buildRegistry: () =>
+      new ToolRegistry([kbSearchTool], {
+        isLicensed: (accountId) => identity.isLicensed(accountId),
+        maxCallsPerMinute: 60,
+      }),
+  });
+}
+
 let timer: NodeJS.Timeout | null = null;
 let stuckTimer: NodeJS.Timeout | null = null;
 
@@ -102,10 +128,8 @@ export function startWhatsAppWorker(
     return;
   }
 
-  const handler =
-    config.whatsappAssistantMode === 'echo'
-      ? createEchoHandler(config, repo)
-      : logHandler;
+  const handler = buildHandler(app, config, repo);
+  if (!handler) return;
 
   let running = false;
   const tick = async () => {

@@ -148,10 +148,10 @@ const envSchema = z.object({
     if (value === '' || value === undefined) return 90;
     return Number(value);
   }, z.number().int().positive().default(90)),
-  /** Billing Baba AI inbound WhatsApp: off (default) | log (store only) | echo (dev: reply with the received text). */
+  /** Billing Baba AI inbound WhatsApp: off (default) | log (store only) | echo (dev: reply with the received text) | assistant (Billing Baba AI). */
   WHATSAPP_ASSISTANT_MODE: z.preprocess(
     emptyToUndefined,
-    z.enum(['off', 'log', 'echo']).optional(),
+    z.enum(['off', 'log', 'echo', 'assistant']).optional(),
   ),
   NOTIFICATION_IDEMPOTENCY_TTL_HOURS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 24;
@@ -248,7 +248,7 @@ export type AppConfig = {
   twilioContentSidPaymentLink?: string;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
-  whatsappAssistantMode: 'off' | 'log' | 'echo';
+  whatsappAssistantMode: 'off' | 'log' | 'echo' | 'assistant';
   /** True when all required S3 credentials are present. */
   storageConfigured: boolean;
   s3Endpoint?: string;

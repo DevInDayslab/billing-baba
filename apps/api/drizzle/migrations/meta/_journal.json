@@ -659,6 +659,13 @@
       "when": 1791300000000,
       "tag": "0093_whatsapp_inbound_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1791350000000,
+      "tag": "0094_whatsapp_identities",
+      "breakpoints": true
     }
   ]
 }

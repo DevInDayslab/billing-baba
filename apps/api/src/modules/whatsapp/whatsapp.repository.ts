@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { waJobs, waMessages } from '../../db/schema/whatsapp/tables';
 import type { InboundWhatsAppMessage } from './twilio-webhook';
@@ -32,6 +32,12 @@ export interface WhatsAppStore {
     status: string,
     errorCode: string | null,
   ): Promise<void>;
+  /** Last text messages with this number (oldest first), excluding one message id. */
+  getRecentTurns(
+    phoneE164: string,
+    limit: number,
+    excludeMessageId?: string,
+  ): Promise<{ direction: 'inbound' | 'outbound'; body: string }[]>;
   claimNextJob(): Promise<ClaimedJob | null>;
   getMessage(messageId: string): Promise<StoredMessage | null>;
   completeJob(jobId: string): Promise<void>;
@@ -144,6 +150,31 @@ export class WhatsAppRepository implements WhatsAppStore {
       phoneE164: String(row.phone_e164),
       attempts: Number(row.attempts),
     };
+  }
+
+  async getRecentTurns(
+    phoneE164: string,
+    limit: number,
+    excludeMessageId?: string,
+  ): Promise<{ direction: 'inbound' | 'outbound'; body: string }[]> {
+    const rows = await this.db
+      .select({
+        id: waMessages.id,
+        direction: waMessages.direction,
+        body: waMessages.body,
+      })
+      .from(waMessages)
+      .where(eq(waMessages.phoneE164, phoneE164))
+      .orderBy(desc(waMessages.createdAt))
+      .limit(limit + 1);
+    return rows
+      .filter((r) => r.id !== excludeMessageId && r.body)
+      .slice(0, limit)
+      .reverse()
+      .map((r) => ({
+        direction: r.direction === 'outbound' ? 'outbound' : 'inbound',
+        body: r.body as string,
+      }));
   }
 
   async getMessage(messageId: string): Promise<StoredMessage | null> {
