@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import type { Database } from '../../../db/client';
 import { businesses } from '../../../db/schema/business/tables';
+import { unitDefinitions } from '../../../db/schema/inventory/tables';
 import { salesDocuments } from '../../../db/schema/sales/tables';
 import { AppError } from '../../../shared/errors/app-error';
 import { PaymentService } from '../../accounting/payment.service';
@@ -353,6 +354,34 @@ export function createCommercePorts(db: Database): CommercePorts {
     },
 
     async createItem(ctx, item: ItemPayload) {
+      // A business created on WhatsApp has no unit list until the app syncs: add the unit on demand.
+      const unit = item.unit.trim();
+      const [known] = await db
+        .select({ id: unitDefinitions.id })
+        .from(unitDefinitions)
+        .where(
+          and(
+            eq(unitDefinitions.businessId, ctx.businessId),
+            eq(unitDefinitions.isDeleted, false),
+            sql`lower(${unitDefinitions.shortName}) = lower(${unit})`,
+          ),
+        )
+        .limit(1);
+      if (!known) {
+        const label = unit.charAt(0).toUpperCase() + unit.slice(1);
+        await db
+          .insert(unitDefinitions)
+          .values({
+            businessId: ctx.businessId,
+            name: label,
+            shortName: unit,
+            decimalPlaces: /^(kg|kgs|litre|liter|ltr|l|mtr|m)$/i.test(unit)
+              ? 3
+              : 0,
+            isActive: true,
+          })
+          .onConflictDoNothing();
+      }
       const created = await items.createItem(
         ctx.businessId,
         ctx.accountId,
