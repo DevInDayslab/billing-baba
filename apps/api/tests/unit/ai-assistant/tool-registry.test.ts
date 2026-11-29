@@ -172,6 +172,34 @@ describe('ToolRegistry', () => {
   });
 });
 
+describe('toToolSchema: only keys Gemini accepts', () => {
+  test('positive numbers, bounds and lengths survive; unsupported keys are dropped', () => {
+    const schema = toToolSchema(
+      z
+        .object({
+          q: z.number().positive().max(10),
+          name: z.string().min(2).max(5),
+          tags: z.array(z.string()).min(1).max(3),
+        })
+        .strict(),
+    );
+    const props = schema.properties as Record<string, Record<string, unknown>>;
+    expect(props.q).toMatchObject({ type: 'NUMBER', minimum: 0, maximum: 10 });
+    expect(props.name).toMatchObject({ minLength: 2, maxLength: 5 });
+    expect(props.tags).toMatchObject({ minItems: 1, maxItems: 3 });
+    const text = JSON.stringify(schema);
+    for (const bad of [
+      'exclusiveMinimum',
+      'additionalProperties',
+      '$schema',
+      'default',
+      'pattern',
+    ]) {
+      expect(text).not.toContain(bad);
+    }
+  });
+});
+
 describe('toToolSchema', () => {
   test('produces the Gemini subset', () => {
     const schema = toToolSchema(

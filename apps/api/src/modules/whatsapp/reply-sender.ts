@@ -10,7 +10,10 @@ import {
 import type { WhatsAppStore } from './whatsapp.repository';
 
 /** Sends one WhatsApp message and records it. Throws when the send fails (so the job retries). */
-export type ReplySender = (to: string, body: string) => Promise<void>;
+export type ReplySender = ((to: string, body: string) => Promise<void>) & {
+  /** Shows a prepared action with Confirm / Edit / Cancel buttons (plain text if the template is missing). */
+  confirm?: (to: string, preview: string) => Promise<void>;
+};
 
 const MAX_REPLY_CHARS = 1500;
 
@@ -53,7 +56,7 @@ export function createReplySender(
     });
   }
 
-  return async (to, rawBody) => {
+  const send = async (to: string, rawBody: string) => {
     const body = rawBody.slice(0, MAX_REPLY_CHARS);
 
     // Buttons when a template exists; otherwise (or if it fails) plain text.
@@ -86,4 +89,26 @@ export function createReplySender(
       });
     }
   };
+
+  const sender = send as ReplySender;
+  sender.confirm = async (to, preview) => {
+    const tpl: TemplateReply = {
+      name: 'bb_confirm',
+      variables: { '1': preview },
+    };
+    const sid = await tryTemplate(to, tpl);
+    if (sid) {
+      await store.recordOutbound({
+        providerMessageId: sid,
+        phoneE164: to,
+        body: preview,
+      });
+      return;
+    }
+    await send(
+      to,
+      `${preview}\n\nReply 1 to confirm, 2 to change something, or 3 to cancel.`,
+    );
+  };
+  return sender;
 }

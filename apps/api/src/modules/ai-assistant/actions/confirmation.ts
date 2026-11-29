@@ -1,0 +1,177 @@
+import { AppError } from '../../../shared/errors/app-error';
+import { rupees } from '../tools/format';
+import type {
+  CommercePorts,
+  ConvertPayload,
+  DocumentPayload,
+  PartyPayload,
+  PendingAction,
+  PendingActionStore,
+} from './types';
+
+export type Decision = 'confirm' | 'edit' | 'cancel';
+
+const CONFIRM = new Set([
+  '1',
+  'yes',
+  'y',
+  'confirm',
+  'confirmed',
+  'haan',
+  'han',
+  'ha',
+  'ok',
+  'okay',
+  'kar do',
+  'kardo',
+  'theek hai',
+  'sahi hai',
+  'sahi',
+]);
+const EDIT = new Set(['2', 'edit', 'change', 'badlo', 'badal do']);
+const CANCEL = new Set([
+  '3',
+  'cancel',
+  'no',
+  'n',
+  'nahi',
+  'nahin',
+  'mat karo',
+  'rehne do',
+  'cancel kar do',
+]);
+
+export function parseDecision(text: string): Decision | null {
+  const t = text
+    .trim()
+    .toLowerCase()
+    .replace(/[.!]+$/g, '');
+  if (CONFIRM.has(t)) return 'confirm';
+  if (EDIT.has(t)) return 'edit';
+  if (CANCEL.has(t)) return 'cancel';
+  return null;
+}
+
+export type ConfirmResult =
+  | {
+      kind: 'done';
+      reply: string;
+      document?: { id: string; number: string; label: string };
+    }
+  | { kind: 'cancelled'; reply: string }
+  | { kind: 'edit'; reply: string }
+  | { kind: 'failed'; reply: string }
+  | { kind: 'already_handled'; reply: string };
+
+/**
+ * Turns the owner's answer to a preview into the real action. This is the only
+ * place that writes to the books for the assistant, and it only runs for an
+ * action the owner has just seen, once (claim is atomic).
+ */
+export class ConfirmationService {
+  constructor(
+    private readonly store: PendingActionStore,
+    private readonly ports: CommercePorts,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /** The action waiting for this number, if any. */
+  pending(phoneE164: string): Promise<PendingAction | null> {
+    return this.store.findLatestPending(phoneE164, this.now());
+  }
+
+  /** Returns null when there is nothing to confirm or the text is not a decision. */
+  async handle(phoneE164: string, text: string): Promise<ConfirmResult | null> {
+    const decision = parseDecision(text);
+    if (!decision) return null;
+    const action = await this.pending(phoneE164);
+    if (!action) return null;
+
+    if (decision === 'cancel') {
+      await this.store.cancel(action.id);
+      return { kind: 'cancelled', reply: 'Cancelled. Nothing was saved.' };
+    }
+    if (decision === 'edit') {
+      await this.store.cancel(action.id);
+      return {
+        kind: 'edit',
+        reply:
+          'Okay, nothing was saved. Tell me what to change (for example the quantity, rate or party) and I will prepare it again.',
+      };
+    }
+
+    // Double taps and retried messages: only the first one executes.
+    if (!(await this.store.claim(action.id))) {
+      return {
+        kind: 'already_handled',
+        reply: 'That one is already being processed.',
+      };
+    }
+    const ctx = {
+      accountId: action.accountId,
+      businessId: action.businessId,
+      role: 'owner' as const,
+      phoneE164,
+    };
+    try {
+      switch (action.kind) {
+        case 'create_party': {
+          const p = action.payload as PartyPayload;
+          const created = await this.ports.createParty(ctx, p);
+          await this.store.complete(action.id, { id: created.id });
+          return {
+            kind: 'done',
+            reply: `✅ Party added: ${created.name} (${p.mobile}).`,
+          };
+        }
+        case 'create_sale_invoice':
+        case 'create_quotation': {
+          const d = action.payload as DocumentPayload;
+          const created = await this.ports.createDocument(ctx, d);
+          await this.store.complete(action.id, {
+            id: created.id,
+            number: created.number,
+          });
+          const label = d.documentType === 'estimate' ? 'Quotation' : 'Invoice';
+          const tail =
+            d.documentType === 'estimate'
+              ? `Valid for ${d.validityDays ?? 15} days.`
+              : 'Payment: not recorded (unpaid).';
+          return {
+            kind: 'done',
+            reply: `✅ ${label} ${created.number} created for ${d.partyName}.\nTotal: ${rupees(created.total)}\n${tail}`,
+            document: { id: created.id, number: created.number, label },
+          };
+        }
+        case 'convert_quotation': {
+          const c = action.payload as ConvertPayload;
+          const created = await this.ports.convertQuotation(ctx, c);
+          await this.store.complete(action.id, {
+            id: created.id,
+            number: created.number,
+          });
+          return {
+            kind: 'done',
+            reply: `✅ Quotation ${c.number} converted to invoice ${created.number} for ${c.partyName}.\nTotal: ${rupees(created.total)}\nPayment: not recorded (unpaid).`,
+            document: {
+              id: created.id,
+              number: created.number,
+              label: 'Invoice',
+            },
+          };
+        }
+      }
+    } catch (error) {
+      const message =
+        error instanceof AppError || error instanceof Error
+          ? error.message
+          : 'unknown error';
+      await this.store.fail(action.id, message);
+      return {
+        kind: 'failed',
+        reply: `I could not create it: ${message.slice(0, 160)}. Nothing was saved. Please try again or create it in the Billing Baba app.`,
+      };
+    }
+    return null;
+  }
+}

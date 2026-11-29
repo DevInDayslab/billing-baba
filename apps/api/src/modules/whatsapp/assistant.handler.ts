@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import type { ConfirmationService } from '../ai-assistant/actions/confirmation';
 import { runAssistantTurn } from '../ai-assistant/orchestrator';
 import { buildSystemPrompt } from '../ai-assistant/system-prompt';
 import type { ToolContext, ToolRegistry } from '../ai-assistant/tool-registry';
@@ -50,6 +51,8 @@ export type AssistantDeps = {
   onboarding?: OnboardingService;
   /** Links extra WhatsApp numbers with a code from the app. */
   link?: LinkService;
+  /** Executes prepared invoices, quotations and parties after the owner confirms. */
+  confirmation?: ConfirmationService;
   now?: () => Date;
   historyTurns?: number;
 };
@@ -202,10 +205,17 @@ export function createAssistantHandler(deps: AssistantDeps) {
 
     if (!text) return reply(REPLIES.media);
 
+    // An answer to a preview we just showed (Confirm / Edit / Cancel, typed or tapped).
+    if (deps.confirmation) {
+      const outcome = await deps.confirmation.handle(phone, text);
+      if (outcome) return reply(outcome.reply);
+    }
+
     const ctx: ToolContext = {
       accountId: decision.accountId,
       businessId: decision.businessId,
       role: 'owner',
+      phoneE164: phone,
     };
     const turns = await deps.store.getRecentTurns(
       phone,
@@ -213,6 +223,9 @@ export function createAssistantHandler(deps: AssistantDeps) {
       message.id,
     );
 
+    const pendingBefore = deps.confirmation
+      ? await deps.confirmation.pending(phone)
+      : null;
     let answer: string;
     try {
       const result = await runAssistantTurn({
@@ -241,6 +254,18 @@ export function createAssistantHandler(deps: AssistantDeps) {
         'assistant turn failed',
       );
       answer = REPLIES.trouble;
+    }
+
+    // If the assistant prepared something this turn, show that exact preview with the buttons.
+    if (deps.confirmation) {
+      const pendingAfter = await deps.confirmation.pending(phone);
+      if (pendingAfter && pendingAfter.id !== pendingBefore?.id) {
+        if (deps.send.confirm)
+          return deps.send.confirm(phone, pendingAfter.previewText);
+        return reply(
+          `${pendingAfter.previewText}\n\nReply 1 to confirm, 2 to change something, or 3 to cancel.`,
+        );
+      }
     }
     await reply(answer);
   };

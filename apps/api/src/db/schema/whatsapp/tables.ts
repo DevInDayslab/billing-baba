@@ -132,3 +132,32 @@ export const waLinkCodes = pgTable(
     index('idx_wa_link_codes_hash').on(table.codeHash),
   ],
 );
+
+/**
+ * A financial action the assistant has PREPARED and shown to the owner. Nothing
+ * is written to the books until the owner confirms (a button tap or a typed yes).
+ * One live action per phone number; it expires after 10 minutes.
+ */
+export const aiPendingActions = pgTable(
+  'ai_pending_actions',
+  {
+    id: uuidPrimaryKey(),
+    phoneE164: text('phone_e164').notNull(),
+    accountId: uuid('account_id').notNull(),
+    businessId: uuid('business_id').notNull(),
+    /** create_party | create_sale_invoice | create_quotation | convert_quotation */
+    kind: text('kind').notNull(),
+    payload: jsonb('payload').notNull(),
+    previewText: text('preview_text').notNull(),
+    /** pending | executing | done | cancelled | expired | failed */
+    status: text('status').notNull().default('pending'),
+    result: jsonb('result'),
+    error: text('error'),
+    expiresAt: timestamptz('expires_at').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_ai_pending_phone_status').on(table.phoneE164, table.status),
+  ],
+);

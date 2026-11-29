@@ -6,6 +6,8 @@ export type ToolContext = {
   businessId: string;
   /** Only owners reach the assistant (decided in Phase 2 scope). */
   role: 'owner';
+  /** The WhatsApp number of this conversation (needed by tools that prepare an action to confirm). */
+  phoneE164?: string;
 };
 
 export type ToolDefinition<S extends z.ZodType = z.ZodType> = {
@@ -47,19 +49,35 @@ export function toToolSchema(schema: z.ZodType): ToolSchema {
   return convert(raw) as ToolSchema;
 }
 
+/** Only these JSON-schema keys are understood by Gemini; anything else makes the whole request fail. */
+const ALLOWED_KEYS = new Set([
+  'type',
+  'description',
+  'properties',
+  'items',
+  'required',
+  'enum',
+  'minimum',
+  'maximum',
+  'minItems',
+  'maxItems',
+  'minLength',
+  'maxLength',
+  'format',
+  'nullable',
+]);
+
 function convert(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(convert);
   if (!node || typeof node !== 'object') return node;
   const input = node as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
-    if (
-      key === '$schema' ||
-      key === 'additionalProperties' ||
-      key === 'default'
-    )
-      continue;
-    if (key === 'type' && typeof value === 'string') {
+    if (key === 'exclusiveMinimum' && typeof value === 'number') {
+      // z.number().positive(): closest supported rule (the tools re-check > 0 themselves).
+      out.minimum ??= value;
+    } else if (!ALLOWED_KEYS.has(key)) {
+    } else if (key === 'type' && typeof value === 'string') {
       out.type = value.toUpperCase();
     } else if (key === 'properties' && value && typeof value === 'object') {
       out.properties = Object.fromEntries(

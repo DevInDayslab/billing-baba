@@ -427,3 +427,78 @@ describe('linking another number', () => {
     expect(redeemed).toEqual([]);
   });
 });
+
+describe('invoice confirmation flow', () => {
+  type P = { id: string; previewText: string };
+  function buildWithConfirmation() {
+    let pending: P | null = null;
+    const handled: string[] = [];
+    const confirmations: string[] = [];
+    const confirmation = {
+      pending: async () => pending,
+      handle: async (_p: string, text: string) => {
+        handled.push(text);
+        if (pending && text === '1') {
+          pending = null;
+          return { kind: 'done', reply: '✅ Invoice INV-9 created' };
+        }
+        return null;
+      },
+    };
+    const send = Object.assign(
+      async (_to: string, body: string) => {
+        sent.push(body);
+      },
+      {
+        confirm: async (_to: string, preview: string) =>
+          void confirmations.push(preview),
+      },
+    );
+    // The model "prepares" something during its turn.
+    const llm = {
+      generate: async () => {
+        pending = {
+          id: 'a1',
+          previewText: 'Sales invoice for Sharma\nTotal: ₹900',
+        };
+        return {
+          content: {
+            role: 'model' as const,
+            parts: [{ text: 'Sure, preparing it.' }],
+          },
+          usage: { inputTokens: 1, outputTokens: 1 },
+        };
+      },
+    };
+    const handler = createAssistantHandler({
+      access: new AccessService(identity),
+      identity,
+      store: { getRecentTurns: async () => [] },
+      send: send as never,
+      llm: llm as never,
+      buildRegistry: () =>
+        new ToolRegistry([], { isLicensed: async () => true }),
+      confirmation: confirmation as never,
+    });
+    return { handler, handled, confirmations };
+  }
+
+  test('a prepared action is shown as the exact preview with buttons, not as model prose', async () => {
+    setUpOwner();
+    const { handler, confirmations } = buildWithConfirmation();
+    await handler(message('Sharma ko 10 kg chawal ka bill bana do'), { log });
+    expect(confirmations).toEqual(['Sales invoice for Sharma\nTotal: ₹900']);
+    expect(sent).toEqual([]); // the model's own sentence is not sent
+  });
+
+  test('the next message (Confirm) is handled by the confirmation step, not the AI', async () => {
+    setUpOwner();
+    const { handler, handled } = buildWithConfirmation();
+    await handler(message('bill bana do'), { log });
+    sent.length = 0;
+    llmCalls.length = 0;
+    await handler(message('1'), { log });
+    expect(handled).toContain('1');
+    expect(sent).toEqual(['✅ Invoice INV-9 created']);
+  });
+});
