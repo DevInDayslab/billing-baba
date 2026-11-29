@@ -9,6 +9,7 @@ import type {
 import type { MediaIntake } from '../../../src/modules/media/intake';
 import {
   createAssistantHandler,
+  MEDIA_NOTE,
   REPLIES,
   toHistory,
 } from '../../../src/modules/whatsapp/assistant.handler';
@@ -665,6 +666,7 @@ describe('voice, photos and files', () => {
         userText: '[Voice note...]\nRahul ko 5 pipe',
         heard: 'Rahul ko 5 pipe 500 rupaye ke rate se bech do',
         fromFile: false,
+        fileNote: null,
         notices: [],
         usage,
       }),
@@ -705,6 +707,7 @@ describe('voice, photos and files', () => {
         userText: 'x',
         heard: 'Rahul ko 5 pipe',
         fromFile: false,
+        fileNote: null,
         notices: [],
         usage,
       }),
@@ -722,6 +725,7 @@ describe('voice, photos and files', () => {
         userText: 'x',
         heard: null,
         fromFile: true,
+        fileNote: null,
         notices: [],
         usage,
       }),
@@ -756,6 +760,7 @@ describe('voice, photos and files', () => {
         userText: 'haan kar do',
         heard: 'haan kar do',
         fromFile: false,
+        fileNote: null,
         notices: [],
         usage,
       }),
@@ -771,6 +776,67 @@ describe('voice, photos and files', () => {
       },
     })(withMedia(), { log });
     expect(sent).toEqual([REPLIES.trouble]);
+  });
+});
+
+describe('context across voice notes', () => {
+  test('what a voice note said is stored so the next turn keeps the context', async () => {
+    setUpOwner();
+    const stored: string[] = [];
+    const handler = createAssistantHandler({
+      access: new AccessService(identity),
+      identity,
+      store: {
+        getRecentTurns: async () => [],
+        setInboundBody: async (_id: string, body: string) => {
+          stored.push(body);
+        },
+      },
+      send: async (_to, body) => {
+        sent.push(body);
+      },
+      llm: { generate: (i) => llmImpl(i) },
+      buildRegistry: () =>
+        new ToolRegistry([], { isLicensed: async () => true }),
+      media: async () => ({
+        kind: 'turn',
+        userText: 'x',
+        heard: 'Rahul traders ke saare quotations bhejo',
+        fromFile: false,
+        fileNote: null,
+        notices: [],
+        usage: { inputTokens: 0, outputTokens: 0 },
+      }),
+    });
+    llmImpl = answer('ok');
+    await handler(
+      {
+        ...message(null, 1),
+        mediaJson: [
+          { url: 'https://api.twilio.com/m', content_type: 'audio/ogg' },
+        ],
+      },
+      { log },
+    );
+    expect(stored).toEqual([
+      '[Voice: Rahul traders ke saare quotations bhejo]',
+    ]);
+    // On a retry the stored note is not mistaken for a caption.
+    expect(MEDIA_NOTE.test(stored[0] ?? '')).toBe(true);
+  });
+
+  test('history with a stored voice note starts with the user turn and keeps the answer', () => {
+    const out = toHistory([
+      {
+        direction: 'inbound',
+        body: '[Voice: Rahul traders ke quotations bhejo]',
+      },
+      {
+        direction: 'outbound',
+        body: 'Rahul Traders ke dono invoices bhej diye hain.',
+      },
+    ]);
+    expect(out.map((m) => m.role)).toEqual(['user', 'model']);
   });
 });
 

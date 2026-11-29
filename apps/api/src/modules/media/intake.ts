@@ -45,6 +45,8 @@ export type IntakeResult =
       heard: string | null;
       /** True when a photo or PDF was read, so the preview says so. */
       fromFile: boolean;
+      /** One short line about the file(s) for the chat history. */
+      fileNote: string | null;
       /** Short notes (a file that could not be read) to show before the answer. */
       notices: string[];
       usage: LlmUsage;
@@ -235,6 +237,12 @@ export function createMediaIntake(deps: MediaIntakeDeps) {
       userText: parts.join('\n\n'),
       heard: transcripts.length ? transcripts.join(' ') : null,
       fromFile: held.length > 0,
+      fileNote: held.length
+        ? held
+            .map((h) => h.analysis?.title || h.fallbackTitle)
+            .join('; ')
+            .slice(0, 200)
+        : null,
       notices,
       usage,
     };

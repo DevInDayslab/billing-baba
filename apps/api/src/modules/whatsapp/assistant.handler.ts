@@ -47,7 +47,8 @@ export type AssistantDeps = {
     IdentityStore,
     'setActiveBusiness' | 'revokeIdentity' | 'listOwnedBusinesses'
   >;
-  store: Pick<WhatsAppStore, 'getRecentTurns'>;
+  store: Pick<WhatsAppStore, 'getRecentTurns'> &
+    Partial<Pick<WhatsAppStore, 'setInboundBody'>>;
   send: ReplySender;
   llm: LlmClient;
   /** Tools for one conversation (licence/role guard lives inside the registry). */
@@ -73,6 +74,9 @@ export type AssistantDeps = {
 /** Sign-up conversation lines (menus, prompts, button taps) that never belong in assistant history. */
 const ONBOARDING_TURN =
   /^(register|existing|learn more|register my business|i use billing baba)$|welcome to billing baba|welcome back!|please type your reply|type cancel anytime|setup cancelled/i;
+
+/** Notes stored as the body of a voice note or file so later turns know what it was. */
+export const MEDIA_NOTE = /^\[(voice|file):/i;
 
 const STOP = /^\s*(stop|unlink|stop whatsapp)\s*$/i;
 const SWITCH = /^\s*switch(?:\s+(?:business\s+)?(\d{1,2}))?\s*$/i;
@@ -111,7 +115,9 @@ export function createAssistantHandler(deps: AssistantDeps) {
     { log }: { log: FastifyBaseLogger },
   ): Promise<void> {
     const phone = message.phoneE164;
-    const text = message.body?.trim() ?? '';
+    // A retried job sees the note we stored for the media itself; that is not the owner's caption.
+    const rawBody = message.body?.trim() ?? '';
+    const text = MEDIA_NOTE.test(rawBody) ? '' : rawBody;
     const reply = (body: string) => deps.send(phone, body);
     const replyAll = async (bodies: string[]) => {
       for (const body of bodies) await reply(body);
@@ -303,6 +309,11 @@ export function createAssistantHandler(deps: AssistantDeps) {
           return reply(intake.text);
         }
         userText = intake.userText;
+        // Later turns ("inko bhi bhejo", "same party") need to know what this media said.
+        const note = intake.heard
+          ? `[Voice: ${intake.heard.slice(0, 400)}]`
+          : `[File: ${intake.fileNote ?? 'document'}]${text ? ` ${text}` : ''}`;
+        void deps.store.setInboundBody?.(message.id, note)?.catch(() => {});
         const lines: string[] = [...intake.notices];
         if (intake.heard)
           lines.push(`I heard: "${intake.heard.slice(0, 300)}"`);

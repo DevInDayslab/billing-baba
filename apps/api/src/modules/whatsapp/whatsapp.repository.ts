@@ -38,6 +38,8 @@ export interface WhatsAppStore {
     limit: number,
     excludeMessageId?: string,
   ): Promise<{ direction: 'inbound' | 'outbound'; body: string }[]>;
+  /** Keeps what a voice note said (or a short note about a file) so later turns have the context. */
+  setInboundBody?(messageId: string, body: string): Promise<void>;
   claimNextJob(): Promise<ClaimedJob | null>;
   getMessage(messageId: string): Promise<StoredMessage | null>;
   completeJob(jobId: string): Promise<void>;
@@ -175,6 +177,13 @@ export class WhatsAppRepository implements WhatsAppStore {
         direction: r.direction === 'outbound' ? 'outbound' : 'inbound',
         body: r.body as string,
       }));
+  }
+
+  async setInboundBody(messageId: string, body: string): Promise<void> {
+    await this.db
+      .update(waMessages)
+      .set({ body: body.slice(0, 1000) })
+      .where(eq(waMessages.id, messageId));
   }
 
   async getMessage(messageId: string): Promise<StoredMessage | null> {
