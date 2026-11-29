@@ -1,3 +1,6 @@
+/** An account may use the assistant from at most this many WhatsApp numbers (the registered one counts). */
+export const MAX_LINKED_NUMBERS = 3;
+
 /** Everything the identity logic needs from storage (interface so it can be tested with fakes). */
 export interface IdentityStore {
   /** Account whose login phone matches this WhatsApp number (any stored format). */
@@ -6,6 +9,10 @@ export interface IdentityStore {
     phoneE164: string,
   ): Promise<{ accountId: string; activeBusinessId: string | null } | null>;
   activateIdentity(phoneE164: string, accountId: string): Promise<void>;
+  /** Active linked numbers for an account, oldest first. */
+  listIdentities(
+    accountId: string,
+  ): Promise<{ id: string; phoneE164: string; linkedAt: Date }[]>;
   /** True when the owner turned WhatsApp access off for this number (never silently re-enabled). */
   hasRevokedIdentity(phoneE164: string): Promise<boolean>;
   revokeIdentity(phoneE164: string): Promise<void>;
@@ -28,6 +35,7 @@ export type AccessDecision =
     }
   | { kind: 'unknown_number' } // no Billing Baba account for this number → onboarding
   | { kind: 'access_disabled' } // owner switched WhatsApp access off for this number
+  | { kind: 'number_limit' } // the account already has the maximum linked numbers
   | { kind: 'not_owner'; accountId: string } // registered, but owns no business
   | { kind: 'not_licensed'; accountId: string } // owner without an active paid licence
   | {
@@ -54,6 +62,12 @@ export class AccessService {
       // opt-out blocks it.
       if (await this.store.hasRevokedIdentity(phoneE164)) {
         return { kind: 'access_disabled' };
+      }
+      if (
+        (await this.store.listIdentities(accountId)).length >=
+        MAX_LINKED_NUMBERS
+      ) {
+        return { kind: 'number_limit' };
       }
       await this.store.activateIdentity(phoneE164, accountId);
       identity = { accountId, activeBusinessId: null };

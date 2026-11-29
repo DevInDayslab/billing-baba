@@ -25,6 +25,15 @@ class FakeIdentityStore implements IdentityStore {
     this.activations++;
     this.identities.set(p, { accountId, activeBusinessId: null });
   }
+  async listIdentities(accountId: string) {
+    return [...this.identities.entries()]
+      .filter(([, v]) => v.accountId === accountId)
+      .map(([phone], i) => ({
+        id: `i${i}`,
+        phoneE164: phone,
+        linkedAt: new Date(i),
+      }));
+  }
   async hasRevokedIdentity(p: string) {
     return this.revoked.has(p);
   }
@@ -85,6 +94,30 @@ describe('AccessService: who is recognised', () => {
     await store.revokeIdentity(PHONE);
     expect(await access().resolve(PHONE)).toEqual({ kind: 'access_disabled' });
     expect(store.identities.size).toBe(0);
+  });
+});
+
+describe('AccessService: number limit', () => {
+  test('a registered number cannot auto-link once the account already has 3 numbers', async () => {
+    store.accounts.set(PHONE, 'acc1');
+    store.owned.set('acc1', [{ id: 'b1', name: 'Shop' }]);
+    store.licensed.add('acc1');
+    for (const p of ['+911111111111', '+912222222222', '+913333333333']) {
+      store.identities.set(p, { accountId: 'acc1', activeBusinessId: null });
+    }
+    expect(await access().resolve(PHONE)).toEqual({ kind: 'number_limit' });
+    expect(store.identities.has(PHONE)).toBe(false);
+  });
+
+  test('a linked secondary number works for the account it was linked to', async () => {
+    store.owned.set('acc1', [{ id: 'b1', name: 'Shop' }]);
+    store.licensed.add('acc1');
+    store.identities.set('+914444444444', {
+      accountId: 'acc1',
+      activeBusinessId: null,
+    });
+    const decision = await access().resolve('+914444444444');
+    expect(decision.kind === 'allowed' && decision.accountId).toBe('acc1');
   });
 });
 

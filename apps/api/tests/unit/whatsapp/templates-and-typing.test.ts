@@ -40,7 +40,8 @@ describe('templateFor', () => {
 
 describe('button taps', () => {
   test('ids map to the typed answers the conversation understands', () => {
-    expect(buttonToText('register')).toBe('1');
+    expect(buttonToText('register')).toBe('register');
+    expect(buttonToText('learn_more')).toBe('learn more');
     expect(buttonToText('GST_YES')).toBe('1');
     expect(buttonToText('cancel')).toBe('cancel');
     expect(buttonToText('retail')).toBe('retail');
@@ -266,7 +267,7 @@ describe('webhook: button taps and typing', () => {
       ButtonPayload: 'register',
     });
     expect(res.statusCode).toBe(200);
-    expect(seen[0]?.body).toBe('1');
+    expect(seen[0]?.body).toBe('register');
     expect(typing).toEqual(['SM1']);
   });
   test('plain text is untouched', async () => {

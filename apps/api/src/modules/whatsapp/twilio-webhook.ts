@@ -114,9 +114,9 @@ export function parseStatusCallback(
  * these words, so taps and typing behave identically.
  */
 const BUTTON_TEXT: Record<string, string> = {
-  register: '1',
-  existing: '2',
-  learn_more: '3',
+  register: 'register',
+  existing: 'existing',
+  learn_more: 'learn more',
   gst_yes: '1',
   gst_no: '2',
   confirm: '1',

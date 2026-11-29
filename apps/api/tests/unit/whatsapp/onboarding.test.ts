@@ -178,10 +178,19 @@ describe('new number: full journey', () => {
     expect(await svc.hasSession(PHONE)).toBeNull();
   });
 
-  test('"I already use Billing Baba" explains and ends the session', async () => {
+  test('"I already use Billing Baba" explains how to link and keeps the menu usable', async () => {
     await svc.start(PHONE, { kind: 'new_number' });
-    expect(last(await say('2'))).toContain('registered with');
-    expect(await svc.hasSession(PHONE)).toBeNull();
+    const reply = last(await say('2'));
+    expect(reply).toContain('registered with');
+    expect(reply).toContain('LINK');
+    expect(reply).toContain('up to 3 numbers');
+    expect((await svc.hasSession(PHONE))?.state).toBe('welcome');
+    expect(last(await say('1'))).toContain('What is your name?');
+  });
+
+  test('typing something else at the menu shows the menu again', async () => {
+    await svc.start(PHONE, { kind: 'new_number' });
+    expect(await say('hello?')).toEqual([MESSAGES.welcome]);
   });
 
   test('"Learn more" keeps the session open', async () => {

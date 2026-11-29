@@ -32,8 +32,15 @@ What would you like to do?
 3. Learn more
 
 Reply with a number.`,
-  existing:
-    'Please message me from the mobile number you registered with in Billing Baba, then I can recognise your account. This number is not linked to any account yet.',
+  existing: `Welcome back! 🙏
+If this is the number you registered with, just say hi and I will recognise you.
+
+To use THIS number with your account:
+1. Open the Billing Baba app, go to Settings > WhatsApp > Link a number
+2. Tap Create code
+3. Send me the code here as: LINK 12345678
+
+You can link up to 3 numbers.`,
   learnMore:
     'Billing Baba is billing, inventory, parties, purchases and reports for Indian businesses. It works on Windows, Mac, Android and iPhone, even without internet. See billingbaba.com.\n\nReply 1 to register your business.',
   cancelled: 'Okay, setup cancelled. Message me anytime to start again.',
@@ -118,6 +125,11 @@ function planMenu(plans: PlanOption[]): string {
 export class OnboardingService {
   constructor(private readonly ports: OnboardingPorts) {}
 
+  /** Drops any sign-up in progress (e.g. when the number was just linked to an account). */
+  async cancel(phoneE164: string): Promise<void> {
+    await this.ports.store.delete(phoneE164);
+  }
+
   hasSession(phoneE164: string): Promise<OnboardingSession | null> {
     return this.ports.store.get(phoneE164);
   }
@@ -198,13 +210,11 @@ export class OnboardingService {
           { label: 'existing' },
           { label: 'learn more' },
         ]);
-        if (!choice) return retry('that choice. Reply 1, 2 or 3');
+        if (!choice) return [MESSAGES.welcome];
         if (choice.label === 'register')
           return this.go(phoneE164, 'name', d, [MESSAGES.askName]);
-        if (choice.label === 'existing') {
-          await this.ports.store.delete(phoneE164);
-          return [MESSAGES.existing];
-        }
+        // The menu stays usable after these two, so tapping an older button still works.
+        if (choice.label === 'existing') return [MESSAGES.existing];
         return [MESSAGES.learnMore];
       }
 

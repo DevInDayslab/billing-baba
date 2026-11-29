@@ -5,9 +5,13 @@ import { maskPhoneE164 } from '../../shared/utils/phone-number';
 import { GeminiLlmClient } from '../ai-assistant/gemini-llm-client';
 import { kbSearchTool } from '../ai-assistant/knowledge';
 import { ToolRegistry } from '../ai-assistant/tool-registry';
+import { createReadTools } from '../ai-assistant/tools/read-tools';
+import { DashboardService } from '../dashboard/dashboard.service';
+import { ReportsService } from '../reports/reports.service';
 import { createAssistantHandler } from './assistant.handler';
 import { AccessService } from './identity';
 import { IdentityRepository } from './identity.repository';
+import { LinkService } from './link';
 import { createOnboardingPorts } from './onboarding/adapters';
 import { OnboardingService } from './onboarding/service';
 import { createReplySender, type ReplySender } from './reply-sender';
@@ -102,6 +106,7 @@ function buildHandler(
   startOnboardingNotifier(app, onboarding, send);
   return createAssistantHandler({
     onboarding,
+    link: new LinkService(identity, identity),
     access: new AccessService(identity),
     identity,
     store: repo,
@@ -111,10 +116,19 @@ function buildHandler(
       model: process.env.GEMINI_MODEL?.trim() || undefined,
     }),
     buildRegistry: () =>
-      new ToolRegistry([kbSearchTool], {
-        isLicensed: (accountId) => identity.isLicensed(accountId),
-        maxCallsPerMinute: 60,
-      }),
+      new ToolRegistry(
+        [
+          kbSearchTool,
+          ...createReadTools({
+            dashboard: new DashboardService(),
+            reports: new ReportsService(),
+          } as never),
+        ],
+        {
+          isLicensed: (accountId) => identity.isLicensed(accountId),
+          maxCallsPerMinute: 60,
+        },
+      ),
   });
 }
 

@@ -4,6 +4,8 @@ import { buildSystemPrompt } from '../ai-assistant/system-prompt';
 import type { ToolContext, ToolRegistry } from '../ai-assistant/tool-registry';
 import type { LlmClient, LlmContent } from '../ai-assistant/types';
 import type { AccessService, IdentityStore } from './identity';
+import { MAX_LINKED_NUMBERS } from './identity';
+import { type LinkService, parseLinkCommand } from './link';
 import type { OnboardingService } from './onboarding/service';
 import type { ReplySender } from './reply-sender';
 import type { StoredMessage, WhatsAppStore } from './whatsapp.repository';
@@ -20,6 +22,15 @@ export const REPLIES = {
   media:
     'I can read text messages for now. Photos, PDFs and voice notes are coming soon. Please type your request.',
   trouble: 'I am having trouble right now. Please try again in a minute.',
+  numberLimit: `This Billing Baba account already has ${MAX_LINKED_NUMBERS} WhatsApp numbers linked. Please remove one in the Billing Baba app (Settings > WhatsApp) and message me again.`,
+  linkInvalid:
+    'That code is not valid or has expired. Create a new code in the Billing Baba app (Settings > WhatsApp > Link a number) and send it here as LINK followed by the 8 digits.',
+  linkLocked:
+    'Too many wrong codes from this number. Please wait an hour and try again with a fresh code from the app.',
+  linkElsewhere:
+    'This number is already linked to a different Billing Baba account. Send UNLINK from this number first, then try again.',
+  linkDone: (names: string) =>
+    `Done! ✅ This number is now linked to your Billing Baba account${names}. You can ask me anything about your business here.`,
   stopped:
     'WhatsApp access has been switched off for this number. Your Billing Baba data is unchanged. Contact support to turn it on again.',
 } as const;
@@ -37,6 +48,8 @@ export type AssistantDeps = {
   buildRegistry: (ctx: ToolContext) => ToolRegistry;
   /** When set, new numbers and unpaid accounts are guided through sign-up and payment. */
   onboarding?: OnboardingService;
+  /** Links extra WhatsApp numbers with a code from the app. */
+  link?: LinkService;
   now?: () => Date;
   historyTurns?: number;
 };
@@ -88,6 +101,31 @@ export function createAssistantHandler(deps: AssistantDeps) {
       return reply(REPLIES.stopped);
     }
 
+    // "LINK 12345678": connects this number to the owner's account (works for any number).
+    const linkCode = deps.link ? parseLinkCommand(text) : null;
+    if (deps.link && linkCode) {
+      const result = await deps.link.redeem(phone, linkCode);
+      switch (result.kind) {
+        case 'linked': {
+          await deps.onboarding?.cancel(phone);
+          const owned = await deps.identity.listOwnedBusinesses(
+            result.accountId,
+          );
+          const names =
+            owned.length === 1 && owned[0] ? ` (${owned[0].name})` : '';
+          return reply(REPLIES.linkDone(names));
+        }
+        case 'too_many_attempts':
+          return reply(REPLIES.linkLocked);
+        case 'limit_reached':
+          return reply(REPLIES.numberLimit);
+        case 'already_linked_elsewhere':
+          return reply(REPLIES.linkElsewhere);
+        default:
+          return reply(REPLIES.linkInvalid);
+      }
+    }
+
     // Someone in the middle of sign-up or paying for a plan continues that conversation.
     if (deps.onboarding) {
       const replies = await deps.onboarding.handle(phone, text);
@@ -99,13 +137,21 @@ export function createAssistantHandler(deps: AssistantDeps) {
     switch (decision.kind) {
       case 'unknown_number':
         if (deps.onboarding) {
-          return replyAll(
-            await deps.onboarding.start(phone, { kind: 'new_number' }),
-          );
+          const started = await deps.onboarding.start(phone, {
+            kind: 'new_number',
+          });
+          // Someone tapping a button on an older welcome menu gets that answer, not the menu again.
+          if (/^\s*(register|existing|learn more)\s*$/i.test(text)) {
+            const answered = await deps.onboarding.handle(phone, text);
+            if (answered) return replyAll(answered);
+          }
+          return replyAll(started);
         }
         return reply(REPLIES.unknownNumber);
       case 'access_disabled':
         return reply(REPLIES.accessDisabled);
+      case 'number_limit':
+        return reply(REPLIES.numberLimit);
       case 'not_owner':
         if (deps.onboarding) {
           return replyAll(

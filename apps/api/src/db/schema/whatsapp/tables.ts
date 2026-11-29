@@ -109,3 +109,26 @@ export const waOnboarding = pgTable('wa_onboarding', {
   createdAt: timestamptz('created_at').notNull().defaultNow(),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 });
+
+/**
+ * One-time codes an owner creates in the app to link ANOTHER WhatsApp number
+ * (for example the shopkeeper's main WhatsApp, different from the number they
+ * registered with). Only a hash is stored.
+ */
+export const waLinkCodes = pgTable(
+  'wa_link_codes',
+  {
+    id: uuidPrimaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    codeHash: text('code_hash').notNull(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    usedAt: timestamptz('used_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_wa_link_codes_account').on(table.accountId),
+    index('idx_wa_link_codes_hash').on(table.codeHash),
+  ],
+);

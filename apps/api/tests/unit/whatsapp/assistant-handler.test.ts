@@ -43,6 +43,15 @@ class FakeIdentity implements IdentityStore {
   async activateIdentity(p: string, a: string) {
     this.identities.set(p, { accountId: a, activeBusinessId: null });
   }
+  async listIdentities(a: string) {
+    return [...this.identities.entries()]
+      .filter(([, v]) => v.accountId === a)
+      .map(([phone], i) => ({
+        id: `i${i}`,
+        phoneE164: phone,
+        linkedAt: new Date(i),
+      }));
+  }
   async hasRevokedIdentity(p: string) {
     return this.revoked.has(p);
   }
@@ -318,5 +327,103 @@ describe('with onboarding enabled', () => {
     await handler(message('what is gst?'), { log });
     expect(started).toEqual([]);
     expect(sent).toEqual(['Hello owner']);
+  });
+});
+
+describe('a tap on an old welcome menu', () => {
+  test('is answered directly instead of restarting the menu', async () => {
+    const handler = createAssistantHandler({
+      access: new AccessService(identity),
+      identity,
+      store: { getRecentTurns: async () => [] },
+      send: async (_to, body) => {
+        sent.push(body);
+      },
+      llm: { generate: (i) => llmImpl(i) },
+      buildRegistry: () =>
+        new ToolRegistry([], { isLicensed: async () => true }),
+      onboarding: {
+        handle: async (_p: string, text: string) =>
+          text === 'learn more' ? ['about billing baba'] : null,
+        start: async () => ['WELCOME MENU'],
+      } as never,
+    });
+    await handler(message('learn more'), { log });
+    expect(sent).toEqual(['about billing baba']);
+    sent.length = 0;
+    await handler(message('hello'), { log });
+    expect(sent).toEqual(['WELCOME MENU']);
+  });
+});
+
+describe('linking another number', () => {
+  const NEWPHONE = '+919777777777';
+  function buildWithLink(result: unknown) {
+    const redeemed: [string, string][] = [];
+    const link = {
+      redeem: async (p: string, c: string) => {
+        redeemed.push([p, c]);
+        return result;
+      },
+    };
+    const cancelled: string[] = [];
+    const handler = createAssistantHandler({
+      access: new AccessService(identity),
+      identity,
+      store: { getRecentTurns: async () => [] },
+      send: async (_to, body) => {
+        sent.push(body);
+      },
+      llm: { generate: (i) => llmImpl(i) },
+      buildRegistry: () =>
+        new ToolRegistry([], { isLicensed: async () => true }),
+      link: link as never,
+      onboarding: {
+        handle: async () => null,
+        start: async () => ['x'],
+        cancel: async (p: string) => void cancelled.push(p),
+      } as never,
+    });
+    return { handler, redeemed, cancelled };
+  }
+  const msg = (body: string) => ({
+    id: 'm',
+    phoneE164: NEWPHONE,
+    body,
+    numMedia: 0,
+    mediaJson: null,
+  });
+
+  test('"LINK 12345678" redeems the code and confirms with the business name', async () => {
+    identity.owned.set('acc9', [{ id: 'b1', name: 'Sharma Traders' }]);
+    const { handler, redeemed, cancelled } = buildWithLink({
+      kind: 'linked',
+      accountId: 'acc9',
+    });
+    await handler(msg('link 12345678'), { log });
+    expect(redeemed).toEqual([[NEWPHONE, '12345678']]);
+    expect(cancelled).toEqual([NEWPHONE]);
+    expect(sent[0]).toContain('now linked');
+    expect(sent[0]).toContain('Sharma Traders');
+  });
+
+  test.each([
+    ['invalid_code', 'not valid or has expired'],
+    ['too_many_attempts', 'Too many wrong codes'],
+    ['limit_reached', 'already has 3 WhatsApp numbers'],
+    ['already_linked_elsewhere', 'already linked to a different'],
+  ])('%s gets its own explanation', async (kind, text) => {
+    const { handler } = buildWithLink({ kind });
+    await handler(msg('LINK 12345678'), { log });
+    expect(sent[0]).toContain(text);
+  });
+
+  test('ordinary messages never touch the link service', async () => {
+    const { handler, redeemed } = buildWithLink({
+      kind: 'linked',
+      accountId: 'x',
+    });
+    await handler(msg('hello'), { log });
+    expect(redeemed).toEqual([]);
   });
 });

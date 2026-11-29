@@ -673,6 +673,13 @@
       "when": 1791400000000,
       "tag": "0095_whatsapp_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1791450000000,
+      "tag": "0096_whatsapp_link_codes",
+      "breakpoints": true
     }
   ]
 }

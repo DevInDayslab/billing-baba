@@ -40,6 +40,7 @@ import { syncModule } from './sync';
 import { recycleBinModule } from './recycle-bin';
 import { createTodoRoutes } from './todos/todo.routes';
 import { createWhatsAppModule } from './whatsapp';
+import { createWhatsAppLinkRoutes } from './whatsapp/link.routes';
 
 export async function registerModules(
   app: FastifyInstance,
@@ -112,6 +113,9 @@ export async function registerModules(
       const whatsAppModule = createWhatsAppModule(config);
       if (whatsAppModule) {
         await api.register(whatsAppModule, { prefix: '/webhooks/whatsapp' });
+        await api.register(createWhatsAppLinkRoutes(config), {
+          prefix: '/whatsapp',
+        });
       }
     },
     { prefix: config.apiPrefix },
