@@ -4,6 +4,7 @@ import { buildSystemPrompt } from '../ai-assistant/system-prompt';
 import type { ToolContext, ToolRegistry } from '../ai-assistant/tool-registry';
 import type { LlmClient, LlmContent } from '../ai-assistant/types';
 import type { AccessService, IdentityStore } from './identity';
+import type { OnboardingService } from './onboarding/service';
 import type { ReplySender } from './reply-sender';
 import type { StoredMessage, WhatsAppStore } from './whatsapp.repository';
 
@@ -34,6 +35,8 @@ export type AssistantDeps = {
   llm: LlmClient;
   /** Tools for one conversation (licence/role guard lives inside the registry). */
   buildRegistry: (ctx: ToolContext) => ToolRegistry;
+  /** When set, new numbers and unpaid accounts are guided through sign-up and payment. */
+  onboarding?: OnboardingService;
   now?: () => Date;
   historyTurns?: number;
 };
@@ -75,6 +78,9 @@ export function createAssistantHandler(deps: AssistantDeps) {
     const phone = message.phoneE164;
     const text = message.body?.trim() ?? '';
     const reply = (body: string) => deps.send(phone, body);
+    const replyAll = async (bodies: string[]) => {
+      for (const body of bodies) await reply(body);
+    };
 
     // Opt-out works even for numbers that are not otherwise allowed.
     if (STOP.test(text)) {
@@ -82,16 +88,43 @@ export function createAssistantHandler(deps: AssistantDeps) {
       return reply(REPLIES.stopped);
     }
 
+    // Someone in the middle of sign-up or paying for a plan continues that conversation.
+    if (deps.onboarding) {
+      const replies = await deps.onboarding.handle(phone, text);
+      if (replies) return replyAll(replies);
+    }
+
     const decision = await deps.access.resolve(phone);
 
     switch (decision.kind) {
       case 'unknown_number':
+        if (deps.onboarding) {
+          return replyAll(
+            await deps.onboarding.start(phone, { kind: 'new_number' }),
+          );
+        }
         return reply(REPLIES.unknownNumber);
       case 'access_disabled':
         return reply(REPLIES.accessDisabled);
       case 'not_owner':
+        if (deps.onboarding) {
+          return replyAll(
+            await deps.onboarding.start(phone, {
+              kind: 'account_without_business',
+              accountId: decision.accountId,
+            }),
+          );
+        }
         return reply(REPLIES.notOwner);
       case 'not_licensed':
+        if (deps.onboarding) {
+          return replyAll(
+            await deps.onboarding.start(phone, {
+              kind: 'unlicensed_owner',
+              accountId: decision.accountId,
+            }),
+          );
+        }
         return reply(REPLIES.notLicensed);
       case 'needs_business_choice': {
         const pick = NUMBER.exec(text)?.[1] ?? SWITCH.exec(text)?.[1];

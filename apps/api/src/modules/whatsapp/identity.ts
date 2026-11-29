@@ -28,8 +28,8 @@ export type AccessDecision =
     }
   | { kind: 'unknown_number' } // no Billing Baba account for this number → onboarding
   | { kind: 'access_disabled' } // owner switched WhatsApp access off for this number
-  | { kind: 'not_owner' } // linked, but not an owner of any business
-  | { kind: 'not_licensed' } // owner without an active paid licence
+  | { kind: 'not_owner'; accountId: string } // registered, but owns no business
+  | { kind: 'not_licensed'; accountId: string } // owner without an active paid licence
   | {
       kind: 'needs_business_choice';
       businesses: { id: string; name: string }[];
@@ -60,10 +60,11 @@ export class AccessService {
     }
 
     const owned = await this.store.listOwnedBusinesses(identity.accountId);
-    if (owned.length === 0) return { kind: 'not_owner' };
+    if (owned.length === 0)
+      return { kind: 'not_owner', accountId: identity.accountId };
 
     if (!(await this.store.isLicensed(identity.accountId))) {
-      return { kind: 'not_licensed' };
+      return { kind: 'not_licensed', accountId: identity.accountId };
     }
 
     const chosen =

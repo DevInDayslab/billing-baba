@@ -246,3 +246,77 @@ describe('toHistory', () => {
     expect(history[0]?.parts).toEqual([{ text: 'a' }, { text: 'b' }]);
   });
 });
+
+describe('with onboarding enabled', () => {
+  type Entry = { kind: string; accountId?: string };
+  function buildWithOnboarding(session = false) {
+    const started: Entry[] = [];
+    const onboarding = {
+      handle: async (_p: string, text: string) =>
+        session ? [`onboarding got: ${text}`] : null,
+      start: async (_p: string, entry: Entry) => {
+        started.push(entry);
+        return ['first message', 'second message'];
+      },
+    };
+    const handler = createAssistantHandler({
+      access: new AccessService(identity),
+      identity,
+      store: { getRecentTurns: async () => [] },
+      send: async (_to, body) => {
+        sent.push(body);
+      },
+      llm: { generate: (i) => llmImpl(i) },
+      buildRegistry: () =>
+        new ToolRegistry([], { isLicensed: async () => true }),
+      onboarding: onboarding as never,
+    });
+    return { handler, started };
+  }
+
+  test('an unknown number starts onboarding and gets every reply, in order', async () => {
+    const { handler, started } = buildWithOnboarding();
+    await handler(message('hi'), { log });
+    expect(started).toEqual([{ kind: 'new_number' }]);
+    expect(sent).toEqual(['first message', 'second message']);
+  });
+
+  test('a person in the middle of sign-up is routed to onboarding, not the AI', async () => {
+    const { handler, started } = buildWithOnboarding(true);
+    await handler(message('Sharma Traders'), { log });
+    expect(sent).toEqual(['onboarding got: Sharma Traders']);
+    expect(started).toEqual([]);
+    expect(llmCalls).toHaveLength(0);
+  });
+
+  test('a registered account without a business starts the business setup', async () => {
+    identity.accounts.set(PHONE, 'acc1');
+    const { handler, started } = buildWithOnboarding();
+    await handler(message('hi'), { log });
+    expect(started).toEqual([
+      { kind: 'account_without_business', accountId: 'acc1' },
+    ]);
+  });
+
+  test('an unlicensed owner is offered plans instead of a dead-end message', async () => {
+    identity.accounts.set(PHONE, 'acc1');
+    identity.owned.set('acc1', [{ id: 'b1', name: 'Shop' }]);
+    const { handler, started } = buildWithOnboarding();
+    await handler(message('hi'), { log });
+    expect(started).toEqual([{ kind: 'unlicensed_owner', accountId: 'acc1' }]);
+  });
+
+  test('STOP still wins over an active onboarding session', async () => {
+    const { handler } = buildWithOnboarding(true);
+    await handler(message('stop'), { log });
+    expect(sent).toEqual([REPLIES.stopped]);
+  });
+
+  test('a licensed owner never sees onboarding and reaches the AI', async () => {
+    setUpOwner();
+    const { handler, started } = buildWithOnboarding();
+    await handler(message('what is gst?'), { log });
+    expect(started).toEqual([]);
+    expect(sent).toEqual(['Hello owner']);
+  });
+});

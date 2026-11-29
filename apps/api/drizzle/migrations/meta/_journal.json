@@ -666,6 +666,13 @@
       "when": 1791350000000,
       "tag": "0094_whatsapp_identities",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1791400000000,
+      "tag": "0095_whatsapp_onboarding",
+      "breakpoints": true
     }
   ]
 }

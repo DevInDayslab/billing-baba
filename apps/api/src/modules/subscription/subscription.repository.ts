@@ -169,7 +169,8 @@ export class SubscriptionRepository {
     planCatalogId: string;
     amount: string;
     currency: string;
-    razorpayOrderId: string;
+    /** Null for payment-link payments until the link exists. */
+    razorpayOrderId?: string | null;
   }) {
     const [row] = await this.db
       .insert(subscriptionPayments)
@@ -181,7 +182,7 @@ export class SubscriptionRepository {
         planCatalogId: input.planCatalogId,
         amount: input.amount,
         currency: input.currency,
-        razorpayOrderId: input.razorpayOrderId,
+        razorpayOrderId: input.razorpayOrderId ?? null,
         paymentStatus: 'created',
       })
       .returning();
@@ -195,6 +196,14 @@ export class SubscriptionRepository {
       .where(eq(subscriptionPayments.id, paymentId))
       .limit(1);
     return row ?? null;
+  }
+
+  /** Payment-link payments store the link id (plink_…) here until paid. */
+  async setRazorpayOrderId(paymentId: string, razorpayOrderId: string) {
+    await this.db
+      .update(subscriptionPayments)
+      .set({ razorpayOrderId })
+      .where(eq(subscriptionPayments.id, paymentId));
   }
 
   async getPaymentByRazorpayOrderId(razorpayOrderId: string) {

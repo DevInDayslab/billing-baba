@@ -7,6 +7,8 @@ import {
 } from './razorpay_signature';
 import type {
   RazorpayCreateOrderInput,
+  RazorpayCreatePaymentLinkInput,
+  RazorpayPaymentLinkResult,
   RazorpayOrderResult,
   RazorpayPaymentResult,
 } from './razorpay_types';
@@ -71,6 +73,26 @@ export class RazorpayClient {
       amount: Number(order.amount),
       currency: order.currency,
     };
+  }
+
+  /** Hosted payment page (UPI, cards, net banking) that can be sent as a WhatsApp link. */
+  async createPaymentLink(
+    input: RazorpayCreatePaymentLinkInput,
+  ): Promise<RazorpayPaymentLinkResult> {
+    const link = (await this.getClient().paymentLink.create({
+      amount: input.amountPaise,
+      currency: input.currency,
+      accept_partial: false,
+      description: input.description,
+      reference_id: input.referenceId,
+      customer: input.customer,
+      // We message the customer ourselves on WhatsApp.
+      notify: { sms: false, email: false },
+      reminder_enable: false,
+      expire_by: Math.floor(input.expiresAt.getTime() / 1000),
+      notes: input.notes,
+    } as never)) as { id: string; short_url: string };
+    return { id: link.id, shortUrl: link.short_url };
   }
 
   async fetchPayment(paymentId: string): Promise<RazorpayPaymentResult> {

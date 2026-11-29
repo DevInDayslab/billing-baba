@@ -100,3 +100,12 @@ export const waIdentities = pgTable(
     index('idx_wa_identities_account').on(table.accountId),
   ],
 );
+
+/** WhatsApp onboarding / plan-purchase conversation state, one row per phone number. */
+export const waOnboarding = pgTable('wa_onboarding', {
+  phoneE164: text('phone_e164').primaryKey(),
+  state: text('state').notNull(),
+  data: jsonb('data').notNull().default({}),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});

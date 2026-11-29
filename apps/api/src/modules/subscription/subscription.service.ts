@@ -30,8 +30,17 @@ import type {
 type WebhookPayload = {
   event?: string;
   payload?: {
-    payment?: { entity?: { id?: string; order_id?: string } };
+    payment?: {
+      entity?: {
+        id?: string;
+        order_id?: string;
+        notes?: Record<string, string> | unknown[];
+      };
+    };
     order?: { entity?: { id?: string } };
+    payment_link?: {
+      entity?: { id?: string; reference_id?: string; order_id?: string };
+    };
   };
 };
 
@@ -288,6 +297,99 @@ export class SubscriptionService {
     };
   }
 
+  /**
+   * Hosted Razorpay payment link for buying a plan outside the app (WhatsApp).
+   * Same rules as createOrder: no double charge while Apple manages the plan,
+   * only purchasable plans, email and phone required. Activation happens in the
+   * webhook (payment_link.paid / payment.captured), exactly like orders.
+   */
+  async createPaymentLink(
+    input: { accountId: string; planId: string },
+    logger?: FastifyBaseLogger,
+  ): Promise<{ url: string; paymentId: string }> {
+    const db = getDb();
+    if (!db) {
+      throw new AppError('DATABASE_NOT_CONFIGURED', 'Database is not configured', 503);
+    }
+    const repo = new SubscriptionRepository(db);
+
+    const active = await repo.getActiveSubscriptionForAccount(input.accountId);
+    if (active?.provider === 'apple' && active.expiresAt && active.expiresAt > new Date()) {
+      throw new AppError(
+        'PROVIDER_CONFLICT',
+        'Your plan is managed by Apple. Renew it from your iPhone or iPad (Settings > Subscriptions).',
+        409,
+      );
+    }
+
+    const account = await repo.getAccountById(input.accountId);
+    if (!account) throw new AppError('NOT_FOUND', 'Account not found', 404);
+    const email = account.email?.trim() ?? '';
+    const phone = account.phone?.trim() ?? '';
+    if (!email || !phone) {
+      throw new AppError('ACCOUNT_PROFILE_INCOMPLETE', 'Email and phone are required before purchasing.', 400);
+    }
+
+    const catalogPlan = await repo.getPlanById(input.planId);
+    if (
+      !catalogPlan?.isActive ||
+      catalogPlan.durationDays <= 0 ||
+      !PURCHASABLE_PLANS.includes(catalogPlan.plan as (typeof PURCHASABLE_PLANS)[number])
+    ) {
+      throw new AppError('INVALID_PLAN', 'Plan is not available for purchase', 400);
+    }
+    const amountPaise = priceToPaise(catalogPlan.price);
+    if (amountPaise <= 0) throw new AppError('INVALID_PLAN', 'Plan price is invalid', 400);
+
+    const subscription = await repo.createSubscription({
+      accountId: input.accountId,
+      plan: catalogPlan.plan,
+      planCatalogId: catalogPlan.id,
+      status: 'pending',
+    });
+    if (!subscription) {
+      throw new AppError('SUBSCRIPTION_CREATE_FAILED', 'Failed to create subscription', 500);
+    }
+    const payment = await repo.createPayment({
+      accountId: input.accountId,
+      subscriptionId: subscription.id,
+      plan: catalogPlan.plan,
+      planCatalogId: catalogPlan.id,
+      amount: catalogPlan.price,
+      currency: 'INR',
+      razorpayOrderId: null,
+    });
+    if (!payment) throw new AppError('PAYMENT_CREATE_FAILED', 'Failed to create payment', 500);
+
+    const link = await this.razorpay.createPaymentLink({
+      amountPaise,
+      currency: 'INR',
+      description: `${catalogPlan.name} (${catalogPlan.durationDays} days)`,
+      referenceId: payment.id,
+      customer: {
+        name: account.name?.trim() || 'Customer',
+        email,
+        contact: phone.startsWith('+') ? phone : `+${phone}`,
+      },
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      notes: {
+        account_id: input.accountId,
+        subscription_id: subscription.id,
+        plan_id: catalogPlan.id,
+        bb_payment_id: payment.id,
+        source: 'whatsapp',
+      },
+    });
+    // The link id is kept in the order-id column until the paid webhook arrives.
+    await repo.setRazorpayOrderId(payment.id, link.id);
+
+    logger?.info(
+      { accountId: input.accountId, planId: catalogPlan.id, paymentId: payment.id },
+      'Payment link created',
+    );
+    return { url: link.shortUrl, paymentId: payment.id };
+  }
+
   async verifyPayment(
     input: VerifyPaymentInput,
     logger?: FastifyBaseLogger,
@@ -511,19 +613,31 @@ export class SubscriptionService {
     logger?.info({ event: payload.event }, 'Webhook Verified');
 
     const event = payload.event;
+    const isPaymentLinkPaid = event === 'payment_link.paid';
     if (
       event !== RAZORPAY_WEBHOOK_EVENTS.PAYMENT_CAPTURED &&
-      event !== RAZORPAY_WEBHOOK_EVENTS.ORDER_PAID
+      event !== RAZORPAY_WEBHOOK_EVENTS.ORDER_PAID &&
+      !isPaymentLinkPaid
     ) {
       return { handled: false };
     }
 
+    const linkEntity = payload.payload?.payment_link?.entity;
+    const paymentNotes = payload.payload?.payment?.entity?.notes;
+    const bbPaymentId =
+      linkEntity?.reference_id ??
+      (paymentNotes && !Array.isArray(paymentNotes)
+        ? paymentNotes.bb_payment_id
+        : undefined);
+
     const orderId =
       payload.payload?.payment?.entity?.order_id ??
-      payload.payload?.order?.entity?.id;
+      payload.payload?.order?.entity?.id ??
+      linkEntity?.order_id ??
+      linkEntity?.id;
     const paymentId = payload.payload?.payment?.entity?.id ?? undefined;
 
-    if (!orderId) {
+    if (!orderId && !bbPaymentId) {
       throw new AppError(
         'WEBHOOK_INVALID',
         'Webhook payload missing order id',
@@ -540,9 +654,12 @@ export class SubscriptionService {
       );
     }
 
-    const existingPayment = await new SubscriptionRepository(
-      db,
-    ).getPaymentByRazorpayOrderId(orderId);
+    const lookupRepo = new SubscriptionRepository(db);
+    // Payments made through a WhatsApp payment link are found by our own
+    // payment id (echoed back by Razorpay); order payments by Razorpay order id.
+    const existingPayment =
+      (bbPaymentId ? await lookupRepo.getPaymentById(bbPaymentId) : null) ??
+      (orderId ? await lookupRepo.getPaymentByRazorpayOrderId(orderId) : null);
 
     if (!existingPayment) {
       throw new AppError(
@@ -553,19 +670,22 @@ export class SubscriptionService {
     }
 
     if (existingPayment.paymentStatus === 'paid') {
-      logger?.info({ orderId }, 'Duplicate webhook ignored');
+      logger?.info({ orderId: orderId ?? bbPaymentId }, 'Duplicate webhook ignored');
       return { handled: true };
     }
 
-    logger?.info({ orderId, razorpayPaymentId: paymentId }, 'Payment Received');
+    logger?.info(
+      { orderId: orderId ?? bbPaymentId, razorpayPaymentId: paymentId },
+      'Payment Received',
+    );
 
     await db.transaction(async (tx) => {
       const repo = new SubscriptionRepository(tx as unknown as DbExecutor);
       await this.activatePaidPayment({
         repo,
         payment: existingPayment,
-        razorpayOrderId: orderId,
-        razorpayPaymentId: paymentId ?? `unknown_${orderId}`,
+        razorpayOrderId: orderId ?? bbPaymentId ?? 'unknown',
+        razorpayPaymentId: paymentId ?? `unknown_${orderId ?? bbPaymentId}`,
         paidAt: new Date(),
         logger,
       });

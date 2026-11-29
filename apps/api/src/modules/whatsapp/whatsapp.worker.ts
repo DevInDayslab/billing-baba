@@ -8,6 +8,8 @@ import { ToolRegistry } from '../ai-assistant/tool-registry';
 import { createAssistantHandler } from './assistant.handler';
 import { AccessService } from './identity';
 import { IdentityRepository } from './identity.repository';
+import { createOnboardingPorts } from './onboarding/adapters';
+import { OnboardingService } from './onboarding/service';
 import { createReplySender, type ReplySender } from './reply-sender';
 import {
   type StoredMessage,
@@ -94,7 +96,12 @@ function buildHandler(
     return null;
   }
   const identity = new IdentityRepository(db);
+  const onboarding = new OnboardingService(
+    createOnboardingPorts(db, config, app.log),
+  );
+  startOnboardingNotifier(app, onboarding, send);
   return createAssistantHandler({
+    onboarding,
     access: new AccessService(identity),
     identity,
     store: repo,
@@ -109,6 +116,41 @@ function buildHandler(
         maxCallsPerMinute: 60,
       }),
   });
+}
+
+let paidTimer: NodeJS.Timeout | null = null;
+
+/**
+ * Finishes onboarding when a payment lands: checks people who were sent a
+ * payment link, and once their licence is active creates the business and
+ * tells them on WhatsApp (they messaged within the last day, so a normal text
+ * is allowed).
+ */
+function startOnboardingNotifier(
+  app: FastifyInstance,
+  onboarding: OnboardingService,
+  send: ReplySender,
+): void {
+  if (paidTimer) return;
+  let running = false;
+  paidTimer = setInterval(() => {
+    if (running) return;
+    running = true;
+    void (async () => {
+      try {
+        for (const session of await onboarding.awaitingPayment()) {
+          const accountId = session.data.accountId;
+          if (!accountId || !(await onboarding.isLicensed(accountId))) continue;
+          const replies = await onboarding.completePaid(session);
+          for (const body of replies) await send(session.phoneE164, body);
+        }
+      } catch (error) {
+        app.log.error(error, 'whatsapp onboarding notifier failed');
+      } finally {
+        running = false;
+      }
+    })();
+  }, 10_000);
 }
 
 let timer: NodeJS.Timeout | null = null;
@@ -168,6 +210,8 @@ export function startWhatsAppWorker(
 export function stopWhatsAppWorker(): void {
   if (timer) clearInterval(timer);
   if (stuckTimer) clearInterval(stuckTimer);
+  if (paidTimer) clearInterval(paidTimer);
+  paidTimer = null;
   timer = null;
   stuckTimer = null;
 }
