@@ -13,6 +13,7 @@ import { createWriteTools } from '../ai-assistant/tools/write-tools';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { ReportsService } from '../reports/reports.service';
 import { createAssistantHandler } from './assistant.handler';
+import { createDocumentSender } from './document-sender';
 import { AccessService } from './identity';
 import { IdentityRepository } from './identity.repository';
 import { LinkService } from './link';
@@ -106,6 +107,7 @@ function buildHandler(
   const identity = new IdentityRepository(db);
   const pendingStore = new DbPendingActionStore(db);
   const commerce = createCommercePorts(db);
+  const sendDocument = createDocumentSender(config);
   const onboarding = new OnboardingService(
     createOnboardingPorts(db, config, app.log),
   );
@@ -114,6 +116,7 @@ function buildHandler(
     onboarding,
     link: new LinkService(identity, identity),
     confirmation: new ConfirmationService(pendingStore, commerce),
+    sendDocument,
     access: new AccessService(identity),
     identity,
     store: repo,
@@ -130,7 +133,11 @@ function buildHandler(
             dashboard: new DashboardService(),
             reports: new ReportsService(),
           } as never),
-          ...createWriteTools({ ports: commerce, store: pendingStore }),
+          ...createWriteTools({
+            ports: commerce,
+            store: pendingStore,
+            sendDocument,
+          }),
         ],
         {
           isLicensed: (accountId) => identity.isLicensed(accountId),

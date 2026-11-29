@@ -5,9 +5,18 @@ import type {
   ConvertPayload,
   DocumentPayload,
   PartyPayload,
+  PaymentPayload,
   PendingAction,
   PendingActionStore,
 } from './types';
+
+const MODE_LABEL: Record<PaymentPayload['mode'], string> = {
+  cash: 'Cash',
+  upi: 'UPI',
+  card: 'Card',
+  cheque: 'Cheque',
+  bank_transfer: 'Bank transfer',
+};
 
 export type Decision = 'confirm' | 'edit' | 'cancel';
 
@@ -56,7 +65,14 @@ export type ConfirmResult =
   | {
       kind: 'done';
       reply: string;
-      document?: { id: string; number: string; label: string };
+      document?: {
+        id: string;
+        number: string;
+        label: string;
+        type: string;
+        total: string;
+        partyName: string;
+      };
     }
   | { kind: 'cancelled'; reply: string }
   | { kind: 'edit'; reply: string }
@@ -140,7 +156,26 @@ export class ConfirmationService {
           return {
             kind: 'done',
             reply: `✅ ${label} ${created.number} created for ${d.partyName}.\nTotal: ${rupees(created.total)}\n${tail}`,
-            document: { id: created.id, number: created.number, label },
+            document: {
+              id: created.id,
+              number: created.number,
+              label,
+              type: d.documentType,
+              total: created.total,
+              partyName: d.partyName,
+            },
+          };
+        }
+        case 'record_payment': {
+          const pay = action.payload as PaymentPayload;
+          const created = await this.ports.recordPayment(ctx, pay);
+          await this.store.complete(action.id, { id: created.id });
+          const applied = pay.allocations.length
+            ? `Applied to ${pay.allocations.map((a) => a.number).join(', ')}.`
+            : 'Kept on account.';
+          return {
+            kind: 'done',
+            reply: `✅ Payment of ${rupees(pay.amount)} recorded from ${pay.partyName} (${MODE_LABEL[pay.mode]}).\n${applied}`,
           };
         }
         case 'convert_quotation': {
@@ -157,6 +192,9 @@ export class ConfirmationService {
               id: created.id,
               number: created.number,
               label: 'Invoice',
+              type: c.targetType,
+              total: created.total,
+              partyName: c.partyName,
             },
           };
         }

@@ -111,3 +111,37 @@ export async function sendContentTemplate(
     return null;
   }
 }
+
+/** Sends a file (PDF, image) by public link with a caption. Returns the message SID, or null on failure. */
+export async function sendMediaMessage(
+  creds: TwilioCreds,
+  input: { from: string; to: string; mediaUrl: string; body?: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  try {
+    const form = new URLSearchParams({
+      From: input.from.startsWith('whatsapp:')
+        ? input.from
+        : `whatsapp:${input.from}`,
+      To: input.to.startsWith('whatsapp:') ? input.to : `whatsapp:${input.to}`,
+      MediaUrl: input.mediaUrl,
+    });
+    if (input.body) form.set('Body', input.body.slice(0, 1000));
+    const res = await fetchImpl(
+      `https://api.twilio.com/2010-04-01/Accounts/${creds.accountSid}/Messages.json`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: auth(creds),
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: form,
+      },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { sid?: string };
+    return data.sid ?? null;
+  } catch {
+    return null;
+  }
+}

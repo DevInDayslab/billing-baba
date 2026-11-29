@@ -8,6 +8,7 @@ import type {
   ConvertPayload,
   DocumentPayload,
   PartyPayload,
+  PaymentPayload,
   PendingAction,
   PendingActionStore,
 } from '../../../src/modules/ai-assistant/actions/types';
@@ -108,6 +109,13 @@ class FakePorts implements CommercePorts {
         stateCode: '27',
         type: 'customer',
       },
+      {
+        id: 'p-supp',
+        name: 'Mehta Supplies',
+        mobile: '9844444444',
+        stateCode: '23',
+        type: 'supplier',
+      },
     ];
     if (this.existingMobile && q === this.existingMobile)
       return [
@@ -154,6 +162,28 @@ class FakePorts implements CommercePorts {
     return this.quotations.filter((x) =>
       x.number.toLowerCase().includes(q.toLowerCase()),
     );
+  }
+  docs: {
+    id: string;
+    number: string;
+    type: string;
+    partyName: string;
+    total: string;
+  }[] = [];
+  async findDocument(_c: ToolContext, n: string) {
+    return this.docs.filter((d) =>
+      d.number.toLowerCase().includes(n.toLowerCase()),
+    );
+  }
+  unpaid: { id: string; number: string; due: string }[] = [];
+  payments: PaymentPayload[] = [];
+  async listUnpaidInvoices() {
+    return this.unpaid;
+  }
+  async recordPayment(_c: ToolContext, p: PaymentPayload) {
+    if (this.failCreate) throw new Error(this.failCreate);
+    this.payments.push(p);
+    return { id: 'pay-1' };
   }
   async findRecentSimilar() {
     return this.recent;
@@ -423,6 +453,210 @@ describe('other prepare tools', () => {
       quotation_number: 'ZZ-1',
     });
     expect(!none.ok && none.error.message).toContain('No quotation');
+  });
+});
+
+describe('propose_record_payment', () => {
+  beforeEach(() => {
+    ports.unpaid = [
+      { id: 'd1', number: 'INV-120', due: '2000.00' },
+      { id: 'd2', number: 'INV-123', due: '4000.00' },
+    ];
+  });
+
+  test('settles the oldest invoices first and says which', async () => {
+    const r = await run('propose_record_payment', {
+      party_id: 'p-sharma',
+      amount: 5000,
+      mode: 'upi',
+    });
+    expect(r.ok).toBe(true);
+    const a = store.actions[0]!;
+    const p = a.payload as PaymentPayload;
+    expect(a.kind).toBe('record_payment');
+    expect(p.allocations).toEqual([
+      { documentId: 'd1', number: 'INV-120', amount: '2000.00' },
+      { documentId: 'd2', number: 'INV-123', amount: '3000.00' },
+    ]);
+    expect(a.previewText).toContain('From: Sharma Traders');
+    expect(a.previewText).toContain('Amount: ₹5,000');
+    expect(a.previewText).toContain('Mode: UPI');
+    expect(a.previewText).toContain('INV-120 ₹2,000, INV-123 ₹3,000');
+    expect(ports.payments).toHaveLength(0); // nothing recorded yet
+  });
+
+  test('an amount larger than what is due keeps the rest on account', async () => {
+    await run('propose_record_payment', {
+      party_id: 'p-sharma',
+      amount: 7000,
+      mode: 'cash',
+    });
+    const a = store.actions[0]!;
+    expect((a.payload as PaymentPayload).allocations).toHaveLength(2);
+    expect(a.previewText).toContain('Kept on account: ₹1,000');
+  });
+
+  test('a customer with no unpaid invoices: kept on account', async () => {
+    ports.unpaid = [];
+    await run('propose_record_payment', {
+      party_id: 'p-sharma',
+      amount: 500,
+      mode: 'cash',
+    });
+    expect(store.actions[0]!.previewText).toContain('kept on account');
+  });
+
+  test('suppliers, unknown parties, bad modes and bad amounts are refused', async () => {
+    const sup = await run('propose_record_payment', {
+      party_id: 'p-supp',
+      amount: 100,
+      mode: 'cash',
+    });
+    expect(!sup.ok && sup.error.message).toContain('supplier');
+    expect(
+      (
+        await run('propose_record_payment', {
+          party_id: 'nope',
+          amount: 100,
+          mode: 'cash',
+        })
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await run('propose_record_payment', {
+          party_id: 'p-sharma',
+          amount: 100,
+          mode: 'bitcoin',
+        })
+      ).ok,
+    ).toBe(false);
+    for (const amount of [0, -5]) {
+      expect(
+        (
+          await run('propose_record_payment', {
+            party_id: 'p-sharma',
+            amount,
+            mode: 'cash',
+          })
+        ).ok,
+      ).toBe(false);
+    }
+    expect(store.actions).toHaveLength(0);
+  });
+
+  test('confirming records it once, with the allocations, and reports them', async () => {
+    const svc = new ConfirmationService(store, ports, () => T0);
+    await run('propose_record_payment', {
+      party_id: 'p-sharma',
+      amount: 5000,
+      mode: 'upi',
+    });
+    const r = await svc.handle('+919811111111', 'confirm');
+    expect(r?.kind).toBe('done');
+    expect(r?.reply).toContain(
+      'Payment of ₹5,000 recorded from Sharma Traders (UPI)',
+    );
+    expect(r?.reply).toContain('Applied to INV-120, INV-123');
+    expect(ports.payments).toHaveLength(1);
+    expect(await svc.handle('+919811111111', 'confirm')).toBeNull();
+    expect(ports.payments).toHaveLength(1);
+  });
+
+  test('a failure is reported and nothing is claimed as recorded', async () => {
+    const svc = new ConfirmationService(store, ports, () => T0);
+    await run('propose_record_payment', {
+      party_id: 'p-sharma',
+      amount: 100,
+      mode: 'cash',
+    });
+    ports.failCreate = 'Allocation exceeds invoice balance';
+    const r = await svc.handle('+919811111111', '1');
+    expect(r?.kind).toBe('failed');
+    expect(r?.reply).toContain('Nothing was saved');
+  });
+});
+
+describe('send_document_pdf', () => {
+  const sent: {
+    phone: string;
+    doc: { id: string; type: string; number: string; caption: string };
+  }[] = [];
+  let ok = true;
+  function reg() {
+    sent.length = 0;
+    return new ToolRegistry(
+      createWriteTools({
+        ports,
+        store,
+        sendDocument: async (phone, doc) => {
+          sent.push({ phone, doc });
+          return ok;
+        },
+      }),
+      { isLicensed: async () => true },
+    );
+  }
+  beforeEach(() => {
+    ok = true;
+    ports.docs = [
+      {
+        id: 'd1',
+        number: 'INV-124',
+        type: 'tax_invoice',
+        partyName: 'Sharma Traders',
+        total: '1062',
+      },
+      {
+        id: 'd2',
+        number: 'INV-1240',
+        type: 'tax_invoice',
+        partyName: 'Verma',
+        total: '500',
+      },
+    ];
+  });
+
+  test('sends the PDF of the exact document to the owner’s own number', async () => {
+    const r = await reg().execute(
+      'send_document_pdf',
+      { document_number: 'INV-124' },
+      ctx,
+    );
+    expect(r.ok).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      phone: '+919811111111',
+      doc: { id: 'd1', type: 'tax_invoice', number: 'INV-124' },
+    });
+    expect(sent[0]?.doc.caption).toBe('INV-124 - Sharma Traders - ₹1,062');
+  });
+
+  test('unknown, ambiguous and failed sends are reported, never claimed as sent', async () => {
+    const none = await reg().execute(
+      'send_document_pdf',
+      { document_number: 'ZZ-1' },
+      ctx,
+    );
+    expect(!none.ok && none.error.message).toContain('No document');
+    const many = await reg().execute(
+      'send_document_pdf',
+      { document_number: 'INV' },
+      ctx,
+    );
+    expect(!many.ok && many.error.message).toContain('Several');
+    ok = false;
+    const failed = await reg().execute(
+      'send_document_pdf',
+      { document_number: 'INV-124' },
+      ctx,
+    );
+    expect(!failed.ok && failed.error.message).toContain('could not be sent');
+  });
+
+  test('without a sender or phone the tool refuses', async () => {
+    const r = await run('send_document_pdf', { document_number: 'INV-124' });
+    expect(r.ok).toBe(false);
   });
 });
 

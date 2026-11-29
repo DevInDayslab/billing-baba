@@ -8,6 +8,7 @@ import type {
   CommercePorts,
   DocLine,
   DocumentPayload,
+  PaymentPayload,
   PendingActionStore,
 } from '../actions/types';
 import type { ToolContext, ToolDefinition } from '../tool-registry';
@@ -69,6 +70,18 @@ function previewLines(
 export function createWriteTools(deps: {
   ports: CommercePorts;
   store: PendingActionStore;
+  /** Delivers a document's PDF on WhatsApp (optional). */
+  sendDocument?: (
+    phoneE164: string,
+    doc: {
+      businessId: string;
+      accountId: string;
+      id: string;
+      type: string;
+      number: string;
+      caption: string;
+    },
+  ) => Promise<boolean>;
   now?: () => Date;
 }): ToolDefinition[] {
   const { ports, store } = deps;
@@ -200,7 +213,8 @@ export function createWriteTools(deps: {
       | 'create_sale_invoice'
       | 'create_quotation'
       | 'create_party'
-      | 'convert_quotation',
+      | 'convert_quotation'
+      | 'record_payment',
     payload: unknown,
     preview: string,
   ) {
@@ -420,6 +434,122 @@ export function createWriteTools(deps: {
     },
   };
 
+  const proposePayment: ToolDefinition = {
+    name: 'propose_record_payment',
+    description:
+      "Prepare recording a payment RECEIVED from a customer, for the owner to confirm. Saves NOTHING. Needs party_id, amount and how they paid (cash, upi, card, cheque or bank_transfer): ask if the owner did not say. It is applied to the customer's oldest unpaid invoices automatically. Payments TO suppliers are not supported yet.",
+    kind: 'propose',
+    input: z
+      .object({
+        party_id: z.string(),
+        amount: z.number().positive().max(1_000_000_000),
+        mode: z.enum(['cash', 'upi', 'card', 'cheque', 'bank_transfer']),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const a = args as {
+        party_id: string;
+        amount: number;
+        mode: PaymentPayload['mode'];
+      };
+      const party = await ports.getParty(ctx, a.party_id);
+      if (!party)
+        throw new NeedsInfo(
+          'Party not found. Use search_parties first and pass its id.',
+        );
+      if (party.type === 'supplier')
+        throw new NeedsInfo(
+          'This is a supplier. Payments to suppliers are not supported on WhatsApp yet.',
+        );
+      const amount = Math.round(a.amount * 100) / 100;
+
+      // Settle the oldest unpaid invoices first, as the app's payment screen does.
+      const unpaid = await ports.listUnpaidInvoices(ctx, party.id);
+      let remaining = amount;
+      const allocations: PaymentPayload['allocations'] = [];
+      for (const inv of unpaid) {
+        if (remaining <= 0.004) break;
+        const take = Math.min(remaining, Number(inv.due));
+        allocations.push({
+          documentId: inv.id,
+          number: inv.number,
+          amount: take.toFixed(2),
+        });
+        remaining = Math.round((remaining - take) * 100) / 100;
+      }
+      const payload: PaymentPayload = {
+        partyId: party.id,
+        partyName: party.name,
+        amount: amount.toFixed(2),
+        mode: a.mode,
+        allocations,
+      };
+      const preview = [
+        'Payment received',
+        '',
+        `From: ${party.name}`,
+        `Amount: ${rupees(amount)}`,
+        `Mode: ${a.mode === 'upi' ? 'UPI' : a.mode === 'bank_transfer' ? 'Bank transfer' : a.mode[0]?.toUpperCase() + a.mode.slice(1)}`,
+        allocations.length
+          ? `Applied to: ${allocations.map((x) => `${x.number} ${rupees(x.amount)}`).join(', ')}`
+          : 'Applied to: no unpaid invoices, kept on account',
+        ...(remaining > 0.004 && allocations.length
+          ? [`Kept on account: ${rupees(remaining)}`]
+          : []),
+      ].join('\n');
+      return store_(ctx, 'record_payment', payload, preview);
+    },
+  };
+
+  const sendPdf: ToolDefinition = {
+    name: 'send_document_pdf',
+    description:
+      'Send the PDF of an existing invoice or quotation to the owner on WhatsApp. Pass the document number such as INV-124 or EST-5. This only sends a file the owner already owns.',
+    kind: 'read',
+    input: z.object({ document_number: z.string().min(1).max(40) }).strict(),
+    run: async (ctx, args) => {
+      if (!deps.sendDocument || !ctx.phoneE164) {
+        throw new NeedsInfo('Sending PDFs is not available here.');
+      }
+      const n = (args as { document_number: string }).document_number.trim();
+      const found = await ports.findDocument(ctx, n);
+      const exact = found.filter(
+        (f) => f.number.toLowerCase() === n.toLowerCase(),
+      );
+      const pick =
+        exact.length === 1
+          ? exact[0]
+          : found.length === 1
+            ? found[0]
+            : undefined;
+      if (!pick) {
+        throw new NeedsInfo(
+          found.length === 0
+            ? 'No document found with that number.'
+            : `Several documents match: ${found.map((f) => f.number).join(', ')}. Ask which one.`,
+        );
+      }
+      const ok = await deps.sendDocument(ctx.phoneE164, {
+        businessId: ctx.businessId,
+        accountId: ctx.accountId,
+        id: pick.id,
+        type: pick.type,
+        number: pick.number,
+        caption: `${pick.number} - ${pick.partyName} - ${rupees(pick.total)}`,
+      });
+      if (!ok) {
+        throw new NeedsInfo(
+          'The PDF could not be sent right now. Tell the owner to try again in a minute.',
+        );
+      }
+      return {
+        sent: true,
+        document: pick.number,
+        note: 'The PDF was sent as a file. Reply with one short sentence.',
+      };
+    },
+  };
+
   return [
     searchParties,
     searchItems,
@@ -427,5 +557,7 @@ export function createWriteTools(deps: {
     proposeQuotation,
     proposeParty,
     proposeConvert,
+    proposePayment,
+    sendPdf,
   ];
 }

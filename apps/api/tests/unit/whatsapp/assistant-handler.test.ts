@@ -428,6 +428,62 @@ describe('linking another number', () => {
   });
 });
 
+describe('PDF after a confirmed document', () => {
+  function build(pdfOk: boolean) {
+    const pdfs: { phone: string; number: string; type: string }[] = [];
+    const confirmation = {
+      pending: async () => null,
+      handle: async () => ({
+        kind: 'done' as const,
+        reply: '✅ Invoice INV-9 created',
+        document: {
+          id: 'd9',
+          number: 'INV-9',
+          label: 'Invoice',
+          type: 'tax_invoice',
+          total: '900',
+          partyName: 'Sharma',
+        },
+      }),
+    };
+    const handler = createAssistantHandler({
+      access: new AccessService(identity),
+      identity,
+      store: { getRecentTurns: async () => [] },
+      send: (async (_to: string, body: string) => {
+        sent.push(body);
+      }) as never,
+      llm: { generate: (i) => llmImpl(i) },
+      buildRegistry: () =>
+        new ToolRegistry([], { isLicensed: async () => true }),
+      confirmation: confirmation as never,
+      sendDocument: async (phone, doc) => {
+        pdfs.push({ phone, number: doc.number, type: doc.type });
+        return pdfOk;
+      },
+    });
+    return { handler, pdfs };
+  }
+
+  test('the invoice confirmation is followed by its PDF', async () => {
+    setUpOwner();
+    const { handler, pdfs } = build(true);
+    await handler(message('1'), { log });
+    expect(sent).toEqual(['✅ Invoice INV-9 created']);
+    expect(pdfs).toEqual([
+      { phone: PHONE, number: 'INV-9', type: 'tax_invoice' },
+    ]);
+  });
+
+  test('if the PDF cannot be sent the invoice stays created and the owner is told how to get it', async () => {
+    setUpOwner();
+    const { handler } = build(false);
+    await handler(message('1'), { log });
+    expect(sent[0]).toBe('✅ Invoice INV-9 created');
+    expect(sent[1]).toContain('send PDF INV-9');
+  });
+});
+
 describe('invoice confirmation flow', () => {
   type P = { id: string; previewText: string };
   function buildWithConfirmation() {

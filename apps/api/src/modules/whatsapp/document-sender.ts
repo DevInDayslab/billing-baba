@@ -1,0 +1,67 @@
+import type { AppConfig } from '../../config/app_config';
+import { InvoiceArtifactService } from '../invoice-artifacts/invoice-artifact.service';
+import { sendMediaMessage, type TwilioCreds } from './twilio-api';
+
+export type OutgoingDocument = {
+  businessId: string;
+  accountId: string;
+  id: string;
+  type: string;
+  number: string;
+  caption: string;
+};
+
+/** Sends a document's PDF to a WhatsApp number. Resolves true when WhatsApp accepted it. */
+export type DocumentSender = (
+  phoneE164: string,
+  doc: OutgoingDocument,
+) => Promise<boolean>;
+
+/**
+ * Reuses the app's own PDF (same file the desktop app shares): the existing
+ * artifact service builds or fetches it and returns a short-lived signed link,
+ * which Twilio delivers as a WhatsApp document.
+ */
+export function createDocumentSender(
+  config: AppConfig,
+  options?: {
+    resolvePdf?: (
+      doc: OutgoingDocument,
+    ) => Promise<{ download_url: string; file_name: string }>;
+    sendMedia?: typeof sendMediaMessage;
+  },
+): DocumentSender {
+  const creds: TwilioCreds | null =
+    config.twilioAccountSid && config.twilioAuthToken
+      ? {
+          accountSid: config.twilioAccountSid,
+          authToken: config.twilioAuthToken,
+        }
+      : null;
+  const resolvePdf =
+    options?.resolvePdf ??
+    ((doc: OutgoingDocument) =>
+      new InvoiceArtifactService({ config }).resolveCanonicalPdfDownload(
+        doc.businessId,
+        doc.accountId,
+        doc.id,
+        doc.type,
+      ));
+  const sendMedia = options?.sendMedia ?? sendMediaMessage;
+
+  return async (phoneE164, doc) => {
+    if (!creds || !config.twilioPhoneNumber) return false;
+    try {
+      const pdf = await resolvePdf(doc);
+      const sid = await sendMedia(creds, {
+        from: config.twilioPhoneNumber,
+        to: phoneE164,
+        mediaUrl: pdf.download_url,
+        body: doc.caption,
+      });
+      return sid !== null;
+    } catch {
+      return false;
+    }
+  };
+}

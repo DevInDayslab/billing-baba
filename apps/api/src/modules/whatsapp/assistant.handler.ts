@@ -4,6 +4,7 @@ import { runAssistantTurn } from '../ai-assistant/orchestrator';
 import { buildSystemPrompt } from '../ai-assistant/system-prompt';
 import type { ToolContext, ToolRegistry } from '../ai-assistant/tool-registry';
 import type { LlmClient, LlmContent } from '../ai-assistant/types';
+import type { DocumentSender } from './document-sender';
 import type { AccessService, IdentityStore } from './identity';
 import { MAX_LINKED_NUMBERS } from './identity';
 import { type LinkService, parseLinkCommand } from './link';
@@ -53,6 +54,8 @@ export type AssistantDeps = {
   link?: LinkService;
   /** Executes prepared invoices, quotations and parties after the owner confirms. */
   confirmation?: ConfirmationService;
+  /** Sends the PDF of a document that was just created. */
+  sendDocument?: DocumentSender;
   now?: () => Date;
   historyTurns?: number;
 };
@@ -208,7 +211,26 @@ export function createAssistantHandler(deps: AssistantDeps) {
     // An answer to a preview we just showed (Confirm / Edit / Cancel, typed or tapped).
     if (deps.confirmation) {
       const outcome = await deps.confirmation.handle(phone, text);
-      if (outcome) return reply(outcome.reply);
+      if (outcome) {
+        await reply(outcome.reply);
+        // The PDF follows the confirmation; if it cannot be sent the invoice is still created.
+        if (outcome.kind === 'done' && outcome.document && deps.sendDocument) {
+          const sentPdf = await deps.sendDocument(phone, {
+            businessId: decision.businessId,
+            accountId: decision.accountId,
+            id: outcome.document.id,
+            type: outcome.document.type,
+            number: outcome.document.number,
+            caption: `${outcome.document.number} - ${outcome.document.partyName}`,
+          });
+          if (!sentPdf) {
+            await reply(
+              `I could not attach the PDF right now. Say "send PDF ${outcome.document.number}" to get it.`,
+            );
+          }
+        }
+        return;
+      }
     }
 
     const ctx: ToolContext = {

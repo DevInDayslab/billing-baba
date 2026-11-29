@@ -38,13 +38,27 @@ export type ConvertPayload = {
   total: string;
 };
 
+export type PaymentPayload = {
+  partyId: string;
+  partyName: string;
+  amount: string;
+  mode: 'cash' | 'upi' | 'card' | 'cheque' | 'bank_transfer';
+  /** Oldest unpaid invoices first, up to the amount. The rest stays on account. */
+  allocations: { documentId: string; number: string; amount: string }[];
+};
+
 export type ActionKind =
   | 'create_party'
   | 'create_sale_invoice'
   | 'create_quotation'
-  | 'convert_quotation';
+  | 'convert_quotation'
+  | 'record_payment';
 
-export type ActionPayload = PartyPayload | DocumentPayload | ConvertPayload;
+export type ActionPayload =
+  | PartyPayload
+  | DocumentPayload
+  | ConvertPayload
+  | PaymentPayload;
 
 export type PendingAction = {
   id: string;
@@ -111,6 +125,28 @@ export interface CommercePorts {
       partyName: string;
       partyStateCode: string | null;
       status: string;
+      total: string;
+    }[]
+  >;
+  /** Finalized invoices of a party that still have money due, oldest first. */
+  listUnpaidInvoices(
+    ctx: ToolContext,
+    partyId: string,
+  ): Promise<{ id: string; number: string; due: string }[]>;
+  recordPayment(
+    ctx: ToolContext,
+    payment: PaymentPayload,
+  ): Promise<{ id: string }>;
+  /** Any sales document (invoice, quotation, challan…) by its number. */
+  findDocument(
+    ctx: ToolContext,
+    number: string,
+  ): Promise<
+    {
+      id: string;
+      number: string;
+      type: string;
+      partyName: string;
       total: string;
     }[]
   >;
