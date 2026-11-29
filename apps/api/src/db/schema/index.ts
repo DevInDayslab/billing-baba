@@ -42,4 +42,5 @@ export * from './subscription/relations';
 export * from './subscription/tables';
 export * from './sync/relations';
 export * from './sync/tables';
+export * from './whatsapp/tables';
 export * from './withholding/tables';

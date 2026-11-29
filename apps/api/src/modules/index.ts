@@ -39,6 +39,7 @@ import { createSubscriptionModule } from './subscription';
 import { syncModule } from './sync';
 import { recycleBinModule } from './recycle-bin';
 import { createTodoRoutes } from './todos/todo.routes';
+import { createWhatsAppModule } from './whatsapp';
 
 export async function registerModules(
   app: FastifyInstance,
@@ -108,6 +109,10 @@ export async function registerModules(
       await api.register(createNazdikwalaWebhooksRoutes(config), {
         prefix: '/webhooks/nazdikwala',
       });
+      const whatsAppModule = createWhatsAppModule(config);
+      if (whatsAppModule) {
+        await api.register(whatsAppModule, { prefix: '/webhooks/whatsapp' });
+      }
     },
     { prefix: config.apiPrefix },
   );

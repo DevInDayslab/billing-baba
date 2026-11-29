@@ -652,6 +652,13 @@
       "when": 1791250000000,
       "tag": "0092_library_vendor_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1791300000000,
+      "tag": "0093_whatsapp_inbound_foundation",
+      "breakpoints": true
     }
   ]
 }
