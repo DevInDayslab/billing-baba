@@ -88,7 +88,8 @@ export function parseInboundMessage(
     body: params.Body?.length ? params.Body : null,
     numMedia,
     media,
-    buttonPayload: params.ButtonPayload?.trim() || null,
+    buttonPayload:
+      params.ButtonPayload?.trim() || params.ListId?.trim() || null,
   };
 }
 
@@ -105,4 +106,40 @@ export function parseStatusCallback(
   const status = (params.MessageStatus ?? params.SmsStatus)?.trim();
   if (!messageSid || !status) return null;
   return { messageSid, status, errorCode: params.ErrorCode?.trim() || null };
+}
+
+/**
+ * What a button or list tap means to the typed conversation. Buttons send a
+ * fixed id (set in the Twilio template); the conversation already understands
+ * these words, so taps and typing behave identically.
+ */
+const BUTTON_TEXT: Record<string, string> = {
+  register: '1',
+  existing: '2',
+  learn_more: '3',
+  gst_yes: '1',
+  gst_no: '2',
+  confirm: '1',
+  edit: '2',
+  cancel: 'cancel',
+  cancel_setup: 'cancel',
+  skip: 'skip',
+  yes: 'yes',
+  no: 'no',
+  paid: '1',
+  resend_link: '2',
+  change_plan: '3',
+  create_anyway: 'create anyway',
+  retail: 'retail',
+  wholesale: 'wholesale',
+  distributor: 'distributor',
+  manufacturer: 'manufacturer',
+  services: 'services',
+  restaurant: 'restaurant',
+  other: 'other',
+};
+
+export function buttonToText(payload: string | null): string | null {
+  if (!payload) return null;
+  return BUTTON_TEXT[payload.toLowerCase()] ?? null;
 }

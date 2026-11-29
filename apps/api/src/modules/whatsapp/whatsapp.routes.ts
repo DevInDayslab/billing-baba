@@ -3,6 +3,7 @@ import type { AppConfig } from '../../config/app_config';
 import { AppError } from '../../shared/errors/app-error';
 import {
   buildWebhookUrl,
+  buttonToText,
   isValidTwilioSignature,
   parseInboundMessage,
   parseStatusCallback,
@@ -16,6 +17,8 @@ const EMPTY_TWIML =
 type Deps = {
   config: Pick<AppConfig, 'twilioAuthToken' | 'publicApiUrl'>;
   store: WhatsAppStore;
+  /** Called once for each new inbound message (e.g. to show "typing…"). Must not throw. */
+  onInbound?: (message: { messageSid: string; phoneE164: string }) => void;
 };
 
 /**
@@ -81,8 +84,13 @@ export function createWhatsAppWebhookRoutes(deps: Deps): FastifyPluginAsync {
         throw new AppError('INVALID_PAYLOAD', 'Unusable WhatsApp payload', 400);
       }
 
+      // A tapped button/list item arrives as an id: store the equivalent typed answer.
+      const tapped = buttonToText(message.buttonPayload);
+      if (tapped) message.body = tapped;
+
       // Duplicate deliveries (Twilio retries) are acknowledged without re-queueing.
       const isNew = await deps.store.recordInbound(message);
+      if (isNew) deps.onInbound?.(message);
       request.log.info(
         { messageSid: message.messageSid, isNew, media: message.numMedia },
         'whatsapp inbound',

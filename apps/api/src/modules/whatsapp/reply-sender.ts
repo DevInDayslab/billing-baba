@@ -1,8 +1,15 @@
 import type { AppConfig } from '../../config/app_config';
 import { createNotificationProvider } from '../../providers/notification/create-notification-provider';
+import type { NotificationProvider } from '../../providers/notification/notification-provider';
+import { type TemplateReply, templateFor } from './templates';
+import {
+  sendContentTemplate,
+  TemplateDirectory,
+  type TwilioCreds,
+} from './twilio-api';
 import type { WhatsAppStore } from './whatsapp.repository';
 
-/** Sends one WhatsApp text and records it. Throws when the send fails (so the job retries). */
+/** Sends one WhatsApp message and records it. Throws when the send fails (so the job retries). */
 export type ReplySender = (to: string, body: string) => Promise<void>;
 
 const MAX_REPLY_CHARS = 1500;
@@ -10,11 +17,64 @@ const MAX_REPLY_CHARS = 1500;
 export function createReplySender(
   config: AppConfig,
   store: Pick<WhatsAppStore, 'recordOutbound'>,
+  options?: {
+    /** Test hooks. */
+    directory?: Pick<TemplateDirectory, 'sidFor'>;
+    sendTemplate?: typeof sendContentTemplate;
+    provider?: NotificationProvider;
+  },
 ): ReplySender {
-  const provider = createNotificationProvider(config);
+  const provider = options?.provider ?? createNotificationProvider(config);
+  const creds: TwilioCreds | null =
+    config.notificationProvider === 'twilio' &&
+    config.twilioAccountSid &&
+    config.twilioAuthToken
+      ? {
+          accountSid: config.twilioAccountSid,
+          authToken: config.twilioAuthToken,
+        }
+      : null;
+  const directory =
+    options?.directory ?? (creds ? new TemplateDirectory(creds) : null);
+  const sendTemplate = options?.sendTemplate ?? sendContentTemplate;
+
+  async function tryTemplate(
+    to: string,
+    tpl: TemplateReply,
+  ): Promise<string | null> {
+    if (!creds || !directory || !config.twilioPhoneNumber) return null;
+    const contentSid = await directory.sidFor(tpl.name);
+    if (!contentSid) return null;
+    return sendTemplate(creds, {
+      from: config.twilioPhoneNumber,
+      to,
+      contentSid,
+      variables: tpl.variables,
+    });
+  }
+
   return async (to, rawBody) => {
     const body = rawBody.slice(0, MAX_REPLY_CHARS);
-    const result = await provider.sendText({ to, body });
+
+    // Buttons when a template exists; otherwise (or if it fails) plain text.
+    const tpl = templateFor(rawBody);
+    if (tpl) {
+      const sid = await tryTemplate(to, tpl);
+      if (sid) {
+        await store.recordOutbound({
+          providerMessageId: sid,
+          phoneE164: to,
+          body,
+        });
+        return;
+      }
+    }
+
+    const result = await provider.sendText({
+      to,
+      body,
+      waitForDelivery: false,
+    });
     if (!result.success) {
       throw new Error(`send failed: ${result.error?.code ?? 'UNKNOWN'}`);
     }
