@@ -175,6 +175,24 @@ class FakePorts implements CommercePorts {
       d.number.toLowerCase().includes(n.toLowerCase()),
     );
   }
+  balance: { balance: string; kind: 'receivable' | 'payable' | 'settled' } = {
+    balance: '90000',
+    kind: 'receivable',
+  };
+  async getPartyBalance() {
+    return this.balance;
+  }
+  async listPartyDocuments() {
+    return [
+      {
+        number: 'INV-124',
+        type: 'tax_invoice',
+        date: '2026-11-28',
+        total: '1062',
+        paid: '500',
+      },
+    ];
+  }
   unpaid: { id: string; number: string; due: string }[] = [];
   payments: PaymentPayload[] = [];
   async listUnpaidInvoices() {
@@ -574,6 +592,44 @@ describe('propose_record_payment', () => {
     const r = await svc.handle('+919811111111', '1');
     expect(r?.kind).toBe('failed');
     expect(r?.reply).toContain('Nothing was saved');
+  });
+});
+
+describe('party lookups', () => {
+  test('party_balance explains who owes whom, in formatted money', async () => {
+    const r = (await run('party_balance', { party_id: 'p-sharma' })) as {
+      ok: true;
+      result: Record<string, string>;
+    };
+    expect(r.result).toMatchObject({
+      party: 'Sharma Traders',
+      balance: '₹90,000',
+      meaning: 'the party owes you',
+    });
+    ports.balance = { balance: '0', kind: 'settled' };
+    const s = (await run('party_balance', { party_id: 'p-sharma' })) as {
+      ok: true;
+      result: Record<string, string>;
+    };
+    expect(s.result.meaning).toBe('nothing pending');
+    expect((await run('party_balance', { party_id: 'nope' })).ok).toBe(false);
+  });
+
+  test('recent_documents lists totals, paid and due', async () => {
+    const r = (await run('recent_documents', { party_id: 'p-sharma' })) as {
+      ok: true;
+      result: { documents: Record<string, string>[] };
+    };
+    expect(r.result.documents[0]).toMatchObject({
+      number: 'INV-124',
+      type: 'tax invoice',
+      total: '₹1,062',
+      paid: '₹500',
+      due: '₹562',
+    });
+    expect(
+      (await run('recent_documents', { party_id: 'p-sharma', limit: 50 })).ok,
+    ).toBe(false);
   });
 });
 

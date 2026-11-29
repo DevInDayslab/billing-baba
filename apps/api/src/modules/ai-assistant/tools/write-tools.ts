@@ -434,6 +434,68 @@ export function createWriteTools(deps: {
     },
   };
 
+  const partyBalance: ToolDefinition = {
+    name: 'party_balance',
+    description:
+      'How much one customer owes you (or one supplier is owed). Use after search_parties for "Sharma ka kitna baaki hai".',
+    kind: 'read',
+    input: z.object({ party_id: z.string() }).strict(),
+    run: async (ctx, args) => {
+      const party = await ports.getParty(
+        ctx,
+        (args as { party_id: string }).party_id,
+      );
+      if (!party)
+        throw new NeedsInfo(
+          'Party not found. Use search_parties first and pass its id.',
+        );
+      const b = await ports.getPartyBalance(ctx, party.id);
+      return {
+        party: party.name,
+        balance: rupees(b.balance),
+        meaning:
+          b.kind === 'receivable'
+            ? 'the party owes you'
+            : b.kind === 'payable'
+              ? 'you owe the party'
+              : 'nothing pending',
+      };
+    },
+  };
+
+  const recentDocuments: ToolDefinition = {
+    name: 'recent_documents',
+    description:
+      'The latest invoices and quotations of one party, with totals and how much is paid. Use for "Sharma ke last bills".',
+    kind: 'read',
+    input: z
+      .object({
+        party_id: z.string(),
+        limit: z.number().int().min(1).max(10).default(5),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const a = args as { party_id: string; limit: number };
+      const party = await ports.getParty(ctx, a.party_id);
+      if (!party)
+        throw new NeedsInfo(
+          'Party not found. Use search_parties first and pass its id.',
+        );
+      const docs = await ports.listPartyDocuments(ctx, party.id, a.limit);
+      return {
+        party: party.name,
+        documents: docs.map((d) => ({
+          number: d.number,
+          type: d.type.replace(/_/g, ' '),
+          date: d.date,
+          total: rupees(d.total),
+          paid: rupees(d.paid),
+          due: rupees(Number(d.total) - Number(d.paid)),
+        })),
+      };
+    },
+  };
+
   const proposePayment: ToolDefinition = {
     name: 'propose_record_payment',
     description:
@@ -558,6 +620,8 @@ export function createWriteTools(deps: {
     proposeParty,
     proposeConvert,
     proposePayment,
+    partyBalance,
+    recentDocuments,
     sendPdf,
   ];
 }

@@ -128,6 +128,25 @@ export interface CommercePorts {
       total: string;
     }[]
   >;
+  /** What a party owes (receivable) or is owed (payable) right now. */
+  getPartyBalance(
+    ctx: ToolContext,
+    partyId: string,
+  ): Promise<{ balance: string; kind: 'receivable' | 'payable' | 'settled' }>;
+  /** The party's latest finalized documents, newest first. */
+  listPartyDocuments(
+    ctx: ToolContext,
+    partyId: string,
+    limit: number,
+  ): Promise<
+    {
+      number: string;
+      type: string;
+      date: string;
+      total: string;
+      paid: string;
+    }[]
+  >;
   /** Finalized invoices of a party that still have money due, oldest first. */
   listUnpaidInvoices(
     ctx: ToolContext,

@@ -7,6 +7,7 @@ import { PaymentService } from '../../accounting/payment.service';
 import { AuthRepository } from '../../auth/auth.repository';
 import { ItemService } from '../../inventory/item.service';
 import { PartyService } from '../../parties/party.service';
+import { ReportsService } from '../../reports/reports.service';
 import { SalesDocumentService } from '../../sales/sales-document.service';
 import type { ToolContext } from '../tool-registry';
 import type {
@@ -25,6 +26,7 @@ export function createCommercePorts(db: Database): CommercePorts {
   const items = new ItemService();
   const sales = new SalesDocumentService();
   const payments = new PaymentService();
+  const reports = new ReportsService();
   const auth = new AuthRepository(db);
 
   // The owner's user row in this business (stored as created_by on documents).
@@ -154,6 +156,47 @@ export function createCommercePorts(db: Database): CommercePorts {
         });
       }
       return out;
+    },
+
+    async getPartyBalance(ctx, partyId) {
+      const res = await reports.getPartyOutstanding(
+        ctx.businessId,
+        ctx.accountId,
+        {
+          page: 1,
+          limit: 1,
+          party_id: partyId,
+        } as never,
+      );
+      const row = (
+        res.data as {
+          rows: {
+            balance: string;
+            balance_type: 'receivable' | 'payable' | 'settled';
+          }[];
+        }
+      ).rows[0];
+      return row
+        ? { balance: row.balance, kind: row.balance_type }
+        : { balance: '0', kind: 'settled' as const };
+    },
+
+    async listPartyDocuments(ctx, partyId, limit) {
+      const res = await sales.listDocuments(ctx.businessId, ctx.accountId, {
+        page: 1,
+        limit,
+        party_id: partyId,
+        status: 'finalized',
+        sort: 'document_date',
+        order: 'desc',
+      } as never);
+      return res.data.map((d) => ({
+        number: d.document_number ?? '',
+        type: d.document_type,
+        date: String(d.document_date).slice(0, 10),
+        total: String(d.total_amount),
+        paid: String(d.paid_amount),
+      }));
     },
 
     async listUnpaidInvoices(ctx, partyId) {
