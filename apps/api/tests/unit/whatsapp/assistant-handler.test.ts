@@ -779,6 +779,42 @@ describe('voice, photos and files', () => {
   });
 });
 
+describe('carrying on after a new party or item is saved', () => {
+  const confirmDone = (continues: boolean) =>
+    ({
+      pending: async () => null,
+      handle: async () => ({
+        kind: 'done',
+        reply: '✅ Party added: NAITIK SHAH (9810000000).',
+        continues,
+      }),
+    }) as unknown as ConfirmationService;
+
+  test('the original request continues without the owner repeating it', async () => {
+    setUpOwner();
+    llmImpl = answer('The service is not in your inventory. Add it?');
+    await build({ confirm: confirmDone(true) })(message('1'), { log });
+    expect(sent[0]).toBe('✅ Party added: NAITIK SHAH (9810000000).');
+    expect(sent[1]).toStartWith('Carrying on with your request:');
+    expect(JSON.stringify(llmCalls[0]?.at(-1))).toContain(
+      'carry on with it NOW',
+    );
+  });
+
+  test('nothing is sent when there is nothing left to do', async () => {
+    setUpOwner();
+    llmImpl = answer('NOTHING_LEFT');
+    await build({ confirm: confirmDone(true) })(message('1'), { log });
+    expect(sent).toEqual(['✅ Party added: NAITIK SHAH (9810000000).']);
+  });
+
+  test('confirming a finished document does not trigger a follow-up turn', async () => {
+    setUpOwner();
+    await build({ confirm: confirmDone(false) })(message('1'), { log });
+    expect(llmCalls).toHaveLength(0);
+  });
+});
+
 describe('context across voice notes', () => {
   test('what a voice note said is stored so the next turn keeps the context', async () => {
     setUpOwner();

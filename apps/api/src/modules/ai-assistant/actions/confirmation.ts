@@ -76,6 +76,8 @@ export type ConfirmResult =
   | {
       kind: 'done';
       reply: string;
+      /** A new party or item was added: the owner's earlier request may still be waiting for it. */
+      continues?: boolean;
       document?: {
         id: string;
         number: string;
@@ -150,6 +152,7 @@ export class ConfirmationService {
           return {
             kind: 'done',
             reply: `✅ Party added: ${created.name} (${p.mobile}).`,
+            continues: true,
           };
         }
         case 'create_sale_invoice':
@@ -219,6 +222,7 @@ export class ConfirmationService {
           return {
             kind: 'done',
             reply: `✅ Item added: ${created.name} (${it.unit}, ${rupees(it.salePrice)}).`,
+            continues: true,
           };
         }
         case 'delete_drive_file': {

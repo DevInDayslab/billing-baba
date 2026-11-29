@@ -1163,3 +1163,21 @@ describe('ConfirmationService', () => {
     expect(ports.created.docs).toHaveLength(0);
   });
 });
+
+describe('placeholder phone numbers', () => {
+  test('a made-up mobile such as 9999999999 is refused, the owner is asked to type it', async () => {
+    const ports = {
+      searchParties: async () => [],
+    } as unknown as CommercePorts;
+    const tools = createWriteTools({ ports, store: new MemStore() });
+    const reg = new ToolRegistry(tools, { isLicensed: async () => true });
+    for (const mobile of ['9999999999', '1234567890']) {
+      const r = await reg.execute(
+        'propose_create_party',
+        { name: 'Naitik Shah', mobile, party_type: 'customer' },
+        ctx,
+      );
+      expect(r.ok).toBe(false);
+    }
+  });
+});

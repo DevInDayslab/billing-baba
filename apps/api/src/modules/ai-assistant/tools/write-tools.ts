@@ -469,6 +469,11 @@ export function createWriteTools(deps: {
           'That mobile number is not a valid Indian mobile number. Ask the owner for the 10-digit number.',
         );
       const digits = mobile.e164.replace(/^\+91/, '');
+      // A number that was not clearly given (voice notes) must be asked for again, never guessed.
+      if (/^(\d)\1{9}$/.test(digits) || digits === '1234567890')
+        throw new NeedsInfo(
+          'That number looks like a placeholder, not a real mobile number. Ask the owner to type the 10-digit mobile number.',
+        );
       const existing = (await ports.searchParties(ctx, digits)).find((p) =>
         (p.mobile ?? '').endsWith(digits),
       );

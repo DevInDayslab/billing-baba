@@ -76,6 +76,10 @@ const ONBOARDING_TURN =
   /^(register|existing|learn more|register my business|i use billing baba)$|welcome to billing baba|welcome back!|please type your reply|type cancel anytime|setup cancelled/i;
 
 /** Notes stored as the body of a voice note or file so later turns know what it was. */
+/** Sent to the model (not shown to the owner) after a new party or item was saved, so the original request carries on. */
+const CONTINUE_PROMPT = (saved: string) =>
+  `[System note, not from the owner] The owner just confirmed and it was saved: ${saved}\nIf the owner's earlier request in this conversation is still unfinished (for example a quotation, invoice or bill that needed this new party or item), carry on with it NOW: search again for the real records and prepare the next step. If a rate, quantity or other detail is still missing, ask one short question. If nothing is left to do, reply with exactly NOTHING_LEFT.`;
+
 export const MEDIA_NOTE = /^\[(voice|file):/i;
 
 const STOP = /^\s*(stop|unlink|stop whatsapp)\s*$/i;
@@ -240,6 +244,7 @@ export function createAssistantHandler(deps: AssistantDeps) {
     const hasMedia = message.numMedia > 0 && !!deps.media;
     if (!text && !hasMedia) return reply(REPLIES.media);
 
+    let continueAfter: string | null = null;
     // An answer to a preview we just showed (Confirm / Edit / Cancel, typed or tapped).
     if (deps.confirmation && text && !hasMedia) {
       const outcome = await deps.confirmation.handle(phone, text);
@@ -261,7 +266,8 @@ export function createAssistantHandler(deps: AssistantDeps) {
             );
           }
         }
-        return;
+        if (!(outcome.kind === 'done' && outcome.continues)) return;
+        continueAfter = outcome.reply;
       }
     }
 
@@ -287,8 +293,8 @@ export function createAssistantHandler(deps: AssistantDeps) {
     }
 
     // Voice notes, photos, PDFs and files become text for the assistant (or are stored straight away).
-    let userText = text;
-    let prefix = '';
+    let userText = continueAfter ? CONTINUE_PROMPT(continueAfter) : text;
+    let prefix = continueAfter ? 'Carrying on with your request:\n\n' : '';
     let extraUsage = { inputTokens: 0, outputTokens: 0 };
     if (deps.media && hasMedia) {
       try {
@@ -380,6 +386,7 @@ export function createAssistantHandler(deps: AssistantDeps) {
         );
       }
     }
+    if (continueAfter && /NOTHING_LEFT/.test(answer)) return;
     await reply(`${prefix}${answer}`);
   };
 }
