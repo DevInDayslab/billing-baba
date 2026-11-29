@@ -20,13 +20,38 @@ export type DocumentPayload = {
   partyId: string | null;
   partyName: string;
   partyStateCode: string | null;
-  documentType: 'tax_invoice' | 'bill_of_supply' | 'estimate';
+  documentType:
+    | 'tax_invoice'
+    | 'bill_of_supply'
+    | 'estimate'
+    | 'delivery_challan';
   /** Same series the app uses: INV for invoices, EST for quotations. */
-  series: 'INV' | 'EST';
+  series: 'INV' | 'EST' | 'DC';
   isGstFormal: boolean;
   lines: DocLine[];
   validityDays?: number;
   total: string;
+};
+
+export type PurchasePayload = {
+  partyId: string;
+  partyName: string;
+  partyStateCode: string | null;
+  isGstFormal: boolean;
+  /** unitPrice is the PURCHASE rate. */
+  lines: DocLine[];
+  supplierInvoiceNumber?: string | null;
+  total: string;
+};
+
+export type ItemPayload = {
+  name: string;
+  unit: string;
+  salePrice: string;
+  purchasePrice: string;
+  taxRate?: string | null;
+  reorderLevel?: string | null;
+  openingQuantity?: string | null;
 };
 
 export type ConvertPayload = {
@@ -39,11 +64,13 @@ export type ConvertPayload = {
 };
 
 export type PaymentPayload = {
+  /** received = from a customer, paid = to a supplier. Defaults to received. */
+  direction?: 'received' | 'paid';
   partyId: string;
   partyName: string;
   amount: string;
   mode: 'cash' | 'upi' | 'card' | 'cheque' | 'bank_transfer';
-  /** Oldest unpaid invoices first, up to the amount. The rest stays on account. */
+  /** Oldest unpaid invoices (or purchase bills when paying a supplier) first, up to the amount. The rest stays on account. */
   allocations: { documentId: string; number: string; amount: string }[];
 };
 
@@ -52,13 +79,17 @@ export type ActionKind =
   | 'create_sale_invoice'
   | 'create_quotation'
   | 'convert_quotation'
-  | 'record_payment';
+  | 'record_payment'
+  | 'create_purchase_bill'
+  | 'create_item';
 
 export type ActionPayload =
   | PartyPayload
   | DocumentPayload
   | ConvertPayload
-  | PaymentPayload;
+  | PaymentPayload
+  | PurchasePayload
+  | ItemPayload;
 
 export type PendingAction = {
   id: string;
@@ -102,6 +133,7 @@ export type ItemHit = {
   name: string;
   unit: string;
   salePrice: string;
+  purchasePrice: string;
   taxRate: string;
   stock: string | null;
 };
@@ -147,6 +179,37 @@ export interface CommercePorts {
       paid: string;
     }[]
   >;
+  /** Finalized purchase bills of a supplier that still have money due, oldest first. */
+  listUnpaidBills(
+    ctx: ToolContext,
+    partyId: string,
+  ): Promise<{ id: string; number: string; due: string }[]>;
+  createPurchaseBill(
+    ctx: ToolContext,
+    bill: PurchasePayload,
+  ): Promise<{ id: string; number: string; total: string }>;
+  createItem(
+    ctx: ToolContext,
+    item: ItemPayload,
+  ): Promise<{ id: string; name: string }>;
+  /** Sales documents (or purchase bills) matching the filters, newest first. */
+  searchDocuments(
+    ctx: ToolContext,
+    filter: DocumentFilter,
+  ): Promise<
+    {
+      number: string;
+      type: string;
+      partyName: string;
+      date: string;
+      total: string;
+      paid: string;
+    }[]
+  >;
+  countDocuments(
+    ctx: ToolContext,
+    filter: { type: string; from: string; to: string },
+  ): Promise<number>;
   /** Finalized invoices of a party that still have money due, oldest first. */
   listUnpaidInvoices(
     ctx: ToolContext,
@@ -187,3 +250,13 @@ export interface CommercePorts {
     conv: ConvertPayload,
   ): Promise<{ id: string; number: string; total: string }>;
 }
+
+export type DocumentFilter = {
+  partyId?: string;
+  number?: string;
+  /** e.g. tax_invoice, bill_of_supply, estimate, delivery_challan, purchase_bill */
+  type?: string;
+  from?: string;
+  to?: string;
+  limit: number;
+};

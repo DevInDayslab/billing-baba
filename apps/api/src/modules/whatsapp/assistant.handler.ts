@@ -4,6 +4,7 @@ import { runAssistantTurn } from '../ai-assistant/orchestrator';
 import { buildSystemPrompt } from '../ai-assistant/system-prompt';
 import type { ToolContext, ToolRegistry } from '../ai-assistant/tool-registry';
 import type { LlmClient, LlmContent } from '../ai-assistant/types';
+import type { UsageStore } from '../ai-assistant/usage';
 import type { DocumentSender } from './document-sender';
 import type { AccessService, IdentityStore } from './identity';
 import { MAX_LINKED_NUMBERS } from './identity';
@@ -33,6 +34,8 @@ export const REPLIES = {
     'This number is already linked to a different Billing Baba account. Send UNLINK from this number first, then try again.',
   linkDone: (names: string) =>
     `Done! ✅ This number is now linked to your Billing Baba account${names}. You can ask me anything about your business here.`,
+  dailyLimit:
+    'You have used a lot of Billing Baba AI today, so I am pausing until tomorrow. You can still use the Billing Baba app as usual.',
   stopped:
     'WhatsApp access has been switched off for this number. Your Billing Baba data is unchanged. Contact support to turn it on again.',
 } as const;
@@ -56,6 +59,10 @@ export type AssistantDeps = {
   confirmation?: ConfirmationService;
   /** Sends the PDF of a document that was just created. */
   sendDocument?: DocumentSender;
+  /** Records model usage per account and enforces a daily token cap (abuse and cost guard). */
+  usage?: UsageStore;
+  /** Tokens per account per day before the assistant pauses until tomorrow. Default 3,000,000. */
+  dailyTokenCap?: number;
   now?: () => Date;
   historyTurns?: number;
 };
@@ -245,6 +252,15 @@ export function createAssistantHandler(deps: AssistantDeps) {
       message.id,
     );
 
+    // Cost and abuse guard: unlimited in normal use, but a runaway account is paused for the day.
+    if (deps.usage) {
+      const used = await deps.usage
+        .tokensToday(decision.accountId)
+        .catch(() => 0);
+      if (used >= (deps.dailyTokenCap ?? 3_000_000))
+        return reply(REPLIES.dailyLimit);
+    }
+
     const pendingBefore = deps.confirmation
       ? await deps.confirmation.pending(phone)
       : null;
@@ -262,6 +278,7 @@ export function createAssistantHandler(deps: AssistantDeps) {
         ctx,
       });
       answer = result.reply;
+      void deps.usage?.record(decision.accountId, result.usage).catch(() => {});
       log.info(
         {
           tools: result.toolCalls.map((t) => t.name),

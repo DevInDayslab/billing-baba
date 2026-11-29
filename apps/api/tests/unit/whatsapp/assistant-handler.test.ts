@@ -558,3 +558,65 @@ describe('invoice confirmation flow', () => {
     expect(sent).toEqual(['✅ Invoice INV-9 created']);
   });
 });
+
+describe('usage tracking and the daily cap', () => {
+  function build(used: number, cap?: number) {
+    const recorded: {
+      accountId: string;
+      usage: { inputTokens: number; outputTokens: number; llmCalls: number };
+    }[] = [];
+    const handler = createAssistantHandler({
+      access: new AccessService(identity),
+      identity,
+      store: { getRecentTurns: async () => [] },
+      send: (async (_to: string, body: string) => {
+        sent.push(body);
+      }) as never,
+      llm: { generate: (i) => llmImpl(i) },
+      buildRegistry: () =>
+        new ToolRegistry([], { isLicensed: async () => true }),
+      usage: {
+        tokensToday: async () => used,
+        record: async (
+          accountId: string,
+          usage: {
+            inputTokens: number;
+            outputTokens: number;
+            llmCalls: number;
+          },
+        ) => void recorded.push({ accountId, usage }),
+      } as never,
+      dailyTokenCap: cap,
+    });
+    return { handler, recorded };
+  }
+
+  test('each AI turn is recorded against the account', async () => {
+    setUpOwner();
+    const { handler, recorded } = build(0);
+    await handler(message('what is gst?'), { log });
+    expect(sent).toEqual(['Hello owner']);
+    expect(recorded).toEqual([
+      {
+        accountId: 'acc1',
+        usage: { inputTokens: 1, outputTokens: 1, llmCalls: 1 },
+      },
+    ]);
+  });
+
+  test('an account over the daily cap is paused without calling the model', async () => {
+    setUpOwner();
+    const { handler, recorded } = build(5_000, 5_000);
+    await handler(message('what is gst?'), { log });
+    expect(sent[0]).toContain('pausing until tomorrow');
+    expect(llmCalls).toHaveLength(0);
+    expect(recorded).toEqual([]);
+  });
+
+  test('the default cap is generous (3 million tokens)', async () => {
+    setUpOwner();
+    const { handler } = build(2_999_999);
+    await handler(message('hello'), { log });
+    expect(sent).toEqual(['Hello owner']);
+  });
+});

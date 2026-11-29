@@ -7,10 +7,12 @@ import type {
   CommercePorts,
   ConvertPayload,
   DocumentPayload,
+  ItemPayload,
   PartyPayload,
   PaymentPayload,
   PendingAction,
   PendingActionStore,
+  PurchasePayload,
 } from '../../../src/modules/ai-assistant/actions/types';
 import {
   type ToolContext,
@@ -140,6 +142,7 @@ class FakePorts implements CommercePorts {
         name: 'Basmati Rice',
         unit: 'kg',
         salePrice: '90',
+        purchasePrice: '70',
         taxRate: '18',
         stock: '250',
       },
@@ -192,6 +195,38 @@ class FakePorts implements CommercePorts {
         paid: '500',
       },
     ];
+  }
+  bills: { id: string; number: string; due: string }[] = [];
+  purchasesCreated: PurchasePayload[] = [];
+  itemsCreated: ItemPayload[] = [];
+  searched: unknown[] = [];
+  docRows: {
+    number: string;
+    type: string;
+    partyName: string;
+    date: string;
+    total: string;
+    paid: string;
+  }[] = [];
+  count = 0;
+  async listUnpaidBills() {
+    return this.bills;
+  }
+  async createPurchaseBill(_c: ToolContext, b: PurchasePayload) {
+    if (this.failCreate) throw new Error(this.failCreate);
+    this.purchasesCreated.push(b);
+    return { id: 'pb-1', number: 'PB-7', total: b.total };
+  }
+  async createItem(_c: ToolContext, i: ItemPayload) {
+    this.itemsCreated.push(i);
+    return { id: 'item-9', name: i.name };
+  }
+  async searchDocuments(_c: ToolContext, f: unknown) {
+    this.searched.push(f);
+    return this.docRows;
+  }
+  async countDocuments() {
+    return this.count;
   }
   unpaid: { id: string; number: string; due: string }[] = [];
   payments: PaymentPayload[] = [];
@@ -592,6 +627,291 @@ describe('propose_record_payment', () => {
     const r = await svc.handle('+919811111111', '1');
     expect(r?.kind).toBe('failed');
     expect(r?.reply).toContain('Nothing was saved');
+  });
+});
+
+describe('purchase bills', () => {
+  test('uses the supplier, the saved purchase price and GST', async () => {
+    const r = await run('propose_purchase_bill', {
+      party_id: 'p-supp',
+      lines: [{ item_id: 'i-rice', quantity: 100 }],
+    });
+    expect(r.ok).toBe(true);
+    const a = store.actions[0]!;
+    const p = a.payload as PurchasePayload;
+    expect(a.kind).toBe('create_purchase_bill');
+    expect(p).toMatchObject({
+      partyId: 'p-supp',
+      isGstFormal: true,
+      total: '8260.00',
+    });
+    expect(p.lines[0]?.unitPrice).toBe('70.00');
+    expect(a.previewText).toContain('Purchase bill from Mehta Supplies');
+    expect(a.previewText).toContain('1. Basmati Rice - 100 kg x ₹70 = ₹7,000');
+    expect(a.previewText).toContain('GST: ₹1,260');
+    expect(ports.purchasesCreated).toHaveLength(0);
+  });
+
+  test('a customer is not accepted as the supplier; a stated rate wins', async () => {
+    const c = await run('propose_purchase_bill', {
+      party_id: 'p-sharma',
+      lines: [{ item_id: 'i-rice', quantity: 1 }],
+    });
+    expect(!c.ok && c.error.message).toContain('is a customer');
+    await run('propose_purchase_bill', {
+      party_id: 'p-supp',
+      lines: [{ item_id: 'i-rice', quantity: 10, rate: 65 }],
+      supplier_invoice_number: 'S-88',
+    });
+    expect(
+      (store.actions[0]!.payload as PurchasePayload).lines[0]?.unitPrice,
+    ).toBe('65.00');
+    expect(store.actions[0]!.previewText).toContain(
+      'Supplier invoice no: S-88',
+    );
+  });
+
+  test('confirming creates it once and reports the number', async () => {
+    const svc = new ConfirmationService(store, ports, () => T0);
+    await run('propose_purchase_bill', {
+      party_id: 'p-supp',
+      lines: [{ item_id: 'i-rice', quantity: 10 }],
+    });
+    const r = await svc.handle('+919811111111', 'yes');
+    expect(r?.reply).toContain(
+      'Purchase bill PB-7 created from Mehta Supplies',
+    );
+    expect(ports.purchasesCreated).toHaveLength(1);
+    expect(await svc.handle('+919811111111', 'yes')).toBeNull();
+  });
+});
+
+describe('payments to suppliers', () => {
+  beforeEach(() => {
+    ports.bills = [
+      { id: 'b1', number: 'PB-3', due: '3000.00' },
+      { id: 'b2', number: 'PB-5', due: '4000.00' },
+    ];
+  });
+
+  test('settles the oldest purchase bills first', async () => {
+    const r = await run('propose_record_payment', {
+      party_id: 'p-supp',
+      amount: 5000,
+      mode: 'bank_transfer',
+      direction: 'paid',
+    });
+    expect(r.ok).toBe(true);
+    const p = store.actions[0]!.payload as PaymentPayload;
+    expect(p.direction).toBe('paid');
+    expect(p.allocations).toEqual([
+      { documentId: 'b1', number: 'PB-3', amount: '3000.00' },
+      { documentId: 'b2', number: 'PB-5', amount: '2000.00' },
+    ]);
+    expect(store.actions[0]!.previewText).toContain('Payment made');
+    expect(store.actions[0]!.previewText).toContain('To: Mehta Supplies');
+    expect(store.actions[0]!.previewText).toContain('Mode: Bank transfer');
+  });
+
+  test('the direction must match the party type', async () => {
+    const a = await run('propose_record_payment', {
+      party_id: 'p-sharma',
+      amount: 100,
+      mode: 'cash',
+      direction: 'paid',
+    });
+    expect(!a.ok && a.error.message).toContain('is a customer');
+    const b = await run('propose_record_payment', {
+      party_id: 'p-supp',
+      amount: 100,
+      mode: 'cash',
+    });
+    expect(!b.ok && b.error.message).toContain('is a supplier');
+  });
+
+  test('confirming says paid to the supplier and records the direction', async () => {
+    const svc = new ConfirmationService(store, ports, () => T0);
+    await run('propose_record_payment', {
+      party_id: 'p-supp',
+      amount: 3000,
+      mode: 'cash',
+      direction: 'paid',
+    });
+    const r = await svc.handle('+919811111111', '1');
+    expect(r?.reply).toContain(
+      'Payment of ₹3,000 made to Mehta Supplies (Cash)',
+    );
+    expect(ports.payments[0]?.direction).toBe('paid');
+  });
+});
+
+describe('delivery challan and new items', () => {
+  test('challan: no tax, series DC, no payment line', async () => {
+    const r = await run('propose_delivery_challan', {
+      party_id: 'p-sharma',
+      lines: [{ item_id: 'i-rice', quantity: 10 }],
+    });
+    expect(r.ok).toBe(true);
+    const d = store.actions[0]!.payload as DocumentPayload;
+    expect(d).toMatchObject({
+      documentType: 'delivery_challan',
+      series: 'DC',
+      isGstFormal: false,
+      total: '900.00',
+    });
+    expect(store.actions[0]!.previewText).toContain(
+      'Delivery challan for Sharma Traders',
+    );
+    expect(store.actions[0]!.previewText).not.toContain('GST:');
+    expect(store.actions[0]!.previewText).toContain('not a bill');
+    const svc = new ConfirmationService(store, ports, () => T0);
+    expect((await svc.handle('+919811111111', 'confirm'))?.reply).toContain(
+      'Delivery challan',
+    );
+  });
+
+  test('new item: needs name, unit and price; refuses a duplicate name', async () => {
+    const ok = await run('propose_create_item', {
+      name: 'Toor Dal',
+      unit: 'KG',
+      sale_price: 120,
+      purchase_price: 100,
+      tax_rate: 5,
+      reorder_level: 20,
+      opening_quantity: 50,
+    });
+    expect(ok.ok).toBe(true);
+    expect(store.actions[0]!.payload).toMatchObject({
+      name: 'Toor Dal',
+      unit: 'kg',
+      salePrice: '120.00',
+      purchasePrice: '100.00',
+      taxRate: '5',
+      reorderLevel: '20',
+      openingQuantity: '50',
+    });
+    expect(store.actions[0]!.previewText).toContain('Opening stock: 50 kg');
+    const dup = await run('propose_create_item', {
+      name: 'basmati rice',
+      unit: 'kg',
+      sale_price: 90,
+    });
+    expect(!dup.ok && dup.error.message).toContain('already exists');
+    expect(
+      (
+        await run('propose_create_item', {
+          name: 'XY',
+          unit: 'kg',
+          sale_price: -1,
+        })
+      ).ok,
+    ).toBe(false);
+    const svc = new ConfirmationService(store, ports, () => T0);
+    expect((await svc.handle('+919811111111', 'yes'))?.reply).toContain(
+      'Item added: Toor Dal',
+    );
+    expect(ports.itemsCreated).toHaveLength(1);
+  });
+});
+
+describe('document search and counts', () => {
+  beforeEach(() => {
+    ports.docRows = [
+      {
+        number: 'INV-3',
+        type: 'tax_invoice',
+        partyName: 'Sharma Traders',
+        date: '2026-11-28',
+        total: '1000',
+        paid: '1000',
+      },
+      {
+        number: 'INV-4',
+        type: 'tax_invoice',
+        partyName: 'Verma Kirana',
+        date: '2026-11-29',
+        total: '500',
+        paid: '0',
+      },
+      {
+        number: 'INV-5',
+        type: 'tax_invoice',
+        partyName: 'Verma Kirana',
+        date: '2026-11-29',
+        total: '9000',
+        paid: '4000',
+      },
+    ];
+  });
+  const result = (r: unknown) =>
+    (
+      r as {
+        result: { count: number; documents: { number: string; due: string }[] };
+      }
+    ).result;
+
+  test('status, amount and period filters', async () => {
+    expect(
+      result(await run('find_documents', { status: 'unpaid' })).documents.map(
+        (d) => d.number,
+      ),
+    ).toEqual(['INV-4', 'INV-5']);
+    expect(
+      result(await run('find_documents', { status: 'paid' })).documents.map(
+        (d) => d.number,
+      ),
+    ).toEqual(['INV-3']);
+    expect(
+      result(await run('find_documents', { min_amount: 600 })).documents.map(
+        (d) => d.number,
+      ),
+    ).toEqual(['INV-3', 'INV-5']);
+    expect(
+      result(
+        await run('find_documents', { status: 'unpaid', max_amount: 600 }),
+      ).documents.map((d) => d.number),
+    ).toEqual(['INV-4']);
+    const first = result(
+      await run('find_documents', {
+        period: 'last_week',
+        type: 'tax_invoice',
+        party_id: 'p-verma',
+      }),
+    );
+    expect(first.count).toBe(3);
+    const f = ports.searched.at(-1) as {
+      partyId?: string;
+      type?: string;
+      from?: string;
+      to?: string;
+    };
+    expect(f).toMatchObject({ partyId: 'p-verma', type: 'tax_invoice' });
+    expect(f.from && f.to && f.from < f.to).toBe(true);
+  });
+
+  test('formats money and due, rejects unknown filters', async () => {
+    const d = result(await run('find_documents', { number: 'INV-5' }))
+      .documents[2];
+    expect(d?.due).toBe('₹5,000');
+    expect((await run('find_documents', { type: 'sandwich' })).ok).toBe(false);
+    expect((await run('find_documents', { limit: 100 })).ok).toBe(false);
+  });
+
+  test('count_documents returns the count for a period', async () => {
+    ports.count = 6;
+    const r = (await run('count_documents', {
+      type: 'estimate',
+      period: 'last_week',
+    })) as {
+      ok: true;
+      result: { count: number; type: string; period: string };
+    };
+    expect(r.result).toEqual({
+      type: 'estimate',
+      period: 'last week',
+      count: 6,
+    });
+    expect((await run('count_documents', { type: 'nonsense' })).ok).toBe(false);
   });
 });
 

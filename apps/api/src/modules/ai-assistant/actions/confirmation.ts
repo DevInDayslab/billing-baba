@@ -4,10 +4,12 @@ import type {
   CommercePorts,
   ConvertPayload,
   DocumentPayload,
+  ItemPayload,
   PartyPayload,
   PaymentPayload,
   PendingAction,
   PendingActionStore,
+  PurchasePayload,
 } from './types';
 
 const MODE_LABEL: Record<PaymentPayload['mode'], string> = {
@@ -148,11 +150,18 @@ export class ConfirmationService {
             id: created.id,
             number: created.number,
           });
-          const label = d.documentType === 'estimate' ? 'Quotation' : 'Invoice';
+          const label =
+            d.documentType === 'estimate'
+              ? 'Quotation'
+              : d.documentType === 'delivery_challan'
+                ? 'Delivery challan'
+                : 'Invoice';
           const tail =
             d.documentType === 'estimate'
               ? `Valid for ${d.validityDays ?? 15} days.`
-              : 'Payment: not recorded (unpaid).';
+              : d.documentType === 'delivery_challan'
+                ? 'Goods dispatch recorded; stock reduced.'
+                : 'Payment: not recorded (unpaid).';
           return {
             kind: 'done',
             reply: `✅ ${label} ${created.number} created for ${d.partyName}.\nTotal: ${rupees(created.total)}\n${tail}`,
@@ -170,12 +179,36 @@ export class ConfirmationService {
           const pay = action.payload as PaymentPayload;
           const created = await this.ports.recordPayment(ctx, pay);
           await this.store.complete(action.id, { id: created.id });
+          const paid = pay.direction === 'paid';
           const applied = pay.allocations.length
             ? `Applied to ${pay.allocations.map((a) => a.number).join(', ')}.`
             : 'Kept on account.';
           return {
             kind: 'done',
-            reply: `✅ Payment of ${rupees(pay.amount)} recorded from ${pay.partyName} (${MODE_LABEL[pay.mode]}).\n${applied}`,
+            reply: paid
+              ? `✅ Payment of ${rupees(pay.amount)} made to ${pay.partyName} (${MODE_LABEL[pay.mode]}).\n${applied}`
+              : `✅ Payment of ${rupees(pay.amount)} recorded from ${pay.partyName} (${MODE_LABEL[pay.mode]}).\n${applied}`,
+          };
+        }
+        case 'create_purchase_bill': {
+          const b = action.payload as PurchasePayload;
+          const created = await this.ports.createPurchaseBill(ctx, b);
+          await this.store.complete(action.id, {
+            id: created.id,
+            number: created.number,
+          });
+          return {
+            kind: 'done',
+            reply: `✅ Purchase bill ${created.number} created from ${b.partyName}.\nTotal: ${rupees(created.total)}\nStock updated; the amount is payable to the supplier.`,
+          };
+        }
+        case 'create_item': {
+          const it = action.payload as ItemPayload;
+          const created = await this.ports.createItem(ctx, it);
+          await this.store.complete(action.id, { id: created.id });
+          return {
+            kind: 'done',
+            reply: `✅ Item added: ${created.name} (${it.unit}, ${rupees(it.salePrice)}).`,
           };
         }
         case 'convert_quotation': {

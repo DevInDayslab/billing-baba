@@ -10,6 +10,7 @@ import { kbSearchTool } from '../ai-assistant/knowledge';
 import { ToolRegistry } from '../ai-assistant/tool-registry';
 import { createReadTools } from '../ai-assistant/tools/read-tools';
 import { createWriteTools } from '../ai-assistant/tools/write-tools';
+import { DbAuditStore, DbUsageStore } from '../ai-assistant/usage';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { ReportsService } from '../reports/reports.service';
 import { createAssistantHandler } from './assistant.handler';
@@ -108,6 +109,8 @@ function buildHandler(
   const pendingStore = new DbPendingActionStore(db);
   const commerce = createCommercePorts(db);
   const sendDocument = createDocumentSender(config);
+  const usage = new DbUsageStore(db);
+  const audit = new DbAuditStore(db);
   const onboarding = new OnboardingService(
     createOnboardingPorts(db, config, app.log),
   );
@@ -116,6 +119,7 @@ function buildHandler(
     onboarding,
     link: new LinkService(identity, identity),
     confirmation: new ConfirmationService(pendingStore, commerce),
+    usage,
     sendDocument,
     access: new AccessService(identity),
     identity,
@@ -143,6 +147,8 @@ function buildHandler(
           isLicensed: (accountId) => identity.isLicensed(accountId),
           maxCallsPerMinute: 60,
         },
+        // Audit trail of every tool run (tool name and outcome only, never message text).
+        (event) => void audit.record(event).catch(() => {}),
       ),
   });
 }

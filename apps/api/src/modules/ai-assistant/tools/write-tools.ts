@@ -3,13 +3,16 @@ import {
   calculateLineTax,
   resolveTaxType,
 } from '../../../shared/documents/document-tax.service';
+import { resolveReportPeriod } from '../../../shared/reporting/report-period';
 import { normalizeIndianMobile } from '../../../shared/utils/phone-number';
 import type {
   CommercePorts,
   DocLine,
   DocumentPayload,
+  ItemPayload,
   PaymentPayload,
   PendingActionStore,
+  PurchasePayload,
 } from '../actions/types';
 import type { ToolContext, ToolDefinition } from '../tool-registry';
 import { rupees } from './format';
@@ -90,7 +93,7 @@ export function createWriteTools(deps: {
   async function buildDocument(
     ctx: ToolContext,
     input: { party_id: string; lines: z.infer<typeof lineSchema>[] },
-    kind: 'invoice' | 'quotation',
+    kind: 'invoice' | 'quotation' | 'challan',
     validityDays?: number,
   ): Promise<{ payload: DocumentPayload; preview: string; warning?: string }> {
     if (input.lines.length > MAX_LINES)
@@ -105,7 +108,8 @@ export function createWriteTools(deps: {
       );
 
     // Same rule as the app: GST invoices only for GST-registered businesses.
-    const isGstFormal = Boolean(business.gstin);
+    // A delivery challan carries no tax: it only records goods leaving the shop.
+    const isGstFormal = kind === 'challan' ? false : Boolean(business.gstin);
     const taxType = resolveTaxType(
       isGstFormal,
       business.stateCode,
@@ -168,17 +172,24 @@ export function createWriteTools(deps: {
       documentType:
         kind === 'quotation'
           ? 'estimate'
-          : isGstFormal
-            ? 'tax_invoice'
-            : 'bill_of_supply',
-      series: kind === 'quotation' ? 'EST' : 'INV',
+          : kind === 'challan'
+            ? 'delivery_challan'
+            : isGstFormal
+              ? 'tax_invoice'
+              : 'bill_of_supply',
+      series: kind === 'quotation' ? 'EST' : kind === 'challan' ? 'DC' : 'INV',
       isGstFormal,
       lines,
       validityDays,
       total: money(total),
     };
 
-    const title = kind === 'quotation' ? 'Quotation' : 'Sales invoice';
+    const title =
+      kind === 'quotation'
+        ? 'Quotation'
+        : kind === 'challan'
+          ? 'Delivery challan'
+          : 'Sales invoice';
     const preview = [
       `${title} for ${party.name}`,
       '',
@@ -187,7 +198,9 @@ export function createWriteTools(deps: {
       `Total: ${rupees(total)}`,
       kind === 'quotation'
         ? `Valid for: ${validityDays} days`
-        : 'Payment: not recorded (unpaid)',
+        : kind === 'challan'
+          ? 'Goods dispatch only (not a bill)'
+          : 'Payment: not recorded (unpaid)',
     ].join('\n');
 
     let warning: string | undefined;
@@ -207,6 +220,104 @@ export function createWriteTools(deps: {
     };
   }
 
+  async function buildPurchase(
+    ctx: ToolContext,
+    input: {
+      party_id: string;
+      lines: z.infer<typeof lineSchema>[];
+      supplier_invoice_number?: string;
+    },
+  ): Promise<{ payload: PurchasePayload; preview: string }> {
+    const [business, party] = await Promise.all([
+      ports.getBusiness(ctx),
+      ports.getParty(ctx, input.party_id),
+    ]);
+    if (!party)
+      throw new NeedsInfo(
+        'Supplier not found. Use search_parties first and pass its id.',
+      );
+    if (party.type === 'customer')
+      throw new NeedsInfo(
+        `${party.name} is a customer, not a supplier. Ask the owner, or add the supplier first.`,
+      );
+    const isGstFormal = Boolean(business.gstin);
+    const taxType = resolveTaxType(
+      isGstFormal,
+      business.stateCode,
+      party.stateCode,
+    );
+    const lines: DocLine[] = [];
+    const display: {
+      name: string;
+      qty: string;
+      unit: string;
+      rate: string;
+      total: string;
+    }[] = [];
+    let total = 0;
+    let tax = 0;
+    for (const l of input.lines) {
+      const item = await ports.getItem(ctx, l.item_id);
+      if (!item)
+        throw new NeedsInfo(
+          `Item ${l.item_id} not found. Use search_items first.`,
+        );
+      const unit = l.unit?.trim() || item.unit;
+      const rate = l.rate ?? num(item.purchasePrice);
+      if (!Number.isFinite(rate) || rate <= 0) {
+        throw new NeedsInfo(
+          `No purchase price saved for ${item.name}. Ask the owner for the rate.`,
+        );
+      }
+      const taxRate = isGstFormal ? item.taxRate : '0';
+      const calc = calculateLineTax({
+        quantity: String(l.quantity),
+        unitPrice: money(rate),
+        discountAmount: '0',
+        taxType,
+        taxRate,
+      });
+      total += num(calc.lineTotal);
+      tax += num(calc.taxAmount);
+      lines.push({
+        itemId: item.id,
+        itemName: item.name,
+        quantity: String(l.quantity),
+        unit,
+        unitPrice: money(rate),
+        taxRate,
+      });
+      display.push({
+        name: item.name,
+        qty: String(l.quantity),
+        unit,
+        rate: money(rate),
+        total: calc.taxableAmount,
+      });
+    }
+    const payload: PurchasePayload = {
+      partyId: party.id,
+      partyName: party.name,
+      partyStateCode: party.stateCode,
+      isGstFormal,
+      lines,
+      supplierInvoiceNumber: input.supplier_invoice_number?.trim() || null,
+      total: money(total),
+    };
+    const preview = [
+      `Purchase bill from ${party.name}`,
+      ...(payload.supplierInvoiceNumber
+        ? [`Supplier invoice no: ${payload.supplierInvoiceNumber}`]
+        : []),
+      '',
+      previewLines(display),
+      ...(tax > 0 ? ['', `GST: ${rupees(tax)}`] : ['']),
+      `Total: ${rupees(total)}`,
+      'Stock will increase and the amount becomes payable to the supplier.',
+    ].join('\n');
+    return { payload, preview };
+  }
+
   async function store_(
     ctx: ToolContext,
     kind:
@@ -214,7 +325,9 @@ export function createWriteTools(deps: {
       | 'create_quotation'
       | 'create_party'
       | 'convert_quotation'
-      | 'record_payment',
+      | 'record_payment'
+      | 'create_purchase_bill'
+      | 'create_item',
     payload: unknown,
     preview: string,
   ) {
@@ -496,16 +609,24 @@ export function createWriteTools(deps: {
     },
   };
 
+  const modeLabel = (m: PaymentPayload['mode']) =>
+    m === 'upi'
+      ? 'UPI'
+      : m === 'bank_transfer'
+        ? 'Bank transfer'
+        : `${m[0]?.toUpperCase()}${m.slice(1)}`;
+
   const proposePayment: ToolDefinition = {
     name: 'propose_record_payment',
     description:
-      "Prepare recording a payment RECEIVED from a customer, for the owner to confirm. Saves NOTHING. Needs party_id, amount and how they paid (cash, upi, card, cheque or bank_transfer): ask if the owner did not say. It is applied to the customer's oldest unpaid invoices automatically. Payments TO suppliers are not supported yet.",
+      "Prepare recording a payment, for the owner to confirm. Saves NOTHING. direction 'received' = money received from a customer (default); 'paid' = money paid to a supplier. Needs party_id, amount and how it was paid (cash, upi, card, cheque or bank_transfer): ask if the owner did not say. It is applied to the party's oldest unpaid invoices (or purchase bills) automatically.",
     kind: 'propose',
     input: z
       .object({
         party_id: z.string(),
         amount: z.number().positive().max(1_000_000_000),
         mode: z.enum(['cash', 'upi', 'card', 'cheque', 'bank_transfer']),
+        direction: z.enum(['received', 'paid']).default('received'),
       })
       .strict(),
     run: async (ctx, args) => {
@@ -513,53 +634,283 @@ export function createWriteTools(deps: {
         party_id: string;
         amount: number;
         mode: PaymentPayload['mode'];
+        direction: 'received' | 'paid';
       };
       const party = await ports.getParty(ctx, a.party_id);
       if (!party)
         throw new NeedsInfo(
           'Party not found. Use search_parties first and pass its id.',
         );
-      if (party.type === 'supplier')
+      const paid = a.direction === 'paid';
+      if (paid && party.type === 'customer') {
         throw new NeedsInfo(
-          'This is a supplier. Payments to suppliers are not supported on WhatsApp yet.',
+          `${party.name} is a customer. To record money received from them use direction received.`,
         );
+      }
+      if (!paid && party.type === 'supplier') {
+        throw new NeedsInfo(
+          `${party.name} is a supplier. To record money paid to them use direction paid.`,
+        );
+      }
       const amount = Math.round(a.amount * 100) / 100;
 
-      // Settle the oldest unpaid invoices first, as the app's payment screen does.
-      const unpaid = await ports.listUnpaidInvoices(ctx, party.id);
+      // Settle the oldest unpaid invoices (or bills) first, as the app's payment screen does.
+      const unpaid = paid
+        ? await ports.listUnpaidBills(ctx, party.id)
+        : await ports.listUnpaidInvoices(ctx, party.id);
       let remaining = amount;
       const allocations: PaymentPayload['allocations'] = [];
-      for (const inv of unpaid) {
+      for (const doc of unpaid) {
         if (remaining <= 0.004) break;
-        const take = Math.min(remaining, Number(inv.due));
+        const take = Math.min(remaining, Number(doc.due));
         allocations.push({
-          documentId: inv.id,
-          number: inv.number,
+          documentId: doc.id,
+          number: doc.number,
           amount: take.toFixed(2),
         });
         remaining = Math.round((remaining - take) * 100) / 100;
       }
       const payload: PaymentPayload = {
+        direction: a.direction,
         partyId: party.id,
         partyName: party.name,
         amount: amount.toFixed(2),
         mode: a.mode,
         allocations,
       };
+      const docWord = paid ? 'bills' : 'invoices';
       const preview = [
-        'Payment received',
+        paid ? 'Payment made' : 'Payment received',
         '',
-        `From: ${party.name}`,
+        `${paid ? 'To' : 'From'}: ${party.name}`,
         `Amount: ${rupees(amount)}`,
-        `Mode: ${a.mode === 'upi' ? 'UPI' : a.mode === 'bank_transfer' ? 'Bank transfer' : a.mode[0]?.toUpperCase() + a.mode.slice(1)}`,
+        `Mode: ${modeLabel(a.mode)}`,
         allocations.length
           ? `Applied to: ${allocations.map((x) => `${x.number} ${rupees(x.amount)}`).join(', ')}`
-          : 'Applied to: no unpaid invoices, kept on account',
+          : `Applied to: no unpaid ${docWord}, kept on account`,
         ...(remaining > 0.004 && allocations.length
           ? [`Kept on account: ${rupees(remaining)}`]
           : []),
       ].join('\n');
       return store_(ctx, 'record_payment', payload, preview);
+    },
+  };
+
+  const proposePurchase: ToolDefinition = {
+    name: 'propose_purchase_bill',
+    description:
+      "Prepare a purchase bill (goods bought from a supplier) for the owner to confirm. Saves NOTHING. Needs a supplier party_id and lines. Use the owner's stated rate, otherwise the item's saved purchase price (if none is saved ask for the rate). supplier_invoice_number only if stated.",
+    kind: 'propose',
+    input: z
+      .object({
+        party_id: z.string(),
+        lines: z.array(lineSchema).min(1).max(MAX_LINES),
+        supplier_invoice_number: z.string().max(60).optional(),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const { payload, preview } = await buildPurchase(ctx, args as never);
+      return store_(ctx, 'create_purchase_bill', payload, preview);
+    },
+  };
+
+  const proposeChallan: ToolDefinition = {
+    name: 'propose_delivery_challan',
+    description:
+      'Prepare a delivery (sales) challan: goods dispatched to a customer without billing yet. Saves NOTHING. No tax or payment is involved; stock is reduced when confirmed.',
+    kind: 'propose',
+    input: z
+      .object({
+        party_id: z.string(),
+        lines: z.array(lineSchema).min(1).max(MAX_LINES),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const { payload, preview } = await buildDocument(
+        ctx,
+        args as never,
+        'challan',
+      );
+      return store_(ctx, 'create_sale_invoice', payload, preview);
+    },
+  };
+
+  const proposeItem: ToolDefinition = {
+    name: 'propose_create_item',
+    description:
+      'Prepare adding a new inventory item, for the owner to confirm. Saves NOTHING. Needs name, unit (kg, piece, litre, box…) and sale_price. purchase_price, tax_rate, reorder_level and opening_quantity only if the owner states them.',
+    kind: 'propose',
+    input: z
+      .object({
+        name: z.string().min(2).max(120),
+        unit: z.string().min(1).max(20),
+        sale_price: z.number().min(0).max(100_000_000),
+        purchase_price: z.number().min(0).max(100_000_000).optional(),
+        tax_rate: z.number().min(0).max(40).optional(),
+        reorder_level: z.number().min(0).max(1_000_000).optional(),
+        opening_quantity: z.number().min(0).max(1_000_000).optional(),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const a = args as {
+        name: string;
+        unit: string;
+        sale_price: number;
+        purchase_price?: number;
+        tax_rate?: number;
+        reorder_level?: number;
+        opening_quantity?: number;
+      };
+      const name = a.name.trim();
+      const same = (await ports.searchItems(ctx, name)).find(
+        (i) => i.name.toLowerCase() === name.toLowerCase(),
+      );
+      if (same)
+        throw Object.assign(
+          new NeedsInfo(`An item named ${same.name} already exists.`),
+          { code: 'ALREADY_EXISTS' },
+        );
+      const payload: ItemPayload = {
+        name,
+        unit: a.unit.trim().toLowerCase(),
+        salePrice: money(a.sale_price),
+        purchasePrice: money(a.purchase_price ?? 0),
+        taxRate: a.tax_rate !== undefined ? String(a.tax_rate) : null,
+        reorderLevel:
+          a.reorder_level !== undefined ? String(a.reorder_level) : null,
+        openingQuantity:
+          a.opening_quantity !== undefined ? String(a.opening_quantity) : null,
+      };
+      const preview = [
+        'New item',
+        '',
+        `Name: ${payload.name}`,
+        `Unit: ${payload.unit}`,
+        `Sale price: ${rupees(payload.salePrice)}`,
+        ...(a.purchase_price !== undefined
+          ? [`Purchase price: ${rupees(payload.purchasePrice)}`]
+          : []),
+        ...(payload.taxRate !== null ? [`GST: ${payload.taxRate}%`] : []),
+        ...(payload.reorderLevel !== null
+          ? [`Reorder level: ${payload.reorderLevel}`]
+          : []),
+        ...(payload.openingQuantity !== null
+          ? [`Opening stock: ${payload.openingQuantity} ${payload.unit}`]
+          : []),
+      ].join('\n');
+      return store_(ctx, 'create_item', payload, preview);
+    },
+  };
+
+  const DOC_TYPES = [
+    'tax_invoice',
+    'bill_of_supply',
+    'estimate',
+    'delivery_challan',
+    'purchase_bill',
+  ] as const;
+  const PERIODS = [
+    'today',
+    'yesterday',
+    'this_week',
+    'last_week',
+    'this_month',
+    'last_month',
+    'this_year',
+  ] as const;
+  const periodRange = (p: (typeof PERIODS)[number]) => {
+    const r = resolveReportPeriod({ period: p, now: now() });
+    return { from: r.from.toISOString(), to: r.to.toISOString() };
+  };
+
+  const findDocuments: ToolDefinition = {
+    name: 'find_documents',
+    description:
+      'Search invoices, quotations, challans or purchase bills by party, number, type, period, paid status or amount. Use for "kal ke bills", "unpaid invoices", "Sharma ke bills", "INV-120 dikhao".',
+    kind: 'read',
+    input: z
+      .object({
+        party_id: z.string().optional(),
+        number: z.string().max(40).optional(),
+        type: z.enum(DOC_TYPES).optional(),
+        period: z.enum(PERIODS).optional(),
+        status: z.enum(['paid', 'unpaid', 'any']).default('any'),
+        min_amount: z.number().min(0).optional(),
+        max_amount: z.number().min(0).optional(),
+        limit: z.number().int().min(1).max(15).default(8),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const a = args as {
+        party_id?: string;
+        number?: string;
+        type?: string;
+        period?: (typeof PERIODS)[number];
+        status: 'paid' | 'unpaid' | 'any';
+        min_amount?: number;
+        max_amount?: number;
+        limit: number;
+      };
+      const range = a.period ? periodRange(a.period) : {};
+      const rows = await ports.searchDocuments(ctx, {
+        partyId: a.party_id,
+        number: a.number,
+        type: a.type,
+        from: (range as { from?: string }).from,
+        to: (range as { to?: string }).to,
+        limit: a.limit,
+      });
+      const filtered = rows
+        .filter((r) => {
+          const due = Number(r.total) - Number(r.paid);
+          if (a.status === 'paid' && due > 0.004) return false;
+          if (a.status === 'unpaid' && due <= 0.004) return false;
+          if (a.min_amount !== undefined && Number(r.total) < a.min_amount)
+            return false;
+          if (a.max_amount !== undefined && Number(r.total) > a.max_amount)
+            return false;
+          return true;
+        })
+        .slice(0, a.limit);
+      return {
+        count: filtered.length,
+        documents: filtered.map((r) => ({
+          number: r.number,
+          type: r.type.replace(/_/g, ' '),
+          party: r.partyName,
+          date: r.date,
+          total: rupees(r.total),
+          paid: rupees(r.paid),
+          due: rupees(Number(r.total) - Number(r.paid)),
+        })),
+        note: 'At most the latest matches are shown.',
+      };
+    },
+  };
+
+  const countDocs: ToolDefinition = {
+    name: 'count_documents',
+    description:
+      'How many invoices, quotations, challans or purchase bills were created in a period. Use for "pichle hafte kitni quotations banayi".',
+    kind: 'read',
+    input: z
+      .object({
+        type: z.enum(DOC_TYPES),
+        period: z.enum(PERIODS).default('this_month'),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const a = args as {
+        type: (typeof DOC_TYPES)[number];
+        period: (typeof PERIODS)[number];
+      };
+      const range = periodRange(a.period);
+      const count = await ports.countDocuments(ctx, { type: a.type, ...range });
+      return {
+        type: a.type.replace(/_/g, ' '),
+        period: a.period.replace(/_/g, ' '),
+        count,
+      };
     },
   };
 
@@ -620,6 +971,11 @@ export function createWriteTools(deps: {
     proposeParty,
     proposeConvert,
     proposePayment,
+    proposePurchase,
+    proposeChallan,
+    proposeItem,
+    findDocuments,
+    countDocs,
     partyBalance,
     recentDocuments,
     sendPdf,

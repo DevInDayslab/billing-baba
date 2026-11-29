@@ -7,17 +7,21 @@ import { PaymentService } from '../../accounting/payment.service';
 import { AuthRepository } from '../../auth/auth.repository';
 import { ItemService } from '../../inventory/item.service';
 import { PartyService } from '../../parties/party.service';
+import { PurchaseDocumentService } from '../../purchases/purchase-document.service';
 import { ReportsService } from '../../reports/reports.service';
 import { SalesDocumentService } from '../../sales/sales-document.service';
 import type { ToolContext } from '../tool-registry';
 import type {
   CommercePorts,
   ConvertPayload,
+  DocumentFilter,
   DocumentPayload,
   ItemHit,
+  ItemPayload,
   PartyHit,
   PartyPayload,
   PaymentPayload,
+  PurchasePayload,
 } from './types';
 
 /** Real adapters: every write goes through the same services the app uses. */
@@ -26,6 +30,7 @@ export function createCommercePorts(db: Database): CommercePorts {
   const items = new ItemService();
   const sales = new SalesDocumentService();
   const payments = new PaymentService();
+  const purchases = new PurchaseDocumentService();
   const reports = new ReportsService();
   const auth = new AuthRepository(db);
 
@@ -61,6 +66,7 @@ export function createCommercePorts(db: Database): CommercePorts {
     name: String(i.name),
     unit: String(i.base_unit ?? 'piece'),
     salePrice: String(i.sale_price ?? '0'),
+    purchasePrice: String(i.purchase_price ?? '0'),
     taxRate: String(i.default_tax_rate ?? '0'),
     stock: i.quantity != null ? String(i.quantity) : null,
   });
@@ -225,24 +231,201 @@ export function createCommercePorts(db: Database): CommercePorts {
     },
 
     async recordPayment(ctx, p: PaymentPayload) {
+      const paid = p.direction === 'paid';
       const created = await payments.createPayment(
         ctx.businessId,
         ctx.accountId,
         await userId(ctx),
         {
           party_id: p.partyId,
-          direction: 'received',
+          direction: paid ? 'paid' : 'received',
           amount: p.amount,
           payment_mode: p.mode,
           source: 'manual',
           notes: 'Recorded via WhatsApp',
-          allocations: p.allocations.map((a) => ({
-            sales_document_id: a.documentId,
-            allocated_amount: a.amount,
-          })),
+          allocations: p.allocations.map((a) =>
+            paid
+              ? {
+                  purchase_document_id: a.documentId,
+                  allocated_amount: a.amount,
+                }
+              : { sales_document_id: a.documentId, allocated_amount: a.amount },
+          ),
         } as never,
       );
       return { id: created.id };
+    },
+
+    async listUnpaidBills(ctx, partyId) {
+      const res = await purchases.listDocuments(ctx.businessId, ctx.accountId, {
+        page: 1,
+        limit: 100,
+        party_id: partyId,
+        status: 'finalized',
+        document_type: 'purchase_bill',
+        sort: 'document_date',
+        order: 'asc',
+      } as never);
+      return res.data
+        .map((d) => ({
+          id: d.id,
+          number: d.document_number ?? '',
+          due: (Number(d.total_amount) - Number(d.paid_amount)).toFixed(2),
+        }))
+        .filter((d) => Number(d.due) > 0);
+    },
+
+    /** create → add lines → finalize, like the app; the draft is removed if anything fails. */
+    async createPurchaseBill(ctx, bill: PurchasePayload) {
+      const uid = await userId(ctx);
+      const draft = await purchases.createDocument(
+        ctx.businessId,
+        ctx.accountId,
+        uid,
+        {
+          document_type: 'purchase_bill',
+          document_series: 'PB',
+          party_id: bill.partyId,
+          is_gst_formal: bill.isGstFormal,
+          party_state_code: bill.partyStateCode,
+          supplier_invoice_number: bill.supplierInvoiceNumber ?? null,
+        } as never,
+      );
+      try {
+        let order = 0;
+        for (const line of bill.lines) {
+          await purchases.addLine(
+            ctx.businessId,
+            ctx.accountId,
+            uid,
+            draft.id,
+            {
+              item_id: line.itemId,
+              quantity: line.quantity,
+              unit: line.unit,
+              unit_price: line.unitPrice,
+              discount_amount: '0',
+              tax_type: 'none',
+              tax_rate: line.taxRate,
+              tax_inclusive: false,
+              sort_order: order++,
+            } as never,
+          );
+        }
+        const finalized = await purchases.finalizeDocument(
+          ctx.businessId,
+          ctx.accountId,
+          uid,
+          draft.id,
+          {} as never,
+        );
+        const full = await purchases.getDocument(
+          ctx.businessId,
+          ctx.accountId,
+          draft.id,
+        );
+        return {
+          id: draft.id,
+          number: finalized.document_number ?? full.document_number ?? '',
+          total: String(full.total_amount),
+        };
+      } catch (error) {
+        await purchases
+          .deleteDocument(ctx.businessId, ctx.accountId, uid, draft.id)
+          .catch(() => {});
+        throw error;
+      }
+    },
+
+    async createItem(ctx, item: ItemPayload) {
+      const created = await items.createItem(
+        ctx.businessId,
+        ctx.accountId,
+        await userId(ctx),
+        {
+          name: item.name,
+          base_unit: item.unit,
+          item_type: 'product',
+          sale_price: item.salePrice,
+          purchase_price: item.purchasePrice,
+          default_tax_rate: item.taxRate ?? undefined,
+          reorder_level: item.reorderLevel ?? undefined,
+          opening_quantity: item.openingQuantity ?? undefined,
+          has_stock_tracking: true,
+          alternative_item_ids: [],
+          tier_prices: [],
+        } as never,
+      );
+      return { id: created.id, name: created.name };
+    },
+
+    async searchDocuments(ctx, f: DocumentFilter) {
+      const isPurchase = f.type === 'purchase_bill';
+      const query = {
+        page: 1,
+        limit: Math.min(f.limit * 3, 100),
+        ...(f.partyId ? { party_id: f.partyId } : {}),
+        ...(f.number ? { q: f.number } : {}),
+        ...(f.type ? { document_type: f.type } : {}),
+        ...(f.from ? { from: f.from } : {}),
+        ...(f.to ? { to: f.to } : {}),
+        status: 'finalized',
+        sort: 'document_date',
+        order: 'desc',
+      } as never;
+      const res = isPurchase
+        ? await purchases.listDocuments(ctx.businessId, ctx.accountId, query)
+        : await sales.listDocuments(ctx.businessId, ctx.accountId, query);
+      const names = new Map<string, string>();
+      const out = [];
+      for (const d of res.data) {
+        let partyName = isPurchase ? 'Supplier' : 'Walk-in customer';
+        if (d.party_id) {
+          if (!names.has(d.party_id)) {
+            try {
+              names.set(
+                d.party_id,
+                (
+                  await parties.getParty(
+                    ctx.businessId,
+                    ctx.accountId,
+                    d.party_id,
+                  )
+                ).name,
+              );
+            } catch {
+              names.set(d.party_id, partyName);
+            }
+          }
+          partyName = names.get(d.party_id) ?? partyName;
+        }
+        out.push({
+          number: d.document_number ?? '',
+          type: d.document_type,
+          partyName,
+          date: String(d.document_date).slice(0, 10),
+          total: String(d.total_amount),
+          paid: String(d.paid_amount),
+        });
+      }
+      return out;
+    },
+
+    async countDocuments(ctx, f) {
+      const query = {
+        page: 1,
+        limit: 1,
+        document_type: f.type,
+        from: f.from,
+        to: f.to,
+        sort: 'document_date',
+        order: 'desc',
+      } as never;
+      const res =
+        f.type === 'purchase_bill'
+          ? await purchases.listDocuments(ctx.businessId, ctx.accountId, query)
+          : await sales.listDocuments(ctx.businessId, ctx.accountId, query);
+      return (res as { meta: { total: number } }).meta.total;
     },
 
     async findDocument(ctx, number) {

@@ -1,9 +1,12 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
+  date,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   uniqueIndex,
   uuid,
@@ -159,5 +162,42 @@ export const aiPendingActions = pgTable(
   },
   (table) => [
     index('idx_ai_pending_phone_status').on(table.phoneE164, table.status),
+  ],
+);
+
+/** Every tool the assistant ran for an owner (no message text, no arguments). */
+export const aiAuditLog = pgTable(
+  'ai_audit_log',
+  {
+    id: uuidPrimaryKey(),
+    accountId: uuid('account_id').notNull(),
+    businessId: uuid('business_id').notNull(),
+    tool: text('tool').notNull(),
+    ok: boolean('ok').notNull(),
+    errorCode: text('error_code'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_ai_audit_account_created').on(table.accountId, table.createdAt),
+  ],
+);
+
+/** Model usage per account per day (UTC date), for cost tracking and a safety cap. */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    accountId: uuid('account_id').notNull(),
+    day: date('day').notNull(),
+    turns: integer('turns').notNull().default(0),
+    llmCalls: integer('llm_calls').notNull().default(0),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.accountId, table.day],
+      name: 'ai_usage_pkey',
+    }),
   ],
 );
