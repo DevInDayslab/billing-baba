@@ -128,8 +128,10 @@ describe('media input', () => {
 describe('overload fallback', () => {
   test('switches to the fallback model after two overloaded answers', async () => {
     const urls: string[] = [];
-    const fetchImpl = (async (u: string) => {
+    const bodies: string[] = [];
+    const fetchImpl = (async (u: string, init: RequestInit) => {
       urls.push(u);
+      bodies.push(String(init.body));
       if (urls.length < 3) return new Response('{}', { status: 503 });
       return new Response(
         JSON.stringify({
@@ -144,6 +146,8 @@ describe('overload fallback', () => {
     });
     await client.generate({ system: 's', tools: [], contents: [] });
     expect(urls[0]).toContain('gemini-flash-latest');
-    expect(urls[2]).toContain('gemini-2.5-flash');
+    expect(urls[2]).toContain('gemini-flash-lite-latest');
+    expect(bodies[0]).toContain('thinkingBudget');
+    expect(bodies[2]).not.toContain('thinkingBudget');
   });
 });

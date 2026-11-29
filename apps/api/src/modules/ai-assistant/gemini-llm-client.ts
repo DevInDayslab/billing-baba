@@ -45,7 +45,7 @@ export class GeminiLlmClient implements LlmClient {
     this.retryDelays = options.retryDelaysMs ?? [500, 1500, 3000];
     this.fallbackModel =
       options.fallbackModel === undefined
-        ? 'gemini-2.5-flash'
+        ? 'gemini-flash-lite-latest'
         : options.fallbackModel;
   }
 
@@ -67,6 +67,14 @@ export class GeminiLlmClient implements LlmClient {
         thinkingConfig: { thinkingBudget: this.thinkingBudget },
       },
     };
+    // The lite models always think and reject a zero budget.
+    const liteBody = {
+      ...body,
+      generationConfig: {
+        temperature: this.temperature,
+        ...(input.json ? { responseMimeType: 'application/json' } : {}),
+      },
+    };
 
     let lastError: GeminiLlmError | null = null;
     for (let attempt = 0; attempt <= this.retryDelays.length; attempt++) {
@@ -74,18 +82,15 @@ export class GeminiLlmClient implements LlmClient {
       try {
         const model =
           attempt >= 2 && this.fallbackModel ? this.fallbackModel : this.model;
-        response = await this.fetchImpl(
-          `${BASE}/${model}:generateContent`,
-          {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              'x-goog-api-key': this.options.apiKey,
-            },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(this.options.timeoutMs ?? 60_000),
+        response = await this.fetchImpl(`${BASE}/${model}:generateContent`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-goog-api-key': this.options.apiKey,
           },
-        );
+          body: JSON.stringify(model.includes('lite') ? liteBody : body),
+          signal: AbortSignal.timeout(this.options.timeoutMs ?? 60_000),
+        });
       } catch (error) {
         lastError = new GeminiLlmError(
           `network error: ${error instanceof Error ? error.message : 'unknown'}`,
