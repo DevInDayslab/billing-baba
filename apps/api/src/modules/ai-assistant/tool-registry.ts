@@ -110,11 +110,15 @@ export class ToolRegistry {
   }
 
   declarations(): ToolDeclaration[] {
-    return [...this.byName.values()].map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      parameters: toToolSchema(tool.input),
-    }));
+    return [...this.byName.values()].map((tool) => {
+      const parameters = toToolSchema(tool.input);
+      const hasArgs = Object.keys(parameters.properties ?? {}).length > 0;
+      return {
+        name: tool.name,
+        description: tool.description,
+        ...(hasArgs ? { parameters } : {}),
+      };
+    });
   }
 
   async execute(

@@ -117,7 +117,7 @@ describe('searchTerms', () => {
 describe('drive tools', () => {
   test('the model never gets account or business ids as parameters', () => {
     for (const d of registry.declarations()) {
-      expect(JSON.stringify(d.parameters)).not.toMatch(
+      expect(JSON.stringify(d.parameters ?? {})).not.toMatch(
         /account_id|business_id/,
       );
     }

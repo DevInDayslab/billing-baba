@@ -9,7 +9,9 @@ export type GeminiLlmOptions = {
   thinkingBudget?: number;
   temperature?: number;
   fetchImpl?: typeof fetch;
-  /** Per request (audio and PDFs take longer than text). Default 90 s. */
+  /** Used from the third attempt on when the main model is overloaded (429/500/503). */
+  fallbackModel?: string | null;
+  /** Per request (audio and PDFs take longer than text). Default 60 s. */
   timeoutMs?: number;
   /** Retry delays for 429/500/503. */
   retryDelaysMs?: number[];
@@ -33,6 +35,7 @@ export class GeminiLlmClient implements LlmClient {
   private readonly temperature: number;
   private readonly fetchImpl: typeof fetch;
   private readonly retryDelays: number[];
+  private readonly fallbackModel: string | null;
 
   constructor(private readonly options: GeminiLlmOptions) {
     this.model = options.model ?? 'gemini-flash-latest';
@@ -40,6 +43,10 @@ export class GeminiLlmClient implements LlmClient {
     this.temperature = options.temperature ?? 0.2;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.retryDelays = options.retryDelaysMs ?? [500, 1500, 3000];
+    this.fallbackModel =
+      options.fallbackModel === undefined
+        ? 'gemini-2.5-flash'
+        : options.fallbackModel;
   }
 
   async generate(input: {
@@ -65,8 +72,10 @@ export class GeminiLlmClient implements LlmClient {
     for (let attempt = 0; attempt <= this.retryDelays.length; attempt++) {
       let response: Response;
       try {
+        const model =
+          attempt >= 2 && this.fallbackModel ? this.fallbackModel : this.model;
         response = await this.fetchImpl(
-          `${BASE}/${this.model}:generateContent`,
+          `${BASE}/${model}:generateContent`,
           {
             method: 'POST',
             headers: {
@@ -74,7 +83,7 @@ export class GeminiLlmClient implements LlmClient {
               'x-goog-api-key': this.options.apiKey,
             },
             body: JSON.stringify(body),
-            signal: AbortSignal.timeout(this.options.timeoutMs ?? 90_000),
+            signal: AbortSignal.timeout(this.options.timeoutMs ?? 60_000),
           },
         );
       } catch (error) {

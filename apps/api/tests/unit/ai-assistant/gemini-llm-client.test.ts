@@ -124,3 +124,26 @@ describe('media input', () => {
     expect(JSON.stringify(body.contents)).toContain('inlineData');
   });
 });
+
+describe('overload fallback', () => {
+  test('switches to the fallback model after two overloaded answers', async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (u: string) => {
+      urls.push(u);
+      if (urls.length < 3) return new Response('{}', { status: 503 });
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { role: 'model', parts: [{ text: 'ok' }] } }],
+        }),
+      );
+    }) as unknown as typeof fetch;
+    const client = new GeminiLlmClient({
+      apiKey: 'k',
+      fetchImpl,
+      retryDelaysMs: [0, 0, 0],
+    });
+    await client.generate({ system: 's', tools: [], contents: [] });
+    expect(urls[0]).toContain('gemini-flash-latest');
+    expect(urls[2]).toContain('gemini-2.5-flash');
+  });
+});

@@ -23,7 +23,8 @@ export type ToolSchema = {
 export type ToolDeclaration = {
   name: string;
   description: string;
-  parameters: ToolSchema;
+  /** Omitted for tools without arguments (Gemini rejects an object with no properties). */
+  parameters?: ToolSchema;
 };
 
 export type LlmUsage = { inputTokens: number; outputTokens: number };

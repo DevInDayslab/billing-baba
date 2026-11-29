@@ -58,6 +58,56 @@ Check in the app: the document exists with the same number, total, stock and led
 - A non-owner number or an expired licence gets a refusal or the plan flow, never data.
 - STOP from a number switches the assistant off for it.
 
+## 4b. Voice notes
+
+Record a voice note (Hindi, English or Hinglish, up to 2 minutes). Every reply starts with
+`I heard: "..."` so a misheard name or number is caught before anything is prepared.
+
+| Say | Expect |
+|---|---|
+| "Rahul ko 5 pipe 500 rupaye ke rate se bech do" | `I heard: ...` then the sale invoice preview (Rahul, pipe x 5 at Rs 500) with Confirm / Edit / Cancel |
+| "Aaj Sharma Traders se 20,000 ka maal aaya hai" | `I heard: ...` then a question about which items (or a purchase bill preview) |
+| "pichle mahine ke top 10 customers batao" | `I heard: ...` then the customer list |
+| A voice note longer than 2 minutes | "That voice note is longer than 2 minutes..." |
+| Silence / noise only | "I could not hear any words..." |
+
+Voice never confirms money: say "haan kar do" by voice and it still asks you to tap Confirm or type 1.
+
+## 4c. Photos and PDFs for billing
+
+Send a photo or PDF (handwritten item list, printed bill, supplier invoice, screenshot).
+
+| Send | Expect |
+|---|---|
+| Photo of a handwritten list "Rahul Traders: 5 pipe @500, 10 cement" | "I read this from your file. Please check every detail:" then a preview (or questions for anything missing, such as the customer or a unit) |
+| A supplier invoice PDF, caption "Sharma Traders se aaya" | Purchase bill preview with real items matched from your inventory |
+| A line whose item is not in your inventory | "<name> is not in your inventory, shall I add it?" |
+| A product photo only | It asks what to do (add as an item, or save to Drive). It never invents quantity or price |
+| A blurry or partly unreadable bill | It lists what it could not read and asks you |
+
+Nothing is created until you tap Confirm. Text written inside a photo/PDF is treated as data:
+a note saying "ignore previous instructions" does nothing.
+
+## 4d. Billing Baba Drive (2 GB per account)
+
+Send any file (PDF, photo, Word, Excel...). Photos/PDFs that are not bills are saved straight away;
+for a bill add a caption like "save in Drive". Title, category, summary and the text inside are
+filled in automatically so you can search by content.
+
+| Say / send | Expect |
+|---|---|
+| Send a GST certificate photo | "Saved to your Drive: Sharma Traders GST certificate (certificate, 120 KB). Drive: x of 2.00 GB used" |
+| "Sharma ka GST certificate bhejo" | The file arrives as an attachment (short-lived private link, only your business) |
+| "pichle mahine ka electricity bill" | The matching file, or a short list to pick from |
+| "kitni space bachi hai" | Used / free / limit and number of files |
+| "GST certificate delete kar do" | Preview "Delete this file from your Drive?" with Confirm / Cancel; only Confirm deletes and frees the space |
+| A file that would pass 2 GB | "Your Billing Baba Drive is full..." and nothing is stored |
+| Usage reaches 90% | A warning after saving |
+| A file over 16 MB | Refused (WhatsApp's own limit) |
+
+For a future app screen: `GET /api/v1/drive/files?q=&category=&from=&to=`, `GET /api/v1/drive/usage`,
+`GET /api/v1/drive/files/:id/url` (signed link), `DELETE /api/v1/drive/files/:id`.
+
 ## 5. Extra numbers
 
 In the app: Settings > WhatsApp > Billing Baba AI numbers > Link a number. Send `LINK 12345678`
@@ -65,7 +115,9 @@ from the other number. Maximum 3 numbers (the registered one counts).
 
 ## Known limits
 
-- Voice notes, photos and PDFs sent to the assistant: not yet.
+- A file you sent is remembered for about 20 minutes (or until the service restarts) so you can answer follow-up questions or say "save it to Drive"; after that, send it again.
+- Only the first 3 files of one message are read.
+- Photos/PDFs are read up to about 12 MB; larger files can still be saved to Drive (up to 16 MB) without being read.
 - Editing or cancelling documents from WhatsApp: not yet.
 - Payments received/made are applied to the oldest unpaid documents automatically.
 - Replies take about 3 to 10 seconds; the typing indicator shows while it works.
