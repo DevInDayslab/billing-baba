@@ -185,7 +185,11 @@ export class DbDriveStore implements DriveStore {
       .select()
       .from(driveFiles)
       .where(and(...conditions))
-      .orderBy(sql`${total} desc`, desc(driveFiles.createdAt))
+      .orderBy(
+        ...(terms.length
+          ? [sql`${total} desc`, desc(driveFiles.createdAt)]
+          : [desc(driveFiles.createdAt)]),
+      )
       .limit(filter.limit)
       .offset(filter.offset ?? 0);
     return rows.map(toFile);
