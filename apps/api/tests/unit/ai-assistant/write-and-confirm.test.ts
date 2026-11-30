@@ -1298,3 +1298,69 @@ describe('editing and cancelling existing documents', () => {
     expect(ports.cancelled).toEqual(['doc-old']);
   });
 });
+
+describe('adding many at once', () => {
+  const many = {
+    parties: [
+      { name: 'Naitik Shah', mobile: '9810000011', party_type: 'customer' },
+      { name: 'Kiran Gupta', mobile: '9810000022', party_type: 'supplier' },
+    ],
+    items: [
+      { name: 'TV', unit: 'piece', sale_price: 96000, purchase_price: 80000 },
+      { name: 'AC', unit: 'piece', sale_price: 60000, purchase_price: 50000 },
+      { name: 'Fan', unit: 'piece', sale_price: 2500 },
+    ],
+  };
+
+  test('one preview lists everything and one Confirm saves it all', async () => {
+    const r = await run('propose_create_many', many);
+    expect(r.ok).toBe(true);
+    expect(store.actions).toHaveLength(1);
+    const preview = store.actions[0]?.previewText ?? '';
+    expect(preview).toContain('Parties (2)');
+    expect(preview).toContain('Items (3)');
+    expect(preview).toContain('TV');
+    const svc = new ConfirmationService(store, ports, () => T0);
+    const done = await svc.handle('+919811111111', '1');
+    expect(done?.kind).toBe('done');
+    expect(done?.kind === 'done' && done.reply).toContain(
+      '2 parties and 3 items',
+    );
+    expect(done?.kind === 'done' && done.continues).toBe(true);
+    expect(ports.created.parties).toHaveLength(2);
+  });
+
+  test('bad or placeholder numbers, duplicates and empty requests are refused before any preview', async () => {
+    expect(
+      (
+        await run('propose_create_many', {
+          parties: [{ name: 'A B', mobile: '12345' }],
+          items: [],
+        })
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await run('propose_create_many', {
+          parties: [{ name: 'A B', mobile: '9999999999' }],
+          items: [],
+        })
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await run('propose_create_many', {
+          parties: [
+            { name: 'A B', mobile: '9810000011' },
+            { name: 'C D', mobile: '9810000011' },
+          ],
+          items: [],
+        })
+      ).ok,
+    ).toBe(false);
+    expect(
+      (await run('propose_create_many', { parties: [], items: [] })).ok,
+    ).toBe(false);
+    expect(store.actions).toHaveLength(0);
+  });
+});

@@ -10,6 +10,7 @@ import type {
   DocLine,
   DocumentPayload,
   ItemPayload,
+  PartyPayload,
   PaymentPayload,
   PendingActionStore,
   PurchasePayload,
@@ -322,6 +323,7 @@ export function createWriteTools(deps: {
   async function store_(
     ctx: ToolContext,
     kind:
+      | 'create_many'
       | 'replace_document'
       | 'cancel_document'
       | 'create_sale_invoice'
@@ -945,6 +947,136 @@ export function createWriteTools(deps: {
     },
   };
 
+  const manyItem = z
+    .object({
+      name: z.string().min(2).max(120),
+      unit: z.string().min(1).max(20),
+      sale_price: z.number().min(0).max(100_000_000),
+      purchase_price: z.number().min(0).max(100_000_000).optional(),
+      tax_rate: z.number().min(0).max(40).optional(),
+      reorder_level: z.number().min(0).max(1_000_000).optional(),
+      opening_quantity: z.number().min(0).max(1_000_000).optional(),
+    })
+    .strict();
+  const manyParty = z
+    .object({
+      name: z.string().min(2).max(120),
+      mobile: z.string().min(10).max(16),
+      party_type: z.enum(['customer', 'supplier']).default('customer'),
+    })
+    .strict();
+
+  const proposeMany: ToolDefinition = {
+    name: 'propose_create_many',
+    description:
+      'Prepare adding SEVERAL new parties and/or items at once, for the owner to approve with ONE tap. ALWAYS use this instead of calling propose_create_party / propose_create_item repeatedly when two or more things must be added. Each party needs a real 10-digit mobile; each item needs a unit and sale_price (ask first if a price or number is missing; never guess). Saves NOTHING until the owner confirms.',
+    kind: 'propose',
+    input: z
+      .object({
+        parties: z.array(manyParty).max(30).default([]),
+        items: z.array(manyItem).max(30).default([]),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const a = args as {
+        parties: z.infer<typeof manyParty>[];
+        items: z.infer<typeof manyItem>[];
+      };
+      if (a.parties.length + a.items.length === 0)
+        throw new NeedsInfo('Nothing to add.');
+      const parties: PartyPayload[] = [];
+      const items: ItemPayload[] = [];
+      const skipped: string[] = [];
+      const seenMobile = new Set<string>();
+      for (const p of a.parties) {
+        const mobile = normalizeIndianMobile(p.mobile);
+        if (!mobile.ok)
+          throw new NeedsInfo(
+            `The mobile number for ${p.name} is not valid. Ask the owner to type the 10-digit number.`,
+          );
+        const digits = mobile.e164.replace(/^\+91/, '');
+        if (/^(\d)\1{9}$/.test(digits) || digits === '1234567890')
+          throw new NeedsInfo(
+            `The number for ${p.name} looks like a placeholder. Ask the owner to type the real 10-digit number.`,
+          );
+        if (seenMobile.has(digits))
+          throw new NeedsInfo(
+            `Two parties have the same mobile number (${digits}). Ask which is right.`,
+          );
+        seenMobile.add(digits);
+        const existing = (await ports.searchParties(ctx, digits)).find((x) =>
+          (x.mobile ?? '').endsWith(digits),
+        );
+        if (existing) {
+          skipped.push(`${p.name} (mobile already used by ${existing.name})`);
+          continue;
+        }
+        parties.push({
+          name: p.name.trim(),
+          mobile: digits,
+          partyType: p.party_type,
+          gstin: null,
+        });
+      }
+      for (const it of a.items) {
+        const name = it.name.trim();
+        const same = (await ports.searchItems(ctx, name)).find(
+          (i) => i.name.toLowerCase() === name.toLowerCase(),
+        );
+        if (same) {
+          skipped.push(`${same.name} (already in your inventory)`);
+          continue;
+        }
+        items.push({
+          name,
+          unit: it.unit.trim().toLowerCase(),
+          salePrice: money(it.sale_price),
+          purchasePrice: money(it.purchase_price ?? 0),
+          taxRate: it.tax_rate !== undefined ? String(it.tax_rate) : null,
+          reorderLevel:
+            it.reorder_level !== undefined ? String(it.reorder_level) : null,
+          openingQuantity:
+            it.opening_quantity !== undefined
+              ? String(it.opening_quantity)
+              : null,
+        });
+      }
+      if (parties.length + items.length === 0)
+        throw new NeedsInfo(
+          `Everything is already there: ${skipped.join(', ')}. Continue with the owner's request using the existing records.`,
+        );
+      const lines: string[] = ['Add these to your records:'];
+      if (parties.length) {
+        lines.push('', `Parties (${parties.length})`);
+        parties.forEach((p, i) =>
+          lines.push(
+            `${i + 1}. ${p.name} - ${p.mobile} (${p.partyType === 'supplier' ? 'Supplier' : 'Customer'})`,
+          ),
+        );
+      }
+      if (items.length) {
+        lines.push('', `Items (${items.length})`);
+        items.forEach((it, i) =>
+          lines.push(
+            `${i + 1}. ${it.name} - ${it.unit} - sale ${rupees(it.salePrice)}${
+              Number(it.purchasePrice) > 0
+                ? `, purchase ${rupees(it.purchasePrice)}`
+                : ''
+            }${it.taxRate !== null ? `, GST ${it.taxRate}%` : ''}`,
+          ),
+        );
+      }
+      if (skipped.length)
+        lines.push('', `Skipped (already there): ${skipped.join(', ')}`);
+      return store_(
+        ctx,
+        'create_many',
+        { parties, items } as never,
+        lines.join('\n'),
+      );
+    },
+  };
+
   const DOC_TYPES = [
     'tax_invoice',
     'bill_of_supply',
@@ -1112,6 +1244,7 @@ export function createWriteTools(deps: {
     searchItems,
     proposeInvoice,
     proposeQuotation,
+    proposeMany,
     getDocument,
     proposeEdit,
     proposeCancel,

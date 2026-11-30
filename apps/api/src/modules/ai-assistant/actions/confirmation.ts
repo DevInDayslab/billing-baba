@@ -312,6 +312,52 @@ export class ConfirmationService {
             },
           };
         }
+        case 'create_many': {
+          const m = action.payload as import('./types').CreateManyPayload;
+          const addedNames: string[] = [];
+          const failed: string[] = [];
+          let parties = 0;
+          let items = 0;
+          const why = (e: unknown) =>
+            (e instanceof Error ? e.message : 'failed').slice(0, 80);
+          for (const p of m.parties) {
+            try {
+              await this.ports.createParty(ctx, p);
+              parties += 1;
+              addedNames.push(p.name);
+            } catch (e) {
+              failed.push(`${p.name}: ${why(e)}`);
+            }
+          }
+          for (const it of m.items) {
+            try {
+              await this.ports.createItem(ctx, it);
+              items += 1;
+              addedNames.push(it.name);
+            } catch (e) {
+              failed.push(`${it.name}: ${why(e)}`);
+            }
+          }
+          if (addedNames.length === 0) {
+            await this.store.fail(action.id, failed.join('; '));
+            return {
+              kind: 'failed',
+              reply: `I could not add them: ${failed.join('; ')}. Nothing was saved.`,
+            };
+          }
+          await this.store.complete(action.id, { parties, items });
+          const counts = [
+            parties ? `${parties} ${parties === 1 ? 'party' : 'parties'}` : '',
+            items ? `${items} ${items === 1 ? 'item' : 'items'}` : '',
+          ]
+            .filter(Boolean)
+            .join(' and ');
+          return {
+            kind: 'done',
+            continues: true,
+            reply: `✅ Added ${counts}: ${addedNames.join(', ')}.${failed.length ? `\n⚠️ Not added: ${failed.join('; ')}` : ''}`,
+          };
+        }
         case 'update_invoice_template': {
           const u = action.payload as import('./types').UpdateTemplatePayload;
           if (!this.branding) throw new Error('Templates are not available');

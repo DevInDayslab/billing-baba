@@ -78,6 +78,7 @@ Every create shows a **preview with Confirm / Edit / Cancel** (or reply 1 / 2 / 
 | 3.9 | Kapoor Wholesale se 50 LED bulb aaye 62 rate se | Purchase bill preview | Purchase bill (PB series), stock up |
 | 3.10 | Mehta Stores ne 5000 diye (then answer "UPI") | Payment preview listing the oldest unpaid invoices it settles | Payment recorded |
 | 3.11 | Sharma Traders ko 3000 de diye cash | "Payment made" preview | Recorded against purchase bills |
+| 3.11b | "Naya customer Sunil Verma 9810000033 ke liye quotation: 2 Smart TV 40000, 1 Washing Machine 30000, 3 Fridge 25000. Sab naye items hain" | ONE preview "Add these to your records" listing the party and all items; one Confirm adds them all, then the quotation preview follows by itself (no one-by-one approvals) | |
 | 3.12 | Zorbo ko 3 gadget bech do (unknown customer) | Says the party is not found and offers to add them (needs name and 10-digit mobile) | |
 
 Checks in the app after confirming: document number, total, stock and party ledger agree.

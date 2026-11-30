@@ -119,7 +119,14 @@ export type UpdateTemplatePayload = {
 
 export type SendToPartyPayload = import('./sharing').ShareTarget;
 
+/** Several new parties and items approved with one tap. */
+export type CreateManyPayload = {
+  parties: PartyPayload[];
+  items: ItemPayload[];
+};
+
 export type ActionKind =
+  | 'create_many'
   | 'update_invoice_template'
   | 'send_to_party'
   | 'replace_document'
@@ -144,7 +151,8 @@ export type ActionPayload =
   | ReplaceDocumentPayload
   | CancelDocumentPayload
   | UpdateTemplatePayload
-  | SendToPartyPayload;
+  | SendToPartyPayload
+  | CreateManyPayload;
 
 export type PendingAction = {
   id: string;
