@@ -504,6 +504,69 @@ export function createCommercePorts(db: Database): CommercePorts {
       return out;
     },
 
+    async getDocumentDetail(ctx, number) {
+      const res = await sales.listDocuments(ctx.businessId, ctx.accountId, {
+        page: 1,
+        limit: 10,
+        q: number,
+        sort: 'document_date',
+        order: 'desc',
+      } as never);
+      const hit = res.data.find(
+        (d) => (d.document_number ?? '').toLowerCase() === number.toLowerCase(),
+      );
+      if (!hit) return null;
+      const lines = await sales.listLines(
+        ctx.businessId,
+        ctx.accountId,
+        hit.id,
+      );
+      let partyName = 'Walk-in customer';
+      if (hit.party_id) {
+        try {
+          partyName = (
+            await parties.getParty(ctx.businessId, ctx.accountId, hit.party_id)
+          ).name;
+        } catch {
+          /* keep the default */
+        }
+      }
+      const outLines = [];
+      for (const l of lines) {
+        const item = await this.getItem(ctx, l.item_id);
+        outLines.push({
+          itemId: l.item_id,
+          itemName: item?.name ?? 'Item',
+          quantity: String(Number(l.quantity)),
+          unit: l.unit,
+          rate: String(Number(l.unit_price)),
+        });
+      }
+      const notes = (hit as { notes?: string | null }).notes ?? '';
+      const validity = /Valid for (\d+) days/i.exec(notes)?.[1];
+      return {
+        id: hit.id,
+        number: hit.document_number ?? number,
+        type: hit.document_type,
+        status: hit.status,
+        partyId: hit.party_id,
+        partyName,
+        total: String(hit.total_amount),
+        paid: String(hit.paid_amount ?? '0'),
+        validityDays: validity ? Number(validity) : null,
+        lines: outLines,
+      };
+    },
+
+    async cancelDocument(ctx, documentId) {
+      await sales.cancelDocument(
+        ctx.businessId,
+        ctx.accountId,
+        await userId(ctx),
+        documentId,
+      );
+    },
+
     async findRecentSimilar(ctx, { partyId, total, type }) {
       const since = new Date(Date.now() - 15 * 60_000);
       const [row] = await db

@@ -83,6 +83,7 @@ export function createWriteTools(deps: {
       type: string;
       number: string;
       caption: string;
+      partyName?: string;
     },
   ) => Promise<boolean>;
   now?: () => Date;
@@ -321,6 +322,8 @@ export function createWriteTools(deps: {
   async function store_(
     ctx: ToolContext,
     kind:
+      | 'replace_document'
+      | 'cancel_document'
       | 'create_sale_invoice'
       | 'create_quotation'
       | 'create_party'
@@ -440,6 +443,129 @@ export function createWriteTools(deps: {
         a.validity_days ?? 15,
       );
       return store_(ctx, 'create_quotation', payload, preview);
+    },
+  };
+
+  const kindOf = (type: string): 'invoice' | 'quotation' | 'challan' | null =>
+    type === 'estimate'
+      ? 'quotation'
+      : type === 'delivery_challan'
+        ? 'challan'
+        : type === 'tax_invoice' || type === 'bill_of_supply'
+          ? 'invoice'
+          : null;
+
+  const getDocument: ToolDefinition = {
+    name: 'get_document',
+    description:
+      'Look at one invoice, quotation or challan by its number (for example EST5, INV12): party, status, paid amount and every line with item_id, quantity, unit and rate. Use it before editing or cancelling a document.',
+    kind: 'read',
+    input: z.object({ document_number: z.string().min(1).max(40) }).strict(),
+    run: async (ctx, args) => {
+      const d = await ports.getDocumentDetail(
+        ctx,
+        (args as { document_number: string }).document_number.trim(),
+      );
+      if (!d) throw new NeedsInfo('No document with that number.');
+      return {
+        number: d.number,
+        type: d.type,
+        status: d.status,
+        party_id: d.partyId,
+        party: d.partyName,
+        total: rupees(d.total),
+        paid: rupees(d.paid),
+        valid_days: d.validityDays,
+        lines: d.lines.map((l) => ({
+          item_id: l.itemId,
+          item: l.itemName,
+          quantity: l.quantity,
+          unit: l.unit,
+          rate: l.rate,
+        })),
+      };
+    },
+  };
+
+  const editGuard = async (ctx: ToolContext, number: string) => {
+    const d = await ports.getDocumentDetail(ctx, number.trim());
+    if (!d) throw new NeedsInfo('No document with that number.');
+    if (d.status !== 'finalized')
+      throw new NeedsInfo(
+        `${d.number} is ${d.status}, so it cannot be changed here.`,
+      );
+    if (num(d.paid) > 0)
+      throw new NeedsInfo(
+        `${d.number} already has a payment of ${rupees(d.paid)} recorded. Tell the owner to change it in the Billing Baba app.`,
+      );
+    if (!kindOf(d.type))
+      throw new NeedsInfo('This type of document cannot be changed here.');
+    return d;
+  };
+
+  const proposeEdit: ToolDefinition = {
+    name: 'propose_edit_document',
+    description:
+      'Prepare a CORRECTED version of an existing invoice, quotation or challan. Finalized documents cannot be changed in place (same in the app), so on confirmation a new corrected document is created and the old one is cancelled. Call get_document first, then pass the COMPLETE final list of lines (unchanged lines too), and party_id only if the party changes. Saves NOTHING until the owner confirms. Not possible for documents that already have a payment.',
+    kind: 'propose',
+    input: z
+      .object({
+        document_number: z.string().min(1).max(40),
+        lines: z.array(lineSchema).min(1).max(MAX_LINES),
+        party_id: z.string().optional(),
+        validity_days: z.number().int().min(1).max(365).optional(),
+      })
+      .strict(),
+    run: async (ctx, args) => {
+      const a = args as {
+        document_number: string;
+        lines: z.infer<typeof lineSchema>[];
+        party_id?: string;
+        validity_days?: number;
+      };
+      const old = await editGuard(ctx, a.document_number);
+      const partyId = a.party_id ?? old.partyId;
+      if (!partyId)
+        throw new NeedsInfo('Which party is this for? Ask the owner.');
+      const kind = kindOf(old.type) as 'invoice' | 'quotation' | 'challan';
+      const { payload, preview } = await buildDocument(
+        ctx,
+        { party_id: partyId, lines: a.lines },
+        kind,
+        kind === 'quotation'
+          ? (a.validity_days ?? old.validityDays ?? 15)
+          : undefined,
+      );
+      return store_(
+        ctx,
+        'replace_document',
+        {
+          oldDocumentId: old.id,
+          oldNumber: old.number,
+          doc: payload,
+        },
+        `Correct ${old.number}: a new corrected document replaces it and ${old.number} is cancelled.\n\n${preview}`,
+      );
+    },
+  };
+
+  const proposeCancel: ToolDefinition = {
+    name: 'propose_cancel_document',
+    description:
+      'Prepare cancelling an existing invoice, quotation or challan, for the owner to confirm. Saves NOTHING yet. Not possible for documents that already have a payment.',
+    kind: 'propose',
+    input: z.object({ document_number: z.string().min(1).max(40) }).strict(),
+    run: async (ctx, args) => {
+      const old = await editGuard(
+        ctx,
+        (args as { document_number: string }).document_number,
+      );
+      return store_(
+        ctx,
+        'cancel_document',
+        { documentId: old.id, number: old.number, partyName: old.partyName },
+        `Cancel ${old.number} for ${old.partyName} (${rupees(old.total)})?\nStock and accounts are reversed.`,
+      );
     },
   };
 
@@ -966,6 +1092,7 @@ export function createWriteTools(deps: {
         type: pick.type,
         number: pick.number,
         caption: `${pick.number} - ${pick.partyName} - ${rupees(pick.total)}`,
+        partyName: pick.partyName,
       });
       if (!ok) {
         throw new NeedsInfo(
@@ -985,6 +1112,9 @@ export function createWriteTools(deps: {
     searchItems,
     proposeInvoice,
     proposeQuotation,
+    getDocument,
+    proposeEdit,
+    proposeCancel,
     proposeParty,
     proposeConvert,
     proposePayment,

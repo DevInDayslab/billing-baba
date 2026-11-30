@@ -4,6 +4,7 @@ import { formatBytes } from '../../drive/drive.types';
 import type { AttachmentHold } from '../../media/attachment-hold';
 import { describeAttachment } from '../../media/intake';
 import { saveHeldToDrive } from '../../media/save-held';
+import { driveFileName } from '../../whatsapp/file-names';
 import type { DriveDeletePayload, PendingActionStore } from '../actions/types';
 import type { ToolDefinition } from '../tool-registry';
 
@@ -90,7 +91,7 @@ export function createDriveTools(deps: {
   /** Delivers a file by short-lived signed link on WhatsApp. */
   sendFile?: (
     phoneE164: string,
-    file: { url: string; caption: string },
+    file: { url: string; caption: string; fileName?: string },
   ) => Promise<boolean>;
   /** A short-lived web link where the owner can upload a file of any size (null when not available). */
   uploadLink?: (scope: {
@@ -165,6 +166,7 @@ export function createDriveTools(deps: {
       const ok = await deps.sendFile(ctx.phoneE164, {
         url: link.url,
         caption: link.file.title.slice(0, 200),
+        fileName: driveFileName(link.file.title, link.file.mimeType),
       });
       if (!ok)
         throw new NeedsInfo(

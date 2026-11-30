@@ -1,6 +1,7 @@
 import { AppError } from '../../../shared/errors/app-error';
 import { rupees } from '../tools/format';
 import type {
+  CancelDocumentPayload,
   CommercePorts,
   ConvertPayload,
   DocumentPayload,
@@ -11,6 +12,7 @@ import type {
   PendingAction,
   PendingActionStore,
   PurchasePayload,
+  ReplaceDocumentPayload,
 } from './types';
 
 const MODE_LABEL: Record<PaymentPayload['mode'], string> = {
@@ -270,6 +272,48 @@ export class ConfirmationService {
           return {
             kind: 'done',
             reply: `🗑️ Deleted "${removed.title}" from your Drive.`,
+          };
+        }
+        case 'replace_document': {
+          const r = action.payload as ReplaceDocumentPayload;
+          // Create the corrected one first: if that fails the original stays untouched.
+          const created = await this.ports.createDocument(ctx, r.doc);
+          let note = `${r.oldNumber} is cancelled.`;
+          try {
+            await this.ports.cancelDocument(ctx, r.oldDocumentId);
+          } catch {
+            note = `I could not cancel ${r.oldNumber} automatically: please cancel it in the Billing Baba app so only ${created.number} remains.`;
+          }
+          await this.store.complete(action.id, {
+            id: created.id,
+            number: created.number,
+          });
+          const label =
+            r.doc.documentType === 'estimate'
+              ? 'Quotation'
+              : r.doc.documentType === 'delivery_challan'
+                ? 'Delivery challan'
+                : 'Invoice';
+          return {
+            kind: 'done',
+            reply: `✅ ${label} corrected: ${created.number} created for ${r.doc.partyName} (total ${rupees(created.total)}).\n${note}`,
+            document: {
+              id: created.id,
+              number: created.number,
+              label,
+              type: r.doc.documentType,
+              total: created.total,
+              partyName: r.doc.partyName,
+            },
+          };
+        }
+        case 'cancel_document': {
+          const c = action.payload as CancelDocumentPayload;
+          await this.ports.cancelDocument(ctx, c.documentId);
+          await this.store.complete(action.id, { cancelled: true });
+          return {
+            kind: 'done',
+            reply: `✅ ${c.number} for ${c.partyName} is cancelled.`,
           };
         }
         case 'convert_quotation': {

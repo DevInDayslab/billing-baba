@@ -80,7 +80,41 @@ export type DriveDeletePayload = {
   fileSize: number;
 };
 
+/** Finalized documents cannot be changed in the app either: an edit replaces the document. */
+export type ReplaceDocumentPayload = {
+  oldDocumentId: string;
+  oldNumber: string;
+  doc: DocumentPayload;
+};
+
+export type CancelDocumentPayload = {
+  documentId: string;
+  number: string;
+  partyName: string;
+};
+
+export type DocumentDetail = {
+  id: string;
+  number: string;
+  type: string;
+  status: string;
+  partyId: string | null;
+  partyName: string;
+  total: string;
+  paid: string;
+  validityDays: number | null;
+  lines: {
+    itemId: string;
+    itemName: string;
+    quantity: string;
+    unit: string;
+    rate: string;
+  }[];
+};
+
 export type ActionKind =
+  | 'replace_document'
+  | 'cancel_document'
   | 'delete_drive_file'
   | 'create_party'
   | 'create_sale_invoice'
@@ -97,7 +131,9 @@ export type ActionPayload =
   | PaymentPayload
   | PurchasePayload
   | ItemPayload
-  | DriveDeletePayload;
+  | DriveDeletePayload
+  | ReplaceDocumentPayload
+  | CancelDocumentPayload;
 
 export type PendingAction = {
   id: string;
@@ -240,6 +276,13 @@ export interface CommercePorts {
       total: string;
     }[]
   >;
+  /** One sales document with its lines, by number (any status). */
+  getDocumentDetail(
+    ctx: ToolContext,
+    number: string,
+  ): Promise<DocumentDetail | null>;
+  /** Cancels a finalized sales document (stock and ledger are reversed by the app's own rules). */
+  cancelDocument(ctx: ToolContext, documentId: string): Promise<void>;
   /** A recent document for the same party and total (duplicate hint). */
   findRecentSimilar(
     ctx: ToolContext,

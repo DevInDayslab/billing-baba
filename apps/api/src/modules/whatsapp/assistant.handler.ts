@@ -259,6 +259,7 @@ export function createAssistantHandler(deps: AssistantDeps) {
             type: outcome.document.type,
             number: outcome.document.number,
             caption: `${outcome.document.number} - ${outcome.document.partyName}`,
+            partyName: outcome.document.partyName,
           });
           if (!sentPdf) {
             await reply(
@@ -280,6 +281,7 @@ export function createAssistantHandler(deps: AssistantDeps) {
               type: doc.type,
               number: doc.number,
               caption: `${doc.number} - ${doc.partyName} (updated with the payment)`,
+              partyName: doc.partyName,
               fresh: true,
             });
             if (!ok)

@@ -173,6 +173,20 @@ class FakePorts implements CommercePorts {
     partyName: string;
     total: string;
   }[] = [];
+  detail:
+    | import('../../../src/modules/ai-assistant/actions/types').DocumentDetail
+    | null = null;
+  cancelled: string[] = [];
+  failCancel = false;
+  async getDocumentDetail(_c: ToolContext, n: string) {
+    return this.detail && this.detail.number.toLowerCase() === n.toLowerCase()
+      ? this.detail
+      : null;
+  }
+  async cancelDocument(_c: ToolContext, id: string) {
+    if (this.failCancel) throw new Error('cannot cancel');
+    this.cancelled.push(id);
+  }
   async findDocument(_c: ToolContext, n: string) {
     return this.docs.filter((d) =>
       d.number.toLowerCase().includes(n.toLowerCase()),
@@ -1187,5 +1201,100 @@ describe('placeholder phone numbers', () => {
       );
       expect(r.ok).toBe(false);
     }
+  });
+});
+
+describe('editing and cancelling existing documents', () => {
+  const quotation = () => ({
+    id: 'doc-old',
+    number: 'EST-5',
+    type: 'estimate',
+    status: 'finalized',
+    partyId: 'p-sharma',
+    partyName: 'Sharma Traders',
+    total: '100',
+    paid: '0',
+    validityDays: 30,
+    lines: [
+      {
+        itemId: 'i-rice',
+        itemName: 'Rice',
+        quantity: '2',
+        unit: 'kg',
+        rate: '50',
+      },
+    ],
+  });
+
+  test('get_document shows the lines so the model can correct them', async () => {
+    ports.detail = quotation();
+    const r = await run('get_document', { document_number: 'EST-5' });
+    expect(r.ok && JSON.stringify(r.result)).toContain('i-rice');
+  });
+
+  test('an edit only prepares a replacement; confirming creates the new one and cancels the old', async () => {
+    ports.detail = quotation();
+    const prepared = await run('propose_edit_document', {
+      document_number: 'EST-5',
+      lines: [{ item_id: 'i-rice', quantity: 3 }],
+    });
+    expect(prepared.ok).toBe(true);
+    expect(store.actions[0]?.kind).toBe('replace_document');
+    expect(store.actions[0]?.previewText).toContain('EST-5 is cancelled');
+    expect(ports.created.docs).toHaveLength(0);
+    expect(ports.cancelled).toEqual([]);
+
+    const svc = new ConfirmationService(store, ports, () => T0);
+    const done = await svc.handle(ctx.phoneE164 as string, '1');
+    expect(done?.kind).toBe('done');
+    expect(ports.created.docs).toHaveLength(1);
+    expect(ports.created.docs[0]?.validityDays).toBe(30); // kept from the old quotation
+    expect(ports.cancelled).toEqual(['doc-old']);
+    expect(done?.kind === 'done' && done.document?.number).toBe('EST-5');
+  });
+
+  test('if the old one cannot be cancelled the owner is told, the new one still exists', async () => {
+    ports.detail = quotation();
+    ports.failCancel = true;
+    await run('propose_edit_document', {
+      document_number: 'EST-5',
+      lines: [{ item_id: 'i-rice', quantity: 3 }],
+    });
+    const done = await new ConfirmationService(store, ports, () => T0).handle(
+      ctx.phoneE164 as string,
+      '1',
+    );
+    expect(done?.kind === 'done' && done.reply).toContain(
+      'could not cancel EST-5',
+    );
+  });
+
+  test('documents with a payment, cancelled ones and unknown numbers are refused', async () => {
+    ports.detail = { ...quotation(), paid: '50' };
+    const paid = await run('propose_edit_document', {
+      document_number: 'EST-5',
+      lines: [{ item_id: 'i-rice', quantity: 3 }],
+    });
+    expect(!paid.ok && paid.error.message).toContain('payment');
+    ports.detail = { ...quotation(), status: 'cancelled' };
+    expect(
+      (await run('propose_cancel_document', { document_number: 'EST-5' })).ok,
+    ).toBe(false);
+    expect(
+      (await run('propose_cancel_document', { document_number: 'XYZ-9' })).ok,
+    ).toBe(false);
+    expect(store.actions).toHaveLength(0);
+  });
+
+  test('cancel needs confirmation, then cancels', async () => {
+    ports.detail = quotation();
+    await run('propose_cancel_document', { document_number: 'EST-5' });
+    expect(ports.cancelled).toEqual([]);
+    const done = await new ConfirmationService(store, ports, () => T0).handle(
+      ctx.phoneE164 as string,
+      '1',
+    );
+    expect(done?.kind === 'done' && done.reply).toContain('EST-5');
+    expect(ports.cancelled).toEqual(['doc-old']);
   });
 });

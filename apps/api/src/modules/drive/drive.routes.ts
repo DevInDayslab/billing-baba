@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { AppConfig } from '../../config/app_config';
@@ -17,7 +18,7 @@ import { DriveService } from './drive.service';
 import type { DriveFile } from './drive.types';
 import { formatBytes } from './drive.types';
 import { UPLOAD_PAGE } from './drive-upload-page';
-import { verifyUploadToken } from './drive-upload-token';
+import { verifyDownloadToken, verifyUploadToken } from './drive-upload-token';
 
 const listQuery = z.object({
   q: z.string().max(100).optional(),
@@ -133,6 +134,34 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
     // Upload link for files of any size (WhatsApp itself carries at most 16 MB).
     // Public, but only with a signed token that the owner got on WhatsApp.
     if (secret) {
+      // Readable file names: streams a file we signed ourselves under a link that ends in its real name.
+      app.get('/dl/:token/:name', async (request, reply) => {
+        const { token, name } = z
+          .object({ token: z.string().max(4000), name: z.string().max(300) })
+          .parse(request.params);
+        const target = verifyDownloadToken(token, secret);
+        if (!target) return reply.status(410).send({ error: 'Link expired' });
+        const upstream = await fetch(target, {
+          signal: AbortSignal.timeout(300_000),
+        });
+        if (!upstream.ok || !upstream.body)
+          return reply.status(404).send({ error: 'File not found' });
+        const safe = name.replace(/["\\\r\n]/g, '');
+        reply
+          .header(
+            'content-type',
+            upstream.headers.get('content-type') ?? 'application/octet-stream',
+          )
+          .header(
+            'content-disposition',
+            `inline; filename="${safe.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(safe)}`,
+          )
+          .header('cache-control', 'private, no-store');
+        const length = upstream.headers.get('content-length');
+        if (length) reply.header('content-length', length);
+        return reply.send(Readable.fromWeb(upstream.body as never));
+      });
+
       await app.register(async (up) => {
         up.addContentTypeParser('*', (_req, payload, done) =>
           done(null, payload),

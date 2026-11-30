@@ -1,5 +1,6 @@
 import type { AppConfig } from '../../config/app_config';
 import { InvoiceArtifactService } from '../invoice-artifacts/invoice-artifact.service';
+import { documentFileName, namedFileLink } from './file-names';
 import { sendMediaMessage, type TwilioCreds } from './twilio-api';
 
 export type OutgoingDocument = {
@@ -9,6 +10,8 @@ export type OutgoingDocument = {
   type: string;
   number: string;
   caption: string;
+  /** For the file name ("Quotation EST5 - Veer Singh.pdf"). */
+  partyName?: string;
   /** Rebuild the PDF first (after a payment the stored one shows the old status). */
   fresh?: boolean;
 };
@@ -73,7 +76,11 @@ export function createDocumentSender(
       const sid = await sendMedia(creds, {
         from: config.twilioPhoneNumber,
         to: phoneE164,
-        mediaUrl: pdf.download_url,
+        mediaUrl: namedFileLink(
+          config,
+          pdf.download_url,
+          documentFileName(doc.type, doc.number, doc.partyName ?? ''),
+        ),
         body: doc.caption,
       });
       return sid !== null;
