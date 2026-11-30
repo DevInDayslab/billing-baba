@@ -188,6 +188,18 @@ describe("the app's own print layout", () => {
     );
   });
 
+  test('the page footer carries "Powered by Billing Baba" with the logo, and the signature image is printed', () => {
+    const out = renderAppInvoice(
+      { ...data, signatureSrc: 'data:image/png;base64,AAAA' },
+      SERVER_DEFAULT_PRINT,
+      '',
+    );
+    expect(out.footerTemplate).toContain('Powered by Billing Baba');
+    expect(out.footerTemplate).toContain('data:image/png;base64,');
+    expect(out.footerTemplate).toContain('opacity:0.5');
+    expect(out.html).toContain('data:image/png;base64,AAAA');
+  });
+
   test('amounts use Indian grouping', () => {
     expect(appMoney('1234567.5')).toBe('Rs 12,34,567.50');
   });

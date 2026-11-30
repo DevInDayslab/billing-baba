@@ -3,6 +3,8 @@
  * document block, party card, items table with HSN/SAC and GST columns for GST documents, totals with
  * CGST/SGST/IGST, amount in words, notes, quotation notice, signature, footer with page numbers.
  */
+import { BRAND_LOGO_DATA_URI } from './brand-logo';
+
 export type CommercialData = {
   title: string; // e.g. TAX INVOICE
   numberLabel: string; // Invoice No
@@ -349,8 +351,9 @@ export function renderCommercial(
     </div>
   </body></html>`;
 
-  const footerTemplate = `<div style="width:100%;padding:0 40pt;font-size:8pt;font-family:Arial,sans-serif;display:flex;justify-content:space-between;align-items:flex-end">
-      <div><div style="color:#000">Thank you for your business.</div><div style="color:#616161;font-size:7.5pt;margin-top:2px">This is a computer-generated document.</div></div>
-      <div style="color:#616161">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div></div>`;
+  const footerTemplate = `<div style="width:100%;padding:0 40pt;box-sizing:border-box;font-size:8pt;font-family:Arial,sans-serif;display:flex;justify-content:space-between;align-items:flex-end">
+      <div style="flex:1"><div style="color:#000">Thank you for your business.</div><div style="color:#616161;font-size:7.5pt;margin-top:2px">This is a computer-generated document.</div></div>
+      <div style="color:#616161;padding-bottom:1px"><span style="display:inline-flex;align-items:center;gap:4px;opacity:0.5"><img src="${BRAND_LOGO_DATA_URI}" style="width:12px;height:12px" /><span>Powered by Billing Baba</span></span></div>
+      <div style="flex:1;text-align:right;color:#616161">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div></div>`;
   return { html, footerTemplate };
 }

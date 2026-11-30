@@ -111,6 +111,7 @@ export type AppInvoiceData = {
   total: string;
   /** UPI "scan to pay" block for unpaid or partly paid documents. */
   qr?: { dataUrl: string; amount: string; upiId: string | null } | null;
+  signatureSrc?: string | null;
 };
 
 export type AppPdfLayout = {
@@ -145,6 +146,7 @@ const qty = (v: string) => {
 const SIZE_PT = { small: 8, medium: 10, large: 12 } as const;
 const ROLL_MM = { two_inch: 62, three_inch: 80, four_inch: 92 } as const;
 
+import { BRAND_LOGO_DATA_URI } from './brand-logo';
 import { appAmountWords } from './commercial-template.renderer';
 
 function fontCss(): string {
@@ -240,7 +242,7 @@ function renderRegular(
     .totals { margin: 10pt 0 0 auto; width: 210pt; break-inside: avoid; }
     .trow { display: flex; justify-content: space-between; padding: 3pt 0; }
     .grand { margin-top: 4pt; padding: 6pt 8pt; background: #1565c0; color: #fff; border-radius: 3pt; display: flex; justify-content: space-between; font-weight: 700; }
-    .sig { margin: 28pt 0 0 auto; width: 170pt; border-top: 0.5pt solid #e0e0e0; padding-top: 5pt; text-align: center; font-size: 8pt; color: #616161; break-inside: avoid; }
+    .sig { margin: 64pt 0 0 auto; width: 170pt; border-top: 0.5pt solid #e0e0e0; padding-top: 5pt; text-align: center; font-size: 8pt; color: #616161; break-inside: avoid; }
   </style></head><body>
     <div class="bar"></div>
     <div class="row" style="margin-top:14pt">
@@ -279,9 +281,9 @@ function renderRegular(
         ? `<div style="display:flex;gap:10pt;align-items:center;margin-top:14pt;border:0.5pt solid #e0e0e0;border-radius:4pt;padding:8pt;width:fit-content;break-inside:avoid"><img src="${data.qr.dataUrl}" width="90" height="90" alt="UPI QR" /><div><p class="b">Scan to pay</p><p class="money">${rupee(data.qr.amount)}</p>${data.qr.upiId ? `<p>UPI: ${esc(data.qr.upiId)}</p>` : ''}</div></div>`
         : ''
     }
-    <div class="sig">Authorized Signatory</div>
+    <div class="sig">${data.signatureSrc ? `<img src="${data.signatureSrc}" style="display:block;margin:-50pt auto 6pt auto;max-height:46pt;max-width:150pt" alt="" />` : ''}Authorized Signatory</div>
   </body></html>`;
-  const footerTemplate = `<div style="width:100%;padding:0 15mm;box-sizing:border-box;font-size:8pt;color:#616161;font-family:Arial,sans-serif;display:flex;justify-content:space-between"><span>Thank you for your business.</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+  const footerTemplate = `<div style="width:100%;padding:0 15mm;box-sizing:border-box;font-size:8pt;color:#616161;font-family:Arial,sans-serif;display:flex;justify-content:space-between;align-items:center"><span style="flex:1">Thank you for your business.</span><span style="display:inline-flex;align-items:center;gap:4px;opacity:0.5"><img src="${BRAND_LOGO_DATA_URI}" style="width:12px;height:12px" /><span>Powered by Billing Baba</span></span><span style="flex:1;text-align:right">Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
   return {
     html,
     footerTemplate,

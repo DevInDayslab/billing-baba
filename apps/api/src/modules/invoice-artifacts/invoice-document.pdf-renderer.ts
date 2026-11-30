@@ -92,6 +92,8 @@ export const DEFAULT_PRINT_PREFS: InvoicePrintPrefs = {
 export type InvoiceTemplateId = 'standard' | 'commercial' | 'modern';
 
 export type InvoiceDocumentModel = {
+  /** The owner's signature image (data URL), printed above "Authorized Signatory". */
+  signatureSrc?: string | null;
   /** Which of the owner's templates to use (default: standard). */
   templateId?: InvoiceTemplateId;
   /** Data for the GST/commercial template. */
@@ -141,6 +143,7 @@ import {
   type AppPrintSettings,
   renderAppInvoice,
 } from './app-template.renderer';
+import { BRAND_LOGO_DATA_URI } from './brand-logo';
 import {
   type CommercialData,
   renderCommercial,
@@ -513,13 +516,13 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
 
       <div class="sign-footer">
         <div class="sign">
-          <div class="sign-line"></div>
+          ${model.signatureSrc ? `<img src="${model.signatureSrc}" style="display:block;margin:-46px auto 4px auto;max-height:42px;max-width:150px" alt="" />` : ''}<div class="sign-line"></div>
           Authorized Signatory
         </div>
       </div>
     </div>
 
-    <footer class="powered">Powered by Billing Baba</footer>
+    <footer class="powered"><span style="display:inline-flex;align-items:center;gap:5px;opacity:0.5"><img src="${BRAND_LOGO_DATA_URI}" style="width:12px;height:12px" alt="" />Powered by Billing Baba</span></footer>
   </article>
 </body>
 </html>`;
@@ -633,6 +636,7 @@ export class InvoiceDocumentPdfRenderer {
                       upiId: model.qrUpiId,
                     }
                   : null,
+              signatureSrc: model.signatureSrc ?? null,
             },
             { ...model.appPrint, printerType: 'regular' },
             invoiceFontFaceCss(),

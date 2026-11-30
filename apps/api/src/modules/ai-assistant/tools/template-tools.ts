@@ -124,6 +124,12 @@ export function createTemplateTools(deps: {
         invoice_text_size: z.enum(['small', 'medium', 'large']).optional(),
         company_text_size: z.enum(['small', 'medium', 'large']).optional(),
         logo_from_attached_image: z.boolean().optional(),
+        signature_from_attached_image: z
+          .boolean()
+          .optional()
+          .describe(
+            'true when the owner sent a photo of their SIGNATURE (printed above Authorized Signatory on every document)',
+          ),
         print_logo: z.boolean().optional(),
         print_company_name: z.boolean().optional(),
         print_address: z.boolean().optional(),
@@ -153,6 +159,7 @@ export function createTemplateTools(deps: {
         invoice_text_size?: 'small' | 'medium' | 'large';
         company_text_size?: 'small' | 'medium' | 'large';
         logo_from_attached_image?: boolean;
+        signature_from_attached_image?: boolean;
         print_logo?: boolean;
         print_company_name?: boolean;
         print_address?: boolean;
@@ -187,6 +194,28 @@ export function createTemplateTools(deps: {
           dataBase64: Buffer.from(img.bytes).toString('base64'),
         };
         summary.push('New company logo (from your photo)');
+      }
+      if (x.signature_from_attached_image) {
+        const img = hold
+          .get(ctx.phoneE164)
+          .find((h) => h.mimeType.startsWith('image/'));
+        if (!img)
+          throw new NeedsInfo(
+            'No photo is waiting. Ask the owner to send a clear photo of the signature (on white paper) first.',
+          );
+        if (img.bytes.byteLength > MAX_LOGO_BYTES)
+          throw new NeedsInfo(
+            'That image is over 2 MB. Ask for a smaller one.',
+          );
+        if (!['image/png', 'image/jpeg'].includes(img.mimeType))
+          throw new NeedsInfo('The signature must be a JPG or PNG photo.');
+        change.signature = {
+          mimeType: img.mimeType,
+          dataBase64: Buffer.from(img.bytes).toString('base64'),
+        };
+        summary.push(
+          'Signature image (from your photo), printed above "Authorized Signatory"',
+        );
       }
       if (x.business_name !== undefined) {
         change.businessName = x.business_name.trim();

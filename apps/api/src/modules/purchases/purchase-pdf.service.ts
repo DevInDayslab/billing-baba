@@ -87,6 +87,23 @@ export class PurchasePdfService {
       }
     }
 
+    let signatureSrc: string | null = null;
+    if (company.signatureMediaAssetId) {
+      try {
+        const [asset] = await db
+          .select()
+          .from(mediaAssets)
+          .where(eq(mediaAssets.id, company.signatureMediaAssetId))
+          .limit(1);
+        if (asset?.status === 'ready') {
+          const obj = await provider.getObject(asset.storageKey);
+          signatureSrc = `data:${asset.mimeType};base64,${obj.body.toString('base64')}`;
+        }
+      } catch {
+        /* no signature image */
+      }
+    }
+
     const number = doc.document_number ?? `PB-${doc.id.slice(0, 8)}`;
     const total = Number.parseFloat(doc.total_amount);
     const paid = Number.parseFloat(doc.paid_amount ?? '0');
@@ -110,6 +127,7 @@ export class PurchasePdfService {
     );
     const buffer = await new InvoiceDocumentPdfRenderer().render({
       documentTitle: 'Purchase Bill',
+      signatureSrc,
       templateId: ((): 'standard' | 'commercial' | 'modern' => {
         const t = (settings?.prefs as Record<string, unknown> | null)
           ?.invoice_template as { id?: unknown } | undefined;
@@ -133,7 +151,7 @@ export class PurchasePdfService {
           phone: company.phone,
           email: company.email ?? null,
           logoSrc,
-          signatureSrc: null,
+          signatureSrc,
         },
         documentNumber: number,
         supplierInvoiceNumber: doc.supplier_invoice_number,

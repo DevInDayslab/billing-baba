@@ -32,6 +32,8 @@ export type TemplateChange = {
   upiId?: string;
   /** A new logo (small image, base64) taken from the photo the owner sent. */
   logo?: { mimeType: string; dataBase64: string };
+  /** The owner's signature image (printed above "Authorized Signatory"). */
+  signature?: { mimeType: string; dataBase64: string };
 };
 
 export type TemplateState = {
@@ -46,6 +48,7 @@ export type TemplateState = {
   email: string | null;
   upiId: string | null;
   hasLogo: boolean;
+  hasSignature: boolean;
   printLogo: boolean;
   printCompanyName: boolean;
   printAddress: boolean;
@@ -112,6 +115,7 @@ export function createBrandingPorts(
           email: businesses.email,
           upiId: businesses.upiId,
           logo: businesses.logoMediaAssetId,
+          signature: businesses.signatureMediaAssetId,
         })
         .from(businesses)
         .where(eq(businesses.id, ctx.businessId))
@@ -144,6 +148,7 @@ export function createBrandingPorts(
         email: b.email,
         upiId: b.upiId,
         hasLogo: Boolean(b.logo),
+        hasSignature: Boolean(b.signature),
         printLogo: p.printCompanyLogo !== false,
         printCompanyName: p.printCompanyName !== false,
         printAddress: p.printAddress !== false,
@@ -245,26 +250,30 @@ export function createBrandingPorts(
         if (c.email !== undefined) profile.email = c.email;
         if (c.upiId !== undefined) profile.upiId = c.upiId;
 
-        if (c.logo) {
+        for (const [kind, image] of [
+          ['logo', c.logo],
+          ['signature', c.signature],
+        ] as const) {
+          if (!image) continue;
           if (!provider) throw new Error('File storage is not available');
-          const bytes = Buffer.from(c.logo.dataBase64, 'base64');
+          const bytes = Buffer.from(image.dataBase64, 'base64');
           if (bytes.length === 0 || bytes.length > MAX_LOGO_BYTES)
-            throw new Error('The logo image must be under 2 MB');
+            throw new Error(`The ${kind} image must be under 2 MB`);
           const id = randomUUID();
           const key = buildStoragePath({
             environment: environment as never,
             businessId: ctx.businessId,
             purpose: 'branding',
             assetId: id,
-            mimeType: c.logo.mimeType,
+            mimeType: image.mimeType,
             ownerType: 'business',
             ownerId: ctx.businessId,
-            extension: c.logo.mimeType === 'image/png' ? 'png' : 'jpg',
+            extension: image.mimeType === 'image/png' ? 'png' : 'jpg',
           });
           await provider.putObject({
             key,
             body: bytes,
-            mimeType: c.logo.mimeType,
+            mimeType: image.mimeType,
           });
           const [asset] = await tx
             .insert(mediaAssets)
@@ -275,7 +284,7 @@ export function createBrandingPorts(
               bucket: provider.bucket,
               purpose: 'branding',
               visibility: 'private',
-              mimeType: c.logo.mimeType,
+              mimeType: image.mimeType,
               fileSize: bytes.length,
               checksum: createHash('sha256').update(bytes).digest('hex'),
               ownerType: 'business',
@@ -285,7 +294,8 @@ export function createBrandingPorts(
               processingStatus: 'skipped',
             })
             .returning({ id: mediaAssets.id });
-          profile.logoMediaAssetId = asset?.id ?? id;
+          if (kind === 'logo') profile.logoMediaAssetId = asset?.id ?? id;
+          else profile.signatureMediaAssetId = asset?.id ?? id;
         }
         if (Object.keys(profile).length > 0) {
           await tx

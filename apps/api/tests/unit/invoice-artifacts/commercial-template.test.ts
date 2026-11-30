@@ -68,6 +68,7 @@ describe('commercial (GST) template', () => {
     expect(html).toContain('Authorized Signatory');
     expect(html).toContain('Finalized');
     expect(footerTemplate).toContain('Page <span class="pageNumber">');
+    expect(footerTemplate).toContain('Powered by Billing Baba');
   });
 
   test('non-GST document has no GST columns or tax rows; quotation shows the notice; cancelled is watermarked', () => {

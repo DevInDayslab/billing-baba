@@ -144,6 +144,8 @@ a challan and a purchase bill. For each, share the PDF from the app and ask the 
 | 3c.12 | Purchase bill in each template | Supplier block, supplier invoice number, due date (commercial) |
 | 3c.13 | WhatsApp: "Terms 'No returns after 7 days' rakho", "GSTIN print mat karo", "A4 landscape karo", "text size bada karo" (each Confirm) | The next PDFs follow; open Settings > Print in the app: the same values (terms, toggles, orientation, sizes) |
 | 3c.14 | Photo of a logo + "isko mera logo bana do" (Confirm) | The next PDFs (all templates) and the app show the new logo (JPG/PNG under 2 MB) |
+| 3c.14b | Send a photo of a signature (on white paper), then "isko meri signature bana do" (Confirm) | All templates print the signature above "Authorized Signatory" (JPG/PNG under 2 MB) |
+| 3c.14c | Footer of every page in all three templates | "Powered by Billing Baba" with the Billing Baba logo in lower opacity (centre of the footer), plus "Thank you for your business" and page numbers |
 | 3c.15 | Business name change from WhatsApp | The PDFs and the app show the new name |
 | 3c.16 | Send to a customer ("send to the party") | The customer gets the same PDF, named like `Invoice INV10 - Rahul Traders.pdf` |
 | 3c.17 | Multi-page document (30+ lines) in standard and commercial | Header row repeats on each page (commercial), no cut-off text, "Page x of y" (commercial) |

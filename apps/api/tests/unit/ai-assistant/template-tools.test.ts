@@ -85,6 +85,7 @@ const branding: BrandingPorts = {
     email: null,
     upiId: null,
     hasLogo: false,
+    hasSignature: false,
     printLogo: true,
     printCompanyName: true,
     printAddress: true,
@@ -257,6 +258,35 @@ describe('invoice template', () => {
       (await reg.execute('propose_update_invoice_template', {}, ctx)).ok,
     ).toBe(false);
     expect(store.actions).toHaveLength(0);
+  });
+});
+
+describe('signature', () => {
+  test('a signature photo is previewed, then stored as the signature; it needs a photo', async () => {
+    const none = await reg.execute(
+      'propose_update_invoice_template',
+      { signature_from_attached_image: true },
+      ctx,
+    );
+    expect(none.ok).toBe(false);
+    hold.set(PHONE, [
+      {
+        bytes: new Uint8Array(1000),
+        mimeType: 'image/png',
+        analysis: null,
+        fallbackTitle: 'sig',
+        originalName: null,
+      },
+    ]);
+    const ok = await reg.execute(
+      'propose_update_invoice_template',
+      { signature_from_attached_image: true },
+      ctx,
+    );
+    expect(ok.ok).toBe(true);
+    expect(store.actions[0]?.previewText).toContain('Signature image');
+    await confirm().handle(PHONE, '1');
+    expect(applied[0]?.signature?.mimeType).toBe('image/png');
   });
 });
 

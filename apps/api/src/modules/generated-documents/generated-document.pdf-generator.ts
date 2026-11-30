@@ -229,6 +229,10 @@ export class GeneratedDocumentPdfGenerator {
       print: await this.loadPrintPrefs(businessId),
       appPrint: await this.loadAppPrint(businessId),
       invoiceDateIso: String(document.documentDate),
+      signatureSrc: await this.loadLogoDataUrl(
+        businessId,
+        company.signatureMediaAssetId ?? null,
+      ),
       templateId: await this.loadTemplateId(businessId),
       commercial: await this.buildCommercial({
         businessId,
