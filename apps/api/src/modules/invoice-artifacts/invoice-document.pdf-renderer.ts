@@ -89,7 +89,13 @@ export const DEFAULT_PRINT_PREFS: InvoicePrintPrefs = {
   accent: null,
 };
 
+export type InvoiceTemplateId = 'standard' | 'commercial' | 'modern';
+
 export type InvoiceDocumentModel = {
+  /** Which of the owner's templates to use (default: standard). */
+  templateId?: InvoiceTemplateId;
+  /** Data for the GST/commercial template. */
+  commercial?: CommercialData;
   /** The owner's print settings from the app: when set, the PDF uses the app's own layout. */
   appPrint?: AppPrintSettings;
   /** "Bill To" (default) or "Supplier". */
@@ -135,6 +141,7 @@ import {
   type AppPrintSettings,
   renderAppInvoice,
 } from './app-template.renderer';
+import { type CommercialData, renderCommercial } from './commercial-template.renderer';
 
 function escapeHtml(value: string): string {
   return value
@@ -573,34 +580,45 @@ async function getBrowser(): Promise<Browser> {
  */
 export class InvoiceDocumentPdfRenderer {
   async render(model: InvoiceDocumentModel): Promise<Buffer> {
-    const app = model.appPrint
-      ? renderAppInvoice(
-          {
-            title: (model.documentTitle ?? 'Tax Invoice').toUpperCase(),
-            partyHeading: model.partyHeading ?? 'Bill To',
-            companyName: model.companyName,
-            companyAddress: model.companyAddress,
-            companyPhone: model.companyPhone,
-            companyGstin: model.companyGstin,
-            logoSrc: model.logoSrc,
-            invoiceNumber: model.invoiceNumber,
-            invoiceDate: model.invoiceDateIso ?? model.invoiceDate,
-            customerName: model.customerName,
-            lines: model.lines.map((l) => ({
-              name: l.itemName,
-              quantity: l.quantity,
-              rate: l.unitPrice,
-              amount: l.lineTotal,
-            })),
-            subtotal: model.subtotal,
-            tax: model.taxAmount,
-            total: model.totalAmount,
-          },
-          model.appPrint,
-          invoiceFontFaceCss(),
-        )
-      : null;
-    const html = app?.html ?? renderInvoiceDocumentHtml(model);
+    // All templates print on A4. thermal printer settings do not apply to documents sent from here.
+    const templateId = model.templateId ?? 'standard';
+    const commercial =
+      templateId === 'commercial' && model.commercial
+        ? renderCommercial(
+            { ...model.commercial, qr: model.qrDataUrl && model.qrAmount ? { dataUrl: model.qrDataUrl, amount: model.qrAmount, upiId: model.qrUpiId } : null },
+            invoiceFontFaceCss(),
+          )
+        : null;
+    const app =
+      !commercial && templateId !== 'modern' && model.appPrint
+        ? renderAppInvoice(
+            {
+              title: (model.documentTitle ?? 'Tax Invoice').toUpperCase(),
+              partyHeading: model.partyHeading ?? 'Bill To',
+              companyName: model.companyName,
+              companyAddress: model.companyAddress,
+              companyPhone: model.companyPhone,
+              companyGstin: model.companyGstin,
+              logoSrc: model.logoSrc,
+              invoiceNumber: model.invoiceNumber,
+              invoiceDate: model.invoiceDateIso ?? model.invoiceDate,
+              customerName: model.customerName,
+              lines: model.lines.map((l) => ({
+                name: l.itemName,
+                quantity: l.quantity,
+                rate: l.unitPrice,
+                amount: l.lineTotal,
+              })),
+              subtotal: model.subtotal,
+              tax: model.taxAmount,
+              total: model.totalAmount,
+              qr: model.qrDataUrl && model.qrAmount ? { dataUrl: model.qrDataUrl, amount: model.qrAmount, upiId: model.qrUpiId } : null,
+            },
+            { ...model.appPrint, printerType: 'regular' },
+            invoiceFontFaceCss(),
+          )
+        : null;
+    const html = commercial?.html ?? app?.html ?? renderInvoiceDocumentHtml(model);
     const browser = await getBrowser();
     const page = await browser.newPage();
     try {
@@ -614,20 +632,29 @@ export class InvoiceDocumentPdfRenderer {
         }
       });
       const pdf = await page.pdf(
-        app
+        commercial
           ? {
-              width: app.width,
-              height: app.height,
-              printBackground: true,
-              preferCSSPageSize: true,
-              margin: { top: '0', right: '0', bottom: '0', left: '0' },
-            }
-          : {
               format: 'A4',
               printBackground: true,
-              preferCSSPageSize: true,
-              margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
-            },
+              displayHeaderFooter: true,
+              headerTemplate: '<div></div>',
+              footerTemplate: commercial.footerTemplate,
+              margin: { top: '14.11mm', right: '0', bottom: '18.34mm', left: '0' },
+            }
+          : app
+            ? {
+                width: app.width,
+                height: app.height,
+                printBackground: true,
+                preferCSSPageSize: true,
+                margin: { top: '0', right: '0', bottom: '0', left: '0' },
+              }
+            : {
+                format: 'A4',
+                printBackground: true,
+                preferCSSPageSize: true,
+                margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
+              },
       );
       return Buffer.from(pdf);
     } finally {

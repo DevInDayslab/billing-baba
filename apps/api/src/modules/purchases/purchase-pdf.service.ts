@@ -9,6 +9,7 @@ import { mediaAssets } from '../../db/schema/storage/tables';
 import type { StorageProvider } from '../../providers/storage';
 import { parsePrintPrefs } from '../generated-documents/generated-document.pdf-generator';
 import { parseAppPrintSettings } from '../invoice-artifacts/app-template.renderer';
+import { STATE_NAMES } from '../invoice-artifacts/commercial-template.renderer';
 import { InvoiceDocumentPdfRenderer } from '../invoice-artifacts/invoice-document.pdf-renderer';
 import { buildStoragePath } from '../storage/storage-path.builder';
 import { PurchaseDocumentService } from './purchase-document.service';
@@ -109,6 +110,77 @@ export class PurchasePdfService {
     );
     const buffer = await new InvoiceDocumentPdfRenderer().render({
       documentTitle: 'Purchase Bill',
+      templateId: ((): 'standard' | 'commercial' | 'modern' => {
+        const t = (settings?.prefs as Record<string, unknown> | null)
+          ?.invoice_template as { id?: unknown } | undefined;
+        return t?.id === 'commercial' || t?.id === 'modern' ? t.id : 'standard';
+      })(),
+      commercial: {
+        title: 'PURCHASE BILL',
+        numberLabel: 'Bill No',
+        partyHeading: 'Supplier',
+        emptyPartyLabel: 'Supplier',
+        isGst: Boolean(doc.is_gst_formal),
+        footerNote: null,
+        watermark: null,
+        status: String(doc.status),
+        company: {
+          name: company.name,
+          address: company.address,
+          state: STATE_NAMES[company.stateCode ?? ''] ?? null,
+          pincode: company.pincode ?? null,
+          gstin: company.gstin,
+          phone: company.phone,
+          email: company.email ?? null,
+          logoSrc,
+          signatureSrc: null,
+        },
+        documentNumber: number,
+        supplierInvoiceNumber: doc.supplier_invoice_number,
+        date: doc.document_date,
+        dueDate: doc.due_date,
+        party: supplier
+          ? {
+              name: supplier.name,
+              gstin: supplier.gstin ?? null,
+              state: STATE_NAMES[supplier.stateCode ?? ''] ?? null,
+              phone: supplier.mobile ?? null,
+              email: supplier.email ?? null,
+            }
+          : null,
+        lines: lines.map((l, i) => ({
+          name: named[i]?.itemName ?? 'Item',
+          hsn: null,
+          quantity: l.quantity,
+          unit: l.unit,
+          rate: l.unit_price,
+          discount: l.discount_amount,
+          taxRate: String(Number.parseFloat(l.tax_rate) || 0),
+          amount: l.line_total,
+        })),
+        subtotal: doc.subtotal,
+        discountTotal: doc.discount_total,
+        cgst: String(
+          lines.reduce(
+            (n, l) => n + (Number.parseFloat(l.cgst_amount) || 0),
+            0,
+          ),
+        ),
+        sgst: String(
+          lines.reduce(
+            (n, l) => n + (Number.parseFloat(l.sgst_amount) || 0),
+            0,
+          ),
+        ),
+        igst: String(
+          lines.reduce(
+            (n, l) => n + (Number.parseFloat(l.igst_amount) || 0),
+            0,
+          ),
+        ),
+        total: doc.total_amount,
+        notes: doc.notes,
+      },
       partyHeading: 'Supplier',
       appPrint: parseAppPrintSettings(
         (settings?.prefs ?? null) as Record<string, unknown> | null,

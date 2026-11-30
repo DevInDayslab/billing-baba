@@ -96,7 +96,7 @@ document and cancels the old one, after you confirm.
 | 3b.4 | "Mere invoices mein terms 'No returns after 7 days' rakho aur GSTIN print mat karo" | Preview of the change, Confirm, then a fresh PDF with the new terms and no GSTIN line. Open Settings > Print in the app: same values |
 | 3b.5 | Send a photo of your logo, then "isko mera logo bana do" | Preview "New company logo", Confirm; PDFs show the logo (not for logos over 2 MB, or other than JPG/PNG) |
 | 3b.6 | "Meri invoice pe phone, address aur UPI id update karo: ..." | Preview, Confirm; PDF shows them, UPI QR appears on unpaid invoices |
-| 3b.7 | "Receipt printer ke liye 3 inch thermal kar do" / "A4 landscape karo" / "text size bada karo" | Preview of the paper/size change, Confirm; the next PDF uses that layout (same as Settings > Print in the app). There are no other layouts or colours |
+| 3b.7 | "Template GST commercial kar do" / "modern navy" / "A4 landscape karo" / "text size bada karo" | Preview of the change, Confirm; the next PDF follows (see 3c). Only three templates exist |
 | 3b.8 | "INV3 customer ko WhatsApp pe bhej do" | Preview "Send INV3 (...) to <party> on WhatsApp? Number ... They receive: Invoice INV3 - <Party>.pdf". Confirm sends it from the Billing Baba number (the customer gets the invoice image + link like the app's Send button) |
 | 3b.9 | "Rahul ko 2 hammer ka quotation bana ke unhe bhej bhi do" | Quotation preview, Confirm, then the send preview, Confirm |
 | 3b.10 | Party without a mobile number | Asked to add the number; offered the PDF to forward |
@@ -110,47 +110,53 @@ Titles are correct per type (Quotation, Delivery Challan, Bill of Supply, Tax In
 `Quotation EST5 - Veer Singh.pdf`. The app's placeholder bank line is not printed. Compare a WhatsApp PDF with the same document
 shared from the app: layout, columns and wording should match.
 
-## 3c. PDF format must match the mobile app (important, test carefully)
+## 3c. PDF templates (must match the mobile app, always A4, configurable)
 
-Every PDF generated through WhatsApp (invoice, quotation, delivery challan, purchase bill, re-sent PDFs after a payment,
-PDFs sent to a customer) must look **the same as the PDF shared from the Billing Baba mobile app**, and the owner must be
-able to **configure it** (from the app or from WhatsApp). The WhatsApp PDF is built on the server from the owner's synced
-Print settings (Settings > Print in the app), so both should agree.
+Every PDF generated through WhatsApp (invoice, quotation, delivery challan, purchase bill, PDFs re-sent after a payment, PDFs
+sent to a customer) is **always A4**, whatever printer type (thermal 2/3/4 inch or regular) is set in the app's Settings > Print.
+The owner can choose between **three templates** for the whole business, from WhatsApp:
 
-**Setup:** use a phone logged in to the test owner account (+91 93157 35371) with the Billing Baba app. Create a few documents
-(an invoice, a quotation, a challan, a purchase bill). For each one, share/print the PDF from the app and ask the WhatsApp
-assistant for the same document ("send PDF INV10"). Put the two side by side.
+| Template | What it is |
+|---|---|
+| **Standard** (default) | The same layout as the mobile app's regular print: header, "Bill To", Description/Qty/Rate/Amount table, Subtotal/Tax/Grand Total, terms |
+| **GST commercial** | The app's A4 commercial layout: company block with state/pincode/GSTIN, document block with status badge, party card with state/GSTIN, table with HSN/SAC and GST % for GST documents, CGST/SGST/IGST totals, amount in words, notes, quotation notice, signature, footer with "Page x of y" |
+| **Modern** | A clean design with an accent colour (blue, navy, green, red, orange, purple, teal, pink, black, grey, gold, maroon, or a #hex code) |
+
+All three show the business name, logo, address, phone/GSTIN (as set in the app's Print toggles), terms, and the **UPI "Scan to pay" QR**
+on unpaid or partly paid sales documents (needs the UPI id in the business profile).
+
+**Setup:** use a phone logged in to the test owner account (+91 93157 35371) with the Billing Baba app. Create an invoice, a quotation,
+a challan and a purchase bill. For each, share the PDF from the app and ask the assistant for the same document ("send PDF INV10"), side by side.
 
 | # | Check | Expect |
 |---|---|---|
-| 3c.1 | Same document, app PDF vs WhatsApp PDF (invoice, quotation, challan, purchase bill) | Same layout: header block (logo, company name, address, phone, GSTIN), title and number/date on the right, "Bill To" (or "Supplier" for purchases), items table (Description, Qty, Rate, Amount), totals (Subtotal, Tax, Grand Total), terms and conditions |
-| 3c.2 | Numbers | Same quantities, rates, amounts and totals, same "Rs" format with Indian grouping (Rs 1,23,456.00) |
-| 3c.3 | Title per document type | Quotation says QUOTATION, challan says DELIVERY CHALLAN, non-GST invoice says BILL OF SUPPLY, GST invoice TAX INVOICE, purchase bill PURCHASE BILL |
-| 3c.4 | In the app: Settings > Print, switch the printer type to **Regular (A4)**, then ask WhatsApp for the PDF again | WhatsApp PDF is a normal A4 page like the app's regular printout |
-| 3c.5 | In the app switch to **Thermal** with 2 inch, 3 inch and 4 inch (one at a time) | WhatsApp PDF becomes a narrow receipt roll (62, 80, 92 mm wide) like the app's thermal printout |
-| 3c.6 | In the app switch A4 orientation to Landscape | WhatsApp PDF is landscape |
-| 3c.7 | In the app change invoice text size and company text size (small / medium / large) | WhatsApp PDF text size changes the same way |
-| 3c.8 | In the app turn off logo, company name, address, phone, GSTIN, one at a time | The same parts disappear from the WhatsApp PDF |
-| 3c.9 | In the app change the Terms and conditions text, and turn terms off | WhatsApp PDF shows the new terms, or none |
-| 3c.10 | In the app change the business logo, address, phone, email | WhatsApp PDF shows the new details |
-| 3c.11 | After each change in the app, wait a minute for it to sync, then ask for a fresh PDF ("send PDF INV10" rebuilds it) | The change shows. If it does not, note whether the app synced (open the app, pull to refresh) |
-| 3c.12 | **Configure from WhatsApp:** "Mere invoices thermal 3 inch kar do" (Confirm), then open Settings > Print in the app | The app now shows thermal 3 inch, and the next PDF from both the app and WhatsApp is a receipt |
-| 3c.13 | **Configure from WhatsApp:** "Terms 'No returns after 7 days' rakho" and "GSTIN print mat karo" (Confirm) | App's Print settings show the same terms and GSTIN switched off; the next PDFs match |
-| 3c.14 | **Configure from WhatsApp:** "A4 landscape karo", "text size bada karo", "A4 pe wapas" | Preview, Confirm, and the next PDF follows. Settings > Print in the app shows the same values |
-| 3c.15 | Send a photo of a logo, then "isko mera logo bana do" (Confirm) | The WhatsApp PDF and the app both show the new logo (JPG or PNG, under 2 MB) |
-| 3c.16 | Ask for a layout or colour that the app does not have ("blue theme", "different template") | Honest answer: it only follows the app's printout, there is no other layout or colour |
-| 3c.17 | Document sent to a customer from WhatsApp ("send to the party") | The customer gets the same PDF, named like `Invoice INV10 - Rahul Traders.pdf` |
+| 3c.1 | Standard template, same document in the app (regular printer type) and on WhatsApp | Same layout, columns, wording and numbers (Rs with Indian grouping). Differences listed below are known |
+| 3c.2 | Titles | QUOTATION, DELIVERY CHALLAN, BILL OF SUPPLY (non-GST), TAX INVOICE (GST), PURCHASE BILL; purchase bills say "Supplier" |
+| 3c.3 | In the app set the printer to Thermal 3 inch, then ask WhatsApp for a PDF | Still a normal A4 page (thermal does not apply to WhatsApp PDFs) |
+| 3c.4 | In the app change invoice/company text size, orientation (landscape), turn off logo / name / address / phone / GSTIN, change the Terms text (wait for sync, then "send PDF INV10") | The WhatsApp PDF follows these (standard template) |
+| 3c.5 | WhatsApp: "Meri invoice template GST commercial kar do" (Confirm) | Preview "Template: GST commercial", Confirm, then the latest PDF in that layout; HSN/SAC and GST columns on a GST document, CGST/SGST/IGST, amount in words, signature, page footer |
+| 3c.6 | WhatsApp: "Modern template navy colour mein kar do" (Confirm) | Modern design with navy accent; "default" colour removes the accent |
+| 3c.7 | WhatsApp: "Standard template pe wapas jao" | Back to the standard layout |
+| 3c.8 | Ask for a template that does not exist ("fancy template", "thermal", "different design") | Honest answer: there are exactly three templates and PDFs are always A4 |
+| 3c.9 | Unpaid invoice with a UPI id set (INV10) in each of the three templates | A "Scan to pay" QR with the due amount and the UPI id; a fully paid invoice has no QR |
+| 3c.10 | Quotation in the commercial template | QUOTATION title and the notice "This is a quotation and not a tax invoice..." |
+| 3c.11 | Cancelled document in the commercial template | Watermark CANCELLED and status badge "Cancelled" |
+| 3c.12 | Purchase bill in each template | Supplier block, supplier invoice number, due date (commercial) |
+| 3c.13 | WhatsApp: "Terms 'No returns after 7 days' rakho", "GSTIN print mat karo", "A4 landscape karo", "text size bada karo" (each Confirm) | The next PDFs follow; open Settings > Print in the app: the same values (terms, toggles, orientation, sizes) |
+| 3c.14 | Photo of a logo + "isko mera logo bana do" (Confirm) | The next PDFs (all templates) and the app show the new logo (JPG/PNG under 2 MB) |
+| 3c.15 | Business name change from WhatsApp | The PDFs and the app show the new name |
+| 3c.16 | Send to a customer ("send to the party") | The customer gets the same PDF, named like `Invoice INV10 - Rahul Traders.pdf` |
+| 3c.17 | Multi-page document (30+ lines) in standard and commercial | Header row repeats on each page (commercial), no cut-off text, "Page x of y" (commercial) |
 
-**Known differences from the app (please confirm they are acceptable, report anything else):**
-- The title always matches the document type (the app's own regular layout prints "TAX INVOICE" for every document).
-- The app prints a placeholder "Bank: Sample Account / IFSC: SAMPLE0001" line when bank details are switched on; the WhatsApp PDF does not print it.
+**Known differences from the app (confirm they are acceptable, report anything else):**
+- The title always matches the document type (the app's regular print says "TAX INVOICE" for everything).
+- The app's placeholder "Bank: Sample Account / IFSC: SAMPLE0001" line is not printed.
 - Quantities print as `1`, not `1.0`.
-- On a thermal receipt a title line (QUOTATION, DELIVERY CHALLAN...) is added for documents that are not invoices.
-- If the owner never saved Print settings that synced to the server, the WhatsApp PDF is a normal A4 page (the app itself defaults to a thermal receipt).
-- Layout and colours cannot be customised beyond what Settings > Print offers.
+- PDFs are always A4 (the app can print thermal receipts; WhatsApp PDFs never do).
+- The template choice and its colour are stored on the server (the app's Print screen does not show them yet); text size, orientation, toggles and terms are shared with the app.
+- If the owner never saved Print settings that synced to the server, defaults are used (toggles on, standard template).
 
-**What to report for a mismatch:** the document number, which setting was on in the app (printer type, size, toggles), a photo or
-screenshot of the app PDF and of the WhatsApp PDF side by side.
+**What to report for a mismatch:** document number, which template and settings were on, screenshots of the app PDF and the WhatsApp PDF side by side.
 
 ## 4. Safety (must always hold)
 

@@ -167,6 +167,26 @@ describe("the app's own print layout", () => {
     expect(out.html).not.toContain('<script>x');
   });
 
+  test('the UPI scan-to-pay block is printed when a QR is given (and not otherwise)', () => {
+    const withQr = renderAppInvoice(
+      {
+        ...data,
+        qr: {
+          dataUrl: 'data:image/png;base64,AAAA',
+          amount: '80',
+          upiId: 'shop@oksbi',
+        },
+      },
+      SERVER_DEFAULT_PRINT,
+      '',
+    );
+    expect(withQr.html).toContain('Scan to pay');
+    expect(withQr.html).toContain('shop@oksbi');
+    expect(renderAppInvoice(data, SERVER_DEFAULT_PRINT, '').html).not.toContain(
+      'Scan to pay',
+    );
+  });
+
   test('amounts use Indian grouping', () => {
     expect(appMoney('1234567.5')).toBe('Rs 12,34,567.50');
   });

@@ -12,8 +12,10 @@ import type { ToolContext } from '../tool-registry';
 export type TemplateChange = {
   /** New business name (printed on every document). */
   businessName?: string;
-  /** Paper: regular A4 page or a thermal receipt roll. */
-  paper?: 'a4' | 'thermal_2inch' | 'thermal_3inch' | 'thermal_4inch';
+  /** Which template to use for invoices, quotations, challans and purchase bills. */
+  template?: 'standard' | 'commercial' | 'modern';
+  /** #rrggbb accent (modern template); null removes it. */
+  accentColor?: string | null;
   orientation?: 'portrait' | 'landscape';
   invoiceTextSize?: 'small' | 'medium' | 'large';
   companyTextSize?: 'small' | 'medium' | 'large';
@@ -33,7 +35,8 @@ export type TemplateChange = {
 };
 
 export type TemplateState = {
-  paper: string;
+  template: string;
+  accentColor: string | null;
   orientation: string;
   invoiceTextSize: string;
   companyTextSize: string;
@@ -123,10 +126,15 @@ export function createBrandingPorts(
         ...((prefs.print_settings as Record<string, unknown>) ?? {}),
       };
       return {
-        paper:
-          p.printerType === 'thermal'
-            ? `thermal_${String(p.thermalPageSize).replace('_inch', 'inch')}`
-            : 'a4',
+        template: String(
+          (prefs.invoice_template as { id?: unknown } | undefined)?.id ??
+            'standard',
+        ),
+        accentColor:
+          typeof (prefs.invoice_template as { accent?: unknown } | undefined)
+            ?.accent === 'string'
+            ? (prefs.invoice_template as { accent: string }).accent
+            : null,
         orientation: String(p.orientation ?? 'portrait'),
         invoiceTextSize: String(p.invoiceTextSize ?? 'medium'),
         companyTextSize: String(p.companyTextSize ?? 'large'),
@@ -158,7 +166,8 @@ export function createBrandingPorts(
           c.printGstin !== undefined ||
           c.showTerms !== undefined ||
           c.termsText !== undefined ||
-          c.paper !== undefined ||
+          c.template !== undefined ||
+          c.accentColor !== undefined ||
           c.orientation !== undefined ||
           c.invoiceTextSize !== undefined ||
           c.companyTextSize !== undefined;
@@ -198,12 +207,20 @@ export function createBrandingPorts(
             if (c.showTerms === undefined) print.printTermsAndConditions = true;
           }
           prefs.print_settings = print;
-          if (c.paper !== undefined) {
-            if (c.paper === 'a4') print.printerType = 'regular';
-            else {
-              print.printerType = 'thermal';
-              print.thermalPageSize = `${c.paper.replace('thermal_', '').replace('inch', '')}_inch`;
-            }
+          if (c.template !== undefined || c.accentColor !== undefined) {
+            const cur = (prefs.invoice_template ?? {}) as {
+              id?: string;
+              accent?: string;
+            };
+            const next: { id: string; accent?: string } = {
+              id: c.template ?? cur.id ?? 'standard',
+            };
+            const accent =
+              c.accentColor === undefined
+                ? cur.accent
+                : (c.accentColor ?? undefined);
+            if (accent) next.accent = accent;
+            prefs.invoice_template = next;
           }
           if (c.orientation !== undefined) print.orientation = c.orientation;
           if (c.invoiceTextSize !== undefined)

@@ -109,6 +109,8 @@ export type AppInvoiceData = {
   subtotal: string;
   tax: string;
   total: string;
+  /** UPI "scan to pay" block for unpaid or partly paid documents. */
+  qr?: { dataUrl: string; amount: string; upiId: string | null } | null;
 };
 
 export type AppPdfLayout = {
@@ -243,6 +245,12 @@ function renderRegular(
       <div><span>Tax</span><span>${appMoney(data.tax)}</span></div>
       <div class="b"><span>Grand Total</span><span>${appMoney(data.total)}</span></div>
     </div>
+
+    ${
+      data.qr
+        ? `<div style="display:flex;gap:10pt;align-items:center;margin-top:12pt;border:0.5pt solid #e0e0e0;border-radius:4pt;padding:8pt;width:fit-content;break-inside:avoid"><img src="${data.qr.dataUrl}" width="90" height="90" alt="UPI QR" /><div><p class="b">Scan to pay</p><p>${appMoney(data.qr.amount)}</p>${data.qr.upiId ? `<p>UPI: ${esc(data.qr.upiId)}</p>` : ''}</div></div>`
+        : ''
+    }
     ${s.printTermsAndConditions && s.termsAndConditions.trim() ? `<p style="margin-top:8pt;white-space:pre-line">${esc(s.termsAndConditions.trim())}</p>` : ''}
   </body></html>`;
   return {

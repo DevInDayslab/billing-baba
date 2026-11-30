@@ -13,6 +13,42 @@ import { rupees } from './format';
 
 const TTL_MS = 10 * 60_000;
 
+const COLORS: Record<string, string> = {
+  blue: '#1d4ed8',
+  'royal blue': '#1d4ed8',
+  'light blue': '#0284c7',
+  sky: '#0284c7',
+  navy: '#1e3a8a',
+  'dark blue': '#1e3a8a',
+  teal: '#0f766e',
+  green: '#15803d',
+  red: '#b91c1c',
+  maroon: '#7f1d1d',
+  orange: '#c2410c',
+  gold: '#a16207',
+  yellow: '#a16207',
+  purple: '#7e22ce',
+  pink: '#be185d',
+  black: '#111827',
+  grey: '#475569',
+  gray: '#475569',
+};
+
+/** A colour name or #rrggbb → #rrggbb ('default' → null = standard look). */
+export function resolveAccent(input: string): string | null | undefined {
+  const t = input.trim().toLowerCase();
+  if (['default', 'standard', 'none', 'reset'].includes(t)) return null;
+  if (/^#[0-9a-f]{6}$/.test(t)) return t;
+  return COLORS[t];
+}
+
+const TEMPLATE_LABEL = {
+  standard: "Standard (same as the app's regular print)",
+  commercial:
+    'GST commercial (HSN/SAC, GST columns, tax summary, amount in words, signature)',
+  modern: 'Modern (clean design with an accent colour)',
+} as const;
+
 class NeedsInfo extends Error {
   readonly code = 'NEEDS_INFO';
 }
@@ -40,7 +76,8 @@ export function createTemplateTools(deps: {
       const t = await branding.getTemplate(ctx);
       return {
         company_name: t.companyName,
-        paper: t.paper,
+        template: t.template,
+        accent_colour: t.accentColor ?? 'none',
         orientation: t.orientation,
         invoice_text_size: t.invoiceTextSize,
         company_text_size: t.companyTextSize,
@@ -65,16 +102,23 @@ export function createTemplateTools(deps: {
   const updateTemplate: ToolDefinition = {
     name: 'propose_update_invoice_template',
     description:
-      "Prepare a change to how ALL the owner's invoices, quotations and challans look (same settings as the app's Print settings and business profile). Only pass what the owner asked to change. Set logo_from_attached_image true when the owner sent a photo of their logo in this chat. Saves NOTHING until the owner confirms. You can change: business name, paper (A4 or thermal receipt 2/3/4 inch), orientation, text sizes, logo, which parts print, terms and conditions, address, phone, email and UPI id (for the payment QR). The documents use the same layout as the Billing Baba app's own print; there is no other layout or colour.",
+      "Prepare a change to how ALL the owner's invoices, quotations and challans look (same settings as the app's Print settings and business profile). Only pass what the owner asked to change. Set logo_from_attached_image true when the owner sent a photo of their logo in this chat. Saves NOTHING until the owner confirms. You can change: the TEMPLATE (standard, commercial GST layout, or modern with an accent colour), business name, orientation and text sizes (standard template), logo, which parts print, terms and conditions, address, phone, email and UPI id (for the payment QR). All documents are A4. There are exactly three templates; no other layouts.",
     kind: 'propose',
     input: z
       .object({
         business_name: z.string().min(2).max(120).optional(),
-        paper: z
-          .enum(['a4', 'thermal_2inch', 'thermal_3inch', 'thermal_4inch'])
+        template: z
+          .enum(['standard', 'commercial', 'modern'])
           .optional()
           .describe(
-            'a4 = normal A4 page; thermal_2inch/3inch/4inch = receipt roll (58/80/92 mm)',
+            "standard = the app's regular print layout; commercial = GST invoice layout with HSN/SAC and tax summary; modern = clean design that takes an accent colour",
+          ),
+        accent_color: z
+          .string()
+          .max(30)
+          .optional()
+          .describe(
+            'Accent colour for the modern template: a name (blue, navy, green, red, orange, purple, teal, pink, black, grey, gold, maroon) or #rrggbb; "default" removes it',
           ),
         orientation: z.enum(['portrait', 'landscape']).optional(),
         invoice_text_size: z.enum(['small', 'medium', 'large']).optional(),
@@ -103,7 +147,8 @@ export function createTemplateTools(deps: {
       if (!ctx.phoneE164) throw new NeedsInfo('No chat to confirm in.');
       const x = a as {
         business_name?: string;
-        paper?: 'a4' | 'thermal_2inch' | 'thermal_3inch' | 'thermal_4inch';
+        template?: 'standard' | 'commercial' | 'modern';
+        accent_color?: string;
         orientation?: 'portrait' | 'landscape';
         invoice_text_size?: 'small' | 'medium' | 'large';
         company_text_size?: 'small' | 'medium' | 'large';
@@ -147,12 +192,21 @@ export function createTemplateTools(deps: {
         change.businessName = x.business_name.trim();
         summary.push(`Business name: ${change.businessName}`);
       }
-      if (x.paper !== undefined) {
-        change.paper = x.paper;
+      if (x.template !== undefined) {
+        change.template = x.template;
+        summary.push(`Template: ${TEMPLATE_LABEL[x.template]}`);
+      }
+      if (x.accent_color !== undefined) {
+        const c = resolveAccent(x.accent_color);
+        if (c === undefined)
+          throw new NeedsInfo(
+            'That colour is not known. Ask for one of: blue, navy, light blue, teal, green, red, maroon, orange, gold, purple, pink, black, grey, or a #rrggbb code.',
+          );
+        change.accentColor = c;
         summary.push(
-          x.paper === 'a4'
-            ? 'Paper: normal A4 page'
-            : `Paper: thermal receipt (${x.paper.replace('thermal_', '').replace('inch', ' inch')})`,
+          c === null
+            ? 'Accent colour: none'
+            : `Accent colour: ${x.accent_color.trim()} (modern template)`,
         );
       }
       if (x.orientation !== undefined) {
