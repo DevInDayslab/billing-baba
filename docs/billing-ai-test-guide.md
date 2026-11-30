@@ -82,6 +82,30 @@ Every create shows a **preview with Confirm / Edit / Cancel** (or reply 1 / 2 / 
 
 Checks in the app after confirming: document number, total, stock and party ledger agree.
 
+## 3b. Edit, cancel, customise and send documents
+
+Finalized documents cannot be changed in place (the app works the same way). An **edit** creates a corrected
+document and cancels the old one, after you confirm.
+
+| # | Send | Expect |
+|---|---|---|
+| 3b.1 | Create a quotation, then: "rate 500 ki jagah 450 kar do" (or "not Steel Pipe, it was Hammer") | Preview "Correct EST..: a new corrected document replaces it and EST.. is cancelled", Confirm creates the new quotation + PDF; the old one shows as cancelled in the app |
+| 3b.2 | "EST5 cancel kar do" | Preview "Cancel EST5 ...?", Confirm cancels (stock/ledger reversed for invoices) |
+| 3b.3 | Try to edit an invoice that already has a payment | Refused: change it in the app |
+| 3b.4 | "Mere invoices mein terms 'No returns after 7 days' rakho aur GSTIN print mat karo" | Preview of the change, Confirm, then a fresh PDF with the new terms and no GSTIN line. Open Settings > Print in the app: same values |
+| 3b.5 | Send a photo of your logo, then "isko mera logo bana do" | Preview "New company logo", Confirm; PDFs show the logo (not for logos over 2 MB, or other than JPG/PNG) |
+| 3b.6 | "Meri invoice pe phone, address aur UPI id update karo: ..." | Preview, Confirm; PDF shows them, UPI QR appears on unpaid invoices |
+| 3b.7 | "Layout / colour change karo" | Honest answer: only logo, what is printed, terms, address, phone, email and UPI id can be changed from WhatsApp |
+| 3b.8 | "INV3 customer ko WhatsApp pe bhej do" | Preview "Send INV3 (...) to <party> on WhatsApp? Number ... They receive: Invoice INV3 - <Party>.pdf". Confirm sends it from the Billing Baba number (the customer gets the invoice image + link like the app's Send button) |
+| 3b.9 | "Rahul ko 2 hammer ka quotation bana ke unhe bhej bhi do" | Quotation preview, Confirm, then the send preview, Confirm |
+| 3b.10 | Party without a mobile number | Asked to add the number; offered the PDF to forward |
+| 3b.11 | "PB1 supplier ko bhej do" (purchase bill) | Works while the supplier has chatted with the Billing Baba number in the last 24 hours; otherwise "could not send, forward the PDF yourself" |
+| 3b.12 | After any payment against an invoice | The updated invoice PDF (shows Paid / Partially paid) arrives |
+
+The PDFs use the same business profile, logo, UPI QR and print toggles/terms as the app's server-side PDF
+(the one behind Share in the app). Document titles are correct per type (Quotation, Delivery Challan, Bill of Supply,
+Tax Invoice). File names read like `Quotation EST5 - Veer Singh.pdf`.
+
 ## 4. Safety (must always hold)
 
 | # | Test | Expect |
@@ -171,7 +195,8 @@ Use a phone that is **not** linked.
 - Photos and PDFs are read up to about 12 MB; larger files are stored without being read.
 - Only the first 3 files in one message are read.
 - A file you send is remembered for about 20 minutes (and lost if the service restarts) so you can answer follow-up questions or say "save it to Drive".
-- Editing or cancelling existing documents from WhatsApp: not yet.
+- Edits replace the document (new number); documents with payments must be changed in the app.
+- PDF layout and colours cannot be changed from WhatsApp; the Flutter app's local print templates (thermal etc.) are separate from the server PDF.
 - Payments are applied to the oldest unpaid documents automatically.
 - Voice never confirms a money action; tap Confirm or type 1.
 - The Billing Baba app screen for Drive is not built yet.
