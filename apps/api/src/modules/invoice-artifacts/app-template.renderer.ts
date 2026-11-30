@@ -220,7 +220,7 @@ function renderRegular(
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><title>${esc(data.title)} ${esc(data.invoiceNumber)}</title><style>
     ${fontFaceCss}
     ${fontCss()}
-    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 0; }
+    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 14mm 0 16mm 0; }
     body { padding: 0 15mm; font-size: ${body}pt; line-height: 1.35; }
     .money { font-family: 'BB Noto Sans', 'BB Inter', Arial, sans-serif; }
     .muted { color: #616161; }

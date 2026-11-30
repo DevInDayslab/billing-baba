@@ -657,25 +657,22 @@ export class InvoiceDocumentPdfRenderer {
           ? {
               format: 'A4',
               printBackground: true,
+              preferCSSPageSize: true,
               displayHeaderFooter: true,
               headerTemplate: '<div></div>',
               footerTemplate: commercial.footerTemplate,
-              margin: {
-                top: '14.11mm',
-                right: '0',
-                bottom: '18.34mm',
-                left: '0',
-              },
+              margin: { top: '0', right: '0', bottom: '0', left: '0' },
             }
           : app?.footerTemplate
             ? {
                 width: app.width,
                 height: app.height,
                 printBackground: true,
+                preferCSSPageSize: true,
                 displayHeaderFooter: true,
                 headerTemplate: '<div></div>',
                 footerTemplate: app.footerTemplate,
-                margin: { top: '12mm', right: '0', bottom: '16mm', left: '0' },
+                margin: { top: '0', right: '0', bottom: '0', left: '0' },
               }
             : app
               ? {

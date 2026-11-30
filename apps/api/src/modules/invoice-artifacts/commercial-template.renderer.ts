@@ -274,7 +274,7 @@ export function renderCommercial(
     body { padding: 0 40pt; }
     body { font-family: 'BB Inter', 'BB Noto Sans', Arial, sans-serif; font-weight: 600; font-size: 9pt; color: #000; line-height: 1.3; }
     p { margin: 0; }
-    @page { size: A4 portrait; margin: 0; }
+    @page { size: A4 portrait; margin: 16mm 0 18mm 0; }
     .b { font-weight: 700; } .muted { color: #616161; }
     .head { display: flex; justify-content: space-between; gap: 16pt; align-items: flex-start; }
     .brand { display: flex; gap: 12pt; align-items: flex-start; flex: 1; }
