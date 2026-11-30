@@ -13,6 +13,35 @@ import { rupees } from './format';
 
 const TTL_MS = 10 * 60_000;
 
+const COLORS: Record<string, string> = {
+  blue: '#1d4ed8',
+  'royal blue': '#1d4ed8',
+  'light blue': '#0284c7',
+  sky: '#0284c7',
+  navy: '#1e3a8a',
+  'dark blue': '#1e3a8a',
+  teal: '#0f766e',
+  green: '#15803d',
+  red: '#b91c1c',
+  maroon: '#7f1d1d',
+  orange: '#c2410c',
+  gold: '#a16207',
+  yellow: '#a16207',
+  purple: '#7e22ce',
+  pink: '#be185d',
+  black: '#111827',
+  grey: '#475569',
+  gray: '#475569',
+};
+
+/** A colour name or #rrggbb → #rrggbb ('default' → null = standard look). */
+export function resolveAccent(input: string): string | null | undefined {
+  const t = input.trim().toLowerCase();
+  if (['default', 'standard', 'none', 'reset'].includes(t)) return null;
+  if (/^#[0-9a-f]{6}$/.test(t)) return t;
+  return COLORS[t];
+}
+
 class NeedsInfo extends Error {
   readonly code = 'NEEDS_INFO';
 }
@@ -40,6 +69,7 @@ export function createTemplateTools(deps: {
       const t = await branding.getTemplate(ctx);
       return {
         company_name: t.companyName,
+        theme_colour: t.accentColor ?? 'standard',
         address: t.address,
         phone: t.phone,
         email: t.email,
@@ -61,10 +91,18 @@ export function createTemplateTools(deps: {
   const updateTemplate: ToolDefinition = {
     name: 'propose_update_invoice_template',
     description:
-      "Prepare a change to how ALL the owner's invoices, quotations and challans look (same settings as the app's Print settings and business profile). Only pass what the owner asked to change. Set logo_from_attached_image true when the owner sent a photo of their logo in this chat. Saves NOTHING until the owner confirms. Layout and colours cannot be changed, only: logo, which parts print, terms and conditions, address, phone, email and UPI id (for the payment QR).",
+      "Prepare a change to how ALL the owner's invoices, quotations and challans look (same settings as the app's Print settings and business profile). Only pass what the owner asked to change. Set logo_from_attached_image true when the owner sent a photo of their logo in this chat. Saves NOTHING until the owner confirms. You can change: business name, theme colour (accent), logo, which parts print, terms and conditions, address, phone, email and UPI id (for the payment QR). The page layout itself is fixed.",
     kind: 'propose',
     input: z
       .object({
+        business_name: z.string().min(2).max(120).optional(),
+        accent_color: z
+          .string()
+          .max(30)
+          .optional()
+          .describe(
+            'Theme colour: a name (blue, navy, green, red, orange, purple, teal, pink, black, grey, gold, maroon) or #rrggbb; "default" removes the theme',
+          ),
         logo_from_attached_image: z.boolean().optional(),
         print_logo: z.boolean().optional(),
         print_company_name: z.boolean().optional(),
@@ -88,6 +126,8 @@ export function createTemplateTools(deps: {
     run: async (ctx, a) => {
       if (!ctx.phoneE164) throw new NeedsInfo('No chat to confirm in.');
       const x = a as {
+        business_name?: string;
+        accent_color?: string;
         logo_from_attached_image?: boolean;
         print_logo?: boolean;
         print_company_name?: boolean;
@@ -123,6 +163,23 @@ export function createTemplateTools(deps: {
           dataBase64: Buffer.from(img.bytes).toString('base64'),
         };
         summary.push('New company logo (from your photo)');
+      }
+      if (x.business_name !== undefined) {
+        change.businessName = x.business_name.trim();
+        summary.push(`Business name: ${change.businessName}`);
+      }
+      if (x.accent_color !== undefined) {
+        const c = resolveAccent(x.accent_color);
+        if (c === undefined)
+          throw new NeedsInfo(
+            'That colour is not known. Ask for one of: blue, navy, light blue, teal, green, red, maroon, orange, gold, purple, pink, black, grey, or a #rrggbb code.',
+          );
+        change.accentColor = c;
+        summary.push(
+          c === null
+            ? 'Theme colour: standard look'
+            : `Theme colour: ${x.accent_color.trim()} (${c})`,
+        );
       }
       const flags: [boolean | undefined, keyof TemplateChange, string][] = [
         [x.print_logo, 'printLogo', 'Logo'],

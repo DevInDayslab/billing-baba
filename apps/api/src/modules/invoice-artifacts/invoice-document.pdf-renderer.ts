@@ -75,6 +75,8 @@ export type InvoicePrintPrefs = {
   showGstin: boolean;
   /** null = do not print terms. */
   terms: string | null;
+  /** Theme colour (#rrggbb) chosen by the owner; null = the standard look. */
+  accent?: string | null;
 };
 
 export const DEFAULT_PRINT_PREFS: InvoicePrintPrefs = {
@@ -84,6 +86,7 @@ export const DEFAULT_PRINT_PREFS: InvoicePrintPrefs = {
   showPhone: true,
   showGstin: true,
   terms: 'Thanks for doing business with us!',
+  accent: null,
 };
 
 export type InvoiceDocumentModel = {
@@ -174,6 +177,22 @@ function paymentStatusClass(
  * Canonical public-invoice HTML — mirrors `apps/website` InvoiceView print layout.
  * Browser print, Chromium PDF, and the public page share this visual language.
  */
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Theme: the owner's accent colour on the company name, title, table header, totals and rules. */
+function accentCss(accent: string | null | undefined): string {
+  if (!accent || !HEX.test(accent)) return '';
+  const r = Number.parseInt(accent.slice(1, 3), 16);
+  const g = Number.parseInt(accent.slice(3, 5), 16);
+  const b = Number.parseInt(accent.slice(5, 7), 16);
+  return `
+    header { border-bottom: 3px solid ${accent}; }
+    h1, .eyebrow, .meta .number { color: ${accent}; }
+    thead th { background: rgba(${r},${g},${b},0.10); color: ${accent}; }
+    .totals-row.strong { color: ${accent}; }
+    .logo { border-color: ${accent}; }`;
+}
+
 export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
   const discountTotal = Number.parseFloat(model.discountTotal);
   const linesHtml = model.lines
@@ -510,6 +529,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
       color: #94a3b8;
     }
     @page { size: A4 portrait; margin: 12mm; }
+${accentCss(prefs.accent)}
   </style>
 </head>
 <body>

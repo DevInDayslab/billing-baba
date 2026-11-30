@@ -9,7 +9,9 @@ import {
   renderInvoiceDocumentHtml,
 } from '../../../src/modules/invoice-artifacts/invoice-document.pdf-renderer';
 
-const model = (over: Partial<InvoiceDocumentModel> = {}): InvoiceDocumentModel => ({
+const model = (
+  over: Partial<InvoiceDocumentModel> = {},
+): InvoiceDocumentModel => ({
   companyName: 'Demo Hardware',
   companyAddress: '12 Main Market',
   companyPhone: '9811111111',
@@ -39,6 +41,39 @@ const model = (over: Partial<InvoiceDocumentModel> = {}): InvoiceDocumentModel =
   ...over,
 });
 
+describe('theme colour', () => {
+  test('the saved accent is read and only valid hex is accepted', () => {
+    expect(
+      parsePrintPrefs({ invoice_theme: { accent: '#1e3a8a' } }).accent,
+    ).toBe('#1e3a8a');
+    expect(
+      parsePrintPrefs({ invoice_theme: { accent: 'red; } body{display:none' } })
+        .accent,
+    ).toBeNull();
+    expect(
+      parsePrintPrefs({
+        print_settings: {},
+        invoice_theme: { accent: '#0f766e' },
+      }).accent,
+    ).toBe('#0f766e');
+  });
+
+  test('the PDF uses it on the company name, table header and rules, and nothing without it', () => {
+    const themed = renderInvoiceDocumentHtml(
+      model({ print: { ...DEFAULT_PRINT_PREFS, accent: '#1e3a8a' } }),
+    );
+    expect(themed).toContain('border-bottom: 3px solid #1e3a8a');
+    expect(themed).toContain('rgba(30,58,138,0.10)');
+    expect(renderInvoiceDocumentHtml(model())).not.toContain('3px solid #');
+    const injected = renderInvoiceDocumentHtml(
+      model({
+        print: { ...DEFAULT_PRINT_PREFS, accent: 'red;}</style><script>' },
+      }),
+    );
+    expect(injected).not.toContain('<script>');
+  });
+});
+
 describe('print settings from the app', () => {
   test('defaults when the app never saved print settings', () => {
     expect(parsePrintPrefs(null)).toEqual(DEFAULT_PRINT_PREFS);
@@ -57,7 +92,10 @@ describe('print settings from the app', () => {
     expect(p.showGstin).toBe(false);
     expect(p.showPhone).toBe(true);
     expect(p.terms).toBe('Goods once sold will not be taken back.');
-    expect(parsePrintPrefs({ print_settings: { printTermsAndConditions: false } }).terms).toBeNull();
+    expect(
+      parsePrintPrefs({ print_settings: { printTermsAndConditions: false } })
+        .terms,
+    ).toBeNull();
   });
 
   test('the PDF follows them: hidden logo, GSTIN and phone are not printed, terms are', () => {
@@ -85,7 +123,9 @@ describe('print settings from the app', () => {
     expect(documentTitleFor('estimate')).toBe('Quotation');
     expect(documentTitleFor('delivery_challan')).toBe('Delivery Challan');
     expect(documentTitleFor('bill_of_supply')).toBe('Bill of Supply');
-    const html = renderInvoiceDocumentHtml(model({ documentTitle: 'Quotation' }));
+    const html = renderInvoiceDocumentHtml(
+      model({ documentTitle: 'Quotation' }),
+    );
     expect(html).toContain('>Quotation<');
     expect(html).not.toContain('>Tax Invoice<');
   });

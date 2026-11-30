@@ -411,10 +411,22 @@ export function parsePrintPrefs(
   prefs: Record<string, unknown> | null,
 ): InvoicePrintPrefs {
   const raw = (prefs?.print_settings ?? null) as Record<string, unknown> | null;
-  if (!raw || typeof raw !== 'object') return DEFAULT_PRINT_PREFS;
+  if (!raw || typeof raw !== 'object') {
+    const t = (prefs?.invoice_theme ?? null) as { accent?: unknown } | null;
+    const a =
+      typeof t?.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(t.accent)
+        ? t.accent
+        : null;
+    return { ...DEFAULT_PRINT_PREFS, accent: a };
+  }
   const flag = (key: string, fallback: boolean) =>
     typeof raw[key] === 'boolean' ? (raw[key] as boolean) : fallback;
   const showTerms = flag('printTermsAndConditions', true);
+  const theme = (prefs?.invoice_theme ?? null) as { accent?: unknown } | null;
+  const accent =
+    typeof theme?.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(theme.accent)
+      ? theme.accent
+      : null;
   const terms =
     typeof raw.termsAndConditions === 'string'
       ? raw.termsAndConditions.trim()
@@ -426,5 +438,6 @@ export function parsePrintPrefs(
     showPhone: flag('printPhone', true),
     showGstin: flag('printGstin', true),
     terms: showTerms && terms ? terms.slice(0, 600) : null,
+    accent,
   };
 }

@@ -10,6 +10,10 @@ import type { ToolContext } from '../tool-registry';
 
 /** What the owner can change about how their invoices, quotations and challans look. */
 export type TemplateChange = {
+  /** New business name (printed on every document). */
+  businessName?: string;
+  /** #rrggbb theme colour; null removes the theme (standard look). */
+  accentColor?: string | null;
   printLogo?: boolean;
   printCompanyName?: boolean;
   printAddress?: boolean;
@@ -26,6 +30,7 @@ export type TemplateChange = {
 };
 
 export type TemplateState = {
+  accentColor: string | null;
   companyName: string;
   address: string | null;
   phone: string | null;
@@ -111,7 +116,11 @@ export function createBrandingPorts(
         ...APP_DEFAULTS,
         ...((prefs.print_settings as Record<string, unknown>) ?? {}),
       };
+      const theme = (prefs.invoice_theme ?? null) as {
+        accent?: unknown;
+      } | null;
       return {
+        accentColor: typeof theme?.accent === 'string' ? theme.accent : null,
         companyName: b.name,
         address: b.address,
         phone: b.phone,
@@ -139,7 +148,8 @@ export function createBrandingPorts(
           c.printPhone !== undefined ||
           c.printGstin !== undefined ||
           c.showTerms !== undefined ||
-          c.termsText !== undefined;
+          c.termsText !== undefined ||
+          c.accentColor !== undefined;
         if (has) {
           const [row] = await tx
             .select({
@@ -176,6 +186,10 @@ export function createBrandingPorts(
             if (c.showTerms === undefined) print.printTermsAndConditions = true;
           }
           prefs.print_settings = print;
+          if (c.accentColor !== undefined) {
+            if (c.accentColor === null) delete prefs.invoice_theme;
+            else prefs.invoice_theme = { accent: c.accentColor };
+          }
           await tx
             .update(businessSettings)
             .set({
@@ -188,6 +202,7 @@ export function createBrandingPorts(
 
         // Business profile fields printed on the document.
         const profile: Partial<typeof businesses.$inferInsert> = {};
+        if (c.businessName !== undefined) profile.name = c.businessName;
         if (c.address !== undefined) profile.address = c.address;
         if (c.phone !== undefined) profile.phone = c.phone;
         if (c.email !== undefined) profile.email = c.email;

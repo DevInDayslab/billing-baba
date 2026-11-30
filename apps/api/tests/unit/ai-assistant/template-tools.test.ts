@@ -14,7 +14,10 @@ import type {
   PendingActionStore,
 } from '../../../src/modules/ai-assistant/actions/types';
 import { ToolRegistry } from '../../../src/modules/ai-assistant/tool-registry';
-import { createTemplateTools } from '../../../src/modules/ai-assistant/tools/template-tools';
+import {
+  createTemplateTools,
+  resolveAccent,
+} from '../../../src/modules/ai-assistant/tools/template-tools';
 import { AttachmentHold } from '../../../src/modules/media/attachment-hold';
 
 const PHONE = '+919811111111';
@@ -71,6 +74,7 @@ let reg: ToolRegistry;
 
 const branding: BrandingPorts = {
   getTemplate: async () => ({
+    accentColor: null,
     companyName: 'Demo',
     address: '12 Main',
     phone: '9811111111',
@@ -248,6 +252,36 @@ describe('invoice template', () => {
     expect(
       (await reg.execute('propose_update_invoice_template', {}, ctx)).ok,
     ).toBe(false);
+    expect(store.actions).toHaveLength(0);
+  });
+});
+
+describe('business name and theme colour', () => {
+  test('a mixed request becomes one preview; colour names and hex both work', async () => {
+    const r = await reg.execute(
+      'propose_update_invoice_template',
+      { business_name: 'Devindays', accent_color: 'navy' },
+      ctx,
+    );
+    expect(r.ok).toBe(true);
+    expect(store.actions[0]?.previewText).toContain('Business name: Devindays');
+    expect(store.actions[0]?.previewText).toContain('#1e3a8a');
+    await confirm().handle(PHONE, '1');
+    expect(applied[0]).toMatchObject({
+      businessName: 'Devindays',
+      accentColor: '#1e3a8a',
+    });
+    expect(resolveAccent('#0A66C2')).toBe('#0a66c2');
+    expect(resolveAccent('default')).toBeNull();
+  });
+
+  test('an unknown colour is refused and nothing is prepared', async () => {
+    const r = await reg.execute(
+      'propose_update_invoice_template',
+      { accent_color: 'bluish-purple-ish' },
+      ctx,
+    );
+    expect(r.ok).toBe(false);
     expect(store.actions).toHaveLength(0);
   });
 });
