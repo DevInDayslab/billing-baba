@@ -620,7 +620,7 @@ ${accentCss(prefs.accent)}
 
     ${
       prefs.terms
-        ? `<p class="notes"><strong>Terms &amp; conditions: </strong>${escapeHtml(prefs.terms)}</p>`
+        ? `<p class="notes" style="padding:0 32px"><strong>Terms &amp; conditions: </strong>${escapeHtml(prefs.terms)}</p>`
         : ''
     }
 
