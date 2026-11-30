@@ -4,6 +4,12 @@ import {
   parsePrintPrefs,
 } from '../../../src/modules/generated-documents/generated-document.pdf-generator';
 import {
+  appMoney,
+  parseAppPrintSettings,
+  renderAppInvoice,
+  SERVER_DEFAULT_PRINT,
+} from '../../../src/modules/invoice-artifacts/app-template.renderer';
+import {
   amountInWords,
   DEFAULT_PRINT_PREFS,
   type InvoiceDocumentModel,
@@ -57,38 +63,112 @@ describe('amount in words', () => {
   });
 });
 
-describe('theme colour', () => {
-  test('the saved accent is read and only valid hex is accepted', () => {
+describe("the app's own print layout", () => {
+  const data = {
+    title: 'QUOTATION',
+    partyHeading: 'Bill To',
+    companyName: 'Demo Hardware',
+    companyAddress: '12 Main Market',
+    companyPhone: '9811111111',
+    companyGstin: '07AAAAA0000A1Z5',
+    logoSrc: null,
+    invoiceNumber: 'EST5',
+    invoiceDate: '2026-11-30T10:00:00Z',
+    customerName: 'Veer Singh',
+    lines: [
+      { name: 'Steel Pipe', quantity: '10', rate: '500', amount: '5000' },
+    ],
+    subtotal: '5000',
+    tax: '0',
+    total: '5000',
+  };
+
+  test('settings are read from what the app syncs; missing ones mean a normal A4 page', () => {
+    expect(parseAppPrintSettings(null).printerType).toBe('regular');
+    const s = parseAppPrintSettings({
+      print_settings: {
+        printerType: 'thermal',
+        thermalPageSize: 'four_inch',
+        invoiceTextSize: 'large',
+        printGstin: false,
+        termsAndConditions: 'No returns.',
+      },
+    });
+    expect(s).toMatchObject({
+      printerType: 'thermal',
+      thermalPageSize: 'four_inch',
+      invoiceTextSize: 'large',
+      printGstin: false,
+      termsAndConditions: 'No returns.',
+    });
     expect(
-      parsePrintPrefs({ invoice_theme: { accent: '#1e3a8a' } }).accent,
-    ).toBe('#1e3a8a');
-    expect(
-      parsePrintPrefs({ invoice_theme: { accent: 'red; } body{display:none' } })
-        .accent,
-    ).toBeNull();
-    expect(
-      parsePrintPrefs({
-        print_settings: {},
-        invoice_theme: { accent: '#0f766e' },
-      }).accent,
-    ).toBe('#0f766e');
+      parseAppPrintSettings({ print_settings: { printerType: 'weird' } })
+        .printerType,
+    ).toBe('regular');
   });
 
-  test('the PDF uses it on the company name, table header and rules, and nothing without it', () => {
-    const themed = renderInvoiceDocumentHtml(
-      model({ print: { ...DEFAULT_PRINT_PREFS, accent: '#1e3a8a' } }),
+  test('regular A4: the app layout, with Rs amounts, toggles and terms', () => {
+    const out = renderAppInvoice(
+      data,
+      {
+        ...SERVER_DEFAULT_PRINT,
+        printGstin: false,
+        termsAndConditions: 'No returns.',
+      },
+      '',
     );
-    expect(themed).toContain('--accent: #1e3a8a');
-    expect(themed).toContain('rgba(30,58,138,0.08)');
-    expect(renderInvoiceDocumentHtml(model())).not.toContain(
-      '--accent: #1e3a8a',
+    expect(out.width).toBe('210mm');
+    expect(out.html).toContain('QUOTATION');
+    expect(out.html).toContain('Bill To');
+    expect(out.html).toContain('Rs 5,000.00');
+    expect(out.html).toContain('Grand Total');
+    expect(out.html).toContain('No returns.');
+    expect(out.html).not.toContain('GSTIN:');
+    const landscape = renderAppInvoice(
+      data,
+      { ...SERVER_DEFAULT_PRINT, orientation: 'landscape' },
+      '',
     );
-    const injected = renderInvoiceDocumentHtml(
-      model({
-        print: { ...DEFAULT_PRINT_PREFS, accent: 'red;}</style><script>' },
-      }),
+    expect(landscape.width).toBe('297mm');
+  });
+
+  test('thermal receipt: roll width by paper size and the receipt wording', () => {
+    const two = renderAppInvoice(
+      data,
+      {
+        ...SERVER_DEFAULT_PRINT,
+        printerType: 'thermal',
+        thermalPageSize: 'two_inch',
+      },
+      '',
     );
-    expect(injected).not.toContain('<script>');
+    const four = renderAppInvoice(
+      data,
+      {
+        ...SERVER_DEFAULT_PRINT,
+        printerType: 'thermal',
+        thermalPageSize: 'four_inch',
+      },
+      '',
+    );
+    expect(two.width).toBe('62mm');
+    expect(four.width).toBe('92mm');
+    expect(two.html).toContain('Total Amount');
+    expect(two.html).toContain('BILL TO:');
+    expect(Number.parseInt(two.height, 10)).toBeGreaterThanOrEqual(100);
+  });
+
+  test('text from the data is escaped', () => {
+    const out = renderAppInvoice(
+      { ...data, customerName: '<script>x</script>' },
+      SERVER_DEFAULT_PRINT,
+      '',
+    );
+    expect(out.html).not.toContain('<script>x');
+  });
+
+  test('amounts use Indian grouping', () => {
+    expect(appMoney('1234567.5')).toBe('Rs 12,34,567.50');
   });
 });
 

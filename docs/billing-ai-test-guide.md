@@ -96,16 +96,19 @@ document and cancels the old one, after you confirm.
 | 3b.4 | "Mere invoices mein terms 'No returns after 7 days' rakho aur GSTIN print mat karo" | Preview of the change, Confirm, then a fresh PDF with the new terms and no GSTIN line. Open Settings > Print in the app: same values |
 | 3b.5 | Send a photo of your logo, then "isko mera logo bana do" | Preview "New company logo", Confirm; PDFs show the logo (not for logos over 2 MB, or other than JPG/PNG) |
 | 3b.6 | "Meri invoice pe phone, address aur UPI id update karo: ..." | Preview, Confirm; PDF shows them, UPI QR appears on unpaid invoices |
-| 3b.7 | "Layout / colour change karo" | Honest answer: only logo, what is printed, terms, address, phone, email and UPI id can be changed from WhatsApp |
+| 3b.7 | "Receipt printer ke liye 3 inch thermal kar do" / "A4 landscape karo" / "text size bada karo" | Preview of the paper/size change, Confirm; the next PDF uses that layout (same as Settings > Print in the app). There are no other layouts or colours |
 | 3b.8 | "INV3 customer ko WhatsApp pe bhej do" | Preview "Send INV3 (...) to <party> on WhatsApp? Number ... They receive: Invoice INV3 - <Party>.pdf". Confirm sends it from the Billing Baba number (the customer gets the invoice image + link like the app's Send button) |
 | 3b.9 | "Rahul ko 2 hammer ka quotation bana ke unhe bhej bhi do" | Quotation preview, Confirm, then the send preview, Confirm |
 | 3b.10 | Party without a mobile number | Asked to add the number; offered the PDF to forward |
 | 3b.11 | "PB1 supplier ko bhej do" (purchase bill) | Works while the supplier has chatted with the Billing Baba number in the last 24 hours; otherwise "could not send, forward the PDF yourself" |
 | 3b.12 | After any payment against an invoice | The updated invoice PDF (shows Paid / Partially paid) arrives |
 
-The PDFs use the same business profile, logo, UPI QR and print toggles/terms as the app's server-side PDF
-(the one behind Share in the app). Document titles are correct per type (Quotation, Delivery Challan, Bill of Supply,
-Tax Invoice). File names read like `Quotation EST5 - Veer Singh.pdf`.
+The PDFs are generated with the same layout as the Billing Baba app's own printout (Settings > Print): a regular A4 page
+(or landscape) or a thermal receipt (2/3/4 inch), with the owner's toggles (logo, name, address, phone, GSTIN), terms and
+text sizes read from the app's synced settings. If the owner never saved print settings, a normal A4 page is used.
+Titles are correct per type (Quotation, Delivery Challan, Bill of Supply, Tax Invoice, Purchase Bill). File names read like
+`Quotation EST5 - Veer Singh.pdf`. The app's placeholder bank line is not printed. Compare a WhatsApp PDF with the same document
+shared from the app: layout, columns and wording should match.
 
 ## 4. Safety (must always hold)
 

@@ -8,6 +8,7 @@ import { businessSettings } from '../../db/schema/settings/tables';
 import { mediaAssets } from '../../db/schema/storage/tables';
 import type { StorageProvider } from '../../providers/storage';
 import { parsePrintPrefs } from '../generated-documents/generated-document.pdf-generator';
+import { parseAppPrintSettings } from '../invoice-artifacts/app-template.renderer';
 import { InvoiceDocumentPdfRenderer } from '../invoice-artifacts/invoice-document.pdf-renderer';
 import { buildStoragePath } from '../storage/storage-path.builder';
 import { PurchaseDocumentService } from './purchase-document.service';
@@ -108,6 +109,11 @@ export class PurchasePdfService {
     );
     const buffer = await new InvoiceDocumentPdfRenderer().render({
       documentTitle: 'Purchase Bill',
+      partyHeading: 'Supplier',
+      appPrint: parseAppPrintSettings(
+        (settings?.prefs ?? null) as Record<string, unknown> | null,
+      ),
+      invoiceDateIso: doc.document_date,
       print: parsePrintPrefs(
         (settings?.prefs ?? null) as Record<string, unknown> | null,
       ),

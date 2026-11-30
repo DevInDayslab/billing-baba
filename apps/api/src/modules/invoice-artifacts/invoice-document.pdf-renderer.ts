@@ -90,6 +90,10 @@ export const DEFAULT_PRINT_PREFS: InvoicePrintPrefs = {
 };
 
 export type InvoiceDocumentModel = {
+  /** The owner's print settings from the app: when set, the PDF uses the app's own layout. */
+  appPrint?: AppPrintSettings;
+  /** "Bill To" (default) or "Supplier". */
+  partyHeading?: string;
   /** "Tax Invoice", "Bill of Supply", "Quotation", "Delivery Challan". */
   documentTitle?: string;
   print?: InvoicePrintPrefs;
@@ -102,6 +106,8 @@ export type InvoiceDocumentModel = {
   logoSrc: string | null;
   invoiceNumber: string;
   invoiceDate: string;
+  /** ISO date/time of the document (the thermal receipt prints the time). */
+  invoiceDateIso?: string;
   paymentStatus: 'paid' | 'partial' | 'unpaid';
   customerName: string | null;
   customerPhone: string | null;
@@ -124,6 +130,11 @@ export type InvoiceDocumentModel = {
   qrUpiId: string | null;
   qrMerchant: string | null;
 };
+
+import {
+  type AppPrintSettings,
+  renderAppInvoice,
+} from './app-template.renderer';
 
 function escapeHtml(value: string): string {
   return value
@@ -562,7 +573,34 @@ async function getBrowser(): Promise<Browser> {
  */
 export class InvoiceDocumentPdfRenderer {
   async render(model: InvoiceDocumentModel): Promise<Buffer> {
-    const html = renderInvoiceDocumentHtml(model);
+    const app = model.appPrint
+      ? renderAppInvoice(
+          {
+            title: (model.documentTitle ?? 'Tax Invoice').toUpperCase(),
+            partyHeading: model.partyHeading ?? 'Bill To',
+            companyName: model.companyName,
+            companyAddress: model.companyAddress,
+            companyPhone: model.companyPhone,
+            companyGstin: model.companyGstin,
+            logoSrc: model.logoSrc,
+            invoiceNumber: model.invoiceNumber,
+            invoiceDate: model.invoiceDateIso ?? model.invoiceDate,
+            customerName: model.customerName,
+            lines: model.lines.map((l) => ({
+              name: l.itemName,
+              quantity: l.quantity,
+              rate: l.unitPrice,
+              amount: l.lineTotal,
+            })),
+            subtotal: model.subtotal,
+            tax: model.taxAmount,
+            total: model.totalAmount,
+          },
+          model.appPrint,
+          invoiceFontFaceCss(),
+        )
+      : null;
+    const html = app?.html ?? renderInvoiceDocumentHtml(model);
     const browser = await getBrowser();
     const page = await browser.newPage();
     try {
@@ -575,12 +613,22 @@ export class InvoiceDocumentPdfRenderer {
           await doc.fonts.ready;
         }
       });
-      const pdf = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        preferCSSPageSize: true,
-        margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
-      });
+      const pdf = await page.pdf(
+        app
+          ? {
+              width: app.width,
+              height: app.height,
+              printBackground: true,
+              preferCSSPageSize: true,
+              margin: { top: '0', right: '0', bottom: '0', left: '0' },
+            }
+          : {
+              format: 'A4',
+              printBackground: true,
+              preferCSSPageSize: true,
+              margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
+            },
+      );
       return Buffer.from(pdf);
     } finally {
       await page.close().catch(() => undefined);

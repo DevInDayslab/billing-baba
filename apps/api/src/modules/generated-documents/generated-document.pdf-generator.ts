@@ -11,6 +11,11 @@ import {
   InvoiceDocumentPdfRenderer,
   type InvoicePrintPrefs,
 } from '../invoice-artifacts/invoice-document.pdf-renderer';
+import {
+  type AppPrintSettings,
+  parseAppPrintSettings,
+  SERVER_DEFAULT_PRINT,
+} from '../invoice-artifacts/app-template.renderer';
 import { PaymentQrService } from '../invoice-artifacts/payment-qr.service';
 import { InvoiceShareRepository } from '../invoice-share/invoice-share.repository';
 import {
@@ -217,6 +222,8 @@ export class GeneratedDocumentPdfGenerator {
     const model: InvoiceDocumentModel = {
       documentTitle: documentTitleFor(document.documentType),
       print: await this.loadPrintPrefs(businessId),
+      appPrint: await this.loadAppPrint(businessId),
+      invoiceDateIso: String(document.documentDate),
       companyName: company.name,
       companyAddress: company.address,
       companyPhone: company.phone,
@@ -270,6 +277,25 @@ export class GeneratedDocumentPdfGenerator {
       buffer,
       fileName: defaultFileName(documentKind, docNumber),
     };
+  }
+
+  /** The owner's print settings from the app (regular A4 or thermal receipt, toggles, terms, sizes). */
+  private async loadAppPrint(businessId: string): Promise<AppPrintSettings> {
+    try {
+      const [row] = await this.db
+        .select({ prefs: businessSettings.clientPreferences })
+        .from(businessSettings)
+        .where(
+          and(
+            eq(businessSettings.businessId, businessId),
+            eq(businessSettings.isDeleted, false),
+          ),
+        )
+        .limit(1);
+      return parseAppPrintSettings(row?.prefs ?? null);
+    } catch {
+      return SERVER_DEFAULT_PRINT;
+    }
   }
 
   /** The same toggles and terms the owner set in the app (Settings > Print), synced to the server. */

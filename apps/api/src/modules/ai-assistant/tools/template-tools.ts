@@ -13,35 +13,6 @@ import { rupees } from './format';
 
 const TTL_MS = 10 * 60_000;
 
-const COLORS: Record<string, string> = {
-  blue: '#1d4ed8',
-  'royal blue': '#1d4ed8',
-  'light blue': '#0284c7',
-  sky: '#0284c7',
-  navy: '#1e3a8a',
-  'dark blue': '#1e3a8a',
-  teal: '#0f766e',
-  green: '#15803d',
-  red: '#b91c1c',
-  maroon: '#7f1d1d',
-  orange: '#c2410c',
-  gold: '#a16207',
-  yellow: '#a16207',
-  purple: '#7e22ce',
-  pink: '#be185d',
-  black: '#111827',
-  grey: '#475569',
-  gray: '#475569',
-};
-
-/** A colour name or #rrggbb → #rrggbb ('default' → null = standard look). */
-export function resolveAccent(input: string): string | null | undefined {
-  const t = input.trim().toLowerCase();
-  if (['default', 'standard', 'none', 'reset'].includes(t)) return null;
-  if (/^#[0-9a-f]{6}$/.test(t)) return t;
-  return COLORS[t];
-}
-
 class NeedsInfo extends Error {
   readonly code = 'NEEDS_INFO';
 }
@@ -69,7 +40,10 @@ export function createTemplateTools(deps: {
       const t = await branding.getTemplate(ctx);
       return {
         company_name: t.companyName,
-        theme_colour: t.accentColor ?? 'standard',
+        paper: t.paper,
+        orientation: t.orientation,
+        invoice_text_size: t.invoiceTextSize,
+        company_text_size: t.companyTextSize,
         address: t.address,
         phone: t.phone,
         email: t.email,
@@ -91,18 +65,20 @@ export function createTemplateTools(deps: {
   const updateTemplate: ToolDefinition = {
     name: 'propose_update_invoice_template',
     description:
-      "Prepare a change to how ALL the owner's invoices, quotations and challans look (same settings as the app's Print settings and business profile). Only pass what the owner asked to change. Set logo_from_attached_image true when the owner sent a photo of their logo in this chat. Saves NOTHING until the owner confirms. You can change: business name, theme colour (accent), logo, which parts print, terms and conditions, address, phone, email and UPI id (for the payment QR). The page layout itself is fixed.",
+      "Prepare a change to how ALL the owner's invoices, quotations and challans look (same settings as the app's Print settings and business profile). Only pass what the owner asked to change. Set logo_from_attached_image true when the owner sent a photo of their logo in this chat. Saves NOTHING until the owner confirms. You can change: business name, paper (A4 or thermal receipt 2/3/4 inch), orientation, text sizes, logo, which parts print, terms and conditions, address, phone, email and UPI id (for the payment QR). The documents use the same layout as the Billing Baba app's own print; there is no other layout or colour.",
     kind: 'propose',
     input: z
       .object({
         business_name: z.string().min(2).max(120).optional(),
-        accent_color: z
-          .string()
-          .max(30)
+        paper: z
+          .enum(['a4', 'thermal_2inch', 'thermal_3inch', 'thermal_4inch'])
           .optional()
           .describe(
-            'Theme colour: a name (blue, navy, green, red, orange, purple, teal, pink, black, grey, gold, maroon) or #rrggbb; "default" removes the theme',
+            'a4 = normal A4 page; thermal_2inch/3inch/4inch = receipt roll (58/80/92 mm)',
           ),
+        orientation: z.enum(['portrait', 'landscape']).optional(),
+        invoice_text_size: z.enum(['small', 'medium', 'large']).optional(),
+        company_text_size: z.enum(['small', 'medium', 'large']).optional(),
         logo_from_attached_image: z.boolean().optional(),
         print_logo: z.boolean().optional(),
         print_company_name: z.boolean().optional(),
@@ -127,7 +103,10 @@ export function createTemplateTools(deps: {
       if (!ctx.phoneE164) throw new NeedsInfo('No chat to confirm in.');
       const x = a as {
         business_name?: string;
-        accent_color?: string;
+        paper?: 'a4' | 'thermal_2inch' | 'thermal_3inch' | 'thermal_4inch';
+        orientation?: 'portrait' | 'landscape';
+        invoice_text_size?: 'small' | 'medium' | 'large';
+        company_text_size?: 'small' | 'medium' | 'large';
         logo_from_attached_image?: boolean;
         print_logo?: boolean;
         print_company_name?: boolean;
@@ -168,18 +147,25 @@ export function createTemplateTools(deps: {
         change.businessName = x.business_name.trim();
         summary.push(`Business name: ${change.businessName}`);
       }
-      if (x.accent_color !== undefined) {
-        const c = resolveAccent(x.accent_color);
-        if (c === undefined)
-          throw new NeedsInfo(
-            'That colour is not known. Ask for one of: blue, navy, light blue, teal, green, red, maroon, orange, gold, purple, pink, black, grey, or a #rrggbb code.',
-          );
-        change.accentColor = c;
+      if (x.paper !== undefined) {
+        change.paper = x.paper;
         summary.push(
-          c === null
-            ? 'Theme colour: standard look'
-            : `Theme colour: ${x.accent_color.trim()} (${c})`,
+          x.paper === 'a4'
+            ? 'Paper: normal A4 page'
+            : `Paper: thermal receipt (${x.paper.replace('thermal_', '').replace('inch', ' inch')})`,
         );
+      }
+      if (x.orientation !== undefined) {
+        change.orientation = x.orientation;
+        summary.push(`A4 orientation: ${x.orientation}`);
+      }
+      if (x.invoice_text_size !== undefined) {
+        change.invoiceTextSize = x.invoice_text_size;
+        summary.push(`Invoice text size: ${x.invoice_text_size}`);
+      }
+      if (x.company_text_size !== undefined) {
+        change.companyTextSize = x.company_text_size;
+        summary.push(`Company text size: ${x.company_text_size}`);
       }
       const flags: [boolean | undefined, keyof TemplateChange, string][] = [
         [x.print_logo, 'printLogo', 'Logo'],

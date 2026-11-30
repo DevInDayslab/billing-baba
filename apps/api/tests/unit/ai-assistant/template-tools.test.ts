@@ -14,10 +14,7 @@ import type {
   PendingActionStore,
 } from '../../../src/modules/ai-assistant/actions/types';
 import { ToolRegistry } from '../../../src/modules/ai-assistant/tool-registry';
-import {
-  createTemplateTools,
-  resolveAccent,
-} from '../../../src/modules/ai-assistant/tools/template-tools';
+import { createTemplateTools } from '../../../src/modules/ai-assistant/tools/template-tools';
 import { AttachmentHold } from '../../../src/modules/media/attachment-hold';
 
 const PHONE = '+919811111111';
@@ -74,7 +71,10 @@ let reg: ToolRegistry;
 
 const branding: BrandingPorts = {
   getTemplate: async () => ({
-    accentColor: null,
+    paper: 'a4',
+    orientation: 'portrait',
+    invoiceTextSize: 'medium',
+    companyTextSize: 'large',
     companyName: 'Demo',
     address: '12 Main',
     phone: '9811111111',
@@ -256,32 +256,41 @@ describe('invoice template', () => {
   });
 });
 
-describe('business name and theme colour', () => {
-  test('a mixed request becomes one preview; colour names and hex both work', async () => {
+describe('business name and print settings', () => {
+  test('a mixed request becomes one preview and maps to the app settings', async () => {
     const r = await reg.execute(
       'propose_update_invoice_template',
-      { business_name: 'Devindays', accent_color: 'navy' },
+      {
+        business_name: 'Devindays',
+        paper: 'thermal_3inch',
+        invoice_text_size: 'large',
+      },
       ctx,
     );
     expect(r.ok).toBe(true);
     expect(store.actions[0]?.previewText).toContain('Business name: Devindays');
-    expect(store.actions[0]?.previewText).toContain('#1e3a8a');
+    expect(store.actions[0]?.previewText).toContain('thermal receipt (3 inch)');
     await confirm().handle(PHONE, '1');
     expect(applied[0]).toMatchObject({
       businessName: 'Devindays',
-      accentColor: '#1e3a8a',
+      paper: 'thermal_3inch',
+      invoiceTextSize: 'large',
     });
-    expect(resolveAccent('#0A66C2')).toBe('#0a66c2');
-    expect(resolveAccent('default')).toBeNull();
   });
 
-  test('an unknown colour is refused and nothing is prepared', async () => {
+  test('colours and themes are not offered any more; an unknown paper is refused', async () => {
     const r = await reg.execute(
       'propose_update_invoice_template',
-      { accent_color: 'bluish-purple-ish' },
+      { paper: 'a3' },
       ctx,
     );
     expect(r.ok).toBe(false);
+    const c = await reg.execute(
+      'propose_update_invoice_template',
+      { accent_color: 'navy' },
+      ctx,
+    );
+    expect(c.ok).toBe(false);
     expect(store.actions).toHaveLength(0);
   });
 });

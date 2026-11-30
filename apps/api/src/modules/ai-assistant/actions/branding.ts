@@ -12,8 +12,11 @@ import type { ToolContext } from '../tool-registry';
 export type TemplateChange = {
   /** New business name (printed on every document). */
   businessName?: string;
-  /** #rrggbb theme colour; null removes the theme (standard look). */
-  accentColor?: string | null;
+  /** Paper: regular A4 page or a thermal receipt roll. */
+  paper?: 'a4' | 'thermal_2inch' | 'thermal_3inch' | 'thermal_4inch';
+  orientation?: 'portrait' | 'landscape';
+  invoiceTextSize?: 'small' | 'medium' | 'large';
+  companyTextSize?: 'small' | 'medium' | 'large';
   printLogo?: boolean;
   printCompanyName?: boolean;
   printAddress?: boolean;
@@ -30,7 +33,10 @@ export type TemplateChange = {
 };
 
 export type TemplateState = {
-  accentColor: string | null;
+  paper: string;
+  orientation: string;
+  invoiceTextSize: string;
+  companyTextSize: string;
   companyName: string;
   address: string | null;
   phone: string | null;
@@ -55,7 +61,7 @@ export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
 /** The app's own defaults (PrintSettings.defaults), used when the owner never opened Print settings. */
 const APP_DEFAULTS: Record<string, unknown> = {
-  printerType: 'thermal',
+  printerType: 'regular',
   thermalPageSize: 'three_inch',
   useTextStylingBold: true,
   autoCutPaperAfterPrinting: false,
@@ -116,11 +122,14 @@ export function createBrandingPorts(
         ...APP_DEFAULTS,
         ...((prefs.print_settings as Record<string, unknown>) ?? {}),
       };
-      const theme = (prefs.invoice_theme ?? null) as {
-        accent?: unknown;
-      } | null;
       return {
-        accentColor: typeof theme?.accent === 'string' ? theme.accent : null,
+        paper:
+          p.printerType === 'thermal'
+            ? `thermal_${String(p.thermalPageSize).replace('_inch', 'inch')}`
+            : 'a4',
+        orientation: String(p.orientation ?? 'portrait'),
+        invoiceTextSize: String(p.invoiceTextSize ?? 'medium'),
+        companyTextSize: String(p.companyTextSize ?? 'large'),
         companyName: b.name,
         address: b.address,
         phone: b.phone,
@@ -149,7 +158,10 @@ export function createBrandingPorts(
           c.printGstin !== undefined ||
           c.showTerms !== undefined ||
           c.termsText !== undefined ||
-          c.accentColor !== undefined;
+          c.paper !== undefined ||
+          c.orientation !== undefined ||
+          c.invoiceTextSize !== undefined ||
+          c.companyTextSize !== undefined;
         if (has) {
           const [row] = await tx
             .select({
@@ -186,10 +198,18 @@ export function createBrandingPorts(
             if (c.showTerms === undefined) print.printTermsAndConditions = true;
           }
           prefs.print_settings = print;
-          if (c.accentColor !== undefined) {
-            if (c.accentColor === null) delete prefs.invoice_theme;
-            else prefs.invoice_theme = { accent: c.accentColor };
+          if (c.paper !== undefined) {
+            if (c.paper === 'a4') print.printerType = 'regular';
+            else {
+              print.printerType = 'thermal';
+              print.thermalPageSize = `${c.paper.replace('thermal_', '').replace('inch', '')}_inch`;
+            }
           }
+          if (c.orientation !== undefined) print.orientation = c.orientation;
+          if (c.invoiceTextSize !== undefined)
+            print.invoiceTextSize = c.invoiceTextSize;
+          if (c.companyTextSize !== undefined)
+            print.companyTextSize = c.companyTextSize;
           await tx
             .update(businessSettings)
             .set({
