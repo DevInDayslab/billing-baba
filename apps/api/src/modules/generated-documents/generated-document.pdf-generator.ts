@@ -2,11 +2,14 @@ import { and, eq } from 'drizzle-orm';
 import PDFDocument from 'pdfkit';
 import type { AppConfig } from '../../config/app_config';
 import type { Database } from '../../db/client';
+import { businessSettings } from '../../db/schema/settings/tables';
 import { businesses, parties, payments } from '../../db/schema';
 import { AppError } from '../../shared/errors/app-error';
 import {
+  DEFAULT_PRINT_PREFS,
   type InvoiceDocumentModel,
   InvoiceDocumentPdfRenderer,
+  type InvoicePrintPrefs,
 } from '../invoice-artifacts/invoice-document.pdf-renderer';
 import { PaymentQrService } from '../invoice-artifacts/payment-qr.service';
 import { InvoiceShareRepository } from '../invoice-share/invoice-share.repository';
@@ -212,6 +215,8 @@ export class GeneratedDocumentPdfGenerator {
     }
 
     const model: InvoiceDocumentModel = {
+      documentTitle: documentTitleFor(document.documentType),
+      print: await this.loadPrintPrefs(businessId),
       companyName: company.name,
       companyAddress: company.address,
       companyPhone: company.phone,
@@ -265,6 +270,25 @@ export class GeneratedDocumentPdfGenerator {
       buffer,
       fileName: defaultFileName(documentKind, docNumber),
     };
+  }
+
+  /** The same toggles and terms the owner set in the app (Settings > Print), synced to the server. */
+  private async loadPrintPrefs(businessId: string): Promise<InvoicePrintPrefs> {
+    try {
+      const [row] = await this.db
+        .select({ prefs: businessSettings.clientPreferences })
+        .from(businessSettings)
+        .where(
+          and(
+            eq(businessSettings.businessId, businessId),
+            eq(businessSettings.isDeleted, false),
+          ),
+        )
+        .limit(1);
+      return parsePrintPrefs(row?.prefs ?? null);
+    } catch {
+      return DEFAULT_PRINT_PREFS;
+    }
   }
 
   private async loadLogoDataUrl(
@@ -366,4 +390,41 @@ export class GeneratedDocumentPdfGenerator {
       fileName: defaultFileName('receipt_pdf', payment.id.slice(0, 8)),
     };
   }
+}
+
+
+export function documentTitleFor(documentType: string): string {
+  switch (documentType) {
+    case 'estimate':
+      return 'Quotation';
+    case 'delivery_challan':
+      return 'Delivery Challan';
+    case 'bill_of_supply':
+      return 'Bill of Supply';
+    default:
+      return 'Tax Invoice';
+  }
+}
+
+/** client_preferences.print_settings as written by the app (see PrintSettingsRepository.toCloudJson). */
+export function parsePrintPrefs(
+  prefs: Record<string, unknown> | null,
+): InvoicePrintPrefs {
+  const raw = (prefs?.print_settings ?? null) as Record<string, unknown> | null;
+  if (!raw || typeof raw !== 'object') return DEFAULT_PRINT_PREFS;
+  const flag = (key: string, fallback: boolean) =>
+    typeof raw[key] === 'boolean' ? (raw[key] as boolean) : fallback;
+  const showTerms = flag('printTermsAndConditions', true);
+  const terms =
+    typeof raw.termsAndConditions === 'string'
+      ? raw.termsAndConditions.trim()
+      : DEFAULT_PRINT_PREFS.terms;
+  return {
+    showCompanyName: flag('printCompanyName', true),
+    showLogo: flag('printCompanyLogo', true),
+    showAddress: flag('printAddress', true),
+    showPhone: flag('printPhone', true),
+    showGstin: flag('printGstin', true),
+    terms: showTerms && terms ? terms.slice(0, 600) : null,
+  };
 }

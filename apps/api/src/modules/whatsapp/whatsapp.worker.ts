@@ -3,14 +3,17 @@ import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
 import { resolveStorageProvider } from '../../providers/storage';
 import { maskPhoneE164 } from '../../shared/utils/phone-number';
+import { createBrandingPorts } from '../ai-assistant/actions/branding';
 import { createCommercePorts } from '../ai-assistant/actions/commerce';
 import { ConfirmationService } from '../ai-assistant/actions/confirmation';
+import { createSharePorts } from '../ai-assistant/actions/sharing';
 import { DbPendingActionStore } from '../ai-assistant/actions/store';
 import { GeminiLlmClient } from '../ai-assistant/gemini-llm-client';
 import { kbSearchTool } from '../ai-assistant/knowledge';
 import { ToolRegistry } from '../ai-assistant/tool-registry';
 import { createDriveTools } from '../ai-assistant/tools/drive-tools';
 import { createReadTools } from '../ai-assistant/tools/read-tools';
+import { createTemplateTools } from '../ai-assistant/tools/template-tools';
 import { createWriteTools } from '../ai-assistant/tools/write-tools';
 import { DbAuditStore, DbUsageStore } from '../ai-assistant/usage';
 import { DashboardService } from '../dashboard/dashboard.service';
@@ -136,6 +139,8 @@ function buildHandler(
       })
     : null;
   const hold = new AttachmentHold();
+  const branding = createBrandingPorts(db, provider, config.environment);
+  const share = createSharePorts(config, commerce);
   const creds =
     config.twilioAccountSid && config.twilioAuthToken
       ? {
@@ -153,6 +158,8 @@ function buildHandler(
       commerce,
       undefined,
       drive ?? undefined,
+      branding,
+      share,
     ),
     usage,
     sendDocument,
@@ -173,6 +180,12 @@ function buildHandler(
             ports: commerce,
             store: pendingStore,
             sendDocument,
+          }),
+          ...createTemplateTools({
+            branding,
+            share,
+            hold,
+            store: pendingStore,
           }),
           ...(drive
             ? createDriveTools({

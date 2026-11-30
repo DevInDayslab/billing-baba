@@ -112,7 +112,16 @@ export type DocumentDetail = {
   }[];
 };
 
+export type UpdateTemplatePayload = {
+  change: import('./branding').TemplateChange;
+  summary: string[];
+};
+
+export type SendToPartyPayload = import('./sharing').ShareTarget;
+
 export type ActionKind =
+  | 'update_invoice_template'
+  | 'send_to_party'
   | 'replace_document'
   | 'cancel_document'
   | 'delete_drive_file'
@@ -133,7 +142,9 @@ export type ActionPayload =
   | ItemPayload
   | DriveDeletePayload
   | ReplaceDocumentPayload
-  | CancelDocumentPayload;
+  | CancelDocumentPayload
+  | UpdateTemplatePayload
+  | SendToPartyPayload;
 
 export type PendingAction = {
   id: string;

@@ -66,7 +66,30 @@ export type InvoiceDocumentLine = {
   discountAmount: string;
 };
 
+/** The app's own print settings (Settings > Print), read from the synced business preferences. */
+export type InvoicePrintPrefs = {
+  showCompanyName: boolean;
+  showLogo: boolean;
+  showAddress: boolean;
+  showPhone: boolean;
+  showGstin: boolean;
+  /** null = do not print terms. */
+  terms: string | null;
+};
+
+export const DEFAULT_PRINT_PREFS: InvoicePrintPrefs = {
+  showCompanyName: true,
+  showLogo: true,
+  showAddress: true,
+  showPhone: true,
+  showGstin: true,
+  terms: 'Thanks for doing business with us!',
+};
+
 export type InvoiceDocumentModel = {
+  /** "Tax Invoice", "Bill of Supply", "Quotation", "Delivery Challan". */
+  documentTitle?: string;
+  print?: InvoicePrintPrefs;
   companyName: string;
   companyAddress: string | null;
   companyPhone: string | null;
@@ -206,6 +229,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     </section>`
       : '';
 
+  const prefs = model.print ?? DEFAULT_PRINT_PREFS;
   const loyaltyHtml = model.loyalty
     ? `
       <div class="totals-row">
@@ -494,27 +518,27 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
       <div class="header-row">
         <div class="brand">
           ${
-            model.logoSrc
+            prefs.showLogo && model.logoSrc
               ? `<img class="logo" src="${model.logoSrc}" alt="" />`
               : ''
           }
           <div>
-            <p class="eyebrow">Tax Invoice</p>
-            <h1>${escapeHtml(model.companyName)}</h1>
+            <p class="eyebrow">${escapeHtml(model.documentTitle ?? 'Tax Invoice')}</p>
+            ${prefs.showCompanyName ? `<h1>${escapeHtml(model.companyName)}</h1>` : ''}
             ${
-              model.companyAddress
+              prefs.showAddress && model.companyAddress
                 ? `<p class="company-address">${escapeHtml(model.companyAddress)}</p>`
                 : ''
             }
             <div class="company-meta">
-              ${model.companyGstin ? `<p>GSTIN: ${escapeHtml(model.companyGstin)}</p>` : ''}
-              ${model.companyPhone ? `<p>Phone: ${escapeHtml(model.companyPhone)}</p>` : ''}
+              ${prefs.showGstin && model.companyGstin ? `<p>GSTIN: ${escapeHtml(model.companyGstin)}</p>` : ''}
+              ${prefs.showPhone && model.companyPhone ? `<p>Phone: ${escapeHtml(model.companyPhone)}</p>` : ''}
               ${model.companyEmail ? `<p>Email: ${escapeHtml(model.companyEmail)}</p>` : ''}
             </div>
           </div>
         </div>
         <div class="meta">
-          <p class="label">Invoice</p>
+          <p class="label">${escapeHtml(model.documentTitle === 'Quotation' || model.documentTitle === 'Delivery Challan' ? model.documentTitle : 'Invoice')}</p>
           <p class="number">#${escapeHtml(model.invoiceNumber)}</p>
           <p class="date">Date: ${escapeHtml(model.invoiceDate)}</p>
           <span class="badge ${paymentStatusClass(model.paymentStatus)}">${paymentStatusLabel(model.paymentStatus)}</span>
@@ -573,6 +597,12 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     </section>
 
     ${qrHtml}
+
+    ${
+      prefs.terms
+        ? `<p class="notes"><strong>Terms &amp; conditions: </strong>${escapeHtml(prefs.terms)}</p>`
+        : ''
+    }
 
     <div class="sign-footer">
       <div class="sign">

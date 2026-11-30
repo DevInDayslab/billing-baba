@@ -1,5 +1,7 @@
 import { AppError } from '../../../shared/errors/app-error';
 import { rupees } from '../tools/format';
+import type { BrandingPorts } from './branding';
+import type { SharePorts } from './sharing';
 import type {
   CancelDocumentPayload,
   CommercePorts,
@@ -112,6 +114,9 @@ export class ConfirmationService {
     private readonly ports: CommercePorts,
     private readonly now: () => Date = () => new Date(),
     private readonly drive?: DriveRemover,
+    private readonly branding?: BrandingPorts,
+    private readonly share?: SharePorts,
+    private readonly businessName: () => string = () => 'our business',
   ) {}
 
   /** The action waiting for this number, if any. */
@@ -305,6 +310,60 @@ export class ConfirmationService {
               total: created.total,
               partyName: r.doc.partyName,
             },
+          };
+        }
+        case 'update_invoice_template': {
+          const u = action.payload as import('./types').UpdateTemplatePayload;
+          if (!this.branding) throw new Error('Templates are not available');
+          await this.branding.applyTemplate(ctx, u.change);
+          await this.store.complete(action.id, { updated: true });
+          // Show the result: the latest document, rebuilt with the new look.
+          const settled: {
+            id: string;
+            number: string;
+            type: string;
+            partyName: string;
+          }[] = [];
+          try {
+            const latest = (
+              await this.ports.searchDocuments(ctx, { limit: 1 })
+            )[0];
+            if (latest) {
+              const found = (
+                await this.ports.findDocument(ctx, latest.number)
+              ).find((f) => f.number === latest.number);
+              if (found)
+                settled.push({
+                  id: found.id,
+                  number: found.number,
+                  type: found.type,
+                  partyName: found.partyName,
+                });
+            }
+          } catch {
+            /* the change is saved either way */
+          }
+          return {
+            kind: 'done',
+            settled,
+            reply: `✅ Invoice look updated:\n${u.summary.map((x) => `- ${x}`).join('\n')}\nThis applies to all your invoices, quotations and challans, in the app too.${settled.length ? `\nHere is ${settled[0]?.number} with the new look.` : ''}`,
+          };
+        }
+        case 'send_to_party': {
+          const t = action.payload as import('./sharing').ShareTarget;
+          if (!this.share) throw new Error('Sending is not available');
+          const r = await this.share.send(ctx, t, this.businessName());
+          if (!r.ok) {
+            await this.store.fail(action.id, r.reason ?? 'not sent');
+            return {
+              kind: 'failed',
+              reply: `I could not send ${t.number} to ${t.partyName}: ${(r.reason ?? 'WhatsApp did not accept it').slice(0, 200)}\nSay "send PDF ${t.number}" and I will send it to you to forward.`,
+            };
+          }
+          await this.store.complete(action.id, { sent: true });
+          return {
+            kind: 'done',
+            reply: `✅ ${t.number} was sent to ${t.partyName} on WhatsApp.`,
           };
         }
         case 'cancel_document': {

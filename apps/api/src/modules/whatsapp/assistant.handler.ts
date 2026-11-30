@@ -80,6 +80,8 @@ const ONBOARDING_TURN =
 const CONTINUE_PROMPT = (saved: string) =>
   `[System note, not from the owner] The owner just confirmed and it was saved: ${saved}\nIf the owner's earlier request in this conversation is still unfinished (for example a quotation, invoice or bill that needed this new party or item), carry on with it NOW: search again for the real records and prepare the next step. If a rate, quantity or other detail is still missing, ask one short question. If nothing is left to do, reply with exactly NOTHING_LEFT.`;
 
+const SEND_WORDS = /bhej|send|forward|share|whatsapp kar|de do unko|usko do/i;
+
 export const MEDIA_NOTE = /^\[(voice|file):/i;
 
 const STOP = /^\s*(stop|unlink|stop whatsapp)\s*$/i;
@@ -290,7 +292,16 @@ export function createAssistantHandler(deps: AssistantDeps) {
               );
           }
         }
-        if (!(outcome.kind === 'done' && outcome.continues)) return;
+        // "…and send it to them": a created document is followed by the send step when the owner asked for it.
+        let carryOn = outcome.kind === 'done' && Boolean(outcome.continues);
+        if (outcome.kind === 'done' && outcome.document && !carryOn) {
+          const asked = (await deps.store.getRecentTurns(phone, 6, message.id))
+            .filter((t) => t.direction === 'inbound')
+            .map((t) => t.body)
+            .join(' ');
+          carryOn = SEND_WORDS.test(asked);
+        }
+        if (!carryOn) return;
         continueAfter = outcome.reply;
       }
     }
