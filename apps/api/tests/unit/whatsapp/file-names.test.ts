@@ -1,13 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  signDownloadToken,
-  verifyDownloadToken,
-} from '../../../src/modules/drive/drive-upload-token';
-import {
   documentFileName,
   driveFileName,
   namedFileLink,
 } from '../../../src/modules/whatsapp/file-names';
+import { resolveShortLink } from '../../../src/modules/whatsapp/short-links';
 
 describe('file names', () => {
   test('documents read like "Quotation EST5 - Veer Singh.pdf"', () => {
@@ -27,33 +24,23 @@ describe('file names', () => {
     ).toBe('Sharma Traders GST Certificate.pdf');
     expect(driveFileName('Photo.jpg', 'image/jpeg')).toBe('Photo.jpg');
   });
-  test('the link ends in the readable name and carries a signed, expiring token', () => {
-    const cfg = {
-      jwtSecret: 's3cret',
-      publicApiUrl: 'https://api.test/',
-      apiPrefix: '/api/v1',
-    };
-    const link = namedFileLink(
-      cfg,
-      'https://storage/x?sig=1',
-      'Quotation EST5 - Veer Singh.pdf',
-    );
+  test('the link ends in the readable name, stays short, and expires', () => {
+    const cfg = { publicApiUrl: 'https://api.test/', apiPrefix: '/api/v1' };
+    const long = `https://storage/x?sig=${'a'.repeat(1500)}`;
+    const link = namedFileLink(cfg, long, 'Quotation EST5 - Veer Singh.pdf');
+    expect(link.length).toBeLessThan(200);
     expect(link.endsWith('/Quotation%20EST5%20-%20Veer%20Singh.pdf')).toBe(
       true,
     );
-    const token = link.split('/drive/dl/')[1]?.split('/')[0] ?? '';
-    expect(verifyDownloadToken(token, 's3cret')).toBe(
-      'https://storage/x?sig=1',
-    );
-    expect(verifyDownloadToken(token, 'other')).toBeNull();
-    expect(
-      verifyDownloadToken(signDownloadToken('u', 's', 10, 0), 's', 100),
-    ).toBeNull();
+    const id = link.split('/drive/dl/')[1]?.split('/')[0] ?? '';
+    expect(resolveShortLink(id)).toBe(long);
+    expect(resolveShortLink(id, Date.now() + 16 * 60_000)).toBeNull();
+    expect(resolveShortLink('nope')).toBeNull();
   });
   test('without a secret the plain link is used', () => {
     expect(
       namedFileLink(
-        { jwtSecret: undefined, publicApiUrl: undefined, apiPrefix: '/api/v1' },
+        { publicApiUrl: undefined, apiPrefix: '/api/v1' },
         'https://s/x',
         'a.pdf',
       ),

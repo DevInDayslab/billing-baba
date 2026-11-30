@@ -1,6 +1,6 @@
 import type { AppConfig } from '../../config/app_config';
 import { extensionFor } from '../drive/drive.service';
-import { signDownloadToken } from '../drive/drive-upload-token';
+import { createShortLink } from './short-links';
 
 const titleCase = (s: string) =>
   s
@@ -45,11 +45,11 @@ export function driveFileName(title: string, mimeType: string): string {
  * This wraps a signed storage link in one of ours that ends in the readable name.
  */
 export function namedFileLink(
-  config: Pick<AppConfig, 'jwtSecret' | 'publicApiUrl' | 'apiPrefix'>,
+  config: Pick<AppConfig, 'publicApiUrl' | 'apiPrefix'>,
   url: string,
   fileName: string,
 ): string {
-  if (!config.jwtSecret || !config.publicApiUrl) return url;
-  const token = signDownloadToken(url, config.jwtSecret);
+  if (!config.publicApiUrl) return url;
+  const token = createShortLink(url);
   return `${config.publicApiUrl.replace(/\/$/, '')}${config.apiPrefix}/drive/dl/${token}/${encodeURIComponent(fileName)}`;
 }

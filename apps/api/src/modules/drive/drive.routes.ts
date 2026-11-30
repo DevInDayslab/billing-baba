@@ -12,13 +12,14 @@ import { GeminiLlmClient } from '../ai-assistant/gemini-llm-client';
 import { requireAuthContext } from '../inventory/inventory.controller-helpers';
 import { analyzeDocument, GEMINI_IMAGE_MIME } from '../media/analyzer';
 import { createReplySender } from '../whatsapp/reply-sender';
+import { resolveShortLink } from '../whatsapp/short-links';
 import { WhatsAppRepository } from '../whatsapp/whatsapp.repository';
 import { DbDriveStore } from './drive.repository';
 import { DriveService } from './drive.service';
 import type { DriveFile } from './drive.types';
 import { formatBytes } from './drive.types';
 import { UPLOAD_PAGE } from './drive-upload-page';
-import { verifyDownloadToken, verifyUploadToken } from './drive-upload-token';
+import { verifyUploadToken } from './drive-upload-token';
 
 const listQuery = z.object({
   q: z.string().max(100).optional(),
@@ -137,9 +138,9 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
       // Readable file names: streams a file we signed ourselves under a link that ends in its real name.
       app.get('/dl/:token/:name', async (request, reply) => {
         const { token, name } = z
-          .object({ token: z.string().max(4000), name: z.string().max(300) })
+          .object({ token: z.string().max(100), name: z.string().max(300) })
           .parse(request.params);
-        const target = verifyDownloadToken(token, secret);
+        const target = resolveShortLink(token);
         if (!target) return reply.status(410).send({ error: 'Link expired' });
         const upstream = await fetch(target, {
           signal: AbortSignal.timeout(300_000),
