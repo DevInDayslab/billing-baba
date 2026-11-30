@@ -361,7 +361,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     .money { font-family: 'BB Noto Sans', 'BB Inter', Arial, sans-serif; font-variant-numeric: tabular-nums; }
     p { margin: 0; }
     @page { size: A4 portrait; margin: 0; }
-    .sheet { display: flex; flex-direction: column; min-height: 296mm; }
+    .sheet { display: flex; flex-direction: column; min-height: 262mm; }
     .bar { height: 8px; background: var(--accent); }
     .content { padding: 28px 36px 0; flex: 1; }
     .header-row { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
@@ -412,7 +412,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     .sign-footer { margin-top: 34px; display: flex; justify-content: flex-end; break-inside: avoid; }
     .sign { width: 200px; text-align: center; color: var(--muted); font-size: 11px; }
     .sign-line { border-top: 1px solid #94a3b8; margin-bottom: 6px; }
-    footer.powered { margin-top: 24px; padding: 12px 36px; border-top: 1px solid var(--line); text-align: center; font-size: 10.5px; color: #94a3b8; }
+    footer.powered { margin-top: 24px; break-inside: avoid; page-break-inside: avoid; padding: 12px 36px; border-top: 1px solid var(--line); text-align: center; font-size: 10.5px; color: #94a3b8; }
     .muted { color: var(--muted); }
     ${accentCss(prefs.accent)}
   </style>
