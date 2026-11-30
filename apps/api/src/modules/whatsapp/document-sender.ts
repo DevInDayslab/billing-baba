@@ -1,5 +1,9 @@
 import type { AppConfig } from '../../config/app_config';
+import { getDb } from '../../db/client';
+import { resolveStorageProvider } from '../../providers/storage';
+import { ItemService } from '../inventory/item.service';
 import { InvoiceArtifactService } from '../invoice-artifacts/invoice-artifact.service';
+import { PurchasePdfService } from '../purchases/purchase-pdf.service';
 import { documentFileName, namedFileLink } from './file-names';
 import { sendMediaMessage, type TwilioCreds } from './twilio-api';
 
@@ -46,6 +50,14 @@ export function createDocumentSender(
   const resolvePdf =
     options?.resolvePdf ??
     (async (doc: OutgoingDocument) => {
+      if (doc.type === 'purchase_bill') {
+        const made = await purchasePdf().downloadLink(
+          doc.businessId,
+          doc.accountId,
+          doc.id,
+        );
+        return { download_url: made.url, file_name: made.fileName };
+      }
       const artifacts = new InvoiceArtifactService({ config });
       if (doc.fresh) {
         const made = await artifacts.ensurePdf(
@@ -68,6 +80,18 @@ export function createDocumentSender(
       );
     });
   const sendMedia = options?.sendMedia ?? sendMediaMessage;
+  const purchasePdf = () => {
+    const db = getDb();
+    const provider = resolveStorageProvider(config);
+    if (!db || !provider) throw new Error('Storage is not configured');
+    return new PurchasePdfService({
+      config,
+      db,
+      provider,
+      itemName: async (b, a, id) =>
+        ((await new ItemService().getItem(b, a, id)) as { name: string }).name,
+    });
+  };
 
   return async (phoneE164, doc) => {
     if (!creds || !config.twilioPhoneNumber) return false;

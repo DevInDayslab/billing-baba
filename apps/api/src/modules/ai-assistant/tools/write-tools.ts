@@ -883,7 +883,7 @@ export function createWriteTools(deps: {
   const proposeItem: ToolDefinition = {
     name: 'propose_create_item',
     description:
-      'Prepare adding a new inventory item, for the owner to confirm. Saves NOTHING. Needs name, unit (kg, piece, litre, box…) and sale_price. purchase_price, tax_rate, reorder_level and opening_quantity only if the owner states them.',
+      'Prepare adding a new inventory item, for the owner to confirm. Saves NOTHING. Needs name, unit (kg, piece, litre, box…) and sale_price. Optional, only if the owner states them: purchase_price, tax_rate (GST %), hsn_code (HSN/SAC, 4-8 digits), mrp, barcode, description, reorder_level, opening_quantity.',
     kind: 'propose',
     input: z
       .object({
@@ -894,10 +894,21 @@ export function createWriteTools(deps: {
         tax_rate: z.number().min(0).max(40).optional(),
         reorder_level: z.number().min(0).max(1_000_000).optional(),
         opening_quantity: z.number().min(0).max(1_000_000).optional(),
+        hsn_code: z
+          .string()
+          .regex(/^\d{4,8}$/, 'HSN/SAC code is 4 to 8 digits')
+          .optional(),
+        mrp: z.number().min(0).max(100_000_000).optional(),
+        barcode: z.string().max(60).optional(),
+        description: z.string().max(300).optional(),
       })
       .strict(),
     run: async (ctx, args) => {
       const a = args as {
+        hsn_code?: string;
+        mrp?: number;
+        barcode?: string;
+        description?: string;
         name: string;
         unit: string;
         sale_price: number;
@@ -925,6 +936,10 @@ export function createWriteTools(deps: {
           a.reorder_level !== undefined ? String(a.reorder_level) : null,
         openingQuantity:
           a.opening_quantity !== undefined ? String(a.opening_quantity) : null,
+        hsnCode: a.hsn_code ?? null,
+        mrp: a.mrp !== undefined ? money(a.mrp) : null,
+        barcode: a.barcode?.trim() || null,
+        description: a.description?.trim() || null,
       };
       const preview = [
         'New item',
@@ -936,6 +951,10 @@ export function createWriteTools(deps: {
           ? [`Purchase price: ${rupees(payload.purchasePrice)}`]
           : []),
         ...(payload.taxRate !== null ? [`GST: ${payload.taxRate}%`] : []),
+        ...(payload.hsnCode ? [`HSN/SAC: ${payload.hsnCode}`] : []),
+        ...(payload.mrp ? [`MRP: ${rupees(payload.mrp)}`] : []),
+        ...(payload.barcode ? [`Barcode: ${payload.barcode}`] : []),
+        ...(payload.description ? [`Description: ${payload.description}`] : []),
         ...(payload.reorderLevel !== null
           ? [`Reorder level: ${payload.reorderLevel}`]
           : []),
@@ -956,6 +975,11 @@ export function createWriteTools(deps: {
       tax_rate: z.number().min(0).max(40).optional(),
       reorder_level: z.number().min(0).max(1_000_000).optional(),
       opening_quantity: z.number().min(0).max(1_000_000).optional(),
+      hsn_code: z
+        .string()
+        .regex(/^\d{4,8}$/)
+        .optional(),
+      mrp: z.number().min(0).max(100_000_000).optional(),
     })
     .strict();
   const manyParty = z
@@ -1039,6 +1063,8 @@ export function createWriteTools(deps: {
             it.opening_quantity !== undefined
               ? String(it.opening_quantity)
               : null,
+          hsnCode: it.hsn_code ?? null,
+          mrp: it.mrp !== undefined ? money(it.mrp) : null,
         });
       }
       if (parties.length + items.length === 0)
@@ -1062,7 +1088,7 @@ export function createWriteTools(deps: {
               Number(it.purchasePrice) > 0
                 ? `, purchase ${rupees(it.purchasePrice)}`
                 : ''
-            }${it.taxRate !== null ? `, GST ${it.taxRate}%` : ''}`,
+            }${it.taxRate !== null ? `, GST ${it.taxRate}%` : ''}${it.hsnCode ? `, HSN ${it.hsnCode}` : ''}`,
           ),
         );
       }
@@ -1192,7 +1218,7 @@ export function createWriteTools(deps: {
   const sendPdf: ToolDefinition = {
     name: 'send_document_pdf',
     description:
-      'Send the PDF of an existing invoice or quotation to the owner on WhatsApp. Pass the document number such as INV-124 or EST-5. This only sends a file the owner already owns.',
+      'Send the PDF of an existing invoice, quotation, challan or purchase bill (PB…) to the OWNER on WhatsApp. Pass the document number such as INV-124, EST-5 or PB4. This only sends a file the owner already owns.',
     kind: 'read',
     input: z.object({ document_number: z.string().min(1).max(40) }).strict(),
     run: async (ctx, args) => {

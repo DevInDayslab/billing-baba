@@ -395,6 +395,10 @@ export function createCommercePorts(db: Database): CommercePorts {
           default_tax_rate: item.taxRate ?? undefined,
           reorder_level: item.reorderLevel ?? undefined,
           opening_quantity: item.openingQuantity ?? undefined,
+          hsn_code: item.hsnCode ?? undefined,
+          mrp: item.mrp ?? undefined,
+          barcode: item.barcode ?? undefined,
+          description: item.description ?? undefined,
           has_stock_tracking: true,
           alternative_item_ids: [],
           tier_prices: [],
@@ -500,6 +504,40 @@ export function createCommercePorts(db: Database): CommercePorts {
           partyName,
           total: String(d.total_amount),
         });
+      }
+      if (out.length === 0) {
+        // Purchase bills have their own numbers (PB…).
+        const pb = await purchases
+          .listDocuments(ctx.businessId, ctx.accountId, {
+            page: 1,
+            limit: 6,
+            q: number,
+          } as never)
+          .catch(() => null);
+        for (const d of pb?.data ?? []) {
+          if (d.status !== 'finalized') continue;
+          let partyName = 'Supplier';
+          if (d.party_id) {
+            try {
+              partyName = (
+                await parties.getParty(
+                  ctx.businessId,
+                  ctx.accountId,
+                  d.party_id,
+                )
+              ).name;
+            } catch {
+              /* keep the default */
+            }
+          }
+          out.push({
+            id: d.id,
+            number: d.document_number ?? '',
+            type: 'purchase_bill',
+            partyName,
+            total: String(d.total_amount),
+          });
+        }
       }
       return out;
     },

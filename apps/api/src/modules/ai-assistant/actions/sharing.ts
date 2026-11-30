@@ -1,8 +1,11 @@
 import type { AppConfig } from '../../../config/app_config';
-import { GeneratedDocumentService } from '../../generated-documents/generated-document.service';
+import { getDb } from '../../../db/client';
+import { resolveStorageProvider } from '../../../providers/storage';
+import { ItemService } from '../../inventory/item.service';
 import { InvoiceArtifactService } from '../../invoice-artifacts/invoice-artifact.service';
 import { InvoiceShareService } from '../../invoice-share/invoice-share.service';
 import { PurchaseDocumentService } from '../../purchases/purchase-document.service';
+import { PurchasePdfService } from '../../purchases/purchase-pdf.service';
 import { documentFileName, namedFileLink } from '../../whatsapp/file-names';
 import { sendMediaMessage } from '../../whatsapp/twilio-api';
 import type { ToolContext } from '../tool-registry';
@@ -108,16 +111,19 @@ export function createSharePorts(
         );
         url = made.download_url ?? null;
       } else {
-        const made = await new GeneratedDocumentService({ config }).ensure(
-          ctx.businessId,
-          ctx.accountId,
-          {
-            documentKind: 'purchase_pdf',
-            sourceType: 'purchase_document',
-            sourceId: t.id,
-          },
-        );
-        url = made.download_url ?? null;
+        const db = getDb();
+        const provider = resolveStorageProvider(config);
+        if (!db || !provider)
+          return { ok: false, reason: 'Storage is not configured' };
+        const made = await new PurchasePdfService({
+          config,
+          db,
+          provider,
+          itemName: async (b, a, id) =>
+            ((await new ItemService().getItem(b, a, id)) as { name: string })
+              .name,
+        }).downloadLink(ctx.businessId, ctx.accountId, t.id);
+        url = made.url;
       }
       if (!url) return { ok: false, reason: 'The PDF could not be prepared' };
 

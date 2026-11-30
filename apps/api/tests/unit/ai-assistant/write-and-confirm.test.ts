@@ -1364,3 +1364,25 @@ describe('adding many at once', () => {
     expect(store.actions).toHaveLength(0);
   });
 });
+
+describe('item optional fields', () => {
+  test('HSN code and MRP appear in the preview; a bad HSN is refused', async () => {
+    const ok = await run('propose_create_item', {
+      name: 'Smart TV',
+      unit: 'piece',
+      sale_price: 40000,
+      hsn_code: '85287217',
+      mrp: 45000,
+    });
+    expect(ok.ok).toBe(true);
+    expect(store.actions[0]?.previewText).toContain('HSN/SAC: 85287217');
+    expect(store.actions[0]?.previewText).toContain('MRP');
+    const bad = await run('propose_create_item', {
+      name: 'Smart TV 2',
+      unit: 'piece',
+      sale_price: 1,
+      hsn_code: 'ABC',
+    });
+    expect(bad.ok).toBe(false);
+  });
+});

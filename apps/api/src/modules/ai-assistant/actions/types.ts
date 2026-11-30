@@ -52,6 +52,10 @@ export type ItemPayload = {
   taxRate?: string | null;
   reorderLevel?: string | null;
   openingQuantity?: string | null;
+  hsnCode?: string | null;
+  mrp?: string | null;
+  barcode?: string | null;
+  description?: string | null;
 };
 
 export type ConvertPayload = {

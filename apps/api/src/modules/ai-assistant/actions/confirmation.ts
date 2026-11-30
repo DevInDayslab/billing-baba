@@ -249,6 +249,14 @@ export class ConfirmationService {
           return {
             kind: 'done',
             reply: `✅ Purchase bill ${created.number} created from ${b.partyName}.\nTotal: ${rupees(created.total)}\nStock updated; the amount is payable to the supplier.`,
+            document: {
+              id: created.id,
+              number: created.number,
+              label: 'Purchase bill',
+              type: 'purchase_bill',
+              total: created.total,
+              partyName: b.partyName,
+            },
           };
         }
         case 'create_item': {

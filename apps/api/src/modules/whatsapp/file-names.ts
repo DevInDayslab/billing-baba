@@ -21,6 +21,7 @@ const DOC_LABEL: Record<string, string> = {
   delivery_challan: 'Delivery Challan',
   tax_invoice: 'Invoice',
   bill_of_supply: 'Invoice',
+  purchase_bill: 'Purchase Bill',
 };
 
 /** "Quotation EST5 - Veer Singh.pdf" */
