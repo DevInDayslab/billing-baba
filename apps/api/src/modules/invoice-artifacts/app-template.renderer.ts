@@ -115,6 +115,8 @@ export type AppInvoiceData = {
 
 export type AppPdfLayout = {
   html: string;
+  /** Page footer (page numbers) for the A4 layout; the page then uses top/bottom margins. */
+  footerTemplate?: string;
   /** CSS lengths for page.pdf. */
   width: string;
   height: string;
@@ -142,6 +144,8 @@ const qty = (v: string) => {
 
 const SIZE_PT = { small: 8, medium: 10, large: 12 } as const;
 const ROLL_MM = { two_inch: 62, three_inch: 80, four_inch: 92 } as const;
+
+import { appAmountWords } from './commercial-template.renderer';
 
 function fontCss(): string {
   return `* { box-sizing: border-box; } html, body { margin: 0; padding: 0; background: #fff; }
@@ -192,69 +196,95 @@ function renderRegular(
   const body = SIZE_PT[s.invoiceTextSize];
   const comp = SIZE_PT[s.companyTextSize];
   const landscape = s.orientation === 'landscape';
+  const rupee = (v: string) => {
+    const n = Number.parseFloat(v);
+    if (!Number.isFinite(n)) return esc(v);
+    return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
   const rows = data.lines
     .map(
-      (l) => `<tr>
+      (l, i) => `<tr>
+        <td class="c">${i + 1}</td>
         <td class="d">${esc(l.name)}</td>
-        <td style="text-align:center">${qty(l.quantity)}</td>
-        <td style="text-align:right">${appMoney(l.rate)}</td>
-        <td style="text-align:right">${appMoney(l.amount)}</td></tr>`,
+        <td class="c">${qty(l.quantity)}</td>
+        <td class="r">${rupee(l.rate)}</td>
+        <td class="r">${rupee(l.amount)}</td></tr>`,
     )
     .join('');
+  const initial = (data.companyName.trim()[0] ?? 'B').toUpperCase();
+  const logo = !s.printCompanyLogo
+    ? ''
+    : data.logoSrc
+      ? `<img src="${data.logoSrc}" style="width:48pt;height:48pt;object-fit:contain;margin-right:12pt" alt="" />`
+      : `<div style="width:40pt;height:40pt;border-radius:50%;background:#e3f2fd;color:#1565c0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${comp}pt;margin-right:12pt">${esc(initial)}</div>`;
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><title>${esc(data.title)} ${esc(data.invoiceNumber)}</title><style>
     ${fontFaceCss}
     ${fontCss()}
-    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 15mm; }
-    body { font-size: ${body}pt; line-height: 1.3; }
-    .company { font-size: ${comp}pt; }
-    .row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12pt; }
-    .right { text-align: right; }
-    table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 8pt; }
-    th, td { border: 0.5pt solid #e0e0e0; padding: 4pt; font-size: ${body}pt; vertical-align: top; }
-    th { background: #f5f5f5; font-weight: 700; }
+    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 0; }
+    body { padding: 0 15mm; font-size: ${body}pt; line-height: 1.35; }
+    .money { font-family: 'BB Noto Sans', 'BB Inter', Arial, sans-serif; }
+    .muted { color: #616161; }
+    .label { font-size: 7.5pt; color: #616161; text-transform: uppercase; letter-spacing: 0.04em; }
+    .bar { height: 5pt; background: #1565c0; }
+    .row { display: flex; align-items: flex-start; gap: 16pt; }
+    .cards { display: flex; gap: 12pt; height: 58pt; margin-top: 16pt; }
+    .card { flex: 1; border: 0.5pt solid #e0e0e0; border-radius: 4pt; padding: 10pt; }
+    .card.tint { background: #e3f2fd; border: none; text-align: right; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 14pt; border-bottom: 0.5pt solid #e0e0e0; }
+    th { background: #e3f2fd; color: #1565c0; font-size: 8.5pt; text-align: left; padding: 6pt; font-weight: 700; }
+    td { padding: 6pt; border-top: 0.5pt solid #e0e0e0; vertical-align: middle; font-size: ${body}pt; }
     tr { break-inside: avoid; }
-    td.d { overflow: hidden; display: table-cell; word-break: break-word; }
-    .totals { margin: 8pt 0 0 auto; width: 160pt; }
-    .totals div { display: flex; justify-content: space-between; padding: 1pt 0; }
+    .c { text-align: center; } .r { text-align: right; }
+    th.c { text-align: center; } th.r { text-align: right; }
+    td.d { overflow-wrap: break-word; }
+    .totals { margin: 10pt 0 0 auto; width: 210pt; break-inside: avoid; }
+    .trow { display: flex; justify-content: space-between; padding: 3pt 0; }
+    .grand { margin-top: 4pt; padding: 6pt 8pt; background: #1565c0; color: #fff; border-radius: 3pt; display: flex; justify-content: space-between; font-weight: 700; }
+    .sig { margin: 28pt 0 0 auto; width: 170pt; border-top: 0.5pt solid #e0e0e0; padding-top: 5pt; text-align: center; font-size: 8pt; color: #616161; break-inside: avoid; }
   </style></head><body>
-    <div class="row">
-      <div class="company">
-        ${logoHtml(s, data, comp)}${s.printCompanyLogo ? '<div style="height:4pt"></div>' : ''}
-        ${s.printCompanyName ? `<p class="b">${esc(data.companyName)}</p>` : ''}
-        ${s.printAddress && data.companyAddress?.trim() ? `<p>${esc(data.companyAddress.trim())}</p>` : ''}
-        ${s.printPhone && data.companyPhone?.trim() ? `<p>Phone: ${esc(data.companyPhone.trim())}</p>` : ''}
-        ${s.printGstin && data.companyGstin?.trim() ? `<p>GSTIN: ${esc(data.companyGstin.trim())}</p>` : ''}
+    <div class="bar"></div>
+    <div class="row" style="margin-top:14pt">
+      ${logo}
+      <div style="flex:1;font-size:${body}pt">
+        ${s.printCompanyName ? `<p class="b" style="font-size:${(comp * 1.35).toFixed(1)}pt">${esc(data.companyName)}</p>` : ''}
+        ${s.printAddress && data.companyAddress?.trim() ? `<p class="muted" style="margin-top:3pt">${esc(data.companyAddress.trim())}</p>` : ''}
+        ${s.printPhone && data.companyPhone?.trim() ? `<p class="muted">Phone: ${esc(data.companyPhone.trim())}</p>` : ''}
+        ${s.printGstin && data.companyGstin?.trim() ? `<p class="muted">GSTIN: ${esc(data.companyGstin.trim())}</p>` : ''}
       </div>
-      <div class="right company">
-        <p class="b">${esc(data.title)}</p>
-        <p style="font-size:${body}pt">No: ${esc(data.invoiceNumber)}</p>
-        <p style="font-size:${body}pt">Date: ${dateText(data.invoiceDate, false)}</p>
+      <div style="text-align:right">
+        <p class="b" style="font-size:${(comp * 1.45).toFixed(1)}pt;color:#1565c0">${esc(data.title)}</p>
+        <p class="b" style="margin-top:4pt">#${esc(data.invoiceNumber)}</p>
+        <p class="muted">${dateText(data.invoiceDate, false)}</p>
       </div>
     </div>
-    <div style="height:12pt"></div>
-    <p class="b">${esc(data.partyHeading)}</p>
-    <p class="b">${esc(data.customerName ?? 'Walk-in Customer')}</p>
-    <div style="height:8pt"></div>
+    <div class="cards">
+      <div class="card"><p class="label">${esc(data.partyHeading)}</p><p class="b" style="margin-top:4pt">${esc(data.customerName?.trim() || 'Walk-in Customer')}</p></div>
+      <div class="card tint"><p class="label">Total amount</p><p class="b money" style="margin-top:4pt;color:#1565c0;font-size:${(comp * 1.3).toFixed(1)}pt">${rupee(data.total)}</p></div>
+    </div>
     <table>
-      <colgroup><col style="width:50%" /><col style="width:16.67%" /><col style="width:16.67%" /><col style="width:16.66%" /></colgroup>
-      <thead><tr><th style="text-align:left">Description</th><th>Qty</th><th style="text-align:right">Rate</th><th style="text-align:right">Amount</th></tr></thead>
+      <colgroup><col style="width:26pt" /><col style="width:44%" /><col style="width:11%" /><col style="width:18%" /><col style="width:20%" /></colgroup>
+      <thead><tr><th class="c">#</th><th>ITEM</th><th class="c">QTY</th><th class="r">RATE</th><th class="r">AMOUNT</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <div class="totals">
-      <div><span>Subtotal</span><span>${appMoney(data.subtotal)}</span></div>
-      <div><span>Tax</span><span>${appMoney(data.tax)}</span></div>
-      <div class="b"><span>Grand Total</span><span>${appMoney(data.total)}</span></div>
+      <div class="trow"><span>Subtotal</span><span class="money">${rupee(data.subtotal)}</span></div>
+      <div class="trow"><span>Tax</span><span class="money">${rupee(data.tax)}</span></div>
+      <div class="grand"><span>Grand Total</span><span class="money">${rupee(data.total)}</span></div>
     </div>
-
+    <p class="label" style="margin-top:10pt">Amount in words</p>
+    <p class="b" style="margin-top:2pt">${esc(appAmountWords(data.total))}</p>
+    ${s.printTermsAndConditions && s.termsAndConditions.trim() ? `<p class="label" style="margin-top:14pt">Terms &amp; conditions</p><p class="muted" style="margin-top:2pt;white-space:pre-line">${esc(s.termsAndConditions.trim())}</p>` : ''}
     ${
       data.qr
-        ? `<div style="display:flex;gap:10pt;align-items:center;margin-top:12pt;border:0.5pt solid #e0e0e0;border-radius:4pt;padding:8pt;width:fit-content;break-inside:avoid"><img src="${data.qr.dataUrl}" width="90" height="90" alt="UPI QR" /><div><p class="b">Scan to pay</p><p>${appMoney(data.qr.amount)}</p>${data.qr.upiId ? `<p>UPI: ${esc(data.qr.upiId)}</p>` : ''}</div></div>`
+        ? `<div style="display:flex;gap:10pt;align-items:center;margin-top:14pt;border:0.5pt solid #e0e0e0;border-radius:4pt;padding:8pt;width:fit-content;break-inside:avoid"><img src="${data.qr.dataUrl}" width="90" height="90" alt="UPI QR" /><div><p class="b">Scan to pay</p><p class="money">${rupee(data.qr.amount)}</p>${data.qr.upiId ? `<p>UPI: ${esc(data.qr.upiId)}</p>` : ''}</div></div>`
         : ''
     }
-    ${s.printTermsAndConditions && s.termsAndConditions.trim() ? `<p style="margin-top:8pt;white-space:pre-line">${esc(s.termsAndConditions.trim())}</p>` : ''}
+    <div class="sig">Authorized Signatory</div>
   </body></html>`;
+  const footerTemplate = `<div style="width:100%;padding:0 15mm;box-sizing:border-box;font-size:8pt;color:#616161;font-family:Arial,sans-serif;display:flex;justify-content:space-between"><span>Thank you for your business.</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
   return {
     html,
+    footerTemplate,
     width: landscape ? '297mm' : '210mm',
     height: landscape ? '210mm' : '297mm',
   };

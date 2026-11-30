@@ -120,7 +120,8 @@ describe("the app's own print layout", () => {
     expect(out.width).toBe('210mm');
     expect(out.html).toContain('QUOTATION');
     expect(out.html).toContain('Bill To');
-    expect(out.html).toContain('Rs 5,000.00');
+    expect(out.html).toContain('₹5,000.00');
+    expect(out.footerTemplate).toContain('totalPages');
     expect(out.html).toContain('Grand Total');
     expect(out.html).toContain('No returns.');
     expect(out.html).not.toContain('GSTIN:');

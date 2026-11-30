@@ -118,7 +118,7 @@ The owner can choose between **three templates** for the whole business, from Wh
 
 | Template | What it is |
 |---|---|
-| **Standard** (default) | The same layout as the mobile app's regular print: header, "Bill To", Description/Qty/Rate/Amount table, Subtotal/Tax/Grand Total, terms |
+| **Standard** (default) | The mobile app's regular A4 print, redesigned: blue top bar, company block, title/number/date, "Bill To" card and total-amount card, # / Item / Qty / Rate / Amount table, Subtotal/Tax/highlighted Grand Total, amount in words, terms, signature, footer with page numbers. The app and WhatsApp use the same design |
 | **GST commercial** | The app's A4 commercial layout: company block with state/pincode/GSTIN, document block with status badge, party card with state/GSTIN, table with HSN/SAC and GST % for GST documents, CGST/SGST/IGST totals, amount in words, notes, quotation notice, signature, footer with "Page x of y" |
 | **Modern** | A clean design with an accent colour (blue, navy, green, red, orange, purple, teal, pink, black, grey, gold, maroon, or a #hex code) |
 
