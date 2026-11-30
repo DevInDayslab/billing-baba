@@ -4,6 +4,7 @@ import {
   parsePrintPrefs,
 } from '../../../src/modules/generated-documents/generated-document.pdf-generator';
 import {
+  amountInWords,
   DEFAULT_PRINT_PREFS,
   type InvoiceDocumentModel,
   renderInvoiceDocumentHtml,
@@ -41,6 +42,21 @@ const model = (
   ...over,
 });
 
+describe('amount in words', () => {
+  test('Indian grouping, paise and zero', () => {
+    expect(amountInWords('58')).toBe('Rupees Fifty Eight Only');
+    expect(amountInWords('12345.50')).toBe(
+      'Rupees Twelve Thousand Three Hundred Forty Five and Fifty Paise Only',
+    );
+    expect(amountInWords('250000')).toBe('Rupees Two Lakh Fifty Thousand Only');
+    expect(amountInWords('12500000')).toBe(
+      'Rupees One Crore Twenty Five Lakh Only',
+    );
+    expect(amountInWords('0')).toBe('Rupees Zero Only');
+    expect(amountInWords('abc')).toBe('');
+  });
+});
+
 describe('theme colour', () => {
   test('the saved accent is read and only valid hex is accepted', () => {
     expect(
@@ -62,9 +78,11 @@ describe('theme colour', () => {
     const themed = renderInvoiceDocumentHtml(
       model({ print: { ...DEFAULT_PRINT_PREFS, accent: '#1e3a8a' } }),
     );
-    expect(themed).toContain('border-bottom: 3px solid #1e3a8a');
-    expect(themed).toContain('rgba(30,58,138,0.10)');
-    expect(renderInvoiceDocumentHtml(model())).not.toContain('3px solid #');
+    expect(themed).toContain('--accent: #1e3a8a');
+    expect(themed).toContain('rgba(30,58,138,0.08)');
+    expect(renderInvoiceDocumentHtml(model())).not.toContain(
+      '--accent: #1e3a8a',
+    );
     const injected = renderInvoiceDocumentHtml(
       model({
         print: { ...DEFAULT_PRINT_PREFS, accent: 'red;}</style><script>' },
