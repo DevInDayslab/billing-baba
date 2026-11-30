@@ -76,7 +76,7 @@ export function createDocumentSender(
       const sid = await sendMedia(creds, {
         from: config.twilioPhoneNumber,
         to: phoneE164,
-        mediaUrl: namedFileLink(
+        mediaUrl: await namedFileLink(
           config,
           pdf.download_url,
           documentFileName(doc.type, doc.number, doc.partyName ?? ''),

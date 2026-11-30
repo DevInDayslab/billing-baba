@@ -1,34 +1,51 @@
 import { randomBytes } from 'node:crypto';
+import { eq, lt } from 'drizzle-orm';
+import { getDb } from '../../db/client';
+import { fileLinks } from '../../db/schema/whatsapp/tables';
 
 /**
- * Short-lived links that stand for a long signed storage URL (those are too long to put in our own URL).
- * Kept in memory: the worker that makes them and the route that serves them run in the same process,
- * and a link only needs to live for a few minutes.
+ * Short-lived links that stand for a long signed storage URL (those are too long for our own URL).
+ * Stored in the database so any instance can serve them, and a restart does not break a link.
+ * Falls back to memory when there is no database (tests).
  */
-const links = new Map<string, { url: string; expiresAt: number }>();
-const MAX_LINKS = 2000;
+const memory = new Map<string, { url: string; expiresAt: number }>();
 
-export function createShortLink(
+export async function createShortLink(
   url: string,
   ttlMs = 15 * 60_000,
   now = Date.now(),
-): string {
-  for (const [id, v] of links) if (v.expiresAt <= now) links.delete(id);
-  while (links.size >= MAX_LINKS) {
-    const oldest = links.keys().next().value;
-    if (oldest === undefined) break;
-    links.delete(oldest);
-  }
+): Promise<string> {
   const id = randomBytes(18).toString('base64url');
-  links.set(id, { url, expiresAt: now + ttlMs });
+  const db = getDb();
+  if (!db) {
+    memory.set(id, { url, expiresAt: now + ttlMs });
+    return id;
+  }
+  await db
+    .insert(fileLinks)
+    .values({ id, url, expiresAt: new Date(now + ttlMs) });
+  // Tidy up old links now and then.
+  if (Math.random() < 0.05)
+    void db
+      .delete(fileLinks)
+      .where(lt(fileLinks.expiresAt, new Date(now)))
+      .catch(() => {});
   return id;
 }
 
-export function resolveShortLink(id: string, now = Date.now()): string | null {
-  const v = links.get(id);
-  if (!v || v.expiresAt <= now) {
-    links.delete(id);
-    return null;
+export async function resolveShortLink(
+  id: string,
+  now = Date.now(),
+): Promise<string | null> {
+  const db = getDb();
+  if (!db) {
+    const v = memory.get(id);
+    return v && v.expiresAt > now ? v.url : null;
   }
-  return v.url;
+  const [row] = await db
+    .select({ url: fileLinks.url, expiresAt: fileLinks.expiresAt })
+    .from(fileLinks)
+    .where(eq(fileLinks.id, id))
+    .limit(1);
+  return row && row.expiresAt.getTime() > now ? row.url : null;
 }

@@ -25,7 +25,7 @@ export function createDriveFileSender(
       from: config.twilioPhoneNumber,
       to: phoneE164,
       mediaUrl: file.fileName
-        ? namedFileLink(config, file.url, file.fileName)
+        ? await namedFileLink(config, file.url, file.fileName)
         : file.url,
       body: file.caption,
     });

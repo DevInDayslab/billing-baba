@@ -125,7 +125,7 @@ export function createSharePorts(
       const sid = await sendMediaMessage(creds, {
         from: config.twilioPhoneNumber,
         to: `+91${digits}`,
-        mediaUrl: namedFileLink(
+        mediaUrl: await namedFileLink(
           config,
           url,
           documentFileName(t.type, t.number, t.partyName),

@@ -140,7 +140,7 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
         const { token, name } = z
           .object({ token: z.string().max(100), name: z.string().max(300) })
           .parse(request.params);
-        const target = resolveShortLink(token);
+        const target = await resolveShortLink(token);
         if (!target) return reply.status(410).send({ error: 'Link expired' });
         const upstream = await fetch(target, {
           signal: AbortSignal.timeout(300_000),

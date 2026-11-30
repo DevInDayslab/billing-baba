@@ -44,12 +44,12 @@ export function driveFileName(title: string, mimeType: string): string {
  * WhatsApp shows the last part of the file link as the file name, and storage links end in an id.
  * This wraps a signed storage link in one of ours that ends in the readable name.
  */
-export function namedFileLink(
+export async function namedFileLink(
   config: Pick<AppConfig, 'publicApiUrl' | 'apiPrefix'>,
   url: string,
   fileName: string,
-): string {
+): Promise<string> {
   if (!config.publicApiUrl) return url;
-  const token = createShortLink(url);
+  const token = await createShortLink(url);
   return `${config.publicApiUrl.replace(/\/$/, '')}${config.apiPrefix}/drive/dl/${token}/${encodeURIComponent(fileName)}`;
 }

@@ -24,22 +24,26 @@ describe('file names', () => {
     ).toBe('Sharma Traders GST Certificate.pdf');
     expect(driveFileName('Photo.jpg', 'image/jpeg')).toBe('Photo.jpg');
   });
-  test('the link ends in the readable name, stays short, and expires', () => {
+  test('the link ends in the readable name, stays short, and expires', async () => {
     const cfg = { publicApiUrl: 'https://api.test/', apiPrefix: '/api/v1' };
     const long = `https://storage/x?sig=${'a'.repeat(1500)}`;
-    const link = namedFileLink(cfg, long, 'Quotation EST5 - Veer Singh.pdf');
+    const link = await namedFileLink(
+      cfg,
+      long,
+      'Quotation EST5 - Veer Singh.pdf',
+    );
     expect(link.length).toBeLessThan(200);
     expect(link.endsWith('/Quotation%20EST5%20-%20Veer%20Singh.pdf')).toBe(
       true,
     );
     const id = link.split('/drive/dl/')[1]?.split('/')[0] ?? '';
-    expect(resolveShortLink(id)).toBe(long);
-    expect(resolveShortLink(id, Date.now() + 16 * 60_000)).toBeNull();
-    expect(resolveShortLink('nope')).toBeNull();
+    expect(await resolveShortLink(id)).toBe(long);
+    expect(await resolveShortLink(id, Date.now() + 16 * 60_000)).toBeNull();
+    expect(await resolveShortLink('nope')).toBeNull();
   });
-  test('without a secret the plain link is used', () => {
+  test('without a secret the plain link is used', async () => {
     expect(
-      namedFileLink(
+      await namedFileLink(
         { publicApiUrl: undefined, apiPrefix: '/api/v1' },
         'https://s/x',
         'a.pdf',

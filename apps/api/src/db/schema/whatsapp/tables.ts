@@ -238,3 +238,14 @@ export const driveFiles = pgTable(
       .where(sql`${table.deletedAt} is null`),
   ],
 );
+
+/** Short-lived links standing for a long signed storage URL (see whatsapp/short-links). */
+export const fileLinks = pgTable(
+  'file_links',
+  {
+    id: text('id').primaryKey(),
+    url: text('url').notNull(),
+    expiresAt: timestamptz('expires_at').notNull(),
+  },
+  (table) => [index('idx_file_links_expires').on(table.expiresAt)],
+);
