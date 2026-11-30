@@ -1,5 +1,6 @@
 import type { AppConfig } from '../../../config/app_config';
 import { GeneratedDocumentService } from '../../generated-documents/generated-document.service';
+import { InvoiceArtifactService } from '../../invoice-artifacts/invoice-artifact.service';
 import { InvoiceShareService } from '../../invoice-share/invoice-share.service';
 import { PurchaseDocumentService } from '../../purchases/purchase-document.service';
 import { documentFileName, namedFileLink } from '../../whatsapp/file-names';
@@ -84,8 +85,58 @@ export function createSharePorts(
     },
 
     async send(ctx, t, businessName) {
+      const creds =
+        config.twilioAccountSid && config.twilioAuthToken
+          ? {
+              accountSid: config.twilioAccountSid,
+              authToken: config.twilioAuthToken,
+            }
+          : null;
+      const digits = (t.partyMobile ?? '').replace(/\D/g, '').slice(-10);
+      if (!creds || !config.twilioPhoneNumber || digits.length !== 10)
+        return { ok: false, reason: 'WhatsApp sending is not configured' };
+
+      // The PDF itself, rebuilt now so it shows the current status and look.
+      let url: string | null = null;
       if (t.kind === 'sales') {
-        // The same flow as the app's "Send on WhatsApp" button (preview image, link, template fallback).
+        const made = await new InvoiceArtifactService({ config }).ensurePdf(
+          ctx.businessId,
+          ctx.accountId,
+          t.id,
+          t.type,
+          true,
+        );
+        url = made.download_url ?? null;
+      } else {
+        const made = await new GeneratedDocumentService({ config }).ensure(
+          ctx.businessId,
+          ctx.accountId,
+          {
+            documentKind: 'purchase_pdf',
+            sourceType: 'purchase_document',
+            sourceId: t.id,
+          },
+        );
+        url = made.download_url ?? null;
+      }
+      if (!url) return { ok: false, reason: 'The PDF could not be prepared' };
+
+      const label = DOC_WORD[t.type] ?? 'Document';
+      const sid = await sendMediaMessage(creds, {
+        from: config.twilioPhoneNumber,
+        to: `+91${digits}`,
+        mediaUrl: namedFileLink(
+          config,
+          url,
+          documentFileName(t.type, t.number, t.partyName),
+        ),
+        body: `${label} ${t.number} from ${businessName}`,
+      });
+      if (sid) return { ok: true };
+
+      // WhatsApp only allows a plain file within 24 hours of the person's last message.
+      // For customers the app's own template message (with a link) still works.
+      if (t.kind === 'sales') {
         const r = await new InvoiceShareService(config).notifySaleInvoice(
           ctx.businessId,
           t.id,
@@ -100,47 +151,19 @@ export function createSharePorts(
               reason: r.error?.message ?? 'WhatsApp did not accept it',
             };
       }
-      // Purchase bill to the supplier: a normal WhatsApp file (works while the supplier's chat window is open).
-      if (
-        !config.twilioAccountSid ||
-        !config.twilioAuthToken ||
-        !config.twilioPhoneNumber
-      )
-        return { ok: false, reason: 'WhatsApp sending is not configured' };
-      const pdf = await new GeneratedDocumentService({ config }).ensure(
-        ctx.businessId,
-        ctx.accountId,
-        {
-          documentKind: 'purchase_pdf',
-          sourceType: 'purchase_document',
-          sourceId: t.id,
-        },
-      );
-      if (!pdf.download_url)
-        return { ok: false, reason: 'The PDF could not be prepared' };
-      const sid = await sendMediaMessage(
-        {
-          accountSid: config.twilioAccountSid,
-          authToken: config.twilioAuthToken,
-        },
-        {
-          from: config.twilioPhoneNumber,
-          to: `+91${(t.partyMobile ?? '').replace(/\D/g, '').slice(-10)}`,
-          mediaUrl: namedFileLink(
-            config,
-            pdf.download_url,
-            documentFileName('purchase_bill', t.number, t.partyName),
-          ),
-          body: `Purchase bill ${t.number} from ${businessName}`,
-        },
-      );
-      return sid
-        ? { ok: true }
-        : {
-            ok: false,
-            reason:
-              'WhatsApp only lets us message someone who recently wrote to this number. Forward the PDF to them yourself.',
-          };
+      return {
+        ok: false,
+        reason:
+          'WhatsApp only lets us message someone who recently wrote to this number. Forward the PDF to them yourself.',
+      };
     },
   };
 }
+
+const DOC_WORD: Record<string, string> = {
+  estimate: 'Quotation',
+  delivery_challan: 'Delivery challan',
+  tax_invoice: 'Invoice',
+  bill_of_supply: 'Invoice',
+  purchase_bill: 'Purchase bill',
+};
