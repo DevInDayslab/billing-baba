@@ -17,15 +17,18 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 
 ## 2. Scope at a glance
 
-| # | Feature | Area | Type |
-|---|---------|------|------|
-| 1 | Coupon codes at checkout | Subscriptions / Payments | New |
-| 2 | Billing Baba AI assistant | AI | New |
-| 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New |
-| 4 | Refer & Earn | Growth | New |
-| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New |
-| 6 | Improved offline capability | Client / Auth / Licensing | Improvement |
-| 7 | Backup to computer | Client / Backup | Improvement |
+| # | Feature | Area | Type | Status |
+|---|---------|------|------|--------|
+| 1 | Coupon codes at checkout | Subscriptions / Payments | New | ✅ Done |
+| 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
+| 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
+| 4 | Refer & Earn | Growth | New | ⬜ Not started |
+| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (reminder sending and referral screens pending) |
+| 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ⬜ Policy not implemented |
+| 7 | Backup to computer | Client / Backup | Improvement | ⬜ Not verified against scope |
+
+Legend: ✅ done · 🟡 partly done or not yet verified · ⬜ not started.
+Status as of 2026-12-01. "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
 
 ---
 
@@ -49,6 +52,9 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 **Out of scope (for now):** stacking multiple coupons; coupons on Apple in-app purchases.
 
 **Today:** no coupon support. Checkout creates an order at catalogue price (`subscription.service.createOrder`).
+
+**Status: ✅ Done.** Percentage coupons with cap, validity, total and per-account limits and plan applicability; server-side validation and preview endpoint; Razorpay charged the discounted amount; redemption recorded in the paid-payment transaction (idempotent, abandoned checkouts do not consume it); admin create / edit / deactivate with per-coupon started, paid, discount and revenue reporting; coupon field on mobile and desktop checkout; WhatsApp payment links accept a coupon code in the API. Live on the production API.
+Not verified: a real Razorpay payment with a coupon; the Flutter coupon UI on a device. Left for later: asking for a coupon inside the WhatsApp chat flow.
 
 ### 3.2 Billing Baba AI
 
@@ -124,6 +130,17 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 **Out of scope (for now):** customer-data editing and any access to customers' business transactions; admins see aggregates and account/licence info only.
 
 **Today:** no admin panel or admin identity. Subscriptions, plans and payments tables already exist; owner/manager/staff roles exist only inside customer businesses.
+
+**Status: ✅ Done** (`apps/admin`, API `/api/v1/admin/*`, see [admin-panel.md](./admin-panel.md)).
+- ✅ Separate admin identities, roles with granular permissions, custom roles, audit log, sign out everywhere
+- ✅ Statistics: signups, active accounts, plan distribution, revenue, free to paid conversion, trends, AI usage and cost
+- ✅ Account search and detail; licence activate, extend and revoke; expiring and recently expired list
+- ✅ Renewal outreach: contact log, coupon offer message, follow-ups, CSV export, usage counts
+- ✅ Coupon management and reporting (3.1)
+- 🟡 Email + password sign-in works; **2FA built but switched off for now** (`ADMIN_REQUIRE_2FA`); no email password reset
+- ⬜ **Automatic renewal reminders** to customers (the list exists; sending does not)
+- ⬜ Referral reward screens (depends on 3.4)
+Deployment: production database migrated through 0104 and the first super admin created. The production API currently runs the first admin release; the later admin screens (outreach, usage, AI cost, richer roles) are committed on a branch and not yet deployed. The admin web app is not hosted yet.
 
 ### 3.6 Improved offline capability
 
