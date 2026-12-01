@@ -122,8 +122,10 @@ export class InvoiceShareRepository {
         phone: businesses.phone,
         email: businesses.email,
         stateCode: businesses.stateCode,
+        pincode: businesses.pincode,
         upiId: businesses.upiId,
         logoMediaAssetId: businesses.logoMediaAssetId,
+        signatureMediaAssetId: businesses.signatureMediaAssetId,
       })
       .from(businesses)
       .where(
@@ -163,6 +165,7 @@ export class InvoiceShareRepository {
         id: salesDocumentLines.id,
         itemId: salesDocumentLines.itemId,
         itemName: items.name,
+        hsnCode: items.hsnCode,
         quantity: salesDocumentLines.quantity,
         unit: salesDocumentLines.unit,
         unitPrice: salesDocumentLines.unitPrice,

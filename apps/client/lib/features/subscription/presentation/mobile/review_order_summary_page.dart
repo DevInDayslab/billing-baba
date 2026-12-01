@@ -142,6 +142,7 @@ class _ReviewOrderSummaryPageState
 
         final pricing = SubscriptionServerPricing.fromPlanAmount(
           serverPlan.amount,
+          couponDiscountOnTaxable: session.couponDiscountOnTaxable,
         );
         final paymentState = ref.watch(paymentStateProvider);
         final isApple = AppConfig.useAppleBilling;
@@ -152,7 +153,6 @@ class _ReviewOrderSummaryPageState
                     data: (products) => products[serverPlan.id],
                   )
             : null;
-        final showCouponSection = AppConfig.subscriptionMockPayment;
 
         return Scaffold(
           backgroundColor: AppColors.background,
@@ -191,7 +191,7 @@ class _ReviewOrderSummaryPageState
                       const SizedBox(height: AppSpacing.md),
                       const _ServerPricingNotice(),
                     ],
-                    if (!isApple && showCouponSection) ...[
+                    if (!isApple) ...[
                       const SizedBox(height: AppSpacing.md),
                       CouponInputSection(
                         appliedCouponCode: session.appliedCouponCode,

@@ -55,6 +55,7 @@ export default defineRailway(() => {
       S3_SECRET_ACCESS_KEY: preserve(),
       S3_SSL: preserve(),
       TWILIO_ACCOUNT_SID: preserve(),
+      WHATSAPP_ASSISTANT_MODE: preserve(),
       TWILIO_AUTH_TOKEN: preserve(),
       TWILIO_CONTENT_SID_INVOICE_NOTIFICATION: preserve(),
       TWILIO_CONTENT_SID_PAYMENT_CONFIRMATION: preserve(),

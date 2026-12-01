@@ -6,6 +6,7 @@ import { scheduleLibrarySync } from './modules/inventory/library-sync.service';
 import { startPaymentReconciliationWorker } from './modules/payment-gateway/payment-reconciliation.worker';
 import { resolveGeminiModel } from './modules/purchases/purchase-document-gemini.parser';
 import { startSubscriptionScheduler } from './modules/subscription/subscription.scheduler';
+import { startWhatsAppWorker } from './modules/whatsapp';
 import {
   auditGeminiAuthEnvironment,
   describeGeminiKeyForLog,
@@ -26,6 +27,7 @@ async function startServer(): Promise<void> {
 
   startSubscriptionScheduler(app, config);
   startPaymentReconciliationWorker(app, config);
+  startWhatsAppWorker(app, config);
   // Resume master library sync work left over from before a restart or sleep.
   if (config.databaseUrl) scheduleLibrarySync();
 

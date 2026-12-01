@@ -1,4 +1,6 @@
 export * from './accounting/relations';
+export * from './admin/tables';
+export * from './coupons/tables';
 export * from './accounting/tables';
 export * from './bank-accounts/tables';
 export * from './attachments/relations';
@@ -42,4 +44,5 @@ export * from './subscription/relations';
 export * from './subscription/tables';
 export * from './sync/relations';
 export * from './sync/tables';
+export * from './whatsapp/tables';
 export * from './withholding/tables';

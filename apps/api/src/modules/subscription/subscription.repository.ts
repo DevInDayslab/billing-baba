@@ -17,7 +17,7 @@ import type {
 export type DbExecutor = Database;
 
 export class SubscriptionRepository {
-  constructor(private readonly db: DbExecutor) {}
+  constructor(readonly db: DbExecutor) {}
 
   async getPurchasablePlans() {
     return this.db
@@ -169,7 +169,14 @@ export class SubscriptionRepository {
     planCatalogId: string;
     amount: string;
     currency: string;
-    razorpayOrderId: string;
+    /** Null for payment-link payments until the link exists. */
+    razorpayOrderId?: string | null;
+    coupon?: {
+      couponId: string;
+      couponCode: string;
+      originalAmount: string;
+      discountAmount: string;
+    };
   }) {
     const [row] = await this.db
       .insert(subscriptionPayments)
@@ -181,8 +188,12 @@ export class SubscriptionRepository {
         planCatalogId: input.planCatalogId,
         amount: input.amount,
         currency: input.currency,
-        razorpayOrderId: input.razorpayOrderId,
+        razorpayOrderId: input.razorpayOrderId ?? null,
         paymentStatus: 'created',
+        couponId: input.coupon?.couponId ?? null,
+        couponCode: input.coupon?.couponCode ?? null,
+        originalAmount: input.coupon?.originalAmount ?? null,
+        discountAmount: input.coupon?.discountAmount ?? null,
       })
       .returning();
     return row;
@@ -195,6 +206,14 @@ export class SubscriptionRepository {
       .where(eq(subscriptionPayments.id, paymentId))
       .limit(1);
     return row ?? null;
+  }
+
+  /** Payment-link payments store the link id (plink_…) here until paid. */
+  async setRazorpayOrderId(paymentId: string, razorpayOrderId: string) {
+    await this.db
+      .update(subscriptionPayments)
+      .set({ razorpayOrderId })
+      .where(eq(subscriptionPayments.id, paymentId));
   }
 
   async getPaymentByRazorpayOrderId(razorpayOrderId: string) {

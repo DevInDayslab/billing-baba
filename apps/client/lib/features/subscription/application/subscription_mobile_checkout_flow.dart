@@ -110,7 +110,10 @@ class SubscriptionMobileCheckoutFlow {
           errorMessage: 'Selected plan is not available for purchase.',
         );
       }
-      final order = await service.createOrder(planId: catalogPlan.id);
+      final order = await service.createOrder(
+        planId: catalogPlan.id,
+        couponCode: session.appliedCouponCode,
+      );
 
       final callback = await gateway.openCheckout(
         order: order.toGatewayOrderResult(),
