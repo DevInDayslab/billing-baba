@@ -51,6 +51,7 @@ export type AccountRow = {
   planExpiresAt: string | null;
   licensed: boolean;
   businesses: number;
+  ai: { turns: number; costInr: number } | null;
 };
 
 export type AccountDetail = {
@@ -63,7 +64,33 @@ export type AccountDetail = {
   planStatus: string;
   planExpiresAt: string | null;
   licensed: boolean;
-  businesses: { id: string; name: string; createdAt: string | null; deleted: boolean }[];
+  language: string;
+  timezone: string;
+  usage: UsageStats | null;
+  activity: {
+    lastActiveAt: string | null;
+    liveSessions: number;
+    devices: { name: string; platform: string; appVersion: string; lastSyncAt: string | null }[];
+  };
+  revenue: {
+    paidPayments: number;
+    totalPaid: number;
+    couponSavings: number;
+    firstPaidAt: string | null;
+    lastPaidAt: string | null;
+  };
+  businesses: {
+    id: string;
+    name: string;
+    createdAt: string | null;
+    deleted: boolean;
+    type: string | null;
+    category: string | null;
+    stateCode: string;
+    gstRegistered: boolean;
+    teamSize: number;
+    invoices: number;
+  }[];
   subscriptions: {
     id: string;
     plan: string;
@@ -94,6 +121,14 @@ export type AccountDetail = {
   }[];
 };
 
+export type UsageStats = {
+  last30Days: number;
+  last12Months: number;
+  thisLicencePeriod: number;
+  lifetime: number;
+  lastInvoiceAt: string | null;
+};
+
 export type ExpiringRow = {
   id: string;
   name: string | null;
@@ -103,6 +138,40 @@ export type ExpiringRow = {
   planExpiresAt: string | null;
   daysLeft: number;
   provider: string | null;
+  /** Outreach fields are present only when the admin holds outreach.view. */
+  usage?: UsageStats | null;
+  contactCount?: number;
+  lastContactAt?: string | null;
+  lastOutcome?: string | null;
+  lastChannel?: string | null;
+  lastContactBy?: string | null;
+  lastNote?: string | null;
+  lastCoupon?: string | null;
+  followUpAt?: string | null;
+  followUpDue?: boolean;
+};
+
+export type ContactEntry = {
+  id: string;
+  adminUserId: string | null;
+  adminName: string | null;
+  channel: string;
+  outcome: string;
+  note: string | null;
+  couponCode: string | null;
+  followUpAt: string | null;
+  createdAt: string;
+};
+
+export type ContactHistory = {
+  contacts: ContactEntry[];
+};
+
+export type OfferCoupon = {
+  code: string;
+  discountPercent: number;
+  maxDiscountAmount: number | null;
+  validTo: string | null;
 };
 
 export type CouponStats = {
@@ -150,6 +219,8 @@ export type AdminUser = {
   email: string;
   name: string;
   role: { id: string; key: string; name: string };
+  phone: string | null;
+  note: string | null;
   isActive: boolean;
   totpEnabled: boolean;
   mustChangePassword: boolean;
@@ -169,7 +240,17 @@ export type RoleItem = {
 
 export type RolesResponse = {
   roles: RoleItem[];
-  permissions: { key: string; description: string }[];
+  permissions: PermissionInfo[];
+};
+
+export type PermissionInfo = {
+  key: string;
+  description: string;
+  group: string;
+  label: string;
+  grants: string[];
+  limits: string;
+  requires?: string[];
 };
 
 export type AuditRow = {
@@ -187,3 +268,55 @@ export type AuditRow = {
 };
 
 export type PlanOption = { id: string; name: string; durationDays: number; price: string };
+
+export type AiPricing = {
+  model: string;
+  inputUsdPerMTok: number;
+  outputUsdPerMTok: number;
+  usdInr: number;
+  source: "env" | "default" | "unknown-model";
+};
+
+export type AiTotals = {
+  turns: number;
+  llmCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  costInr: number;
+};
+
+export type AiOverview = {
+  rangeDays: number | null;
+  allTime: boolean;
+  bucket: "day" | "week" | "month";
+  pricing: AiPricing;
+  totals: AiTotals;
+  activeUsers: number;
+  costPerActiveUserInr: number;
+  costPerTurnInr: number;
+  lifetime: AiTotals & { users: number };
+  series: { date: string; turns: number; costInr: number }[];
+  byPlan: { bucket: string; users: number; turns: number; tokens: number; costInr: number }[];
+  topUsers: {
+    id: string;
+    name: string | null;
+    phone: string;
+    licensed: boolean;
+    turns: number;
+    tokens: number;
+    costInr: number;
+    planMonthlyInr: number | null;
+    costShareOfPlan: number | null;
+  }[];
+};
+
+export type AccountAi = {
+  pricing: AiPricing;
+  last30Days: AiTotals;
+  last90Days: AiTotals;
+  lifetime: AiTotals;
+  lastUsedOn: string | null;
+  planMonthlyInr: number | null;
+  costShareOfPlan30d: number | null;
+  series: { date: string; turns: number; costInr: number }[];
+};

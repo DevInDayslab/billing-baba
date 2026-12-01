@@ -14,18 +14,23 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 - **Assist** users with an AI assistant on WhatsApp and in-product.
 - **Operate** the business (admin panel, licence management).
 - **Harden** the core product (stronger offline use, local backup).
+- **Win switchers** by letting businesses bring their existing data from Tally, Vyapar and Busy.
 
 ## 2. Scope at a glance
 
-| # | Feature | Area | Type |
-|---|---------|------|------|
-| 1 | Coupon codes at checkout | Subscriptions / Payments | New |
-| 2 | Billing Baba AI assistant | AI | New |
-| 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New |
-| 4 | Refer & Earn | Growth | New |
-| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New |
-| 6 | Improved offline capability | Client / Auth / Licensing | Improvement |
-| 7 | Backup to computer | Client / Backup | Improvement |
+| # | Feature | Area | Type | Status |
+|---|---------|------|------|--------|
+| 1 | Coupon codes at checkout | Subscriptions / Payments | New | ✅ Done |
+| 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
+| 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
+| 4 | Refer & Earn | Growth | New | ⬜ Not started |
+| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (reminder sending and referral screens pending) |
+| 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ⬜ Policy not implemented |
+| 7 | Backup to computer | Client / Backup | Improvement | ⬜ Not verified against scope |
+| 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ⬜ Not started (scope proposed) |
+
+Legend: ✅ done · 🟡 partly done or not yet verified · ⬜ not started.
+Status as of 2026-12-01. "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
 
 ---
 
@@ -49,6 +54,9 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 **Out of scope (for now):** stacking multiple coupons; coupons on Apple in-app purchases.
 
 **Today:** no coupon support. Checkout creates an order at catalogue price (`subscription.service.createOrder`).
+
+**Status: ✅ Done.** Percentage coupons with cap, validity, total and per-account limits and plan applicability; server-side validation and preview endpoint; Razorpay charged the discounted amount; redemption recorded in the paid-payment transaction (idempotent, abandoned checkouts do not consume it); admin create / edit / deactivate with per-coupon started, paid, discount and revenue reporting; coupon field on mobile and desktop checkout; WhatsApp payment links accept a coupon code in the API. Live on the production API.
+Not verified: a real Razorpay payment with a coupon; the Flutter coupon UI on a device. Left for later: asking for a coupon inside the WhatsApp chat flow.
 
 ### 3.2 Billing Baba AI
 
@@ -125,6 +133,17 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 
 **Today:** no admin panel or admin identity. Subscriptions, plans and payments tables already exist; owner/manager/staff roles exist only inside customer businesses.
 
+**Status: ✅ Done** (`apps/admin`, API `/api/v1/admin/*`, see [admin-panel.md](./admin-panel.md)).
+- ✅ Separate admin identities, roles with granular permissions, custom roles, audit log, sign out everywhere
+- ✅ Statistics: signups, active accounts, plan distribution, revenue, free to paid conversion, trends, AI usage and cost
+- ✅ Account search and detail; licence activate, extend and revoke; expiring and recently expired list
+- ✅ Renewal outreach: contact log, coupon offer message, follow-ups, CSV export, usage counts
+- ✅ Coupon management and reporting (3.1)
+- 🟡 Email + password sign-in works; **2FA built but switched off for now** (`ADMIN_REQUIRE_2FA`); no email password reset
+- ⬜ **Automatic renewal reminders** to customers (the list exists; sending does not)
+- ⬜ Referral reward screens (depends on 3.4)
+Deployment: production database migrated through 0104 and the first super admin created. The production API currently runs the first admin release; the later admin screens (outreach, usage, AI cost, richer roles) are committed on a branch and not yet deployed. The admin web app is not hosted yet.
+
 ### 3.6 Improved offline capability
 
 **Goal:** the app must work fully even if it hasn't been opened for several days (2–3+), including cold start with no network.
@@ -151,6 +170,38 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 
 **Today:** a `.biba` export/import, restore UI and auto-backup service already exist (`features/backup`). Scope here is exposing local-folder destination and scheduling/retention, not building backup from scratch.
 
+### 3.8 Import from Tally, Vyapar and Busy
+
+**Goal:** a business owner who has used another billing or accounting package can bring their existing data into Billing Baba and start working without re-typing anything. This removes the biggest barrier for switchers and supports WhatsApp and in-app onboarding.
+
+**Status: ⬜ Not started. This section is a proposal for review; items marked "to confirm" are open.**
+
+**In scope (proposed)**
+- **Import sources:** Tally (Tally Prime / ERP 9 exports), Vyapar and Busy. Each source gets its own reader that turns the export file into one common Billing Baba import format; the rest of the pipeline is shared.
+- **Data imported** (in priority order):
+  1. **Parties:** customers and suppliers with contact details, GSTIN, addresses and opening balances.
+  2. **Items:** name, unit, HSN/SAC, GST rate, sale and purchase price, opening stock.
+  3. **Opening balances:** party receivables/payables and stock values as at a chosen start date, so books begin correctly.
+  4. **Transaction history (to confirm):** past sales and purchase invoices, payments received and made, expenses, for reference and reports. Whether to import full history or only a recent period (for example the current financial year) is open.
+- **Guided flow (desktop first, mobile later):** choose source software → upload the export file → map or confirm columns → **preview** with counts (new, matched, skipped, errors) → import → downloadable report of anything skipped or failed.
+- **Validation and safety:** GSTIN, phone and HSN checks reusing existing validators; duplicate detection against data already in the business (match on GSTIN, phone, or name plus state) with a choice to skip, merge or create new; nothing is written until the user confirms the preview; the import runs as a single batch that can be **undone** as a whole immediately afterwards.
+- **Fits the existing architecture:** imported records are created through the normal services so numbering, ledgers, stock and tax rules stay in one place (no parallel calculation path), work offline-first, and sync to the user's other devices. Large files are processed in chunks with progress shown.
+- **Licensing and roles:** available to the business owner (to confirm: also manager), subject to the account's licence like other writes.
+- **Guidance:** short in-app help for each software explaining how to export from it, with screenshots, and a downloadable sample/template for anything we cannot read directly (Excel/CSV).
+
+**Out of scope (for now)**
+- Live or continuous sync with the other software; this is a one-time migration.
+- Importing attachments, images, users and permissions, or software-specific features with no Billing Baba equivalent (for example Tally's cost centres and multi-currency).
+- Reverse export from Billing Baba into those packages.
+
+**Open questions to confirm**
+1. Which file formats we commit to per product (for example Tally XML and Excel exports; Vyapar and Busy Excel/CSV exports or backup files). A sample export from a real user of each is needed before building the readers.
+2. How much transaction history to import and from which date.
+3. Whether the import is also offered through the WhatsApp onboarding flow (upload a file in chat) or in-app only.
+4. How duplicates should default (skip, merge or ask) and whether an admin-side tool should help support import problems (error report visible to staff, not customer data).
+
+**Today:** no import exists. A repository-level `vyapar-items.json` and the master item library hint at earlier item-import work, and a party-contact import was removed earlier; neither covers this scope.
+
 ---
 
 ## 4. Cross-cutting requirements
@@ -168,6 +219,7 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 - Referral rewards may use coupon/licence-extension mechanisms → design together.
 - WhatsApp integration is the delivery channel for Billing Baba AI and onboarding; Storage Drive needs a product definition first.
 - Offline improvements affect licensing/auth, which coupons/referrals/admin licence actions also touch.
+- Import (3.8) writes through the normal sales, purchase, party and inventory services and relies on sync; it should land after those are stable, and can be offered inside the WhatsApp/in-app onboarding flow.
 
 ## 6. Out of scope for Phase 2
 
@@ -196,6 +248,7 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 - AI assistant: owner only.
 
 **Still open**
+0. **Import (3.8):** file formats per product, how much history to import, whether import is also offered via WhatsApp, and duplicate handling defaults (see 3.8).
 1. **Referral cap:** maximum total reward days per referrer, and behaviour when the referrer has no active licence.
 2. **Success metrics** for each feature (e.g. WhatsApp-onboarded signups, referral conversion, plan purchases through WhatsApp, AI task success rate).
 

@@ -16,6 +16,8 @@ export function serializeAdminUser(user: AdminUserWithRole) {
     email: user.email,
     name: user.name,
     role: { id: user.roleId, key: user.roleKey, name: user.roleName },
+    phone: user.phone,
+    note: user.note,
     isActive: user.isActive,
     totpEnabled: user.totpEnabledAt !== null,
     mustChangePassword: user.mustChangePassword,
@@ -64,8 +66,8 @@ export class AdminUsersService {
     }
   }
 
-  async listUsers() {
-    const users = await new AdminRepository(this.db).listUsers();
+  async listUsers(q?: string) {
+    const users = await new AdminRepository(this.db).listUsers(q);
     return users.map(serializeAdminUser);
   }
 
@@ -88,7 +90,14 @@ export class AdminUsersService {
   async createUser(
     principal: AdminPrincipal,
     actor: AdminActor,
-    input: { email: string; name: string; roleId: string; password: string },
+    input: {
+      email: string;
+      name: string;
+      roleId: string;
+      password: string;
+      phone?: string | null;
+      note?: string | null;
+    },
   ) {
     const issue = checkPasswordStrength(input.password);
     if (issue) throw new AppError('WEAK_PASSWORD', issue, 400);
@@ -110,6 +119,8 @@ export class AdminUsersService {
       const created = await repo.insertUser({
         email,
         name: input.name.trim(),
+        phone: input.phone?.trim() || null,
+        note: input.note?.trim() || null,
         roleId: role.id,
         passwordHash: await hashPassword(input.password),
         mustChangePassword: true,
@@ -133,7 +144,13 @@ export class AdminUsersService {
     principal: AdminPrincipal,
     actor: AdminActor,
     id: string,
-    input: { name?: string; roleId?: string; isActive?: boolean },
+    input: {
+      name?: string;
+      roleId?: string;
+      isActive?: boolean;
+      phone?: string | null;
+      note?: string | null;
+    },
   ) {
     return this.db.transaction(async (tx) => {
       const repo = new AdminRepository(tx as unknown as Database);
@@ -181,6 +198,12 @@ export class AdminUsersService {
         input.isActive === false || (newRole !== null && newRole !== undefined);
       await repo.updateUser(id, {
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.phone !== undefined
+          ? { phone: input.phone?.trim() || null }
+          : {}),
+        ...(input.note !== undefined
+          ? { note: input.note?.trim() || null }
+          : {}),
         ...(newRole ? { roleId: newRole.id } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(revokeSessions ? { tokenVersion: target.tokenVersion + 1 } : {}),
@@ -195,11 +218,15 @@ export class AdminUsersService {
           name: target.name,
           role: target.roleKey,
           isActive: target.isActive,
+          phone: target.phone,
+          note: target.note,
         },
         after: {
           name: fresh.name,
           role: fresh.roleKey,
           isActive: fresh.isActive,
+          phone: fresh.phone,
+          note: fresh.note,
         },
       });
       return serializeAdminUser(fresh);
@@ -349,6 +376,60 @@ export class AdminUsersService {
         after: { name: updated?.name, permissions },
       });
       return updated;
+    });
+  }
+
+  /** Signs the person out of every device immediately (token version bump). */
+  async revokeSessions(
+    principal: AdminPrincipal,
+    actor: AdminActor,
+    id: string,
+  ) {
+    await this.db.transaction(async (tx) => {
+      const repo = new AdminRepository(tx as unknown as Database);
+      const target = await repo.findUserById(id);
+      if (!target) throw new AppError('NOT_FOUND', 'Admin not found', 404);
+      if (target.roleKey === SUPER_ADMIN_ROLE_KEY && !this.isSuper(principal)) {
+        throw new AppError('FORBIDDEN', 'Only a super admin can do this.', 403);
+      }
+      await repo.updateUser(id, { tokenVersion: target.tokenVersion + 1 });
+      await repo.insertAudit(actor, {
+        action: 'admin_user.revoke_sessions',
+        resourceType: 'admin_user',
+        resourceId: id,
+        summary: `Signed ${target.email} out of all devices`,
+      });
+    });
+  }
+
+  async deleteRole(principal: AdminPrincipal, actor: AdminActor, id: string) {
+    await this.db.transaction(async (tx) => {
+      const repo = new AdminRepository(tx as unknown as Database);
+      const role = await repo.findRoleById(id);
+      if (!role) throw new AppError('NOT_FOUND', 'Role not found', 404);
+      if (role.isSystem) {
+        throw new AppError(
+          'ROLE_LOCKED',
+          'Built-in roles cannot be deleted.',
+          409,
+        );
+      }
+      this.assertCanGrant(principal, role);
+      if ((await repo.countUsersWithRole(id)) > 0) {
+        throw new AppError(
+          'ROLE_IN_USE',
+          'Move everyone off this role before deleting it.',
+          409,
+        );
+      }
+      await repo.deleteRole(id);
+      await repo.insertAudit(actor, {
+        action: 'role.delete',
+        resourceType: 'admin_role',
+        resourceId: id,
+        summary: `Deleted role ${role.name}`,
+        before: { name: role.name, permissions: role.permissions },
+      });
     });
   }
 }

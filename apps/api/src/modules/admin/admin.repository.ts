@@ -59,11 +59,23 @@ export class AdminRepository {
     return row ? flatten(row) : null;
   }
 
-  async listUsers() {
+  async listUsers(q?: string) {
+    const like = q ? `%${q.replace(/[%_]/g, '\\$&')}%` : null;
     const rows = await this.db
       .select(userWithRole)
       .from(adminUsers)
       .innerJoin(adminRoles, eq(adminRoles.id, adminUsers.roleId))
+      .where(
+        like
+          ? or(
+              ilike(adminUsers.name, like),
+              ilike(adminUsers.email, like),
+              ilike(adminUsers.phone, like),
+              ilike(adminUsers.note, like),
+              ilike(adminRoles.name, like),
+            )
+          : undefined,
+      )
       .orderBy(asc(adminUsers.createdAt));
     return rows.map(flatten);
   }
@@ -155,6 +167,18 @@ export class AdminRepository {
       .where(eq(adminRoles.key, key))
       .limit(1);
     return row ?? null;
+  }
+
+  async countUsersWithRole(roleId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(adminUsers)
+      .where(eq(adminUsers.roleId, roleId));
+    return row?.count ?? 0;
+  }
+
+  async deleteRole(id: string) {
+    await this.db.delete(adminRoles).where(eq(adminRoles.id, id));
   }
 
   async insertRole(values: typeof adminRoles.$inferInsert) {

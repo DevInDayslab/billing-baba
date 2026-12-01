@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CouponFormDialog } from "@/components/app/coupon-form-dialog";
 import { CouponStatusBadge } from "@/components/app/badges";
 import { PageHeader } from "@/components/app/page-header";
+import { SearchBox } from "@/components/app/search-box";
 import { EmptyRow, LoadError } from "@/components/app/state";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,9 +15,14 @@ import type { CouponListItem } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Coupons" };
 
-export default async function CouponsPage() {
+export default async function CouponsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q } = await searchParams;
   const admin = await requireAdmin();
-  const [result, plans] = await Promise.all([load(() => apiGet<CouponListItem[]>("/coupons")), getPlanOptions()]);
+  const [result, plans] = await Promise.all([load(() => apiGet<CouponListItem[]>("/coupons", { q })), getPlanOptions()]);
 
   return (
     <>
@@ -25,6 +31,7 @@ export default async function CouponsPage() {
         description="Percentage discounts at Razorpay checkout. Usage counts only paid checkouts."
         actions={can(admin, "coupons.manage") && <CouponFormDialog plans={plans} />}
       />
+      <SearchBox q={q} placeholder="Search coupon code or description" />
       {!result.ok ? (
         <LoadError status={result.status} message={result.message} />
       ) : (

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import {
   coupons,
@@ -87,10 +87,16 @@ export class AdminCouponService {
     }
   }
 
-  async list() {
+  async list(q?: string) {
+    const like = q ? `%${q.replace(/[%_]/g, '\\$&')}%` : null;
     const rows = await this.db
       .select()
       .from(coupons)
+      .where(
+        like
+          ? or(ilike(coupons.code, like), ilike(coupons.description, like))
+          : undefined,
+      )
       .orderBy(desc(coupons.createdAt));
     const stats = await this.db.execute(sql`
       select c.id,

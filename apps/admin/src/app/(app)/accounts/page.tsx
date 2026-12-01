@@ -55,6 +55,7 @@ export default async function AccountsPage({
                 <TableHead>Licence</TableHead>
                 <TableHead>Expires</TableHead>
                 <TableHead className="text-right">Businesses</TableHead>
+                {result.ok && result.data.data[0]?.ai && <TableHead className="text-right">AI · 30d</TableHead>}
                 <TableHead>Joined</TableHead>
               </TableRow>
             </TableHeader>
@@ -73,6 +74,12 @@ export default async function AccountsPage({
                   </TableCell>
                   <TableCell className="text-muted-foreground">{formatDate(a.planExpiresAt)}</TableCell>
                   <TableCell className="text-right tabular-nums">{a.businesses}</TableCell>
+                  {a.ai && (
+                    <TableCell className="text-right tabular-nums">
+                      {a.ai.turns}
+                      <div className="text-xs text-muted-foreground">₹{a.ai.costInr.toFixed(2)}</div>
+                    </TableCell>
+                  )}
                   <TableCell className="text-muted-foreground">{formatDate(a.createdAt)}</TableCell>
                 </TableRow>
               ))}

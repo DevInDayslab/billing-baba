@@ -48,6 +48,9 @@ export const adminUsers = pgTable(
       .notNull()
       .references(() => adminRoles.id),
     isActive: boolean('is_active').notNull().default(true),
+    /** Contact number and free-text note (e.g. who this login is assigned to). Searchable. */
+    phone: text('phone'),
+    note: text('note'),
     /** Forces a password change at next login (set for admin-created accounts). */
     mustChangePassword: boolean('must_change_password')
       .notNull()
@@ -69,6 +72,29 @@ export const adminUsers = pgTable(
   (table) => [
     uniqueIndex('uq_admin_users_email').on(table.email),
     index('idx_admin_users_role_id').on(table.roleId),
+  ],
+);
+
+/** One row per sales/support contact attempt with a customer (renewal outreach). */
+export const renewalContacts = pgTable(
+  'renewal_contacts',
+  {
+    id: uuidPrimaryKey(),
+    accountId: uuid('account_id').notNull(),
+    adminUserId: uuid('admin_user_id'),
+    /** Snapshot so history stays readable if the admin is later removed. */
+    adminName: text('admin_name'),
+    channel: text('channel').notNull(),
+    outcome: text('outcome').notNull(),
+    note: text('note'),
+    /** Coupon the rep offered, if any (code only, no FK: codes may change). */
+    couponCode: text('coupon_code'),
+    followUpAt: timestamptz('follow_up_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_renewal_contacts_account').on(table.accountId, table.createdAt),
+    index('idx_renewal_contacts_followup').on(table.followUpAt),
   ],
 );
 

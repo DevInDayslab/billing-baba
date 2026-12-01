@@ -722,6 +722,20 @@
       "when": 1791750000000,
       "tag": "0102_admin_panel",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1791800000000,
+      "tag": "0103_admin_user_contact",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1791850000000,
+      "tag": "0104_renewal_outreach",
+      "breakpoints": true
     }
   ]
 }

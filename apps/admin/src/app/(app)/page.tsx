@@ -10,7 +10,9 @@ import { apiGet } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
 import { formatInr, formatNumber, formatPercent, percentChange } from "@/lib/format";
 import { load } from "@/lib/load";
-import type { DashboardData } from "@/lib/types";
+import { AiDashboardSection } from "@/components/app/ai-dashboard-section";
+import { can } from "@/lib/auth";
+import type { AiOverview, DashboardData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -20,12 +22,14 @@ const RANGES = [7, 30, 90];
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string }>;
+  searchParams: Promise<{ range?: string; aiRange?: string }>;
 }) {
-  const { range: rawRange } = await searchParams;
+  const { range: rawRange, aiRange: rawAiRange } = await searchParams;
+  const aiRange = ["7", "30", "90", "180", "365", "all"].includes(rawAiRange ?? "") ? (rawAiRange as string) : "30";
   const range = RANGES.includes(Number(rawRange)) ? Number(rawRange) : 30;
   const admin = await requireAdmin();
   const result = await load(() => apiGet<DashboardData>("/dashboard", { range }));
+  const ai = can(admin, "ai.view") ? await load(() => apiGet<AiOverview>("/ai/overview", { range: aiRange })) : null;
 
   return (
     <>
@@ -37,7 +41,7 @@ export default async function DashboardPage({
             {RANGES.map((r) => (
               <Link
                 key={r}
-                href={`/?range=${r}`}
+                href={`/?range=${r}&aiRange=${aiRange}`}
                 className={cn(
                   "rounded-full px-3 py-1 transition-colors",
                   r === range ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
@@ -52,13 +56,13 @@ export default async function DashboardPage({
       {!result.ok ? (
         <LoadError status={result.status} message={result.message} />
       ) : (
-        <Dashboard data={result.data} range={range} />
+        <Dashboard data={result.data} range={range} ai={ai?.ok ? ai.data : null} aiRange={aiRange} />
       )}
     </>
   );
 }
 
-function Dashboard({ data, range }: { data: DashboardData; range: number }) {
+function Dashboard({ data, range, ai, aiRange }: { data: DashboardData; range: number; ai: AiOverview | null; aiRange: string }) {
   const { totals, signups, conversion, revenue, expiring } = data;
   return (
     <div className="grid gap-4">
@@ -156,6 +160,7 @@ function Dashboard({ data, range }: { data: DashboardData; range: number }) {
           </CardContent>
         </Card>
       </div>
+      {ai && <AiDashboardSection data={ai} range={range} aiRange={aiRange} />}
     </div>
   );
 }

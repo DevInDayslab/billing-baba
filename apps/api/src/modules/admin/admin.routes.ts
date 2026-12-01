@@ -8,8 +8,8 @@ import {
   AdminLicenceService,
   getAccountDetail,
   listAccounts,
-  listExpiringLicences,
 } from './admin.accounts.service';
+import { getAccountAi, getAiOverview } from './admin.ai.service';
 import { listAuditLogs } from './admin.audit-service';
 import { AdminAuthService, toPublicAdmin } from './admin.auth.service';
 import { AdminCouponService } from './admin.coupons.service';
@@ -18,7 +18,18 @@ import {
   createAdminGuard,
   readAdminToken,
 } from './admin.middleware';
-import { ADMIN_PERMISSIONS, ALL_ADMIN_PERMISSIONS } from './admin.permissions';
+import {
+  exportRenewalLeadsCsv,
+  listContacts,
+  listOfferableCoupons,
+  listRenewalLeads,
+  logContact,
+} from './admin.outreach.service';
+import {
+  ADMIN_PERMISSION_META,
+  ADMIN_PERMISSIONS,
+  ALL_ADMIN_PERMISSIONS,
+} from './admin.permissions';
 import { AdminRepository } from './admin.repository';
 import * as schema from './admin.schema';
 import { getDashboardSummary } from './admin.stats.service';
@@ -158,11 +169,45 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
 
     // ---- Accounts & licences ----
     app.get(
+      '/ai/overview',
+      { preHandler: guard({ permissions: ['ai.view'] }) },
+      async (request, reply) => {
+        const query = parse(schema.aiRangeQuerySchema, request.query);
+        return sendData(
+          reply,
+          await getAiOverview(
+            requireDb(),
+            query.range,
+            principalOf(request).permissions.has('revenue.view'),
+          ),
+        );
+      },
+    );
+    app.get(
+      '/accounts/:id/ai',
+      { preHandler: guard({ permissions: ['ai.view'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        return sendData(
+          reply,
+          await getAccountAi(
+            requireDb(),
+            id,
+            principalOf(request).permissions.has('revenue.view'),
+          ),
+        );
+      },
+    );
+    app.get(
       '/accounts',
       { preHandler: guard({ permissions: ['accounts.view'] }) },
       async (request, reply) => {
         const query = parse(schema.accountListQuerySchema, request.query);
-        const { rows, total } = await listAccounts(requireDb(), query);
+        const { rows, total } = await listAccounts(
+          requireDb(),
+          query,
+          principalOf(request).permissions.has('ai.view'),
+        );
         return sendPaginated(reply, rows, {
           page: query.page,
           limit: query.limit,
@@ -194,13 +239,77 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
       { preHandler: guard({ permissions: ['licences.view'] }) },
       async (request, reply) => {
         const query = parse(schema.expiringQuerySchema, request.query);
-        const { rows, total } = await listExpiringLicences(requireDb(), query);
+        const { rows, total } = await listRenewalLeads(
+          requireDb(),
+          query,
+          principalOf(request),
+        );
         return sendPaginated(reply, rows, {
           page: query.page,
           limit: query.limit,
           total,
         });
       },
+    );
+
+    app.get(
+      '/licences/expiring.csv',
+      {
+        preHandler: guard({
+          permissions: ['licences.view', 'outreach.export'],
+        }),
+      },
+      async (request, reply) => {
+        const query = parse(schema.exportQuerySchema, request.query);
+        const csv = await exportRenewalLeadsCsv(
+          requireDb(),
+          { ...query, page: 1, limit: 5000 },
+          principalOf(request),
+          adminActor(request),
+        );
+        return reply
+          .header('content-type', 'text/csv; charset=utf-8')
+          .header(
+            'content-disposition',
+            `attachment; filename="licence-${query.window}-${new Date().toISOString().slice(0, 10)}.csv"`,
+          )
+          .header('cache-control', 'no-store')
+          .send(csv);
+      },
+    );
+
+    // ---- Renewal outreach ----
+    app.get(
+      '/accounts/:id/contacts',
+      { preHandler: guard({ permissions: ['outreach.view'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        return sendData(reply, await listContacts(requireDb(), id));
+      },
+    );
+    app.post(
+      '/accounts/:id/contacts',
+      { preHandler: guard({ permissions: ['outreach.log'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        const body = parse(schema.logContactBodySchema, request.body);
+        return sendData(
+          reply,
+          await logContact(
+            requireDb(),
+            principalOf(request),
+            adminActor(request),
+            { accountId: id, ...body },
+          ),
+          201,
+        );
+      },
+    );
+    app.get(
+      '/outreach/coupons',
+      { preHandler: guard({ permissions: ['outreach.log'] }) },
+      async (_request, reply) =>
+        sendData(reply, await listOfferableCoupons(requireDb())),
     );
 
     app.post(
@@ -254,8 +363,13 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
     app.get(
       '/coupons',
       { preHandler: guard({ permissions: ['coupons.view'] }) },
-      async (_request, reply) =>
-        sendData(reply, await new AdminCouponService(requireDb()).list()),
+      async (request, reply) => {
+        const { q } = parse(schema.searchQuerySchema, request.query);
+        return sendData(
+          reply,
+          await new AdminCouponService(requireDb()).list(q),
+        );
+      },
     );
     app.get(
       '/coupons/:id',
@@ -319,8 +433,13 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
     app.get(
       '/admins',
       { preHandler: guard({ permissions: ['admins.view'] }) },
-      async (_request, reply) =>
-        sendData(reply, await new AdminUsersService(requireDb()).listUsers()),
+      async (request, reply) => {
+        const { q } = parse(schema.searchQuerySchema, request.query);
+        return sendData(
+          reply,
+          await new AdminUsersService(requireDb()).listUsers(q),
+        );
+      },
     );
     app.post(
       '/admins',
@@ -384,6 +503,32 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
       },
     );
 
+    app.post(
+      '/admins/:id/revoke-sessions',
+      { preHandler: guard({ permissions: ['admins.manage'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        await new AdminUsersService(requireDb()).revokeSessions(
+          principalOf(request),
+          adminActor(request),
+          id,
+        );
+        return sendData(reply, { ok: true });
+      },
+    );
+    app.delete(
+      '/roles/:id',
+      { preHandler: guard({ permissions: ['roles.manage'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        await new AdminUsersService(requireDb()).deleteRole(
+          principalOf(request),
+          adminActor(request),
+          id,
+        );
+        return sendData(reply, { ok: true });
+      },
+    );
     app.get(
       '/roles',
       { preHandler: guard({ permissions: ['admins.view'] }) },
@@ -393,6 +538,7 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
           permissions: ALL_ADMIN_PERMISSIONS.map((key) => ({
             key,
             description: ADMIN_PERMISSIONS[key],
+            ...ADMIN_PERMISSION_META[key],
           })),
         }),
     );

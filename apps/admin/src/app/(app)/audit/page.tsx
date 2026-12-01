@@ -18,6 +18,7 @@ import type { AuditRow } from "@/lib/types";
 export const metadata: Metadata = { title: "Audit log" };
 
 const GROUPS = [
+  ["outreach", "Renewal outreach"],
   ["", "All actions"],
   ["auth", "Sign-ins & security"],
   ["licence", "Licence actions"],
@@ -36,15 +37,15 @@ function tone(action: string) {
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ action?: string; q?: string; page?: string }>;
+  searchParams: Promise<{ action?: string; q?: string; page?: string; admin?: string }>;
 }) {
-  const { action, q, page } = await searchParams;
+  const { action, q, page, admin: adminId } = await searchParams;
   const pageNo = Math.max(1, Number(page) || 1);
-  const result = await load(() => apiList<AuditRow>("/audit-logs", { action, q, page: pageNo, limit: 30 }));
+  const result = await load(() => apiList<AuditRow>("/audit-logs", { action, q, adminUserId: adminId, page: pageNo, limit: 30 }));
 
   return (
     <>
-      <PageHeader title="Audit log" description="Every admin action, with who, what and the before/after summary. Read-only." />
+      <PageHeader title="Audit log" description={adminId ? "Showing one admin's activity. Clear the filter in the address bar to see everyone." : "Every admin action, with who, what and the before/after summary. Read-only."} />
       <form className="mb-4 flex flex-wrap gap-2" role="search">
         <div className="relative min-w-60 flex-1 sm:max-w-sm">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -55,6 +56,7 @@ export default async function AuditPage({
             <option key={value} value={value}>{label}</option>
           ))}
         </NativeSelect>
+        {adminId && <input type="hidden" name="admin" value={adminId} />}
         <Button type="submit" variant="secondary">Filter</Button>
       </form>
       {!result.ok ? (
@@ -87,7 +89,7 @@ export default async function AuditPage({
         </Card>
       )}
       {result.ok && (
-        <Pager basePath="/audit" params={{ action, q }} page={result.data.meta.page} totalPages={result.data.meta.totalPages} total={result.data.meta.total} />
+        <Pager basePath="/audit" params={{ action, q, admin: adminId }} page={result.data.meta.page} totalPages={result.data.meta.totalPages} total={result.data.meta.total} />
       )}
     </>
   );
