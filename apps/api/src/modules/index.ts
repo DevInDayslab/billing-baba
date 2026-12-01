@@ -35,11 +35,14 @@ import { reportsModule } from './reports';
 import { taxReportingModule } from './tax-reporting';
 import { createSalesModule } from './sales';
 import { settingsModule } from './settings';
+import { createDriveRoutes } from './drive/drive.routes';
 import { createStorageModule } from './storage';
 import { createSubscriptionModule } from './subscription';
 import { syncModule } from './sync';
 import { recycleBinModule } from './recycle-bin';
 import { createTodoRoutes } from './todos/todo.routes';
+import { createWhatsAppModule } from './whatsapp';
+import { createWhatsAppLinkRoutes } from './whatsapp/link.routes';
 
 export async function registerModules(
   app: FastifyInstance,
@@ -76,6 +79,7 @@ export async function registerModules(
       await api.register(taxReportingModule, { prefix: '/reports/tax' });
       await api.register(settingsModule, { prefix: '/settings' });
       await api.register(createStorageModule(config), { prefix: '/storage' });
+      await api.register(createDriveRoutes(config), { prefix: '/drive' });
       await api.register(documentAttachmentsModule(config), {
         prefix: '/document-attachments',
       });
@@ -110,6 +114,13 @@ export async function registerModules(
       await api.register(createNazdikwalaWebhooksRoutes(config), {
         prefix: '/webhooks/nazdikwala',
       });
+      const whatsAppModule = createWhatsAppModule(config);
+      if (whatsAppModule) {
+        await api.register(whatsAppModule, { prefix: '/webhooks/whatsapp' });
+        await api.register(createWhatsAppLinkRoutes(config), {
+          prefix: '/whatsapp',
+        });
+      }
     },
     { prefix: config.apiPrefix },
   );

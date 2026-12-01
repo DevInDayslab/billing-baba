@@ -565,7 +565,7 @@
     {
       "idx": 80,
       "version": "7",
-"when": 1790600000000,
+      "when": 1790600000000,
       "tag": "0080_library_items",
       "breakpoints": true
     },
@@ -656,12 +656,68 @@
     {
       "idx": 93,
       "version": "7",
+      "when": 1791300000000,
+      "tag": "0093_whatsapp_inbound_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1791350000000,
+      "tag": "0094_whatsapp_identities",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1791400000000,
+      "tag": "0095_whatsapp_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1791450000000,
+      "tag": "0096_whatsapp_link_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1791500000000,
+      "tag": "0097_ai_pending_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1791550000000,
+      "tag": "0098_ai_audit_and_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1791600000000,
+      "tag": "0099_ai_drive",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1791650000000,
+      "tag": "0100_file_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
       "when": 1791700000000,
       "tag": "0101_coupons",
       "breakpoints": true
     },
     {
-      "idx": 94,
+      "idx": 102,
       "version": "7",
       "when": 1791750000000,
       "tag": "0102_admin_panel",
