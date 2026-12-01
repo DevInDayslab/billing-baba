@@ -9,6 +9,7 @@ import {
   getAccountDetail,
   listAccounts,
 } from './admin.accounts.service';
+import { getAccountAi, getAiOverview } from './admin.ai.service';
 import { listAuditLogs } from './admin.audit-service';
 import { AdminAuthService, toPublicAdmin } from './admin.auth.service';
 import { AdminCouponService } from './admin.coupons.service';
@@ -168,11 +169,45 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
 
     // ---- Accounts & licences ----
     app.get(
+      '/ai/overview',
+      { preHandler: guard({ permissions: ['ai.view'] }) },
+      async (request, reply) => {
+        const query = parse(schema.dashboardQuerySchema, request.query);
+        return sendData(
+          reply,
+          await getAiOverview(
+            requireDb(),
+            query.range,
+            principalOf(request).permissions.has('revenue.view'),
+          ),
+        );
+      },
+    );
+    app.get(
+      '/accounts/:id/ai',
+      { preHandler: guard({ permissions: ['ai.view'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        return sendData(
+          reply,
+          await getAccountAi(
+            requireDb(),
+            id,
+            principalOf(request).permissions.has('revenue.view'),
+          ),
+        );
+      },
+    );
+    app.get(
       '/accounts',
       { preHandler: guard({ permissions: ['accounts.view'] }) },
       async (request, reply) => {
         const query = parse(schema.accountListQuerySchema, request.query);
-        const { rows, total } = await listAccounts(requireDb(), query);
+        const { rows, total } = await listAccounts(
+          requireDb(),
+          query,
+          principalOf(request).permissions.has('ai.view'),
+        );
         return sendPaginated(reply, rows, {
           page: query.page,
           limit: query.limit,

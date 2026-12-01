@@ -51,6 +51,7 @@ export type AccountRow = {
   planExpiresAt: string | null;
   licensed: boolean;
   businesses: number;
+  ai: { turns: number; costInr: number } | null;
 };
 
 export type AccountDetail = {
@@ -267,3 +268,53 @@ export type AuditRow = {
 };
 
 export type PlanOption = { id: string; name: string; durationDays: number; price: string };
+
+export type AiPricing = {
+  model: string;
+  inputUsdPerMTok: number;
+  outputUsdPerMTok: number;
+  usdInr: number;
+  source: "env" | "default" | "unknown-model";
+};
+
+export type AiTotals = {
+  turns: number;
+  llmCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  costInr: number;
+};
+
+export type AiOverview = {
+  rangeDays: number;
+  pricing: AiPricing;
+  totals: AiTotals;
+  activeUsers: number;
+  costPerActiveUserInr: number;
+  costPerTurnInr: number;
+  lifetime: AiTotals & { users: number };
+  series: { date: string; turns: number; costInr: number }[];
+  byPlan: { bucket: string; users: number; turns: number; tokens: number; costInr: number }[];
+  topUsers: {
+    id: string;
+    name: string | null;
+    phone: string;
+    licensed: boolean;
+    turns: number;
+    tokens: number;
+    costInr: number;
+    planMonthlyInr: number | null;
+    costShareOfPlan: number | null;
+  }[];
+};
+
+export type AccountAi = {
+  pricing: AiPricing;
+  last30Days: AiTotals;
+  last90Days: AiTotals;
+  lifetime: AiTotals;
+  lastUsedOn: string | null;
+  planMonthlyInr: number | null;
+  costShareOfPlan30d: number | null;
+  series: { date: string; turns: number; costInr: number }[];
+};

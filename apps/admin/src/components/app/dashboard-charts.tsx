@@ -82,3 +82,21 @@ export function PlanDistributionChart({ data }: { data: { label: string; count: 
     </ChartContainer>
   );
 }
+
+export function AiUsageChart({ data }: { data: { date: string; turns: number; costInr: number }[] }) {
+  const config = {
+    turns: { label: "AI messages", color: "var(--chart-1)" },
+    costInr: { label: "Est. cost (₹)", color: "var(--chart-4)" },
+  } satisfies ChartConfig;
+  return (
+    <ChartContainer config={config} className="h-56 w-full">
+      <BarChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
+        <CartesianGrid vertical={false} strokeDasharray="3 3" />
+        <XAxis dataKey="date" tickFormatter={dayLabel} tickLine={false} axisLine={false} minTickGap={24} tickMargin={8} />
+        <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} />
+        <ChartTooltip content={<ChartTooltipContent labelFormatter={(v) => dayLabel(String(v))} />} />
+        <Bar dataKey="turns" fill="var(--color-turns)" radius={[4, 4, 0, 0]} />
+      </BarChart>
+    </ChartContainer>
+  );
+}

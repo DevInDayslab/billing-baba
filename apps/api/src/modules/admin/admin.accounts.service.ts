@@ -3,6 +3,7 @@ import type { Database } from '../../db/client';
 import { AppError } from '../../shared/errors/app-error';
 import type { DbExecutor } from '../subscription/subscription.repository';
 import { SubscriptionRepository } from '../subscription/subscription.repository';
+import { loadAiUsageForAccounts } from './admin.ai.service';
 import { loadUsageStats } from './admin.outreach.service';
 import { AdminRepository } from './admin.repository';
 import type { AdminActor } from './admin.types';
@@ -28,7 +29,11 @@ export type AccountListQuery = {
   limit: number;
 };
 
-export async function listAccounts(db: Database, query: AccountListQuery) {
+export async function listAccounts(
+  db: Database,
+  query: AccountListQuery,
+  includeAi = false,
+) {
   const like = query.q ? `%${query.q.replace(/[%_]/g, '\\$&')}%` : null;
   const search = like
     ? sql`and (a.phone ilike ${like} or a.name ilike ${like} or a.email ilike ${like} or a.id::text = ${query.q})`
@@ -60,9 +65,16 @@ export async function listAccounts(db: Database, query: AccountListQuery) {
       select count(*) as total from accounts a where true ${search} ${status}
     `),
   );
+  const ai = includeAi
+    ? await loadAiUsageForAccounts(
+        db,
+        list.map((r) => String(r.id)),
+      )
+    : null;
   return {
     total: Number(count?.total ?? 0),
     rows: list.map((r) => ({
+      ai: ai ? (ai.get(String(r.id)) ?? { turns: 0, costInr: 0 }) : null,
       id: String(r.id),
       name: (r.name as string | null) ?? null,
       phone: String(r.phone),

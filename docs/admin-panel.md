@@ -55,7 +55,16 @@ The **Licence expiry** page is the sales team's worklist: licences ending in the
 - **Export CSV** downloads the current filtered list (name, phone, email, expiry, days left, the five usage counts, contact count, last contact, outcome, coupon offered, follow-up, last note), capped at 5,000 rows. Formula-looking cells are neutralised, and every export is written to the audit log with its filters and row count.
 - Table `renewal_contacts` (migration `0104`). Contacts are append-only from the UI. No messages are sent automatically; reminder sending is still a separate feature.
 
-## 4. Coupons (Razorpay checkout only)
+## 4. AI usage and cost
+
+Permission `ai.view` (super admin and finance by default). Reads the `ai_usage` table (messages, LLM calls, input/output tokens per account per day); it never reads what customers asked.
+
+- **Dashboard → Billing Baba AI:** messages, customers using it, estimated cost, cost per active customer and per message over the chosen range (7/30/90 days), a daily chart, split by licensed vs free/lapsed, and the 10 heaviest users. With `revenue.view` it also shows each user's plan price per month and AI cost as a share of it.
+- **Accounts:** an "AI · 30d" column, and on each account a card with 30-day, 90-day and lifetime messages, tokens and cost, a 30-day chart, and cost versus the plan's monthly price.
+- **The cost is an estimate, not a bill.** Tokens are priced at the primary model's list price (`GEMINI_MODEL`, default `gemini-flash-latest`: US$0.30 per million input and US$2.50 per million output tokens; lite: 0.10/0.40) times a USD to INR rate (default 85). Because usage is stored per account per day and not per model, calls that fell back to the lite model are priced as flash, so real cost is somewhat lower. **Check the default prices against Google's current price list** and override on the API with `AI_COST_INPUT_USD_PER_MTOK`, `AI_COST_OUTPUT_USD_PER_MTOK` and `AI_USD_INR`. The screens print the model and rates used.
+- "Plan per month" is the plan price scaled to 30 days (price x 30 / duration days) for the account's active subscription.
+
+## 5. Coupons (Razorpay checkout only)
 
 - **Percentage only**, 0 to 100 exclusive, optional rupee cap. (Scope doc 3.1 decided "no flat coupons"; the `discount_type` column is there for later.) Codes are case-insensitive; stored upper-case.
 - Rules checked server-side: active, valid-from/to, total usage limit, per-account limit, applicable plans (empty = all). Payable never drops below ₹1.
@@ -65,14 +74,14 @@ The **Licence expiry** page is the sales team's worklist: licences ending in the
 - Admin reporting per coupon: checkouts started (orders created with the coupon), checkouts paid, discount given, revenue, and the purchase list.
 - Changing a coupon's code is blocked once any customer started a checkout with it.
 
-## 5. What is not included / follow-ups
+## 6. What is not included / follow-ups
 
 - Renewal **reminder sending** and referral reward screens (separate features). The licence-expiry list is read-only.
 - WhatsApp onboarding purchase step lives on `feat/billing-baba-ai`: it should call `SubscriptionService.createOrder({ accountId, planId, couponCode })` (or `CouponService.resolveOrThrow`) so it gets the same rules. Not wired here to avoid touching that branch.
 - No self-service password reset email for admins (a super admin resets passwords and 2FA). No per-IP rate limiting beyond account lockout.
 - Apple in-app purchases are not discounted.
 
-## 6. Tests
+## 7. Tests
 
 ```bash
 cd apps/api

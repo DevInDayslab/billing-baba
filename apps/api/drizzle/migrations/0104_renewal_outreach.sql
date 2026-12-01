@@ -14,3 +14,5 @@ CREATE INDEX IF NOT EXISTS "idx_renewal_contacts_account" ON "renewal_contacts" 
 CREATE INDEX IF NOT EXISTS "idx_renewal_contacts_followup" ON "renewal_contacts" ("follow_up_at");--> statement-breakpoint
 UPDATE "admin_roles" SET "permissions" = (SELECT array_agg(DISTINCT p) FROM unnest("permissions" || '{outreach.view,outreach.log}'::text[]) p) WHERE "key" = 'support';--> statement-breakpoint
 UPDATE "admin_roles" SET "permissions" = (SELECT array_agg(DISTINCT p) FROM unnest("permissions" || '{outreach.view,outreach.log,outreach.export}'::text[]) p), "description" = 'Sales reps: call expiring customers, offer coupons and log every contact.' WHERE "key" = 'sales_marketing';
+--> statement-breakpoint
+UPDATE "admin_roles" SET "permissions" = (SELECT array_agg(DISTINCT p) FROM unnest("permissions" || '{ai.view}'::text[]) p) WHERE "key" = 'finance';

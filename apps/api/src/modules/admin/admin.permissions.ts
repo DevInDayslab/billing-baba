@@ -20,6 +20,7 @@ export const ADMIN_PERMISSIONS = {
   'outreach.view': 'View renewal outreach history',
   'outreach.log': 'Log customer contacts and follow-ups',
   'outreach.export': 'Export renewal lists as CSV',
+  'ai.view': 'View AI usage and estimated cost',
   'audit.view': 'View the audit log',
 } as const;
 
@@ -200,6 +201,16 @@ export const ADMIN_PERMISSION_META: Record<
     limits:
       'Contains customer phone numbers and emails. Every export is recorded in the audit log.',
     requires: ['outreach.view'],
+  },
+  'ai.view': {
+    group: 'Overview',
+    label: 'View AI usage and cost',
+    grants: [
+      'Total and per-customer Billing Baba AI usage (messages, tokens) over a period',
+      'Estimated AI cost in rupees and how it compares with what the customer pays',
+    ],
+    limits:
+      'Estimates from token counts and configured list prices, not a bill. Never shows what customers asked the AI.',
   },
   'audit.view': {
     group: 'System',

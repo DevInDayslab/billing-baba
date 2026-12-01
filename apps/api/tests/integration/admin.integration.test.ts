@@ -856,6 +856,80 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     expect(csv.body).toMatch(/Usage Person,[^\r\n]*,2,3,0,4,/);
   });
 
+  test('AI usage: overview, per-account, list column, cost estimate and permissions', async () => {
+    const sa = await createAdmin('super_admin');
+    const saTok = await signIn(sa.email);
+    await clearMustChange(sa.id);
+    const support = await createAdmin('support');
+    const finance = await createAdmin('finance');
+    const [supTok, finTok] = await Promise.all([
+      signIn(support.email),
+      signIn(finance.email),
+    ]);
+    await clearMustChange(support.id);
+    await clearMustChange(finance.id);
+
+    const accountId = await ensureAccount(
+      uniqueIndianMobile('9'),
+      'AI Heavy User',
+    );
+    await db().execute(sql`insert into ai_usage (account_id, day, turns, llm_calls, input_tokens, output_tokens)
+      values (${accountId}::uuid, current_date, 10, 20, 2000000, 100000),
+             (${accountId}::uuid, current_date - 5, 5, 10, 1000000, 50000)`);
+
+    // Support has no ai.view; finance does.
+    expect((await call('GET', '/ai/overview?range=30', supTok)).status).toBe(
+      403,
+    );
+    expect(
+      (await call('GET', `/accounts/${accountId}/ai`, supTok)).status,
+    ).toBe(403);
+    expect(
+      (await call('GET', '/accounts?limit=1', supTok)).body.data[0].ai,
+    ).toBeNull();
+
+    const detail = await call('GET', `/accounts/${accountId}/ai`, finTok);
+    expect(detail.status).toBe(200);
+    const p = detail.body.data.pricing;
+    // 3M input + 150k output tokens at the configured per-million prices.
+    const expected =
+      Math.round(
+        (3 * p.inputUsdPerMTok + 0.15 * p.outputUsdPerMTok) * p.usdInr * 100,
+      ) / 100;
+    expect(detail.body.data.last30Days).toMatchObject({
+      turns: 15,
+      inputTokens: 3000000,
+      outputTokens: 150000,
+    });
+    expect(detail.body.data.last30Days.costInr).toBeCloseTo(expected, 2);
+    expect(detail.body.data.lifetime.turns).toBe(15);
+    expect(detail.body.data.series).toHaveLength(30);
+    expect(detail.body.data.lastUsedOn).toBeTruthy();
+
+    const overview = await call('GET', '/ai/overview?range=30', saTok);
+    expect(overview.status).toBe(200);
+    expect(overview.body.data.totals.turns).toBeGreaterThanOrEqual(15);
+    expect(
+      overview.body.data.topUsers.some(
+        (u: { id: string }) => u.id === accountId,
+      ),
+    ).toBe(true);
+    expect(overview.body.data.series).toHaveLength(30);
+    expect(overview.body.data.activeUsers).toBeGreaterThanOrEqual(1);
+    expect(overview.body.data.pricing.model).toBeTruthy();
+    // Prompts are never exposed: only counts, tokens and money.
+    expect(JSON.stringify(overview.body)).not.toMatch(
+      /prompt|message_text|content/i,
+    );
+
+    const list = await call(
+      'GET',
+      `/accounts?q=${encodeURIComponent('AI Heavy User')}`,
+      finTok,
+    );
+    expect(list.body.data[0].ai.turns).toBe(15);
+  });
+
   test('staff hardening: revoke sessions and role deletion rules', async () => {
     const sa = await createAdmin('super_admin');
     const saTok = await signIn(sa.email);

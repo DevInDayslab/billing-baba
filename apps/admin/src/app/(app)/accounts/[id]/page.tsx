@@ -14,9 +14,10 @@ import { whatsappNumber } from "@/lib/outreach";
 import { StatCard } from "@/components/app/stat-card";
 import { UsageCards } from "@/components/app/usage-stats";
 import { Smartphone } from "lucide-react";
+import { AiAccountCard } from "@/components/app/ai-account-card";
 import { load } from "@/lib/load";
 import { channelLabel, outcomeLabel, outcomeTone } from "@/lib/outreach";
-import type { AccountDetail, ContactHistory } from "@/lib/types";
+import type { AccountAi, AccountDetail, ContactHistory } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -44,6 +45,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const admin = await requireAdmin();
   const result = await load(() => apiGet<AccountDetail>(`/accounts/${id}`));
+  const aiRes = can(admin, "ai.view") ? await load(() => apiGet<AccountAi>(`/accounts/${id}/ai`)) : null;
   const outreach = can(admin, "outreach.view") ? await load(() => apiGet<ContactHistory>(`/accounts/${id}/contacts`)) : null;
 
   const back = (
@@ -170,6 +172,8 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
           </Table>
           {a.payments.length === 0 && <EmptyRow>No payments yet.</EmptyRow>}
         </Card>
+
+        {aiRes?.ok && <AiAccountCard ai={aiRes.data} />}
 
         <Card className="lg:col-span-3">
           <CardHeader>
