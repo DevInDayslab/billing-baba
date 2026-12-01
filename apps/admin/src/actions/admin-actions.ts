@@ -1,0 +1,79 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { apiSend, errorMessage } from "@/lib/api";
+import type { ActionResult } from "./result";
+
+async function run<T = undefined>(
+  paths: string[],
+  fn: () => Promise<T>,
+): Promise<ActionResult<T>> {
+  try {
+    const data = await fn();
+    for (const path of paths) revalidatePath(path);
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) };
+  }
+}
+
+// ---- Licences ------------------------------------------------------------
+
+export async function activateLicenceAction(accountId: string, durationDays: number, reason: string) {
+  return run([`/accounts/${accountId}`, "/licences"], () =>
+    apiSend(`/accounts/${accountId}/licence/activate`, "POST", { durationDays, reason }),
+  );
+}
+export async function extendLicenceAction(accountId: string, days: number, reason: string) {
+  return run([`/accounts/${accountId}`, "/licences"], () =>
+    apiSend(`/accounts/${accountId}/licence/extend`, "POST", { days, reason }),
+  );
+}
+export async function revokeLicenceAction(accountId: string, reason: string) {
+  return run([`/accounts/${accountId}`, "/licences"], () =>
+    apiSend(`/accounts/${accountId}/licence/revoke`, "POST", { reason }),
+  );
+}
+
+// ---- Coupons -------------------------------------------------------------
+
+export type CouponFormValues = {
+  code?: string;
+  description: string | null;
+  discountPercent: number;
+  maxDiscountAmount: number | null;
+  validFrom: string | null;
+  validTo: string | null;
+  usageLimit: number | null;
+  perAccountLimit: number | null;
+  applicablePlanIds: string[];
+  isActive?: boolean;
+};
+
+export async function createCouponAction(values: CouponFormValues) {
+  return run<{ id: string }>(["/coupons"], () => apiSend("/coupons", "POST", values));
+}
+export async function updateCouponAction(id: string, values: Partial<CouponFormValues>) {
+  return run([`/coupons/${id}`, "/coupons"], () => apiSend(`/coupons/${id}`, "PATCH", values));
+}
+
+// ---- Admin users & roles -------------------------------------------------
+
+export async function createAdminAction(values: { email: string; name: string; roleId: string; password: string }) {
+  return run(["/admins"], () => apiSend("/admins", "POST", values));
+}
+export async function updateAdminAction(id: string, values: { name?: string; roleId?: string; isActive?: boolean }) {
+  return run(["/admins"], () => apiSend(`/admins/${id}`, "PATCH", values));
+}
+export async function resetAdminPasswordAction(id: string, password: string) {
+  return run(["/admins"], () => apiSend(`/admins/${id}/reset-password`, "POST", { password }));
+}
+export async function resetAdminTwoFactorAction(id: string) {
+  return run(["/admins"], () => apiSend(`/admins/${id}/reset-2fa`, "POST", {}));
+}
+export async function createRoleAction(values: { name: string; description?: string; permissions: string[] }) {
+  return run(["/roles", "/admins"], () => apiSend("/roles", "POST", values));
+}
+export async function updateRoleAction(id: string, values: { name?: string; description?: string; permissions?: string[] }) {
+  return run(["/roles", "/admins"], () => apiSend(`/roles/${id}`, "PATCH", values));
+}

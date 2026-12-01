@@ -188,6 +188,7 @@ describe.skipIf(!TEST_DB)('Coupons at checkout (integration)', () => {
     const coupon = await newCoupon();
     const { service } = makeService();
 
+    const payId = `pay_verify_${randomUUID().slice(0, 8)}`;
     const order = await service.createOrder({
       accountId,
       planId: plan.id,
@@ -198,7 +199,7 @@ describe.skipIf(!TEST_DB)('Coupons at checkout (integration)', () => {
       accountId,
       paymentUuid: order.paymentUuid,
       razorpayOrderId: order.razorpayOrderId,
-      razorpayPaymentId: 'pay_verify_1',
+      razorpayPaymentId: payId,
       razorpaySignature: 'sig',
     });
     expect(await redemptionsFor(coupon.id)).toHaveLength(1);
@@ -208,10 +209,10 @@ describe.skipIf(!TEST_DB)('Coupons at checkout (integration)', () => {
       accountId,
       paymentUuid: order.paymentUuid,
       razorpayOrderId: order.razorpayOrderId,
-      razorpayPaymentId: 'pay_verify_1',
+      razorpayPaymentId: payId,
       razorpaySignature: 'sig',
     });
-    const hook = webhookFor(order.razorpayOrderId, 'pay_verify_1');
+    const hook = webhookFor(order.razorpayOrderId, payId);
     await service.handleWebhook(hook.raw, hook.signature, hook.payload);
     await service.handleWebhook(hook.raw, hook.signature, hook.payload);
 
@@ -231,13 +232,14 @@ describe.skipIf(!TEST_DB)('Coupons at checkout (integration)', () => {
       couponCode: coupon.code,
     });
 
-    const hook = webhookFor(order.razorpayOrderId, 'pay_hook_first');
+    const hookPayId = `pay_hook_${randomUUID().slice(0, 8)}`;
+    const hook = webhookFor(order.razorpayOrderId, hookPayId);
     await service.handleWebhook(hook.raw, hook.signature, hook.payload);
     await service.verifyPayment({
       accountId,
       paymentUuid: order.paymentUuid,
       razorpayOrderId: order.razorpayOrderId,
-      razorpayPaymentId: 'pay_hook_first',
+      razorpayPaymentId: hookPayId,
       razorpaySignature: 'sig',
     });
     expect(await redemptionsFor(coupon.id)).toHaveLength(1);

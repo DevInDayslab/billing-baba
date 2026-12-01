@@ -1,0 +1,189 @@
+export type Paginated<T> = {
+  data: T[];
+  meta: { page: number; limit: number; total: number; totalPages: number };
+};
+
+export type Admin = {
+  id: string;
+  email: string;
+  name: string;
+  role: { id: string; key: string; name: string };
+  permissions: string[];
+  mustChangePassword: boolean;
+  totpEnabled: boolean;
+};
+
+export type DashboardData = {
+  rangeDays: number;
+  totals: {
+    accounts: number;
+    businesses: number;
+    licensedAccounts: number;
+    activeAccounts30d: number;
+  };
+  signups: { current: number; previous: number };
+  conversion: {
+    everPaidAccounts: number;
+    overallRate: number;
+    rangeSignups: number;
+    rangeSignupsPaid: number;
+    rangeRate: number;
+  };
+  planDistribution: { label: string; count: number }[];
+  expiring: { in7Days: number; in30Days: number };
+  signupSeries: { date: string; count: number }[];
+  revenue: null | {
+    total: number;
+    current: number;
+    previous: number;
+    couponDiscountGiven: number;
+    series: { date: string; amount: number }[];
+  };
+};
+
+export type AccountRow = {
+  id: string;
+  name: string | null;
+  phone: string;
+  email: string | null;
+  createdAt: string | null;
+  plan: string;
+  planExpiresAt: string | null;
+  licensed: boolean;
+  businesses: number;
+};
+
+export type AccountDetail = {
+  id: string;
+  name: string | null;
+  phone: string;
+  email: string | null;
+  createdAt: string | null;
+  plan: string;
+  planStatus: string;
+  planExpiresAt: string | null;
+  licensed: boolean;
+  businesses: { id: string; name: string; createdAt: string | null; deleted: boolean }[];
+  subscriptions: {
+    id: string;
+    plan: string;
+    status: string;
+    provider: string;
+    startsAt: string | null;
+    expiresAt: string | null;
+    createdAt: string | null;
+  }[];
+  payments: {
+    id: string;
+    amount: string;
+    originalAmount: string | null;
+    discountAmount: string | null;
+    couponCode: string | null;
+    status: string;
+    provider: string;
+    paidAt: string | null;
+    createdAt: string | null;
+  }[];
+  history: {
+    id: string;
+    event: string;
+    oldPlan: string;
+    newPlan: string;
+    metadata: Record<string, unknown> | null;
+    createdAt: string | null;
+  }[];
+};
+
+export type ExpiringRow = {
+  id: string;
+  name: string | null;
+  phone: string;
+  email: string | null;
+  plan: string;
+  planExpiresAt: string | null;
+  daysLeft: number;
+  provider: string | null;
+};
+
+export type CouponStats = {
+  checkoutsStarted: number;
+  checkoutsPaid: number;
+  discountGiven: number;
+  revenue: number;
+};
+
+export type Coupon = {
+  id: string;
+  code: string;
+  description: string | null;
+  discountPercent: number;
+  maxDiscountAmount: number | null;
+  isActive: boolean;
+  status: "active" | "inactive" | "scheduled" | "expired";
+  validFrom: string | null;
+  validTo: string | null;
+  usageLimit: number | null;
+  perAccountLimit: number | null;
+  applicablePlanIds: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CouponListItem = Coupon & { stats: CouponStats };
+
+export type CouponDetail = Coupon & {
+  stats: CouponStats;
+  purchases: {
+    id: string;
+    accountId: string | null;
+    accountName: string | null;
+    accountPhone: string | null;
+    originalAmount: number;
+    discountAmount: number;
+    finalAmount: number;
+    redeemedAt: string;
+  }[];
+};
+
+export type AdminUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: { id: string; key: string; name: string };
+  isActive: boolean;
+  totpEnabled: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+};
+
+export type RoleItem = {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  isSystem: boolean;
+  userCount: number;
+  permissions: string[];
+};
+
+export type RolesResponse = {
+  roles: RoleItem[];
+  permissions: { key: string; description: string }[];
+};
+
+export type AuditRow = {
+  id: string;
+  adminUserId: string | null;
+  adminEmail: string | null;
+  action: string;
+  resourceType: string | null;
+  resourceId: string | null;
+  summary: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  ip: string | null;
+  createdAt: string;
+};
+
+export type PlanOption = { id: string; name: string; durationDays: number; price: string };
