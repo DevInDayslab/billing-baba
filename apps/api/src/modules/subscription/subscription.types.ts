@@ -69,11 +69,16 @@ export type CreateOrderResponse = {
   ownerName: string;
   businessEmail: string;
   businessPhone: string;
+  /** Catalogue price and discount in rupees; `amount` (paise) is what is charged. */
+  originalAmount: string;
+  discountAmount: string;
+  couponCode: string | null;
 };
 
 export type CreateOrderInput = {
   accountId: string;
   planId: string;
+  couponCode?: string;
 };
 
 export type VerifyPaymentInput = {

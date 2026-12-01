@@ -7,6 +7,9 @@ import {
 } from '../../shared/entitlements/account-entitlement.service';
 import { AppError } from '../../shared/errors/app-error';
 import type { UserRole } from '../auth/auth.types';
+import { CouponRepository } from '../coupons/coupon.repository';
+import { paiseToRupeesString } from '../coupons/coupon.rules';
+import { type CouponPreview, CouponService } from '../coupons/coupon.service';
 import { RazorpayService } from './razorpay.service';
 import {
   PLAN_DISPLAY_NAMES,
@@ -216,10 +219,22 @@ export class SubscriptionService {
       );
     }
 
-    const amountPaise = priceToPaise(catalogPlan.price);
-    if (amountPaise <= 0) {
+    const listPricePaise = priceToPaise(catalogPlan.price);
+    if (listPricePaise <= 0) {
       throw new AppError('INVALID_PLAN', 'Plan price is invalid', 400);
     }
+
+    // Validated again here (not trusted from the preview call); the discounted
+    // amount is what Razorpay is asked to charge.
+    const appliedCoupon = input.couponCode
+      ? await new CouponService(db).resolveOrThrow({
+          code: input.couponCode,
+          accountId: input.accountId,
+          planCatalogId: catalogPlan.id,
+          planPrice: catalogPlan.price,
+        })
+      : null;
+    const amountPaise = appliedCoupon?.breakdown.payablePaise ?? listPricePaise;
 
     const pendingSubscription = await repo.createSubscription({
       accountId: input.accountId,
@@ -245,6 +260,7 @@ export class SubscriptionService {
         subscription_id: pendingSubscription.id,
         plan_id: catalogPlan.id,
         plan: catalogPlan.plan,
+        ...(appliedCoupon ? { coupon: appliedCoupon.coupon.code } : {}),
       },
     });
 
@@ -253,9 +269,19 @@ export class SubscriptionService {
       subscriptionId: pendingSubscription.id,
       plan: catalogPlan.plan,
       planCatalogId: catalogPlan.id,
-      amount: catalogPlan.price,
+      amount: paiseToRupeesString(amountPaise),
       currency: 'INR',
       razorpayOrderId: order.id,
+      coupon: appliedCoupon
+        ? {
+            couponId: appliedCoupon.coupon.id,
+            couponCode: appliedCoupon.coupon.code,
+            originalAmount: paiseToRupeesString(listPricePaise),
+            discountAmount: paiseToRupeesString(
+              appliedCoupon.breakdown.discountPaise,
+            ),
+          }
+        : undefined,
     });
     if (!payment) {
       throw new AppError(
@@ -285,7 +311,47 @@ export class SubscriptionService {
       ownerName,
       businessEmail,
       businessPhone,
+      originalAmount: paiseToRupeesString(listPricePaise),
+      discountAmount: paiseToRupeesString(
+        appliedCoupon?.breakdown.discountPaise ?? 0,
+      ),
+      couponCode: appliedCoupon?.coupon.code ?? null,
     };
+  }
+
+  /** Price preview for the checkout screen; same rules as `createOrder`. */
+  async previewCoupon(input: {
+    accountId: string;
+    planId: string;
+    code: string;
+  }): Promise<CouponPreview> {
+    const db = getDb();
+    if (!db) {
+      throw new AppError(
+        'DATABASE_NOT_CONFIGURED',
+        'Database is not configured',
+        503,
+      );
+    }
+    const plan = await new SubscriptionRepository(db).getPlanById(input.planId);
+    if (
+      !plan?.isActive ||
+      !PURCHASABLE_PLANS.includes(
+        plan.plan as (typeof PURCHASABLE_PLANS)[number],
+      )
+    ) {
+      throw new AppError(
+        'INVALID_PLAN',
+        'Plan is not available for purchase',
+        400,
+      );
+    }
+    return new CouponService(db).preview({
+      code: input.code,
+      accountId: input.accountId,
+      planCatalogId: plan.id,
+      planPrice: plan.price,
+    });
   }
 
   async verifyPayment(
@@ -405,6 +471,20 @@ export class SubscriptionService {
       paidAt,
     });
 
+    // Same transaction as the payment flip: a coupon is consumed only by a paid
+    // checkout. The unique payment_id makes webhook/verify replays no-ops.
+    if (payment.couponId) {
+      await new CouponRepository(repo.db).recordRedemption({
+        couponId: payment.couponId,
+        accountId: payment.accountId,
+        paymentId: payment.id,
+        subscriptionId: payment.subscriptionId,
+        originalAmount: payment.originalAmount ?? payment.amount,
+        discountAmount: payment.discountAmount ?? '0',
+        finalAmount: payment.amount,
+      });
+    }
+
     if (!payment.subscriptionId) {
       throw new AppError(
         'SUBSCRIPTION_NOT_FOUND',
@@ -476,6 +556,12 @@ export class SubscriptionService {
         paymentId: razorpayPaymentId,
         subscriptionId: subscription.id,
         planCatalogId: catalogPlan.id,
+        ...(payment.couponCode
+          ? {
+              couponCode: payment.couponCode,
+              discountAmount: payment.discountAmount,
+            }
+          : {}),
       },
     });
 

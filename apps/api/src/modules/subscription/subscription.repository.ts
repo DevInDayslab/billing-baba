@@ -17,7 +17,7 @@ import type {
 export type DbExecutor = Database;
 
 export class SubscriptionRepository {
-  constructor(private readonly db: DbExecutor) {}
+  constructor(readonly db: DbExecutor) {}
 
   async getPurchasablePlans() {
     return this.db
@@ -170,6 +170,12 @@ export class SubscriptionRepository {
     amount: string;
     currency: string;
     razorpayOrderId: string;
+    coupon?: {
+      couponId: string;
+      couponCode: string;
+      originalAmount: string;
+      discountAmount: string;
+    };
   }) {
     const [row] = await this.db
       .insert(subscriptionPayments)
@@ -183,6 +189,10 @@ export class SubscriptionRepository {
         currency: input.currency,
         razorpayOrderId: input.razorpayOrderId,
         paymentStatus: 'created',
+        couponId: input.coupon?.couponId ?? null,
+        couponCode: input.coupon?.couponCode ?? null,
+        originalAmount: input.coupon?.originalAmount ?? null,
+        discountAmount: input.coupon?.discountAmount ?? null,
       })
       .returning();
     return row;
