@@ -40,6 +40,7 @@ export const idParamsSchema = z.object({ id: uuid });
 export const expiringQuerySchema = z.object({
   window: z.enum(['upcoming', 'expired']).default('upcoming'),
   days: z.coerce.number().int().min(1).max(365).default(30),
+  q: z.string().trim().max(100).optional(),
   page,
   limit,
 });
@@ -85,11 +86,18 @@ export const createAdminBodySchema = z.object({
   name: z.string().trim().min(1).max(100),
   roleId: uuid,
   password,
+  phone: z.string().trim().max(20).nullable().optional(),
+  note: z.string().trim().max(300).nullable().optional(),
 });
 export const updateAdminBodySchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   roleId: uuid.optional(),
   isActive: z.boolean().optional(),
+  phone: z.string().trim().max(20).nullable().optional(),
+  note: z.string().trim().max(300).nullable().optional(),
+});
+export const searchQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
 });
 export const resetPasswordBodySchema = z.object({ password });
 

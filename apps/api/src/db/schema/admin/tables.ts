@@ -48,6 +48,9 @@ export const adminUsers = pgTable(
       .notNull()
       .references(() => adminRoles.id),
     isActive: boolean('is_active').notNull().default(true),
+    /** Contact number and free-text note (e.g. who this login is assigned to). Searchable. */
+    phone: text('phone'),
+    note: text('note'),
     /** Forces a password change at next login (set for admin-created accounts). */
     mustChangePassword: boolean('must_change_password')
       .notNull()

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Pill } from "@/components/app/badges";
 import { PageHeader } from "@/components/app/page-header";
 import { Pager } from "@/components/app/pagination";
+import { SearchBox } from "@/components/app/search-box";
 import { EmptyRow, LoadError } from "@/components/app/state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,13 +20,13 @@ export const metadata: Metadata = { title: "Licence expiry" };
 export default async function LicencesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ window?: string; days?: string; page?: string }>;
+  searchParams: Promise<{ window?: string; days?: string; page?: string; q?: string }>;
 }) {
   const sp = await searchParams;
   const window = sp.window === "expired" ? "expired" : "upcoming";
   const days = [7, 14, 30, 60, 90].includes(Number(sp.days)) ? Number(sp.days) : 30;
   const pageNo = Math.max(1, Number(sp.page) || 1);
-  const result = await load(() => apiList<ExpiringRow>("/licences/expiring", { window, days, page: pageNo, limit: 25 }));
+  const result = await load(() => apiList<ExpiringRow>("/licences/expiring", { window, days, q: sp.q, page: pageNo, limit: 25 }));
 
   return (
     <>
@@ -61,6 +62,7 @@ export default async function LicencesPage({
         </form>
       </div>
 
+      <SearchBox q={sp.q} placeholder="Search name, phone or email" hidden={{ window, days: String(days) }} />
       {!result.ok ? (
         <LoadError status={result.status} message={result.message} />
       ) : (
@@ -101,7 +103,7 @@ export default async function LicencesPage({
       {result.ok && (
         <Pager
           basePath="/licences"
-          params={{ window, days: String(days) }}
+          params={{ window, days: String(days), q: sp.q }}
           page={result.data.meta.page}
           totalPages={result.data.meta.totalPages}
           total={result.data.meta.total}

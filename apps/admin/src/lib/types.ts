@@ -150,6 +150,8 @@ export type AdminUser = {
   email: string;
   name: string;
   role: { id: string; key: string; name: string };
+  phone: string | null;
+  note: string | null;
   isActive: boolean;
   totpEnabled: boolean;
   mustChangePassword: boolean;
@@ -169,7 +171,17 @@ export type RoleItem = {
 
 export type RolesResponse = {
   roles: RoleItem[];
-  permissions: { key: string; description: string }[];
+  permissions: PermissionInfo[];
+};
+
+export type PermissionInfo = {
+  key: string;
+  description: string;
+  group: string;
+  label: string;
+  grants: string[];
+  limits: string;
+  requires?: string[];
 };
 
 export type AuditRow = {

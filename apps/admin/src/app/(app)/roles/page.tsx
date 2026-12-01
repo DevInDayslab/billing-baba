@@ -24,6 +24,18 @@ export default async function RolesPage() {
         description="Built-in roles are fixed. Create a custom role for anything else."
         actions={manage && result.ok && <RoleDialog permissions={result.data.permissions} />}
       />
+      {result.ok && (
+        <Card className="mb-4">
+          <CardContent className="grid gap-1 py-4 text-sm text-muted-foreground">
+            <p>
+              <span className="font-medium text-foreground">How access works:</span> every admin has exactly one role.
+              The <span className="text-foreground">Super admin</span> (the owner or CEO) sees everything and manages the team.
+              Everyone else sees only what their role allows, for example Sales can run coupons but cannot touch licences, and Finance sees revenue but cannot change anything.
+            </p>
+            <p>Need something in between? Create a custom role and tick exactly the permissions you want.</p>
+          </CardContent>
+        </Card>
+      )}
       {!result.ok ? (
         <LoadError status={result.status} message={result.message} />
       ) : (
@@ -46,7 +58,9 @@ export default async function RolesPage() {
                 <div className="flex flex-wrap gap-1.5">
                   {role.permissions.length === 0 && <span className="text-xs text-muted-foreground">No permissions</span>}
                   {role.permissions.map((p) => (
-                    <span key={p} className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{p}</span>
+                    <span key={p} title={p} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                      {result.data.permissions.find((x) => x.key === p)?.label ?? p}
+                    </span>
                   ))}
                 </div>
                 {manage && !role.isSystem && (

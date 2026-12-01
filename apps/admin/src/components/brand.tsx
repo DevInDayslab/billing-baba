@@ -1,16 +1,14 @@
 import { cn } from "@/lib/utils";
 
+/** The real Billing Baba logo (same artwork as the website and app). */
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <span
-      className={cn(
-        "grid size-8 place-items-center rounded-xl bg-gradient-to-br from-[oklch(0.62_0.21_285)] to-[oklch(0.45_0.24_290)] text-sm font-bold text-white shadow-[0_0_24px_-6px_var(--brand)]",
-        className,
-      )}
-      aria-hidden
-    >
-      B
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/logo.png"
+      alt="Billing Baba"
+      className={cn("size-9 shrink-0 object-contain", className)}
+    />
   );
 }
 

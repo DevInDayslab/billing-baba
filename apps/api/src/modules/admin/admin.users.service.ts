@@ -16,6 +16,8 @@ export function serializeAdminUser(user: AdminUserWithRole) {
     email: user.email,
     name: user.name,
     role: { id: user.roleId, key: user.roleKey, name: user.roleName },
+    phone: user.phone,
+    note: user.note,
     isActive: user.isActive,
     totpEnabled: user.totpEnabledAt !== null,
     mustChangePassword: user.mustChangePassword,
@@ -64,8 +66,8 @@ export class AdminUsersService {
     }
   }
 
-  async listUsers() {
-    const users = await new AdminRepository(this.db).listUsers();
+  async listUsers(q?: string) {
+    const users = await new AdminRepository(this.db).listUsers(q);
     return users.map(serializeAdminUser);
   }
 
@@ -88,7 +90,14 @@ export class AdminUsersService {
   async createUser(
     principal: AdminPrincipal,
     actor: AdminActor,
-    input: { email: string; name: string; roleId: string; password: string },
+    input: {
+      email: string;
+      name: string;
+      roleId: string;
+      password: string;
+      phone?: string | null;
+      note?: string | null;
+    },
   ) {
     const issue = checkPasswordStrength(input.password);
     if (issue) throw new AppError('WEAK_PASSWORD', issue, 400);
@@ -110,6 +119,8 @@ export class AdminUsersService {
       const created = await repo.insertUser({
         email,
         name: input.name.trim(),
+        phone: input.phone?.trim() || null,
+        note: input.note?.trim() || null,
         roleId: role.id,
         passwordHash: await hashPassword(input.password),
         mustChangePassword: true,
@@ -133,7 +144,13 @@ export class AdminUsersService {
     principal: AdminPrincipal,
     actor: AdminActor,
     id: string,
-    input: { name?: string; roleId?: string; isActive?: boolean },
+    input: {
+      name?: string;
+      roleId?: string;
+      isActive?: boolean;
+      phone?: string | null;
+      note?: string | null;
+    },
   ) {
     return this.db.transaction(async (tx) => {
       const repo = new AdminRepository(tx as unknown as Database);
@@ -181,6 +198,12 @@ export class AdminUsersService {
         input.isActive === false || (newRole !== null && newRole !== undefined);
       await repo.updateUser(id, {
         ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+        ...(input.phone !== undefined
+          ? { phone: input.phone?.trim() || null }
+          : {}),
+        ...(input.note !== undefined
+          ? { note: input.note?.trim() || null }
+          : {}),
         ...(newRole ? { roleId: newRole.id } : {}),
         ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         ...(revokeSessions ? { tokenVersion: target.tokenVersion + 1 } : {}),
@@ -195,11 +218,15 @@ export class AdminUsersService {
           name: target.name,
           role: target.roleKey,
           isActive: target.isActive,
+          phone: target.phone,
+          note: target.note,
         },
         after: {
           name: fresh.name,
           role: fresh.roleKey,
           isActive: fresh.isActive,
+          phone: fresh.phone,
+          note: fresh.note,
         },
       });
       return serializeAdminUser(fresh);

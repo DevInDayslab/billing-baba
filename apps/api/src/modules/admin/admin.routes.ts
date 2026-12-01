@@ -18,7 +18,11 @@ import {
   createAdminGuard,
   readAdminToken,
 } from './admin.middleware';
-import { ADMIN_PERMISSIONS, ALL_ADMIN_PERMISSIONS } from './admin.permissions';
+import {
+  ADMIN_PERMISSION_META,
+  ADMIN_PERMISSIONS,
+  ALL_ADMIN_PERMISSIONS,
+} from './admin.permissions';
 import { AdminRepository } from './admin.repository';
 import * as schema from './admin.schema';
 import { getDashboardSummary } from './admin.stats.service';
@@ -254,8 +258,13 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
     app.get(
       '/coupons',
       { preHandler: guard({ permissions: ['coupons.view'] }) },
-      async (_request, reply) =>
-        sendData(reply, await new AdminCouponService(requireDb()).list()),
+      async (request, reply) => {
+        const { q } = parse(schema.searchQuerySchema, request.query);
+        return sendData(
+          reply,
+          await new AdminCouponService(requireDb()).list(q),
+        );
+      },
     );
     app.get(
       '/coupons/:id',
@@ -319,8 +328,13 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
     app.get(
       '/admins',
       { preHandler: guard({ permissions: ['admins.view'] }) },
-      async (_request, reply) =>
-        sendData(reply, await new AdminUsersService(requireDb()).listUsers()),
+      async (request, reply) => {
+        const { q } = parse(schema.searchQuerySchema, request.query);
+        return sendData(
+          reply,
+          await new AdminUsersService(requireDb()).listUsers(q),
+        );
+      },
     );
     app.post(
       '/admins',
@@ -393,6 +407,7 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
           permissions: ALL_ADMIN_PERMISSIONS.map((key) => ({
             key,
             description: ADMIN_PERMISSIONS[key],
+            ...ADMIN_PERMISSION_META[key],
           })),
         }),
     );

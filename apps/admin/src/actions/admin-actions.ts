@@ -59,10 +59,10 @@ export async function updateCouponAction(id: string, values: Partial<CouponFormV
 
 // ---- Admin users & roles -------------------------------------------------
 
-export async function createAdminAction(values: { email: string; name: string; roleId: string; password: string }) {
+export async function createAdminAction(values: { email: string; name: string; roleId: string; password: string; phone?: string | null; note?: string | null }) {
   return run(["/admins"], () => apiSend("/admins", "POST", values));
 }
-export async function updateAdminAction(id: string, values: { name?: string; roleId?: string; isActive?: boolean }) {
+export async function updateAdminAction(id: string, values: { name?: string; roleId?: string; isActive?: boolean; phone?: string | null; note?: string | null }) {
   return run(["/admins"], () => apiSend(`/admins/${id}`, "PATCH", values));
 }
 export async function resetAdminPasswordAction(id: string, password: string) {

@@ -22,6 +22,158 @@ export const ADMIN_PERMISSIONS = {
 
 export type AdminPermission = keyof typeof ADMIN_PERMISSIONS;
 
+export type AdminPermissionMeta = {
+  group: string;
+  label: string;
+  /** What the holder can do. */
+  grants: string[];
+  /** What it deliberately does not allow. */
+  limits: string;
+  /** Needs another permission to be useful. */
+  requires?: AdminPermission[];
+};
+
+/** Plain-language detail shown when creating or editing a role. */
+export const ADMIN_PERMISSION_META: Record<
+  AdminPermission,
+  AdminPermissionMeta
+> = {
+  'dashboard.view': {
+    group: 'Overview',
+    label: 'View dashboard',
+    grants: [
+      'Signups, active accounts, plan distribution, conversion and trend charts',
+      'Licences expiring soon (counts)',
+    ],
+    limits: 'Aggregate numbers only. Revenue figures need "View revenue".',
+  },
+  'revenue.view': {
+    group: 'Overview',
+    label: 'View revenue',
+    grants: [
+      'Revenue totals and daily revenue chart',
+      'Coupon discount totals',
+    ],
+    limits:
+      'Read-only. Does not show individual payments (see "View payments").',
+    requires: ['dashboard.view'],
+  },
+  'accounts.view': {
+    group: 'Customers',
+    label: 'View accounts',
+    grants: [
+      'Search customer accounts',
+      'See name, phone, email, business names, plan, expiry and licence history',
+    ],
+    limits:
+      'No invoices, parties, stock or other business data. Cannot edit customer details. Each account view is logged.',
+  },
+  'subscriptions.view': {
+    group: 'Customers',
+    label: 'View subscriptions',
+    grants: ["See an account's subscriptions and renewal state"],
+    limits: 'Read-only.',
+    requires: ['accounts.view'],
+  },
+  'payments.view': {
+    group: 'Customers',
+    label: 'View payments',
+    grants: ['See each payment, amount, status, provider and coupon used'],
+    limits: 'Cannot refund, charge or change payments.',
+    requires: ['accounts.view'],
+  },
+  'licences.view': {
+    group: 'Licences',
+    label: 'View licences',
+    grants: [
+      'Licence expiry list (upcoming and recently expired)',
+      'Licence history on an account',
+    ],
+    limits: 'Read-only. Changing a licence needs the actions below.',
+  },
+  'licences.activate': {
+    group: 'Licences',
+    label: 'Activate licences',
+    grants: [
+      'Give an unlicensed account a licence for a chosen number of days, without payment',
+    ],
+    limits:
+      'Only for accounts with no active licence. A reason is required and logged.',
+    requires: ['accounts.view'],
+  },
+  'licences.extend': {
+    group: 'Licences',
+    label: 'Extend licences',
+    grants: ['Add days to an active licence (goodwill, compensation)'],
+    limits:
+      'Cannot shorten or cancel. Not available for licences billed through Apple. Reason required and logged.',
+    requires: ['accounts.view'],
+  },
+  'licences.revoke': {
+    group: 'Licences',
+    label: 'Revoke licences',
+    grants: ['End an active licence immediately'],
+    limits:
+      'No refund is issued. Not available for Apple-billed licences. Reason required and logged. Give this sparingly.',
+    requires: ['accounts.view'],
+  },
+  'coupons.view': {
+    group: 'Coupons',
+    label: 'View coupons',
+    grants: [
+      'See all coupons with checkouts started, paid, discount given and revenue',
+      'See who used a coupon',
+    ],
+    limits: 'Read-only.',
+  },
+  'coupons.manage': {
+    group: 'Coupons',
+    label: 'Manage coupons',
+    grants: [
+      'Create coupons',
+      'Change percentage, dates, limits and plans',
+      'Activate or deactivate',
+    ],
+    limits:
+      'Percentage coupons only. A code cannot change once customers have used it. Every change is logged.',
+    requires: ['coupons.view'],
+  },
+  'admins.view': {
+    group: 'Team',
+    label: 'View admin users and roles',
+    grants: [
+      'See who has admin access, their role, last sign-in and role definitions',
+    ],
+    limits: 'Read-only.',
+  },
+  'admins.manage': {
+    group: 'Team',
+    label: 'Manage admin users',
+    grants: [
+      'Add admins',
+      'Change role, disable access',
+      "Reset someone's password or two-factor",
+    ],
+    limits:
+      'Cannot grant permissions you do not have, cannot touch a super admin, cannot change your own role.',
+    requires: ['admins.view'],
+  },
+  'roles.manage': {
+    group: 'Team',
+    label: 'Manage roles',
+    grants: ['Create custom roles and edit their permissions'],
+    limits:
+      'Built-in roles are locked. You can only grant permissions you hold yourself.',
+    requires: ['admins.view'],
+  },
+  'audit.view': {
+    group: 'System',
+    label: 'View audit log',
+    grants: ['See every admin action with who, what, before/after and when'],
+    limits: 'Read-only. The log cannot be edited or deleted.',
+  },
+};
+
 export const ALL_ADMIN_PERMISSIONS = Object.keys(
   ADMIN_PERMISSIONS,
 ) as AdminPermission[];

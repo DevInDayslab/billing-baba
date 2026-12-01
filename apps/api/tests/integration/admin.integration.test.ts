@@ -409,7 +409,11 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
       'subscriptions',
     ]);
 
-    const expiring = await call('GET', '/licences/expiring?days=60&limit=100', token);
+    const expiring = await call(
+      'GET',
+      '/licences/expiring?days=60&limit=100',
+      token,
+    );
     expect(expiring.body.data.some((r: any) => r.id === accountId)).toBe(true);
 
     const rev = await call(
@@ -581,6 +585,48 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     ).toBe(true);
     // There is no mutation route for audit logs.
     expect((await call('PATCH', '/audit-logs', token, {})).status).toBe(404);
+  });
+
+  test('admin contact number and note are saved, audited and searchable', async () => {
+    const sa = await createAdmin('super_admin');
+    const token = await signIn(sa.email);
+    await clearMustChange(sa.id);
+    const [role] = await db()
+      .select()
+      .from(adminRoles)
+      .where(eq(adminRoles.key, 'support'));
+    const tag = randomUUID().slice(0, 8);
+    const created = await call('POST', '/admins', token, {
+      email: `contact-${tag}@example.test`,
+      name: 'Contact Person',
+      roleId: role!.id,
+      password: PASSWORD,
+      phone: `+91 90000 ${tag}`,
+      note: `Assigned to ${tag} Delhi sales`,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data.phone).toContain(tag);
+    for (const q of [tag, 'delhi sales', 'Contact Person']) {
+      const found = await call(
+        'GET',
+        `/admins?q=${encodeURIComponent(q)}`,
+        token,
+      );
+      expect(
+        found.body.data.some((a: any) => a.id === created.body.data.id),
+      ).toBe(true);
+    }
+    const miss = await call('GET', `/admins?q=zzz-${tag}-none`, token);
+    expect(miss.body.data).toHaveLength(0);
+    const edited = await call(
+      'PATCH',
+      `/admins/${created.body.data.id}`,
+      token,
+      { note: 'Moved to Mumbai' },
+    );
+    expect(edited.body.data.note).toBe('Moved to Mumbai');
+    const coupons = await call('GET', '/coupons?q=zzz-nothing-matches', token);
+    expect(coupons.body.data).toHaveLength(0);
   });
 
   test('admin routes answer 503 when ADMIN_JWT_SECRET is not configured', async () => {

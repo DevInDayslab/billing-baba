@@ -3,20 +3,22 @@
 import { Pencil, Plus } from "lucide-react";
 import { createRoleAction, updateRoleAction } from "@/actions/admin-actions";
 import { Field, FormDialog } from "@/components/app/form-dialog";
+import { PermissionPicker } from "@/components/app/permission-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { RoleItem } from "@/lib/types";
+import type { PermissionInfo, RoleItem } from "@/lib/types";
 
 export function RoleDialog({
   role,
   permissions,
 }: {
   role?: RoleItem;
-  permissions: { key: string; description: string }[];
+  permissions: PermissionInfo[];
 }) {
   const editing = !!role;
   return (
     <FormDialog
+      className="sm:max-w-3xl"
       trigger={
         editing ? (
           <Button variant="ghost" size="sm"><Pencil /> Edit</Button>
@@ -25,7 +27,7 @@ export function RoleDialog({
         )
       }
       title={editing ? `Edit ${role.name}` : "New role"}
-      description="Roles bundle permissions. The API checks them on every request."
+      description="A role is a named bundle of permissions, for example Sales Manager or Support Agent. Every permission below is enforced by the server, not just hidden in the menu."
       submitLabel={editing ? "Save role" : "Create role"}
       successMessage={editing ? "Role updated" : "Role created"}
       onSubmit={(f) => {
@@ -37,28 +39,15 @@ export function RoleDialog({
         return editing ? updateRoleAction(role.id, values) : createRoleAction(values);
       }}
     >
-      <Field label="Name" htmlFor="role-name"><Input id="role-name" name="name" required minLength={2} defaultValue={role?.name} /></Field>
-      <Field label="Description" htmlFor="role-desc"><Input id="role-desc" name="description" defaultValue={role?.description ?? ""} /></Field>
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Permissions</legend>
-        <div className="grid gap-2 rounded-lg border p-3">
-          {permissions.map((p) => (
-            <label key={p.key} className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                name="permission"
-                value={p.key}
-                defaultChecked={role?.permissions.includes(p.key)}
-                className="mt-0.5 size-4 accent-[var(--brand)]"
-              />
-              <span>
-                <span className="font-mono text-xs">{p.key}</span>
-                <span className="block text-xs text-muted-foreground">{p.description}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Role name" htmlFor="role-name">
+          <Input id="role-name" name="name" required minLength={2} defaultValue={role?.name} placeholder="e.g. Regional sales lead" />
+        </Field>
+        <Field label="Who is this for?" htmlFor="role-desc">
+          <Input id="role-desc" name="description" defaultValue={role?.description ?? ""} placeholder="e.g. Runs coupons for the south region" />
+        </Field>
+      </div>
+      <PermissionPicker permissions={permissions} defaultSelected={role?.permissions} />
     </FormDialog>
   );
 }

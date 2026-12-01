@@ -168,6 +168,7 @@ export async function getAccountDetail(db: Database, accountId: string) {
 }
 
 export type ExpiringQuery = {
+  q?: string;
   window: 'upcoming' | 'expired';
   days: number;
   page: number;
@@ -176,13 +177,19 @@ export type ExpiringQuery = {
 
 /** Listing only; sending renewal reminders is out of scope for Phase 2 admin v1. */
 export async function listExpiringLicences(db: Database, q: ExpiringQuery) {
+  const like = q.q ? `%${q.q.replace(/[%_]/g, '\\$&')}%` : null;
+  const search = like
+    ? sql`and (a.phone ilike ${like} or a.name ilike ${like} or a.email ilike ${like})`
+    : sql``;
   const bounds =
     q.window === 'upcoming'
       ? sql`a.current_plan <> 'no_plan' and a.plan_status = 'active'
             and a.plan_expires_at > now()
-            and a.plan_expires_at <= now() + make_interval(days => ${q.days})`
+            and a.plan_expires_at <= now() + make_interval(days => ${q.days})
+            ${search}`
       : sql`a.plan_expires_at is not null and a.plan_expires_at <= now()
-            and a.plan_expires_at > now() - make_interval(days => ${q.days})`;
+            and a.plan_expires_at > now() - make_interval(days => ${q.days})
+            ${search}`;
   const order =
     q.window === 'upcoming'
       ? sql`a.plan_expires_at asc`
