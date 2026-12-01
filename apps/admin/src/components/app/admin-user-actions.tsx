@@ -125,8 +125,8 @@ export function CreateAdminDialog({ roles, permissions }: { roles: RoleItem[]; p
       {role && (
         <div className="rounded-xl border bg-muted/30 p-3 text-xs">
           <p className="font-medium text-foreground">{role.name} can:</p>
-          <p className="mt-0.5 text-muted-foreground">{role.description}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <p className="mt-1 text-muted-foreground">{role.description}</p>
+          <div className="mt-3 flex flex-wrap gap-1.5">
             {labels.map((l) => (
               <span key={l} className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">{l}</span>
             ))}
