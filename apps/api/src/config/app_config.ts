@@ -211,7 +211,7 @@ const envSchema = z.object({
       .min(32, 'ADMIN_JWT_SECRET must be at least 32 characters')
       .optional(),
   ),
-  /** Defaults to true in production; set false only for local development. */
+  /** Off by default for now; set true to require authenticator-app 2FA at sign-in. */
   ADMIN_REQUIRE_2FA: z.preprocess((value) => {
     if (value === '' || value === undefined) return undefined;
     if (typeof value === 'string') return value.toLowerCase() === 'true';
@@ -488,7 +488,7 @@ export function loadAppConfig(): AppConfig {
     admin: env.ADMIN_JWT_SECRET
       ? {
           jwtSecret: env.ADMIN_JWT_SECRET,
-          require2fa: env.ADMIN_REQUIRE_2FA ?? env.NODE_ENV === 'production',
+          require2fa: env.ADMIN_REQUIRE_2FA ?? false,
         }
       : null,
     integration: loadIntegrationConfig(process.env),

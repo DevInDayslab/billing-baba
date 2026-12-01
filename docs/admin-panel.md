@@ -18,7 +18,7 @@ Covers Phase 2 features 3.1 (coupon codes at checkout) and 3.5 (admin panel). Co
    | Variable | Purpose |
    |----------|---------|
    | `ADMIN_JWT_SECRET` | Signs admin sessions and seals 2FA secrets. 32+ chars, **different from `JWT_SECRET`**. Without it every admin route answers `503`. |
-   | `ADMIN_REQUIRE_2FA` | `true` forces authenticator-app 2FA. Default: `true` when `NODE_ENV=production`, otherwise `false`. |
+   | `ADMIN_REQUIRE_2FA` | `true` forces authenticator-app 2FA at sign-in. **Currently off by default** (temporarily disabled); the enrolment and verification code is still in place. |
 
    Rotating `ADMIN_JWT_SECRET` signs everyone out **and** invalidates enrolled 2FA secrets (they are encrypted with a key derived from it). Reset 2FA for admins afterwards.
 3. **First super admin** (once per environment, from `apps/api`, with `DATABASE_URL` set):
@@ -29,7 +29,7 @@ Covers Phase 2 features 3.1 (coupon codes at checkout) and 3.5 (admin panel). Co
    bun run admin:bootstrap
    ```
 
-   The password is read from the environment only, never printed or stored in a file. It needs 12+ characters with three of: lowercase, uppercase, digits, symbols. The script does nothing if the email already exists. At first sign-in the admin scans a QR code (or types the key) into an authenticator app and must choose a new password.
+   The password is read from the environment only, never printed or stored in a file. It needs 12+ characters with three of: lowercase, uppercase, digits, symbols. The script does nothing if the email already exists. At first sign-in the admin must choose a new password (and, if `ADMIN_REQUIRE_2FA=true`, scan a QR code into an authenticator app).
 4. **Admin web app on Vercel.**
    - Import the repo, **Root Directory: `apps/admin`**, Framework: Next.js (`apps/admin/vercel.json` sets bun install/build).
    - Environment variable: `ADMIN_API_BASE_URL` = API root including the prefix, e.g. `https://<api-host>/api/v1`. Server-side only; the browser never calls the API directly, so no CORS change is needed.
