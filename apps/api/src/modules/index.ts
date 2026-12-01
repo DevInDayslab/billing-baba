@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../config/app_config';
 import { registerLicenseEnforcementHook } from '../plugins/license-enforcement.plugin';
 import { createAccountingModule } from './accounting';
+import { createAdminModule } from './admin';
 import { createAuthModule } from './auth';
 import { businessModule, businessProfileModule } from './business';
 import { createCollaborationModule } from './collaboration';
@@ -48,6 +49,7 @@ export async function registerModules(
     async (api) => {
       registerLicenseEnforcementHook(api, config);
       await api.register(createHealthModule(config));
+      await api.register(createAdminModule(config), { prefix: '/admin' });
       await api.register(createAuthModule(config), { prefix: '/auth' });
       await api.register(businessModule(config), { prefix: '/businesses' });
       await api.register(businessProfileModule(config), {

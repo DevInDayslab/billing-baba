@@ -198,6 +198,20 @@ const envSchema = z.object({
     if (value === '' || value === undefined) return 3600;
     return Number(value);
   }, z.number().int().positive().default(3600)),
+  /** Admin panel: its own signing secret, never shared with customer JWTs. */
+  ADMIN_JWT_SECRET: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .min(32, 'ADMIN_JWT_SECRET must be at least 32 characters')
+      .optional(),
+  ),
+  /** Defaults to true in production; set false only for local development. */
+  ADMIN_REQUIRE_2FA: z.preprocess((value) => {
+    if (value === '' || value === undefined) return undefined;
+    if (typeof value === 'string') return value.toLowerCase() === 'true';
+    return Boolean(value);
+  }, z.boolean().optional()),
   ENFORCE_ACCOUNT_LICENSE: z.preprocess((value) => {
     if (value === '' || value === undefined) return undefined;
     if (typeof value === 'string') {
@@ -259,7 +273,14 @@ export type AppConfig = {
   storageUploadUrlTtlSeconds: number;
   storageDownloadUrlTtlSeconds: number;
   enforceAccountLicense: boolean;
+  /** Null when ADMIN_JWT_SECRET is unset: admin routes then answer 503. */
+  admin: AdminConfig | null;
   integration: IntegrationConfig | null;
+};
+
+export type AdminConfig = {
+  jwtSecret: string;
+  require2fa: boolean;
 };
 
 export type AppleConfig = {
@@ -457,6 +478,12 @@ export function loadAppConfig(): AppConfig {
     storageUploadUrlTtlSeconds: env.STORAGE_UPLOAD_URL_TTL_SECONDS,
     storageDownloadUrlTtlSeconds: env.STORAGE_DOWNLOAD_URL_TTL_SECONDS,
     enforceAccountLicense: env.ENFORCE_ACCOUNT_LICENSE ?? true,
+    admin: env.ADMIN_JWT_SECRET
+      ? {
+          jwtSecret: env.ADMIN_JWT_SECRET,
+          require2fa: env.ADMIN_REQUIRE_2FA ?? env.NODE_ENV === 'production',
+        }
+      : null,
     integration: loadIntegrationConfig(process.env),
   };
 }

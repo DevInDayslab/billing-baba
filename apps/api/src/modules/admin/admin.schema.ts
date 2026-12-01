@@ -1,0 +1,117 @@
+import { z } from 'zod';
+
+const email = z.string().trim().toLowerCase().email().max(200);
+const password = z.string().min(1).max(200);
+const uuid = z.string().uuid();
+const page = z.coerce.number().int().min(1).default(1);
+const limit = z.coerce.number().int().min(1).max(100).default(25);
+const reason = z
+  .string()
+  .trim()
+  .min(5, 'Give a short reason (at least 5 characters).')
+  .max(500);
+
+export const loginBodySchema = z.object({ email, password });
+export const totpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Enter the 6-digit code.');
+export const totpVerifyBodySchema = z.object({ code: totpCodeSchema });
+export const changePasswordBodySchema = z.object({
+  currentPassword: password,
+  newPassword: password,
+});
+
+export const dashboardQuerySchema = z.object({
+  range: z.coerce
+    .number()
+    .refine((v) => v === 7 || v === 30 || v === 90, 'range must be 7, 30 or 90')
+    .default(30),
+});
+
+export const accountListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(['licensed', 'lapsed', 'free']).optional(),
+  page,
+  limit,
+});
+export const idParamsSchema = z.object({ id: uuid });
+
+export const expiringQuerySchema = z.object({
+  window: z.enum(['upcoming', 'expired']).default('upcoming'),
+  days: z.coerce.number().int().min(1).max(365).default(30),
+  page,
+  limit,
+});
+
+export const activateBodySchema = z.object({
+  durationDays: z.number().int().min(1).max(3650),
+  reason,
+});
+export const extendBodySchema = z.object({
+  days: z.number().int().min(1).max(3650),
+  reason,
+});
+export const revokeBodySchema = z.object({ reason });
+
+const couponCode = z
+  .string()
+  .trim()
+  .min(3)
+  .max(30)
+  .regex(/^[A-Za-z0-9_-]+$/, 'Use letters, numbers, - and _ only.');
+const isoDate = z.coerce.date();
+const couponFields = {
+  description: z.string().trim().max(200).nullable().optional(),
+  discountPercent: z.number().gt(0).lt(100),
+  maxDiscountAmount: z.number().positive().max(1_000_000).nullable().optional(),
+  isActive: z.boolean().optional(),
+  validFrom: isoDate.nullable().optional(),
+  validTo: isoDate.nullable().optional(),
+  usageLimit: z.number().int().min(1).nullable().optional(),
+  perAccountLimit: z.number().int().min(1).nullable().optional(),
+  applicablePlanIds: z.array(uuid).max(50).optional(),
+};
+export const createCouponBodySchema = z.object({
+  code: couponCode,
+  ...couponFields,
+});
+export const updateCouponBodySchema = z
+  .object({ code: couponCode, ...couponFields })
+  .partial();
+
+export const createAdminBodySchema = z.object({
+  email,
+  name: z.string().trim().min(1).max(100),
+  roleId: uuid,
+  password,
+});
+export const updateAdminBodySchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  roleId: uuid.optional(),
+  isActive: z.boolean().optional(),
+});
+export const resetPasswordBodySchema = z.object({ password });
+
+const permissionList = z.array(z.string().min(1).max(60)).max(50);
+export const createRoleBodySchema = z.object({
+  name: z.string().trim().min(2).max(60),
+  description: z.string().trim().max(200).optional(),
+  permissions: permissionList,
+});
+export const updateRoleBodySchema = z.object({
+  name: z.string().trim().min(2).max(60).optional(),
+  description: z.string().trim().max(200).optional(),
+  permissions: permissionList.optional(),
+});
+
+export const auditQuerySchema = z.object({
+  adminUserId: uuid.optional(),
+  action: z.string().trim().max(60).optional(),
+  resourceType: z.string().trim().max(40).optional(),
+  q: z.string().trim().max(100).optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  page,
+  limit,
+});
