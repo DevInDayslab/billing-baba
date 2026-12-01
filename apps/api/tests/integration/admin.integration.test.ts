@@ -394,11 +394,13 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     );
     // Account detail exposes licence info only: no business transaction fields.
     expect(Object.keys(detail.body.data).sort()).toEqual([
+      'activity',
       'businesses',
       'createdAt',
       'email',
       'history',
       'id',
+      'language',
       'licensed',
       'name',
       'payments',
@@ -406,7 +408,10 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
       'plan',
       'planExpiresAt',
       'planStatus',
+      'revenue',
       'subscriptions',
+      'timezone',
+      'usage',
     ]);
 
     const expiring = await call(

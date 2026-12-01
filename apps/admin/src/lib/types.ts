@@ -63,7 +63,33 @@ export type AccountDetail = {
   planStatus: string;
   planExpiresAt: string | null;
   licensed: boolean;
-  businesses: { id: string; name: string; createdAt: string | null; deleted: boolean }[];
+  language: string;
+  timezone: string;
+  usage: UsageStats | null;
+  activity: {
+    lastActiveAt: string | null;
+    liveSessions: number;
+    devices: { name: string; platform: string; appVersion: string; lastSyncAt: string | null }[];
+  };
+  revenue: {
+    paidPayments: number;
+    totalPaid: number;
+    couponSavings: number;
+    firstPaidAt: string | null;
+    lastPaidAt: string | null;
+  };
+  businesses: {
+    id: string;
+    name: string;
+    createdAt: string | null;
+    deleted: boolean;
+    type: string | null;
+    category: string | null;
+    stateCode: string;
+    gstRegistered: boolean;
+    teamSize: number;
+    invoices: number;
+  }[];
   subscriptions: {
     id: string;
     plan: string;

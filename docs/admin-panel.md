@@ -44,7 +44,7 @@ Covers Phase 2 features 3.1 (coupon codes at checkout) and 3.5 (admin panel). Co
 - Permissions: `dashboard.view`, `revenue.view`, `accounts.view`, `subscriptions.view`, `payments.view`, `licences.view|activate|extend|revoke`, `coupons.view|manage`, `outreach.view|log|export`, `admins.view|manage`, `roles.manage`, `audit.view`. The role editor explains each one in plain language.
 - Built-in roles: Super admin (owner/CEO), Sales & marketing (contact customers, offer coupons, export), Support, Finance. Staff management: add/edit admins (contact number and "assigned to" note, searchable), generate temporary passwords, reset password/2FA, **sign out everywhere**, per-admin activity view, delete unused custom roles.
 - **Audit log** (`admin_audit_logs`, append-only, no write route): sign-ins and failures, 2FA changes, every licence action, coupon create/update/activate/deactivate, admin/role changes, and viewing an account's details. Each row has admin, action, target, summary, before/after, IP and time.
-- Admins see **aggregates and account/licence info only** (names, phone, email, business names, plan, payments, licence history). No invoices, parties or stock, and no editing of customer data.
+- Admins see **aggregates and account/licence info only**. The account page shows contact details, language/timezone, total paid and coupon savings, last active and signed-in sessions, devices (name, platform, app version, last sync), invoice usage counts, and per business: type, state, GST registered yes/no (never the GSTIN), team size and invoice count, plus payments, licence history and outreach history. No invoices, parties or stock, and no editing of customer data.
 
 ## 3. Renewal outreach (Licence expiry)
 

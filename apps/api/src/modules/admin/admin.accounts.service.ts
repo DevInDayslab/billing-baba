@@ -3,6 +3,7 @@ import type { Database } from '../../db/client';
 import { AppError } from '../../shared/errors/app-error';
 import type { DbExecutor } from '../subscription/subscription.repository';
 import { SubscriptionRepository } from '../subscription/subscription.repository';
+import { loadUsageStats } from './admin.outreach.service';
 import { AdminRepository } from './admin.repository';
 import type { AdminActor } from './admin.types';
 
@@ -83,15 +84,48 @@ export async function getAccountDetail(db: Database, accountId: string) {
   const [account] = rows<Row>(
     await db.execute(sql`
       select a.id, a.name, a.phone, a.email, a.created_at, a.current_plan,
-             a.plan_status, a.plan_expires_at, ${LICENSED_SQL} as licensed
+             a.plan_status, a.plan_expires_at, a.language, a.timezone,
+             ${LICENSED_SQL} as licensed
       from accounts a where a.id = ${accountId}::uuid
     `),
   );
   if (!account) throw new AppError('NOT_FOUND', 'Account not found', 404);
 
+  const usage = (await loadUsageStats(db, [accountId])).get(accountId) ?? null;
+
+  const [activity] = rows<Row>(
+    await db.execute(sql`
+      select
+        (select max(created_at) from refresh_tokens where account_id = ${accountId}::uuid) as last_active,
+        (select count(*) from refresh_tokens where account_id = ${accountId}::uuid
+           and revoked_at is null and expires_at > now()) as live_sessions`),
+  );
+  const devices = rows<Row>(
+    await db.execute(sql`
+      select distinct on (d.device_id, d.device_name) d.device_name, d.platform, d.app_version, d.last_sync_at
+      from devices d
+      join users u on u.business_id = d.business_id and u.account_id = ${accountId}::uuid and u.role = 'owner'
+      where d.is_deleted = false
+      order by d.device_id, d.device_name, d.last_sync_at desc nulls last
+      limit 12`),
+  );
+  const [paySummary] = rows<Row>(
+    await db.execute(sql`
+      select count(*) filter (where payment_status = 'paid') as paid_count,
+             coalesce(sum(amount) filter (where payment_status = 'paid'), 0) as paid_total,
+             coalesce(sum(discount_amount) filter (where payment_status = 'paid'), 0) as discount_total,
+             min(paid_at) filter (where payment_status = 'paid') as first_paid,
+             max(paid_at) filter (where payment_status = 'paid') as last_paid
+      from subscription_payments where account_id = ${accountId}::uuid`),
+  );
+
   const businesses = rows<Row>(
     await db.execute(sql`
-      select distinct b.id, b.name, b.created_at, b.is_deleted
+      select distinct b.id, b.name, b.created_at, b.is_deleted, b.business_type, b.business_category,
+        b.state_code, (b.gstin is not null and trim(b.gstin) <> '') as has_gstin,
+        (select count(*) from users m where m.business_id = b.id and m.is_deleted = false and m.is_active) as team_size,
+        (select count(*) from sales_documents d where d.business_id = b.id and d.is_deleted = false
+           and d.status = 'finalized' and d.document_type in ('tax_invoice','bill_of_supply','normal_invoice','pos')) as invoices
       from users u join businesses b on b.id = u.business_id
       where u.account_id = ${accountId}::uuid and u.role = 'owner'
       order by b.created_at
@@ -130,11 +164,37 @@ export async function getAccountDetail(db: Database, accountId: string) {
     planStatus: String(account.plan_status),
     planExpiresAt: iso(account.plan_expires_at),
     licensed: Boolean(account.licensed),
+    language: String(account.language),
+    timezone: String(account.timezone),
+    usage,
+    activity: {
+      lastActiveAt: iso(activity?.last_active),
+      liveSessions: Number(activity?.live_sessions ?? 0),
+      devices: devices.map((d) => ({
+        name: String(d.device_name),
+        platform: String(d.platform),
+        appVersion: String(d.app_version),
+        lastSyncAt: iso(d.last_sync_at),
+      })),
+    },
+    revenue: {
+      paidPayments: Number(paySummary?.paid_count ?? 0),
+      totalPaid: Number(paySummary?.paid_total ?? 0),
+      couponSavings: Number(paySummary?.discount_total ?? 0),
+      firstPaidAt: iso(paySummary?.first_paid),
+      lastPaidAt: iso(paySummary?.last_paid),
+    },
     businesses: businesses.map((b) => ({
       id: String(b.id),
       name: String(b.name),
       createdAt: iso(b.created_at),
       deleted: Boolean(b.is_deleted),
+      type: (b.business_type as string | null) ?? null,
+      category: (b.business_category as string | null) ?? null,
+      stateCode: String(b.state_code),
+      gstRegistered: Boolean(b.has_gstin),
+      teamSize: Number(b.team_size ?? 0),
+      invoices: Number(b.invoices ?? 0),
     })),
     subscriptions: subscriptions.map((s) => ({
       id: String(s.id),
