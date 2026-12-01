@@ -16,6 +16,7 @@ if (TEST_DB) {
   process.env.PORT ??= '3999';
   process.env.API_PREFIX ??= '/api/v1';
   process.env.LOG_LEVEL ??= 'silent';
+  process.env.JWT_SECRET ??= 'unit-test-customer-secret';
   process.env.RAZORPAY_KEY_ID ??= 'rzp_test_key';
   process.env.RAZORPAY_KEY_SECRET ??= 'rzp_test_secret';
   process.env.RAZORPAY_WEBHOOK_SECRET ??= 'rzp_webhook_secret';
@@ -31,7 +32,7 @@ import {
   subscriptionPlans,
 } from '../../src/db/schema';
 import { SubscriptionService } from '../../src/modules/subscription/subscription.service';
-import { uniqueIndianMobile } from '../helpers/app';
+import { createTestApp, uniqueIndianMobile } from '../helpers/app';
 import { ensureAccount } from '../helpers/auth-session';
 
 const db = () => {
@@ -334,5 +335,45 @@ describe.skipIf(!TEST_DB)('Coupons at checkout (integration)', () => {
     const order = await service.createOrder({ accountId, planId: plan.id });
     expect(order.couponCode).toBeNull();
     expect(created[0]?.amountPaise).toBe(Math.round(Number(plan.price) * 100));
+  });
+
+  test('validate endpoint answers 200 with a preview or a clear reason, and requires auth', async () => {
+    const app = await createTestApp();
+    try {
+      const accountId = await newAccount();
+      const coupon = await newCoupon({ discountValue: '10' });
+      const token = app.jwt.sign({
+        account_id: accountId,
+        phone: '+910000000000',
+      });
+      const call = (body: unknown, auth = true) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/v1/subscription/coupons/validate',
+          headers: auth ? { authorization: `Bearer ${token}` } : {},
+          payload: body as object,
+        });
+
+      expect(
+        (await call({ planId: plan.id, code: coupon.code }, false)).statusCode,
+      ).toBe(401);
+
+      const ok = (
+        await call({ planId: plan.id, code: coupon.code.toLowerCase() })
+      ).json();
+      expect(ok.data.valid).toBe(true);
+      const list = Math.round(Number(plan.price) * 100);
+      expect(ok.data.payablePaise).toBe(list - Math.round(list / 10));
+
+      const bad = (
+        await call({ planId: plan.id, code: 'NO-SUCH-CODE' })
+      ).json();
+      expect(bad.data).toMatchObject({ valid: false, reason: 'NOT_FOUND' });
+      expect((await call({ planId: 'not-a-uuid', code: 'X' })).statusCode).toBe(
+        400,
+      );
+    } finally {
+      await app.close();
+    }
   });
 });

@@ -409,7 +409,7 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
       'subscriptions',
     ]);
 
-    const expiring = await call('GET', '/licences/expiring?days=60', token);
+    const expiring = await call('GET', '/licences/expiring?days=60&limit=100', token);
     expect(expiring.body.data.some((r: any) => r.id === accountId)).toBe(true);
 
     const rev = await call(

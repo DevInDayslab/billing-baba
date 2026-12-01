@@ -353,6 +353,7 @@ abstract final class ApiEndpoints {
   static const subscriptionCurrent = '$subscription/current';
   static const subscriptionHistory = '$subscription/history';
   static const subscriptionCreateOrder = '$subscription/create-order';
+  static const subscriptionValidateCoupon = '$subscription/coupons/validate';
   static const subscriptionVerify = '$subscription/verify';
   static const subscriptionRefresh = '$subscription/refresh';
   static const subscriptionCancel = '$subscription/cancel';

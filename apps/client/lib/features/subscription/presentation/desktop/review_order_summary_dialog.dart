@@ -6,8 +6,12 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/subscription/application/create_order_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_checkout_flow.dart';
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
+import 'package:billing_baba/features/subscription/application/subscription_server_pricing.dart';
+import 'package:billing_baba/features/subscription/application/subscription_service_provider.dart';
+import 'package:billing_baba/features/subscription/application/subscription_service_types.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
 import 'package:billing_baba/features/subscription/presentation/desktop/review_order_summary_input.dart';
+import 'package:billing_baba/features/subscription/presentation/mobile/widgets/coupon_input_section.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,7 +40,7 @@ Future<void> showReviewOrderSummaryDialog(
       child: ReviewOrderSummaryDialog(
         input: input,
         onBack: onBack ?? () => Navigator.of(dialogContext).pop(),
-        onCompletePurchase: () async {
+        onCompletePurchase: (couponCode) async {
           final rootNavigator = Navigator.of(
             dialogContext,
             rootNavigator: true,
@@ -46,8 +50,14 @@ Future<void> showReviewOrderSummaryDialog(
           // runs inside a dialog that is already on screen after the user tap.
           final controller = ref.read(createOrderControllerProvider.notifier);
           final orderFuture = input.catalogPlanId != null
-              ? controller.createOrder(planId: input.catalogPlanId!)
-              : controller.createOrderForPlanType(input.planType);
+              ? controller.createOrder(
+                  planId: input.catalogPlanId!,
+                  couponCode: couponCode,
+                )
+              : controller.createOrderForPlanType(
+                  input.planType,
+                  couponCode: couponCode,
+                );
 
           Navigator.of(dialogContext).pop();
           if (!rootNavigator.mounted) return;
@@ -74,7 +84,7 @@ class ReviewOrderSummaryDialog extends ConsumerStatefulWidget {
 
   final ReviewOrderSummaryInput input;
   final VoidCallback onBack;
-  final Future<void> Function() onCompletePurchase;
+  final Future<void> Function(String? couponCode) onCompletePurchase;
 
   @override
   ConsumerState<ReviewOrderSummaryDialog> createState() =>
@@ -86,6 +96,10 @@ class _ReviewOrderSummaryDialogState
   static final _priceFormat = NumberFormat('#,##0.##', 'en_IN');
   var _isPurchasing = false;
   var _contactHydrated = false;
+  String? _couponCode;
+
+  /// GST-inclusive rupees confirmed by the server for [_couponCode].
+  var _couponDiscount = 0.0;
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _gstinController = TextEditingController();
@@ -226,12 +240,59 @@ class _ReviewOrderSummaryDialogState
         );
   }
 
+  /// Returns an error message, or null once the coupon is applied. The server
+  /// decides validity and amount; offline we just say so and let the user
+  /// continue without a coupon.
+  Future<String?> _applyCoupon(String code) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) return 'Enter a coupon code.';
+    try {
+      final service = await ref.read(subscriptionServiceProvider.future);
+      var planId = widget.input.catalogPlanId;
+      if (planId == null || planId.isEmpty) {
+        final plans = await service.getPlans();
+        planId = SubscriptionServerPricing.planFor(
+          plans,
+          widget.input.planType,
+        )?.id;
+      }
+      if (planId == null) return 'Selected plan is not available.';
+
+      final preview = await service.validateCoupon(
+        planId: planId,
+        code: trimmed,
+      );
+      if (!preview.isValid) {
+        return preview.message ?? 'This coupon cannot be applied.';
+      }
+      if (!mounted) return null;
+      setState(() {
+        _couponCode = preview.code;
+        _couponDiscount = preview.discountAmount;
+      });
+      return null;
+    } on Object catch (error) {
+      if (error is SubscriptionValidationException ||
+          error is SubscriptionUnavailableException) {
+        return SubscriptionErrorMapper.messageFor(error);
+      }
+      return 'Could not check the coupon. Check your connection, or continue without one.';
+    }
+  }
+
+  void _removeCoupon() {
+    setState(() {
+      _couponCode = null;
+      _couponDiscount = 0;
+    });
+  }
+
   Future<void> _handleCompletePurchase() async {
     if (_isPurchasing || !_isContactValid) return;
     setState(() => _isPurchasing = true);
     try {
       await _saveContactIfNeeded();
-      await widget.onCompletePurchase();
+      await widget.onCompletePurchase(_couponCode);
     } on Object catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -290,9 +351,22 @@ class _ReviewOrderSummaryDialogState
                         ),
                         const SizedBox(width: AppSpacing.lg),
                         Expanded(
-                          child: _PriceDetailsSection(
-                            input: input,
-                            formatPrice: _formatPrice,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _PriceDetailsSection(
+                                input: input,
+                                formatPrice: _formatPrice,
+                                couponCode: _couponCode,
+                                couponDiscount: _couponDiscount,
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              CouponInputSection(
+                                appliedCouponCode: _couponCode,
+                                onApply: _applyCoupon,
+                                onRemove: _removeCoupon,
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -673,10 +747,14 @@ class _PriceDetailsSection extends StatelessWidget {
   const _PriceDetailsSection({
     required this.input,
     required this.formatPrice,
+    required this.couponCode,
+    required this.couponDiscount,
   });
 
   final ReviewOrderSummaryInput input;
   final String Function(double) formatPrice;
+  final String? couponCode;
+  final double couponDiscount;
 
   @override
   Widget build(BuildContext context) {
@@ -714,6 +792,14 @@ class _PriceDetailsSection extends StatelessWidget {
                   valueColor: AppColors.success,
                 ),
               ],
+              if (couponCode != null && couponDiscount > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _SummaryRow(
+                  label: 'Coupon ($couponCode)',
+                  value: '- ${formatPrice(couponDiscount)}',
+                  valueColor: AppColors.success,
+                ),
+              ],
             ],
           ),
         ),
@@ -740,7 +826,7 @@ class _PriceDetailsSection extends StatelessWidget {
                 ),
               ),
               Text(
-                formatPrice(input.discountedPrice),
+                formatPrice(input.discountedPrice - couponDiscount),
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
