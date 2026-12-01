@@ -29,6 +29,13 @@ export const dashboardQuerySchema = z.object({
     .default(30),
 });
 
+export const aiRangeQuerySchema = z.object({
+  range: z
+    .enum(['7', '30', '90', '180', '365', 'all'])
+    .default('30')
+    .transform((v) => (v === 'all' ? null : Number(v))),
+});
+
 export const accountListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   status: z.enum(['licensed', 'lapsed', 'free']).optional(),

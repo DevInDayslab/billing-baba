@@ -172,7 +172,7 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
       '/ai/overview',
       { preHandler: guard({ permissions: ['ai.view'] }) },
       async (request, reply) => {
-        const query = parse(schema.dashboardQuerySchema, request.query);
+        const query = parse(schema.aiRangeQuerySchema, request.query);
         return sendData(
           reply,
           await getAiOverview(

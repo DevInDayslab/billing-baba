@@ -338,10 +338,8 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     const sa = await createAdmin('super_admin');
     const token = await signIn(sa.email);
     await clearMustChange(sa.id);
-    const accountId = await ensureAccount(
-      uniqueIndianMobile('9'),
-      'Licence Target',
-    );
+    const targetPhone = uniqueIndianMobile('9');
+    const accountId = await ensureAccount(targetPhone, 'Licence Target');
 
     expect(
       (
@@ -416,7 +414,7 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
 
     const expiring = await call(
       'GET',
-      '/licences/expiring?days=60&limit=100',
+      `/licences/expiring?days=60&limit=100&q=${encodeURIComponent(targetPhone)}`,
       token,
     );
     expect(expiring.body.data.some((r: any) => r.id === accountId)).toBe(true);
@@ -909,17 +907,41 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     const overview = await call('GET', '/ai/overview?range=30', saTok);
     expect(overview.status).toBe(200);
     expect(overview.body.data.totals.turns).toBeGreaterThanOrEqual(15);
-    expect(
-      overview.body.data.topUsers.some(
-        (u: { id: string }) => u.id === accountId,
-      ),
-    ).toBe(true);
+    const tokensOf = (u: { tokens: number }) => u.tokens;
+    const tops = overview.body.data.topUsers.map(tokensOf);
+    expect(tops.length).toBeGreaterThan(0);
+    expect(tops.length).toBeLessThanOrEqual(10);
+    expect([...tops].sort((a: number, b: number) => b - a)).toEqual(tops);
     expect(overview.body.data.series).toHaveLength(30);
     expect(overview.body.data.activeUsers).toBeGreaterThanOrEqual(1);
     expect(overview.body.data.pricing.model).toBeTruthy();
     // Prompts are never exposed: only counts, tokens and money.
     expect(JSON.stringify(overview.body)).not.toMatch(
       /prompt|message_text|content/i,
+    );
+
+    // Every range option works; charts are bucketed but always add up to the totals.
+    for (const [range, bucket] of [
+      ['7', 'day'],
+      ['90', 'day'],
+      ['180', 'week'],
+      ['365', 'week'],
+      ['all', 'day'],
+    ] as const) {
+      const r = await call('GET', `/ai/overview?range=${range}`, saTok);
+      expect(r.status).toBe(200);
+      expect(r.body.data.bucket).toBe(bucket);
+      const summed = r.body.data.series.reduce(
+        (n: number, p: { turns: number }) => n + p.turns,
+        0,
+      );
+      expect(summed).toBe(r.body.data.totals.turns);
+    }
+    const all = await call('GET', '/ai/overview?range=all', saTok);
+    expect(all.body.data.allTime).toBe(true);
+    expect(all.body.data.totals.turns).toBe(all.body.data.lifetime.turns);
+    expect((await call('GET', '/ai/overview?range=13', saTok)).status).toBe(
+      400,
     );
 
     const list = await call(

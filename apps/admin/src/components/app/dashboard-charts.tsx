@@ -83,18 +83,29 @@ export function PlanDistributionChart({ data }: { data: { label: string; count: 
   );
 }
 
-export function AiUsageChart({ data }: { data: { date: string; turns: number; costInr: number }[] }) {
+function bucketLabel(value: string, bucket: "day" | "week" | "month") {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value; // monthly labels are already "Nov 2026"
+  const d = dayLabel(value);
+  return bucket === "week" ? `Wk ${d}` : d;
+}
+
+export function AiUsageChart({
+  data,
+  bucket = "day",
+}: {
+  data: { date: string; turns: number; costInr: number }[];
+  bucket?: "day" | "week" | "month";
+}) {
   const config = {
-    turns: { label: "AI messages", color: "var(--chart-1)" },
-    costInr: { label: "Est. cost (₹)", color: "var(--chart-4)" },
+    turns: { label: bucket === "day" ? "AI messages" : bucket === "week" ? "AI messages (week)" : "AI messages (month)", color: "var(--chart-1)" },
   } satisfies ChartConfig;
   return (
     <ChartContainer config={config} className="h-56 w-full">
       <BarChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
         <CartesianGrid vertical={false} strokeDasharray="3 3" />
-        <XAxis dataKey="date" tickFormatter={dayLabel} tickLine={false} axisLine={false} minTickGap={24} tickMargin={8} />
-        <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} />
-        <ChartTooltip content={<ChartTooltipContent labelFormatter={(v) => dayLabel(String(v))} />} />
+        <XAxis dataKey="date" tickFormatter={(v) => bucketLabel(String(v), bucket)} tickLine={false} axisLine={false} minTickGap={24} tickMargin={8} />
+        <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={36} />
+        <ChartTooltip content={<ChartTooltipContent labelFormatter={(v) => bucketLabel(String(v), bucket)} />} />
         <Bar dataKey="turns" fill="var(--color-turns)" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ChartContainer>

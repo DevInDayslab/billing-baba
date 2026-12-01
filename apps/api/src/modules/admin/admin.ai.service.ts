@@ -93,12 +93,50 @@ const PLAN_MONTHLY_SQL = sql`(
   where s.account_id = a.id and s.status = 'active' and s.expires_at > now()
   order by s.created_at desc limit 1)`;
 
+/**
+ * `range` is a number of days, or null for all time. Long ranges are bucketed
+ * (weekly up to a year, monthly beyond) so the chart stays readable.
+ */
 export async function getAiOverview(
   db: Database,
-  rangeDays: number,
+  range: number | null,
   includeRevenueCompare: boolean,
 ) {
   const pricing = getAiPricing();
+  let rangeDays = range ?? 1;
+  if (range === null) {
+    const [first] = rows<Row>(
+      await db.execute(sql`select min(day) as first_day from ai_usage`),
+    );
+    if (first?.first_day) {
+      rangeDays = Math.max(
+        1,
+        Math.ceil(
+          (Date.now() - new Date(first.first_day as string).getTime()) /
+            86_400_000,
+        ) + 1,
+      );
+    }
+  }
+  const bucket: 'day' | 'week' | 'month' =
+    range === null
+      ? rangeDays > 120
+        ? 'month'
+        : 'day'
+      : rangeDays <= 90
+        ? 'day'
+        : rangeDays <= 365
+          ? 'week'
+          : 'month';
+  const bucketStep = sql.raw(
+    bucket === 'day'
+      ? "interval '1 day'"
+      : bucket === 'week'
+        ? "interval '1 week'"
+        : "interval '1 month'",
+  );
+  const bucketTrunc = sql.raw(`'${bucket}'`);
+  const labelFmt = bucket === 'month' ? 'Mon YYYY' : 'YYYY-MM-DD';
   const since = sql`(current_date - make_interval(days => ${rangeDays - 1}))`;
   const [all] = rows<Row>(
     await db.execute(sql`
@@ -115,17 +153,18 @@ export async function getAiOverview(
   );
   const series = rows<Row>(
     await db.execute(sql`
-      select to_char(d, 'YYYY-MM-DD') as date,
+      select to_char(d, ${labelFmt}) as date,
              coalesce(sum(u.turns),0) as turns, coalesce(sum(u.input_tokens),0) as input_tokens,
              coalesce(sum(u.output_tokens),0) as output_tokens
-      from generate_series(${since}::date, current_date, interval '1 day') d
-      left join ai_usage u on u.day = d::date
+      from generate_series(date_trunc(${bucketTrunc}, ${since}::date), current_date, ${bucketStep}) d
+      left join ai_usage u on u.day >= greatest(d::date, ${since}::date)
+        and u.day < (d + ${bucketStep})::date
       group by d order by d`),
   );
   const byPlan = rows<Row>(
     await db.execute(sql`
       select case when a.current_plan <> 'no_plan' and a.plan_status = 'active' and a.plan_expires_at > now()
-                  then 'Licensed' else 'Free / lapsed' end as bucket,
+                  then 'Licensed now' else 'Licence since lapsed' end as bucket,
              count(distinct u.account_id) as users, sum(u.turns) as turns,
              sum(u.input_tokens) as input_tokens, sum(u.output_tokens) as output_tokens
       from ai_usage u join accounts a on a.id = u.account_id
@@ -148,7 +187,9 @@ export async function getAiOverview(
   const life = totals(pricing, lifetime);
   const months = rangeDays / 30;
   return {
-    rangeDays,
+    rangeDays: range === null ? null : rangeDays,
+    allTime: range === null,
+    bucket,
     pricing,
     totals: t,
     activeUsers: users,

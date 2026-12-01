@@ -286,7 +286,9 @@ export type AiTotals = {
 };
 
 export type AiOverview = {
-  rangeDays: number;
+  rangeDays: number | null;
+  allTime: boolean;
+  bucket: "day" | "week" | "month";
   pricing: AiPricing;
   totals: AiTotals;
   activeUsers: number;
