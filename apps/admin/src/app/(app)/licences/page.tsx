@@ -16,12 +16,12 @@ import { can, requireAdmin } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { load } from "@/lib/load";
 import { channelLabel, outcomeLabel, outcomeTone } from "@/lib/outreach";
-import type { Assignee, ExpiringRow, OfferCoupon } from "@/lib/types";
+import type { ExpiringRow, OfferCoupon } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Licence expiry" };
 
-type SP = { window?: string; days?: string; page?: string; q?: string; contact?: string; assigned?: string };
+type SP = { window?: string; days?: string; page?: string; q?: string; contact?: string };
 
 export default async function LicencesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -30,21 +30,17 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
   const days = [7, 14, 30, 60, 90].includes(Number(sp.days)) ? Number(sp.days) : 30;
   const pageNo = Math.max(1, Number(sp.page) || 1);
   const contact = ["never", "contacted", "followup_due"].includes(sp.contact ?? "") ? sp.contact : undefined;
-  const assigned = sp.assigned || undefined;
 
   const outreach = can(admin, "outreach.view");
   const canLog = can(admin, "outreach.log");
-  const canAssign = can(admin, "outreach.assign");
   const canExport = can(admin, "outreach.export");
 
-  const filters = { window, days, q: sp.q, contact, assigned };
-  const [result, coupons, assignees] = await Promise.all([
+  const filters = { window, days, q: sp.q, contact };
+  const [result, coupons] = await Promise.all([
     load(() => apiList<ExpiringRow>("/licences/expiring", { ...filters, page: pageNo, limit: 25 })),
     canLog ? load(() => apiGet<OfferCoupon[]>("/outreach/coupons")) : Promise.resolve(null),
-    outreach ? load(() => apiGet<Assignee[]>("/outreach/assignees")) : Promise.resolve(null),
   ]);
   const couponList = coupons?.ok ? coupons.data : [];
-  const assigneeList = assignees?.ok ? assignees.data : [];
 
   const exportQs = new URLSearchParams(
     Object.entries(filters).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => [k, String(v)]),
@@ -92,21 +88,13 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
                 <option value="contacted">Contacted</option>
                 <option value="followup_due">Follow-up due</option>
               </NativeSelect>
-              <NativeSelect name="assigned" defaultValue={assigned ?? ""} aria-label="Owner">
-                <option value="">Any owner</option>
-                <option value="me">Assigned to me</option>
-                <option value="none">Unassigned</option>
-                {assigneeList.map((a) => (
-                  <option key={a.id} value={a.id}>{a.name}</option>
-                ))}
-              </NativeSelect>
             </>
           )}
           <Button type="submit" variant="secondary">Apply</Button>
         </form>
       </div>
 
-      <SearchBox q={sp.q} placeholder="Search name, phone or email" hidden={{ window, days: String(days), contact, assigned }} />
+      <SearchBox q={sp.q} placeholder="Search name, phone or email" hidden={{ window, days: String(days), contact }} />
 
       {!result.ok ? (
         <LoadError status={result.status} message={result.message} />
@@ -119,7 +107,6 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
                 <TableHead>{window === "upcoming" ? "Expires" : "Expired"}</TableHead>
                 {outreach && <TableHead>Last contact</TableHead>}
                 {outreach && <TableHead>Follow-up</TableHead>}
-                {outreach && <TableHead>Owner</TableHead>}
                 <TableHead className="w-28 text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
@@ -165,16 +152,13 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
                         )}
                       </TableCell>
                     )}
-                    {outreach && <TableCell className="text-sm">{r.assignedToName ?? <span className="text-xs text-muted-foreground">Unassigned</span>}</TableCell>}
                     <TableCell className="text-right">
                       {outreach ? (
                         <RenewalContactDialog
                           lead={r}
                           repName={admin.name}
                           coupons={couponList}
-                          assignees={assigneeList}
                           canLog={canLog}
-                          canAssign={canAssign}
                         />
                       ) : (
                         <Link href={`/accounts/${r.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Open</Link>
@@ -191,7 +175,7 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
       {result.ok && (
         <Pager
           basePath="/licences"
-          params={{ window, days: String(days), q: sp.q, contact, assigned }}
+          params={{ window, days: String(days), q: sp.q, contact }}
           page={result.data.meta.page}
           totalPages={result.data.meta.totalPages}
           total={result.data.meta.total}

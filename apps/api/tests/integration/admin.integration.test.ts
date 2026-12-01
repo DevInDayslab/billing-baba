@@ -629,19 +629,17 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     expect(coupons.body.data).toHaveLength(0);
   });
 
-  test('renewal outreach: log, list status, assign, filter, CSV export, permissions', async () => {
+  test('renewal outreach: log, list status, filter, CSV export, permissions', async () => {
     const sa = await createAdmin('super_admin');
     const saTok = await signIn(sa.email);
     await clearMustChange(sa.id);
-    const manager = await createAdmin('sales_manager');
     const rep = await createAdmin('sales_marketing');
     const support = await createAdmin('support');
     const finance = await createAdmin('finance');
-    const [mgrTok, repTok, supTok, finTok] = await Promise.all(
-      [manager, rep, support, finance].map((a) => signIn(a.email)),
+    const [repTok, supTok, finTok] = await Promise.all(
+      [rep, support, finance].map((a) => signIn(a.email)),
     );
-    for (const a of [manager, rep, support, finance])
-      await clearMustChange(a.id);
+    for (const a of [rep, support, finance]) await clearMustChange(a.id);
 
     const tag = randomUUID().slice(0, 6);
     const accountId = await ensureAccount(
@@ -739,7 +737,7 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     );
     expect(history.body.data.contacts).toHaveLength(1);
 
-    // Permissions: support can view/log but not export or assign; finance sees no outreach data.
+    // Permissions: support can view/log but not export; finance sees no outreach data.
     expect(
       (
         await call('POST', `/accounts/${accountId}/contacts`, supTok, {
@@ -751,22 +749,6 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     ).toBe(201);
     expect(
       (await call('GET', '/licences/expiring.csv?days=30', supTok)).status,
-    ).toBe(403);
-    expect(
-      (
-        await call('POST', '/outreach/assign', supTok, {
-          accountIds: [accountId],
-          adminUserId: rep.id,
-        })
-      ).status,
-    ).toBe(403);
-    expect(
-      (
-        await call('POST', '/outreach/assign', repTok, {
-          accountIds: [accountId],
-          adminUserId: rep.id,
-        })
-      ).status,
     ).toBe(403);
     expect(
       (await call('GET', `/accounts/${accountId}/contacts`, finTok)).status,
@@ -781,31 +763,6 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
         })
       ).status,
     ).toBe(403);
-
-    // Manager assigns to the rep; the rep filters "mine".
-    expect(
-      (
-        await call('POST', '/outreach/assign', mgrTok, {
-          accountIds: [accountId],
-          adminUserId: finance.id,
-        })
-      ).status,
-    ).toBe(400); // finance cannot take renewal work
-    const assigned = await call('POST', '/outreach/assign', mgrTok, {
-      accountIds: [accountId],
-      adminUserId: rep.id,
-    });
-    expect(assigned.status).toBe(200);
-    expect((await find(repTok, '&assigned=me')).assignedToId).toBe(rep.id);
-    expect(await find(mgrTok, '&assigned=me')).toBeUndefined();
-    expect(await find(repTok, '&assigned=none')).toBeUndefined();
-    const assignees = await call('GET', '/outreach/assignees', repTok);
-    expect(
-      assignees.body.data.some((a: { id: string }) => a.id === rep.id),
-    ).toBe(true);
-    expect(
-      assignees.body.data.some((a: { id: string }) => a.id === finance.id),
-    ).toBe(false);
 
     // CSV export: rep may export; content is escaped; export is audited.
     const csv = await app.inject({
@@ -828,14 +785,6 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
       .from(adminAuditLogs)
       .where(eq(adminAuditLogs.action, 'outreach.export'));
     expect(exported.some((a) => a.adminEmail === rep.email)).toBe(true);
-
-    // Unassign.
-    const un = await call('POST', '/outreach/assign', mgrTok, {
-      accountIds: [accountId],
-      adminUserId: null,
-    });
-    expect(un.status).toBe(200);
-    expect(await find(repTok, '&assigned=none')).toBeDefined();
   });
 
   test('staff hardening: revoke sessions and role deletion rules', async () => {

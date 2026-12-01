@@ -95,12 +95,6 @@ export async function logContactAction(accountId: string, values: ContactFormVal
   );
 }
 
-export async function assignAccountsAction(accountIds: string[], adminUserId: string | null) {
-  return run(["/licences", ...accountIds.map((id) => `/accounts/${id}`)], () =>
-    apiSend("/outreach/assign", "POST", { accountIds, adminUserId }),
-  );
-}
-
 export async function getContactHistoryAction(accountId: string): Promise<ActionResult<ContactHistory>> {
   try {
     return { ok: true, data: await apiGet<ContactHistory>(`/accounts/${accountId}/contacts`) };

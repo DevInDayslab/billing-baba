@@ -13,7 +13,6 @@ export async function GET(request: NextRequest) {
     days: sp.get("days"),
     q: sp.get("q"),
     contact: sp.get("contact"),
-    assigned: sp.get("assigned"),
   });
   if (!upstream.ok) {
     const status = upstream.status === 401 ? 401 : upstream.status === 403 ? 403 : 502;

@@ -42,7 +42,6 @@ export const expiringQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(365).default(30),
   q: z.string().trim().max(100).optional(),
   contact: z.enum(['never', 'contacted', 'followup_due']).optional(),
-  assigned: z.string().trim().max(40).optional(),
   page,
   limit,
 });
@@ -66,11 +65,6 @@ export const logContactBodySchema = z.object({
   note: z.string().trim().max(1000).nullable().optional(),
   couponCode: z.string().trim().max(40).nullable().optional(),
   followUpAt: z.coerce.date().nullable().optional(),
-});
-
-export const assignBodySchema = z.object({
-  accountIds: z.array(uuid).min(1).max(200),
-  adminUserId: uuid.nullable(),
 });
 
 export const activateBodySchema = z.object({

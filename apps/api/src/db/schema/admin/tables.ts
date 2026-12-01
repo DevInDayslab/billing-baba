@@ -98,18 +98,6 @@ export const renewalContacts = pgTable(
   ],
 );
 
-/** Which staff member owns a customer's renewal follow-up. */
-export const accountAssignments = pgTable(
-  'account_assignments',
-  {
-    accountId: uuid('account_id').primaryKey(),
-    adminUserId: uuid('admin_user_id').notNull(),
-    assignedBy: uuid('assigned_by'),
-    assignedAt: timestamptz('assigned_at').notNull().defaultNow(),
-  },
-  (table) => [index('idx_account_assignments_admin').on(table.adminUserId)],
-);
-
 /** Append-only record of every admin action. */
 export const adminAuditLogs = pgTable(
   'admin_audit_logs',

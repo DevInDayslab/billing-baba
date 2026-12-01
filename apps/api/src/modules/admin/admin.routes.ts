@@ -18,9 +18,7 @@ import {
   readAdminToken,
 } from './admin.middleware';
 import {
-  assignAccounts,
   exportRenewalLeadsCsv,
-  listAssignees,
   listContacts,
   listOfferableCoupons,
   listRenewalLeads,
@@ -271,23 +269,6 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
           201,
         );
       },
-    );
-    app.post(
-      '/outreach/assign',
-      { preHandler: guard({ permissions: ['outreach.assign'] }) },
-      async (request, reply) => {
-        const body = parse(schema.assignBodySchema, request.body);
-        return sendData(
-          reply,
-          await assignAccounts(requireDb(), adminActor(request), body),
-        );
-      },
-    );
-    app.get(
-      '/outreach/assignees',
-      { preHandler: guard({ permissions: ['outreach.view'] }) },
-      async (_request, reply) =>
-        sendData(reply, await listAssignees(requireDb())),
     );
     app.get(
       '/outreach/coupons',

@@ -113,8 +113,6 @@ export type ExpiringRow = {
   lastCoupon?: string | null;
   followUpAt?: string | null;
   followUpDue?: boolean;
-  assignedToId?: string | null;
-  assignedToName?: string | null;
 };
 
 export type ContactEntry = {
@@ -130,12 +128,8 @@ export type ContactEntry = {
 };
 
 export type ContactHistory = {
-  assignedToId: string | null;
-  assignedToName: string | null;
   contacts: ContactEntry[];
 };
-
-export type Assignee = { id: string; name: string; role: string };
 
 export type OfferCoupon = {
   code: string;

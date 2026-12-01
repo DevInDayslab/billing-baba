@@ -4,7 +4,6 @@ import { useEffect, useState, useTransition } from "react";
 import { Copy, MessageCircle, Phone, PhoneCall } from "lucide-react";
 import { toast } from "sonner";
 import {
-  assignAccountsAction,
   getContactHistoryAction,
   logContactAction,
 } from "@/actions/admin-actions";
@@ -33,30 +32,25 @@ import {
   renewalMessage,
   whatsappNumber,
 } from "@/lib/outreach";
-import type { Assignee, ContactHistory, ExpiringRow, OfferCoupon } from "@/lib/types";
+import type { ContactHistory, ExpiringRow, OfferCoupon } from "@/lib/types";
 
 /** Everything a rep needs for one customer: call, message with a coupon, log the outcome, see history. */
 export function RenewalContactDialog({
   lead,
   repName,
   coupons,
-  assignees,
   canLog,
-  canAssign,
 }: {
   lead: ExpiringRow;
   repName: string;
   coupons: OfferCoupon[];
-  assignees: Assignee[];
   canLog: boolean;
-  canAssign: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [history, setHistory] = useState<ContactHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [couponCode, setCouponCode] = useState("");
   const [pending, start] = useTransition();
-  const [assignee, setAssignee] = useState(lead.assignedToId ?? "");
 
   const coupon = coupons.find((c) => c.code === couponCode) ?? null;
   const message = renewalMessage({
@@ -75,7 +69,6 @@ export function RenewalContactDialog({
       if (!alive) return;
       if (res.ok && res.data) {
         setHistory(res.data);
-        setAssignee(res.data.assignedToId ?? "");
       }
     });
     return () => {
@@ -97,15 +90,6 @@ export function RenewalContactDialog({
       if (!res.ok) return setError(res.error);
       toast.success("Contact logged");
       setOpen(false);
-    });
-  }
-
-  function saveAssignment(value: string) {
-    setAssignee(value);
-    start(async () => {
-      const res = await assignAccountsAction([lead.id], value || null);
-      if (res.ok) toast.success(value ? "Assigned" : "Unassigned");
-      else toast.error(res.error);
     });
   }
 
@@ -159,17 +143,6 @@ export function RenewalContactDialog({
               </div>
             </section>
 
-            {canAssign && (
-              <section className="grid gap-2 rounded-xl border p-3">
-                <h3 className="text-sm font-medium">Owner</h3>
-                <NativeSelect className="w-full" aria-label="Assigned to" value={assignee} onChange={(e) => saveAssignment(e.target.value)} disabled={pending}>
-                  <option value="">Unassigned</option>
-                  {assignees.map((a) => (
-                    <option key={a.id} value={a.id}>{a.name} · {a.role}</option>
-                  ))}
-                </NativeSelect>
-              </section>
-            )}
           </div>
 
           <div className="grid content-start gap-4">

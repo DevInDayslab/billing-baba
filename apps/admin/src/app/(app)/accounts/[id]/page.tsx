@@ -144,7 +144,6 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
             <CardHeader>
               <CardTitle>Renewal outreach</CardTitle>
               <CardDescription>
-                {outreach.data.assignedToName ? `Owner: ${outreach.data.assignedToName}. ` : "Not assigned. "}
                 Log new contacts from the Licence expiry list.
               </CardDescription>
             </CardHeader>

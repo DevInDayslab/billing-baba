@@ -35,15 +35,13 @@ export type LeadQuery = {
   q?: string;
   /** never | contacted | followup_due */
   contact?: string;
-  /** me | none | <admin id> */
-  assigned?: string;
   page: number;
   limit: number;
 };
 
 const like = (q: string) => `%${q.replace(/[%_\\]/g, '\\$&')}%`;
 
-function leadFilters(q: LeadQuery, meId: string) {
+function leadFilters(q: LeadQuery) {
   const bounds =
     q.window === 'upcoming'
       ? sql`a.current_plan <> 'no_plan' and a.plan_status = 'active'
@@ -62,15 +60,7 @@ function leadFilters(q: LeadQuery, meId: string) {
         : q.contact === 'followup_due'
           ? sql`and lc.follow_up_at is not null and lc.follow_up_at <= now()`
           : sql``;
-  const assigned =
-    q.assigned === 'me'
-      ? sql`and asg.admin_user_id = ${meId}::uuid`
-      : q.assigned === 'none'
-        ? sql`and asg.admin_user_id is null`
-        : q.assigned && /^[0-9a-f-]{36}$/i.test(q.assigned)
-          ? sql`and asg.admin_user_id = ${q.assigned}::uuid`
-          : sql``;
-  return sql`${bounds} ${search} ${contact} ${assigned}`;
+  return sql`${bounds} ${search} ${contact}`;
 }
 
 const FROM = sql`
@@ -81,9 +71,7 @@ const FROM = sql`
   ) lc on true
   left join lateral (
     select count(*)::int as n from renewal_contacts c where c.account_id = a.id
-  ) cnt on true
-  left join account_assignments asg on asg.account_id = a.id
-  left join admin_users au on au.id = asg.admin_user_id`;
+  ) cnt on true`;
 
 const SELECT = sql`
   select a.id, a.name, a.phone, a.email, a.current_plan, a.plan_expires_at,
@@ -91,8 +79,7 @@ const SELECT = sql`
     ceil(extract(epoch from (a.plan_expires_at - now())) / 86400.0) as days_left,
     lc.created_at as last_contact_at, lc.outcome as last_outcome, lc.channel as last_channel,
     lc.admin_name as last_by, lc.note as last_note, lc.coupon_code as last_coupon,
-    lc.follow_up_at, cnt.n as contact_count,
-    asg.admin_user_id as assigned_id, au.name as assigned_name`;
+    lc.follow_up_at, cnt.n as contact_count`;
 
 function serializeLead(r: Row, withOutreach: boolean) {
   const base = {
@@ -118,8 +105,6 @@ function serializeLead(r: Row, withOutreach: boolean) {
     lastCoupon: (r.last_coupon as string | null) ?? null,
     followUpAt: iso(r.follow_up_at),
     followUpDue: followUp !== null && followUp <= new Date(),
-    assignedToId: (r.assigned_id as string | null) ?? null,
-    assignedToName: (r.assigned_name as string | null) ?? null,
   };
 }
 
@@ -129,7 +114,7 @@ export async function listRenewalLeads(
   q: LeadQuery,
   principal: AdminPrincipal,
 ) {
-  const where = leadFilters(q, principal.id);
+  const where = leadFilters(q);
   const order =
     q.window === 'upcoming'
       ? sql`a.plan_expires_at asc`
@@ -156,7 +141,7 @@ export async function exportRenewalLeadsCsv(
   principal: AdminPrincipal,
   actor: AdminActor,
 ): Promise<string> {
-  const where = leadFilters(q, principal.id);
+  const where = leadFilters(q);
   const order =
     q.window === 'upcoming'
       ? sql`a.plan_expires_at asc`
@@ -175,7 +160,6 @@ export async function exportRenewalLeadsCsv(
       days: q.days,
       q: q.q ?? null,
       contact: q.contact ?? null,
-      assigned: q.assigned ?? null,
       rows: list.length,
     },
   });
@@ -190,7 +174,6 @@ export async function exportRenewalLeadsCsv(
       'Billing',
       'Expiry date',
       'Days left',
-      'Assigned to',
       'Times contacted',
       'Last contacted',
       'Last channel',
@@ -208,7 +191,6 @@ export async function exportRenewalLeadsCsv(
       r.provider,
       date(r.plan_expires_at),
       Number(r.days_left),
-      r.assigned_name,
       Number(r.contact_count ?? 0),
       date(r.last_contact_at),
       r.last_channel,
@@ -228,15 +210,7 @@ export async function listContacts(db: Database, accountId: string) {
       from renewal_contacts where account_id = ${accountId}::uuid
       order by created_at desc limit 100`),
   );
-  const [assignment] = rows<Row>(
-    await db.execute(sql`
-      select asg.admin_user_id, au.name from account_assignments asg
-      join admin_users au on au.id = asg.admin_user_id
-      where asg.account_id = ${accountId}::uuid`),
-  );
   return {
-    assignedToId: (assignment?.admin_user_id as string | undefined) ?? null,
-    assignedToName: (assignment?.name as string | undefined) ?? null,
     contacts: list.map((r) => ({
       id: String(r.id),
       adminUserId: (r.admin_user_id as string | null) ?? null,
@@ -312,76 +286,6 @@ export async function logContact(
     });
     return { id: String(row?.id), createdAt: iso(row?.created_at) };
   });
-}
-
-export async function assignAccounts(
-  db: Database,
-  actor: AdminActor,
-  input: { accountIds: string[]; adminUserId: string | null },
-) {
-  return db.transaction(async (tx) => {
-    const t = tx as unknown as Database;
-    let assignee: { id: string; name: string } | null = null;
-    if (input.adminUserId) {
-      const [row] = rows<Row>(
-        await t.execute(sql`
-          select u.id, u.name from admin_users u join admin_roles r on r.id = u.role_id
-          where u.id = ${input.adminUserId}::uuid and u.is_active
-            and (r.key = 'super_admin' or 'outreach.log' = any(r.permissions))`),
-      );
-      if (!row) {
-        throw new AppError(
-          'VALIDATION_ERROR',
-          'That person cannot work on renewals.',
-          400,
-        );
-      }
-      assignee = { id: String(row.id), name: String(row.name) };
-    }
-    for (const accountId of input.accountIds) {
-      if (assignee) {
-        await t.execute(sql`
-          insert into account_assignments (account_id, admin_user_id, assigned_by)
-          values (${accountId}::uuid, ${assignee.id}::uuid, ${actor.id}::uuid)
-          on conflict (account_id) do update
-            set admin_user_id = excluded.admin_user_id, assigned_by = excluded.assigned_by, assigned_at = now()`);
-      } else {
-        await t.execute(
-          sql`delete from account_assignments where account_id = ${accountId}::uuid`,
-        );
-      }
-    }
-    await new AdminRepository(t).insertAudit(actor, {
-      action: assignee ? 'outreach.assign' : 'outreach.unassign',
-      resourceType: 'account',
-      resourceId:
-        input.accountIds.length === 1 ? input.accountIds[0] : undefined,
-      summary: assignee
-        ? `Assigned ${input.accountIds.length} account(s) to ${assignee.name}`
-        : `Unassigned ${input.accountIds.length} account(s)`,
-      after: { accountIds: input.accountIds, assignedTo: assignee?.id ?? null },
-    });
-    return {
-      assignedToId: assignee?.id ?? null,
-      assignedToName: assignee?.name ?? null,
-    };
-  });
-}
-
-/** Staff who can take renewal work (for the assignee picker and filter). */
-export async function listAssignees(db: Database) {
-  const list = rows<Row>(
-    await db.execute(sql`
-      select u.id, u.name, r.name as role_name from admin_users u
-      join admin_roles r on r.id = u.role_id
-      where u.is_active and (r.key = 'super_admin' or 'outreach.log' = any(r.permissions))
-      order by u.name`),
-  );
-  return list.map((r) => ({
-    id: String(r.id),
-    name: String(r.name),
-    role: String(r.role_name),
-  }));
 }
 
 /** Active, in-date coupons a rep can offer, without needing coupon permissions. */
