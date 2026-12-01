@@ -383,6 +383,14 @@ abstract final class MobileMenuCatalog {
       section: MobileMenuSection.account,
     ),
     const MobileMenuItem(
+      id: 'refer-and-earn',
+      title: 'Refer & Earn',
+      subtitle: 'Invite friends and get free licence days',
+      icon: LucideIcons.gift,
+      route: AppRoutes.referAndEarn,
+      section: MobileMenuSection.account,
+    ),
+    const MobileMenuItem(
       id: 'sale-screen',
       title: 'Sale Screen',
       subtitle: 'Search products and bill customers quickly',

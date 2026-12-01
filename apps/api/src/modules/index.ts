@@ -37,6 +37,7 @@ import { createSalesModule } from './sales';
 import { settingsModule } from './settings';
 import { createDriveRoutes } from './drive/drive.routes';
 import { createStorageModule } from './storage';
+import { referralRoutes } from './referrals';
 import { createSubscriptionModule } from './subscription';
 import { syncModule } from './sync';
 import { recycleBinModule } from './recycle-bin';
@@ -103,6 +104,7 @@ export async function registerModules(
       await api.register(createSubscriptionModule(config), {
         prefix: '/subscription',
       });
+      await api.register(referralRoutes, { prefix: '/referrals' });
       await api.register(createPaymentGatewayModule(config), {
         prefix: '/payments',
       });
