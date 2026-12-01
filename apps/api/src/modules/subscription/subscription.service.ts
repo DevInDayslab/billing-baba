@@ -10,6 +10,7 @@ import type { UserRole } from '../auth/auth.types';
 import { CouponRepository } from '../coupons/coupon.repository';
 import { paiseToRupeesString } from '../coupons/coupon.rules';
 import { type CouponPreview, CouponService } from '../coupons/coupon.service';
+import { ReferralService } from '../referrals/referral.service';
 import { RazorpayService } from './razorpay.service';
 import {
   PLAN_DISPLAY_NAMES,
@@ -641,6 +642,15 @@ export class SubscriptionService {
     const expiresAt = new Date(startsAt);
     expiresAt.setDate(expiresAt.getDate() + catalogPlan.durationDays);
 
+    // Referral days earned while there was no self-managed licence to extend.
+    const referralBonusDays = await ReferralService.consumeBanked(
+      repo.db,
+      payment.accountId,
+    );
+    if (referralBonusDays > 0) {
+      expiresAt.setDate(expiresAt.getDate() + referralBonusDays);
+    }
+
     await repo.expireActiveSubscriptionsForAccount(
       payment.accountId,
       subscription.id,
@@ -677,6 +687,7 @@ export class SubscriptionService {
         paymentId: razorpayPaymentId,
         subscriptionId: subscription.id,
         planCatalogId: catalogPlan.id,
+        ...(referralBonusDays > 0 ? { referralBonusDays } : {}),
         ...(payment.couponCode
           ? {
               couponCode: payment.couponCode,
@@ -685,6 +696,9 @@ export class SubscriptionService {
           : {}),
       },
     });
+
+    // If this is a referred customer's first paid purchase, reward whoever referred them.
+    await ReferralService.onPaidPurchase(repo.db, payment.accountId, payment.id);
 
     logger?.info(
       {

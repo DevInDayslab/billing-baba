@@ -33,6 +33,7 @@ export * from './notifications/send-log';
 export * from './notifications/tables';
 export * from './payments/gateway-tables';
 export * from './purchases/relations';
+export * from './referrals/tables';
 export * from './purchases/tables';
 export * from './sales/invoice-share-tokens';
 export * from './sales/relations';

@@ -269,6 +269,13 @@ export class SubscriptionRepository {
     return row ?? null;
   }
 
+  async setSubscriptionExpiry(subscriptionId: string, expiresAt: Date) {
+    await this.db
+      .update(subscriptions)
+      .set({ expiresAt, updatedAt: new Date() })
+      .where(eq(subscriptions.id, subscriptionId));
+  }
+
   async expireSubscription(subscriptionId: string) {
     const [row] = await this.db
       .update(subscriptions)
