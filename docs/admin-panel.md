@@ -50,8 +50,9 @@ Covers Phase 2 features 3.1 (coupon codes at checkout) and 3.5 (admin panel). Co
 
 The **Licence expiry** page is the sales team's worklist: licences ending in the next 7-90 days (or lapsed in the last 7-90). Per customer, **Contact** opens one dialog to call (tel: link) or WhatsApp (wa.me link with a ready message), optionally **offer a live coupon** (the message updates with the code and percentage), then **log** channel, outcome, note and a follow-up date. Every contact is kept as history (who, when, what, coupon offered) and shown on the list (last contact and follow-up due) and on the account page.
 
+- **Usage:** each row (and the Contact dialog) shows how many finalised sales invoices the customer issued in the last 30 days, last 12 months, this licence period and lifetime, plus the last invoice date, so reps can tell an active customer from a dormant one. These are **counts only** (tax invoices, bills of supply, normal invoices and POS sales across businesses they own; not estimates, orders, challans, drafts or cancelled documents). No amounts, parties or items are read.
 - Filters: window, days, contact status (never / contacted / follow-up due), search. There is no customer assignment: everyone with access works the same list (the contact history shows who spoke to whom).
-- **Export CSV** downloads the current filtered list (name, phone, email, expiry, days left, contact count, last contact, outcome, coupon offered, follow-up, last note), capped at 5,000 rows. Formula-looking cells are neutralised, and every export is written to the audit log with its filters and row count.
+- **Export CSV** downloads the current filtered list (name, phone, email, expiry, days left, the five usage counts, contact count, last contact, outcome, coupon offered, follow-up, last note), capped at 5,000 rows. Formula-looking cells are neutralised, and every export is written to the audit log with its filters and row count.
 - Table `renewal_contacts` (migration `0104`). Contacts are append-only from the UI. No messages are sent automatically; reminder sending is still a separate feature.
 
 ## 4. Coupons (Razorpay checkout only)

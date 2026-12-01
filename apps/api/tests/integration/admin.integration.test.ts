@@ -20,7 +20,7 @@ if (TEST_DB) {
   process.env.ADMIN_REQUIRE_2FA = 'true';
 }
 
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { closeDatabase, getDb } from '../../src/db/client';
 import {
@@ -785,6 +785,70 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
       .from(adminAuditLogs)
       .where(eq(adminAuditLogs.action, 'outreach.export'));
     expect(exported.some((a) => a.adminEmail === rep.email)).toBe(true);
+  });
+
+  test('renewal list shows invoice usage counts (not amounts) and exports them', async () => {
+    const sa = await createAdmin('super_admin');
+    const token = await signIn(sa.email);
+    await clearMustChange(sa.id);
+    const accountId = await ensureAccount(
+      uniqueIndianMobile('9'),
+      'Usage Person',
+    );
+    await call('POST', `/accounts/${accountId}/licence/activate`, token, {
+      durationDays: 10,
+      reason: 'usage test',
+    });
+    const businessId = randomUUID();
+    await db().execute(
+      sql`insert into businesses (id, name, state_code) values (${businessId}::uuid, 'Usage Traders', '07')`,
+    );
+    await db().execute(
+      sql`insert into users (business_id, account_id, name, role, phone) values (${businessId}::uuid, ${accountId}::uuid, 'Owner', 'owner', '+910000000000')`,
+    );
+    const doc = (type: string, status: string, daysAgo: number) =>
+      db().execute(sql`insert into sales_documents (business_id, document_type, status, document_series, document_date)
+        values (${businessId}::uuid, ${type}::sales_document_type, ${status}::document_status, 'T', now() - (${daysAgo} * interval '1 day'))`);
+    await doc('tax_invoice', 'finalized', 2);
+    await doc('pos', 'finalized', 10);
+    await doc('normal_invoice', 'finalized', 100);
+    await doc('bill_of_supply', 'finalized', 400);
+    // Not counted: estimate, draft, cancelled.
+    await doc('estimate', 'finalized', 1);
+    await doc('tax_invoice', 'draft', 1);
+    await doc('tax_invoice', 'cancelled', 1);
+
+    const list = await call(
+      'GET',
+      '/licences/expiring?days=30&limit=100',
+      token,
+    );
+    const row = list.body.data.find((r: { id: string }) => r.id === accountId);
+    expect(row.usage).toMatchObject({
+      last30Days: 2,
+      last12Months: 3,
+      lifetime: 4,
+    });
+    // The licence started today, so only invoices dated from then count for this period.
+    expect(row.usage.thisLicencePeriod).toBe(0);
+    expect(row.usage.lastInvoiceAt).toBeTruthy();
+    expect(Object.keys(row.usage).sort()).toEqual([
+      'last12Months',
+      'last30Days',
+      'lastInvoiceAt',
+      'lifetime',
+      'thisLicencePeriod',
+    ]);
+
+    const csv = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/licences/expiring.csv?days=30',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(csv.body).toContain(
+      'Invoices last 30 days,Invoices last 12 months,Invoices this licence period,Invoices lifetime,Last invoice date',
+    );
+    expect(csv.body).toMatch(/Usage Person,[^\r\n]*,2,3,0,4,/);
   });
 
   test('staff hardening: revoke sessions and role deletion rules', async () => {

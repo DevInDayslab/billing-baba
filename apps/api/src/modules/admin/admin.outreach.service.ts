@@ -81,7 +81,7 @@ const SELECT = sql`
     lc.admin_name as last_by, lc.note as last_note, lc.coupon_code as last_coupon,
     lc.follow_up_at, cnt.n as contact_count`;
 
-function serializeLead(r: Row, withOutreach: boolean) {
+function serializeLead(r: Row, withOutreach: boolean, usage?: UsageStats) {
   const base = {
     id: String(r.id),
     name: (r.name as string | null) ?? null,
@@ -96,6 +96,7 @@ function serializeLead(r: Row, withOutreach: boolean) {
   const followUp = r.follow_up_at ? new Date(r.follow_up_at as string) : null;
   return {
     ...base,
+    usage: usage ?? null,
     contactCount: Number(r.contact_count ?? 0),
     lastContactAt: iso(r.last_contact_at),
     lastOutcome: (r.last_outcome as string | null) ?? null,
@@ -127,13 +128,80 @@ export async function listRenewalLeads(
     await db.execute(sql`select count(*) as total ${FROM} where ${where}`),
   );
   const withOutreach = principal.permissions.has('outreach.view');
+  const usage = withOutreach
+    ? await loadUsageStats(
+        db,
+        list.map((r) => String(r.id)),
+      )
+    : new Map<string, UsageStats>();
   return {
     total: Number(count?.total ?? 0),
-    rows: list.map((r) => serializeLead(r, withOutreach)),
+    rows: list.map((r) =>
+      serializeLead(r, withOutreach, usage.get(String(r.id))),
+    ),
   };
 }
 
 const EXPORT_CAP = 5000;
+
+/** Finalised sales invoices only (not estimates, orders, challans or returns). */
+const BILLING_DOC_TYPES = sql`('tax_invoice','bill_of_supply','normal_invoice','pos')`;
+
+export type UsageStats = {
+  last30Days: number;
+  last12Months: number;
+  thisLicencePeriod: number;
+  lifetime: number;
+  lastInvoiceAt: string | null;
+};
+
+/**
+ * How much a customer actually uses the product, as COUNTS of finalised sales
+ * invoices across the businesses they own. No amounts, parties or items are
+ * read, so this stays an aggregate (docs/phase-2-scope.md 3.5).
+ */
+export async function loadUsageStats(
+  db: Database,
+  accountIds: string[],
+): Promise<Map<string, UsageStats>> {
+  const map = new Map<string, UsageStats>();
+  if (accountIds.length === 0) return map;
+  const ids = sql.join(
+    accountIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const list = rows<Row>(
+    await db.execute(sql`
+      select a.id,
+        count(d.id) filter (where d.document_date > now() - interval '30 days') as c30,
+        count(d.id) filter (where d.document_date > now() - interval '365 days') as c365,
+        count(d.id) filter (where ls.starts_at is not null and d.document_date >= ls.starts_at) as cperiod,
+        count(d.id) as clife,
+        max(d.document_date) as last_at
+      from accounts a
+      left join lateral (
+        select s.starts_at from subscriptions s
+        where s.account_id = a.id and s.starts_at is not null
+        order by s.starts_at desc limit 1
+      ) ls on true
+      left join users u on u.account_id = a.id and u.role = 'owner' and u.is_deleted = false
+      left join sales_documents d on d.business_id = u.business_id
+        and d.is_deleted = false and d.status = 'finalized'
+        and d.document_type in ${BILLING_DOC_TYPES}
+      where a.id in (${ids})
+      group by a.id`),
+  );
+  for (const r of list) {
+    map.set(String(r.id), {
+      last30Days: Number(r.c30),
+      last12Months: Number(r.c365),
+      thisLicencePeriod: Number(r.cperiod),
+      lifetime: Number(r.clife),
+      lastInvoiceAt: iso(r.last_at),
+    });
+  }
+  return map;
+}
 
 export async function exportRenewalLeadsCsv(
   db: Database,
@@ -163,6 +231,10 @@ export async function exportRenewalLeadsCsv(
       rows: list.length,
     },
   });
+  const usage = await loadUsageStats(
+    db,
+    list.map((r) => String(r.id)),
+  );
   const date = (v: unknown) =>
     v ? new Date(v as string).toISOString().slice(0, 10) : '';
   return toCsv(
@@ -174,6 +246,11 @@ export async function exportRenewalLeadsCsv(
       'Billing',
       'Expiry date',
       'Days left',
+      'Invoices last 30 days',
+      'Invoices last 12 months',
+      'Invoices this licence period',
+      'Invoices lifetime',
+      'Last invoice date',
       'Times contacted',
       'Last contacted',
       'Last channel',
@@ -183,23 +260,31 @@ export async function exportRenewalLeadsCsv(
       'Next follow-up',
       'Last note',
     ],
-    list.map((r) => [
-      r.name,
-      r.phone,
-      r.email,
-      r.current_plan,
-      r.provider,
-      date(r.plan_expires_at),
-      Number(r.days_left),
-      Number(r.contact_count ?? 0),
-      date(r.last_contact_at),
-      r.last_channel,
-      r.last_outcome,
-      r.last_by,
-      r.last_coupon,
-      date(r.follow_up_at),
-      r.last_note,
-    ]),
+    list.map((r) => {
+      const u = usage.get(String(r.id));
+      return [
+        r.name,
+        r.phone,
+        r.email,
+        r.current_plan,
+        r.provider,
+        date(r.plan_expires_at),
+        Number(r.days_left),
+        u?.last30Days ?? 0,
+        u?.last12Months ?? 0,
+        u?.thisLicencePeriod ?? 0,
+        u?.lifetime ?? 0,
+        date(u?.lastInvoiceAt),
+        Number(r.contact_count ?? 0),
+        date(r.last_contact_at),
+        r.last_channel,
+        r.last_outcome,
+        r.last_by,
+        r.last_coupon,
+        date(r.follow_up_at),
+        r.last_note,
+      ];
+    }),
   );
 }
 

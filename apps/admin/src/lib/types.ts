@@ -94,6 +94,14 @@ export type AccountDetail = {
   }[];
 };
 
+export type UsageStats = {
+  last30Days: number;
+  last12Months: number;
+  thisLicencePeriod: number;
+  lifetime: number;
+  lastInvoiceAt: string | null;
+};
+
 export type ExpiringRow = {
   id: string;
   name: string | null;
@@ -104,6 +112,7 @@ export type ExpiringRow = {
   daysLeft: number;
   provider: string | null;
   /** Outreach fields are present only when the admin holds outreach.view. */
+  usage?: UsageStats | null;
   contactCount?: number;
   lastContactAt?: string | null;
   lastOutcome?: string | null;

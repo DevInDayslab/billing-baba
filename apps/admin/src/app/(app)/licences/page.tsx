@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { Pill } from "@/components/app/badges";
 import { PageHeader } from "@/components/app/page-header";
 import { Pager } from "@/components/app/pagination";
+import { UsageSummary } from "@/components/app/usage-stats";
 import { RenewalContactDialog } from "@/components/app/renewal-contact-dialog";
 import { SearchBox } from "@/components/app/search-box";
 import { EmptyRow, LoadError } from "@/components/app/state";
@@ -105,6 +106,7 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
               <TableRow>
                 <TableHead>Customer</TableHead>
                 <TableHead>{window === "upcoming" ? "Expires" : "Expired"}</TableHead>
+                {outreach && <TableHead>Usage</TableHead>}
                 {outreach && <TableHead>Last contact</TableHead>}
                 {outreach && <TableHead>Follow-up</TableHead>}
                 <TableHead className="w-28 text-right">Action</TableHead>
@@ -125,6 +127,11 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
                         {window === "expired" ? `${n}d ago` : `${n}d left`}
                       </Pill>
                     </TableCell>
+                    {outreach && (
+                      <TableCell>
+                        <UsageSummary usage={r.usage} />
+                      </TableCell>
+                    )}
                     {outreach && (
                       <TableCell className="max-w-56">
                         {r.lastContactAt ? (

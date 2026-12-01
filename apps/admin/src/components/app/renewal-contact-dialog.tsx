@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { UsageCards } from "@/components/app/usage-stats";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatDateTime } from "@/lib/format";
 import {
@@ -108,6 +109,8 @@ export function RenewalContactDialog({
             {lead.email ? ` · ${lead.email}` : ""} · licence {lead.daysLeft > 0 ? `ends ${formatDate(lead.planExpiresAt)} (${lead.daysLeft}d left)` : `expired ${formatDate(lead.planExpiresAt)}`}
           </DialogDescription>
         </DialogHeader>
+
+        <UsageCards usage={lead.usage} />
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="grid content-start gap-4">
