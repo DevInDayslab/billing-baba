@@ -310,6 +310,7 @@ describe.skipIf(!TEST_DB)('Refer & Earn (integration)', () => {
       const me = (await call('GET', '/me', tok(referrer))).json();
       expect(me.data.code).toMatch(/^BB/);
       expect(me.data.rewardDays).toBe(30);
+      expect(me.data.canEnterCode).toBe(true);
       expect(
         (
           await call('GET', `/preview?code=${me.data.code}`, tok(referee))
@@ -324,6 +325,9 @@ describe.skipIf(!TEST_DB)('Refer & Earn (integration)', () => {
         code: me.data.code,
       });
       expect(ok.statusCode).toBe(200);
+      const after = (await call('GET', '/me', tok(referee))).json();
+      expect(after.data.canEnterCode).toBe(false);
+      expect(after.data.joinedWithCode).toBe(true);
       expect((await call('POST', '/apply', tok(referee), {})).statusCode).toBe(
         400,
       );

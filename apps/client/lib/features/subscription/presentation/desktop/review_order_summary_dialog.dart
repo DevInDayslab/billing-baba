@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/referral/presentation/referral_code_section.dart';
 import 'package:billing_baba/features/subscription/application/create_order_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_checkout_flow.dart';
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
@@ -366,6 +367,8 @@ class _ReviewOrderSummaryDialogState
                                 onApply: _applyCoupon,
                                 onRemove: _removeCoupon,
                               ),
+                              const SizedBox(height: AppSpacing.md),
+                              const ReferralCodeSection(),
                             ],
                           ),
                         ),

@@ -106,10 +106,25 @@ export class ReferralService {
                coalesce(sum(reward_days) filter (where reward_state = 'banked'), 0) as banked_days
         from referrals where referrer_account_id = ${accountId}::uuid`),
     );
+    const [facts] = rows<Row>(
+      await this.db.execute(sql`
+        select
+          exists(select 1 from referrals where referee_account_id = ${accountId}::uuid) as already_referred,
+          exists(select 1 from subscription_payments where account_id = ${accountId}::uuid and payment_status = 'paid') as has_paid,
+          (select extract(epoch from (now() - created_at)) / 86400.0 from accounts where id = ${accountId}::uuid) as age_days`),
+    );
+    // Same rules as apply(): the app only offers the "enter a code" box when it can work.
+    const canEnterCode =
+      settings.enabled &&
+      !facts?.already_referred &&
+      !facts?.has_paid &&
+      Number(facts?.age_days ?? 0) <= settings.applyWindowDays;
     return {
       code,
       rewardDays: settings.rewardDays,
       enabled: settings.enabled,
+      canEnterCode,
+      joinedWithCode: Boolean(facts?.already_referred),
       shareText: `Billing Baba makes GST billing simple. Use my referral code ${code} when you sign up. Download: https://billingbaba.com`,
       stats: {
         referred: Number(totals?.total ?? 0),

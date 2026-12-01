@@ -354,6 +354,9 @@ abstract final class ApiEndpoints {
       '$collaboration/company-members/$memberId/leave';
 
   static const subscription = '/api/v1/subscription';
+  static const referrals = '/api/v1/referrals';
+  static const referralsMe = '$referrals/me';
+  static const referralsApply = '$referrals/apply';
   static const subscriptionPlans = '$subscription/plans';
   static const subscriptionCurrent = '$subscription/current';
   static const subscriptionHistory = '$subscription/history';
