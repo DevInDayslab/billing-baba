@@ -20,18 +20,18 @@ class UpdateService {
     PackageInfo? packageInfo,
     Future<Directory> Function()? resolveUpdatesDirectory,
     Future<InstallLaunchResult> Function(File file)? launchInstallerFn,
-    WindowsInstallerProcessRunner? windowsProcessRunner,
+    WindowsInstallerStarter? windowsInstallerStarter,
   }) : _dio = dio ?? createUpdateHttpClient(),
        _packageInfo = packageInfo,
        _resolveUpdatesDirectory = resolveUpdatesDirectory,
        _launchInstallerFn = launchInstallerFn,
-       _windowsProcessRunner = windowsProcessRunner;
+       _windowsInstallerStarter = windowsInstallerStarter;
 
   final Dio _dio;
   PackageInfo? _packageInfo;
   final Future<Directory> Function()? _resolveUpdatesDirectory;
   final Future<InstallLaunchResult> Function(File file)? _launchInstallerFn;
-  final WindowsInstallerProcessRunner? _windowsProcessRunner;
+  final WindowsInstallerStarter? _windowsInstallerStarter;
 
   Future<PackageInfo> _resolvePackageInfo() async {
     return _packageInfo ??= await PackageInfo.fromPlatform();
@@ -204,7 +204,7 @@ class UpdateService {
     }
     return launchUpdateInstaller(
       installerFile,
-      windowsProcessRunner: _windowsProcessRunner,
+      windowsInstallerStarter: _windowsInstallerStarter,
     );
   }
 

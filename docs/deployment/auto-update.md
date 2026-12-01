@@ -76,7 +76,20 @@ CI fails if manifest and download-base hosts differ (`generate-update-manifest.p
    - `UPDATE_MANIFEST_URL=http://127.0.0.1:8080/version.json`
 2. Lower the build number in `pubspec.yaml` temporarily so the manifest appears newer.
 3. Exercise: optional vs forced update, UAC decline, checksum mismatch (wrong `sha256`), blocked update with items in a POS tab, soft block with pending sync + “Install anyway”.
-4. **Update now** runs Inno silently after the app exits (elevated helper waits for `billing_baba` to close). The helper PowerShell must stay **visible** (`-WindowStyle Normal`) so Windows can show the UAC **Yes** prompt; a hidden helper often never surfaces that dialog. Rebuild installers with `scripts/update_test/build-test-installers.ps1` after changing `BillingBaba.iss` or launcher behavior. That script runs `flutter clean` once and verifies each `billing_baba.exe` version before Inno packages it (avoids mislabeled `BillingBabaSetup-v1.0.0.exe` containing a newer build).
+4. **Update now** starts the installer silently while the app is still open (see **Install and relaunch**). Rebuild installers with `scripts/update_test/build-test-installers.ps1` after changing `BillingBaba.iss` or launcher behavior. That script runs `flutter clean` once and verifies each `billing_baba.exe` version before Inno packages it (avoids mislabeled `BillingBabaSetup-v1.0.0.exe` containing a newer build).
+
+## Install and relaunch
+
+1. The app starts the installer **without** elevation, passing `/SILENT` and `/UPDATESIGNAL=<file>`. Setup raises the UAC prompt itself.
+2. Once elevated and about to copy files, Setup writes the signal file. The app then shuts down. If Setup exits first (UAC declined, blocked, failed), the app stays open and offers **Retry**.
+3. Setup waits for `billing_baba.exe` to exit, then closes any remaining window (politely first, then by force).
+4. Setup relaunches the app through `explorer.exe`, so it runs non-elevated. If the install fails after the app was closed, the previous version is relaunched.
+
+Setup writes its log to `%TEMP%\billing_baba_update.log`.
+
+The `/UPDATESIGNAL` parameter is a contract between `update_installer_launcher.dart` and `BillingBaba.iss`. Do not add `skipifsilent` to the silent relaunch entry in `[Run]`: it disables the relaunch.
+
+Versions released before this flow start the installer already elevated, after exiting. The installer still relaunches them, but a declined UAC prompt or a second open window can still stall that one update.
 
 ## Data safety
 

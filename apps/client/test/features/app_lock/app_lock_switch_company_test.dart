@@ -119,7 +119,7 @@ Future<ProviderContainer> _pumpApp(
           (ref) async => AppLockRepository(storage, ref.watch(_currentCompany)),
         ),
         legacyPasscodeSettingsProvider.overrideWithValue(
-          () async => DevicePasscodeSettings.off,
+          (_) async => DevicePasscodeSettings.off,
         ),
       ],
       child: MaterialApp.router(

@@ -103,7 +103,7 @@ Future<ProviderContainer> _pumpApp(
           (ref) async => AppLockRepository(storage, 'biz-1'),
         ),
         legacyPasscodeSettingsProvider.overrideWithValue(
-          () async => DevicePasscodeSettings.off,
+          (_) async => DevicePasscodeSettings.off,
         ),
         appPasscodeOtpServiceProvider.overrideWithValue(otp),
         appPasscodeAccountPhoneProvider.overrideWithValue('919876543210'),
@@ -170,6 +170,7 @@ void main() {
       await AppLockRepository(storage, 'biz-1').savePin('1111');
       final container = ProviderContainer(
         overrides: [
+          authProvider.overrideWithValue(const AuthState()),
           storageServiceProvider.overrideWith((ref) async => storage),
           currentBusinessProvider.overrideWithValue(
             const BusinessProfileModel(id: 'biz-1', name: 'Shop'),

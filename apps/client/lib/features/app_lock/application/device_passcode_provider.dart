@@ -1,7 +1,6 @@
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/app_lock/application/app_lock_providers.dart';
 import 'package:billing_baba/features/app_lock/domain/device_passcode_settings.dart';
-import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/sales/repositories/sale_invoice_settings_repository.dart';
 import 'package:billing_baba/features/settings/repositories/general_settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,10 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Reads the old synced passcode switches, for the one-time move to
 /// device-only settings.
 final legacyPasscodeSettingsProvider =
-    Provider<Future<DevicePasscodeSettings> Function()>((ref) {
-      return () async {
+    Provider<Future<DevicePasscodeSettings> Function(String businessId)>((ref) {
+      return (businessId) async {
         final storage = await ref.read(storageServiceProvider.future);
-        final businessId = ref.read(currentBusinessProvider)?.id ?? '';
         // Local reads only: no cloud sync, so nothing is pushed.
         final general = await GeneralSettingsRepository(
           storage,
@@ -39,7 +37,8 @@ class DevicePasscodeNotifier extends AsyncNotifier<DevicePasscodeSettings> {
   @override
   Future<DevicePasscodeSettings> build() async {
     final repo = await ref.watch(appLockRepositoryProvider.future);
-    return repo.loadSettings(legacy: ref.read(legacyPasscodeSettingsProvider));
+    final legacy = ref.read(legacyPasscodeSettingsProvider);
+    return repo.loadSettings(legacy: () => legacy(repo.businessId));
   }
 
   Future<bool> hasPin() async {

@@ -5,6 +5,7 @@ import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/company_list_cloud_backup.dart';
@@ -187,6 +188,12 @@ class _MobileBusinessListPageState
         if (!mounted || updated != true) return;
         _reloadCompanies();
       case CompanyCardMenuAction.delete:
+        final passcode = await confirmCompanyPasscode(
+          context,
+          businessId: entry.id,
+          companyName: entry.name,
+        );
+        if (!mounted || passcode == CompanyPasscodeResult.denied) return;
         final confirmed = await showDeleteBusinessDialog(
           context,
           companyName: entry.name,

@@ -6,6 +6,7 @@ import 'package:billing_baba/core/sync/application/sync_engine_lifecycle_provide
 import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/core/sync/models/sync_result.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
+import 'package:billing_baba/features/app_lock/application/app_lock_controller.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/utils/business_open_debug_log.dart';
@@ -67,6 +68,8 @@ class CompanySessionService {
         entry.relationship.isOwner &&
         entry.source == CompanyListSource.apiOwned;
 
+    // Opening a company always goes through its lock.
+    _ref.read(appLockProvider.notifier).cancelTemporaryAccess();
     _ref.read(businessSessionLoadingProvider.notifier).start(entry.id);
     CompanySession session;
     SyncPauseGate.instance.pause();

@@ -28,5 +28,17 @@ re-granting access to a different account without a restore on that account.
 - Third-party processors (MSG91 delivery logs, Razorpay records) follow their own retention policies.
 - Database backups age out on the hosting provider's backup schedule.
 
+## Company deletion
+`DELETE /api/v1/businesses/:id` (owner only) schedules the company for deletion 30 days later. Until it is erased,
+the owner can cancel with `POST /api/v1/businesses/:id/cancel-deletion`; nothing else cancels it.
+
+The API process checks shortly after startup and then hourly (`business-deletion.scheduler.ts`). Each due company
+is erased in its own transaction with the same rules as account deletion: all company data and uploaded files are
+removed, tax records are retained and detached, and the owner's and members' accounts are kept. A failed company is
+logged (`company deletion: failed to erase company`) and retried on the next run.
+
+Companies soft-deleted (`is_deleted = true`) by earlier releases are not processed.
+
 ## Tests
-`tests/integration/account-deletion.integration.test.ts` (needs `DATABASE_URL`, `JWT_SECRET`).
+`tests/integration/account-deletion.integration.test.ts` and `business-deletion.integration.test.ts`
+(need `DATABASE_URL`, `JWT_SECRET`).

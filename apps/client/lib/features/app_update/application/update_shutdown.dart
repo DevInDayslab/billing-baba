@@ -14,10 +14,12 @@ final shutdownForUpdateProvider = Provider<Future<void> Function(Ref ref)>(
 );
 
 Future<void> shutdownForUpdate(Ref ref) async {
+  // Every step is bounded: the installer is waiting for this process to exit.
+  const limit = Duration(seconds: 5);
+
   try {
-    // Bounded: a sync engine that cannot start (e.g. signed out) must not keep
-    // the app open, since the installer waits for this process to exit.
-    const limit = Duration(seconds: 5);
+    // A sync engine that cannot start (e.g. signed out) must not keep the app
+    // open.
     final engine = await ref
         .read(commandAwareSyncEngineProvider.future)
         .timeout(limit);
@@ -26,18 +28,22 @@ Future<void> shutdownForUpdate(Ref ref) async {
     // Continue shutdown even if sync stop fails.
   }
 
-  await DesktopAppInstance.release();
+  try {
+    await DesktopAppInstance.release().timeout(limit);
+  } on Object {
+    // Exiting releases the lock anyway.
+  }
   await Future<void>.delayed(const Duration(milliseconds: 200));
 
   try {
-    await ref.read(appDatabaseProvider).close();
+    await ref.read(appDatabaseProvider).close().timeout(limit);
   } on Object {
     // Best-effort before exit.
   }
 
   if (!kIsWeb && AppPlatform.current.isDesktop) {
     try {
-      await windowManager.destroy();
+      await windowManager.destroy().timeout(limit);
     } on Object {
       // Fall through to exit.
     }
