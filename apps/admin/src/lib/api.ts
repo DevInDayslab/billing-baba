@@ -22,7 +22,7 @@ export class ApiError extends Error {
 }
 
 type Options = {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   query?: Record<string, string | number | undefined | null>;
   /** Override the cookie session (login / 2FA steps use short-lived tokens). */
@@ -84,7 +84,7 @@ export async function apiList<T>(path: string, query?: Options["query"]): Promis
 
 export async function apiSend<T>(
   path: string,
-  method: "POST" | "PATCH",
+  method: "POST" | "PATCH" | "DELETE",
   body?: unknown,
   token?: string | null,
 ): Promise<T> {
@@ -116,4 +116,17 @@ export async function getPlanOptions(): Promise<import("@/lib/types").PlanOption
   } catch {
     return [];
   }
+}
+
+/** Raw authenticated GET (CSV download): returns the upstream response untouched. */
+export async function apiRaw(path: string, query?: Options["query"]): Promise<Response> {
+  const token = await getSessionToken();
+  const url = new URL(`${baseUrl()}/admin${path}`);
+  for (const [k, v] of Object.entries(query ?? {})) {
+    if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+  }
+  return fetch(url, {
+    cache: "no-store",
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
 }

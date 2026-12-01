@@ -103,6 +103,45 @@ export type ExpiringRow = {
   planExpiresAt: string | null;
   daysLeft: number;
   provider: string | null;
+  /** Outreach fields are present only when the admin holds outreach.view. */
+  contactCount?: number;
+  lastContactAt?: string | null;
+  lastOutcome?: string | null;
+  lastChannel?: string | null;
+  lastContactBy?: string | null;
+  lastNote?: string | null;
+  lastCoupon?: string | null;
+  followUpAt?: string | null;
+  followUpDue?: boolean;
+  assignedToId?: string | null;
+  assignedToName?: string | null;
+};
+
+export type ContactEntry = {
+  id: string;
+  adminUserId: string | null;
+  adminName: string | null;
+  channel: string;
+  outcome: string;
+  note: string | null;
+  couponCode: string | null;
+  followUpAt: string | null;
+  createdAt: string;
+};
+
+export type ContactHistory = {
+  assignedToId: string | null;
+  assignedToName: string | null;
+  contacts: ContactEntry[];
+};
+
+export type Assignee = { id: string; name: string; role: string };
+
+export type OfferCoupon = {
+  code: string;
+  discountPercent: number;
+  maxDiscountAmount: number | null;
+  validTo: string | null;
 };
 
 export type CouponStats = {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Lock } from "lucide-react";
 import { Pill } from "@/components/app/badges";
 import { PageHeader } from "@/components/app/page-header";
+import { DeleteRoleButton } from "@/components/app/delete-role-button";
 import { RoleDialog } from "@/components/app/role-dialog";
 import { LoadError } from "@/components/app/state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,7 +65,7 @@ export default async function RolesPage() {
                   ))}
                 </div>
                 {manage && !role.isSystem && (
-                  <div><RoleDialog role={role} permissions={result.data.permissions} /></div>
+                  <div className="flex gap-1"><RoleDialog role={role} permissions={result.data.permissions} /><DeleteRoleButton id={role.id} name={role.name} userCount={role.userCount} /></div>
                 )}
               </CardContent>
             </Card>

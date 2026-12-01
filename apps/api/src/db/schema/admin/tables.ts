@@ -75,6 +75,41 @@ export const adminUsers = pgTable(
   ],
 );
 
+/** One row per sales/support contact attempt with a customer (renewal outreach). */
+export const renewalContacts = pgTable(
+  'renewal_contacts',
+  {
+    id: uuidPrimaryKey(),
+    accountId: uuid('account_id').notNull(),
+    adminUserId: uuid('admin_user_id'),
+    /** Snapshot so history stays readable if the admin is later removed. */
+    adminName: text('admin_name'),
+    channel: text('channel').notNull(),
+    outcome: text('outcome').notNull(),
+    note: text('note'),
+    /** Coupon the rep offered, if any (code only, no FK: codes may change). */
+    couponCode: text('coupon_code'),
+    followUpAt: timestamptz('follow_up_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_renewal_contacts_account').on(table.accountId, table.createdAt),
+    index('idx_renewal_contacts_followup').on(table.followUpAt),
+  ],
+);
+
+/** Which staff member owns a customer's renewal follow-up. */
+export const accountAssignments = pgTable(
+  'account_assignments',
+  {
+    accountId: uuid('account_id').primaryKey(),
+    adminUserId: uuid('admin_user_id').notNull(),
+    assignedBy: uuid('assigned_by'),
+    assignedAt: timestamptz('assigned_at').notNull().defaultNow(),
+  },
+  (table) => [index('idx_account_assignments_admin').on(table.adminUserId)],
+);
+
 /** Append-only record of every admin action. */
 export const adminAuditLogs = pgTable(
   'admin_audit_logs',

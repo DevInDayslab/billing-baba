@@ -167,64 +167,6 @@ export async function getAccountDetail(db: Database, accountId: string) {
   };
 }
 
-export type ExpiringQuery = {
-  q?: string;
-  window: 'upcoming' | 'expired';
-  days: number;
-  page: number;
-  limit: number;
-};
-
-/** Listing only; sending renewal reminders is out of scope for Phase 2 admin v1. */
-export async function listExpiringLicences(db: Database, q: ExpiringQuery) {
-  const like = q.q ? `%${q.q.replace(/[%_]/g, '\\$&')}%` : null;
-  const search = like
-    ? sql`and (a.phone ilike ${like} or a.name ilike ${like} or a.email ilike ${like})`
-    : sql``;
-  const bounds =
-    q.window === 'upcoming'
-      ? sql`a.current_plan <> 'no_plan' and a.plan_status = 'active'
-            and a.plan_expires_at > now()
-            and a.plan_expires_at <= now() + make_interval(days => ${q.days})
-            ${search}`
-      : sql`a.plan_expires_at is not null and a.plan_expires_at <= now()
-            and a.plan_expires_at > now() - make_interval(days => ${q.days})
-            ${search}`;
-  const order =
-    q.window === 'upcoming'
-      ? sql`a.plan_expires_at asc`
-      : sql`a.plan_expires_at desc`;
-  const offset = (q.page - 1) * q.limit;
-  const list = rows<Row>(
-    await db.execute(sql`
-      select a.id, a.name, a.phone, a.email, a.current_plan, a.plan_expires_at,
-        (select s.provider from subscriptions s
-           where s.account_id = a.id order by s.created_at desc limit 1) as provider,
-        ceil(extract(epoch from (a.plan_expires_at - now())) / 86400.0) as days_left
-      from accounts a where ${bounds}
-      order by ${order} limit ${q.limit} offset ${offset}
-    `),
-  );
-  const [count] = rows<Row>(
-    await db.execute(
-      sql`select count(*) as total from accounts a where ${bounds}`,
-    ),
-  );
-  return {
-    total: Number(count?.total ?? 0),
-    rows: list.map((r) => ({
-      id: String(r.id),
-      name: (r.name as string | null) ?? null,
-      phone: String(r.phone),
-      email: (r.email as string | null) ?? null,
-      plan: String(r.current_plan),
-      planExpiresAt: iso(r.plan_expires_at),
-      daysLeft: Number(r.days_left),
-      provider: (r.provider as string | null) ?? null,
-    })),
-  };
-}
-
 // ---- Licence actions -----------------------------------------------------
 
 const DAY_MS = 24 * 60 * 60 * 1000;

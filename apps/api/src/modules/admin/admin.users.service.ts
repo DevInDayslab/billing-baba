@@ -378,4 +378,58 @@ export class AdminUsersService {
       return updated;
     });
   }
+
+  /** Signs the person out of every device immediately (token version bump). */
+  async revokeSessions(
+    principal: AdminPrincipal,
+    actor: AdminActor,
+    id: string,
+  ) {
+    await this.db.transaction(async (tx) => {
+      const repo = new AdminRepository(tx as unknown as Database);
+      const target = await repo.findUserById(id);
+      if (!target) throw new AppError('NOT_FOUND', 'Admin not found', 404);
+      if (target.roleKey === SUPER_ADMIN_ROLE_KEY && !this.isSuper(principal)) {
+        throw new AppError('FORBIDDEN', 'Only a super admin can do this.', 403);
+      }
+      await repo.updateUser(id, { tokenVersion: target.tokenVersion + 1 });
+      await repo.insertAudit(actor, {
+        action: 'admin_user.revoke_sessions',
+        resourceType: 'admin_user',
+        resourceId: id,
+        summary: `Signed ${target.email} out of all devices`,
+      });
+    });
+  }
+
+  async deleteRole(principal: AdminPrincipal, actor: AdminActor, id: string) {
+    await this.db.transaction(async (tx) => {
+      const repo = new AdminRepository(tx as unknown as Database);
+      const role = await repo.findRoleById(id);
+      if (!role) throw new AppError('NOT_FOUND', 'Role not found', 404);
+      if (role.isSystem) {
+        throw new AppError(
+          'ROLE_LOCKED',
+          'Built-in roles cannot be deleted.',
+          409,
+        );
+      }
+      this.assertCanGrant(principal, role);
+      if ((await repo.countUsersWithRole(id)) > 0) {
+        throw new AppError(
+          'ROLE_IN_USE',
+          'Move everyone off this role before deleting it.',
+          409,
+        );
+      }
+      await repo.deleteRole(id);
+      await repo.insertAudit(actor, {
+        action: 'role.delete',
+        resourceType: 'admin_role',
+        resourceId: id,
+        summary: `Deleted role ${role.name}`,
+        before: { name: role.name, permissions: role.permissions },
+      });
+    });
+  }
 }

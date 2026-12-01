@@ -17,6 +17,10 @@ export const ADMIN_PERMISSIONS = {
   'admins.view': 'View admin users',
   'admins.manage': 'Create and manage admin users',
   'roles.manage': 'Create and edit roles and permissions',
+  'outreach.view': 'View renewal outreach history',
+  'outreach.log': 'Log customer contacts and follow-ups',
+  'outreach.assign': 'Assign customers to staff',
+  'outreach.export': 'Export renewal lists as CSV',
   'audit.view': 'View the audit log',
 } as const;
 
@@ -165,6 +169,49 @@ export const ADMIN_PERMISSION_META: Record<
     limits:
       'Built-in roles are locked. You can only grant permissions you hold yourself.',
     requires: ['admins.view'],
+  },
+  'outreach.view': {
+    group: 'Renewals & outreach',
+    label: 'View outreach history',
+    grants: [
+      'See who contacted a customer, when, how and the outcome',
+      'See follow-ups and assignments on the licence expiry list',
+    ],
+    limits: 'Read-only.',
+    requires: ['licences.view'],
+  },
+  'outreach.log': {
+    group: 'Renewals & outreach',
+    label: 'Log contacts',
+    grants: [
+      'Record a call, WhatsApp or email to a customer with outcome and note',
+      'Set a follow-up date and note which coupon was offered',
+      'Copy a ready-made renewal message',
+    ],
+    limits:
+      "Cannot edit or delete past entries. Entries carry the staff member's name.",
+    requires: ['outreach.view'],
+  },
+  'outreach.assign': {
+    group: 'Renewals & outreach',
+    label: 'Assign customers',
+    grants: [
+      'Assign an expiring customer to a sales rep or support agent',
+      'Filter the list by owner',
+    ],
+    limits:
+      "Assignment is for organising work only; it does not change the customer's licence.",
+    requires: ['outreach.view'],
+  },
+  'outreach.export': {
+    group: 'Renewals & outreach',
+    label: 'Export CSV',
+    grants: [
+      'Download the filtered licence-expiry list with contact status as a CSV file',
+    ],
+    limits:
+      'Contains customer phone numbers and emails. Every export is recorded in the audit log.',
+    requires: ['outreach.view'],
   },
   'audit.view': {
     group: 'System',

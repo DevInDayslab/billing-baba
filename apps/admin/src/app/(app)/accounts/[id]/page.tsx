@@ -11,7 +11,8 @@ import { apiGet } from "@/lib/api";
 import { can, requireAdmin } from "@/lib/auth";
 import { formatDate, formatDateTime, formatInr2 } from "@/lib/format";
 import { load } from "@/lib/load";
-import type { AccountDetail } from "@/lib/types";
+import { channelLabel, outcomeLabel, outcomeTone } from "@/lib/outreach";
+import type { AccountDetail, ContactHistory } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -39,6 +40,7 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const admin = await requireAdmin();
   const result = await load(() => apiGet<AccountDetail>(`/accounts/${id}`));
+  const outreach = can(admin, "outreach.view") ? await load(() => apiGet<ContactHistory>(`/accounts/${id}/contacts`)) : null;
 
   const back = (
     <Link href="/accounts" className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
@@ -136,6 +138,43 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
           </Table>
           {a.payments.length === 0 && <EmptyRow>No payments yet.</EmptyRow>}
         </Card>
+
+        {outreach?.ok && (
+          <Card className="lg:col-span-3">
+            <CardHeader>
+              <CardTitle>Renewal outreach</CardTitle>
+              <CardDescription>
+                {outreach.data.assignedToName ? `Owner: ${outreach.data.assignedToName}. ` : "Not assigned. "}
+                Log new contacts from the Licence expiry list.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {outreach.data.contacts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nobody has contacted this customer yet.</p>
+              ) : (
+                <ol className="grid gap-3 text-sm">
+                  {outreach.data.contacts.map((c) => (
+                    <li key={c.id}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Pill tone={outcomeTone(c.outcome)}>{outcomeLabel(c.outcome)}</Pill>
+                        <span className="text-xs text-muted-foreground">
+                          {channelLabel(c.channel)} · {c.adminName ?? "Staff"} · {formatDateTime(c.createdAt)}
+                        </span>
+                      </div>
+                      {c.note && <p className="mt-1">{c.note}</p>}
+                      {(c.couponCode || c.followUpAt) && (
+                        <p className="text-xs text-muted-foreground">
+                          {c.couponCode ? `Offered ${c.couponCode}. ` : ""}
+                          {c.followUpAt ? `Follow up ${formatDate(c.followUpAt)}.` : ""}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Card className="lg:col-span-3">
           <CardHeader>

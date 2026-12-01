@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, KeyRound, Pencil, Plus, ShieldOff, Wand2 } from "lucide-react";
+import Link from "next/link";
+import { Copy, History, KeyRound, LogOut, Pencil, Plus, ShieldOff, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createAdminAction,
   resetAdminPasswordAction,
   resetAdminTwoFactorAction,
+  revokeAdminSessionsAction,
   updateAdminAction,
 } from "@/actions/admin-actions";
 import { Field, FormDialog } from "@/components/app/form-dialog";
@@ -154,6 +156,14 @@ export function AdminRowActions({
   if (!canManage) return null;
   return (
     <div className="flex justify-end gap-1">
+      <Link
+        href={`/audit?admin=${user.id}`}
+        aria-label={`View activity of ${user.name}`}
+        title="View activity"
+        className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <History className="size-4" />
+      </Link>
       <FormDialog
         trigger={<Button variant="ghost" size="icon-sm" aria-label={`Edit ${user.name}`}><Pencil /></Button>}
         title={`Edit ${user.name}`}
@@ -193,6 +203,17 @@ export function AdminRowActions({
         <Field label="New temporary password" htmlFor={`pw-${user.id}`}>
           <TemporaryPasswordField id={`pw-${user.id}`} />
         </Field>
+      </FormDialog>
+      <FormDialog
+        trigger={<Button variant="ghost" size="icon-sm" aria-label={`Sign ${user.name} out everywhere`} title="Sign out everywhere"><LogOut /></Button>}
+        title="Sign out everywhere"
+        description={`${user.name} is signed out of every device now and must sign in again. Use this if a laptop is lost or a login may be shared.`}
+        submitLabel="Sign out"
+        destructive
+        successMessage="Signed out everywhere"
+        onSubmit={() => revokeAdminSessionsAction(user.id)}
+      >
+        <p className="text-sm text-muted-foreground">Their password and permissions are unchanged.</p>
       </FormDialog>
       {user.totpEnabled && (
         <FormDialog

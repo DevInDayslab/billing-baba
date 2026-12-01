@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { apiSend, errorMessage } from "@/lib/api";
+import { apiGet, apiSend, errorMessage } from "@/lib/api";
+import type { ContactHistory } from "@/lib/types";
 import type { ActionResult } from "./result";
 
 async function run<T = undefined>(
@@ -76,4 +77,44 @@ export async function createRoleAction(values: { name: string; description?: str
 }
 export async function updateRoleAction(id: string, values: { name?: string; description?: string; permissions?: string[] }) {
   return run(["/roles", "/admins"], () => apiSend(`/roles/${id}`, "PATCH", values));
+}
+
+// ---- Renewal outreach ----------------------------------------------------
+
+export type ContactFormValues = {
+  channel: string;
+  outcome: string;
+  note: string | null;
+  couponCode: string | null;
+  followUpAt: string | null;
+};
+
+export async function logContactAction(accountId: string, values: ContactFormValues) {
+  return run(["/licences", `/accounts/${accountId}`], () =>
+    apiSend(`/accounts/${accountId}/contacts`, "POST", values),
+  );
+}
+
+export async function assignAccountsAction(accountIds: string[], adminUserId: string | null) {
+  return run(["/licences", ...accountIds.map((id) => `/accounts/${id}`)], () =>
+    apiSend("/outreach/assign", "POST", { accountIds, adminUserId }),
+  );
+}
+
+export async function getContactHistoryAction(accountId: string): Promise<ActionResult<ContactHistory>> {
+  try {
+    return { ok: true, data: await apiGet<ContactHistory>(`/accounts/${accountId}/contacts`) };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error) };
+  }
+}
+
+// ---- Staff hardening -----------------------------------------------------
+
+export async function revokeAdminSessionsAction(id: string) {
+  return run(["/admins"], () => apiSend(`/admins/${id}/revoke-sessions`, "POST", {}));
+}
+
+export async function deleteRoleAction(id: string) {
+  return run(["/roles", "/admins"], () => apiSend(`/roles/${id}`, "DELETE"));
 }

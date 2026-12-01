@@ -49,7 +49,7 @@ let app: FastifyInstance;
 const suffix = randomUUID().slice(0, 8);
 
 async function call(
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   url: string,
   token?: string,
   body?: unknown,
@@ -627,6 +627,261 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     expect(edited.body.data.note).toBe('Moved to Mumbai');
     const coupons = await call('GET', '/coupons?q=zzz-nothing-matches', token);
     expect(coupons.body.data).toHaveLength(0);
+  });
+
+  test('renewal outreach: log, list status, assign, filter, CSV export, permissions', async () => {
+    const sa = await createAdmin('super_admin');
+    const saTok = await signIn(sa.email);
+    await clearMustChange(sa.id);
+    const manager = await createAdmin('sales_manager');
+    const rep = await createAdmin('sales_marketing');
+    const support = await createAdmin('support');
+    const finance = await createAdmin('finance');
+    const [mgrTok, repTok, supTok, finTok] = await Promise.all(
+      [manager, rep, support, finance].map((a) => signIn(a.email)),
+    );
+    for (const a of [manager, rep, support, finance])
+      await clearMustChange(a.id);
+
+    const tag = randomUUID().slice(0, 6);
+    const accountId = await ensureAccount(
+      uniqueIndianMobile('9'),
+      `Renew ${tag}`,
+    );
+    expect(
+      (
+        await call('POST', `/accounts/${accountId}/licence/activate`, saTok, {
+          durationDays: 5,
+          reason: 'outreach test',
+        })
+      ).status,
+    ).toBe(201);
+    const coupon = await call('POST', '/coupons', saTok, {
+      code: `RN${tag.toUpperCase()}`,
+      discountPercent: 15,
+    });
+
+    const leadsUrl = '/licences/expiring?days=30&limit=100';
+    const find = async (tok: string, extra = '') =>
+      (await call('GET', leadsUrl + extra, tok)).body.data.find(
+        (r: { id: string }) => r.id === accountId,
+      );
+
+    // Untouched lead: no contacts yet.
+    const fresh = await find(repTok);
+    expect(fresh.contactCount).toBe(0);
+    expect(await find(repTok, '&contact=contacted')).toBeUndefined();
+    expect(await find(repTok, '&contact=never')).toBeDefined();
+
+    // Validation.
+    const past = new Date(Date.now() - 86400000).toISOString();
+    expect(
+      (
+        await call('POST', `/accounts/${accountId}/contacts`, repTok, {
+          channel: 'call',
+          outcome: 'no_answer',
+          followUpAt: past,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await call('POST', `/accounts/${accountId}/contacts`, repTok, {
+          channel: 'call',
+          outcome: 'interested',
+          couponCode: 'NOPE-NOPE',
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await call('POST', `/accounts/${accountId}/contacts`, repTok, {
+          channel: 'pigeon',
+          outcome: 'interested',
+        })
+      ).status,
+    ).toBe(400);
+
+    // Log a contact with a coupon offer and a follow-up.
+    const followUp = new Date(Date.now() + 2 * 86400000).toISOString();
+    const evil = '=HYPERLINK("http://evil.example")';
+    const logged = await call(
+      'POST',
+      `/accounts/${accountId}/contacts`,
+      repTok,
+      {
+        channel: 'whatsapp',
+        outcome: 'interested',
+        note: evil,
+        couponCode: coupon.body.data.code.toLowerCase(),
+        followUpAt: followUp,
+      },
+    );
+    expect(logged.status).toBe(201);
+
+    const after = await find(repTok);
+    expect(after).toMatchObject({
+      contactCount: 1,
+      lastOutcome: 'interested',
+      lastChannel: 'whatsapp',
+      lastContactBy: 'sales_marketing',
+      lastCoupon: coupon.body.data.code,
+      followUpDue: false,
+    });
+    expect(await find(repTok, '&contact=contacted')).toBeDefined();
+    expect(await find(repTok, '&contact=never')).toBeUndefined();
+    expect(await find(repTok, '&contact=followup_due')).toBeUndefined();
+
+    const history = await call(
+      'GET',
+      `/accounts/${accountId}/contacts`,
+      repTok,
+    );
+    expect(history.body.data.contacts).toHaveLength(1);
+
+    // Permissions: support can view/log but not export or assign; finance sees no outreach data.
+    expect(
+      (
+        await call('POST', `/accounts/${accountId}/contacts`, supTok, {
+          channel: 'call',
+          outcome: 'no_answer',
+          note: evil,
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await call('GET', '/licences/expiring.csv?days=30', supTok)).status,
+    ).toBe(403);
+    expect(
+      (
+        await call('POST', '/outreach/assign', supTok, {
+          accountIds: [accountId],
+          adminUserId: rep.id,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await call('POST', '/outreach/assign', repTok, {
+          accountIds: [accountId],
+          adminUserId: rep.id,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (await call('GET', `/accounts/${accountId}/contacts`, finTok)).status,
+    ).toBe(403);
+    const finLead = await find(finTok);
+    expect(finLead.contactCount).toBeUndefined();
+    expect(
+      (
+        await call('POST', `/accounts/${accountId}/contacts`, finTok, {
+          channel: 'call',
+          outcome: 'other',
+        })
+      ).status,
+    ).toBe(403);
+
+    // Manager assigns to the rep; the rep filters "mine".
+    expect(
+      (
+        await call('POST', '/outreach/assign', mgrTok, {
+          accountIds: [accountId],
+          adminUserId: finance.id,
+        })
+      ).status,
+    ).toBe(400); // finance cannot take renewal work
+    const assigned = await call('POST', '/outreach/assign', mgrTok, {
+      accountIds: [accountId],
+      adminUserId: rep.id,
+    });
+    expect(assigned.status).toBe(200);
+    expect((await find(repTok, '&assigned=me')).assignedToId).toBe(rep.id);
+    expect(await find(mgrTok, '&assigned=me')).toBeUndefined();
+    expect(await find(repTok, '&assigned=none')).toBeUndefined();
+    const assignees = await call('GET', '/outreach/assignees', repTok);
+    expect(
+      assignees.body.data.some((a: { id: string }) => a.id === rep.id),
+    ).toBe(true);
+    expect(
+      assignees.body.data.some((a: { id: string }) => a.id === finance.id),
+    ).toBe(false);
+
+    // CSV export: rep may export; content is escaped; export is audited.
+    const csv = await app.inject({
+      method: 'GET',
+      url: `/api/v1/admin${leadsUrl.replace('&limit=100', '')}`.replace(
+        '/licences/expiring',
+        '/licences/expiring.csv',
+      ),
+      headers: { authorization: `Bearer ${repTok}` },
+    });
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.headers['content-disposition']).toContain('attachment');
+    expect(csv.body).toContain('Name,Phone,Email');
+    expect(csv.body).toContain(`Renew ${tag}`);
+    expect(csv.body).not.toContain(',=HYPERLINK');
+    expect(csv.body).toContain('"\'=HYPERLINK');
+    const exported = await db()
+      .select()
+      .from(adminAuditLogs)
+      .where(eq(adminAuditLogs.action, 'outreach.export'));
+    expect(exported.some((a) => a.adminEmail === rep.email)).toBe(true);
+
+    // Unassign.
+    const un = await call('POST', '/outreach/assign', mgrTok, {
+      accountIds: [accountId],
+      adminUserId: null,
+    });
+    expect(un.status).toBe(200);
+    expect(await find(repTok, '&assigned=none')).toBeDefined();
+  });
+
+  test('staff hardening: revoke sessions and role deletion rules', async () => {
+    const sa = await createAdmin('super_admin');
+    const saTok = await signIn(sa.email);
+    await clearMustChange(sa.id);
+    const victim = await createAdmin('support');
+    const victimTok = await signIn(victim.email);
+    await clearMustChange(victim.id);
+    expect((await call('GET', '/accounts', victimTok)).status).toBe(200);
+    expect(
+      (await call('POST', `/admins/${victim.id}/revoke-sessions`, saTok))
+        .status,
+    ).toBe(200);
+    expect((await call('GET', '/accounts', victimTok)).status).toBe(401);
+    expect(
+      (await call('POST', `/admins/${victim.id}/revoke-sessions`, victimTok))
+        .status,
+    ).toBe(401);
+
+    const role = await call('POST', '/roles', saTok, {
+      name: `Temp ${randomUUID().slice(0, 6)}`,
+      permissions: ['accounts.view'],
+    });
+    const holder = await createAdmin('support');
+    await db()
+      .update(adminUsers)
+      .set({ roleId: role.body.data.id })
+      .where(eq(adminUsers.id, holder.id));
+    expect(
+      (await call('DELETE', `/roles/${role.body.data.id}`, saTok)).status,
+    ).toBe(409); // in use
+    const [support] = await db()
+      .select()
+      .from(adminRoles)
+      .where(eq(adminRoles.key, 'support'));
+    await db()
+      .update(adminUsers)
+      .set({ roleId: support?.id })
+      .where(eq(adminUsers.id, holder.id));
+    expect(
+      (await call('DELETE', `/roles/${role.body.data.id}`, saTok)).status,
+    ).toBe(200);
+    expect((await call('DELETE', `/roles/${support?.id}`, saTok)).status).toBe(
+      409,
+    ); // built-in
   });
 
   test('admin routes answer 503 when ADMIN_JWT_SECRET is not configured', async () => {
