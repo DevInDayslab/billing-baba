@@ -34,7 +34,7 @@ class LicenseMutationGate {
 
   void assertCanMutate() {
     if (!_licensed) {
-      throw LicenseRequiredException();
+      throw LicenseRequiredException(offlineReason: _offlineReadOnlyReason);
     }
   }
 }

@@ -12,15 +12,8 @@ String offlineWarningMessage(LicenceWarning warning) {
       'Connect to the internet within $days to keep billing.';
 }
 
-String offlineReadOnlyMessage(ReadOnlyReason reason) => switch (reason) {
-  ReadOnlyReason.offlineTooLong || ReadOnlyReason.notVerified =>
-    'Read-only: connect to the internet to confirm your plan. '
-        'Your data is safe and you can still view everything.',
-  ReadOnlyReason.planEnded =>
-    'Your plan has ended. Connect to the internet to renew.',
-  ReadOnlyReason.clockMovedBack =>
-    'Your device date looks wrong. Connect to the internet to continue billing.',
-};
+String offlineReadOnlyMessage(ReadOnlyReason reason) =>
+    readOnlyReasonMessage(reason);
 
 /// Shown at the top of the app shell while the licence could not be confirmed
 /// online: a warning on offline days 15–17, then the read-only reason.

@@ -55,6 +55,14 @@ class ManualSyncVisualStateNotifier extends Notifier<ManualSyncVisualState> {
             prevLifecycle != SyncLifecycleState.failed) {
           setFailed();
         }
+
+        // A sync that could not reach the server ends offline: stop the
+        // spinner; the cloud icon already says the app is offline.
+        if (prevLifecycle == SyncLifecycleState.syncing &&
+            state.lifecycle == SyncLifecycleState.offline &&
+            this.state == ManualSyncVisualState.syncing) {
+          setFailed();
+        }
       });
     });
 

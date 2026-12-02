@@ -400,7 +400,7 @@ void main() {
     expect(state.lifecycle, SyncLifecycleState.needsAuthentication);
   });
 
-  test('network error on status → failed', () async {
+  test('network error on status → offline', () async {
     api.statusError = DioException(
       requestOptions: RequestOptions(path: '/sync/status'),
       type: DioExceptionType.connectionError,
@@ -409,7 +409,8 @@ void main() {
     await storage.write(StorageKeys.lastOpenedBusinessId, 'biz-1');
     final state = await runOrchestrate();
 
-    expect(state.lifecycle, SyncLifecycleState.failed);
+    // Server unreachable is being offline, not a sync failure.
+    expect(state.lifecycle, SyncLifecycleState.offline);
   });
 
   test('push connection abort → idle with jobs pending', () async {

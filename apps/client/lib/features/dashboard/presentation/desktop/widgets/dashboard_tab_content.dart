@@ -4,7 +4,6 @@ import 'package:billing_baba/features/dashboard/dashboard_navigation.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_model.dart';
 import 'package:billing_baba/features/dashboard/models/requests/dashboard_requests.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_chart_todo_row.dart';
-import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_offline_banner.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_overview_section.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_reports_row.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_side_widget_column.dart';
@@ -35,30 +34,17 @@ class DashboardTabContent extends ConsumerWidget {
               : () => ref.read(dashboardProvider.notifier).refresh(),
         );
       },
+      // Offline status lives on the top-bar cloud icon, not a banner here.
       data: (viewState) => _DashboardGridShell(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (viewState.showsOfflineBanner)
-              DashboardOfflineBanner(
-                snapshotSavedAt: viewState.snapshotSavedAt,
-                isRefreshing: viewState.isRefreshing,
-              ),
-            Expanded(
-              child: _DashboardGrid(
-                dashboard: viewState.dashboard,
-                period: period,
-                onPeriodChanged: (value) =>
-                    ref.read(dashboardProvider.notifier).setPeriod(value),
-                onReceivableTap: () =>
-                    DashboardNavigation.openReceivables(context, ref),
-                onPayableTap: () =>
-                    DashboardNavigation.openPayables(context, ref),
-                onSaleTap: () =>
-                    DashboardNavigation.openTotalSale(context, ref),
-              ),
-            ),
-          ],
+        child: _DashboardGrid(
+          dashboard: viewState.dashboard,
+          period: period,
+          onPeriodChanged: (value) =>
+              ref.read(dashboardProvider.notifier).setPeriod(value),
+          onReceivableTap: () =>
+              DashboardNavigation.openReceivables(context, ref),
+          onPayableTap: () => DashboardNavigation.openPayables(context, ref),
+          onSaleTap: () => DashboardNavigation.openTotalSale(context, ref),
         ),
       ),
     );

@@ -18,7 +18,9 @@ Future<bool> presentSubscriptionRequiredForError(
   bool closeHostRouteOnNavigate = false,
 }) async {
   if (!isSubscriptionRequiredApiError(error)) return false;
-  final offlineReason = LicenseMutationGate.instance.offlineReadOnlyReason;
+  final offlineReason =
+      _offlineReasonOf(error) ??
+      LicenseMutationGate.instance.offlineReadOnlyReason;
   if (isLicenseRequiredError(error) && offlineReason != null) {
     await _presentOfflineReadOnly(context, offlineReason);
     return true;
@@ -39,7 +41,9 @@ Future<bool> presentSubscriptionRequiredForMessage(
   bool closeHostRouteOnNavigate = false,
 }) async {
   if (!isSubscriptionRequiredMessage(message)) return false;
-  final offlineReason = LicenseMutationGate.instance.offlineReadOnlyReason;
+  final offlineReason =
+      LicenseRequiredException.offlineReasonForMessage(message) ??
+      LicenseMutationGate.instance.offlineReadOnlyReason;
   if (offlineReason != null) {
     await _presentOfflineReadOnly(context, offlineReason);
     return true;
@@ -71,6 +75,7 @@ Future<void> _presentOfflineReadOnly(
 
 bool isSubscriptionRequiredMessage(String? message) {
   if (message == null || message.trim().isEmpty) return false;
+  if (LicenseRequiredException.isLicenseMessage(message.trim())) return true;
   final lower = message.toLowerCase();
   return lower.contains('active subscription') && lower.contains('required');
 }
@@ -89,8 +94,16 @@ bool isSubscriptionRequiredApiError(Object error) {
 bool isLicenseRequiredError(Object error) {
   if (error is LicenseRequiredException) return true;
   if (error is InventoryException &&
-      error.message == LicenseRequiredException.defaultMessage) {
+      LicenseRequiredException.isLicenseMessage(error.message)) {
     return true;
   }
   return false;
+}
+
+ReadOnlyReason? _offlineReasonOf(Object error) {
+  if (error is LicenseRequiredException) return error.offlineReason;
+  if (error is InventoryException) {
+    return LicenseRequiredException.offlineReasonForMessage(error.message);
+  }
+  return null;
 }
