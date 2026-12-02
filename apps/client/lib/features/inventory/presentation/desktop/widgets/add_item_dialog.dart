@@ -196,6 +196,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   final _rackCapacityController = TextEditingController();
   final _rackEmployeeController = TextEditingController();
   final _onlineStorePriceController = TextEditingController();
+  bool _onlineSameAsSale = false;
   final _onlineStoreDescriptionController = TextEditingController();
   final _additionalCessController = TextEditingController();
   final List<TextEditingController> _customFieldControllers = List.generate(
@@ -1634,6 +1635,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _initialRackLocation = '';
     _initialRackCapacity = 0;
     _onlineStorePriceController.clear();
+    _onlineSameAsSale = false;
     _onlineStoreDescriptionController.clear();
     _primaryImageUrlController.clear();
     _pendingItemPhotos.clear();
@@ -2309,6 +2311,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onSalePriceChanged: (value) {
         notifier.updateSalePrice(value);
         _syncMrpSaleDiscountController();
+        if (_onlineSameAsSale) _syncOnlinePriceFromSale(notifier);
       },
       onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
       salePriceDiscountController: _salePriceDiscountController,
@@ -2678,6 +2681,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onSalePriceChanged: (value) {
         notifier.updateSalePrice(value);
         _syncMrpSaleDiscountController();
+        if (_onlineSameAsSale) _syncOnlinePriceFromSale(notifier);
       },
       onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
       salePriceDiscountController: _salePriceDiscountController,
@@ -3160,12 +3164,24 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       itemType: form.itemType,
       priceController: _onlineStorePriceController,
       onPriceChanged: notifier.updateOnlineStorePrice,
+      sameAsSalePrice: _onlineSameAsSale,
+      onSameAsSalePriceChanged: (checked) {
+        setState(() => _onlineSameAsSale = checked);
+        if (checked) _syncOnlinePriceFromSale(notifier);
+      },
       descriptionController: form.itemType == ItemType.service
           ? _onlineStoreDescriptionController
           : null,
       onDescriptionChanged: form.itemType == ItemType.service
           ? notifier.updateOnlineStoreDescription
           : null,
+    );
+  }
+
+  void _syncOnlinePriceFromSale(AddItemForm notifier) {
+    _onlineStorePriceController.text = _salePriceController.text;
+    notifier.updateOnlineStorePrice(
+      parseIndianItemPriceInput(_salePriceController.text),
     );
   }
 

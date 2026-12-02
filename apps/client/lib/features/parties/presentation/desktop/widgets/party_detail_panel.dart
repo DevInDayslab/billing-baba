@@ -214,7 +214,9 @@ class _PartyDetailHeader extends ConsumerWidget {
                 seed: party.id,
                 partyId: party.id,
                 diameter: 40,
-                displayContext: ImageDisplayContext.detail,
+                // Reuse the thumbnail the list already cached: instant paint,
+                // and no dependency on a "medium" variant existing yet.
+                displayContext: ImageDisplayContext.list,
                 profileImageUrl: party.profileImageUrl,
                 profileMediaAssetId: party.profileMediaAssetId,
                 onTap: () {

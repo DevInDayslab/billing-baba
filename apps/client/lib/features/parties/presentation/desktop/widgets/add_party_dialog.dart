@@ -541,7 +541,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   String _state = _defaultState;
   String _billingDetailState = _defaultState;
   String _shippingDetailState = _defaultState;
-  static const _partyGroupSubgroupNone = '— None —';
+  static const _partyGroupSubgroupNone = 'No subgroup';
 
   String _partyGroupParent = '';
   String _partyGroupSubgroup = '';
@@ -3190,9 +3190,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       entries,
     ).map((entry) => entry.name).toList();
     final parent = _partyGroupParent;
-    final hasSubgroups =
-        parent.isNotEmpty && partyGroupHasSubgroups(entries, parent);
-    final subgroupNames = hasSubgroups
+    final subgroupNames = parent.isNotEmpty
         ? subgroupsOf(entries, parent).map((entry) => entry.name).toList()
         : const <String>[];
     final density = _partyDensity();
@@ -3220,19 +3218,23 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 }),
               ),
             ),
-            if (hasSubgroups) ...[
+            ...[
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: SaleGenericSelectDropdown(
-                  value: _partyGroupSubgroup.isEmpty
-                      ? _partyGroupSubgroupNone
-                      : _partyGroupSubgroup,
-                  options: [_partyGroupSubgroupNone, ...subgroupNames],
-                  hintText: 'Subgroup',
+                  value: _partyGroupSubgroup,
+                  options: [
+                    if (_partyGroupSubgroup.isNotEmpty)
+                      _partyGroupSubgroupNone,
+                    ...subgroupNames,
+                  ],
+                  hintText: 'Select subgroup',
                   compact: density.useCompactFields,
                   triggerHeight: density.controlHeight,
-                  footerActionLabel: 'Add subgroup',
-                  onFooterAction: () => _showAddPartySubgroupDialog(parent),
+                  footerActionLabel: parent.isEmpty ? null : 'Add subgroup',
+                  onFooterAction: parent.isEmpty
+                      ? null
+                      : () => _showAddPartySubgroupDialog(parent),
                   onSelected: (value) => setState(() {
                     _partyGroupSubgroup = value == _partyGroupSubgroupNone
                         ? ''

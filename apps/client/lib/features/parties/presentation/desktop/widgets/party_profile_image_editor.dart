@@ -10,6 +10,7 @@ import 'package:billing_baba/features/parties/presentation/desktop/widgets/party
 import 'package:billing_baba/features/parties/presentation/shared/pick_party_profile_image.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
+import 'package:billing_baba/shared/media/image_display_context.dart';
 import 'package:billing_baba/shared/media/pick_media_image.dart';
 import 'package:billing_baba/shared/widgets/optimistic_media_uploader.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +50,96 @@ class PartyProfileImageEditor extends ConsumerStatefulWidget {
   @override
   ConsumerState<PartyProfileImageEditor> createState() =>
       PartyProfileImageEditorState();
+}
+
+/// Empty-state placeholder that periodically cycles between the initial
+/// avatar and gradient "add photo" frames, nudging the user that a photo
+/// can be added. Only mounted while no image is set, so the timer stops as
+/// soon as a photo appears.
+class _PhotoHintPlaceholder extends StatefulWidget {
+  const _PhotoHintPlaceholder({
+    required this.name,
+    required this.seed,
+    required this.size,
+    this.partyId,
+  });
+
+  final String name;
+  final String seed;
+  final double size;
+  final String? partyId;
+
+  @override
+  State<_PhotoHintPlaceholder> createState() => _PhotoHintPlaceholderState();
+}
+
+class _PhotoHintPlaceholderState extends State<_PhotoHintPlaceholder> {
+  static const _interval = Duration(seconds: 3);
+  static const _gradients = <List<Color>>[
+    [Color(0xFF7C4DFF), Color(0xFF448AFF)],
+    [Color(0xFFFF7043), Color(0xFFFFCA28)],
+    [Color(0xFF26A69A), Color(0xFF66BB6A)],
+    [Color(0xFFEC407A), Color(0xFFAB47BC)],
+  ];
+
+  Timer? _timer;
+  var _tick = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(_interval, (_) {
+      if (mounted) setState(() => _tick++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Even ticks: initial avatar. Odd ticks: gradient + add-photo icon.
+    final showHint = _tick.isOdd;
+    final Widget frame;
+    if (!showHint) {
+      frame = PartyAvatar(
+        key: const ValueKey('avatar'),
+        name: widget.name,
+        seed: widget.seed,
+        diameter: widget.size,
+        partyId: widget.partyId,
+      );
+    } else {
+      final colors = _gradients[(_tick ~/ 2) % _gradients.length];
+      frame = DecoratedBox(
+        key: ValueKey('hint-$_tick'),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
+          ),
+        ),
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: Icon(
+            Icons.add_a_photo_outlined,
+            color: Colors.white,
+            size: widget.size * 0.38,
+          ),
+        ),
+      );
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 500),
+      child: frame,
+    );
+  }
 }
 
 class PartyProfileImageEditorState
@@ -419,15 +510,16 @@ class PartyProfileImageEditorState
       size: widget.size,
       imageUrl: _imageUrl,
       sourceMediaAssetId: _mediaAssetId,
+      displayContext: ImageDisplayContext.list,
       optimisticBytes: _optimisticBytes,
       isUploading: _uploading,
       replaceLabel: 'Edit Photo',
       removeLabel: 'Remove Photo',
       fit: BoxFit.cover,
-      placeholder: PartyAvatar(
+      placeholder: _PhotoHintPlaceholder(
         name: displayName,
         seed: widget.seed,
-        diameter: widget.size,
+        size: widget.size,
         partyId: widget.partyId,
       ),
       onReplace: _onReplace,

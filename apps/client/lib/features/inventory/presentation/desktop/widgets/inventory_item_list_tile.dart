@@ -12,6 +12,9 @@ import 'package:flutter/material.dart';
 const inventoryItemListRowHeight = 48.0;
 
 /// Left sidebar list row used by Products and Services.
+/// Width of the right-aligned quantity cell in list rows (name uses the rest).
+const double _kQtyCellWidth = 48.0;
+
 class InventoryItemListTile extends StatefulWidget {
   const InventoryItemListTile({
     required this.title,
@@ -170,10 +173,9 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
                     inventoryListPrimaryColumnFlex,
                     inventoryListTrailingColumnFlex,
                   ],
-                  fixedWidths: [
-                    null,
-                    inventoryListCompactTrailingClusterReserve,
-                  ],
+                  // Quantity is right-aligned, so a narrower cell keeps its
+                  // position while the name extends up to the header filter icon.
+                  fixedWidths: [null, _kQtyCellWidth],
                   alignEnds: const [false, true],
                   showColumnSeparators: false,
                   children: [

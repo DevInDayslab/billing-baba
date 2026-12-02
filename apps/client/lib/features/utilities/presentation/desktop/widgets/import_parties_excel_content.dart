@@ -7,6 +7,7 @@ import 'package:billing_baba/features/utilities/application/import_excel_templat
 import 'package:billing_baba/features/utilities/application/import_parties_excel_provider.dart';
 import 'package:billing_baba/features/utilities/models/import_item_preview_row.dart';
 import 'package:billing_baba/features/utilities/models/import_party_preview_row.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_result_dialog.dart';
 import 'package:billing_baba/shared/utils/platform_file_output.dart';
 import 'package:billing_baba/shared/widgets/offline_status_banner.dart';
 import 'package:file_picker/file_picker.dart';
@@ -301,56 +302,7 @@ class _ImportPartiesExcelContentState extends State<ImportPartiesExcelContent> {
 
       if (!context.mounted) return;
 
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(
-            result.failedCount == 0 ? 'Import Successful' : 'Import Completed',
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${result.successCount} part${result.successCount == 1 ? 'y' : 'ies'} imported successfully.',
-              ),
-              if (result.failedCount > 0) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  '${result.failedCount} part${result.failedCount == 1 ? 'y' : 'ies'} failed to import.',
-                  style: const TextStyle(color: inventoryNegativeColor),
-                ),
-              ],
-              if (result.errors.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.md),
-                const Text(
-                  'Errors:',
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                ...result.errors
-                    .take(5)
-                    .map(
-                      (error) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          error,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ),
-              ],
-            ],
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
+      await showImportPartiesResultDialog(context, result);
 
       if (!mounted) return;
 

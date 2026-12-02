@@ -29,6 +29,8 @@ import 'package:shimmer/shimmer.dart';
 
 enum PartyListSortColumn { name, amount }
 
+enum _PartyContextAction { edit, delete }
+
 enum PartyListSortDirection { none, ascending, descending }
 
 class _PartyListSortState {
@@ -184,6 +186,64 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
     return sorted;
   }
 
+  Future<void> _showPartyContextMenu(
+    PartyModel party,
+    Offset globalPosition,
+  ) async {
+    // Right-click also selects the party so the detail panel follows.
+    ref.read(selectedPartyIdProvider.notifier).selected = party.id;
+
+    // The desktop shell scales the UI (FittedBox), so convert the screen-space
+    // pointer position into the navigator overlay's own coordinate space.
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final localPosition = overlay.globalToLocal(globalPosition);
+    final action = await showMenu<_PartyContextAction>(
+      context: context,
+      position: RelativeRect.fromRect(
+        localPosition & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      color: AppColors.surface,
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: inventoryCardBorder),
+      ),
+      items: const [
+        PopupMenuItem(
+          value: _PartyContextAction.edit,
+          child: Row(
+            children: [
+              Icon(Icons.edit_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('Edit'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: _PartyContextAction.delete,
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+              SizedBox(width: 10),
+              Text('Delete', style: TextStyle(color: AppColors.error)),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case _PartyContextAction.edit:
+        await PartyActions.edit(context, ref, party);
+      case _PartyContextAction.delete:
+        // Deletes when the party has no activity; otherwise offers to mark it
+        // inactive (decided by the delete-status check inside the flow).
+        await PartyActions.delete(context, ref, party);
+    }
+  }
+
   Future<void> _onRefresh() {
     final searchQuery = ref.read(partySearchQueryProvider);
     final activeFilter = ref.read(partyListFilterProvider);
@@ -319,6 +379,9 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
                         await service.rememberSelectedParty(party.id);
                       },
                       onDoubleTap: () => PartyActions.edit(context, ref, party),
+                      onSecondaryTapDown: (details) => unawaited(
+                        _showPartyContextMenu(party, details.globalPosition),
+                      ),
                     );
                   },
                 ),
@@ -354,6 +417,7 @@ class _PartyListTile extends StatelessWidget {
     required this.searchQuery,
     required this.onTap,
     required this.onDoubleTap,
+    required this.onSecondaryTapDown,
   });
 
   final PartyModel party;
@@ -363,6 +427,7 @@ class _PartyListTile extends StatelessWidget {
   final String searchQuery;
   final VoidCallback onTap;
   final VoidCallback onDoubleTap;
+  final GestureTapDownCallback onSecondaryTapDown;
 
   @override
   Widget build(BuildContext context) {
@@ -372,8 +437,7 @@ class _PartyListTile extends StatelessWidget {
         ? inventoryNegativeColor
         : AppColors.textSecondary;
     final amountText = PartyModel.displayOutstanding(displayBalance);
-
-    return InventoryListTableRow(
+    final row = InventoryListTableRow(
       index: index,
       isSelected: isSelected,
       onTap: onTap,
@@ -426,6 +490,12 @@ class _PartyListTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: onSecondaryTapDown,
+      child: row,
     );
   }
 }

@@ -1222,6 +1222,22 @@ class InventoryService {
     }
   }
 
+  /// Active items of [businessId] read from local storage only. Works for any
+  /// business on this device, not just the open one (no session switch).
+  Future<List<InventoryItem>> loadCachedItemsOfBusiness(
+    String businessId,
+  ) async {
+    final id = businessId.trim();
+    if (id.isEmpty) return const [];
+    final dtos = await _repository.listLocalItemsOfBusiness(id);
+    if (dtos.isEmpty) return const [];
+    final stock = await _repository.localStockQuantitiesOfBusiness(id);
+    return [
+      for (final dto in dtos)
+        ItemMapper.fromListDto(dto, quantity: stock[dto.id]),
+    ];
+  }
+
   Future<List<InventoryItem>> _mapItemDtosToInventoryItems(
     List<ItemListDto> itemDtos,
   ) async {

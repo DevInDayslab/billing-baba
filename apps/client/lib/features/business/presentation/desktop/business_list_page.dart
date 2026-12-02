@@ -185,6 +185,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
       return entry.copyWith(
         createdAt: entry.createdAt ?? stats.createdAt,
         salesLastWeek: entry.salesLastWeek ?? stats.salesLastWeek,
+        lastSaleAt: stats.lastTransactionAt ?? entry.lastSaleAt,
       );
     }).toList();
   }

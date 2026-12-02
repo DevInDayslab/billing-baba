@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_vyapar_form_widgets.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:flutter/material.dart';
@@ -13,8 +14,13 @@ class OnlineStoreSection extends StatelessWidget {
     this.descriptionController,
     this.onDescriptionChanged,
     this.decimalInputFormatter,
+    this.sameAsSalePrice = false,
+    this.onSameAsSalePriceChanged,
     super.key,
   });
+
+  final bool sameAsSalePrice;
+  final ValueChanged<bool>? onSameAsSalePriceChanged;
 
   final ItemType itemType;
   final TextEditingController priceController;
@@ -43,6 +49,7 @@ class OnlineStoreSection extends StatelessWidget {
           floatingLabel: true,
           child: TextField(
             controller: priceController,
+            readOnly: sameAsSalePrice,
             style: saleFieldTextStyle,
             decoration: buildFormControlDecoration(labelText: priceLabel),
             keyboardType: const TextInputType.numberWithOptions(
@@ -55,6 +62,15 @@ class OnlineStoreSection extends StatelessWidget {
           ),
         ),
       ),
+      if (onSameAsSalePriceChanged != null)
+        FormGridCell(
+          span: _isProduct ? 3 : 4,
+          child: ItemSettingsVyaparCheckboxRow(
+            label: 'Same as sale price',
+            value: sameAsSalePrice,
+            onChanged: (v) => onSameAsSalePriceChanged!(v ?? false),
+          ),
+        ),
     ];
 
     if (!_isProduct &&
