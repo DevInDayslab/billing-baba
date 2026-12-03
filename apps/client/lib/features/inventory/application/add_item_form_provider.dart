@@ -599,6 +599,12 @@ class AddItemForm extends Notifier<AddItemFormState> {
     state = state.copyWith(salePriceTaxMode: mode, isDirty: true);
   }
 
+  /// Loads the sale tax mode of an item being edited without marking the
+  /// form as changed.
+  void hydrateSalePriceTaxMode(PriceTaxMode mode) {
+    state = state.copyWith(salePriceTaxMode: mode);
+  }
+
   void setStoredWholesalePrice(double value) {
     final price = ItemPriceLimits.clamp(value);
     state = state.copyWith(

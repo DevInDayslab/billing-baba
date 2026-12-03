@@ -28,6 +28,8 @@ class InvoiceData {
     this.partyHeading = 'Bill To',
   });
 
+  /// Document title shown top right (TAX INVOICE, QUOTATION, DELIVERY CHALLAN, ...).
+  final String title;
   final String invoiceNo;
   final DateTime date;
   final String? customerName;
@@ -36,9 +38,6 @@ class InvoiceData {
   final double tax;
   final double total;
   final Uint8List? logoBytes;
-
-  /// Document title shown top right (QUOTATION, DELIVERY CHALLAN, ...).
-  final String title;
 
   /// Heading of the party card (Bill To, Supplier, Ship To).
   final String partyHeading;

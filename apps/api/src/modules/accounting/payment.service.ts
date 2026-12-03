@@ -116,6 +116,29 @@ export class PaymentService {
   ): Promise<PaymentRecord> {
     await this.assertBusinessAccess(businessId, accountId);
 
+    // Idempotent replay: a client retrying a create it already sent (e.g. the
+    // first response was lost offline) gets the existing payment back instead
+    // of a duplicate.
+    if (input.id) {
+      const existing = await this.repository.findByIdIncludingDeleted(
+        businessId,
+        input.id,
+      );
+      if (existing) {
+        const active = await this.repository.findById(
+          businessId,
+          input.id,
+          true,
+        );
+        if (active) return active;
+        throw new AppError(
+          'PAYMENT_DELETED',
+          'This payment was already deleted',
+          409,
+        );
+      }
+    }
+
     const party = await this.repository.findParty(businessId, input.party_id);
     if (!party) {
       throw new AppError('NOT_FOUND', 'Party not found', 404);
@@ -183,6 +206,7 @@ export class PaymentService {
         : new Date();
 
       const payment = await repo.create({
+        id: input.id,
         businessId,
         partyId: input.party_id,
         direction: input.direction,

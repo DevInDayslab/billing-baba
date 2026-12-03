@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_brand_picker_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_category_picker_field.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/keyword_chips_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
@@ -283,12 +284,9 @@ class GeneralInformationSection extends StatelessWidget {
         span: 3,
         child: _floatingField(
           label: 'Search Keywords',
-          child: TextField(
+          child: KeywordChipsField(
             controller: searchKeywordsController,
-            style: saleFieldTextStyle,
-            decoration: buildFormControlDecoration(
-              labelText: 'Search Keywords',
-            ),
+            labelText: 'Search Keywords',
             onChanged: onSearchKeywordsChanged,
           ),
         ),

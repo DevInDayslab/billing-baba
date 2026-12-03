@@ -15,9 +15,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
-const _tableMinWidth = 1340.0;
-const _ratingColumnWidth = 96.0;
-const _thumbSize = 36.0;
+
+/// Below this width the table can't fit, so suppliers render as cards.
+const _tableBreakpoint = 1180.0;
+const _compactHeaderBreakpoint = 560.0;
+const _cardTwoColumnWidth = 520.0;
+const _indexColumnWidth = 32.0;
+const _imageColumnWidth = 64.0;
+const _ratingColumnWidth = 120.0;
+const _menuColumnWidth = 40.0;
+const _thumbSize = 40.0;
+
+/// Horizontal inset for every table cell, so labels line up with fields.
+const _cellPadding = EdgeInsets.symmetric(horizontal: 6);
 
 const _paymentPolicyOptions = [
   '',
@@ -222,159 +232,93 @@ class _SuppliersSectionState extends ConsumerState<SuppliersSection> {
     _applyPartySelection([...currentIds, match.id]);
   }
 
+  _SupplierRowData _rowData({
+    required int index,
+    required ItemSupplierFormRow row,
+    required Map<String, PartyModel> partiesById,
+    required String? fallbackImageUrl,
+  }) {
+    final defaultId = widget.defaultPartyId ?? widget.rows.first.partyId;
+    return _SupplierRowData(
+      index: index,
+      row: row,
+      party: partiesById[row.partyId],
+      imageUrl: row.productImageUrl.isNotEmpty
+          ? row.productImageUrl
+          : fallbackImageUrl,
+      isDefault: row.partyId == defaultId,
+      brandController: _controllerFor(
+        _brandControllers,
+        row.partyId,
+        row.brandName,
+      ),
+      mrpController: _controllerFor(
+        _mrpControllers,
+        row.partyId,
+        _formatDecimal(row.mrp),
+      ),
+      pricingController: _controllerFor(
+        _pricingControllers,
+        row.partyId,
+        _formatDecimal(row.pricing),
+      ),
+      moqController: _controllerFor(
+        _moqControllers,
+        row.partyId,
+        _formatDecimal(row.minOrderQuantity),
+      ),
+      notesController: _controllerFor(
+        _notesControllers,
+        row.partyId,
+        row.notes,
+      ),
+      addressController: _controllerFor(
+        _addressControllers,
+        row.partyId,
+        row.sellerAddress,
+      ),
+      onChanged: widget.onUpdateRow,
+      onRemove: () => widget.onRemoveRow(row.partyId),
+      onSetDefault: widget.onDefaultChanged == null
+          ? null
+          : () => widget.onDefaultChanged!(row.partyId),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     _pruneControllers();
     final partiesById = _partiesById();
     final imageUrl = _resolvedProductImageUrl();
+    final rowData = [
+      for (final entry in widget.rows.asMap().entries)
+        _rowData(
+          index: entry.key + 1,
+          row: entry.value,
+          partiesById: partiesById,
+          fallbackImageUrl: imageUrl,
+        ),
+    ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useTable = constraints.maxWidth >= _tableBreakpoint;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              Icons.local_shipping_outlined,
-              size: 22,
-              color: AppColors.primary,
+            _SuppliersHeader(
+              compact: constraints.maxWidth < _compactHeaderBreakpoint,
+              onAddParty: _addParty,
+              onAddSupplier: _openPicker,
             ),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Suppliers',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Manage your suppliers and purchase details for this product.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            OutlinedButton(
-              onPressed: _addParty,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textPrimary,
-                side: const BorderSide(color: _cardBorder),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-              ),
-              child: const Text('Add Party'),
-            ),
-            const SizedBox(width: 8),
-            FilledButton.icon(
-              onPressed: _openPicker,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add Supplier'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-              ),
-            ),
+            const SizedBox(height: 16),
+            if (useTable)
+              _SuppliersTable(rows: rowData)
+            else
+              _SuppliersCardList(rows: rowData),
           ],
-        ),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final tableWidth = constraints.maxWidth < _tableMinWidth
-                ? _tableMinWidth
-                : constraints.maxWidth;
-
-            return SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: Clip.hardEdge,
-              child: SizedBox(
-                width: tableWidth,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: _cardBorder),
-                    borderRadius: BorderRadius.circular(8),
-                    color: AppColors.surface,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const _SuppliersTableHeader(),
-                      if (widget.rows.isEmpty)
-                        const _SuppliersEmptyTableBody()
-                      else
-                        ...widget.rows.asMap().entries.map(
-                          (entry) => _SupplierEditableRow(
-                            index: entry.key + 1,
-                            row: entry.value,
-                            partyName: partiesById[entry.value.partyId]?.name,
-                            imageUrl: entry.value.productImageUrl.isNotEmpty
-                                ? entry.value.productImageUrl
-                                : imageUrl,
-                            isDefault:
-                                entry.value.partyId ==
-                                (widget.defaultPartyId ??
-                                    widget.rows.first.partyId),
-                            brandController: _controllerFor(
-                              _brandControllers,
-                              entry.value.partyId,
-                              entry.value.brandName,
-                            ),
-                            mrpController: _controllerFor(
-                              _mrpControllers,
-                              entry.value.partyId,
-                              _formatDecimal(entry.value.mrp),
-                            ),
-                            pricingController: _controllerFor(
-                              _pricingControllers,
-                              entry.value.partyId,
-                              _formatDecimal(entry.value.pricing),
-                            ),
-                            moqController: _controllerFor(
-                              _moqControllers,
-                              entry.value.partyId,
-                              _formatDecimal(entry.value.minOrderQuantity),
-                            ),
-                            notesController: _controllerFor(
-                              _notesControllers,
-                              entry.value.partyId,
-                              entry.value.notes,
-                            ),
-                            addressController: _controllerFor(
-                              _addressControllers,
-                              entry.value.partyId,
-                              entry.value.sellerAddress,
-                            ),
-                            onChanged: widget.onUpdateRow,
-                            onRemove: () =>
-                                widget.onRemoveRow(entry.value.partyId),
-                            onSetDefault: widget.onDefaultChanged == null
-                                ? null
-                                : () => widget.onDefaultChanged!(
-                                    entry.value.partyId,
-                                  ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -387,13 +331,352 @@ String _formatDecimal(double value) {
   return value.toString();
 }
 
+/// Everything needed to render one supplier, shared by table and card layouts.
+class _SupplierRowData {
+  const _SupplierRowData({
+    required this.index,
+    required this.row,
+    required this.isDefault,
+    required this.brandController,
+    required this.mrpController,
+    required this.pricingController,
+    required this.moqController,
+    required this.notesController,
+    required this.addressController,
+    required this.onChanged,
+    required this.onRemove,
+    this.party,
+    this.imageUrl,
+    this.onSetDefault,
+  });
+
+  final int index;
+  final ItemSupplierFormRow row;
+  final PartyModel? party;
+  final String? imageUrl;
+  final bool isDefault;
+  final TextEditingController brandController;
+  final TextEditingController mrpController;
+  final TextEditingController pricingController;
+  final TextEditingController moqController;
+  final TextEditingController notesController;
+  final TextEditingController addressController;
+  final ValueChanged<ItemSupplierFormRow> onChanged;
+  final VoidCallback onRemove;
+  final VoidCallback? onSetDefault;
+
+  void _patch(
+    ItemSupplierFormRow Function(ItemSupplierFormRow current) transform,
+  ) {
+    onChanged(transform(row));
+  }
+
+  Widget brandField() => _CompactField(
+    controller: brandController,
+    hint: 'Enter brand name',
+    onChanged: (value) => _patch((r) => r.copyWith(brandName: value)),
+  );
+
+  Widget mrpField() => _CompactField(
+    controller: mrpController,
+    hint: '0.00',
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: [_decimalInputFormatter],
+    onChanged: (value) =>
+        _patch((r) => r.copyWith(mrp: double.tryParse(value) ?? 0)),
+  );
+
+  Widget pricingField() => _CompactField(
+    controller: pricingController,
+    hint: '0.00',
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: [_decimalInputFormatter],
+    onChanged: (value) =>
+        _patch((r) => r.copyWith(pricing: double.tryParse(value) ?? 0)),
+  );
+
+  Widget moqField() => _CompactField(
+    controller: moqController,
+    hint: '1',
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: [_decimalInputFormatter],
+    onChanged: (value) => _patch(
+      (r) => r.copyWith(minOrderQuantity: double.tryParse(value) ?? 1),
+    ),
+  );
+
+  Widget paymentPolicyField() => _PaymentPolicyField(
+    value: row.paymentPolicy,
+    onChanged: (value) => _patch((r) => r.copyWith(paymentPolicy: value)),
+  );
+
+  Widget ratingField() => _QualityRatingField(
+    rating: row.qualityRating,
+    onChanged: (value) => _patch((r) => r.copyWith(qualityRating: value)),
+  );
+
+  Widget notesField() => _CompactField(
+    controller: notesController,
+    hint: 'Add notes',
+    minLines: 2,
+    maxLines: 3,
+    onChanged: (value) => _patch((r) => r.copyWith(notes: value)),
+  );
+
+  Widget addressField() => _CompactField(
+    controller: addressController,
+    hint: 'Enter seller address',
+    minLines: 2,
+    maxLines: 3,
+    onChanged: (value) => _patch((r) => r.copyWith(sellerAddress: value)),
+  );
+}
+
+class _SuppliersHeader extends StatelessWidget {
+  const _SuppliersHeader({
+    required this.compact,
+    required this.onAddParty,
+    required this.onAddSupplier,
+  });
+
+  final bool compact;
+  final VoidCallback onAddParty;
+  final VoidCallback onAddSupplier;
+
+  @override
+  Widget build(BuildContext context) {
+    const title = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.local_shipping_outlined,
+          size: 22,
+          color: AppColors.primary,
+        ),
+        SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Suppliers',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'Manage your suppliers and purchase details for this product.',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final addPartyButton = OutlinedButton(
+      onPressed: onAddParty,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.textPrimary,
+        side: const BorderSide(color: _cardBorder),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      ),
+      child: const Text('Add Party'),
+    );
+    final addSupplierButton = FilledButton.icon(
+      onPressed: onAddSupplier,
+      icon: const Icon(Icons.add, size: 18),
+      label: const Text('Add Supplier'),
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      ),
+    );
+
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          title,
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: addPartyButton),
+              const SizedBox(width: 8),
+              Expanded(child: addSupplierButton),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Expanded(child: title),
+        const SizedBox(width: 8),
+        addPartyButton,
+        const SizedBox(width: 8),
+        addSupplierButton,
+      ],
+    );
+  }
+}
+
+/// Supplier name + phone, so each row is identifiable at a glance.
+class _SupplierIdentity extends StatelessWidget {
+  const _SupplierIdentity({required this.party, required this.isDefault});
+
+  final PartyModel? party;
+  final bool isDefault;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = party?.name.trim() ?? '';
+    final phone = party?.phone.trim() ?? '';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          name.isEmpty ? 'Unknown party' : name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            height: 1.3,
+            color: name.isEmpty
+                ? AppColors.textSecondary
+                : AppColors.textPrimary,
+          ),
+        ),
+        if (phone.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            PartyModel.formatPhoneForDisplay(phone),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+        if (isDefault) ...[
+          const SizedBox(height: 6),
+          const _DefaultBadge(),
+        ],
+      ],
+    );
+  }
+}
+
+class _DefaultBadge extends StatelessWidget {
+  const _DefaultBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: const Text(
+        'Default',
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _SupplierRowMenu extends StatelessWidget {
+  const _SupplierRowMenu({required this.data});
+
+  final _SupplierRowData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      icon: const Icon(Icons.more_vert, size: 20),
+      onSelected: (action) {
+        switch (action) {
+          case 'default':
+            data.onSetDefault?.call();
+          case 'remove':
+            data.onRemove();
+        }
+      },
+      itemBuilder: (context) => [
+        if (data.onSetDefault != null)
+          PopupMenuItem(
+            value: 'default',
+            enabled: !data.isDefault,
+            child: Text(
+              data.isDefault ? 'Default supplier' : 'Set as default',
+            ),
+          ),
+        const PopupMenuItem(
+          value: 'remove',
+          child: Text(
+            'Remove supplier',
+            style: TextStyle(color: Color(0xFFD32F2F)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Wide layout: table that fits the available width (no horizontal scroll).
+// ---------------------------------------------------------------------------
+
+class _SuppliersTable extends StatelessWidget {
+  const _SuppliersTable({required this.rows});
+
+  final List<_SupplierRowData> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: _cardBorder),
+        borderRadius: BorderRadius.circular(8),
+        color: AppColors.surface,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _SuppliersTableHeader(),
+          if (rows.isEmpty)
+            const _SuppliersEmptyTableBody()
+          else
+            for (final data in rows) _SupplierTableRow(data: data),
+        ],
+      ),
+    );
+  }
+}
+
 class _SuppliersTableHeader extends StatelessWidget {
   const _SuppliersTableHeader();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: const BoxDecoration(
         color: Color(0xFFF8F9FA),
         borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
@@ -401,31 +684,37 @@ class _SuppliersTableHeader extends StatelessWidget {
       ),
       child: const Row(
         children: [
-          SizedBox(width: 28, child: Text('#', style: _tableHeaderStyle)),
-          SizedBox(width: 52, child: Text('IMAGE', style: _tableHeaderStyle)),
-          Expanded(
-            flex: 2,
-            child: Text('BRAND NAME', style: _tableHeaderStyle),
-          ),
-          Expanded(child: Text('MRP (₹)', style: _tableHeaderStyle)),
-          Expanded(child: Text('PRICING (₹)', style: _tableHeaderStyle)),
-          Expanded(child: Text('MIN. ORDER QTY', style: _tableHeaderStyle)),
-          Expanded(
-            flex: 2,
-            child: Text('PAYMENT POLICY', style: _tableHeaderStyle),
-          ),
+          SizedBox(width: _indexColumnWidth, child: _HeaderLabel('#')),
+          SizedBox(width: _imageColumnWidth, child: _HeaderLabel('IMAGE')),
+          Expanded(flex: 3, child: _HeaderLabel('SUPPLIER')),
+          Expanded(flex: 2, child: _HeaderLabel('BRAND NAME')),
+          Expanded(child: _HeaderLabel('MRP (₹)')),
+          Expanded(child: _HeaderLabel('PRICING (₹)')),
+          Expanded(child: _HeaderLabel('MIN. ORDER QTY')),
+          Expanded(flex: 2, child: _HeaderLabel('PAYMENT POLICY')),
           SizedBox(
             width: _ratingColumnWidth,
-            child: Text('QUALITY RATING', style: _tableHeaderStyle),
+            child: _HeaderLabel('QUALITY RATING'),
           ),
-          Expanded(flex: 2, child: Text('NOTES', style: _tableHeaderStyle)),
-          Expanded(
-            flex: 2,
-            child: Text('SELLER ADDRESS', style: _tableHeaderStyle),
-          ),
-          const SizedBox(width: 32),
+          Expanded(flex: 2, child: _HeaderLabel('NOTES')),
+          Expanded(flex: 2, child: _HeaderLabel('SELLER ADDRESS')),
+          SizedBox(width: _menuColumnWidth),
         ],
       ),
+    );
+  }
+}
+
+class _HeaderLabel extends StatelessWidget {
+  const _HeaderLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: _cellPadding,
+      child: Text(text, style: _tableHeaderStyle),
     );
   }
 }
@@ -465,211 +754,248 @@ class _SuppliersEmptyTableBody extends StatelessWidget {
   }
 }
 
-class _SupplierEditableRow extends StatelessWidget {
-  const _SupplierEditableRow({
-    required this.index,
-    required this.row,
-    required this.brandController,
-    required this.mrpController,
-    required this.pricingController,
-    required this.moqController,
-    required this.notesController,
-    required this.addressController,
-    required this.onChanged,
-    required this.onRemove,
-    this.partyName,
-    this.imageUrl,
-    this.isDefault = false,
-    this.onSetDefault,
-  });
+class _SupplierTableRow extends StatelessWidget {
+  const _SupplierTableRow({required this.data});
 
-  final int index;
-  final ItemSupplierFormRow row;
-  final String? partyName;
-  final String? imageUrl;
-  final bool isDefault;
-  final TextEditingController brandController;
-  final TextEditingController mrpController;
-  final TextEditingController pricingController;
-  final TextEditingController moqController;
-  final TextEditingController notesController;
-  final TextEditingController addressController;
-  final ValueChanged<ItemSupplierFormRow> onChanged;
-  final VoidCallback onRemove;
-  final VoidCallback? onSetDefault;
-
-  void _patch(
-    ItemSupplierFormRow Function(ItemSupplierFormRow current) transform,
-  ) {
-    onChanged(transform(row));
-  }
+  final _SupplierRowData data;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: BoxDecoration(
-        color: isDefault ? AppColors.primary.withValues(alpha: 0.03) : null,
+        color: data.isDefault
+            ? AppColors.primary.withValues(alpha: 0.03)
+            : null,
         border: const Border(bottom: BorderSide(color: _cardBorder)),
       ),
-      child: ClipRect(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 28,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  '$index',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: _indexColumnWidth,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 7, 6, 0),
+              child: Text(
+                '${data.index}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ),
-            SizedBox(
-              width: 52,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: _ProductImageThumb(url: imageUrl),
+          ),
+          // Align keeps the thumb at its own size instead of stretching to
+          // the column width (which made it touch the supplier name).
+          SizedBox(
+            width: _imageColumnWidth,
+            child: Padding(
+              padding: _cellPadding,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: _ProductImageThumb(url: data.imageUrl),
               ),
             ),
-            Expanded(
-              flex: 2,
-              child: _CompactField(
-                controller: brandController,
-                hint: 'Enter brand name',
-                onChanged: (value) =>
-                    _patch((r) => r.copyWith(brandName: value)),
+          ),
+          Expanded(
+            flex: 3,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 16, 0),
+              child: _SupplierIdentity(
+                party: data.party,
+                isDefault: data.isDefault,
               ),
             ),
-            Expanded(
-              child: _CompactField(
-                controller: mrpController,
-                hint: '0.00',
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [_decimalInputFormatter],
-                onChanged: (value) => _patch(
-                  (r) => r.copyWith(mrp: double.tryParse(value) ?? 0),
-                ),
-              ),
+          ),
+          Expanded(flex: 2, child: data.brandField()),
+          Expanded(child: data.mrpField()),
+          Expanded(child: data.pricingField()),
+          Expanded(child: data.moqField()),
+          Expanded(flex: 2, child: data.paymentPolicyField()),
+          SizedBox(width: _ratingColumnWidth, child: data.ratingField()),
+          Expanded(flex: 2, child: data.notesField()),
+          Expanded(flex: 2, child: data.addressField()),
+          SizedBox(
+            width: _menuColumnWidth,
+            child: Align(
+              alignment: Alignment.topRight,
+              child: _SupplierRowMenu(data: data),
             ),
-            Expanded(
-              child: _CompactField(
-                controller: pricingController,
-                hint: '0.00',
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [_decimalInputFormatter],
-                onChanged: (value) => _patch(
-                  (r) => r.copyWith(pricing: double.tryParse(value) ?? 0),
-                ),
-              ),
-            ),
-            Expanded(
-              child: _CompactField(
-                controller: moqController,
-                hint: '1',
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                inputFormatters: [_decimalInputFormatter],
-                onChanged: (value) => _patch(
-                  (r) => r.copyWith(
-                    minOrderQuantity: double.tryParse(value) ?? 1,
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: _PaymentPolicyField(
-                value: row.paymentPolicy,
-                onChanged: (value) =>
-                    _patch((r) => r.copyWith(paymentPolicy: value)),
-              ),
-            ),
-            SizedBox(
-              width: _ratingColumnWidth,
-              child: _QualityRatingField(
-                rating: row.qualityRating,
-                onChanged: (value) =>
-                    _patch((r) => r.copyWith(qualityRating: value)),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: _CompactField(
-                controller: notesController,
-                hint: 'Add notes',
-                minLines: 2,
-                maxLines: 3,
-                onChanged: (value) => _patch((r) => r.copyWith(notes: value)),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: _CompactField(
-                controller: addressController,
-                hint: 'Enter seller address',
-                minLines: 2,
-                maxLines: 3,
-                onChanged: (value) =>
-                    _patch((r) => r.copyWith(sellerAddress: value)),
-              ),
-            ),
-            SizedBox(
-              width: 32,
-              child: PopupMenuButton<String>(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                icon: const Icon(Icons.more_vert, size: 20),
-                onSelected: (action) {
-                  switch (action) {
-                    case 'default':
-                      onSetDefault?.call();
-                    case 'remove':
-                      onRemove();
-                  }
-                },
-                itemBuilder: (context) => [
-                  if (onSetDefault != null)
-                    PopupMenuItem(
-                      value: 'default',
-                      enabled: !isDefault,
-                      child: Text(
-                        isDefault ? 'Default supplier' : 'Set as default',
-                      ),
-                    ),
-                  if (partyName != null && partyName!.trim().isNotEmpty)
-                    PopupMenuItem(
-                      enabled: false,
-                      child: Text(
-                        partyName!,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  const PopupMenuItem(
-                    value: 'remove',
-                    child: Text(
-                      'Remove supplier',
-                      style: TextStyle(color: Color(0xFFD32F2F)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Narrow layout (small dialog windows / mobile): one card per supplier.
+// ---------------------------------------------------------------------------
+
+class _SuppliersCardList extends StatelessWidget {
+  const _SuppliersCardList({required this.rows});
+
+  final List<_SupplierRowData> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    if (rows.isEmpty) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: _cardBorder),
+          borderRadius: BorderRadius.circular(8),
+          color: AppColors.surface,
+        ),
+        child: const _SuppliersEmptyTableBody(),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final data in rows) ...[
+          _SupplierCard(data: data),
+          if (data != rows.last) const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+class _SupplierCard extends StatelessWidget {
+  const _SupplierCard({required this.data});
+
+  final _SupplierRowData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: data.isDefault
+              ? AppColors.primary.withValues(alpha: 0.4)
+              : _cardBorder,
+        ),
+        borderRadius: BorderRadius.circular(8),
+        color: data.isDefault
+            ? AppColors.primary.withValues(alpha: 0.03)
+            : AppColors.surface,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ProductImageThumb(url: data.imageUrl),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _SupplierIdentity(
+                  party: data.party,
+                  isDefault: data.isDefault,
+                ),
+              ),
+              SizedBox(width: 32, child: _SupplierRowMenu(data: data)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final twoColumns = constraints.maxWidth >= _cardTwoColumnWidth;
+              final shortFields = [
+                _LabeledField(label: 'BRAND NAME', child: data.brandField()),
+                _LabeledField(label: 'MRP (₹)', child: data.mrpField()),
+                _LabeledField(label: 'PRICING (₹)', child: data.pricingField()),
+                _LabeledField(
+                  label: 'MIN. ORDER QTY',
+                  child: data.moqField(),
+                ),
+                _LabeledField(
+                  label: 'PAYMENT POLICY',
+                  child: data.paymentPolicyField(),
+                ),
+                _LabeledField(
+                  label: 'QUALITY RATING',
+                  child: data.ratingField(),
+                ),
+              ];
+              final longFields = [
+                _LabeledField(label: 'NOTES', child: data.notesField()),
+                _LabeledField(
+                  label: 'SELLER ADDRESS',
+                  child: data.addressField(),
+                ),
+              ];
+
+              final children = <Widget>[];
+              if (twoColumns) {
+                for (var i = 0; i < shortFields.length; i += 2) {
+                  children.add(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: shortFields[i]),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: i + 1 < shortFields.length
+                              ? shortFields[i + 1]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                children.add(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: longFields[0]),
+                      const SizedBox(width: 8),
+                      Expanded(child: longFields[1]),
+                    ],
+                  ),
+                );
+              } else {
+                children.addAll([...shortFields, ...longFields]);
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final child in children) ...[
+                    child,
+                    if (child != children.last) const SizedBox(height: 10),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LabeledField extends StatelessWidget {
+  const _LabeledField({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: _cellPadding,
+          child: Text(label, style: _tableHeaderStyle),
+        ),
+        const SizedBox(height: 4),
+        child,
+      ],
     );
   }
 }
@@ -696,7 +1022,7 @@ class _CompactField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: _cellPadding,
       child: TextField(
         controller: controller,
         style: saleFieldTextStyle.copyWith(fontSize: 12),
@@ -731,7 +1057,7 @@ class _PaymentPolicyField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: _cellPadding,
       child: SaleGenericSelectDropdown(
         compact: true,
         value: value,
@@ -755,7 +1081,7 @@ class _QualityRatingField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: _cellPadding,
       child: SizedBox(
         height: saleCompactFieldHeight,
         child: Align(

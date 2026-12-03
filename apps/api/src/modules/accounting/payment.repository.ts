@@ -104,6 +104,7 @@ export class PaymentRepository {
     const [row] = await this.db
       .insert(payments)
       .values({
+        ...(values.id ? { id: values.id } : {}),
         businessId: values.businessId,
         partyId: values.partyId,
         direction: values.direction,

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { config as loadEnv } from 'dotenv';
 import { buildApp } from './app';
 import { loadAppConfig } from './config/app_config';
+import { startBusinessDeletionScheduler } from './modules/business/business-deletion.scheduler';
 import { scheduleLibrarySync } from './modules/inventory/library-sync.service';
 import { startPaymentReconciliationWorker } from './modules/payment-gateway/payment-reconciliation.worker';
 import { resolveGeminiModel } from './modules/purchases/purchase-document-gemini.parser';
@@ -28,8 +29,11 @@ async function startServer(): Promise<void> {
   startSubscriptionScheduler(app, config);
   startPaymentReconciliationWorker(app, config);
   startWhatsAppWorker(app, config);
-  // Resume master library sync work left over from before a restart or sleep.
-  if (config.databaseUrl) scheduleLibrarySync();
+  if (config.databaseUrl) {
+    startBusinessDeletionScheduler(app, config);
+    // Resume master library sync work left over from before a restart or sleep.
+    scheduleLibrarySync();
+  }
 
   app.log.info(
     `${config.appName} v${config.version} listening on http://${config.host}:${config.port}`,

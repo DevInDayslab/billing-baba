@@ -1,5 +1,6 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/purchases/models/dto/purchase_document_parse_dto.dart';
+import 'package:billing_baba/shared/utils/date_input_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -166,6 +167,9 @@ class _PurchaseDocumentReviewDialogState
                     _ReviewField(
                       label: 'Invoice date (YYYY-MM-DD)',
                       controller: _invoiceDateController,
+                      inputFormatters: const [
+                        DateInputMaskFormatter.yyyyMMdd,
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(
@@ -381,20 +385,24 @@ class _ReviewField extends StatelessWidget {
     required this.label,
     required this.controller,
     this.keyboardType,
+    this.inputFormatters,
   });
 
   final String label;
   final TextEditingController controller;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
-      inputFormatters: keyboardType == null
-          ? null
-          : [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))],
+      inputFormatters:
+          inputFormatters ??
+          (keyboardType == null
+              ? null
+              : [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))]),
       decoration: InputDecoration(
         labelText: label,
         isDense: true,

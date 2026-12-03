@@ -129,7 +129,8 @@ class _FilterDateInputState extends State<FilterDateInput> {
             controller: widget.controller,
             cursorColor: AppColors.primary,
             style: TableFilterTheme.fieldTextStyle,
-            inputFormatters: [FilterDateFormat.inputFormatter],
+            keyboardType: TextInputType.number,
+            inputFormatters: const [FilterDateFormat.inputFormatter],
             decoration: TableFilterTheme.fieldDecoration(
               hintText: 'DD/MM/YYYY',
               suffixIcon: IconButton(

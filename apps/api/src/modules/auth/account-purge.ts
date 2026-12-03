@@ -37,7 +37,7 @@ const RETAINED_TABLES = [
 ] as const;
 
 /** Children kept (FK nulled) when a whole business is deleted. */
-const DETACH_WHEN_BUSINESS_DELETED = new Set(['refresh_tokens']);
+const DETACH_WHEN_BUSINESS_DELETED = new Set(['accounts', 'refresh_tokens']);
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -157,6 +157,108 @@ function planPurge(
   run(plan, `delete from ${table} where ${where}`);
 }
 
+type CompanyColumn = { table: string; column: string };
+
+/**
+ * Company columns that have no foreign key, so walking the key graph cannot
+ * find their rows.
+ */
+async function loadUnlinkedCompanyColumns(tx: Tx): Promise<CompanyColumn[]> {
+  const result = await tx.execute(sql`
+    select
+      a.attrelid::regclass::text as table_name,
+      a.attname::text as column_name
+    from pg_attribute a
+    join pg_class t on t.oid = a.attrelid
+    where t.relnamespace = 'public'::regnamespace
+      and t.relkind in ('r', 'p')
+      and a.attname in ('business_id', 'company_id')
+      and not a.attisdropped
+      and not exists (
+        select 1 from pg_constraint c
+        where c.contype = 'f'
+          and c.conrelid = a.attrelid
+          and a.attnum = any (c.conkey)
+      )
+  `);
+  return rowsOf<{ table_name: string; column_name: string }>(result).map(
+    (row) => ({ table: row.table_name, column: row.column_name }),
+  );
+}
+
+/** Plans the removal of whole businesses; `ids` comes from [uuidList]. */
+async function planBusinessPurge(
+  tx: Tx,
+  plan: Plan,
+  edges: FkEdge[],
+  ids: string,
+): Promise<void> {
+  const retained: readonly string[] = RETAINED_TABLES;
+
+  // Detach records we must retain for tax purposes.
+  for (const table of retained) {
+    run(
+      plan,
+      `update ${table} set business_id = null where business_id in (${ids})`,
+    );
+  }
+
+  for (const { table, column } of await loadUnlinkedCompanyColumns(tx)) {
+    if (!retained.includes(table)) {
+      planPurge(plan, edges, table, `${column} in (${ids})`, 'delete', []);
+    }
+  }
+
+  planPurge(plan, edges, 'businesses', `id in (${ids})`, 'delete', []);
+}
+
+/** Uploaded objects registered in `media_assets` rows matching `where`. */
+async function loadStoredObjects(
+  tx: Tx,
+  where: string,
+): Promise<PurgedStorageObject[]> {
+  const rows = rowsOf<{
+    bucket: string;
+    storage_key: string;
+    staging_storage_key: string | null;
+  }>(
+    await tx.execute(
+      sql.raw(`
+        select bucket, storage_key, staging_storage_key from media_assets
+        where ${where}
+      `),
+    ),
+  );
+  const objects: PurgedStorageObject[] = [];
+  for (const row of rows) {
+    objects.push({ bucket: row.bucket, storageKey: row.storage_key });
+    if (row.staging_storage_key) {
+      objects.push({ bucket: row.bucket, storageKey: row.staging_storage_key });
+    }
+  }
+  return objects;
+}
+
+/**
+ * Hard-deletes one business and everything in it, in the caller's transaction.
+ * The accounts of its owner and members are kept.
+ */
+export async function purgeBusinessData(
+  tx: Tx,
+  businessId: string,
+): Promise<PurgedStorageObject[]> {
+  const business = uuidList([businessId]);
+  const edges = await loadForeignKeys(tx);
+
+  // Collect uploaded objects before their registry rows disappear.
+  const objects = await loadStoredObjects(tx, `business_id in (${business})`);
+
+  const plan: Plan = [];
+  await planBusinessPurge(tx, plan, edges, business);
+  await tx.execute(sql.raw(plan.join(';\n')));
+  return objects;
+}
+
 export async function purgeAccountData(
   tx: Tx,
   accountId: string,
@@ -174,26 +276,11 @@ export async function purgeAccountData(
   const owned = ownedIds.length > 0 ? uuidList(ownedIds) : null;
 
   // Collect uploaded objects before their registry rows disappear.
-  const mediaRows = rowsOf<{
-    bucket: string;
-    storage_key: string;
-    staging_storage_key: string | null;
-  }>(
-    await tx.execute(
-      sql.raw(`
-        select bucket, storage_key, staging_storage_key from media_assets
-        where (business_id is not null and business_id in (${owned ?? 'null'}))
-           or (uploaded_by = ${account} and business_id is null)
-      `),
-    ),
+  const objects = await loadStoredObjects(
+    tx,
+    `(business_id is not null and business_id in (${owned ?? 'null'}))
+      or (uploaded_by = ${account} and business_id is null)`,
   );
-  const objects: PurgedStorageObject[] = [];
-  for (const row of mediaRows) {
-    objects.push({ bucket: row.bucket, storageKey: row.storage_key });
-    if (row.staging_storage_key) {
-      objects.push({ bucket: row.bucket, storageKey: row.staging_storage_key });
-    }
-  }
 
   const plan: Plan = [];
   run(
@@ -207,16 +294,10 @@ export async function purgeAccountData(
       plan,
       `update ${table} set account_id = null where account_id = ${account}`,
     );
-    if (owned) {
-      run(
-        plan,
-        `update ${table} set business_id = null where business_id in (${owned})`,
-      );
-    }
   }
 
   if (owned) {
-    planPurge(plan, edges, 'businesses', `id in (${owned})`, 'delete', []);
+    await planBusinessPurge(tx, plan, edges, owned);
   }
 
   // Account-level uploads that were not tied to a business (e.g. avatar).

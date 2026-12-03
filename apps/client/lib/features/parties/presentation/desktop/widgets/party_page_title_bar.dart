@@ -7,6 +7,7 @@ import 'package:billing_baba/features/collaboration/domain/models/permission_mod
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/parties/models/party_sub_route.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_contact_import_flow.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_export_flow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -179,6 +180,10 @@ class _MoreMenu extends ConsumerWidget {
           (value) {
             if (value == 'Import Parties') {
               context.push(AppRoutes.utilitiesImportParties);
+              return;
+            }
+            if (value == 'Export Parties') {
+              unawaited(startPartiesExport(context, ref));
               return;
             }
             if (value == 'Import from phone') {

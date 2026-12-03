@@ -3,9 +3,14 @@ import 'dart:async';
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/application/app_lock_controller.dart';
+import 'package:billing_baba/features/app_lock/application/app_lock_providers.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service.dart';
 import 'package:billing_baba/features/collaboration/application/company_session_service_provider.dart';
+import 'package:billing_baba/features/collaboration/application/members_provider.dart';
 import 'package:billing_baba/features/collaboration/domain/models/company_list_entry.dart';
 import 'package:billing_baba/features/collaboration/presentation/desktop/widgets/collaboration_members_section.dart';
 import 'package:dio/dio.dart';
@@ -17,11 +22,27 @@ const _dialogMaxWidth = 960.0;
 const _dialogHeight = 560.0;
 const _prepareTimeout = Duration(seconds: 45);
 
+/// Opens the team members of [entry] from the company list, behind that
+/// company's passcode.
 Future<void> showManageCompanyUsersModal(
   BuildContext context,
   WidgetRef ref, {
   required CompanyListEntry entry,
 }) async {
+  if (!context.mounted) return;
+  await runProtectedCompanyAction(
+    context,
+    businessId: entry.id,
+    companyName: entry.name,
+    action: () => _loadAndShowMembers(context, ref, entry),
+  );
+}
+
+Future<void> _loadAndShowMembers(
+  BuildContext context,
+  WidgetRef ref,
+  CompanyListEntry entry,
+) async {
   if (!context.mounted) return;
 
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -69,6 +90,8 @@ Future<void> showManageCompanyUsersModal(
     final sessionService = await ref.read(companySessionServiceProvider.future);
     await sessionService
         .prepareForMemberManagement(entry)
+        // Load before showing, so another company's list never flashes.
+        .then((_) => ref.read(membersProvider.notifier).reload())
         .timeout(
           _prepareTimeout,
           onTimeout: () => throw const BusinessSelectionFailed(
@@ -113,18 +136,45 @@ Future<void> showManageCompanyUsersModal(
     barrierDismissible: false,
     useRootNavigator: true,
     builder: (context) => _ManageCompanyUsersDialog(
+      companyId: entry.id,
       companyName: entry.name,
     ),
   );
 }
 
-class _ManageCompanyUsersDialog extends StatelessWidget {
-  const _ManageCompanyUsersDialog({required this.companyName});
+class _ManageCompanyUsersDialog extends ConsumerWidget {
+  const _ManageCompanyUsersDialog({
+    required this.companyId,
+    required this.companyName,
+  });
 
+  final String companyId;
   final String companyName;
 
+  /// Removes this dialog and anything opened from it.
+  void _close(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      Navigator.of(context, rootNavigator: true)
+        ..popUntil((other) => other == route || other.isFirst)
+        ..pop();
+    });
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The members belong to this company's session: close as soon as the app
+    // leaves it or locks.
+    ref
+      ..listen(authProvider.select(sessionBusinessId), (_, businessId) {
+        if (businessId != companyId) _close(context);
+      })
+      ..listen(appLockProvider.select((lock) => lock.isGating), (_, isGating) {
+        if (isGating) _close(context);
+      });
+
     final width = MediaQuery.sizeOf(context).width;
     final dialogWidth = width >= _dialogMaxWidth + AppSpacing.lg * 2
         ? _dialogMaxWidth

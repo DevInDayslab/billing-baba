@@ -18,7 +18,10 @@ PosCartState hydratePosCartFromSalesDocument({
 }) {
   final orderType = orderTypeForSalesDocument(document);
   if (orderType == null) {
-    throw StateError('Unsupported document type for sale screen edit');
+    throw StateError(
+      'This transaction (${document.documentType}) cannot be edited on the '
+      'sale screen. Open it from its own section instead.',
+    );
   }
 
   final date = DateTimeUtils.parseApiDateTime(document.documentDate);

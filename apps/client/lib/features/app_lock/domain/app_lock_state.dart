@@ -3,6 +3,9 @@ enum AppLockStatus {
   /// App lock off on this device, or user not in an authenticated session.
   disabled,
 
+  /// A company was just entered and its setting is not read yet. UI is covered.
+  checking,
+
   /// App lock on and UI is gated until the correct PIN is entered.
   locked,
 
@@ -29,7 +32,9 @@ class AppLockState {
   final bool isProcessing;
   final String? errorMessage;
 
-  bool get isGating => status == AppLockStatus.locked;
+  /// True while the app underneath must be neither seen nor used.
+  bool get isGating =>
+      status == AppLockStatus.locked || status == AppLockStatus.checking;
 
   bool get isInCooldown {
     final until = cooldownUntil;

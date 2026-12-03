@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/app_lock/application/app_lock_controller.dart';
+import 'package:billing_baba/features/app_lock/data/app_lock_repository.dart';
 import 'package:billing_baba/features/app_lock/presentation/widgets/app_lock_pin_pad.dart';
 import 'package:billing_baba/features/app_lock/presentation/widgets/app_passcode_reset_flow.dart';
 import 'package:flutter/material.dart';
@@ -23,16 +24,21 @@ enum PasscodeCheckResult {
 }
 
 /// Asks for this device's passcode, with an OTP reset for a forgotten one.
+///
+/// [repository] asks for another company's passcode. The reset is not offered
+/// then, as it works on the open company only.
 Future<PasscodeCheckResult> showAppLockVerifyDialog(
   BuildContext context, {
   String title = 'Enter passcode',
   String subtitle = 'Required to edit or delete this transaction.',
+  AppLockRepository? repository,
 }) async {
   final isMobile = AppPlatform.current.isMobile;
   final body = _PasscodeCheck(
     title: title,
     subtitle: subtitle,
     isSheet: isMobile,
+    repository: repository,
   );
 
   final result = isMobile
@@ -54,11 +60,13 @@ class _PasscodeCheck extends ConsumerStatefulWidget {
     required this.title,
     required this.subtitle,
     required this.isSheet,
+    this.repository,
   });
 
   final String title;
   final String subtitle;
   final bool isSheet;
+  final AppLockRepository? repository;
 
   @override
   ConsumerState<_PasscodeCheck> createState() => _PasscodeCheckState();
@@ -104,7 +112,9 @@ class _PasscodeCheckState extends ConsumerState<_PasscodeCheck> {
     if (ref.read(appLockProvider).isInCooldown) return;
 
     setState(() => _submitting = true);
-    final ok = await ref.read(appLockProvider.notifier).submitPin(pin);
+    final ok = await ref
+        .read(appLockProvider.notifier)
+        .submitPin(pin, repository: widget.repository);
     if (!mounted) return;
     if (ok) {
       _finish(PasscodeCheckResult.verified);
@@ -189,15 +199,16 @@ class _PasscodeCheckState extends ConsumerState<_PasscodeCheck> {
                       ),
                       onSubmitted: (value) => unawaited(_submit(value)),
                     ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: _submitting
-                            ? null
-                            : () => _setResetting(true),
-                        child: const Text('Forgot PIN?'),
+                    if (widget.repository == null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: _submitting
+                              ? null
+                              : () => _setResetting(true),
+                          child: const Text('Forgot PIN?'),
+                        ),
                       ),
-                    ),
                   ],
                 ),
         ),
@@ -266,10 +277,11 @@ class _PasscodeCheckState extends ConsumerState<_PasscodeCheck> {
                 enabled: !inCooldown && !_submitting,
               ),
               const SizedBox(height: AppSpacing.md),
-              TextButton(
-                onPressed: _submitting ? null : () => _setResetting(true),
-                child: const Text('Forgot PIN?'),
-              ),
+              if (widget.repository == null)
+                TextButton(
+                  onPressed: _submitting ? null : () => _setResetting(true),
+                  child: const Text('Forgot PIN?'),
+                ),
               TextButton(
                 onPressed: () => _finish(PasscodeCheckResult.cancelled),
                 child: const Text('Cancel'),

@@ -11,11 +11,7 @@ void navigateToPartyLedgerTransaction(
   final referenceId = transaction.referenceId;
   if (referenceId == null || referenceId.isEmpty) return;
 
-  final source = transaction.source.isNotEmpty
-      ? transaction.source
-      : (transaction.referenceType ?? '');
-
-  final route = switch (source) {
+  final route = switch (transaction.ledgerSource) {
     'sales_documents' => switch (transaction.sourceType) {
       'estimate' => '${AppRoutes.editEstimate}/$referenceId',
       'proforma' => '${AppRoutes.editProforma}/$referenceId',
@@ -30,7 +26,7 @@ void navigateToPartyLedgerTransaction(
       _ => '${AppRoutes.editPurchase}/$referenceId',
     },
     'payments' =>
-      transaction.direction == 'paid'
+      transaction.ledgerDirection == 'paid'
           ? MobileDocumentRoutes.addPaymentOut(paymentId: referenceId)
           : MobileDocumentRoutes.addPaymentIn(paymentId: referenceId),
     'expenses' => '${AppRoutes.editExpense}/$referenceId',

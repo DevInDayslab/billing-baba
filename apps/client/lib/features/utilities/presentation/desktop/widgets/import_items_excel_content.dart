@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/utilities/application/import_items_excel_parser.dart';
 import 'package:billing_baba/features/utilities/application/import_items_excel_provider.dart';
 import 'package:billing_baba/features/utilities/models/import_item_preview_row.dart';
+import 'package:billing_baba/features/utilities/presentation/common/widgets/import_duplicate_names_dialog.dart';
 import 'package:billing_baba/shared/utils/platform_file_output.dart';
 import 'package:billing_baba/shared/widgets/offline_status_banner.dart';
 import 'package:file_picker/file_picker.dart';
@@ -323,10 +324,20 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
       return;
     }
 
+    var merge = false;
+    if (excelState.selectedNameConflictCount > 0) {
+      final choice = await showImportDuplicateNamesDialog(
+        context,
+        conflictCount: excelState.selectedNameConflictCount,
+      );
+      if (choice == null || !mounted || !context.mounted) return;
+      merge = choice == ImportDuplicateNamesChoice.merge;
+    }
+
     try {
       final result = await ref
           .read(importItemsExcelProvider.notifier)
-          .confirmImport();
+          .confirmImport(merge: merge);
       if (!mounted) return;
 
       if (result == null) {
@@ -354,6 +365,12 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
               Text(
                 '${result.successCount} item${result.successCount == 1 ? '' : 's'} imported successfully.',
               ),
+              if (result.mergedCount > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  '${result.mergedCount} row${result.mergedCount == 1 ? '' : 's'} merged into items with the same name.',
+                ),
+              ],
               if (result.failedCount > 0) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(

@@ -16,6 +16,8 @@ import 'package:billing_baba/features/purchases/models/requests/purchase_request
 import 'package:billing_baba/features/purchases/presentation/desktop/widgets/shared/purchase_shared_column_filters.dart';
 import 'package:billing_baba/features/purchases/purchase_constants.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
+import 'package:billing_baba/features/sales/application/sales_error_mapper.dart';
+import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:billing_baba/features/sales/models/sale_form_attachment.dart';
 import 'package:billing_baba/shared/attachments/document_attachment_entity_type.dart';
 import 'package:billing_baba/shared/attachments/transaction_attachment_actions.dart';
@@ -349,6 +351,22 @@ class PaymentOutRecords extends _$PaymentOutRecords {
     ref.read(paymentOutFiltersProvider.notifier).ensureFirstPage();
     await refresh(silent: silent);
     await ref.read(purchaseBillsProvider.notifier).refresh();
+  }
+
+  /// Deletes a payment out. Returns an error message, or null on success.
+  /// Pass [partyId] so that party's ledger/timeline refreshes too.
+  Future<String?> deletePayment(String paymentId, {String? partyId}) async {
+    try {
+      final service = await ref.read(salesServiceProvider.future);
+      await service.deletePayment(paymentId, direction: 'paid');
+      refreshAfterPaymentOut(
+        ref,
+        context: (partyId: partyId, itemIds: const <String>[]),
+      );
+      return null;
+    } on Object catch (error) {
+      return SalesErrorMapper.messageFor(error);
+    }
   }
 
   /// Inserts a freshly saved payment at the top of page 1 until the API refresh

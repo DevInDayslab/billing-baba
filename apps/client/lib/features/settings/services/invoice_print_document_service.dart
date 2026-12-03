@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
 import 'package:billing_baba/features/print/models/printable_document.dart';
+import 'package:billing_baba/features/print/models/printable_document_kind.dart';
 import 'package:billing_baba/features/print/templates/commercial_document_layout_config.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/invoice_preview_widget.dart';
@@ -88,7 +89,11 @@ abstract final class InvoicePrintDocumentService {
       tax: double.tryParse(document.totals.taxAmount) ?? 0,
       total: double.tryParse(document.totals.totalAmount) ?? 0,
       logoBytes: settings.printCompanyLogo ? document.assets.logoBytes : null,
-      title: layout?.title ?? 'TAX INVOICE',
+      title:
+          layout?.title ??
+          (document.kind == PrintableDocumentKind.deliveryChallan
+              ? 'DELIVERY CHALLAN'
+              : 'TAX INVOICE'),
       partyHeading: layout?.partyHeading ?? 'Bill To',
     );
   }
