@@ -23,14 +23,14 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 | 1 | Coupon codes at checkout | Subscriptions / Payments | New | ✅ Done |
 | 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
 | 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
-| 4 | Refer & Earn | Growth | New | ⬜ Not started |
-| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (reminder sending and referral screens pending) |
+| 4 | Refer & Earn | Growth | New | ✅ Core done (server and app); admin screens, WhatsApp capture and share link pending |
+| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done and live on the production API (reminder sending, referral screens and web hosting pending) |
 | 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ⬜ Policy not implemented |
 | 7 | Backup to computer | Client / Backup | Improvement | ⬜ Not verified against scope |
 | 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ⬜ Not started (scope proposed) |
 
 Legend: ✅ done · 🟡 partly done or not yet verified · ⬜ not started.
-Status as of 2026-12-01. "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
+Status as of 2026-12-03. "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
 
 ---
 
@@ -115,7 +115,18 @@ Not verified: a real Razorpay payment with a coupon; the Flutter coupon UI on a 
 
 **Still to confirm:** cap on total reward days per referrer; what happens for a referrer with no active licence (days apply from purchase/renewal).
 
-**Today:** nothing exists.
+**Today:** nothing existed before Phase 2.
+
+**Status: ✅ Core done** (merged to `develop` and live on the production API; see [refer-and-earn.md](./refer-and-earn.md)).
+- ✅ Unique referral code per account, shown in the app with copy and share
+- ✅ Code capture in the app: Refer & Earn page and a "Did a friend refer you?" box at checkout (before the first purchase, within 14 days of sign-up)
+- ✅ Tracking: referred user, status (joined, bought a licence), timestamps; reward history shown to the user
+- ✅ Reward: 30 extra licence days to the referrer on the referred user's first paid purchase (Razorpay and Apple), added immediately, or banked and added at the next purchase if the referrer has no self-managed active licence
+- ✅ Fraud controls: no self-referral, one referral per account, no circular referrals, one reward per payment (replay safe), optional per-referrer cap (off until decided)
+- ⬜ Admin screens: referral list, reward settings, manual adjustment
+- ⬜ Capture through WhatsApp onboarding
+- ⬜ Share link that opens the app or website
+Not verified: a real payment end to end, and the mobile layout on a device (covered by widget tests only).
 
 ### 3.5 Admin panel
 
@@ -142,7 +153,7 @@ Not verified: a real Razorpay payment with a coupon; the Flutter coupon UI on a 
 - 🟡 Email + password sign-in works; **2FA built but switched off for now** (`ADMIN_REQUIRE_2FA`); no email password reset
 - ⬜ **Automatic renewal reminders** to customers (the list exists; sending does not)
 - ⬜ Referral reward screens (depends on 3.4)
-Deployment: production database migrated through 0104 and the first super admin created. The production API currently runs the first admin release; the later admin screens (outreach, usage, AI cost, richer roles) are committed on a branch and not yet deployed. The admin web app is not hosted yet.
+Deployment: production database migrated (through 0105) and the first super admin created; all admin API endpoints, including outreach, usage, AI cost and richer roles, are live on production. The admin web app is not hosted yet (it runs locally against the production API).
 
 ### 3.6 Improved offline capability
 
