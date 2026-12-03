@@ -42,6 +42,7 @@ import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_product_images_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/desktop_add_item_image_editor_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/duplicate_item_name_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/reorderable_item_gallery_strip.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternatives_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/general_information_section.dart';
@@ -652,8 +653,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       final saleTaxMode = ItemPricingTaxCodec.salePriceTaxModeFrom(
         detailDto.customFields,
       );
+      // New items default to With Tax; items saved before a sale tax mode
+      // was stored were priced Without Tax, so keep that when editing them.
       if (saleTaxMode != null) {
         notifier.setSalePriceTaxMode(saleTaxMode);
+      } else {
+        notifier.hydrateSalePriceTaxMode(PriceTaxMode.withoutTax);
       }
 
       final batchMode = ItemInventoryTrackingCodec.batchModeFrom(
@@ -977,6 +982,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       return;
     }
 
+    if (!await _confirmDuplicateNameIfNeeded()) return;
+    if (!mounted) return;
+
     setState(() {
       _rackEmployeeError = null;
       _isSaving = true;
@@ -1093,6 +1101,31 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       }
       _showSaveError(InventoryErrorMapper.messageForSaveItem(error));
     }
+  }
+
+  /// Duplicate item names are allowed, but the user confirms first.
+  /// Returns false when the user cancels. A failed lookup never blocks saving.
+  Future<bool> _confirmDuplicateNameIfNeeded() async {
+    final name = ref.read(addItemFormProvider).itemName.trim();
+    if (name.isEmpty) return true;
+    final editItem = widget.editItem;
+    if (editItem != null &&
+        Validators.normalizeMasterName(editItem.name) ==
+            Validators.normalizeMasterName(name)) {
+      return true;
+    }
+    bool exists;
+    try {
+      final service = await ref.read(inventoryServiceProvider.future);
+      exists = await service.hasActiveItemNameConflict(
+        name,
+        excludeItemId: editItem?.id,
+      );
+    } on Object {
+      exists = false;
+    }
+    if (!exists || !mounted) return true;
+    return showDuplicateItemNameConfirmation(context, itemName: name);
   }
 
   void _revealFieldErrors() {
@@ -2073,6 +2106,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   Widget _buildUpperSectionCollapseHandle() {
     return Center(
+      // Highlighted (brand-tinted pill) so users notice the hidden details.
       child: IconButton(
         onPressed: _toggleUpperSectionExpanded,
         icon: AnimatedRotation(
@@ -2081,15 +2115,22 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           curve: _upperSectionCollapseCurve,
           child: const Icon(
             Icons.expand_more,
-            color: AppColors.textSecondary,
+            color: AppColors.primary,
+            size: 22,
           ),
         ),
         tooltip: _formDetailsExpanded
             ? 'Collapse item details'
             : 'Expand item details',
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.tabActiveTint,
+          hoverColor: AppColors.primary.withValues(alpha: 0.12),
+          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
+          shape: const StadiumBorder(),
+        ),
         visualDensity: VisualDensity.compact,
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 36, height: 28),
+        constraints: const BoxConstraints.tightFor(width: 44, height: 28),
       ),
     );
   }

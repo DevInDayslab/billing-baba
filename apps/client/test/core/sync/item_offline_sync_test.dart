@@ -17,7 +17,6 @@ import 'package:billing_baba/features/inventory/data/inventory_remote_data_sourc
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/inventory/data/item_local_source.dart';
 import 'package:billing_baba/features/inventory/data/item_location_local_source.dart';
-import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/inventory/data/item_master_repository.dart';
 import 'package:billing_baba/features/inventory/data/item_sync.dart';
@@ -170,26 +169,23 @@ void main() {
     expect(result, isNotNull);
   }
 
-  test('rejects duplicate item name locally', () async {
-    await repo.create(
+  test('allows duplicate item names and reports the conflict', () async {
+    final first = await repo.create(
       const CreateItemRequest(name: 'Widget A', baseUnit: 'piece'),
     );
 
+    expect(await repo.hasActiveNameConflict('widget a'), isTrue);
     expect(
-      () => repo.create(
-        const CreateItemRequest(name: 'widget a', baseUnit: 'piece'),
-      ),
-      throwsA(
-        isA<InventoryException>().having(
-          (e) => e.message,
-          'message',
-          'Item with this name already exists.',
-        ),
-      ),
+      await repo.hasActiveNameConflict('widget a', excludeItemId: first.id),
+      isFalse,
+    );
+
+    await repo.create(
+      const CreateItemRequest(name: 'widget a', baseUnit: 'piece'),
     );
 
     final listed = await items.listActive('biz-1');
-    expect(listed, hasLength(1));
+    expect(listed, hasLength(2));
   });
 
   test(

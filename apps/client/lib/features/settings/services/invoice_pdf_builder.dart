@@ -22,8 +22,11 @@ class InvoiceData {
     required this.tax,
     required this.total,
     this.logoBytes,
+    this.title = 'TAX INVOICE',
   });
 
+  /// Heading printed above the document number (e.g. "DELIVERY CHALLAN").
+  final String title;
   final String invoiceNo;
   final DateTime date;
   final String? customerName;
@@ -339,7 +342,7 @@ class InvoicePdfBuilder {
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
-                  pw.Text('TAX INVOICE', style: company(emphasized: true)),
+                  pw.Text(invoice.title, style: company(emphasized: true)),
                   pw.Text('No: ${invoice.invoiceNo}', style: body()),
                   pw.Text(
                     'Date: ${_regularDateFormat.format(invoice.date)}',

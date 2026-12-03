@@ -22,6 +22,22 @@ abstract final class SaleInvoicePrintActions {
     );
   }
 
+  /// Previews the invoice laid out as a delivery challan. Pricing visibility
+  /// follows the "print amount on delivery challan" setting.
+  static Future<void> previewAsDeliveryChallan(
+    BuildContext context,
+    WidgetRef ref,
+    String invoiceId, {
+    String? filename,
+  }) {
+    return DocumentPrintActions.preview(
+      context,
+      ref,
+      PrintRequest.saleInvoiceAsDeliveryChallan(invoiceId),
+      filename: filename,
+    );
+  }
+
   static Future<void> print(
     BuildContext context,
     WidgetRef ref,

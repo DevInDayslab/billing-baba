@@ -27,7 +27,11 @@ Future<Set<PartyExportField>?> showPartyExportDialog(
   required String actionLabel,
   required int partyCount,
 }) async {
-  final choice = await _show(context, partyCount: partyCount, label: actionLabel);
+  final choice = await _show(
+    context,
+    partyCount: partyCount,
+    label: actionLabel,
+  );
   return choice?.fields;
 }
 
@@ -73,8 +77,7 @@ class _PartyExportDialogState extends State<_PartyExportDialog> {
 
   String get _actionLabel => widget.actionLabel ?? _format.actionLabel;
 
-  bool get _allSelected =>
-      _selected.length == PartyExportField.values.length;
+  bool get _allSelected => _selected.length == PartyExportField.values.length;
 
   void _toggle(PartyExportField field, bool value) {
     setState(() {

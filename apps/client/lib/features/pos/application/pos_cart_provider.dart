@@ -247,12 +247,36 @@ class PosCart extends _$PosCart {
   }
 
   /// Swaps a cart line's product while keeping qty, discount, and stock flags.
+  ///
+  /// If [newItem] is already in the cart on another line, the replaced line's
+  /// quantity is merged into that line instead of creating a duplicate row.
   void replaceLineItem(String oldItemId, PosItem newItem) {
     final index = state.items.indexWhere((c) => c.item.id == oldItemId);
     if (index < 0) return;
 
     final existing = state.items[index];
     final live = _livePosItem(newItem) ?? newItem;
+    if (live.id == oldItemId) return;
+
+    final targetIndex = state.items.indexWhere((c) => c.item.id == live.id);
+    if (targetIndex >= 0) {
+      final target = state.items[targetIndex];
+      final merged = _applyWholesaleQtyPricing(
+        target.copyWith(
+          item: live,
+          allowInsufficientStock:
+              target.allowInsufficientStock || existing.allowInsufficientStock,
+        ),
+        target.quantity + existing.quantity,
+      );
+      final updated = List<CartItem>.from(state.items);
+      updated[targetIndex] = merged;
+      updated.removeAt(index);
+      state = state.copyWith(items: updated);
+      _syncSinglePaymentAmount();
+      return;
+    }
+
     final updated = List<CartItem>.from(state.items);
     updated[index] = CartItem(
       item: live,

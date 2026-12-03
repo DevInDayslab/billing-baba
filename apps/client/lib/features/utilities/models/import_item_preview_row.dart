@@ -18,6 +18,8 @@ class ImportItemPreviewRow {
     this.issueMessage,
     this.isSelected = false,
     this.importForm,
+    this.matchingItemId,
+    this.sameNameAsEarlierRow = false,
   });
 
   final String id;
@@ -35,8 +37,16 @@ class ImportItemPreviewRow {
   final bool isSelected;
   final AddItemFormState? importForm;
 
+  /// Existing inventory item with the same name, if any.
+  final String? matchingItemId;
+
+  /// True when an earlier row in the same file has this name.
+  final bool sameNameAsEarlierRow;
+
   bool get canImport =>
       status == ImportRowStatus.valid && isSelected && importForm != null;
+
+  bool get hasNameConflict => matchingItemId != null || sameNameAsEarlierRow;
 
   ImportItemPreviewRow copyWith({
     ImportRowStatus? status,
@@ -59,6 +69,8 @@ class ImportItemPreviewRow {
       issueMessage: issueMessage ?? this.issueMessage,
       isSelected: isSelected ?? this.isSelected,
       importForm: importForm ?? this.importForm,
+      matchingItemId: matchingItemId,
+      sameNameAsEarlierRow: sameNameAsEarlierRow,
     );
   }
 }
@@ -68,9 +80,12 @@ class ImportItemsResult {
     required this.successCount,
     required this.failedCount,
     required this.skippedCount,
+    this.mergedCount = 0,
     this.errors = const [],
   });
 
+  /// Rows folded into another item (existing or another row) when merging.
+  final int mergedCount;
   final int successCount;
   final int failedCount;
   final int skippedCount;

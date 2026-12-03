@@ -201,6 +201,8 @@ class PrintService {
       PurchaseBillPrintRequest(:final id) => 'purchase_bill_$id',
       EstimatePrintRequest(:final id) => 'quotation_$id',
       ProformaInvoicePrintRequest(:final id) => 'proforma_$id',
+      DeliveryChallanPrintRequest(:final id, isFromSaleInvoice: true) =>
+        'invoice_challan_$id',
       DeliveryChallanPrintRequest(:final id) => 'challan_$id',
       CreditNotePrintRequest(:final id) => 'credit_note_$id',
       DebitNotePrintRequest(:final id) => 'debit_note_$id',

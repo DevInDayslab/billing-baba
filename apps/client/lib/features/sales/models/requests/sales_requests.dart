@@ -151,8 +151,44 @@ class CreatePaymentRequest {
     this.tdsRate,
     this.tdsAmount,
     this.bankAccountId,
+    this.id,
   });
 
+  /// Rebuilds a request persisted with [toJson] (pending-payment outbox).
+  factory CreatePaymentRequest.fromJson(Map<String, dynamic> json) {
+    final allocations = json['allocations'];
+    return CreatePaymentRequest(
+      id: json['id'] as String?,
+      partyId: json['party_id'] as String,
+      direction: json['direction'] as String,
+      amount: json['amount'] as String,
+      paymentMode: json['payment_mode'] as String,
+      paymentDate: json['payment_date'] as String?,
+      referenceNumber: json['reference_number'] as String?,
+      notes: json['notes'] as String?,
+      discountAmount: json['discount_amount'] as String?,
+      balanceAfterPayment: json['balance_after_payment'] as String?,
+      shortPaymentHandling: json['short_payment_handling'] as String?,
+      shortfallAmount: json['shortfall_amount'] as String?,
+      allocations: [
+        if (allocations is List)
+          for (final allocation in allocations)
+            PaymentAllocationRequest.fromJson(
+              Map<String, dynamic>.from(allocation as Map),
+            ),
+      ],
+      source: json['source'] as String? ?? 'manual',
+      tdsSectionId: json['tds_section_id'] as String?,
+      tdsRate: json['tds_rate'] as String?,
+      tdsAmount: json['tds_amount'] as String?,
+      bankAccountId: json['bank_account_id'] as String?,
+    );
+  }
+
+  /// Client-generated payment id. The server stores the payment under this id
+  /// and treats a repeated create with the same id as a no-op, so offline
+  /// retries never duplicate and the local ledger copy keeps the same id.
+  final String? id;
   final String partyId;
   final String direction;
   final String amount;
@@ -171,7 +207,29 @@ class CreatePaymentRequest {
   final String? tdsAmount;
   final String? bankAccountId;
 
+  CreatePaymentRequest withId(String paymentId) => CreatePaymentRequest(
+    id: paymentId,
+    partyId: partyId,
+    direction: direction,
+    amount: amount,
+    paymentMode: paymentMode,
+    paymentDate: paymentDate,
+    referenceNumber: referenceNumber,
+    notes: notes,
+    discountAmount: discountAmount,
+    balanceAfterPayment: balanceAfterPayment,
+    shortPaymentHandling: shortPaymentHandling,
+    shortfallAmount: shortfallAmount,
+    allocations: allocations,
+    source: source,
+    tdsSectionId: tdsSectionId,
+    tdsRate: tdsRate,
+    tdsAmount: tdsAmount,
+    bankAccountId: bankAccountId,
+  );
+
   Map<String, dynamic> toJson() => {
+    if (id != null) 'id': id,
     'party_id': partyId,
     'direction': direction,
     'amount': amount,
@@ -206,6 +264,14 @@ class PaymentAllocationRequest {
   final String? salesDocumentId;
   final String? purchaseDocumentId;
   final String allocatedAmount;
+
+  factory PaymentAllocationRequest.fromJson(Map<String, dynamic> json) {
+    return PaymentAllocationRequest(
+      allocatedAmount: json['allocated_amount'] as String,
+      salesDocumentId: json['sales_document_id'] as String?,
+      purchaseDocumentId: json['purchase_document_id'] as String?,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     if (salesDocumentId != null) 'sales_document_id': salesDocumentId,

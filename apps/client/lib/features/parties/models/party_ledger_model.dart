@@ -24,16 +24,16 @@ enum PartyLedgerFilter {
   bool matches(PartyLedgerTransactionModel transaction) => switch (this) {
     PartyLedgerFilter.all => true,
     PartyLedgerFilter.sales =>
-      (transaction.source == 'sales_documents' &&
+      (transaction.ledgerSource == 'sales_documents' &&
               transaction.sourceType != 'sales_return') ||
           transaction.source == 'sale_fa_batches' ||
           transaction.source == 'job_work_orders',
     PartyLedgerFilter.purchases =>
-      (transaction.source == 'purchase_documents' &&
+      (transaction.ledgerSource == 'purchase_documents' &&
               transaction.sourceType != 'purchase_return') ||
           transaction.source == 'purchase_fa_batches' ||
           transaction.source == 'expenses',
-    PartyLedgerFilter.payments => transaction.source == 'payments',
+    PartyLedgerFilter.payments => transaction.ledgerSource == 'payments',
     PartyLedgerFilter.returns =>
       transaction.sourceType == 'sales_return' ||
           transaction.sourceType == 'purchase_return',
@@ -116,7 +116,32 @@ class PartyLedgerTransactionModel {
   final String? direction;
   final String? paymentStatus;
 
-  bool get isPayment => source == 'payments';
+  bool get isPayment => ledgerSource == 'payments';
+
+  /// Source used for routing/actions. Payments mirrored locally are stored as
+  /// sales/purchase document rows with type `payment_in` / `payment_out`
+  /// (see `PartyPaymentLedgerLocalSync`); those are normalized to `payments`
+  /// so they open the payment screens instead of the sale/purchase editors.
+  String get ledgerSource {
+    if (_isMirroredPaymentIn || _isMirroredPaymentOut) return 'payments';
+    return source.isNotEmpty ? source : (referenceType ?? '');
+  }
+
+  /// Payment direction (`received` / `paid`), including mirrored payment rows.
+  String? get ledgerDirection {
+    if (_isMirroredPaymentIn) return 'received';
+    if (_isMirroredPaymentOut) return 'paid';
+    return direction;
+  }
+
+  bool get _isMirroredPaymentIn =>
+      (source == 'sales_documents' || referenceType == 'sales_documents') &&
+      sourceType == 'payment_in';
+
+  bool get _isMirroredPaymentOut =>
+      (source == 'purchase_documents' ||
+          referenceType == 'purchase_documents') &&
+      sourceType == 'payment_out';
 }
 
 class PartyLedgerModel {

@@ -51,6 +51,7 @@ import 'package:billing_baba/shared/utils/clear_zero_decimal_on_focus.dart';
 import 'package:billing_baba/shared/utils/gstin_auto_verification.dart';
 import 'package:billing_baba/shared/utils/gstin_validator.dart';
 import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
+import 'package:billing_baba/shared/utils/indian_address_parser.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
@@ -1463,6 +1464,47 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     _billingCountry = _savedBillingCountry;
   }
 
+  /// When the one-line billing summary holds text that the structured parts
+  /// don't describe (GST autofill, or text typed into the summary), split it
+  /// into parts so opening the detailed view doesn't wipe the address.
+  void _syncSavedBillingPartsFromSummary() {
+    final summary = _billingAddressController.text.trim();
+    if (summary.isEmpty) return;
+    final composed = _composeAddress(
+      addressLine: _savedBillingAddressLine,
+      city: _savedBillingCity,
+      state: _savedBillingState,
+      pincode: _savedBillingPincode,
+      country: _savedBillingCountry,
+    );
+    if (summary == composed.trim()) return;
+
+    final parsed = IndianAddressParser.parse(summary);
+    _savedBillingAddressLine = parsed.addressLine;
+    _savedBillingCity = parsed.city;
+    _savedBillingPincode = parsed.pincode;
+    if (parsed.state != null) _savedBillingState = parsed.state!;
+  }
+
+  void _syncSavedShippingPartsFromSummary() {
+    final summary = _shippingAddressController.text.trim();
+    if (summary.isEmpty) return;
+    final composed = _composeAddress(
+      addressLine: _savedShippingAddressLine,
+      city: _savedShippingCity,
+      state: _savedShippingState,
+      pincode: _savedShippingPincode,
+      country: _savedShippingCountry,
+    );
+    if (summary == composed.trim()) return;
+
+    final parsed = IndianAddressParser.parse(summary);
+    _savedShippingAddressLine = parsed.addressLine;
+    _savedShippingCity = parsed.city;
+    _savedShippingPincode = parsed.pincode;
+    if (parsed.state != null) _savedShippingState = parsed.state!;
+  }
+
   void _restoreShippingDetailedDraft() {
     _shippingAddressLineController.text = _savedShippingAddressLine;
     _shippingCityController.text = _savedShippingCity;
@@ -1748,6 +1790,14 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         _state = data.state;
         _billingDetailState = data.state;
         _savedBillingState = data.state;
+      }
+
+      // Store structured parts too, so the detailed view and the saved party
+      // record (address line / city / pincode) match the autofilled address.
+      if (billingWasEmpty && data.address.trim().isNotEmpty) {
+        _syncSavedBillingPartsFromSummary();
+        _restoreBillingDetailedDraft();
+        if (_shippingSameAsBilling) _syncShippingFromBilling();
       }
 
       _gstType = GstinVerificationAutofill.gstTypeForVerifiedDetails(data);
@@ -3224,8 +3274,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 child: SaleGenericSelectDropdown(
                   value: _partyGroupSubgroup,
                   options: [
-                    if (_partyGroupSubgroup.isNotEmpty)
-                      _partyGroupSubgroupNone,
+                    if (_partyGroupSubgroup.isNotEmpty) _partyGroupSubgroupNone,
                     ...subgroupNames,
                   ],
                   hintText: 'Select subgroup',
@@ -3730,6 +3779,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
               if (_showDetailedBillingAddress) {
                 _showDetailedBillingAddress = false;
               } else {
+                _syncSavedBillingPartsFromSummary();
                 _restoreBillingDetailedDraft();
                 _showDetailedBillingAddress = true;
                 _applyShippingAutoFillFromBilling(
@@ -3780,6 +3830,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                       if (_shippingSameAsBilling) {
                         _syncShippingFromBilling(includeOpenBillingDraft: true);
                       } else {
+                        _syncSavedShippingPartsFromSummary();
                         _restoreShippingDetailedDraft();
                       }
                       _showDetailedShippingAddress = true;

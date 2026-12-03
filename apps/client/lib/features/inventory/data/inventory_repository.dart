@@ -624,6 +624,11 @@ class InventoryRepository {
     return _remote.getItem(id);
   }
 
+  Future<bool> hasActiveItemNameConflict(
+    String name, {
+    String? excludeItemId,
+  }) => _items.hasActiveNameConflict(name, excludeItemId: excludeItemId);
+
   Future<Map<String, List<String>>> getAlternativesIndex() =>
       _itemAlternatives?.groupedAlternativeItemIds() ??
       _remote.getAlternativesIndex();

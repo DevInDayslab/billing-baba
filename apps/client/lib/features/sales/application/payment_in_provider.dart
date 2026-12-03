@@ -385,11 +385,15 @@ class PaymentInRecords extends _$PaymentInRecords {
     });
   }
 
-  Future<String?> deletePayment(String paymentId) async {
+  /// Pass [partyId] so that party's ledger/timeline refreshes too.
+  Future<String?> deletePayment(String paymentId, {String? partyId}) async {
     try {
       final service = await ref.read(salesServiceProvider.future);
       await service.deletePayment(paymentId);
-      refreshAfterPaymentIn(ref);
+      refreshAfterPaymentIn(
+        ref,
+        context: (partyId: partyId, itemIds: const <String>[]),
+      );
       return null;
     } catch (error) {
       return SalesErrorMapper.messageFor(error);

@@ -188,7 +188,7 @@ class AddItemFormState {
     this.salePrice = 0,
     this.salePriceDiscount = 0,
     this.salePriceDiscountKind = PriceDiscountKind.percentage,
-    this.salePriceTaxMode = PriceTaxMode.withoutTax,
+    this.salePriceTaxMode = PriceTaxMode.withTax,
     this.wholesalePrice = 0,
     this.wholesalePriceTaxMode = PriceTaxMode.withoutTax,
     this.wholesaleSectionVisible = false,

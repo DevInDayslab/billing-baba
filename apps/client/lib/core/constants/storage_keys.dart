@@ -115,6 +115,10 @@ abstract final class StorageKeys {
   static String syncPullCursorFor(String businessId) =>
       'sync_pull_cursor_$businessId';
 
+  /// JSON list of payments saved offline that the server has not confirmed.
+  static String pendingPaymentsFor(String businessId) =>
+      'pending_payments_$businessId';
+
   /// `<appVersion>|<iso8601>` of the last successful device registration.
   static String syncDeviceRegisteredFor(String businessId) =>
       'sync_device_registered_$businessId';

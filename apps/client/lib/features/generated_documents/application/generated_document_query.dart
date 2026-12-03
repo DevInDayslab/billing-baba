@@ -29,6 +29,8 @@ GeneratedDocumentQuery? generatedDocumentQueryForPrintRequest(
       sourceType: 'sale_document',
       sourceId: id,
     ),
+    // A sale invoice previewed as a challan is ad hoc — never cloud-cached.
+    DeliveryChallanPrintRequest(isFromSaleInvoice: true) => null,
     DeliveryChallanPrintRequest(:final id) => GeneratedDocumentQuery(
       documentKind: 'delivery_challan_pdf',
       sourceType: 'sale_document',

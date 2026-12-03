@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
 import 'package:billing_baba/features/print/models/printable_document.dart';
+import 'package:billing_baba/features/print/models/printable_document_kind.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/invoice_preview_widget.dart';
 import 'package:billing_baba/features/settings/services/invoice_pdf_builder.dart';
@@ -68,6 +69,9 @@ abstract final class InvoicePrintDocumentService {
         DateTime.tryParse(document.metadata.documentDate) ?? DateTime.now();
 
     return InvoiceData(
+      title: document.kind == PrintableDocumentKind.deliveryChallan
+          ? 'DELIVERY CHALLAN'
+          : 'TAX INVOICE',
       invoiceNo: document.metadata.displayNumber,
       date: date,
       customerName: document.party?.dto.name,

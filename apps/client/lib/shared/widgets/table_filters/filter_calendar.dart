@@ -1,8 +1,8 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_date_range_picker.dart'
     show SaleDateRangePickerAnchor;
+import 'package:billing_baba/shared/utils/date_input_formatter.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 /// Inline single-month calendar — same visual language as [SaleDateRangePickerAnchor].
@@ -223,9 +223,8 @@ class _MonthGrid extends StatelessWidget {
 /// Parses and formats DD/MM/YYYY dates for filter inputs.
 abstract final class FilterDateFormat {
   static final format = DateFormat('dd/MM/yyyy');
-  static final inputFormatter = FilteringTextInputFormatter.allow(
-    RegExp('[0-9/]'),
-  );
+  static const DateInputMaskFormatter inputFormatter =
+      DateInputMaskFormatter.ddMMyyyy;
 
   static String formatDate(DateTime date) => format.format(date);
 

@@ -141,8 +141,14 @@ class SaleInvoiceTableActions {
         await context.push('${AppRoutes.duplicateSale}/${invoice.id}');
       case 'clone_with_alternatives':
         await _handleCloneWithAlternatives(context, ref, invoice);
-      case 'generate_e_invoice':
       case 'preview_delivery_challan':
+        await SaleInvoicePrintActions.previewAsDeliveryChallan(
+          context,
+          ref,
+          invoice.id,
+          filename: '${filename}_challan',
+        );
+      case 'generate_e_invoice':
       case 'view_history':
         _showComingSoon(context, action);
       case 'cancel_transaction':

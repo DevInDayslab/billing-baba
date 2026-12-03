@@ -41,10 +41,12 @@ abstract final class PartyActions {
     if (group == null || group == party.partyGroup.trim()) return;
 
     try {
-      await ref.read(partyListProvider.notifier).updatePartyGroup(
-        party.id,
-        group,
-      );
+      await ref
+          .read(partyListProvider.notifier)
+          .updatePartyGroup(
+            party.id,
+            group,
+          );
       messenger?.showSnackBar(
         SnackBar(
           content: Text(
