@@ -148,6 +148,11 @@ const envSchema = z.object({
     if (value === '' || value === undefined) return 90;
     return Number(value);
   }, z.number().int().positive().default(90)),
+  /** Billing Baba AI inbound WhatsApp: off (default) | log (store only) | echo (dev: reply with the received text) | assistant (Billing Baba AI). */
+  WHATSAPP_ASSISTANT_MODE: z.preprocess(
+    emptyToUndefined,
+    z.enum(['off', 'log', 'echo', 'assistant']).optional(),
+  ),
   NOTIFICATION_IDEMPOTENCY_TTL_HOURS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 24;
     return Number(value);
@@ -198,6 +203,20 @@ const envSchema = z.object({
     if (value === '' || value === undefined) return 3600;
     return Number(value);
   }, z.number().int().positive().default(3600)),
+  /** Admin panel: its own signing secret, never shared with customer JWTs. */
+  ADMIN_JWT_SECRET: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .min(32, 'ADMIN_JWT_SECRET must be at least 32 characters')
+      .optional(),
+  ),
+  /** Off by default for now; set true to require authenticator-app 2FA at sign-in. */
+  ADMIN_REQUIRE_2FA: z.preprocess((value) => {
+    if (value === '' || value === undefined) return undefined;
+    if (typeof value === 'string') return value.toLowerCase() === 'true';
+    return Boolean(value);
+  }, z.boolean().optional()),
   ENFORCE_ACCOUNT_LICENSE: z.preprocess((value) => {
     if (value === '' || value === undefined) return undefined;
     if (typeof value === 'string') {
@@ -243,6 +262,7 @@ export type AppConfig = {
   twilioContentSidPaymentLink?: string;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
+  whatsappAssistantMode: 'off' | 'log' | 'echo' | 'assistant';
   /** True when all required S3 credentials are present. */
   storageConfigured: boolean;
   s3Endpoint?: string;
@@ -259,7 +279,14 @@ export type AppConfig = {
   storageUploadUrlTtlSeconds: number;
   storageDownloadUrlTtlSeconds: number;
   enforceAccountLicense: boolean;
+  /** Null when ADMIN_JWT_SECRET is unset: admin routes then answer 503. */
+  admin: AdminConfig | null;
   integration: IntegrationConfig | null;
+};
+
+export type AdminConfig = {
+  jwtSecret: string;
+  require2fa: boolean;
 };
 
 export type AppleConfig = {
@@ -443,6 +470,7 @@ export function loadAppConfig(): AppConfig {
     twilioContentSidPaymentLink: env.TWILIO_CONTENT_SID_PAYMENT_LINK,
     invoiceShareExpiryDays: env.INVOICE_SHARE_EXPIRY_DAYS,
     notificationIdempotencyTtlHours: env.NOTIFICATION_IDEMPOTENCY_TTL_HOURS,
+    whatsappAssistantMode: env.WHATSAPP_ASSISTANT_MODE ?? 'off',
     storageConfigured,
     s3Endpoint: env.S3_ENDPOINT,
     s3Bucket: env.S3_BUCKET,
@@ -457,6 +485,12 @@ export function loadAppConfig(): AppConfig {
     storageUploadUrlTtlSeconds: env.STORAGE_UPLOAD_URL_TTL_SECONDS,
     storageDownloadUrlTtlSeconds: env.STORAGE_DOWNLOAD_URL_TTL_SECONDS,
     enforceAccountLicense: env.ENFORCE_ACCOUNT_LICENSE ?? true,
+    admin: env.ADMIN_JWT_SECRET
+      ? {
+          jwtSecret: env.ADMIN_JWT_SECRET,
+          require2fa: env.ADMIN_REQUIRE_2FA ?? false,
+        }
+      : null,
     integration: loadIntegrationConfig(process.env),
   };
 }

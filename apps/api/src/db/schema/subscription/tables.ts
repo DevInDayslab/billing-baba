@@ -106,9 +106,16 @@ export const subscriptionPayments = pgTable(
       .notNull()
       .default('created'),
     paidAt: timestamptz('paid_at'),
+    /** Coupon applied at checkout (no FK: keeps this table free of a cycle with coupons). */
+    couponId: uuid('coupon_id'),
+    couponCode: text('coupon_code'),
+    /** Catalogue price before the coupon; `amount` is what Razorpay charges. */
+    originalAmount: money('original_amount'),
+    discountAmount: money('discount_amount'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (table) => [
+    index('idx_subscription_payments_coupon').on(table.couponId),
     uniqueIndex('uq_subscription_payments_razorpay_order_id')
       .on(table.razorpayOrderId)
       .where(sql`${table.razorpayOrderId} IS NOT NULL`),

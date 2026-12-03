@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/subscription/domain/models/coupon_preview.dart';
 import 'package:billing_baba/features/subscription/data/subscription_api.dart';
 import 'package:billing_baba/features/subscription/domain/models/create_order_result.dart';
 import 'package:billing_baba/features/subscription/domain/models/current_subscription.dart';
@@ -31,8 +32,18 @@ class SubscriptionRepository {
     return items.map(_mapHistory).toList();
   }
 
-  Future<CreateOrderResult> createOrder({required String planId}) {
-    return _api.createOrder(planId: planId);
+  Future<CreateOrderResult> createOrder({
+    required String planId,
+    String? couponCode,
+  }) {
+    return _api.createOrder(planId: planId, couponCode: couponCode);
+  }
+
+  Future<CouponPreview> validateCoupon({
+    required String planId,
+    required String code,
+  }) {
+    return _api.validateCoupon(planId: planId, code: code);
   }
 
   Future<VerifyPaymentResult> verifyPayment({

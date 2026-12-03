@@ -1,0 +1,257 @@
+# Billing Baba — Phase 2 Scope
+
+Status: **Draft for review.** This document defines *what* Phase 2 includes. Implementation planning, estimates and sequencing come afterwards, as a separate document.
+
+Related: [WhatsApp AI technical analysis](./whatsapp-ai-assistant-plan.md) (input for items 2 and 3 only).
+
+---
+
+## 1. Purpose
+
+Phase 1 delivered the offline-first billing, inventory, parties, purchases, payments, reports and sync platform, plus subscriptions and collaboration. Phase 2 focuses on **growth, assistance and operability**:
+
+- **Grow** the customer base (coupons, referrals, WhatsApp onboarding).
+- **Assist** users with an AI assistant on WhatsApp and in-product.
+- **Operate** the business (admin panel, licence management).
+- **Harden** the core product (stronger offline use, local backup).
+- **Win switchers** by letting businesses bring their existing data from Tally, Vyapar and Busy.
+
+## 2. Scope at a glance
+
+| # | Feature | Area | Type | Status |
+|---|---------|------|------|--------|
+| 1 | Coupon codes at checkout | Subscriptions / Payments | New | ✅ Done |
+| 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
+| 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
+| 4 | Refer & Earn | Growth | New | ⬜ Not started |
+| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (reminder sending and referral screens pending) |
+| 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ⬜ Policy not implemented |
+| 7 | Backup to computer | Client / Backup | Improvement | ⬜ Not verified against scope |
+| 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ⬜ Not started (scope proposed) |
+
+Legend: ✅ done · 🟡 partly done or not yet verified · ⬜ not started.
+Status as of 2026-12-01. "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
+
+---
+
+## 3. Feature scope
+
+### 3.1 Coupon codes at checkout
+
+**Goal:** let users apply a coupon when buying or renewing a licence, reducing the payable amount.
+
+**In scope**
+- Coupon entry field in the checkout / buy-licence flow (desktop and mobile).
+- Server-side validation: valid, active, not expired, usage limit not exceeded, applicable to the selected plan/duration, per-user limit.
+- **Discount type: percentage only.** Each coupon has one percentage (X%) set by an admin; no flat-amount coupons.
+- Discounted amount passed to the payment gateway order; price breakdown shown (original, discount, payable).
+- Redemption recorded against the payment; coupon usage counts updated only on successful payment.
+- **Per-coupon tracking:** for every coupon code, the admin panel shows how many checkouts were started, how many completed (paid), discount given and revenue generated, with the list of purchases that used it.
+- **Admins create and manage coupons** (code, percentage, validity dates, usage limit, applicable plans), disable them, and view usage and reporting (see 3.5).
+
+**Decided:** coupons apply to the **Razorpay** checkout only (not Apple in-app purchases, whose pricing Apple controls).
+
+**Out of scope (for now):** stacking multiple coupons; coupons on Apple in-app purchases.
+
+**Today:** no coupon support. Checkout creates an order at catalogue price (`subscription.service.createOrder`).
+
+**Status: ✅ Done.** Percentage coupons with cap, validity, total and per-account limits and plan applicability; server-side validation and preview endpoint; Razorpay charged the discounted amount; redemption recorded in the paid-payment transaction (idempotent, abandoned checkouts do not consume it); admin create / edit / deactivate with per-coupon started, paid, discount and revenue reporting; coupon field on mobile and desktop checkout; WhatsApp payment links accept a coupon code in the API. Live on the production API.
+Not verified: a real Razorpay payment with a coupon; the Flutter coupon UI on a device. Left for later: asking for a coupon inside the WhatsApp chat flow.
+
+### 3.2 Billing Baba AI
+
+**Goal:** an assistant that performs everyday billing tasks and answers questions, in English, Hindi and Hinglish.
+
+**In scope**
+- **Create sales invoices and quotations** from natural-language requests, with a preview and explicit user confirmation before anything is saved.
+- **Add parties** (customers and suppliers).
+- **Answer business questions** from real data (sales, purchases, outstanding receivables/payables, top customers, stock), never from AI estimates.
+- **Explain accounting terminology** (e.g. challan, quotation vs invoice, GST terms).
+- **Software guidance and FAQ support** (how to create a purchase bill, renew a licence, add a party, troubleshooting).
+- All financial values (tax, totals, numbering, stock, ledgers) computed by existing Billing Baba logic, not by the AI.
+- Business-level data isolation, role/licence checks and audit trail.
+- **Access:** available to the **business owner only** (not manager or staff roles), and only for **paid (licensed) accounts**, with **no message cap** on paid plans. Free/unlicensed users do not get the assistant; they only get the WhatsApp onboarding and purchase flow (see 3.3). Technical abuse protection (per-minute rate limits, spend alerts) still applies so "unlimited" cannot be exploited, but there is no product-level quota.
+
+**Delivery channel:** WhatsApp first (see 3.3). In-app chat entry point is a possible later extension; not committed in this scope.
+
+**Out of scope (for now):** editing/cancelling/deleting existing documents through AI; purchase-bill creation, payment recording and image/handwritten-bill billing (candidates for a later increment, detailed in the technical analysis).
+
+**Today:** no assistant. Existing building blocks: Gemini integration, supplier-invoice parsing, sales/party services, reports.
+
+### 3.3 WhatsApp integration
+
+**Goal:** let users start and run parts of their business through WhatsApp.
+
+**In scope**
+- **Full onboarding via WhatsApp, end to end:** a new user can register, enrol their business on Billing Baba and **buy a plan** without installing or opening the app. Steps: create account (WhatsApp-verified number), collect business name, address, GSTIN (validated) and basic settings, create the business, then purchase a licence in chat (Razorpay payment link; coupons and referral codes can be applied). On successful payment the licence is activated and the user is told the assistant is now unlocked.
+- Link an existing Billing Baba account securely, and support users with multiple businesses.
+- Accounts created this way still need to be usable in the Billing Baba app (same account/phone), and the business must reach the user's devices via sync.
+- **Billing Baba Storage Drive via WhatsApp:** upload documents (PDFs, images, invoices, receipts), automatic categorisation, natural-language search, retrieve documents back on WhatsApp, kept in sync with the user's Billing Baba account.
+- Inbound/outbound text, media (images, PDFs), voice notes and confirmation buttons; persistent conversation context; secure webhook handling.
+
+**Dependencies / open points**
+- **Storage Drive does not exist as a product yet** (only the underlying storage foundation). The team will define its scope (categories, quotas, in-app UI) separately as a spike; the WhatsApp interface depends on that outcome.
+- WhatsApp provider: decided to stay on Twilio; WhatsApp sender/number approval for the AI assistant is still required.
+- **No trial is defined**: free users can onboard and buy, but do not get the AI assistant. If a trial is wanted later, it needs separate rules.
+- Apple in-app purchase is not available in WhatsApp; the purchase flow is Razorpay-based.
+
+**Today:** outbound WhatsApp notifications (invoices, reminders) via Twilio only; no inbound handling.
+
+### 3.4 Refer & Earn
+
+**Goal:** drive acquisition through user referrals with trackable rewards.
+
+**In scope**
+- Unique referral code/link per user.
+- Referral capture at signup/onboarding (app and WhatsApp).
+- Referral tracking: referred user, status (signed up → purchased), timestamps.
+- **Reward: 30 extra licence days** added to the referrer's licence when the referred user completes their first paid licence purchase. Reward history visible to the user.
+- Fraud controls: no self-referral, one reward per referee, limits per user.
+- Admin visibility and configuration of reward rules and manual adjustment (see 3.5).
+
+**Decided:** the reward is extra licence days (30), not cash or credit. Rewards are not redeemed through coupons.
+
+**Also decided:** the **referred user gets no benefit**. The referrer's 30 days are granted only after the referred user's **first paid purchase** succeeds (not on signup).
+
+**Still to confirm:** cap on total reward days per referrer; what happens for a referrer with no active licence (days apply from purchase/renewal).
+
+**Today:** nothing exists.
+
+### 3.5 Admin panel
+
+**Goal:** an internal web panel to run licences, users and promotions without database access.
+
+**Decided:** the admin panel is a new web app **hosted on Vercel**, talking to the Billing Baba API (the API stays on its current host). Because it is internet-facing and privileged, it needs its own admin authentication and server-side permission checks in the API, not only UI-level hiding.
+
+**In scope**
+- **Multi-role access with permissions:** separate admin identities (not customer accounts), roles (e.g. super admin, support, sales/marketing, finance) with granular permissions, audit log of admin actions.
+- **User and business statistics:** signups, active users/businesses, plan distribution, revenue, trial/paid conversion, activity trends.
+- **Licence management:** view/search accounts and subscriptions, activate/extend/revoke licences, expiry tracking, upcoming-expiry list, renewal alerts (e.g. email/WhatsApp reminders to customers and internal alerts).
+- Management screens for coupons and referral rewards (3.1, 3.4).
+
+**Out of scope (for now):** customer-data editing and any access to customers' business transactions; admins see aggregates and account/licence info only.
+
+**Today:** no admin panel or admin identity. Subscriptions, plans and payments tables already exist; owner/manager/staff roles exist only inside customer businesses.
+
+**Status: ✅ Done** (`apps/admin`, API `/api/v1/admin/*`, see [admin-panel.md](./admin-panel.md)).
+- ✅ Separate admin identities, roles with granular permissions, custom roles, audit log, sign out everywhere
+- ✅ Statistics: signups, active accounts, plan distribution, revenue, free to paid conversion, trends, AI usage and cost
+- ✅ Account search and detail; licence activate, extend and revoke; expiring and recently expired list
+- ✅ Renewal outreach: contact log, coupon offer message, follow-ups, CSV export, usage counts
+- ✅ Coupon management and reporting (3.1)
+- 🟡 Email + password sign-in works; **2FA built but switched off for now** (`ADMIN_REQUIRE_2FA`); no email password reset
+- ⬜ **Automatic renewal reminders** to customers (the list exists; sending does not)
+- ⬜ Referral reward screens (depends on 3.4)
+Deployment: production database migrated through 0104 and the first super admin created. The production API currently runs the first admin release; the later admin screens (outreach, usage, AI cost, richer roles) are committed on a branch and not yet deployed. The admin web app is not hosted yet.
+
+### 3.6 Improved offline capability
+
+**Goal:** the app must work fully even if it hasn't been opened for several days (2–3+), including cold start with no network.
+
+**In scope**
+- Define and guarantee offline behaviour after multi-day inactivity: app opens, user stays signed in, billing/inventory/parties/payments/reports usable locally.
+- Auth: session survives expired access tokens while offline; refresh happens when connectivity returns, without forcing a logout.
+- Licence: **partly in place already.** The client caches the last server-verified licence and uses it on an offline cold start, until the plan's own expiry date (`account_entitlements_provider.dart`). What is missing is a defined policy: (a) no maximum staleness, so a licence revoked or refunded server-side keeps working offline until its expiry date; (b) no explicit grace window after expiry; (c) the licence gate starts as *unlicensed* on every cold start until the cache/server answers, so edits can be blocked briefly. Phase 2 defines the policy (e.g. maximum days offline before re-verification, grace after expiry) and removes the cold-start gap.
+- Sync resumes cleanly on reconnect (queued changes, conflicts, numbering) with clear sync-status indication.
+- Features that need the network (e.g. AI, WhatsApp, payments, PDF-by-link sharing) degrade gracefully with clear messaging.
+- Test matrix covering "closed for N days", airplane-mode cold start, token/licence expiry while offline.
+
+**Today:** local-first sync with cached entitlements exists; access tokens last 15 minutes and refresh tokens 30 days. Remaining gaps are to be confirmed in the technical review (e.g. gate defaults on cold start, behaviour of server-dependent screens).
+
+### 3.7 Backup to computer
+
+**Goal:** let users save a backup file to their computer (and restore from it).
+
+**In scope**
+- "Backup to computer" action on desktop (mobile keeps its existing manual export) writing the `.biba` backup to a user-chosen location/folder.
+- Optional scheduled/automatic backups to a chosen folder on desktop; retention (keep last N).
+- Restore from a chosen file with validation and clear warnings.
+- Backups exclude auth tokens. No encryption in Phase 2.
+
+**Today:** a `.biba` export/import, restore UI and auto-backup service already exist (`features/backup`). Scope here is exposing local-folder destination and scheduling/retention, not building backup from scratch.
+
+### 3.8 Import from Tally, Vyapar and Busy
+
+**Goal:** a business owner who has used another billing or accounting package can bring their existing data into Billing Baba and start working without re-typing anything. This removes the biggest barrier for switchers and supports WhatsApp and in-app onboarding.
+
+**Status: ⬜ Not started. This section is a proposal for review; items marked "to confirm" are open.**
+
+**In scope (proposed)**
+- **Import sources:** Tally (Tally Prime / ERP 9 exports), Vyapar and Busy. Each source gets its own reader that turns the export file into one common Billing Baba import format; the rest of the pipeline is shared.
+- **Data imported** (in priority order):
+  1. **Parties:** customers and suppliers with contact details, GSTIN, addresses and opening balances.
+  2. **Items:** name, unit, HSN/SAC, GST rate, sale and purchase price, opening stock.
+  3. **Opening balances:** party receivables/payables and stock values as at a chosen start date, so books begin correctly.
+  4. **Transaction history (to confirm):** past sales and purchase invoices, payments received and made, expenses, for reference and reports. Whether to import full history or only a recent period (for example the current financial year) is open.
+- **Guided flow (desktop first, mobile later):** choose source software → upload the export file → map or confirm columns → **preview** with counts (new, matched, skipped, errors) → import → downloadable report of anything skipped or failed.
+- **Validation and safety:** GSTIN, phone and HSN checks reusing existing validators; duplicate detection against data already in the business (match on GSTIN, phone, or name plus state) with a choice to skip, merge or create new; nothing is written until the user confirms the preview; the import runs as a single batch that can be **undone** as a whole immediately afterwards.
+- **Fits the existing architecture:** imported records are created through the normal services so numbering, ledgers, stock and tax rules stay in one place (no parallel calculation path), work offline-first, and sync to the user's other devices. Large files are processed in chunks with progress shown.
+- **Licensing and roles:** available to the business owner (to confirm: also manager), subject to the account's licence like other writes.
+- **Guidance:** short in-app help for each software explaining how to export from it, with screenshots, and a downloadable sample/template for anything we cannot read directly (Excel/CSV).
+
+**Out of scope (for now)**
+- Live or continuous sync with the other software; this is a one-time migration.
+- Importing attachments, images, users and permissions, or software-specific features with no Billing Baba equivalent (for example Tally's cost centres and multi-currency).
+- Reverse export from Billing Baba into those packages.
+
+**Open questions to confirm**
+1. Which file formats we commit to per product (for example Tally XML and Excel exports; Vyapar and Busy Excel/CSV exports or backup files). A sample export from a real user of each is needed before building the readers.
+2. How much transaction history to import and from which date.
+3. Whether the import is also offered through the WhatsApp onboarding flow (upload a file in chat) or in-app only.
+4. How duplicates should default (skip, merge or ask) and whether an admin-side tool should help support import problems (error report visible to staff, not customer data).
+
+**Today:** no import exists. A repository-level `vyapar-items.json` and the master item library hint at earlier item-import work, and a party-contact import was removed earlier; neither covers this scope.
+
+---
+
+## 4. Cross-cutting requirements
+
+- **Security & privacy:** data isolation per business, role-based access, audit logs, secure handling of uploaded documents, privacy policy/terms updates (AI, WhatsApp, referrals).
+- **Single source of truth:** the existing database and business logic remain authoritative; no parallel calculation paths.
+- **Licensing consistency:** every new capability respects subscription state.
+- **Observability & cost control:** usage tracking and limits for AI and WhatsApp messaging.
+- **Localisation:** English, Hindi, Hinglish for AI/WhatsApp user-facing content.
+- **Compliance:** GST invoicing rules unchanged; DPDP considerations for stored documents and conversations.
+
+## 5. Dependencies between features
+
+- Admin panel underpins coupons, referrals and licence management → **needed before** those can be operated without developer help.
+- Referral rewards may use coupon/licence-extension mechanisms → design together.
+- WhatsApp integration is the delivery channel for Billing Baba AI and onboarding; Storage Drive needs a product definition first.
+- Offline improvements affect licensing/auth, which coupons/referrals/admin licence actions also touch.
+- Import (3.8) writes through the normal sales, purchase, party and inventory services and relies on sync; it should land after those are stable, and can be offered inside the WhatsApp/in-app onboarding flow.
+
+## 6. Out of scope for Phase 2
+
+- Payments/transactions executed directly by AI without confirmation.
+- Third-party marketplace features, Karma Score (per earlier architecture non-goals).
+- Public API for third parties.
+- Web version of the full billing app.
+
+## 7. Open questions for decision
+
+**Decided**
+- Coupons: Razorpay only; created and managed from the admin panel.
+- Storage Drive: the team defines quotas and scope in a separate spike.
+- Admin panel: new web app hosted on Vercel; admins log in with **email + password + 2FA** (own credential store, so password hashing, reset flow, 2FA enrolment and lockout are part of the build). Admins see **aggregates and account/licence information only**, not customers' invoices or parties.
+- Offline licence policy: a device may stay offline up to **14 days** before it must re-verify its licence, plus a **3-day grace period** after that or after expiry. Past that, the app is read-only/preview until it reconnects.
+- WhatsApp: **stay on Twilio** for Phase 2 (no migration to Meta Cloud API now). The provider interface stays abstract so a later move remains possible. Twilio-specific work: inbound webhook, media fetch, interactive replies via the Content API, delivery-status callbacks instead of the current blocking poll.
+- Backup to computer: **desktop only, no encryption**. Mobile keeps its existing manual export.
+
+**Also decided**
+- Referral reward: **30 extra licence days** for the referrer.
+- AI assistant: **unlimited for all paid users**; not available to free users. Full onboarding and plan purchase through WhatsApp is available to everyone.
+
+**Also decided (latest)**
+- Coupons: percentage-based only, created by admins, with per-coupon checkout and revenue tracking.
+- Referral: referred user gets no benefit; reward only after the first paid purchase.
+- AI assistant: owner only.
+
+**Still open**
+0. **Import (3.8):** file formats per product, how much history to import, whether import is also offered via WhatsApp, and duplicate handling defaults (see 3.8).
+1. **Referral cap:** maximum total reward days per referrer, and behaviour when the referrer has no active licence.
+2. **Success metrics** for each feature (e.g. WhatsApp-onboarded signups, referral conversion, plan purchases through WhatsApp, AI task success rate).
+
+## 8. Next step
+
+Review and agree this scope (resolve the open questions), then produce the Phase 2 implementation plan: sequencing, architecture, data changes, risks and estimates.

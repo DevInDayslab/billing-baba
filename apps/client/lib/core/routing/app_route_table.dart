@@ -49,6 +49,7 @@ import 'package:billing_baba/features/other_income/presentation/add_other_income
 import 'package:billing_baba/features/other_products/presentation/other_products_accounts_page.dart';
 import 'package:billing_baba/features/other_products/presentation/other_products_page.dart';
 import 'package:billing_baba/features/parties/presentation/parties_page.dart';
+import 'package:billing_baba/features/referral/presentation/refer_and_earn_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/standalone_plans_frame.dart';
 import 'package:billing_baba/features/purchases/presentation/add_debit_note_page.dart';
@@ -1054,6 +1055,10 @@ GoRouter createAppRouter({
                 builder: (context, state) => const PaymentSuccessPage(),
               ),
             ],
+          ),
+          GoRoute(
+            path: AppRoutes.referAndEarn,
+            builder: (context, state) => const ReferAndEarnPage(),
           ),
           GoRoute(
             path: AppRoutes.saleScreen,

@@ -356,6 +356,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       iconColor: _SidebarTokens.plans,
       label: 'Plans & Pricing',
     ),
+    const _NavItem(
+      route: AppRoutes.referAndEarn,
+      icon: LucideIcons.gift,
+      iconColor: _SidebarTokens.plans,
+      label: 'Refer & Earn',
+    ),
   ];
 
   List<_NavItem> _visibleNavItems(PermissionService permissions) {

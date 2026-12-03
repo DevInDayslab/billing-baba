@@ -2,6 +2,7 @@ import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
+import 'package:billing_baba/features/referral/presentation/referral_code_section.dart';
 import 'package:billing_baba/features/subscription/application/apple/apple_iap_providers.dart';
 import 'package:billing_baba/features/subscription/application/apple/apple_iap_service.dart';
 import 'package:billing_baba/features/subscription/application/payment_state_provider.dart';
@@ -142,6 +143,7 @@ class _ReviewOrderSummaryPageState
 
         final pricing = SubscriptionServerPricing.fromPlanAmount(
           serverPlan.amount,
+          couponDiscountOnTaxable: session.couponDiscountOnTaxable,
         );
         final paymentState = ref.watch(paymentStateProvider);
         final isApple = AppConfig.useAppleBilling;
@@ -152,7 +154,6 @@ class _ReviewOrderSummaryPageState
                     data: (products) => products[serverPlan.id],
                   )
             : null;
-        final showCouponSection = AppConfig.subscriptionMockPayment;
 
         return Scaffold(
           backgroundColor: AppColors.background,
@@ -191,7 +192,7 @@ class _ReviewOrderSummaryPageState
                       const SizedBox(height: AppSpacing.md),
                       const _ServerPricingNotice(),
                     ],
-                    if (!isApple && showCouponSection) ...[
+                    if (!isApple) ...[
                       const SizedBox(height: AppSpacing.md),
                       CouponInputSection(
                         appliedCouponCode: session.appliedCouponCode,
@@ -207,6 +208,8 @@ class _ReviewOrderSummaryPageState
                             .removeCoupon(),
                       ),
                     ],
+                    const SizedBox(height: AppSpacing.md),
+                    const ReferralCodeSection(),
                     if (!isApple) ...[
                       const SizedBox(height: AppSpacing.md),
                       ExpandableGstinField(

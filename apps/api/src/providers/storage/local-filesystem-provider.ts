@@ -13,6 +13,7 @@ import type {
   MoveObjectParams,
   PutObjectParams,
   PutObjectResult,
+  PutStreamParams,
 } from './storage.types';
 import type { StorageProvider } from './storage-provider';
 
@@ -186,5 +187,14 @@ export class LocalFilesystemProvider implements StorageProvider {
       etag,
       contentLength: body.length,
     };
+  }
+
+  /** Development only: collects the stream, then writes it. */
+  async putStream(params: PutStreamParams): Promise<{ contentLength: number }> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of params.body) chunks.push(Buffer.from(chunk));
+    const body = Buffer.concat(chunks);
+    await this.putObject({ key: params.key, body, mimeType: params.mimeType });
+    return { contentLength: body.length };
   }
 }

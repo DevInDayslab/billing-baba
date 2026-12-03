@@ -168,6 +168,7 @@ abstract final class AppRoutes {
   static String settingsTab(String tabId) => '$settingsPreferences?tab=$tabId';
 
   static const plansPricing = '/plans-pricing';
+  static const referAndEarn = '/refer-and-earn';
 
   /// Plans & Pricing and the checkout pages under it.
   static bool isPlansPricingRoute(String path) =>

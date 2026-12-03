@@ -47,6 +47,11 @@ export const createSubscriptionRoutes = (
     app.get('/current', { preHandler: authOnly }, controller.getCurrent);
     app.get('/history', { preHandler: authOnly }, controller.getHistory);
     app.post('/create-order', { preHandler: authOnly }, controller.createOrder);
+    app.post(
+      '/coupons/validate',
+      { preHandler: authOnly },
+      controller.validateCoupon,
+    );
     app.post('/verify', { preHandler: authOnly }, controller.verify);
     app.post('/refresh', { preHandler: authOnly }, controller.refresh);
     app.post('/cancel', { preHandler: authOnly }, controller.cancel);
