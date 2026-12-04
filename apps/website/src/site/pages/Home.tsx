@@ -164,16 +164,6 @@ function Hero() {
                 See it in action
               </Btn>
             </Reveal>
-            <Reveal delay={0.24} className="mt-7 hidden sm:block">
-              <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[0.92rem] font-medium text-bb-ink-2 lg:justify-start">
-                {['GST-ready invoices', 'Works without internet', 'WhatsApp reminders'].map((t) => (
-                  <li key={t} className="flex items-center gap-1.5">
-                    <CheckCircle weight="fill" className="size-[1.1rem] text-bb-leaf" />
-                    {t}
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
           </div>
 
           {/* Desktop app, phone app, printed invoice and a WhatsApp reminder */}

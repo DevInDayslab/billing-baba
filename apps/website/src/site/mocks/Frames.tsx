@@ -117,19 +117,22 @@ export function PhoneFrame({
   className?: string;
   dark?: boolean;
 }) {
+  // Corners and bezel scale with the phone's own width (cqw), so a small phone
+  // keeps the same proportions as a large one instead of turning into a pill.
   return (
-    <div
-      className={cn(
-        'relative rounded-[2.6rem] p-[7px] shadow-[0_0_0_1.5px_rgb(21_17_43/90%),0_0_0_5px_rgb(21_17_43/8%),0_50px_80px_-30px_rgb(50_26_143/65%)]',
-        dark ? 'bg-[#0b0820]' : 'bg-bb-ink',
-        className,
-      )}
-    >
-      <div className="relative overflow-hidden rounded-[2.1rem] bg-white">
-        <Scaled width={390} height={800}>
-          {children}
-        </Scaled>
-        <span className="absolute left-1/2 top-[2.2%] h-[2.6%] w-[28%] -translate-x-1/2 rounded-full bg-bb-ink" />
+    <div className={cn('@container', className)}>
+      <div
+        className={cn(
+          'relative rounded-[min(2.6rem,15cqw)] p-[min(7px,2.4cqw)] shadow-[0_0_0_1.5px_rgb(21_17_43/90%),0_0_0_min(5px,1.6cqw)_rgb(21_17_43/8%),0_50px_80px_-30px_rgb(50_26_143/65%)]',
+          dark ? 'bg-[#0b0820]' : 'bg-bb-ink',
+        )}
+      >
+        <div className="relative overflow-hidden rounded-[min(2.1rem,12.6cqw)] bg-white">
+          <Scaled width={390} height={800}>
+            {children}
+          </Scaled>
+          <span className="absolute left-1/2 top-[2.2%] h-[2.6%] w-[28%] -translate-x-1/2 rounded-full bg-bb-ink" />
+        </div>
       </div>
     </div>
   );
