@@ -32,6 +32,29 @@ abstract final class InvoicePdfFonts {
     _loaded = true;
   }
 
+  /// Text size from Print settings while a template renders (see
+  /// PrintTemplateLayout.apply); 1 otherwise.
+  static double textScale = 1;
+
+  /// Size of the company block (name, address, contact lines).
+  static double companyScale = 1;
+  static bool _inCompany = false;
+
+  /// Builds the company block's widgets with [companyScale].
+  static T asCompany<T>(T Function() build) {
+    final previous = _inCompany;
+    _inCompany = true;
+    try {
+      return build();
+    } finally {
+      _inCompany = previous;
+    }
+  }
+
+  /// [size] with the current text scale (for templates with their own styles).
+  static double scaled(double size) =>
+      size * (_inCompany ? companyScale : textScale);
+
   static pw.TextStyle style({
     double fontSize = 10,
     pw.FontWeight fontWeight = pw.FontWeight.normal,
@@ -44,7 +67,7 @@ abstract final class InvoicePdfFonts {
 
     return pw.TextStyle(
       font: resolved,
-      fontSize: fontSize,
+      fontSize: scaled(fontSize),
       color: color ?? PdfColors.black,
       fontFallback: symbols != null ? [symbols!] : const [],
     );

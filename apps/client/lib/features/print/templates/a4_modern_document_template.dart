@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:billing_baba/features/print/application/print_amount_words.dart';
-import 'package:billing_baba/features/print/models/pdf_page_profile.dart';
 import 'package:billing_baba/features/print/models/printable_document.dart';
 import 'package:billing_baba/features/print/models/printable_document_kind.dart';
 import 'package:billing_baba/features/print/models/printable_line_item.dart';
@@ -9,6 +8,7 @@ import 'package:billing_baba/features/print/templates/commercial_document_layout
 import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_fonts.dart';
 import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_widgets.dart';
 import 'package:billing_baba/features/print/templates/print_template.dart';
+import 'package:billing_baba/features/print/templates/print_template_layout.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -29,15 +29,17 @@ const _body = PdfColor.fromInt(0xFF334155);
 /// The "Modern" A4 layout: same design as the server's Modern PDF
 /// (`invoice-document.pdf-renderer.ts`), with the owner's accent colour.
 class A4ModernDocumentTemplate implements PrintTemplate {
-  A4ModernDocumentTemplate({String? accentHex, this.terms})
-    : accent = accentHex != null && _hex.hasMatch(accentHex)
-          ? PdfColor.fromHex(accentHex)
-          : _ink;
+  A4ModernDocumentTemplate({
+    String? accentHex,
+    this.layout = const PrintTemplateLayout(),
+  }) : accent = accentHex != null && _hex.hasMatch(accentHex)
+           ? PdfColor.fromHex(accentHex)
+           : _ink;
 
   final PdfColor accent;
 
-  /// Terms printed under the totals (null when the Print setting is off).
-  final String? terms;
+  /// Orientation, text sizes, company block and terms from Print settings.
+  final PrintTemplateLayout layout;
 
   PdfColor get _tint => _mix(0.08);
   PdfColor get _tintStrong => _mix(0.16);
@@ -58,6 +60,10 @@ class A4ModernDocumentTemplate implements PrintTemplate {
   @override
   Future<Uint8List> render(PrintableDocument document) async {
     await InvoicePdfFonts.ensureLoaded();
+    return layout.apply(() => _render(document));
+  }
+
+  Future<Uint8List> _render(PrintableDocument document) async {
     final config = CommercialDocumentLayoutConfig.forDocument(document);
     final showTax = _num(document.totals.taxAmount) > 0;
     final pdf = pw.Document();
@@ -66,7 +72,7 @@ class A4ModernDocumentTemplate implements PrintTemplate {
     pdf.addPage(
       pw.MultiPage(
         pageTheme: pw.PageTheme(
-          pageFormat: PdfPageProfile.transaction.pageFormat,
+          pageFormat: layout.pageFormat,
           margin: const pw.EdgeInsets.fromLTRB(margin, 36, margin, 28),
           buildBackground: (context) => pw.FullPage(
             ignoreMargins: true,
@@ -130,12 +136,14 @@ class A4ModernDocumentTemplate implements PrintTemplate {
   ) {
     final company = document.company.profile;
     final meta = document.metadata;
-    final logo = document.assets.logoBytes;
+    final logo = layout.showLogo ? document.assets.logoBytes : null;
     final date = DateTime.tryParse(meta.documentDate);
     final contact = [
-      if (_has(company.phone)) 'Phone: ${company.phone!.trim()}',
+      if (layout.showPhone && _has(company.phone))
+        'Phone: ${company.phone!.trim()}',
       if (_has(company.email)) 'Email: ${company.email!.trim()}',
-      if (_has(company.gstin)) 'GSTIN: ${company.gstin!.trim()}',
+      if (layout.showGstin && _has(company.gstin))
+        'GSTIN: ${company.gstin!.trim()}',
     ];
     final payment = _paymentBadge(document);
 
@@ -143,35 +151,39 @@ class A4ModernDocumentTemplate implements PrintTemplate {
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Expanded(
-          child: pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              if (logo != null) ...[
-                InvoicePdfWidgets.companyLogo(bytes: logo, size: 46),
-                pw.SizedBox(width: 10),
-              ],
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(company.name, style: _t(15, bold: true)),
-                    if (_has(company.address))
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.only(top: 3),
-                        child: pw.Text(
-                          company.address!.trim(),
-                          style: _t(9, color: _muted),
+          // Company text uses the "Company Text Size" from Print settings.
+          child: InvoicePdfFonts.asCompany(
+            () => pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (logo != null) ...[
+                  InvoicePdfWidgets.companyLogo(bytes: logo, size: 46),
+                  pw.SizedBox(width: 10),
+                ],
+                pw.Expanded(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      if (layout.showCompanyName)
+                        pw.Text(company.name, style: _t(15, bold: true)),
+                      if (layout.showAddress && _has(company.address))
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.only(top: 3),
+                          child: pw.Text(
+                            company.address!.trim(),
+                            style: _t(9, color: _muted),
+                          ),
                         ),
-                      ),
-                    for (final c in contact)
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.only(top: 1),
-                        child: pw.Text(c, style: _t(8.5, color: _muted)),
-                      ),
-                  ],
+                      for (final c in contact)
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.only(top: 1),
+                          child: pw.Text(c, style: _t(8.5, color: _muted)),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         pw.SizedBox(width: 16),
@@ -478,7 +490,7 @@ class A4ModernDocumentTemplate implements PrintTemplate {
     final blocks = <(String, String)>[
       if (_has(document.metadata.notes))
         ('Notes', document.metadata.notes!.trim()),
-      if (_has(terms)) ('Terms & conditions', terms!.trim()),
+      if (layout.terms case final terms?) ('Terms & conditions', terms),
     ];
     return [
       for (final (label, text) in blocks) ...[
@@ -526,7 +538,7 @@ class A4ModernDocumentTemplate implements PrintTemplate {
         font: bold
             ? (InvoicePdfFonts.bold ?? InvoicePdfFonts.regular)
             : InvoicePdfFonts.regular,
-        fontSize: size,
+        fontSize: InvoicePdfFonts.scaled(size),
         color: color ?? _ink,
         fontFallback: [?InvoicePdfFonts.symbols],
       );

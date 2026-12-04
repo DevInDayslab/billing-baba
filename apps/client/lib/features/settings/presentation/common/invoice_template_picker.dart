@@ -1,8 +1,6 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/settings/application/invoice_template_provider.dart';
 import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _options = <(InvoiceTemplateId, String, String)>[
   (
@@ -22,26 +20,23 @@ const _options = <(InvoiceTemplateId, String, String)>[
   ),
 ];
 
-/// Template choice for A4 documents. Saves as soon as the owner picks one.
-class InvoiceTemplatePicker extends ConsumerWidget {
-  const InvoiceTemplatePicker({super.key});
+/// Template choice for A4 documents. Only reports changes: the screen
+/// saves them with its other print settings (Apply / Save).
+class InvoiceTemplatePicker extends StatelessWidget {
+  const InvoiceTemplatePicker({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final InvoiceTemplateChoice value;
+  final ValueChanged<InvoiceTemplateChoice> onChanged;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final current =
-        ref.watch(invoiceTemplateProvider).value ??
-        const InvoiceTemplateChoice();
-
-    Future<void> save(InvoiceTemplateChoice next) async {
-      if (next == current) return;
-      try {
-        await ref.read(invoiceTemplateProvider.notifier).save(next);
-      } on Object {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save the template.')),
-        );
-      }
+  Widget build(BuildContext context) {
+    final current = value;
+    void save(InvoiceTemplateChoice next) {
+      if (next != current) onChanged(next);
     }
 
     return Column(

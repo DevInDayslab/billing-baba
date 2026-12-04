@@ -1,7 +1,6 @@
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/settings/application/business_client_preferences_sync_provider.dart';
-import 'package:billing_baba/features/settings/application/settings_save_feedback.dart';
 import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:billing_baba/features/settings/repositories/invoice_template_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,10 +34,11 @@ class InvoiceTemplateNotifier extends AsyncNotifier<InvoiceTemplateChoice> {
     return repository.load();
   }
 
+  /// Saved together with the other print settings (the screen shows the
+  /// "saved" message once for both).
   Future<void> save(InvoiceTemplateChoice choice) async {
     final repository = await ref.read(invoiceTemplateRepositoryProvider.future);
-    state = AsyncData(choice);
     await repository.save(choice);
-    notifySettingsSaved(message: 'Invoice template saved');
+    state = AsyncData(choice);
   }
 }

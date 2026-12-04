@@ -155,7 +155,11 @@ class PrintSettingsRepository {
     );
   }
 
-  Map<String, dynamic> toCloudJson(PrintSettings settings) {
+  Map<String, dynamic> toCloudJson(PrintSettings settings) =>
+      cloudJsonOf(settings);
+
+  /// The synced JSON of [settings]; also used to tell whether a draft changed.
+  static Map<String, dynamic> cloudJsonOf(PrintSettings settings) {
     return {
       'printerType': settings.printerType.storageKey,
       'thermalPageSize': settings.thermalPageSize.storageKey,

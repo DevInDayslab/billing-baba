@@ -14,6 +14,7 @@ class PrintableLineItem {
   String get itemId => line.itemId;
   String get displayName => item?.name ?? line.itemId;
   String? get hsnCode => item?.hsnCode;
+
   /// Second line under the item name: the line's serial, batch, expiry…
   /// when set, else the item's own description.
   String? get description => details ?? item?.description;

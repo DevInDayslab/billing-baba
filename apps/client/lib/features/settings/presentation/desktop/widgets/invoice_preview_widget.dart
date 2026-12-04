@@ -5,10 +5,26 @@ import 'package:billing_baba/features/business/models/business_profile_model.dar
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/pos/application/pos_sales_list_provider.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
+import 'package:billing_baba/features/print/models/print_request.dart';
+import 'package:billing_baba/features/print/models/printable_assets.dart';
+import 'package:billing_baba/features/print/models/printable_company.dart';
+import 'package:billing_baba/features/print/models/printable_document.dart';
+import 'package:billing_baba/features/print/models/printable_document_kind.dart';
+import 'package:billing_baba/features/print/models/printable_line_item.dart';
+import 'package:billing_baba/features/print/models/printable_metadata.dart';
+import 'package:billing_baba/features/print/models/printable_tax_summary.dart';
+import 'package:billing_baba/features/print/models/printable_totals.dart';
+import 'package:billing_baba/features/print/templates/a4_commercial_document_template.dart';
+import 'package:billing_baba/features/print/templates/a4_modern_document_template.dart';
+import 'package:billing_baba/features/print/templates/print_template_layout.dart';
+import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
+import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
+import 'package:billing_baba/features/settings/repositories/print_settings_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
 
 class InvoicePreviewItem {
   const InvoicePreviewItem({
@@ -127,10 +143,88 @@ class InvoicePreviewData {
   }
 }
 
+/// Commercial and Modern are previewed with the real PDF template; the
+/// standard layout keeps the quick on-screen preview below.
+bool previewUsesTemplatePdf(
+  PrintSettings settings,
+  InvoiceTemplateChoice template,
+) =>
+    settings.printerType == PrinterType.regular &&
+    template.id != InvoiceTemplateId.standard;
+
+/// A sample tax invoice built from the preview data (business, last sale or
+/// demo lines) for rendering the A4 templates.
+PrintableDocument previewDocumentFor(
+  InvoicePreviewData data, {
+  BusinessProfileModel? profile,
+}) {
+  String money(num v) => v.toStringAsFixed(2);
+  final rate = data.subtotal > 0 ? data.tax / data.subtotal * 100 : 0;
+  final gstin = data.gstin?.trim() ?? '';
+  return PrintableDocument(
+    kind: PrintableDocumentKind.saleInvoice,
+    request: const PrintRequest.saleInvoice('preview'),
+    company: PrintableCompany(
+      profile:
+          profile ??
+          BusinessProfileModel(
+            id: 'preview',
+            name: data.businessName,
+            address: data.address,
+            phone: data.phone,
+            gstin: data.gstin,
+          ),
+    ),
+    lines: [
+      for (final (i, item) in data.items.indexed)
+        PrintableLineItem(
+          line: SalesDocumentLineDto(
+            id: 'preview-$i',
+            // The item id doubles as the printed name (no item record here).
+            itemId: item.name,
+            quantity: '${item.qty}',
+            unit: 'pcs',
+            unitPrice: money(item.rate),
+            discountAmount: '0',
+            taxType: rate > 0 ? 'gst' : 'none',
+            taxRate: rate.round().toString(),
+            cgstAmount: money(item.amount * rate / 200),
+            sgstAmount: money(item.amount * rate / 200),
+            igstAmount: '0',
+            lineTotal: money(item.amount),
+            sortOrder: i,
+          ),
+        ),
+    ],
+    metadata: PrintableMetadata(
+      documentNumber: data.invoiceNumber,
+      documentSeries: null,
+      documentDate: data.date.toIso8601String(),
+      status: 'finalized',
+      isGstFormal: gstin.isNotEmpty,
+    ),
+    totals: PrintableTotals(
+      subtotal: money(data.subtotal),
+      discountTotal: '0',
+      taxAmount: money(data.tax),
+      totalAmount: money(data.total),
+      paidAmount: '0',
+      balanceDue: money(data.total),
+    ),
+    taxSummary: PrintableTaxSummary.zero,
+    assets: const PrintableAssets(),
+  );
+}
+
 class InvoicePreviewWidget extends ConsumerWidget {
-  const InvoicePreviewWidget({required this.settings, super.key});
+  const InvoicePreviewWidget({
+    required this.settings,
+    this.template = const InvoiceTemplateChoice(),
+    super.key,
+  });
 
   final PrintSettings settings;
+  final InvoiceTemplateChoice template;
 
   static const _mmToLogicalPx = 3.78;
 
@@ -176,7 +270,13 @@ class InvoicePreviewWidget extends ConsumerWidget {
             child: ColoredBox(
               color: AppColors.background,
               child: Center(
-                child: settings.printerType == PrinterType.thermal
+                child: previewUsesTemplatePdf(settings, template)
+                    ? _TemplatePdfPreview(
+                        document: previewDocumentFor(data, profile: profile),
+                        settings: settings,
+                        template: template,
+                      )
+                    : settings.printerType == PrinterType.thermal
                     ? _ThermalPreview(settings: settings, data: data)
                     : _RegularPreview(settings: settings, data: data),
               ),
@@ -184,6 +284,46 @@ class InvoicePreviewWidget extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _TemplatePdfPreview extends StatelessWidget {
+  const _TemplatePdfPreview({
+    required this.document,
+    required this.settings,
+    required this.template,
+  });
+
+  final PrintableDocument document;
+  final PrintSettings settings;
+  final InvoiceTemplateChoice template;
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = PrintTemplateLayout.fromSettings(settings);
+    return PdfPreview(
+      // A new key re-renders the page whenever a setting or the template changes.
+      key: ValueKey(
+        '${template.id.name}-${template.accentHex}-'
+        '${PrintSettingsRepository.cloudJsonOf(settings)}',
+      ),
+      build: (_) => template.id == InvoiceTemplateId.modern
+          ? A4ModernDocumentTemplate(
+              accentHex: template.accentHex,
+              layout: layout,
+            ).render(document)
+          : A4CommercialDocumentTemplate(layout: layout).render(document),
+      initialPageFormat: layout.pageFormat,
+      maxPageWidth: 460,
+      allowPrinting: false,
+      allowSharing: false,
+      useActions: false,
+      canChangePageFormat: false,
+      canChangeOrientation: false,
+      canDebug: false,
+      scrollViewDecoration: const BoxDecoration(color: AppColors.background),
+      loadingWidget: const Center(child: CircularProgressIndicator()),
     );
   }
 }
