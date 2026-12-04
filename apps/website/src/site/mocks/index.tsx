@@ -40,4 +40,5 @@ export const PHONE_SCREENS = {
   pos: MobilePos,
 };
 
-export { DesktopWindow, FloatChip, PhoneFrame, Scaled } from './Frames';
+export { DesktopWindow, FloatChip, MonitorFrame, PhoneFrame, Scaled } from './Frames';
+export { HeroDashboardScreen } from './HeroDashboard';
