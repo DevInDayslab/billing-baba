@@ -10,6 +10,7 @@ import { getDb } from '../../db/client';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireBusiness } from '../../middleware/require-business.middleware';
 import { resolveStorageProvider } from '../../providers/storage';
+import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { AppError } from '../../shared/errors/app-error';
 import { sendData } from '../../shared/http/response';
 import { GeminiLlmClient } from '../ai-assistant/gemini-llm-client';
@@ -18,12 +19,15 @@ import { analyzeDocument, GEMINI_IMAGE_MIME } from '../media/analyzer';
 import { createReplySender } from '../whatsapp/reply-sender';
 import { resolveShortLink } from '../whatsapp/short-links';
 import { WhatsAppRepository } from '../whatsapp/whatsapp.repository';
-import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
-import { DbDriveAccessStore, DriveAccessService } from './drive-access';
 import { DbDriveStore } from './drive.repository';
 import { DriveService } from './drive.service';
 import type { DriveFile, DriveUsage } from './drive.types';
 import { formatBytes } from './drive.types';
+import {
+  DbDriveAccessStore,
+  DriveAccessService,
+  type DriveMode,
+} from './drive-access';
 import { UPLOAD_PAGE } from './drive-upload-page';
 import { verifyUploadToken } from './drive-upload-token';
 
@@ -57,8 +61,8 @@ const toJson = (f: DriveFile) => ({
 
 /**
  * Drive endpoints for the logged-in app. Drive belongs to the business owner;
- * members the owner allowed use the same Drive. Every file route needs an
- * active plan for the business (also for reading).
+ * members the owner allowed use the same Drive. Writing needs an active plan;
+ * reading also works for DRIVE_READ_ONLY_GRACE_DAYS after the plan expires.
  */
 export function createDriveAppRoutes(deps: {
   drive: DriveService;
@@ -72,8 +76,8 @@ export function createDriveAppRoutes(deps: {
       const { accountId, businessId } = requireAuthContext(request);
       return { accountId, businessId };
     };
-    const scopeOf = async (request: FastifyRequest) =>
-      (await access.resolve(who(request))).scope;
+    const scopeOf = async (request: FastifyRequest, mode: DriveMode) =>
+      (await access.resolve(who(request), mode)).scope;
 
     app.get('/me', { preHandler }, async (request, reply) => {
       const s = await access.status(who(request));
@@ -81,11 +85,13 @@ export function createDriveAppRoutes(deps: {
         licensed: s.licensed,
         has_access: s.hasAccess,
         is_owner: s.isOwner,
+        read_only: s.readOnly,
+        read_only_until: s.readOnlyUntil?.toISOString() ?? null,
       });
     });
 
     app.get('/files', { preHandler }, async (request, reply) => {
-      const scope = await scopeOf(request);
+      const scope = await scopeOf(request, 'read');
       const q = listQuery.parse(request.query);
       const files = await drive.search(scope, {
         terms: (q.q ?? '').split(/\s+/).filter((t) => t.length >= 2),
@@ -99,12 +105,12 @@ export function createDriveAppRoutes(deps: {
     });
 
     app.get('/usage', { preHandler }, async (request, reply) => {
-      const scope = await scopeOf(request);
+      const scope = await scopeOf(request, 'read');
       return sendData(reply, usageJson(await drive.usage(scope.accountId)));
     });
 
     app.get('/files/:id/url', { preHandler }, async (request, reply) => {
-      const scope = await scopeOf(request);
+      const scope = await scopeOf(request, 'read');
       const { id } = idParam.parse(request.params);
       const link = await drive.downloadLink(scope, id);
       if (!link) throw notFound();
@@ -116,7 +122,7 @@ export function createDriveAppRoutes(deps: {
     });
 
     app.delete('/files/:id', { preHandler }, async (request, reply) => {
-      const scope = await scopeOf(request);
+      const scope = await scopeOf(request, 'write');
       const { id } = idParam.parse(request.params);
       const removed = await drive.remove(scope, id);
       if (!removed) throw notFound();
@@ -151,12 +157,14 @@ export function createDriveAppRoutes(deps: {
     // Upload from the app: the raw file is the body (any type, streamed).
     await app.register(async (up) => {
       up.removeAllContentTypeParsers();
-      up.addContentTypeParser('*', (_req, payload, done) => done(null, payload));
+      up.addContentTypeParser('*', (_req, payload, done) =>
+        done(null, payload),
+      );
       up.put(
         '/files',
         { preHandler, bodyLimit: 4 * 1024 ** 3 },
         async (request, reply) => {
-          const scope = await scopeOf(request);
+          const scope = await scopeOf(request, 'write');
           const q = z
             .object({
               name: z.string().min(1).max(200),
@@ -182,7 +190,9 @@ export function createDriveAppRoutes(deps: {
                 413,
               );
             throw new AppError(
-              result.reason === 'blocked_type' ? 'BLOCKED_TYPE' : 'UPLOAD_FAILED',
+              result.reason === 'blocked_type'
+                ? 'BLOCKED_TYPE'
+                : 'UPLOAD_FAILED',
               result.reason === 'blocked_type'
                 ? 'Programs and installers cannot be stored.'
                 : 'The upload failed. Please try again.',
@@ -199,6 +209,15 @@ export function createDriveAppRoutes(deps: {
     });
   };
 }
+
+const escapeHtml = (text: string) =>
+  text.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ] as string,
+  );
 
 const usageJson = (u: DriveUsage) => ({
   used_bytes: u.usedBytes,
@@ -290,12 +309,32 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
           done(null, payload),
         );
         const claimsFor = (token: string) => verifyUploadToken(token, secret);
+        // A link sent while the plan was active must not accept files after it ends.
+        const planBlocks = async (ownerAccountId: string) => {
+          try {
+            await access.assertOwnerCanWrite(ownerAccountId);
+            return null;
+          } catch (error) {
+            if (error instanceof AppError) return error.message;
+            throw error;
+          }
+        };
 
         up.get('/upload/:token', async (request, reply) => {
           const { token } = z
             .object({ token: z.string().max(2000) })
             .parse(request.params);
-          if (!claimsFor(token)) {
+          const claims = claimsFor(token);
+          const blocked = claims ? await planBlocks(claims.accountId) : null;
+          if (blocked) {
+            return reply
+              .status(403)
+              .type('text/html; charset=utf-8')
+              .send(
+                `<!doctype html><meta name=viewport content="width=device-width"><body style="font-family:sans-serif;padding:24px"><h3>Uploads are paused</h3><p>${escapeHtml(blocked)}</p>`,
+              );
+          }
+          if (!claims) {
             return reply
               .status(410)
               .type('text/html; charset=utf-8')
@@ -322,6 +361,8 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
               return reply
                 .status(410)
                 .send({ error: 'This link has expired.' });
+            const blocked = await planBlocks(claims.accountId);
+            if (blocked) return reply.status(403).send({ error: blocked });
             const q = z
               .object({
                 name: z.string().min(1).max(200),

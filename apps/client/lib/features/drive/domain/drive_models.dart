@@ -103,17 +103,30 @@ class DriveMe {
     required this.licensed,
     required this.hasAccess,
     required this.isOwner,
+    this.readOnly = false,
+    this.readOnlyUntil,
   });
 
   factory DriveMe.fromJson(Map<String, dynamic> json) => DriveMe(
     licensed: json['licensed'] == true,
     hasAccess: json['has_access'] == true,
     isOwner: json['is_owner'] == true,
+    readOnly: json['read_only'] == true,
+    readOnlyUntil: DateTime.tryParse(
+      json['read_only_until'] as String? ?? '',
+    )?.toLocal(),
   );
 
   final bool licensed;
   final bool hasAccess;
   final bool isOwner;
+
+  /// The plan has ended: files can be viewed until [readOnlyUntil], nothing more.
+  final bool readOnly;
+  final DateTime? readOnlyUntil;
+
+  /// Upload, share, delete and managing access need an active plan.
+  bool get canWrite => licensed;
 }
 
 /// A member of the business, as the owner sees it when managing access.

@@ -41,7 +41,7 @@ class DrivePage extends ConsumerWidget {
         ),
       ),
       data: (me) {
-        if (!me.licensed) {
+        if (!me.licensed && !me.readOnly) {
           return _Message(
             icon: LucideIcons.lock,
             title: 'Billing Baba Drive is available on paid plans',
@@ -262,19 +262,24 @@ class _DriveContentState extends ConsumerState<_DriveContent> {
                     spacing: AppSpacing.sm,
                     runSpacing: AppSpacing.sm,
                     children: [
-                      if (widget.me.isOwner)
+                      if (widget.me.isOwner && widget.me.canWrite)
                         OutlinedButton.icon(
                           onPressed: () => showDriveAccessSheet(context),
                           icon: const Icon(LucideIcons.users, size: 18),
                           label: const Text('Manage access'),
                         ),
-                      FilledButton.icon(
-                        onPressed: _upload,
-                        icon: const Icon(LucideIcons.upload, size: 18),
-                        label: const Text('Upload'),
-                      ),
+                      if (widget.me.canWrite)
+                        FilledButton.icon(
+                          onPressed: _upload,
+                          icon: const Icon(LucideIcons.upload, size: 18),
+                          label: const Text('Upload'),
+                        ),
                     ],
                   ),
+                  if (!widget.me.canWrite) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    _ReadOnlyBanner(until: widget.me.readOnlyUntil),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   usage.maybeWhen(
                     data: (u) => _UsageBar(usage: u),
@@ -309,13 +314,54 @@ class _DriveContentState extends ConsumerState<_DriveContent> {
                       searching: _query.isNotEmpty,
                       onCategory: (c) => setState(() => _category = c),
                       onOpen: _open,
-                      onShare: _share,
-                      onDelete: _delete,
+                      onShare: widget.me.canWrite ? _share : null,
+                      onDelete: widget.me.canWrite ? _delete : null,
                     ),
                   ),
                 ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown while the plan has ended but files can still be viewed.
+class _ReadOnlyBanner extends ConsumerWidget {
+  const _ReadOnlyBanner({required this.until});
+
+  final DateTime? until;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final date = until == null ? null : DateFormat('d MMM yyyy').format(until!);
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.08),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          const Icon(LucideIcons.eye, color: AppColors.warning, size: 20),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              date == null
+                  ? 'Your plan has ended. Drive is view-only. '
+                        'Renew to upload, share or delete files.'
+                  : 'Your plan has ended. Drive is view-only until $date. '
+                        'Renew to upload, share or delete files.',
+              style: const TextStyle(color: AppColors.textPrimary),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          FilledButton(
+            onPressed: () => showSubscriptionRequiredDialog(context, ref: ref),
+            child: const Text('Renew'),
           ),
         ],
       ),
@@ -390,8 +436,10 @@ class _FileList extends StatelessWidget {
   final bool searching;
   final ValueChanged<String?> onCategory;
   final ValueChanged<DriveFile> onOpen;
-  final ValueChanged<DriveFile> onShare;
-  final ValueChanged<DriveFile> onDelete;
+
+  /// Null hides the action (view-only Drive).
+  final ValueChanged<DriveFile>? onShare;
+  final ValueChanged<DriveFile>? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -439,8 +487,8 @@ class _FileList extends StatelessWidget {
                 _FileTile(
                   file: f,
                   onOpen: () => onOpen(f),
-                  onShare: () => onShare(f),
-                  onDelete: () => onDelete(f),
+                  onShare: onShare == null ? null : () => onShare!(f),
+                  onDelete: onDelete == null ? null : () => onDelete!(f),
                 ),
             ],
           ),
@@ -458,14 +506,14 @@ class _FileTile extends StatelessWidget {
   const _FileTile({
     required this.file,
     required this.onOpen,
-    required this.onShare,
-    required this.onDelete,
+    this.onShare,
+    this.onDelete,
   });
 
   final DriveFile file;
   final VoidCallback onOpen;
-  final VoidCallback onShare;
-  final VoidCallback onDelete;
+  final VoidCallback? onShare;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -494,15 +542,17 @@ class _FileTile extends StatelessWidget {
             case 'open':
               onOpen();
             case 'share':
-              onShare();
+              onShare?.call();
             case 'delete':
-              onDelete();
+              onDelete?.call();
           }
         },
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: 'open', child: Text('Open')),
-          PopupMenuItem(value: 'share', child: Text('Share')),
-          PopupMenuItem(value: 'delete', child: Text('Delete')),
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'open', child: Text('Open')),
+          if (onShare != null)
+            const PopupMenuItem(value: 'share', child: Text('Share')),
+          if (onDelete != null)
+            const PopupMenuItem(value: 'delete', child: Text('Delete')),
         ],
       ),
     );

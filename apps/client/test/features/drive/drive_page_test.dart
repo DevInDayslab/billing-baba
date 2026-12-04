@@ -96,4 +96,33 @@ void main() {
     expect(find.text('Electricity bill November'), findsOneWidget);
     expect(find.text('Sharma Traders GST certificate'), findsNothing);
   });
+
+  testWidgets('after the plan ends: files are view-only with a banner', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      DriveMe(
+        licensed: false,
+        hasAccess: true,
+        isOwner: true,
+        readOnly: true,
+        readOnlyUntil: DateTime(2027, 1, 18),
+      ),
+    );
+    expect(find.text('Sharma Traders GST certificate'), findsOneWidget);
+    expect(
+      find.textContaining('Drive is view-only until 18 Jan 2027'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Renew'), findsOneWidget);
+    expect(find.text('Upload'), findsNothing);
+    expect(find.text('Manage access'), findsNothing);
+
+    await tester.tap(find.byTooltip('File actions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.text('Share'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+  });
 }

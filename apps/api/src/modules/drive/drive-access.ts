@@ -28,23 +28,41 @@ export interface DriveAccessStore {
 
 type Entitlements = {
   resolveOwnerAccountIdForBusiness(businessId: string): Promise<string | null>;
-  assertBusinessOperational(
-    businessId: string,
+  getAccountEntitlements(
     accountId: string,
-  ): Promise<void>;
+  ): Promise<{ licensed: boolean; expiresAt: string | null }>;
 };
 
 type Who = { accountId: string; businessId: string };
 
+/** After the owner's plan ends, Drive stays view-only for this many days. */
+export const DRIVE_READ_ONLY_GRACE_DAYS = 45;
+const DAY_MS = 86_400_000;
+
+/** read: list, search, usage, open. write: upload, delete, manage access. */
+export type DriveMode = 'read' | 'write';
+
+type Plan = { licensed: boolean; readOnlyUntil: Date | null };
+
+const formatDay = (d: Date) =>
+  d.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
+
 /**
  * Drive belongs to the business owner (their files, their 2 GB). The owner can
- * let individual members use the same Drive. Every app request goes through
- * resolve(), which also requires an active plan for the business.
+ * let individual members use the same Drive. With an active plan, Drive is
+ * fully usable; for DRIVE_READ_ONLY_GRACE_DAYS after the plan expires it is
+ * view-only; after that it is locked until the owner renews.
  */
 export class DriveAccessService {
   constructor(
     private readonly store: DriveAccessStore,
     private readonly entitlements: Entitlements,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   private async owner(businessId: string): Promise<string> {
@@ -55,12 +73,46 @@ export class DriveAccessService {
     return owner;
   }
 
-  async resolve(who: Who): Promise<{ scope: DriveScope; isOwner: boolean }> {
-    const owner = await this.owner(who.businessId);
-    await this.entitlements.assertBusinessOperational(
-      who.businessId,
-      who.accountId,
+  /** Licence of the owner, and the end of the view-only window if one is running. */
+  private async plan(ownerAccountId: string): Promise<Plan> {
+    const e = await this.entitlements.getAccountEntitlements(ownerAccountId);
+    if (e.licensed) return { licensed: true, readOnlyUntil: null };
+    const expires = e.expiresAt ? Date.parse(e.expiresAt) : Number.NaN;
+    if (Number.isNaN(expires)) return { licensed: false, readOnlyUntil: null };
+    const until = new Date(expires + DRIVE_READ_ONLY_GRACE_DAYS * DAY_MS);
+    return {
+      licensed: false,
+      readOnlyUntil: until.getTime() > this.now().getTime() ? until : null,
+    };
+  }
+
+  private assertPlanAllows(plan: Plan, mode: DriveMode): void {
+    if (plan.licensed) return;
+    if (plan.readOnlyUntil && mode === 'read') return;
+    if (plan.readOnlyUntil)
+      throw new AppError(
+        'DRIVE_READ_ONLY',
+        `Your plan has ended. Drive is view-only until ${formatDay(plan.readOnlyUntil)}. Renew to upload, share or delete files.`,
+        403,
+      );
+    throw new AppError(
+      'LICENSE_REQUIRED',
+      'An active subscription is required to use this feature',
+      403,
     );
+  }
+
+  async resolve(
+    who: Who,
+    mode: DriveMode,
+  ): Promise<{
+    scope: DriveScope;
+    isOwner: boolean;
+    readOnlyUntil: Date | null;
+  }> {
+    const owner = await this.owner(who.businessId);
+    const plan = await this.plan(owner);
+    this.assertPlanAllows(plan, mode);
     const isOwner = owner === who.accountId;
     if (!isOwner && !(await this.store.hasGrant(who.businessId, who.accountId)))
       throw new AppError(
@@ -68,27 +120,38 @@ export class DriveAccessService {
         'Ask the business owner for Drive access',
         403,
       );
-    return { scope: { accountId: owner, businessId: who.businessId }, isOwner };
+    return {
+      scope: { accountId: owner, businessId: who.businessId },
+      isOwner,
+      readOnlyUntil: plan.readOnlyUntil,
+    };
+  }
+
+  /** For write paths that start from the owner (the WhatsApp upload link). */
+  async assertOwnerCanWrite(ownerAccountId: string): Promise<void> {
+    this.assertPlanAllows(await this.plan(ownerAccountId), 'write');
   }
 
   /** What the app shows: never throws for a missing plan or access. */
-  async status(
-    who: Who,
-  ): Promise<{ licensed: boolean; hasAccess: boolean; isOwner: boolean }> {
+  async status(who: Who): Promise<{
+    licensed: boolean;
+    hasAccess: boolean;
+    isOwner: boolean;
+    readOnly: boolean;
+    readOnlyUntil: Date | null;
+  }> {
     const owner = await this.owner(who.businessId);
     const isOwner = owner === who.accountId;
-    let licensed = true;
-    try {
-      await this.entitlements.assertBusinessOperational(
-        who.businessId,
-        who.accountId,
-      );
-    } catch {
-      licensed = false;
-    }
+    const plan = await this.plan(owner);
     const hasAccess =
       isOwner || (await this.store.hasGrant(who.businessId, who.accountId));
-    return { licensed, hasAccess, isOwner };
+    return {
+      licensed: plan.licensed,
+      hasAccess,
+      isOwner,
+      readOnly: plan.readOnlyUntil !== null,
+      readOnlyUntil: plan.readOnlyUntil,
+    };
   }
 
   private async assertOwner(who: Who): Promise<void> {
@@ -111,8 +174,13 @@ export class DriveAccessService {
     enabled: boolean,
   ): Promise<void> {
     await this.assertOwner(who);
+    this.assertPlanAllows(await this.plan(who.accountId), 'write');
     if (!(await this.store.isActiveMember(who.businessId, memberAccountId)))
-      throw new AppError('NOT_FOUND', 'This person is not in your business', 404);
+      throw new AppError(
+        'NOT_FOUND',
+        'This person is not in your business',
+        404,
+      );
     await this.store.setGrant(
       who.businessId,
       memberAccountId,
@@ -175,7 +243,10 @@ export class DbDriveAccessStore implements DriveAccessStore {
       );
   }
 
-  async isActiveMember(businessId: string, accountId: string): Promise<boolean> {
+  async isActiveMember(
+    businessId: string,
+    accountId: string,
+  ): Promise<boolean> {
     const found = rows(
       await this.db.execute(
         sql`select 1 from (${MEMBERS(businessId)}) x where x.account_id = ${accountId}::uuid limit 1`,
