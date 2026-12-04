@@ -1,7 +1,10 @@
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
+import 'package:billing_baba/features/settings/application/invoice_template_provider.dart';
+import 'package:billing_baba/features/settings/application/print_settings_leave_guard.dart';
 import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
+import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/invoice_preview_widget.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/regular_settings_panel.dart';
@@ -29,6 +32,7 @@ class _PrintSettingsScreenState
     with SingleTickerProviderStateMixin {
   bool _isApplying = false;
   PrintSettings? _draft;
+  InvoiceTemplateChoice? _template;
   late final TabController _tabController;
 
   @override
@@ -47,7 +51,17 @@ class _PrintSettingsScreenState
     final current = _draft;
     if (current == null) return;
     setState(() => _draft = updater(current));
+    _syncUnsaved();
   }
+
+  void _setTemplate(InvoiceTemplateChoice choice) {
+    setState(() => _template = choice);
+    _syncUnsaved();
+  }
+
+  /// Tells the route guard whether leaving now would lose changes.
+  void _syncUnsaved() =>
+      syncPrintSettingsUnsaved(ref, draft: _draft, template: _template);
 
   Future<void> _handleApply() async {
     final draft = _draft;
@@ -56,7 +70,12 @@ class _PrintSettingsScreenState
     setState(() => _isApplying = true);
 
     try {
+      final template = _template;
+      if (template != null) {
+        await ref.read(invoiceTemplateProvider.notifier).save(template);
+      }
       await ref.read(printSettingsProvider.notifier).save(draft);
+      _syncUnsaved();
       if (!mounted) return;
     } on Object catch (error) {
       if (!mounted) return;
@@ -81,6 +100,8 @@ class _PrintSettingsScreenState
         _draft ??= const PrintSettings.defaults();
         return _PrintSettingsBody(
           settings: _draft!,
+          template: _template ?? const InvoiceTemplateChoice(),
+          onTemplateChanged: _setTemplate,
           tabController: _tabController,
           onPrinterTypeChanged: _setPrinterType,
           onUpdate: _updateDraft,
@@ -105,6 +126,8 @@ class _PrintSettingsScreenState
 
         return _PrintSettingsBody(
           settings: _draft!,
+          template: _template ?? const InvoiceTemplateChoice(),
+          onTemplateChanged: _setTemplate,
           tabController: _tabController,
           onPrinterTypeChanged: _setPrinterType,
           onUpdate: _updateDraft,
@@ -169,6 +192,14 @@ class _PrintSettingsScreenState
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(printSettingsProvider);
+    _template ??= ref.watch(invoiceTemplateProvider).value;
+    // "Leave without applying" was confirmed: start again from what is saved.
+    ref.listen(printSettingsDiscardTickProvider, (_, _) {
+      setState(() {
+        _draft = null;
+        _template = null;
+      });
+    });
     final content = _buildContent(settingsAsync);
     final applyBar = _buildApplyBar(settingsAsync);
 
@@ -224,12 +255,16 @@ class _PrintSettingsScreenState
 class _PrintSettingsBody extends StatelessWidget {
   const _PrintSettingsBody({
     required this.settings,
+    required this.template,
+    required this.onTemplateChanged,
     required this.tabController,
     required this.onPrinterTypeChanged,
     required this.onUpdate,
   });
 
   final PrintSettings settings;
+  final InvoiceTemplateChoice template;
+  final ValueChanged<InvoiceTemplateChoice> onTemplateChanged;
   final TabController tabController;
   final ValueChanged<PrinterType> onPrinterTypeChanged;
   final ValueChanged<PrintSettingsUpdater> onUpdate;
@@ -290,12 +325,17 @@ class _PrintSettingsBody extends StatelessWidget {
                   : RegularSettingsPanel(
                       settings: settings,
                       onUpdate: onUpdate,
+                      template: template,
+                      onTemplateChanged: onTemplateChanged,
                     ),
             ),
           ],
         );
 
-        final previewPanel = InvoicePreviewWidget(settings: settings);
+        final previewPanel = InvoicePreviewWidget(
+          settings: settings,
+          template: template,
+        );
 
         if (isNarrow) {
           return SingleChildScrollView(

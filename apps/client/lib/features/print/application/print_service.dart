@@ -9,6 +9,7 @@ import 'package:billing_baba/features/print/models/print_request.dart';
 import 'package:billing_baba/features/print/models/printable_pdf.dart';
 import 'package:billing_baba/features/print/templates/a4_commercial_document_template.dart';
 import 'package:billing_baba/features/print/templates/a4_modern_document_template.dart';
+import 'package:billing_baba/features/print/templates/print_template_layout.dart';
 import 'package:billing_baba/features/print/templates/template_registry.dart';
 import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
@@ -69,6 +70,7 @@ class PrintService {
     final document = await _dataService.load(request);
 
     final choice = _loadTemplate?.call() ?? const InvoiceTemplateChoice();
+    final layout = PrintTemplateLayout.fromSettings(settings);
     final bytes = switch (PrintTemplateSelector.select(
       document,
       settings,
@@ -79,14 +81,12 @@ class PrintService {
           settings: settings,
           document: document,
         ),
-      PrintPath.commercial => await A4CommercialDocumentTemplate().render(
-        document,
-      ),
+      PrintPath.commercial => await A4CommercialDocumentTemplate(
+        layout: layout,
+      ).render(document),
       PrintPath.modern => await A4ModernDocumentTemplate(
         accentHex: choice.accentHex,
-        terms: settings.printTermsAndConditions
-            ? settings.termsAndConditions
-            : null,
+        layout: layout,
       ).render(document),
       PrintPath.registry =>
         await _templateRegistry.resolve(document.kind).render(document),

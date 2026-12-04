@@ -100,6 +100,7 @@ import 'package:billing_baba/features/settings/application/general_settings_prov
 import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/party_settings_route_guard.dart';
+import 'package:billing_baba/features/settings/application/print_settings_leave_guard.dart';
 import 'package:billing_baba/features/settings/models/accounting_settings.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
@@ -994,6 +995,8 @@ GoRouter createAppRouter({
               GoRoute(
                 path: AppRoutes.settingsPrint,
                 pageBuilder: _settingsSectionPage,
+                // Ask before leaving with print changes that were not applied.
+                onExit: (context, _) => confirmLeavePrintSettings(context),
               ),
               GoRoute(
                 path: AppRoutes.settingsTransactionMessages,

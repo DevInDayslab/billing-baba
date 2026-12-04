@@ -102,6 +102,8 @@ export type InvoiceDocumentModel = {
   commercial?: CommercialData;
   /** The owner's print settings from the app: when set, the PDF uses the app's own layout. */
   appPrint?: AppPrintSettings;
+  /** Orientation and text sizes for the Modern template (from appPrint). */
+  layout?: TemplateLayout;
   /** "Bill To" (default) or "Supplier". */
   partyHeading?: string;
   /** "Tax Invoice", "Bill of Supply", "Quotation", "Delivery Challan". */
@@ -145,6 +147,11 @@ import {
   type AppPrintSettings,
   renderAppInvoice,
 } from './app-template.renderer';
+import {
+  type TemplateLayout,
+  templateLayoutFrom,
+  zoomCss,
+} from './template-layout';
 import { BRAND_LOGO_DATA_URI } from './brand-logo';
 import {
   type CommercialData,
@@ -291,6 +298,10 @@ export function amountInWords(value: string): string {
 
 export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
   const prefs = model.print ?? DEFAULT_PRINT_PREFS;
+  const layout = model.layout ?? templateLayoutFrom(null);
+  // The sheet fills the page; its height is divided by the zoom so a larger
+  // text size does not push an empty second page.
+  const sheetMm = ((layout.landscape ? 175 : 262) / layout.bodyZoom).toFixed(1);
   const title = model.documentTitle ?? 'Tax Invoice';
   const isInvoice = title === 'Tax Invoice' || title === 'Bill of Supply';
   const discountTotal = Number.parseFloat(model.discountTotal);
@@ -387,8 +398,8 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     }
     .money { font-family: 'BB Noto Sans', 'BB Inter', Arial, sans-serif; font-variant-numeric: tabular-nums; }
     p { margin: 0; }
-    @page { size: A4 portrait; margin: 0; }
-    .sheet { display: flex; flex-direction: column; min-height: 262mm; }
+    @page { size: A4 ${layout.landscape ? 'landscape' : 'portrait'}; margin: 0; }
+    .sheet { display: flex; flex-direction: column; min-height: ${sheetMm}mm; zoom: ${zoomCss(layout.bodyZoom)}; }
     .bar { height: 8px; background: var(--accent); }
     .content { padding: 28px 36px 0; flex: 1; }
     .header-row { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
@@ -451,7 +462,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     <div class="content">
       <header>
         <div class="header-row">
-          <div class="brand">
+          <div class="brand" style="zoom: ${zoomCss(layout.companyZoom / layout.bodyZoom)}">
             ${prefs.showLogo && model.logoSrc ? `<img class="logo" src="${model.logoSrc}" alt="" />` : ''}
             <div>
               ${prefs.showCompanyName ? `<h1>${escapeHtml(model.companyName)}</h1>` : ''}
@@ -597,6 +608,7 @@ export class InvoiceDocumentPdfRenderer {
         ? renderCommercial(
             {
               ...model.commercial,
+              layout: templateLayoutFrom(model.appPrint),
               qr:
                 model.qrDataUrl && model.qrAmount
                   ? {
@@ -648,7 +660,12 @@ export class InvoiceDocumentPdfRenderer {
           )
         : null;
     const html =
-      commercial?.html ?? app?.html ?? renderInvoiceDocumentHtml(model);
+      commercial?.html ??
+      app?.html ??
+      renderInvoiceDocumentHtml({
+        ...model,
+        layout: templateLayoutFrom(model.appPrint),
+      });
     const browser = await getBrowser();
     const page = await browser.newPage();
     try {

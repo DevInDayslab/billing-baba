@@ -81,10 +81,15 @@ void main() {
     expect(PrintableLineItem(line: _line(2)).details, isNull);
   });
 
-  test('the line description used by the other A4 prints carries the details', () {
-    final item = PrintableLineItem(line: _line(1, batch: 'B7', exp: '2027-03'));
-    expect(item.description, 'Batch: B7 · Exp: 2027-03');
-  });
+  test(
+    'the line description used by the other A4 prints carries the details',
+    () {
+      final item = PrintableLineItem(
+        line: _line(1, batch: 'B7', exp: '2027-03'),
+      );
+      expect(item.description, 'Batch: B7 · Exp: 2027-03');
+    },
+  );
 
   test('renders a long invoice on several pages', () async {
     final bytes = await A4ModernDocumentTemplate(

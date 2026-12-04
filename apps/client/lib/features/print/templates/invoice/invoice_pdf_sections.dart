@@ -3,9 +3,11 @@ import 'package:billing_baba/features/print/models/printable_document.dart';
 import 'package:billing_baba/features/print/models/printable_line_item.dart';
 import 'package:billing_baba/features/print/models/printable_party.dart';
 import 'package:billing_baba/features/print/templates/commercial_document_layout_config.dart';
+import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_fonts.dart';
 import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_table_layout.dart';
 import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_theme.dart';
 import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_widgets.dart';
+import 'package:billing_baba/features/print/templates/print_template_layout.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -25,12 +27,13 @@ abstract final class CommercialDocumentPdfSections {
   /// Company header + document meta + bill-to card (first page only).
   static pw.Widget pageHeaderSection(
     PrintableDocument document,
-    CommercialDocumentLayoutConfig config,
-  ) {
+    CommercialDocumentLayoutConfig config, {
+    PrintTemplateLayout layout = const PrintTemplateLayout(),
+  }) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
-        _companyAndDocumentHeader(document, config),
+        _companyAndDocumentHeader(document, config, layout),
         pw.SizedBox(height: InvoicePdfTheme.spacingLg),
         partySection(document, config),
       ],
@@ -40,6 +43,7 @@ abstract final class CommercialDocumentPdfSections {
   static pw.Widget _companyAndDocumentHeader(
     PrintableDocument document,
     CommercialDocumentLayoutConfig config,
+    PrintTemplateLayout layout,
   ) {
     final company = document.company.profile;
     final meta = document.metadata;
@@ -47,38 +51,45 @@ abstract final class CommercialDocumentPdfSections {
     final dueDate = meta.dueDate != null
         ? DateTime.tryParse(meta.dueDate!)
         : null;
-    final hasLogo = document.assets.logoBytes != null;
+    final hasLogo = layout.showLogo && document.assets.logoBytes != null;
 
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Expanded(
-          child: pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              if (hasLogo) ...[
-                InvoicePdfWidgets.companyLogo(
-                  bytes: document.assets.logoBytes!,
+          // Company text uses the "Company Text Size" from Print settings.
+          child: InvoicePdfFonts.asCompany(
+            () => pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (hasLogo) ...[
+                  InvoicePdfWidgets.companyLogo(
+                    bytes: document.assets.logoBytes!,
+                  ),
+                  pw.SizedBox(width: InvoicePdfTheme.spacingMd),
+                ],
+                pw.Expanded(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      if (layout.showCompanyName)
+                        pw.Text(
+                          company.name,
+                          style: InvoicePdfTheme.companyName(),
+                        ),
+                      ..._companyDetailLines(
+                        layout.showAddress ? company.address : null,
+                        layout.showGstin ? company.gstin : null,
+                        layout.showPhone ? company.phone : null,
+                        company.email,
+                        layout.showAddress ? company.pincode : null,
+                        layout.showAddress ? company.state : null,
+                      ),
+                    ],
+                  ),
                 ),
-                pw.SizedBox(width: InvoicePdfTheme.spacingMd),
               ],
-              pw.Expanded(
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(company.name, style: InvoicePdfTheme.companyName()),
-                    ..._companyDetailLines(
-                      company.address,
-                      company.gstin,
-                      company.phone,
-                      company.email,
-                      company.pincode,
-                      company.state,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         pw.SizedBox(width: InvoicePdfTheme.spacingLg),
@@ -392,14 +403,24 @@ abstract final class CommercialDocumentPdfSections {
   /// Closing sections kept together when possible (totals through signature).
   static pw.Widget closingSection(
     PrintableDocument document,
-    CommercialDocumentLayoutConfig config,
-  ) {
+    CommercialDocumentLayoutConfig config, {
+    PrintTemplateLayout layout = const PrintTemplateLayout(),
+  }) {
+    final terms = layout.terms;
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         totalsSection(document, config),
         if (config.showAmountInWords) amountInWordsSection(document),
         notesSection(document),
+        if (terms != null)
+          pw.Container(
+            margin: const pw.EdgeInsets.only(top: InvoicePdfTheme.spacingSm),
+            child: InvoicePdfWidgets.infoBox(
+              heading: 'Terms & Conditions',
+              body: terms,
+            ),
+          ),
         if (config.footerNote != null) footerNoteSection(config.footerNote!),
         if (config.showSignature) signatureSection(document),
       ],
@@ -590,7 +611,11 @@ abstract final class CommercialDocumentPdfSections {
     PrintableDocument document,
     CommercialDocumentLayoutConfig config,
   ) {
-    return _companyAndDocumentHeader(document, config);
+    return _companyAndDocumentHeader(
+      document,
+      config,
+      const PrintTemplateLayout(),
+    );
   }
 }
 

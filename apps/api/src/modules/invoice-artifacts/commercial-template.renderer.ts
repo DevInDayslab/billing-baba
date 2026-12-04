@@ -4,6 +4,11 @@
  * CGST/SGST/IGST, amount in words, notes, quotation notice, signature, footer with page numbers.
  */
 import { BRAND_LOGO_DATA_URI } from './brand-logo';
+import {
+  type TemplateLayout,
+  templateLayoutFrom,
+  zoomCss,
+} from './template-layout';
 
 export type CommercialData = {
   title: string; // e.g. TAX INVOICE
@@ -36,6 +41,8 @@ export type CommercialData = {
     phone: string | null;
     email: string | null;
   } | null;
+  /** Print settings from the app (orientation, sizes, company block, terms). */
+  layout?: TemplateLayout;
   lines: {
     name: string;
     details?: string | null;
@@ -256,6 +263,7 @@ export function renderCommercial(
     .join('');
 
   const c = data.company;
+  const L = data.layout ?? templateLayoutFrom(null);
   const labeled = (label: string, value: string) =>
     `<p class="pl"><span class="muted">${label}: </span>${esc(value)}</p>`;
   const location = [c.state, c.pincode].filter(Boolean).join(' - ');
@@ -284,7 +292,8 @@ export function renderCommercial(
     body { padding: 0 40pt; }
     body { font-family: 'BB Inter', 'BB Noto Sans', Arial, sans-serif; font-weight: 600; font-size: 9pt; color: #000; line-height: 1.3; }
     p { margin: 0; }
-    @page { size: A4 portrait; margin: 16mm 0 18mm 0; }
+    @page { size: A4 ${L.landscape ? 'landscape' : 'portrait'}; margin: 16mm 0 18mm 0; }
+    .z { zoom: ${zoomCss(L.bodyZoom)}; }
     .b { font-weight: 700; } .muted { color: #616161; }
     .head { display: flex; justify-content: space-between; gap: 16pt; align-items: flex-start; }
     .brand { display: flex; gap: 12pt; align-items: flex-start; flex: 1; }
@@ -322,14 +331,15 @@ export function renderCommercial(
     .wm { position: fixed; top: 38%; left: 0; width: 100%; text-align: center; transform: rotate(-26deg); font-size: 80pt; font-weight: 700; color: rgba(158,158,158,0.10); z-index: -1; }
   </style></head><body>
     ${data.watermark ? `<div class="wm">${data.watermark}</div>` : ''}
+    <div class="z">
     <div class="head">
-      <div class="brand">
-        ${c.logoSrc ? `<img class="logo" src="${c.logoSrc}" alt="" />` : ''}
+      <div class="brand" style="zoom: ${zoomCss(L.companyZoom / L.bodyZoom)}">
+        ${L.showLogo && c.logoSrc ? `<img class="logo" src="${c.logoSrc}" alt="" />` : ''}
         <div style="flex:1">
-          <p class="cname">${esc(c.name)}</p>
-          ${c.address?.trim() ? `<p class="cl">${esc(c.address.trim())}</p>` : ''}
-          ${location ? `<p class="cl2">${esc(location)}</p>` : ''}
-          ${c.gstin ? labeled('GSTIN', c.gstin) : ''}${c.phone ? labeled('Phone', c.phone) : ''}${c.email ? labeled('Email', c.email) : ''}
+          ${L.showCompanyName ? `<p class="cname">${esc(c.name)}</p>` : ''}
+          ${L.showAddress && c.address?.trim() ? `<p class="cl">${esc(c.address.trim())}</p>` : ''}
+          ${L.showAddress && location ? `<p class="cl2">${esc(location)}</p>` : ''}
+          ${L.showGstin && c.gstin ? labeled('GSTIN', c.gstin) : ''}${L.showPhone && c.phone ? labeled('Phone', c.phone) : ''}${c.email ? labeled('Email', c.email) : ''}
         </div>
       </div>
       <div class="doc">
@@ -353,9 +363,11 @@ export function renderCommercial(
       </div>
       <div style="margin-top:4pt"><p style="font-size:9pt">Amount in Words</p><p style="margin-top:2pt">${esc(appAmountWords(data.total))}</p></div>
       ${data.notes?.trim() ? `<div class="box"><h5>Notes</h5><p style="white-space:pre-line">${esc(data.notes.trim())}</p></div>` : ''}
+      ${L.terms ? `<div class="box" style="margin-top:12pt"><h5>Terms &amp; Conditions</h5><p style="white-space:pre-line">${esc(L.terms)}</p></div>` : ''}
       ${data.qr ? `<div class="box" style="display:flex;gap:12pt;align-items:center;margin-top:12pt"><img src="${data.qr.dataUrl}" width="96" height="96" alt="UPI QR" /><div><h5>Scan to pay</h5><p style="font-size:11pt;font-weight:700">${money(data.qr.amount)}</p>${data.qr.upiId ? `<p>UPI: ${esc(data.qr.upiId)}</p>` : ''}</div></div>` : ''}
       ${data.footerNote ? `<div class="box" style="margin-top:12pt"><h5>Important</h5><p>${esc(data.footerNote)}</p></div>` : ''}
       <div class="sig"><div class="img">${data.company.signatureSrc ? `<img src="${data.company.signatureSrc}" alt="" />` : ''}</div><div class="line">Authorized Signatory</div></div>
+    </div>
     </div>
   </body></html>`;
 
