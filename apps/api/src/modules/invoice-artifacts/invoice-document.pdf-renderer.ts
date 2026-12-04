@@ -301,6 +301,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
   const layout = model.layout ?? templateLayoutFrom(null);
   // The sheet fills the page; its height is divided by the zoom so a larger
   // text size does not push an empty second page.
+  // In landscape a bill that fits one page sits in its middle (.content).
   const sheetMm = ((layout.landscape ? 175 : 262) / layout.bodyZoom).toFixed(1);
   const title = model.documentTitle ?? 'Tax Invoice';
   const isInvoice = title === 'Tax Invoice' || title === 'Bill of Supply';
@@ -368,6 +369,22 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
       }</span></div>`
     : '';
 
+  // Landscape keeps notes and terms beside the totals and the signature
+  // under them, so a short bill is compact enough to sit mid-page.
+  const totalsHtml = `<div class="totals">
+          <div class="totals-row"><span>Subtotal</span><span>${inr(model.subtotal)}</span></div>
+          ${discountTotal > 0 ? `<div class="totals-row"><span>Discount</span><span>−${inr(model.discountTotal)}</span></div>` : ''}
+          ${showTax ? `<div class="totals-row"><span>Tax</span><span>${inr(model.taxAmount)}</span></div>` : ''}
+          <div class="totals-row grand"><span>Total</span><span>${inr(model.totalAmount)}</span></div>
+          <div class="totals-row"><span>Paid</span><span>${inr(model.paidAmount)}</span></div>
+          <div class="totals-row due-row"><span>Balance due</span><span>${inr(model.dueAmount)}</span></div>
+          ${loyaltyHtml}
+        </div>`;
+  const signHtml = `<div class="sign">
+          ${model.signatureSrc ? `<img src="${model.signatureSrc}" style="display:block;margin:-46px auto 4px auto;max-height:42px;max-width:150px" alt="" />` : ''}<div class="sign-line"></div>
+          Authorized Signatory
+        </div>`;
+
   const contact = [
     prefs.showPhone && model.companyPhone
       ? `Phone: ${escapeHtml(model.companyPhone)}`
@@ -401,7 +418,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     @page { size: A4 ${layout.landscape ? 'landscape' : 'portrait'}; margin: 0; }
     .sheet { display: flex; flex-direction: column; min-height: ${sheetMm}mm; zoom: ${zoomCss(layout.bodyZoom)}; }
     .bar { height: 8px; background: var(--accent); }
-    .content { padding: 28px 36px 0; flex: 1; }
+    .content { padding: 28px 36px 0; flex: 1;${layout.landscape ? ' display: flex; flex-direction: column; justify-content: center;' : ''} }
     .header-row { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
     .brand { display: flex; gap: 14px; align-items: flex-start; }
     .logo { width: 60px; height: 60px; object-fit: contain; flex-shrink: 0; }
@@ -448,6 +465,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     .qr-box { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
     .qr-amount { font-size: 15px; font-weight: 700; }
     .small { color: var(--muted); font-size: 11px; }
+    .sign-under { margin-top: 48px; display: flex; justify-content: flex-end; }
     .sign-footer { margin-top: 34px; display: flex; justify-content: flex-end; break-inside: avoid; }
     .sign { width: 200px; text-align: center; color: var(--muted); font-size: 11px; }
     .sign-line { border-top: 1px solid #94a3b8; margin-bottom: 6px; }
@@ -512,29 +530,23 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
       <section class="totals-wrap">
         <div class="words">
           ${words ? `<p class="section-label">Amount in words</p><p class="text">${escapeHtml(words)}</p>` : ''}
+          ${layout.landscape && notesBlocks ? `<div class="notes-col" style="margin-top:14px">${notesBlocks}</div>` : ''}
         </div>
-        <div class="totals">
-          <div class="totals-row"><span>Subtotal</span><span>${inr(model.subtotal)}</span></div>
-          ${discountTotal > 0 ? `<div class="totals-row"><span>Discount</span><span>−${inr(model.discountTotal)}</span></div>` : ''}
-          ${showTax ? `<div class="totals-row"><span>Tax</span><span>${inr(model.taxAmount)}</span></div>` : ''}
-          <div class="totals-row grand"><span>Total</span><span>${inr(model.totalAmount)}</span></div>
-          <div class="totals-row"><span>Paid</span><span>${inr(model.paidAmount)}</span></div>
-          <div class="totals-row due-row"><span>Balance due</span><span>${inr(model.dueAmount)}</span></div>
-          ${loyaltyHtml}
-        </div>
+        ${layout.landscape ? `<div>${totalsHtml}<div class="sign-under">${signHtml}</div></div>` : totalsHtml}
       </section>
 
-      <section class="lower">
+      ${
+        layout.landscape
+          ? qrHtml
+            ? `<section class="lower">${qrHtml}</section>`
+            : ''
+          : `<section class="lower">
         <div class="notes-col">${notesBlocks}</div>
         ${qrHtml}
       </section>
 
-      <div class="sign-footer">
-        <div class="sign">
-          ${model.signatureSrc ? `<img src="${model.signatureSrc}" style="display:block;margin:-46px auto 4px auto;max-height:42px;max-width:150px" alt="" />` : ''}<div class="sign-line"></div>
-          Authorized Signatory
-        </div>
-      </div>
+      <div class="sign-footer">${signHtml}</div>`
+      }
     </div>
 
     <footer class="powered"><span style="display:inline-flex;align-items:center;gap:5px;opacity:0.5"><img src="${BRAND_LOGO_DATA_URI}" style="width:12px;height:12px" alt="" />Powered by Billing Baba</span></footer>

@@ -34,7 +34,11 @@ abstract final class CommercialDocumentPdfSections {
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         _companyAndDocumentHeader(document, config, layout),
-        pw.SizedBox(height: InvoicePdfTheme.spacingLg),
+        pw.SizedBox(
+          height: layout.landscape
+              ? InvoicePdfTheme.spacingSm
+              : InvoicePdfTheme.spacingLg,
+        ),
         partySection(document, config),
       ],
     );
@@ -290,48 +294,53 @@ abstract final class CommercialDocumentPdfSections {
 
   static pw.Widget totalsSection(
     PrintableDocument document,
-    CommercialDocumentLayoutConfig config,
-  ) {
+    CommercialDocumentLayoutConfig config, {
+    bool fillWidth = false,
+  }) {
     if (!config.showLinePricing) {
       return pw.SizedBox();
     }
     final totals = document.totals;
     final tax = document.taxSummary;
 
+    final rows = pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        _totalRow('Subtotal', totals.subtotal),
+        // The compact (landscape) totals leave out zero rows.
+        for (final (label, amount, isTax) in [
+          ('Discount', totals.discountTotal, false),
+          ('CGST', tax.cgstTotal, true),
+          ('SGST', tax.sgstTotal, true),
+          ('IGST', tax.igstTotal, true),
+        ])
+          if ((!isTax || config.showTaxSummary) &&
+              (!fillWidth || (double.tryParse(amount) ?? 0) != 0))
+            _totalRow(label, amount),
+        pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 3),
+          child: pw.Divider(
+            color: InvoicePdfTheme.border,
+            height: 1,
+            thickness: 0.5,
+          ),
+        ),
+        _grandTotalRow('Grand Total', totals.totalAmount),
+      ],
+    );
     return pw.Container(
       margin: const pw.EdgeInsets.only(
         top: InvoicePdfTheme.totalsMarginTop,
         bottom: InvoicePdfTheme.totalsMarginBottom,
       ),
-      child: pw.Row(
-        children: [
-          pw.Spacer(),
-          pw.SizedBox(
-            width: 240,
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      child: fillWidth
+          ? rows
+          : pw.Row(
               children: [
-                _totalRow('Subtotal', totals.subtotal),
-                _totalRow('Discount', totals.discountTotal),
-                if (config.showTaxSummary) ...[
-                  _totalRow('CGST', tax.cgstTotal),
-                  _totalRow('SGST', tax.sgstTotal),
-                  _totalRow('IGST', tax.igstTotal),
-                ],
-                pw.Padding(
-                  padding: const pw.EdgeInsets.symmetric(vertical: 3),
-                  child: pw.Divider(
-                    color: InvoicePdfTheme.border,
-                    height: 1,
-                    thickness: 0.5,
-                  ),
-                ),
-                _grandTotalRow('Grand Total', totals.totalAmount),
+                pw.Spacer(),
+                pw.SizedBox(width: 240, child: rows),
               ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -380,10 +389,13 @@ abstract final class CommercialDocumentPdfSections {
     );
   }
 
-  static pw.Widget signatureSection(PrintableDocument document) {
+  static pw.Widget signatureSection(
+    PrintableDocument document, {
+    bool compact = false,
+  }) {
     return pw.Container(
-      margin: const pw.EdgeInsets.only(
-        top: InvoicePdfTheme.spacingXl,
+      margin: pw.EdgeInsets.only(
+        top: compact ? InvoicePdfTheme.spacingXs : InvoicePdfTheme.spacingXl,
         bottom: InvoicePdfTheme.spacingSm,
       ),
       child: pw.Row(
@@ -407,21 +419,51 @@ abstract final class CommercialDocumentPdfSections {
     PrintTemplateLayout layout = const PrintTemplateLayout(),
   }) {
     final terms = layout.terms;
+    final notes = <pw.Widget>[
+      if (config.showAmountInWords) amountInWordsSection(document),
+      notesSection(document),
+      if (terms != null)
+        pw.Container(
+          margin: const pw.EdgeInsets.only(top: InvoicePdfTheme.spacingSm),
+          child: InvoicePdfWidgets.infoBox(
+            heading: 'Terms & Conditions',
+            body: terms,
+          ),
+        ),
+      if (config.footerNote != null) footerNoteSection(config.footerNote!),
+    ];
+    if (layout.landscape) {
+      // Landscape pages are short: words, notes and terms sit beside the
+      // totals and signature so a short bill stays on one page.
+      return pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: notes,
+            ),
+          ),
+          pw.SizedBox(width: InvoicePdfTheme.spacingXl),
+          pw.SizedBox(
+            width: 250,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                totalsSection(document, config, fillWidth: true),
+                if (config.showSignature)
+                  signatureSection(document, compact: true),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         totalsSection(document, config),
-        if (config.showAmountInWords) amountInWordsSection(document),
-        notesSection(document),
-        if (terms != null)
-          pw.Container(
-            margin: const pw.EdgeInsets.only(top: InvoicePdfTheme.spacingSm),
-            child: InvoicePdfWidgets.infoBox(
-              heading: 'Terms & Conditions',
-              body: terms,
-            ),
-          ),
-        if (config.footerNote != null) footerNoteSection(config.footerNote!),
+        ...notes,
         if (config.showSignature) signatureSection(document),
       ],
     );
