@@ -105,7 +105,13 @@ export type AppInvoiceData = {
   /** ISO date or already formatted; shown as dd MMM yyyy when parseable. */
   invoiceDate: string;
   customerName: string | null;
-  lines: { name: string; quantity: string; rate: string; amount: string }[];
+  lines: {
+    name: string;
+    details?: string | null;
+    quantity: string;
+    rate: string;
+    amount: string;
+  }[];
   subtotal: string;
   tax: string;
   total: string;
@@ -147,7 +153,10 @@ const SIZE_PT = { small: 8, medium: 10, large: 12 } as const;
 const ROLL_MM = { two_inch: 62, three_inch: 80, four_inch: 92 } as const;
 
 import { BRAND_LOGO_DATA_URI } from './brand-logo';
-import { appAmountWords } from './commercial-template.renderer';
+import {
+  appAmountWords,
+  lineDetailsHtml,
+} from './commercial-template.renderer';
 
 function fontCss(): string {
   return `* { box-sizing: border-box; } html, body { margin: 0; padding: 0; background: #fff; }
@@ -207,7 +216,7 @@ function renderRegular(
     .map(
       (l, i) => `<tr>
         <td class="c">${i + 1}</td>
-        <td class="d">${esc(l.name)}</td>
+        <td class="d">${esc(l.name)}${lineDetailsHtml(l.details)}</td>
         <td class="c">${qty(l.quantity)}</td>
         <td class="r">${rupee(l.rate)}</td>
         <td class="r">${rupee(l.amount)}</td></tr>`,
@@ -335,7 +344,7 @@ function renderThermal(
   const rows = data.lines
     .map(
       (l) => `<tr>
-        <td class="item">${esc(l.name)}</td>
+        <td class="item">${esc(l.name)}${lineDetailsHtml(l.details)}</td>
         <td class="c">${qty(l.quantity)}</td>
         <td class="r">${appMoney(l.rate)}</td>
         <td class="r">${appMoney(l.amount)}</td></tr>`,

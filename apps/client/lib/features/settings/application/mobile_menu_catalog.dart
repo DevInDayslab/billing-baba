@@ -375,6 +375,14 @@ abstract final class MobileMenuCatalog {
       section: MobileMenuSection.account,
     ),
     const MobileMenuItem(
+      id: 'drive',
+      title: 'Drive',
+      subtitle: 'Bills, certificates and documents in one place',
+      icon: LucideIcons.hardDrive,
+      route: AppRoutes.drive,
+      section: MobileMenuSection.account,
+    ),
+    const MobileMenuItem(
       id: 'plans-pricing',
       title: 'Plans & Pricing',
       subtitle: 'Subscription plans and upgrades',

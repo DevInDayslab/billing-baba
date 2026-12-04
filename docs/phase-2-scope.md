@@ -23,14 +23,14 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 | 1 | Coupon codes at checkout | Subscriptions / Payments | New | ✅ Done |
 | 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
 | 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
-| 4 | Refer & Earn | Growth | New | ✅ Core done (server and app); admin screens, WhatsApp capture and share link pending |
+| 4 | Refer & Earn | Growth | New | ✅ Core done (server, app and WhatsApp sign-up); admin screens and share link pending |
 | 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done and live on the production API (reminder sending, referral screens and web hosting pending) |
 | 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ⬜ Policy not implemented |
 | 7 | Backup to computer | Client / Backup | Improvement | ⬜ Not verified against scope |
 | 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ⬜ Not started (scope proposed) |
 
 Legend: ✅ done · 🟡 partly done or not yet verified · ⬜ not started.
-Status as of 2026-12-03. "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
+Status as of 2026-12-04. "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
 
 ---
 
@@ -74,9 +74,19 @@ Not verified: a real Razorpay payment with a coupon; the Flutter coupon UI on a 
 
 **Delivery channel:** WhatsApp first (see 3.3). In-app chat entry point is a possible later extension; not committed in this scope.
 
-**Out of scope (for now):** editing/cancelling/deleting existing documents through AI; purchase-bill creation, payment recording and image/handwritten-bill billing (candidates for a later increment, detailed in the technical analysis).
+**Out of scope (for now):** deleting documents through AI; changing documents that already have a payment (app only). Editing and cancelling documents, purchase bills, payment recording and image/handwritten-bill billing were first listed here as later candidates; they have since been built (see Status).
 
 **Today:** no assistant. Existing building blocks: Gemini integration, supplier-invoice parsing, sales/party services, reports.
+
+**Status: 🟡 Built, not yet validated end to end** (`apps/api/src/modules/ai-assistant`, test plan in [billing-ai-test-guide.md](./billing-ai-test-guide.md)).
+- ✅ WhatsApp assistant on Gemini with a tool loop (up to 6 steps per message). Before every tool: owner role, fresh licence check, 60 tool calls per minute per account, strict input validation. Business and account are never chosen by the model. Every tool run is audit-logged (tool and outcome, not message text). Daily cap of 3 million tokens per account as an abuse and cost guard.
+- ✅ Business questions from real data: business summary, profit, outstanding, party balance, top customers, low stock, document search and counts, PDF resend. Product FAQ and accounting terms through a knowledge search.
+- ✅ Prepare, then confirm: sale invoice, quotation, delivery challan, quotation to invoice, party, item, and several new parties and items in one approval. Preview built by code with Confirm / Edit / Cancel (or 1 / 2 / 3); expires after 10 minutes; a double tap creates one document. Documents are created through the app's own services (same series, numbering, tax, stock and ledger), then the PDF is sent.
+- ✅ Built beyond the original scope: purchase bills; payments received and made (updated PDF re-sent); edit (corrected replacement) and cancel of documents without payments; voice notes (reply starts with "I heard", and voice never confirms); reading photos and PDFs of bills; invoice look from chat (three A4 templates, logo, signature, terms, print toggles, UPI QR, business name); sending a document to the party on WhatsApp (see 3.3).
+- ✅ Line details from WhatsApp: serial number, batch, model number, manufacturing and expiry date and size on invoice, quotation and challan lines (only when the owner states them; not on purchase bills). They are kept when editing and when a quotation becomes an invoice, and they print under the item name on all PDFs (server templates and the app's own prints).
+- ✅ Template in the app: Settings > Print (Regular / A4) shows Standard, GST commercial and Modern with accent colours. The choice is synced, matches what WhatsApp sets, and the app's own A4 prints use it (thermal receipts are unchanged).
+- ⬜ In-app chat entry point (not committed in this scope).
+Not verified: end-to-end sign-off with real owners on the live number. Automated tests are unit tests only (`apps/api/tests/unit/ai-assistant`, `apps/api/tests/unit/whatsapp`); there are no integration tests for this module.
 
 ### 3.3 WhatsApp integration
 
@@ -90,12 +100,23 @@ Not verified: a real Razorpay payment with a coupon; the Flutter coupon UI on a 
 - Inbound/outbound text, media (images, PDFs), voice notes and confirmation buttons; persistent conversation context; secure webhook handling.
 
 **Dependencies / open points**
-- **Storage Drive does not exist as a product yet** (only the underlying storage foundation). The team will define its scope (categories, quotas, in-app UI) separately as a spike; the WhatsApp interface depends on that outcome.
-- WhatsApp provider: decided to stay on Twilio; WhatsApp sender/number approval for the AI assistant is still required.
+- **Storage Drive:** built on WhatsApp and in the app (2 GB per owner account, see Status). Categories and quotas can still be revisited.
+- WhatsApp provider: decided to stay on Twilio. The assistant's sender (+91 95845 58455, "BILLING BABA") is live on Twilio.
 - **No trial is defined**: free users can onboard and buy, but do not get the AI assistant. If a trial is wanted later, it needs separate rules.
 - Apple in-app purchase is not available in WhatsApp; the purchase flow is Razorpay-based.
 
 **Today:** outbound WhatsApp notifications (invoices, reminders) via Twilio only; no inbound handling.
+
+**Status: 🟡 Built, not yet validated end to end** (`apps/api/src/modules/whatsapp`, `apps/api/src/modules/drive`, `apps/api/src/modules/media`).
+- ✅ Inbound pipe: Twilio webhook with signature check, duplicate deliveries ignored, Postgres job queue with retries (3 attempts) and recovery of stuck jobs. Switched by `WHATSAPP_ASSISTANT_MODE` (`off`, `log`, `echo`, `assistant`).
+- ✅ Onboarding in chat: welcome menu, name, business name and type, state, GSTIN (validated), address, email, summary with edit, plan list from the database, Razorpay payment link. After payment the business is created and the user is told on WhatsApp (checked every 10 seconds). The business is created after payment because only a licensed account can add a business with a GSTIN.
+- ✅ Linking existing accounts: code from the app (Settings > WhatsApp > Link a number), sent as `LINK 12345678`; up to 3 numbers per account; lock after repeated wrong codes. Owners with several businesses choose one and can `switch`. `STOP` turns access off for that number.
+- ✅ Storage Drive via WhatsApp: 2 GB per account, enforced in the database. Non-bill documents are saved automatically with title, category, summary and their text. Files can be found by content, sent back, deleted after confirmation, and usage can be checked. An upload link (valid 30 minutes) takes files over WhatsApp's 16 MB limit.
+- ✅ Text, voice notes, images, PDFs and quick-reply buttons (typed numbers work too). Context is the last 12 messages.
+- 🟡 Sending a document to a party: customer documents fall back to the app's approved template message when WhatsApp's 24-hour window is closed. Purchase bills reach a supplier only if the supplier messaged the Billing Baba number in the last 24 hours; otherwise the owner is asked to forward the PDF.
+- ✅ Coupon and referral codes in the chat onboarding: after the plan is chosen the user can send a code or SKIP. A coupon shows its discount and goes into the payment link; otherwise the code is tried as a referral code (same rules as the app). One coupon and one referral code can both be used. Changing the plan removes the coupon.
+- ✅ Drive screen in the app (desktop menu and mobile menu): usage bar, search, category filter, upload (streamed, up to the free space), open, share and delete. Free (unlicensed) businesses see a locked screen with an Upgrade button. The owner can give or take away Drive access for each member of the business; members with access use the owner's Drive and 2 GB (table `drive_access_grants`, migration 0106).
+Not verified: a full WhatsApp sign-up with a real payment; Drive and media flows on real devices.
 
 ### 3.4 Refer & Earn
 
@@ -124,7 +145,7 @@ Not verified: a real Razorpay payment with a coupon; the Flutter coupon UI on a 
 - ✅ Reward: 30 extra licence days to the referrer on the referred user's first paid purchase (Razorpay and Apple), added immediately, or banked and added at the next purchase if the referrer has no self-managed active licence
 - ✅ Fraud controls: no self-referral, one referral per account, no circular referrals, one reward per payment (replay safe), optional per-referrer cap (off until decided)
 - ⬜ Admin screens: referral list, reward settings, manual adjustment
-- ⬜ Capture through WhatsApp onboarding
+- ✅ Capture through WhatsApp onboarding (optional code step after the plan is chosen)
 - ⬜ Share link that opens the app or website
 Not verified: a real payment end to end, and the mobile layout on a device (covered by widget tests only).
 

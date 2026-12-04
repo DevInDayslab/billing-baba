@@ -1,3 +1,7 @@
+import {
+  lineDetailsFromRow,
+  lineDetailsToApi,
+} from '../../../shared/documents/line-details';
 import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import type { Database } from '../../../db/client';
 import { businesses } from '../../../db/schema/business/tables';
@@ -578,6 +582,7 @@ export function createCommercePorts(db: Database): CommercePorts {
           quantity: String(Number(l.quantity)),
           unit: l.unit,
           rate: String(Number(l.unit_price)),
+          details: lineDetailsFromRow(l as unknown as Record<string, unknown>),
         });
       }
       const notes = (hit as { notes?: string | null }).notes ?? '';
@@ -673,6 +678,7 @@ export function createCommercePorts(db: Database): CommercePorts {
             tax_type: 'none',
             tax_rate: line.taxRate,
             sort_order: order++,
+            ...lineDetailsToApi(line.details),
           } as never);
         }
         const finalized = await sales.finalizeDocument(

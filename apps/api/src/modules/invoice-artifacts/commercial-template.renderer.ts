@@ -38,6 +38,7 @@ export type CommercialData = {
   } | null;
   lines: {
     name: string;
+    details?: string | null;
     hsn: string | null;
     quantity: string;
     unit: string;
@@ -163,6 +164,13 @@ function whole(n: number): string {
 }
 
 /** Same wording as the app: "Eighty Rupees and Fifty Paise Only". */
+/** Serial / batch / expiry line printed small under the item name; nothing when empty. */
+export function lineDetailsHtml(details: string | null | undefined): string {
+  return details
+    ? `<div class="line-details" style="font-size:0.85em;font-weight:400;color:#555">${esc(details)}</div>`
+    : '';
+}
+
 export function appAmountWords(value: string): string {
   const n = Number.parseFloat(value) || 0;
   if (n === 0) return 'Zero Rupees Only';
@@ -236,7 +244,7 @@ export function renderCommercial(
     .map(
       (l, i) => `<tr>
       <td class="c">${i + 1}</td>
-      <td class="l desc">${esc(l.name)}</td>
+      <td class="l desc">${esc(l.name)}${lineDetailsHtml(l.details)}</td>
       ${gst ? `<td class="c">${esc(compactCode(l.hsn))}</td>` : ''}
       <td class="c">${compactQty(l.quantity)}</td>
       <td class="c">${esc(compactUnit(l.unit))}</td>

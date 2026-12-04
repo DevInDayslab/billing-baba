@@ -249,3 +249,28 @@ export const fileLinks = pgTable(
   },
   (table) => [index('idx_file_links_expires').on(table.expiresAt)],
 );
+
+/**
+ * Members of a business (besides its owner) who may use the owner's Drive.
+ * A row means "allowed"; revoking deletes it.
+ */
+export const driveAccessGrants = pgTable(
+  'drive_access_grants',
+  {
+    id: uuidPrimaryKey(),
+    businessId: uuid('business_id').notNull(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => accounts.id),
+    grantedBy: uuid('granted_by')
+      .notNull()
+      .references(() => accounts.id),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_drive_access_grants_business_account').on(
+      table.businessId,
+      table.accountId,
+    ),
+  ],
+);

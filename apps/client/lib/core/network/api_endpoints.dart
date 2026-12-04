@@ -357,6 +357,16 @@ abstract final class ApiEndpoints {
   static const referrals = '/api/v1/referrals';
   static const referralsMe = '$referrals/me';
   static const referralsApply = '$referrals/apply';
+
+  static const drive = '/api/v1/drive';
+  static const driveMe = '$drive/me';
+  static const driveFiles = '$drive/files';
+  static const driveUsage = '$drive/usage';
+  static const driveAccess = '$drive/access';
+  static String driveFileUrl(String id) => '$driveFiles/$id/url';
+  static String driveFile(String id) => '$driveFiles/$id';
+  static String driveMemberAccess(String accountId) =>
+      '$driveAccess/$accountId';
   static const subscriptionPlans = '$subscription/plans';
   static const subscriptionCurrent = '$subscription/current';
   static const subscriptionHistory = '$subscription/history';

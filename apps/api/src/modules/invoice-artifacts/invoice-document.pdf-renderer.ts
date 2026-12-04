@@ -58,6 +58,8 @@ function invoiceFontFaceCss(): string {
 
 export type InvoiceDocumentLine = {
   itemName: string;
+  /** Serial, batch, expiry, size… already joined for print (see formatLineDetails). */
+  details?: string | null;
   quantity: string;
   unit: string;
   unitPrice: string;
@@ -302,6 +304,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
           <td class="idx">${index + 1}</td>
           <td class="item">
             <p class="item-name">${escapeHtml(line.itemName)}</p>
+            ${line.details ? `<p class="item-details">${escapeHtml(line.details)}</p>` : ''}
             ${discount > 0 ? `<p class="item-discount">Discount ${inr(line.discountAmount)}</p>` : ''}
           </td>
           <td class="num">${formatMoney(line.quantity)} ${escapeHtml(line.unit)}</td>
@@ -417,6 +420,7 @@ export function renderInvoiceDocumentHtml(model: InvoiceDocumentModel): string {
     td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
     td.idx { width: 28px; color: var(--muted); }
     .item-name { font-weight: 600; }
+    .item-details { font-size: 0.85em; color: #6b7280; margin-top: 1px; }
     .item-discount { color: var(--muted); font-size: 11px; margin-top: 2px; }
     tbody tr { break-inside: avoid; }
     .totals-wrap { display: flex; justify-content: space-between; gap: 24px; margin-top: 18px; break-inside: avoid; }
@@ -621,6 +625,7 @@ export class InvoiceDocumentPdfRenderer {
               customerName: model.customerName,
               lines: model.lines.map((l) => ({
                 name: l.itemName,
+                details: l.details ?? null,
                 quantity: l.quantity,
                 rate: l.unitPrice,
                 amount: l.lineTotal,

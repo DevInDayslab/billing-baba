@@ -16,6 +16,12 @@ import type {
   PurchasePayload,
 } from '../actions/types';
 import type { ToolContext, ToolDefinition } from '../tool-registry';
+import {
+  formatLineDetails,
+  type LineDetails,
+  lineDetailsFromRow,
+  lineDetailsToApi,
+} from '../../../shared/documents/line-details';
 import { rupees } from './format';
 
 const TTL_MS = 10 * 60_000;
@@ -26,9 +32,8 @@ class NeedsInfo extends Error {
   readonly code = 'NEEDS_INFO';
 }
 
-const lineSchema = z
-  .object({
-    item_id: z.string().describe('Item id from search_items'),
+const lineShape = {
+  item_id: z.string().describe('Item id from search_items'),
     quantity: z.number().positive().max(MAX_QTY),
     unit: z
       .string()
@@ -40,9 +45,30 @@ const lineSchema = z
       .min(0)
       .max(100_000_000)
       .optional()
-      .describe(
-        'Rate per unit ONLY if the owner stated one; otherwise omit to use the catalogue price',
-      ),
+    .describe(
+      'Rate per unit ONLY if the owner stated one; otherwise omit to use the catalogue price',
+    ),
+};
+
+const lineSchema = z.object(lineShape).strict();
+
+const detail = (what: string) =>
+  z
+    .string()
+    .max(60)
+    .optional()
+    .describe(`${what}, ONLY if the owner stated it; never invent it`);
+
+/** Invoice, quotation and challan lines can also carry these details (purchase bills cannot). */
+const saleLineSchema = z
+  .object({
+    ...lineShape,
+    serial_no: detail('Serial number'),
+    batch_no: detail('Batch number'),
+    model_no: detail('Model number'),
+    mfg_date: detail('Manufacturing date as the owner said it'),
+    exp_date: detail('Expiry date as the owner said it'),
+    size: detail('Size'),
   })
   .strict();
 
@@ -56,13 +82,14 @@ function previewLines(
     unit: string;
     rate: string;
     total: string;
+    details?: LineDetails;
   }[],
 ): string {
   return lines
-    .map(
-      (l, i) =>
-        `${i + 1}. ${l.name} - ${l.qty} ${l.unit} x ${rupees(l.rate)} = ${rupees(l.total)}`,
-    )
+    .map((l, i) => {
+      const extra = formatLineDetails(l.details);
+      return `${i + 1}. ${l.name} - ${l.qty} ${l.unit} x ${rupees(l.rate)} = ${rupees(l.total)}${extra ? `\n   ${extra}` : ''}`;
+    })
     .join('\n');
 }
 
@@ -94,7 +121,7 @@ export function createWriteTools(deps: {
 
   async function buildDocument(
     ctx: ToolContext,
-    input: { party_id: string; lines: z.infer<typeof lineSchema>[] },
+    input: { party_id: string; lines: z.infer<typeof saleLineSchema>[] },
     kind: 'invoice' | 'quotation' | 'challan',
     validityDays?: number,
   ): Promise<{ payload: DocumentPayload; preview: string; warning?: string }> {
@@ -125,10 +152,12 @@ export function createWriteTools(deps: {
       unit: string;
       rate: string;
       total: string;
+      details?: LineDetails;
     }[] = [];
     let total = 0;
     let tax = 0;
     for (const l of input.lines) {
+      const details = lineDetailsFromRow(l);
       const item = await ports.getItem(ctx, l.item_id);
       if (!item)
         throw new NeedsInfo(
@@ -157,6 +186,7 @@ export function createWriteTools(deps: {
         unit,
         unitPrice: money(rate),
         taxRate,
+        ...(details ? { details } : {}),
       });
       display.push({
         name: item.name,
@@ -164,6 +194,7 @@ export function createWriteTools(deps: {
         unit,
         rate: money(rate),
         total: calc.taxableAmount,
+        details,
       });
     }
 
@@ -407,13 +438,13 @@ export function createWriteTools(deps: {
     input: z
       .object({
         party_id: z.string(),
-        lines: z.array(lineSchema).min(1).max(MAX_LINES),
+        lines: z.array(saleLineSchema).min(1).max(MAX_LINES),
       })
       .strict(),
     run: async (ctx, args) => {
       const a = args as {
         party_id: string;
-        lines: z.infer<typeof lineSchema>[];
+        lines: z.infer<typeof saleLineSchema>[];
       };
       const { payload, preview } = await buildDocument(ctx, a, 'invoice');
       return store_(ctx, 'create_sale_invoice', payload, preview);
@@ -428,14 +459,14 @@ export function createWriteTools(deps: {
     input: z
       .object({
         party_id: z.string(),
-        lines: z.array(lineSchema).min(1).max(MAX_LINES),
+        lines: z.array(saleLineSchema).min(1).max(MAX_LINES),
         validity_days: z.number().int().min(1).max(365).optional(),
       })
       .strict(),
     run: async (ctx, args) => {
       const a = args as {
         party_id: string;
-        lines: z.infer<typeof lineSchema>[];
+        lines: z.infer<typeof saleLineSchema>[];
         validity_days?: number;
       };
       const { payload, preview } = await buildDocument(
@@ -460,7 +491,7 @@ export function createWriteTools(deps: {
   const getDocument: ToolDefinition = {
     name: 'get_document',
     description:
-      'Look at one invoice, quotation or challan by its number (for example EST5, INV12): party, status, paid amount and every line with item_id, quantity, unit and rate. Use it before editing or cancelling a document.',
+      'Look at one invoice, quotation or challan by its number (for example EST5, INV12): party, status, paid amount and every line with item_id, quantity, unit, rate and any serial_no, batch_no, model_no, mfg_date, exp_date, size. Use it before editing or cancelling a document; pass those details back unchanged when editing.',
     kind: 'read',
     input: z.object({ document_number: z.string().min(1).max(40) }).strict(),
     run: async (ctx, args) => {
@@ -484,6 +515,7 @@ export function createWriteTools(deps: {
           quantity: l.quantity,
           unit: l.unit,
           rate: l.rate,
+          ...lineDetailsToApi(l.details),
         })),
       };
     },
@@ -513,7 +545,7 @@ export function createWriteTools(deps: {
     input: z
       .object({
         document_number: z.string().min(1).max(40),
-        lines: z.array(lineSchema).min(1).max(MAX_LINES),
+        lines: z.array(saleLineSchema).min(1).max(MAX_LINES),
         party_id: z.string().optional(),
         validity_days: z.number().int().min(1).max(365).optional(),
       })
@@ -521,7 +553,7 @@ export function createWriteTools(deps: {
     run: async (ctx, args) => {
       const a = args as {
         document_number: string;
-        lines: z.infer<typeof lineSchema>[];
+        lines: z.infer<typeof saleLineSchema>[];
         party_id?: string;
         validity_days?: number;
       };
@@ -867,7 +899,7 @@ export function createWriteTools(deps: {
     input: z
       .object({
         party_id: z.string(),
-        lines: z.array(lineSchema).min(1).max(MAX_LINES),
+        lines: z.array(saleLineSchema).min(1).max(MAX_LINES),
       })
       .strict(),
     run: async (ctx, args) => {

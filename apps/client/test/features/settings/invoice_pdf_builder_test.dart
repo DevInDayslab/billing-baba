@@ -28,6 +28,18 @@ void main() {
     title: 'QUOTATION',
   );
 
+  test('a line with details prints them under the item name', () {
+    const withDetails = InvoiceLineData(
+      name: 'Paracetamol',
+      details: 'Batch: B7 · Exp: 2027-03',
+      qty: 2,
+      rate: 50,
+      amount: 100,
+    );
+    expect(withDetails.printName, 'Paracetamol\nBatch: B7 · Exp: 2027-03');
+    expect(invoice.items.last.printName, 'Steel Pipe');
+  });
+
   test('regular A4 invoice builds with the improved layout', () async {
     await InvoicePdfFonts.ensureLoaded();
     final settings = const PrintSettings.defaults().copyWith(

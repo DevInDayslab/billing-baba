@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:billing_baba/features/generated_documents/application/generated_document_service.dart';
 import 'package:billing_baba/features/print/application/print_data_service.dart';
 import 'package:billing_baba/features/print/application/print_output_service.dart';
+import 'package:billing_baba/features/print/application/print_template_selector.dart';
 import 'package:billing_baba/features/print/models/pdf_page_profile.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
-import 'package:billing_baba/features/print/models/printable_document.dart';
-import 'package:billing_baba/features/print/models/printable_document_kind.dart';
 import 'package:billing_baba/features/print/models/printable_pdf.dart';
+import 'package:billing_baba/features/print/templates/a4_commercial_document_template.dart';
+import 'package:billing_baba/features/print/templates/a4_modern_document_template.dart';
 import 'package:billing_baba/features/print/templates/template_registry.dart';
+import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
 import 'package:billing_baba/features/settings/repositories/print_settings_repository.dart';
 import 'package:billing_baba/features/settings/services/invoice_print_document_service.dart';
@@ -31,6 +33,7 @@ class PrintService {
     required this._templateRegistry,
     required this._printSettingsRepository,
     this._generatedDocumentService,
+    this._loadTemplate,
   });
 
   final PrintDataService _dataService;
@@ -38,6 +41,9 @@ class PrintService {
   final TemplateRegistry _templateRegistry;
   final PrintSettingsRepository _printSettingsRepository;
   final GeneratedDocumentService? _generatedDocumentService;
+
+  /// The A4 template chosen in Print settings; standard when not given.
+  final InvoiceTemplateChoice Function()? _loadTemplate;
 
   Future<PrintSettings> _loadSettings() => _printSettingsRepository.load();
 
@@ -62,16 +68,29 @@ class PrintService {
   }) async {
     final document = await _dataService.load(request);
 
-    final Uint8List bytes;
-    if (_usesPrintSettings(document)) {
-      bytes = await InvoicePrintDocumentService.buildBytesFromPrintableDocument(
-        settings: settings,
-        document: document,
-      );
-    } else {
-      final template = _templateRegistry.resolve(document.kind);
-      bytes = await template.render(document);
-    }
+    final choice = _loadTemplate?.call() ?? const InvoiceTemplateChoice();
+    final bytes = switch (PrintTemplateSelector.select(
+      document,
+      settings,
+      choice,
+    )) {
+      PrintPath.appLayout =>
+        await InvoicePrintDocumentService.buildBytesFromPrintableDocument(
+          settings: settings,
+          document: document,
+        ),
+      PrintPath.commercial => await A4CommercialDocumentTemplate().render(
+        document,
+      ),
+      PrintPath.modern => await A4ModernDocumentTemplate(
+        accentHex: choice.accentHex,
+        terms: settings.printTermsAndConditions
+            ? settings.termsAndConditions
+            : null,
+      ).render(document),
+      PrintPath.registry =>
+        await _templateRegistry.resolve(document.kind).render(document),
+    };
 
     _cacheCloudPdf(request, bytes);
     return bytes;
@@ -93,16 +112,6 @@ class PrintService {
         debugPrint('Generated document cache failed: $error\n$stackTrace');
       }
     }());
-  }
-
-  bool _usesPrintSettings(PrintableDocument document) {
-    if (document.kind == PrintableDocumentKind.deliveryChallan &&
-        !document.deliveryChallanShowPricing) {
-      // [A4CommercialDocumentTemplate] honors the general-settings toggle;
-      // [InvoicePrintDocumentService] always includes line rates and totals.
-      return false;
-    }
-    return document.kind.isCommercial && document.hasLineItems;
   }
 
   Future<void> preview({

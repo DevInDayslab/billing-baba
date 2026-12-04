@@ -41,6 +41,7 @@ import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/data/sales_remote_data_source.dart';
 import 'package:billing_baba/features/sales/data/sales_repository.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/invoice_template_provider.dart';
 import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/shared/business/business_amount_format.dart';
@@ -160,7 +161,11 @@ Future<PrintService> printService(Ref ref) async {
   final generatedDocumentService = await ref.watch(
     generatedDocumentServiceProvider.future,
   );
+  final templateRepository = await ref.watch(
+    invoiceTemplateRepositoryProvider.future,
+  );
   return PrintService(
+    loadTemplate: templateRepository.load,
     dataService: dataService,
     outputService: ref.watch(printOutputServiceProvider),
     templateRegistry: ref.watch(templateRegistryProvider),

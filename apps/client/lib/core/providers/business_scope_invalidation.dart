@@ -57,6 +57,7 @@ import 'package:billing_baba/features/sales/application/sale_line_item_column_vi
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_return_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_documents_list_provider.dart';
+import 'package:billing_baba/features/settings/application/invoice_template_provider.dart';
 import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/transaction_message_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/whatsapp_settings_provider.dart';
@@ -195,6 +196,8 @@ void invalidateAllBusinessScopedProvidersOn(
     ..invalidate(tasksProvider)
     ..invalidate(printSettingsProvider)
     ..invalidate(printSettingsRepositoryProvider)
+    ..invalidate(invoiceTemplateProvider)
+    ..invalidate(invoiceTemplateRepositoryProvider)
     ..invalidate(whatsAppSettingsProvider)
     ..invalidate(whatsappSettingsRepositoryProvider)
     ..invalidate(transactionMessageSettingsProvider)

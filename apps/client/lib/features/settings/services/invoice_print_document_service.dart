@@ -80,6 +80,7 @@ abstract final class InvoicePrintDocumentService {
         for (final line in document.lines)
           InvoiceLineData(
             name: line.displayName,
+            details: line.details,
             qty: double.tryParse(line.line.quantity) ?? 0,
             rate: double.tryParse(line.line.unitPrice) ?? 0,
             amount: double.tryParse(line.line.lineTotal) ?? 0,

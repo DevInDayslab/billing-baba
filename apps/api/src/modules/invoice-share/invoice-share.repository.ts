@@ -176,6 +176,12 @@ export class InvoiceShareRepository {
         sgstAmount: salesDocumentLines.sgstAmount,
         igstAmount: salesDocumentLines.igstAmount,
         lineTotal: salesDocumentLines.lineTotal,
+        serialNo: salesDocumentLines.serialNo,
+        batchNo: salesDocumentLines.batchNo,
+        modelNo: salesDocumentLines.modelNo,
+        mfgDate: salesDocumentLines.mfgDate,
+        expDate: salesDocumentLines.expDate,
+        size: salesDocumentLines.size,
         sortOrder: salesDocumentLines.sortOrder,
       })
       .from(salesDocumentLines)

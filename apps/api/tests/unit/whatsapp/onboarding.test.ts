@@ -30,7 +30,14 @@ class Fake {
   businessesByAccount = new Set<string>();
   licensed = new Set<string>();
   created: { accountId: string; data: OnboardingData }[] = [];
-  links: { planId: string; accountId: string }[] = [];
+  links: { planId: string; accountId: string; couponCode?: string }[] = [];
+  coupons = new Map<
+    string,
+    | { valid: true; code: string; percent: number; original: string; discount: string; payable: string }
+    | { valid: false; reason: string; message: string }
+  >();
+  referralCodes = new Set<string>();
+  referralsApplied: { accountId: string; code: string }[] = [];
   plans: PlanOption[] = [
     {
       id: 'p1',
@@ -79,10 +86,33 @@ class Fake {
     },
     plans: { list: async () => this.plans },
     payments: {
-      createLink: async ({ accountId, planId }) => {
+      createLink: async ({ accountId, planId, couponCode }) => {
         if (this.failLink) throw new Error('Razorpay is not configured');
-        this.links.push({ planId, accountId });
+        this.links.push(
+          couponCode
+            ? { planId, accountId, couponCode }
+            : { planId, accountId },
+        );
         return { url: 'https://rzp.io/i/TEST123' };
+      },
+    },
+    codes: {
+      previewCoupon: async ({ code }) =>
+        this.coupons.get(code) ?? {
+          valid: false,
+          reason: 'NOT_FOUND',
+          message: 'This coupon code is not valid.',
+        },
+      applyReferral: async (accountId, code) => {
+        if (!this.referralCodes.has(code))
+          return { ok: false, message: 'This referral code is not valid.' };
+        if (this.referralsApplied.some((r) => r.accountId === accountId))
+          return {
+            ok: false,
+            message: 'A referral code is already added to this account.',
+          };
+        this.referralsApplied.push({ accountId, code });
+        return { ok: true };
       },
     },
     gstin: {
@@ -159,7 +189,8 @@ describe('new number: full journey', () => {
     expect(plans).toContain('2. Billing Baba Pro - 3 months - ₹999');
     expect(fake.created).toHaveLength(0); // business only after payment
 
-    const pay = last(await say('1'));
+    expect(last(await say('1'))).toContain('coupon code');
+    const pay = last(await say('SKIP'));
     expect(pay).toContain('https://rzp.io/i/TEST123');
     expect(fake.links).toEqual([{ planId: 'p1', accountId: 'acc-1' }]);
 
@@ -307,8 +338,11 @@ describe('plan and payment', () => {
   test('payment link failure is reported and the plan menu stays', async () => {
     await reachPlan();
     fake.failLink = true;
-    expect(last(await say('1'))).toContain('could not create the payment link');
-    expect((await svc.hasSession(PHONE))?.state).toBe('plan');
+    await say('1');
+    expect(last(await say('skip'))).toContain(
+      'could not create the payment link',
+    );
+    expect((await svc.hasSession(PHONE))?.state).toBe('code');
   });
 
   test('no plans configured', async () => {
@@ -331,11 +365,13 @@ describe('plan and payment', () => {
   test('while waiting: resend link, not paid yet, change plan, paid', async () => {
     await reachPlan();
     await say('1');
+    await say('skip');
     expect(last(await say('hello'))).toContain('Still waiting');
     expect(last(await say('2'))).toContain('https://rzp.io/i/TEST123');
     expect(last(await say('1'))).toContain('not received the payment yet');
     expect(last(await say('3'))).toContain('Choose a plan');
     await say('2');
+    await say('skip');
     fake.licensed.add('acc-1');
     expect((await say('1')).join('\n')).toContain('Payment received');
     expect(await svc.hasSession(PHONE)).toBeNull();
@@ -344,6 +380,7 @@ describe('plan and payment', () => {
   test('business creation failure after payment is explained, payment stays safe', async () => {
     await reachPlan();
     await say('1');
+    await say('skip');
     fake.failBusiness = 'This GSTIN is already registered to another business';
     fake.licensed.add('acc-1');
     const done = (await svc.completePaid((await svc.hasSession(PHONE))!)).join(
@@ -404,6 +441,7 @@ describe('other entry points', () => {
     });
     expect(replies.join('\n')).toContain('Choose a plan');
     await say('2');
+    await say('skip');
     expect(fake.links).toEqual([{ planId: 'p2', accountId: 'acc-9' }]);
   });
 
@@ -421,6 +459,7 @@ describe('other entry points', () => {
     fake.accounts.set(PHONE, { id: 'acc-9', name: 'Mohan', email: 'm@x.in' });
     await svc.start(PHONE, { kind: 'unlicensed_owner', accountId: 'acc-9' });
     await say('1');
+    await say('skip');
     fake.licensed.add('acc-9');
     await svc.completePaid((await svc.hasSession(PHONE))!);
     expect(fake.created).toHaveLength(0);
@@ -428,5 +467,141 @@ describe('other entry points', () => {
 
   test('no session → handle returns null', async () => {
     expect(await svc.handle(PHONE, 'hi')).toBeNull();
+  });
+});
+
+describe('coupon and referral codes', () => {
+  async function reachCode() {
+    await svc.start(PHONE, { kind: 'new_number' });
+    for (const t of ['1', 'Raj', 'Raj Store', '1', 'Goa', '2', 'skip', 'r@x.in', '1'])
+      await say(t);
+    return say('1');
+  }
+  const SAVE20 = {
+    valid: true as const,
+    code: 'SAVE20',
+    percent: 20,
+    original: '2999.00',
+    discount: '599.80',
+    payable: '2399.20',
+  };
+
+  test('plan choice asks for a code', async () => {
+    const r = last(await reachCode());
+    expect(r).toContain('coupon');
+    expect(r).toContain('SKIP');
+    expect((await svc.hasSession(PHONE))?.state).toBe('code');
+    expect(fake.links).toHaveLength(0);
+  });
+
+  test('SKIP sends the link without a coupon', async () => {
+    await reachCode();
+    expect(last(await say('skip'))).toContain('https://rzp.io/i/TEST123');
+    expect(fake.links).toEqual([{ planId: 'p1', accountId: 'acc-1' }]);
+  });
+
+  test('valid coupon shows the discount, then the link on SKIP', async () => {
+    fake.coupons.set('SAVE20', SAVE20);
+    await reachCode();
+    const r = (await say(' save20 ')).join('\n');
+    expect(r).toContain('20% off');
+    expect(r).toContain('₹2,999');
+    expect(r).toContain('₹2,399');
+    const pay = (await say('SKIP')).join('\n');
+    expect(pay).toContain('Coupon SAVE20');
+    expect(pay).toContain('https://rzp.io/i/TEST123');
+    expect(fake.links).toEqual([
+      { planId: 'p1', accountId: 'acc-1', couponCode: 'SAVE20' },
+    ]);
+  });
+
+  test('a coupon that stopped working before SKIP is removed, then the link is at full price', async () => {
+    fake.coupons.set('SAVE20', SAVE20);
+    await reachCode();
+    await say('SAVE20');
+    fake.coupons.set('SAVE20', {
+      valid: false,
+      reason: 'LIMIT_REACHED',
+      message: 'This coupon has been fully used.',
+    });
+    const r = (await say('SKIP')).join('\n');
+    expect(r).toContain('This coupon has been fully used.');
+    expect(r).toContain('SAVE20 was removed');
+    expect(fake.links).toHaveLength(0);
+    expect((await svc.hasSession(PHONE))?.state).toBe('code');
+    expect(last(await say('SKIP'))).toContain('https://rzp.io/i/TEST123');
+    expect(fake.links).toEqual([{ planId: 'p1', accountId: 'acc-1' }]);
+  });
+
+  test('coupon not valid for this plan keeps the step and is not tried as referral', async () => {
+    fake.coupons.set('YEARLY', {
+      valid: false,
+      reason: 'PLAN_NOT_ELIGIBLE',
+      message: 'This coupon is not valid for the selected plan.',
+    });
+    fake.referralCodes.add('YEARLY');
+    await reachCode();
+    expect(last(await say('YEARLY'))).toContain(
+      'This coupon is not valid for the selected plan.',
+    );
+    expect((await svc.hasSession(PHONE))?.state).toBe('code');
+    expect(fake.referralsApplied).toHaveLength(0);
+  });
+
+  test('a code that is not a coupon is tried as a referral code', async () => {
+    fake.referralCodes.add('RAJ7K2');
+    await reachCode();
+    expect((await say('raj7k2')).join(' ')).toContain('Referral code saved');
+    expect(fake.referralsApplied).toEqual([
+      { accountId: 'acc-1', code: 'RAJ7K2' },
+    ]);
+    expect((await svc.hasSession(PHONE))?.data.referralApplied).toBe(true);
+    expect(last(await say('skip'))).toContain('https://rzp.io/i/TEST123');
+  });
+
+  test('neither a coupon nor a referral code', async () => {
+    await reachCode();
+    const r = last(await say('NOPE99'));
+    expect(r).toContain('This referral code is not valid.');
+    expect(r).toContain('SKIP');
+    expect((await svc.hasSession(PHONE))?.state).toBe('code');
+  });
+
+  test('a second coupon is refused, a referral can still be added', async () => {
+    fake.coupons.set('SAVE20', SAVE20);
+    fake.coupons.set('SAVE10', { ...SAVE20, code: 'SAVE10', percent: 10 });
+    fake.referralCodes.add('RAJ7K2');
+    await reachCode();
+    await say('SAVE20');
+    expect(last(await say('SAVE10'))).toContain('Only one coupon');
+    expect((await say('RAJ7K2')).join(' ')).toContain('Referral code saved');
+    await say('skip');
+    expect(fake.links[0]?.couponCode).toBe('SAVE20');
+  });
+
+  test('changing plan while waiting for payment drops the coupon', async () => {
+    fake.coupons.set('SAVE20', SAVE20);
+    await reachCode();
+    await say('SAVE20');
+    await say('skip');
+    const r = (await say('3')).join('\n');
+    expect(r).toContain('coupon SAVE20 was removed');
+    expect(r).toContain('Choose a plan');
+    expect((await svc.hasSession(PHONE))?.data.couponCode).toBeUndefined();
+    await say('2');
+    await say('skip');
+    expect(fake.links.at(-1)).toEqual({ planId: 'p2', accountId: 'acc-1' });
+  });
+
+  test('payment link failure with a coupon keeps the code step', async () => {
+    fake.coupons.set('SAVE20', SAVE20);
+    await reachCode();
+    await say('SAVE20');
+    fake.failLink = true;
+    expect(last(await say('skip'))).toContain(
+      'could not create the payment link',
+    );
+    expect((await svc.hasSession(PHONE))?.state).toBe('code');
+    expect((await svc.hasSession(PHONE))?.data.couponCode).toBe('SAVE20');
   });
 });

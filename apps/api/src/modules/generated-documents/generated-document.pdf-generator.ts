@@ -2,9 +2,15 @@ import { and, eq } from 'drizzle-orm';
 import PDFDocument from 'pdfkit';
 import type { AppConfig } from '../../config/app_config';
 import type { Database } from '../../db/client';
-import { businessSettings } from '../../db/schema/settings/tables';
 import { businesses, parties, payments } from '../../db/schema';
+import { businessSettings } from '../../db/schema/settings/tables';
+import { formatLineDetails } from '../../shared/documents/line-details';
 import { AppError } from '../../shared/errors/app-error';
+import {
+  type AppPrintSettings,
+  parseAppPrintSettings,
+  SERVER_DEFAULT_PRINT,
+} from '../invoice-artifacts/app-template.renderer';
 import {
   type CommercialData,
   STATE_NAMES,
@@ -12,15 +18,10 @@ import {
 import {
   DEFAULT_PRINT_PREFS,
   type InvoiceDocumentModel,
-  type InvoiceTemplateId,
   InvoiceDocumentPdfRenderer,
   type InvoicePrintPrefs,
+  type InvoiceTemplateId,
 } from '../invoice-artifacts/invoice-document.pdf-renderer';
-import {
-  type AppPrintSettings,
-  parseAppPrintSettings,
-  SERVER_DEFAULT_PRINT,
-} from '../invoice-artifacts/app-template.renderer';
 import { PaymentQrService } from '../invoice-artifacts/payment-qr.service';
 import { InvoiceShareRepository } from '../invoice-share/invoice-share.repository';
 import {
@@ -262,6 +263,7 @@ export class GeneratedDocumentPdfGenerator {
           Number.parseFloat(line.igstAmount);
         return {
           itemName: line.itemName,
+          details: formatLineDetails(line),
           quantity: line.quantity,
           unit: line.unit,
           unitPrice: line.unitPrice,
@@ -310,10 +312,11 @@ export class GeneratedDocumentPdfGenerator {
           ),
         )
         .limit(1);
-      const id = (row?.prefs as Record<string, unknown> | null)?.invoice_template as
-        | { id?: unknown }
-        | undefined;
-      return id?.id === 'commercial' || id?.id === 'modern' ? id.id : 'standard';
+      const id = (row?.prefs as Record<string, unknown> | null)
+        ?.invoice_template as { id?: unknown } | undefined;
+      return id?.id === 'commercial' || id?.id === 'modern'
+        ? id.id
+        : 'standard';
     } catch {
       return 'standard';
     }
@@ -359,9 +362,13 @@ export class GeneratedDocumentPdfGenerator {
 
   private async buildCommercial(input: {
     businessId: string;
-    company: NonNullable<Awaited<ReturnType<InvoiceShareRepository['findBusiness']>>>;
+    company: NonNullable<
+      Awaited<ReturnType<InvoiceShareRepository['findBusiness']>>
+    >;
     party: Awaited<ReturnType<InvoiceShareRepository['findParty']>>;
-    document: NonNullable<Awaited<ReturnType<InvoiceShareRepository['findSalesDocument']>>>;
+    document: NonNullable<
+      Awaited<ReturnType<InvoiceShareRepository['findSalesDocument']>>
+    >;
     lines: Awaited<ReturnType<InvoiceShareRepository['listLinesWithItems']>>;
     docNumber: string;
   }): Promise<CommercialData> {
@@ -371,12 +378,32 @@ export class GeneratedDocumentPdfGenerator {
     const type = document.documentType;
     const cfg =
       type === 'estimate'
-        ? { title: 'QUOTATION', label: 'Quotation No', heading: 'Bill To', note: 'This is a quotation and not a tax invoice. Prices and availability are subject to change.' }
+        ? {
+            title: 'QUOTATION',
+            label: 'Quotation No',
+            heading: 'Bill To',
+            note: 'This is a quotation and not a tax invoice. Prices and availability are subject to change.',
+          }
         : type === 'delivery_challan'
-          ? { title: 'DELIVERY CHALLAN', label: 'Challan No', heading: 'Ship To', note: null }
+          ? {
+              title: 'DELIVERY CHALLAN',
+              label: 'Challan No',
+              heading: 'Ship To',
+              note: null,
+            }
           : type === 'bill_of_supply'
-            ? { title: 'BILL OF SUPPLY', label: 'Invoice No', heading: 'Bill To', note: null }
-            : { title: 'TAX INVOICE', label: 'Invoice No', heading: 'Bill To', note: null };
+            ? {
+                title: 'BILL OF SUPPLY',
+                label: 'Invoice No',
+                heading: 'Bill To',
+                note: null,
+              }
+            : {
+                title: 'TAX INVOICE',
+                label: 'Invoice No',
+                heading: 'Bill To',
+                note: null,
+              };
     const status = String(document.status);
     return {
       title: cfg.title,
@@ -386,7 +413,13 @@ export class GeneratedDocumentPdfGenerator {
       isGst: Boolean(document.isGstFormal),
       footerNote: cfg.note,
       watermark:
-        status === 'draft' ? 'DRAFT' : status === 'cancelled' ? 'CANCELLED' : status === 'converted' ? 'CONVERTED' : null,
+        status === 'draft'
+          ? 'DRAFT'
+          : status === 'cancelled'
+            ? 'CANCELLED'
+            : status === 'converted'
+              ? 'CONVERTED'
+              : null,
       status,
       company: {
         name: company.name,
@@ -396,8 +429,14 @@ export class GeneratedDocumentPdfGenerator {
         gstin: company.gstin,
         phone: company.phone,
         email: company.email ?? null,
-        logoSrc: await this.loadLogoDataUrl(input.businessId, company.logoMediaAssetId),
-        signatureSrc: await this.loadLogoDataUrl(input.businessId, company.signatureMediaAssetId ?? null),
+        logoSrc: await this.loadLogoDataUrl(
+          input.businessId,
+          company.logoMediaAssetId,
+        ),
+        signatureSrc: await this.loadLogoDataUrl(
+          input.businessId,
+          company.signatureMediaAssetId ?? null,
+        ),
       },
       documentNumber: input.docNumber,
       supplierInvoiceNumber: null,
@@ -414,6 +453,7 @@ export class GeneratedDocumentPdfGenerator {
         : null,
       lines: lines.map((l) => ({
         name: l.itemName,
+        details: formatLineDetails(l),
         hsn: l.hsnCode ?? null,
         quantity: l.quantity,
         unit: l.unit,
@@ -532,7 +572,6 @@ export class GeneratedDocumentPdfGenerator {
     };
   }
 }
-
 
 export function documentTitleFor(documentType: string): string {
   switch (documentType) {
