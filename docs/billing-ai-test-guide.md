@@ -171,6 +171,7 @@ a challan and a purchase bill. For each, share the PDF from the app and ask the 
 | 3c.21 | Thermal printer selected | No template choice shown; receipts unchanged |
 | 3c.22 | Delivery challan with prices hidden, any template | Prints without rates and amounts (commercial layout) |
 | 3c.23 | GST commercial or Modern: change orientation, invoice and company text size, turn off company name / logo / address / phone / GSTIN, edit terms, Apply | Live Preview, the app's print and the WhatsApp PDF all follow them. "Print Bank Details" is hidden for these two templates (they do not print bank details) and shown again for Standard |
+| 3c.24 | Landscape, invoice text L, company text S: print a one- or two-line bill with GST commercial, then with Modern | GST commercial fits on one page (amount in words, notes and terms on the left; totals and signature on the right; zero Discount/CGST/SGST/IGST rows left out). Modern keeps notes and terms beside the totals with the signature under them, and the bill sits in the middle of the page instead of at the top (up to about 7 lines stay on one page). A long bill still runs onto more pages |
 
 **What to report for a mismatch:** document number, which template and settings were on, screenshots of the app PDF and the WhatsApp PDF side by side.
 

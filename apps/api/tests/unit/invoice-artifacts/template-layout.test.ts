@@ -87,37 +87,75 @@ describe('print settings on the A4 templates', () => {
     expect(html).toContain('No returns after 7 days.');
   });
 
+  test('GST commercial landscape puts the closing in two columns', () => {
+    const portrait = renderCommercial(commercial, '').html;
+    expect(portrait).not.toContain('class="close split"');
+    expect(portrait).toContain('class="tl">Discount<');
+
+    const { html } = renderCommercial({ ...commercial, layout: custom }, '');
+    expect(html).toContain('class="close split"');
+    expect(html).toMatch(
+      /class="cl-left"[\s\S]*Amount in Words[\s\S]*class="cl-right"[\s\S]*Grand Total[\s\S]*Authorized Signatory/,
+    );
+    // Zero rows are left out so a short bill stays on one page.
+    expect(html).not.toContain('class="tl">Discount<');
+  });
+
+  test('Modern centres a landscape bill vertically', () => {
+    expect(modernHtml(templateLayoutFrom(null))).not.toContain(
+      'justify-content: center',
+    );
+    expect(modernHtml(custom)).toContain(
+      '.content { padding: 28px 36px 0; flex: 1; display: flex; flex-direction: column; justify-content: center; }',
+    );
+  });
+
+  test('Modern landscape keeps notes and the signature beside the totals', () => {
+    expect(modernHtml(templateLayoutFrom(null))).toContain(
+      'class="sign-footer"',
+    );
+    const html = modernHtml(custom);
+    expect(html).not.toContain('class="sign-footer"');
+    expect(html).toMatch(
+      /class="words">[\s\S]*class="notes-col"[\s\S]*class="totals"[\s\S]*Authorized Signatory/,
+    );
+  });
+
   test('Modern follows orientation and sizes', () => {
-    const html = renderInvoiceDocumentHtml({
-      companyName: 'Zylo Hardware',
-      companyAddress: null,
-      companyPhone: null,
-      companyEmail: null,
-      companyGstin: null,
-      logoSrc: null,
-      invoiceNumber: 'INV1',
-      invoiceDate: '30 Nov 2026',
-      paymentStatus: 'unpaid',
-      customerName: null,
-      customerPhone: null,
-      customerEmail: null,
-      customerGstin: null,
-      lines: [],
-      subtotal: '0',
-      discountTotal: '0',
-      taxAmount: '0',
-      totalAmount: '0',
-      paidAmount: '0',
-      dueAmount: '0',
-      notes: null,
-      loyalty: null,
-      qrDataUrl: null,
-      qrAmount: null,
-      qrUpiId: null,
-      qrMerchant: null,
-      layout: custom,
-    });
+    const html = modernHtml(custom);
     expect(html).toContain('size: A4 landscape');
     expect(html).toContain('zoom: 1.15');
   });
 });
+
+function modernHtml(layout: ReturnType<typeof templateLayoutFrom>) {
+  return renderInvoiceDocumentHtml({
+    companyName: 'Zylo Hardware',
+    companyAddress: null,
+    companyPhone: null,
+    companyEmail: null,
+    companyGstin: null,
+    logoSrc: null,
+    invoiceNumber: 'INV1',
+    invoiceDate: '30 Nov 2026',
+    paymentStatus: 'unpaid',
+    customerName: null,
+    customerPhone: null,
+    customerEmail: null,
+    customerGstin: null,
+    lines: [],
+    subtotal: '0',
+    discountTotal: '0',
+    taxAmount: '0',
+    totalAmount: '0',
+    paidAmount: '0',
+    dueAmount: '0',
+    notes: null,
+    loyalty: null,
+    qrDataUrl: null,
+    qrAmount: null,
+    qrUpiId: null,
+    qrMerchant: null,
+    layout,
+  });
+}

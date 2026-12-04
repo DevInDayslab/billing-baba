@@ -285,6 +285,24 @@ export function renderCommercial(
   const totalRow = (label: string, value: string, strong = false) =>
     `<div class="tr${strong ? ' strong' : ''}"><span class="tl">${label}</span><span class="tv">${money(value)}</span></div>`;
 
+  // Landscape pages are short: words, notes and terms sit beside the totals
+  // and signature, and zero rows are left out, so a short bill fits one page.
+  const amountRow = (label: string, value: string) =>
+    L.landscape && Number(value) === 0 ? '' : totalRow(label, value);
+  const totalsHtml = `<div class="totals">
+        ${totalRow('Subtotal', data.subtotal)}
+        ${amountRow('Discount', data.discountTotal)}
+        ${gst ? `${amountRow('CGST', data.cgst)}${amountRow('SGST', data.sgst)}${amountRow('IGST', data.igst)}` : ''}
+        <div class="div"></div>
+        ${totalRow('Grand Total', data.total, true)}
+      </div>`;
+  const closingNotes = `<div style="margin-top:4pt"><p style="font-size:9pt">Amount in Words</p><p style="margin-top:2pt">${esc(appAmountWords(data.total))}</p></div>
+      ${data.notes?.trim() ? `<div class="box"><h5>Notes</h5><p style="white-space:pre-line">${esc(data.notes.trim())}</p></div>` : ''}
+      ${L.terms ? `<div class="box" style="margin-top:12pt"><h5>Terms &amp; Conditions</h5><p style="white-space:pre-line">${esc(L.terms)}</p></div>` : ''}
+      ${data.qr ? `<div class="box" style="display:flex;gap:12pt;align-items:center;margin-top:12pt"><img src="${data.qr.dataUrl}" width="96" height="96" alt="UPI QR" /><div><h5>Scan to pay</h5><p style="font-size:11pt;font-weight:700">${money(data.qr.amount)}</p>${data.qr.upiId ? `<p>UPI: ${esc(data.qr.upiId)}</p>` : ''}</div></div>` : ''}
+      ${data.footerNote ? `<div class="box" style="margin-top:12pt"><h5>Important</h5><p>${esc(data.footerNote)}</p></div>` : ''}`;
+  const signatureHtml = `<div class="sig"><div class="img">${data.company.signatureSrc ? `<img src="${data.company.signatureSrc}" alt="" />` : ''}</div><div class="line">Authorized Signatory</div></div>`;
+
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><title>${esc(data.title)} ${esc(data.documentNumber)}</title><style>
     ${fontFaceCss}
     * { box-sizing: border-box; }
@@ -318,6 +336,11 @@ export function renderCommercial(
     .c { text-align: center; } .r { text-align: right; } .l { text-align: left; }
     td.desc { word-break: break-word; }
     .close { break-inside: avoid; }
+    .close.split { display: flex; gap: 24pt; align-items: flex-start; }
+    .close.split .cl-left { flex: 1; } .close.split .cl-right { width: 250pt; }
+    .close.split .totals { width: auto; margin: 12pt 0 4pt 0; }
+    .close.split .sig { margin-top: 4pt; }
+    .landscape .card { margin-top: 8pt; }
     .totals { margin: 12pt 0 8pt auto; width: 240pt; }
     .tr { display: flex; padding: 3pt 0; }
     .tr .tl { flex: 1; text-align: right; } .tr .tv { width: 72pt; margin-left: 12pt; text-align: right; }
@@ -331,7 +354,7 @@ export function renderCommercial(
     .wm { position: fixed; top: 38%; left: 0; width: 100%; text-align: center; transform: rotate(-26deg); font-size: 80pt; font-weight: 700; color: rgba(158,158,158,0.10); z-index: -1; }
   </style></head><body>
     ${data.watermark ? `<div class="wm">${data.watermark}</div>` : ''}
-    <div class="z">
+    <div class="z${L.landscape ? ' landscape' : ''}">
     <div class="head">
       <div class="brand" style="zoom: ${zoomCss(L.companyZoom / L.bodyZoom)}">
         ${L.showLogo && c.logoSrc ? `<img class="logo" src="${c.logoSrc}" alt="" />` : ''}
@@ -353,21 +376,11 @@ export function renderCommercial(
     </div>
     <div class="card"><h4>${esc(data.partyHeading)}</h4>${partyLines}</div>
     <table><colgroup>${cols}</colgroup><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>
-    <div class="close">
-      <div class="totals">
-        ${totalRow('Subtotal', data.subtotal)}
-        ${totalRow('Discount', data.discountTotal)}
-        ${gst ? `${totalRow('CGST', data.cgst)}${totalRow('SGST', data.sgst)}${totalRow('IGST', data.igst)}` : ''}
-        <div class="div"></div>
-        ${totalRow('Grand Total', data.total, true)}
-      </div>
-      <div style="margin-top:4pt"><p style="font-size:9pt">Amount in Words</p><p style="margin-top:2pt">${esc(appAmountWords(data.total))}</p></div>
-      ${data.notes?.trim() ? `<div class="box"><h5>Notes</h5><p style="white-space:pre-line">${esc(data.notes.trim())}</p></div>` : ''}
-      ${L.terms ? `<div class="box" style="margin-top:12pt"><h5>Terms &amp; Conditions</h5><p style="white-space:pre-line">${esc(L.terms)}</p></div>` : ''}
-      ${data.qr ? `<div class="box" style="display:flex;gap:12pt;align-items:center;margin-top:12pt"><img src="${data.qr.dataUrl}" width="96" height="96" alt="UPI QR" /><div><h5>Scan to pay</h5><p style="font-size:11pt;font-weight:700">${money(data.qr.amount)}</p>${data.qr.upiId ? `<p>UPI: ${esc(data.qr.upiId)}</p>` : ''}</div></div>` : ''}
-      ${data.footerNote ? `<div class="box" style="margin-top:12pt"><h5>Important</h5><p>${esc(data.footerNote)}</p></div>` : ''}
-      <div class="sig"><div class="img">${data.company.signatureSrc ? `<img src="${data.company.signatureSrc}" alt="" />` : ''}</div><div class="line">Authorized Signatory</div></div>
-    </div>
+    ${
+      L.landscape
+        ? `<div class="close split"><div class="cl-left">${closingNotes}</div><div class="cl-right">${totalsHtml}${signatureHtml}</div></div>`
+        : `<div class="close">${totalsHtml}${closingNotes}${signatureHtml}</div>`
+    }
     </div>
   </body></html>`;
 

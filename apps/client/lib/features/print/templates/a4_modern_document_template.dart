@@ -57,6 +57,11 @@ class A4ModernDocumentTemplate implements PrintTemplate {
   @override
   bool supports(PrintableDocumentKind kind) => kind.isCommercial;
 
+  /// A landscape bill that fits on one page sits in the middle of it
+  /// instead of hugging the top.
+  static bool centresOnPage(PrintTemplateLayout layout, int pageCount) =>
+      layout.landscape && pageCount == 1;
+
   @override
   Future<Uint8List> render(PrintableDocument document) async {
     await InvoicePdfFonts.ensureLoaded();
@@ -69,65 +74,106 @@ class A4ModernDocumentTemplate implements PrintTemplate {
     final pdf = pw.Document();
     const margin = 32.0;
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageTheme: pw.PageTheme(
-          pageFormat: layout.pageFormat,
-          margin: const pw.EdgeInsets.fromLTRB(margin, 36, margin, 28),
-          buildBackground: (context) => pw.FullPage(
-            ignoreMargins: true,
-            child: pw.Stack(
-              children: [
-                pw.Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  child: pw.Container(height: 6, color: accent),
-                ),
-                ?InvoicePdfWidgets.watermark(document.metadata.status),
-              ],
+    final pageTheme = pw.PageTheme(
+      pageFormat: layout.pageFormat,
+      margin: const pw.EdgeInsets.fromLTRB(margin, 36, margin, 28),
+      buildBackground: (context) => pw.FullPage(
+        ignoreMargins: true,
+        child: pw.Stack(
+          children: [
+            pw.Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: pw.Container(height: 6, color: accent),
             ),
-          ),
+            ?InvoicePdfWidgets.watermark(document.metadata.status),
+          ],
         ),
-        footer: (context) => pw.Container(
-          padding: const pw.EdgeInsets.only(top: 8),
-          decoration: const pw.BoxDecoration(
-            border: pw.Border(top: pw.BorderSide(color: _line, width: 0.6)),
+      ),
+    );
+    pw.Widget footer(pw.Context context) => pw.Container(
+      padding: const pw.EdgeInsets.only(top: 8),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(top: pw.BorderSide(color: _line, width: 0.6)),
+      ),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text(
+            'Powered by Billing Baba',
+            style: _t(7.5, color: PdfColors.grey500),
           ),
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text(
-                'Powered by Billing Baba',
-                style: _t(7.5, color: PdfColors.grey500),
-              ),
-              pw.Text(
-                'Page ${context.pageNumber} of ${context.pagesCount}',
-                style: _t(7.5, color: PdfColors.grey500),
-              ),
-            ],
-          ),
-        ),
-        build: (context) => [
-          _header(document, config),
-          pw.SizedBox(height: 18),
-          _infoRow(document, config),
-          pw.SizedBox(height: 16),
-          _table(document, showTax: showTax),
-          pw.SizedBox(height: 14),
-          _totals(document, config, showTax: showTax),
-          ..._lower(document, config),
-          pw.SizedBox(height: 26),
-          pw.Align(
-            alignment: pw.Alignment.centerRight,
-            child: InvoicePdfWidgets.signatureBlock(
-              signatureBytes: document.assets.signatureBytes,
-            ),
+          pw.Text(
+            'Page ${context.pageNumber} of ${context.pagesCount}',
+            style: _t(7.5, color: PdfColors.grey500),
           ),
         ],
       ),
     );
-    return pdf.save();
+    final signature = pw.Align(
+      alignment: pw.Alignment.centerRight,
+      child: InvoicePdfWidgets.signatureBlock(
+        signatureBytes: document.assets.signatureBytes,
+      ),
+    );
+    List<pw.Widget> content() => [
+      _header(document, config),
+      pw.SizedBox(height: 18),
+      _infoRow(document, config),
+      pw.SizedBox(height: 16),
+      _table(document, showTax: showTax),
+      pw.SizedBox(height: 14),
+      if (layout.landscape)
+        // Landscape pages are short: notes and terms sit beside the totals,
+        // the signature under them, so the bill stays compact.
+        _totals(
+          document,
+          config,
+          showTax: showTax,
+          besideTotals: _lower(document, config),
+          underTotals: [pw.SizedBox(height: 10), signature],
+        )
+      else ...[
+        _totals(document, config, showTax: showTax),
+        ..._lower(document, config),
+        pw.SizedBox(height: 26),
+        signature,
+      ],
+    ];
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageTheme: pageTheme,
+        footer: footer,
+        build: (_) => content(),
+      ),
+    );
+    final bytes = await pdf.save();
+    if (!centresOnPage(layout, pdf.document.pdfPageList.pages.length)) {
+      return bytes;
+    }
+    // It fits on one landscape page: lay it out again, centred between the
+    // accent bar and the footer.
+    final centred = pw.Document()
+      ..addPage(
+        pw.Page(
+          pageTheme: pageTheme,
+          build: (context) => pw.Column(
+            children: [
+              pw.Expanded(
+                child: pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: content(),
+                ),
+              ),
+              footer(context),
+            ],
+          ),
+        ),
+      );
+    return centred.save();
   }
 
   pw.Widget _header(
@@ -394,6 +440,8 @@ class A4ModernDocumentTemplate implements PrintTemplate {
     PrintableDocument document,
     CommercialDocumentLayoutConfig config, {
     required bool showTax,
+    List<pw.Widget> besideTotals = const [],
+    List<pw.Widget> underTotals = const [],
   }) {
     final t = document.totals;
     final words = config.showAmountInWords
@@ -420,15 +468,16 @@ class A4ModernDocumentTemplate implements PrintTemplate {
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Expanded(
-          child: words.isEmpty
-              ? pw.SizedBox()
-              : pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    _label('Amount in words'),
-                    pw.Text(words, style: _t(9, bold: true)),
-                  ],
-                ),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              if (words.isNotEmpty) ...[
+                _label('Amount in words'),
+                pw.Text(words, style: _t(9, bold: true)),
+              ],
+              ...besideTotals,
+            ],
+          ),
         ),
         pw.SizedBox(width: 20),
         pw.SizedBox(
@@ -476,6 +525,7 @@ class A4ModernDocumentTemplate implements PrintTemplate {
                   ),
                   child: row('Balance due', _fmt(t.balanceDue!), strong: true),
                 ),
+              ...underTotals,
             ],
           ),
         ),
