@@ -12,6 +12,8 @@ import {
 } from '../../auth/msg91-widget.service';
 import { createBusinessBodySchema } from '../../business/business.schema';
 import { BusinessService } from '../../business/business.service';
+import { CouponService } from '../../coupons/coupon.service';
+import { ReferralService } from '../../referrals/referral.service';
 import { SubscriptionRepository } from '../../subscription/subscription.repository';
 import { SubscriptionService } from '../../subscription/subscription.service';
 import { IdentityRepository } from '../identity.repository';
@@ -171,12 +173,60 @@ export function createOnboardingPorts(
     },
 
     payments: {
-      async createLink({ accountId, planId }) {
+      async createLink({ accountId, planId, couponCode }) {
         const { url } = await subscriptions.createPaymentLink(
-          { accountId, planId },
+          { accountId, planId, couponCode },
           log,
         );
         return { url };
+      },
+    },
+
+    codes: {
+      async previewCoupon({ code, accountId, planId }) {
+        const plan = await new SubscriptionRepository(db).getPlanById(planId);
+        if (!plan) {
+          return {
+            valid: false,
+            reason: 'PLAN_NOT_FOUND',
+            message: 'That plan is not available any more.',
+          };
+        }
+        const preview = await new CouponService(db).preview({
+          code,
+          accountId,
+          planCatalogId: plan.id,
+          planPrice: String(plan.price),
+        });
+        if (!preview.valid) {
+          return {
+            valid: false,
+            reason: preview.reason,
+            message: preview.message,
+          };
+        }
+        return {
+          valid: true,
+          code: preview.code,
+          percent: preview.discountPercent,
+          original: preview.originalAmount,
+          discount: preview.discountAmount,
+          payable: preview.payableAmount,
+        };
+      },
+      async applyReferral(accountId, code) {
+        try {
+          await new ReferralService(db).apply(accountId, code);
+          return { ok: true };
+        } catch (error) {
+          return {
+            ok: false,
+            message:
+              error instanceof Error && error.message
+                ? error.message
+                : 'This referral code cannot be used.',
+          };
+        }
       },
     },
 

@@ -169,6 +169,7 @@ abstract final class AppRoutes {
 
   static const plansPricing = '/plans-pricing';
   static const referAndEarn = '/refer-and-earn';
+  static const drive = '/drive';
 
   /// Plans & Pricing and the checkout pages under it.
   static bool isPlansPricingRoute(String path) =>

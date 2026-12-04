@@ -31,6 +31,7 @@ import 'package:billing_baba/features/developer/models/developer_sub_route.dart'
 import 'package:billing_baba/features/developer/presentation/developer_components_page.dart';
 import 'package:billing_baba/features/developer/presentation/diagnostics_page.dart';
 import 'package:billing_baba/features/developer/presentation/table_filters_playground_page.dart';
+import 'package:billing_baba/features/drive/presentation/drive_page.dart';
 import 'package:billing_baba/features/inventory/presentation/add_items_barcode_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/brands_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/categories_screen.dart';
@@ -1059,6 +1060,10 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.referAndEarn,
             builder: (context, state) => const ReferAndEarnPage(),
+          ),
+          GoRoute(
+            path: AppRoutes.drive,
+            builder: (context, state) => const DrivePage(),
           ),
           GoRoute(
             path: AppRoutes.saleScreen,

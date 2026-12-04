@@ -35,6 +35,7 @@ import 'package:billing_baba/features/settings/application/accounting_settings_p
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/invoice_template_provider.dart';
 import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/tax_rate_providers.dart';
 import 'package:billing_baba/features/settings/application/transaction_message_settings_provider.dart';
@@ -252,6 +253,7 @@ void invalidateSyncedSettingsProviders(Ref ref) {
   ref.invalidate(itemSettingsProvider);
   ref.invalidate(saleInvoiceSettingsProvider);
   ref.invalidate(printSettingsProvider);
+  ref.invalidate(invoiceTemplateProvider);
   ref.invalidate(transactionMessageSettingsProvider);
 }
 

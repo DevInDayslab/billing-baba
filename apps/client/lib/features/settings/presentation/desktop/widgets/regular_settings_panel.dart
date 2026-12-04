@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
+import 'package:billing_baba/features/settings/presentation/common/invoice_template_picker.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/common_invoice_toggles.dart';
 import 'package:billing_baba/features/settings/services/invoice_print_document_service.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,8 @@ class RegularSettingsPanel extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.md),
         child: ListView(
           children: [
+            const InvoiceTemplatePicker(),
+            const Divider(height: AppSpacing.xl),
             const _SectionLabel('Orientation', isFirst: true),
             _PrintSegmentedButton<RegularOrientation>(
               segments: const [

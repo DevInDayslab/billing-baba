@@ -80,6 +80,11 @@ Every create shows a **preview with Confirm / Edit / Cancel** (or reply 1 / 2 / 
 | 3.11 | Sharma Traders ko 3000 de diye cash | "Payment made" preview | Recorded against purchase bills |
 | 3.11b | "Naya customer Sunil Verma 9810000033 ke liye quotation: 2 Smart TV 40000, 1 Washing Machine 30000, 3 Fridge 25000. Sab naye items hain" | ONE preview "Add these to your records" listing the party and all items; one Confirm adds them all, then the quotation preview follows by itself (no one-by-one approvals) | |
 | 3.12 | Zorbo ko 3 gadget bech do (unknown customer) | Says the party is not found and offers to add them (needs name and 10-digit mobile) | |
+| 3.13 | Mehta Medical ko 2 Paracetamol ka bill, batch B7, expiry 03/2027 | Line shows "Batch: B7 · Exp: 2027-03" (or as you said it) under the item | Invoice line in the app has batch and expiry filled; the PDF prints them under the item name |
+| 3.14 | Rahul ko 1 mobile, serial number IMEI 3567…, size 6.5 inch | Serial and size on the line | Same in the app and on the PDF |
+| 3.15 | Same as 3.1, without any serial or batch | No details line (nothing is invented) | |
+| 3.16 | Purchase bill with "batch B9" | Batch is not added (purchase bills have no line details) | |
+| 3.17 | Quotation with a batch, then convert it to an invoice | | The invoice line keeps the batch and expiry |
 
 Checks in the app after confirming: document number, total, stock and party ledger agree.
 
@@ -155,8 +160,16 @@ a challan and a purchase bill. For each, share the PDF from the app and ask the 
 - The app's placeholder "Bank: Sample Account / IFSC: SAMPLE0001" line is not printed.
 - Quantities print as `1`, not `1.0`.
 - PDFs are always A4 (the app can print thermal receipts; WhatsApp PDFs never do).
-- The template choice and its colour are stored on the server (the app's Print screen does not show them yet); text size, orientation, toggles and terms are shared with the app.
+- The template choice and its colour are shared with the app: Settings > Print > Regular (A4) shows the same choice, and the app's own A4 prints use it. Text size, orientation, toggles and terms are shared too. Thermal receipts always use the app's receipt layout. The app's Modern print has no UPI scan-to-pay box.
 - If the owner never saved Print settings that synced to the server, defaults are used (toggles on, standard template).
+
+| # | In the app | Expect |
+|---|---|---|
+| 3c.18 | Settings > Print > Regular (A4): pick GST commercial, print an invoice | The app's print uses the GST layout; ask WhatsApp "which template?" and it says commercial |
+| 3c.19 | Pick Modern and Teal, print and share an invoice | Modern layout with a teal bar, title and total box; the WhatsApp PDF of the same invoice matches |
+| 3c.20 | On WhatsApp: "modern template, navy colour", confirm; reopen the app's Print screen after sync | Modern and Navy are selected |
+| 3c.21 | Thermal printer selected | No template choice shown; receipts unchanged |
+| 3c.22 | Delivery challan with prices hidden, any template | Prints without rates and amounts (commercial layout) |
 
 **What to report for a mismatch:** document number, which template and settings were on, screenshots of the app PDF and the WhatsApp PDF side by side.
 
@@ -228,8 +241,25 @@ can search by content. Files are private to your business and sent back by a 10-
 Developer note (7.13): the quota is enforced in the database per account with a lock; there is a unit
 test for exact fill and concurrent uploads. To test by hand, lower `quotaBytes` in a local run.
 
-Also for a future app screen: `GET /api/v1/drive/files?q=&category=&from=&to=`, `GET /api/v1/drive/usage`,
-`GET /api/v1/drive/files/:id/url`, `DELETE /api/v1/drive/files/:id` (app login required).
+### Drive in the app
+
+Desktop: left menu > Drive. Mobile: Menu > Drive. Needs the database migration `0106_drive_access_grants`.
+
+| # | Do | Expect |
+|---|---|---|
+| 7.14 | Open Drive on a free (unlicensed) business | Locked screen "Billing Baba Drive is available on paid plans" with Upgrade, which opens the plans |
+| 7.15 | Open Drive as the owner of a paid business | Usage bar ("x of 2.00 GB used"), the files saved from WhatsApp, search box and category chips |
+| 7.16 | Upload a PDF and a 100 MB video | Progress shown; both appear in the list; the usage bar goes up; ask WhatsApp "kitni space bachi hai" and it agrees |
+| 7.17 | Open, Share and Delete a file | Opens in the browser/viewer; share sheet with the file; delete asks first and frees the space |
+| 7.18 | Upload a file bigger than the free space | "Your Drive is full: this file is ... but only ... is free" and nothing is saved |
+| 7.19 | Search "electricity" and tap the Bill chip | Only matching files |
+| 7.20 | Owner: Manage access, turn a staff member on | That member sees the same files and usage, can upload and delete |
+| 7.21 | Turn the member off again | The member sees "Ask the business owner for Drive access" |
+| 7.22 | A staff member opens Manage access | The button is not shown (owner only) |
+
+API (app login): `GET /api/v1/drive/me`, `GET /api/v1/drive/files?q=`, `GET /api/v1/drive/usage`,
+`GET /api/v1/drive/files/:id/url`, `DELETE /api/v1/drive/files/:id`, `PUT /api/v1/drive/files?name=&type=` (raw file body),
+`GET /api/v1/drive/access`, `PUT /api/v1/drive/access/:accountId {enabled}` (owner only).
 
 ## 8. Sign-up and plans (unregistered number)
 
@@ -239,7 +269,13 @@ Use a phone that is **not** linked.
 |---|---|---|
 | 8.1 | Hi | Welcome with 3 buttons (Register my business / I use Billing Baba / Learn more) |
 | 8.2 | Register my business, answer the questions | Summary, then plan list with prices from the database |
-| 8.3 | Pick the 1-month plan | Razorpay payment link; after paying, "Payment received" and the business is created |
+| 8.3 | Pick the 1-month plan | Asks for a coupon or referral code (or SKIP) |
+| 8.3a | SKIP | Razorpay payment link; after paying, "Payment received" and the business is created |
+| 8.3b | Send a valid coupon (e.g. `WELCOME10`) | "Coupon WELCOME10: 10% off. ₹a → ₹b", then the link charges the lower amount; the coupon shows as used in the admin panel after paying |
+| 8.3c | Send an expired or wrong-plan coupon | The coupon's reason, "Try another code, or reply SKIP." |
+| 8.3d | Send a friend's referral code (`BB…`) | "Referral code saved ✅", then "Any other code?" (a coupon can still be added) or SKIP; after paying, the friend gets 30 extra days |
+| 8.3e | Send your own or a made-up code | Clear message; you can try again or SKIP |
+| 8.3f | Apply a coupon, then change the plan | "Your coupon … was removed"; you can enter it again |
 | 8.4 | CANCEL at any step | Setup cancelled |
 | 8.5 | After sign-up, send a voice note or a photo | Works like section 5 and 6 |
 
@@ -250,10 +286,9 @@ Use a phone that is **not** linked.
 - Only the first 3 files in one message are read.
 - A file you send is remembered for about 20 minutes (and lost if the service restarts) so you can answer follow-up questions or say "save it to Drive".
 - Edits replace the document (new number); documents with payments must be changed in the app.
-- PDF layout and colours cannot be changed from WhatsApp; the Flutter app's local print templates (thermal etc.) are separate from the server PDF.
+- The app's thermal receipts do not follow the A4 template choice.
 - Payments are applied to the oldest unpaid documents automatically.
 - Voice never confirms a money action; tap Confirm or type 1.
-- The Billing Baba app screen for Drive is not built yet.
 
 ## 10. Bug report template
 

@@ -1386,3 +1386,78 @@ describe('item optional fields', () => {
     expect(bad.ok).toBe(false);
   });
 });
+
+describe('line details (serial, batch, expiry ...)', () => {
+  test('an invoice line keeps the details and the preview shows them', async () => {
+    const r = await run('propose_sale_invoice', {
+      party_id: 'p-sharma',
+      lines: [
+        { item_id: 'i-rice', quantity: 10, batch_no: 'B7', exp_date: '2027-03' },
+      ],
+    });
+    expect(r.ok).toBe(true);
+    const a = store.actions[0]!;
+    const d = a.payload as DocumentPayload;
+    expect(d.lines[0]?.details).toEqual({ batchNo: 'B7', expDate: '2027-03' });
+    expect(a.previewText).toContain('Batch: B7 · Exp: 2027-03');
+  });
+
+  test('a line without details has none', async () => {
+    await run('propose_quotation', {
+      party_id: 'p-sharma',
+      lines: [{ item_id: 'i-rice', quantity: 1 }],
+    });
+    const d = store.actions[0]!.payload as DocumentPayload;
+    expect(d.lines[0]?.details).toBeUndefined();
+  });
+
+  test('purchase bills do not accept line details', async () => {
+    const r = await run('propose_purchase_bill', {
+      party_id: 'p-supp',
+      lines: [{ item_id: 'i-rice', quantity: 10, rate: 70, batch_no: 'B7' }],
+    });
+    expect(r.ok).toBe(false);
+    expect((r as { error: { code: string } }).error.code).toBe(
+      'INVALID_ARGUMENTS',
+    );
+  });
+
+  test('get_document returns the details and an edit keeps them', async () => {
+    ports.detail = {
+      id: 'd-9',
+      number: 'INV-9',
+      type: 'tax_invoice',
+      status: 'finalized',
+      partyId: 'p-sharma',
+      partyName: 'Sharma Traders',
+      total: '1062',
+      paid: '0',
+      validityDays: null,
+      lines: [
+        {
+          itemId: 'i-rice',
+          itemName: 'Basmati Rice',
+          quantity: '10',
+          unit: 'kg',
+          rate: '90',
+          details: { serialNo: 'SN-1', size: 'L' },
+        },
+      ],
+    };
+    const got = (await run('get_document', { document_number: 'INV-9' })) as {
+      ok: true;
+      result: { lines: Record<string, unknown>[] };
+    };
+    expect(got.result.lines[0]).toMatchObject({ serial_no: 'SN-1', size: 'L' });
+
+    const r = await run('propose_edit_document', {
+      document_number: 'INV-9',
+      lines: [
+        { item_id: 'i-rice', quantity: 8, serial_no: 'SN-1', size: 'L' },
+      ],
+    });
+    expect(r.ok).toBe(true);
+    const p = store.actions[0]!.payload as { doc: DocumentPayload };
+    expect(p.doc.lines[0]?.details).toEqual({ serialNo: 'SN-1', size: 'L' });
+  });
+});

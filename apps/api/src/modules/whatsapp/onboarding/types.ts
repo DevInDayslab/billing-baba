@@ -11,6 +11,7 @@ export type OnboardingState =
   | 'confirm'
   | 'edit'
   | 'plan'
+  | 'code'
   | 'payment';
 
 export type OnboardingData = {
@@ -27,6 +28,12 @@ export type OnboardingData = {
   hasBusiness?: boolean;
   planId?: string;
   paymentLinkUrl?: string;
+  /** Coupon applied for the chosen plan (sent with the payment link). */
+  couponCode?: string;
+  /** One line describing the coupon's discount, shown with the payment link. */
+  couponSummary?: string;
+  /** A friend's referral code was added to the account. */
+  referralApplied?: boolean;
   /** After answering one field, return to the summary. */
   editing?: boolean;
   /** Wrong-answer counter for the current question. */
@@ -85,10 +92,36 @@ export interface OnboardingPorts {
       name: string;
       email: string;
       phoneE164: string;
+      couponCode?: string;
     }): Promise<{ url: string }>;
+  };
+  /** Coupon and referral codes typed before paying (same rules as the app). */
+  codes: {
+    previewCoupon(input: {
+      code: string;
+      accountId: string;
+      planId: string;
+    }): Promise<CouponCheck>;
+    applyReferral(
+      accountId: string,
+      code: string,
+    ): Promise<{ ok: true } | { ok: false; message: string }>;
   };
   gstin: { validate(value: string): { valid: boolean; error?: string } };
 }
+
+export type CouponCheck =
+  | {
+      valid: true;
+      code: string;
+      percent: number;
+      /** Money strings, e.g. "2999.00". */
+      original: string;
+      discount: string;
+      payable: string;
+    }
+  /** reason NOT_FOUND means "not a coupon": the code is then tried as a referral code. */
+  | { valid: false; reason: string; message: string };
 
 /** How the conversation was entered from the message handler. */
 export type OnboardingEntry =

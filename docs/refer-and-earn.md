@@ -1,6 +1,6 @@
 # Refer & Earn: how the mechanism works
 
-Implements `docs/phase-2-scope.md` section 3.4. This is the **server mechanism**; the app screens, admin screens and WhatsApp capture are separate follow-ups.
+Implements `docs/phase-2-scope.md` section 3.4. This file describes the **server mechanism**. Codes can be entered in the app and during WhatsApp sign-up; admin screens are a separate follow-up.
 
 ## Rules
 - Every account has one stable referral code (`BB` + 6 characters, no look-alike letters), created on first request.
@@ -22,7 +22,10 @@ Settings live in the single-row table `referral_settings` (`enabled`, `reward_da
 Migration `0105_referrals`: `referral_codes`, `referrals`, `referral_settings`.
 
 ## Not built yet
-App screens (Refer & Earn page, code field at sign-up), WhatsApp capture, admin screens (referral list, settings, manual adjustment), share link page on the website.
+Admin screens (referral list, settings, manual adjustment), share link page on the website.
+
+## WhatsApp sign-up
+After the plan is chosen, the chat asks for an optional code. A code that is not a coupon is applied with the same `ReferralService.apply` (same rules and errors as the app). The payment link's paid purchase then rewards the referrer like any other first purchase. See `apps/api/src/modules/whatsapp/onboarding/service.ts` (`handleCode`).
 
 ## Tests
 ```bash

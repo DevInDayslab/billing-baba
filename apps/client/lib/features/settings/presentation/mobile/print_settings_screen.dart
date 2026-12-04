@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
+import 'package:billing_baba/features/settings/presentation/common/invoice_template_picker.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_detail_page.dart';
 import 'package:flutter/material.dart';
@@ -111,6 +112,10 @@ class _MobilePrintSettingsScreenState
                   ],
                 ),
               ),
+              if (draft.printerType == PrinterType.regular) ...[
+                const SizedBox(height: AppSpacing.md),
+                const MobileCard(child: InvoiceTemplatePicker()),
+              ],
               const SizedBox(height: AppSpacing.md),
               MobileCard(
                 padding: EdgeInsets.zero,

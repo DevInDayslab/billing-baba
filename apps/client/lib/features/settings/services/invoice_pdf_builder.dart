@@ -49,12 +49,20 @@ class InvoiceLineData {
     required this.qty,
     required this.rate,
     required this.amount,
+    this.details,
   });
 
   final String name;
   final num qty;
   final double rate;
   final double amount;
+
+  /// Serial, batch, expiry… of this line ("Batch: B7 · Exp: 2027-03").
+  final String? details;
+
+  /// Item name, with the details on a second line when set.
+  String get printName =>
+      details == null || details!.isEmpty ? name : '$name\n$details';
 }
 
 /// Builds printable invoice PDFs from settings + business + invoice data.
@@ -634,7 +642,7 @@ class InvoicePdfBuilder {
         for (final item in invoice.items)
           pw.TableRow(
             children: [
-              _thermalCell(item.name, style(), maxLines: 4),
+              _thermalCell(item.printName, style(), maxLines: 6),
               _thermalCell(
                 '${item.qty}',
                 style(),
@@ -757,7 +765,7 @@ class InvoicePdfBuilder {
             verticalAlignment: pw.TableCellVerticalAlignment.middle,
             children: [
               cell('${i + 1}', align: pw.TextAlign.center),
-              cell(invoice.items[i].name, maxLines: 4),
+              cell(invoice.items[i].printName, maxLines: 6),
               cell(
                 _formatQty(invoice.items[i].qty),
                 align: pw.TextAlign.center,

@@ -351,6 +351,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         label: 'Settings',
       ),
     const _NavItem(
+      route: AppRoutes.drive,
+      icon: LucideIcons.hardDrive,
+      iconColor: _SidebarTokens.settings,
+      label: 'Drive',
+    ),
+    const _NavItem(
       route: AppRoutes.plansPricing,
       icon: LucideIcons.award,
       iconColor: _SidebarTokens.plans,

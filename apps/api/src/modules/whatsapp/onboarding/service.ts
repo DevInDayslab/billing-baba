@@ -67,6 +67,16 @@ You can link up to 3 numbers.`,
 7. Email
 
 Reply with a number.`,
+  askCode: (plan: string) =>
+    `${plan}
+
+Do you have a coupon code or a friend's referral code? 🎟️ Type it here, or reply SKIP to get the payment link.`,
+  anotherCode:
+    "Any other code? Type it, or reply SKIP to get the payment link.",
+  oneCoupon:
+    'Only one coupon can be used per purchase. Reply SKIP to get the payment link with your coupon.',
+  referralSaved:
+    'Referral code saved ✅ Thank you! Your friend is rewarded when your payment is done.',
   noPlans:
     'Plans are not available right now. Please try again in a little while, or see billingbaba.com/pricing.',
   invalid: (what: string) => `Sorry, I did not understand ${what}.`,
@@ -108,6 +118,21 @@ function planLabel(p: PlanOption): string {
   return hasDuration
     ? `${p.name} - ${formatRupees(p.price)}`
     : `${p.name} - ${formatDuration(p.durationDays)} - ${formatRupees(p.price)}`;
+}
+
+/** ₹2,999 for whole rupees, ₹2,399.20 otherwise. */
+function rupees(value: string): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return value;
+  return Number.isInteger(n)
+    ? formatRupees(value)
+    : `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** Codes are typed loosely on WhatsApp: " save20 " → "SAVE20". */
+function normalizeCode(text: string): string | null {
+  const code = text.replace(/\s+/g, '').toUpperCase();
+  return /^[A-Z0-9_-]{3,40}$/.test(code) ? code : null;
 }
 
 function planMenu(plans: PlanOption[]): string {
@@ -359,6 +384,9 @@ export class OnboardingService {
       case 'plan':
         return this.choosePlan(phoneE164, d, text);
 
+      case 'code':
+        return this.handleCode(phoneE164, d, text);
+
       case 'payment':
         return this.paymentFollowUp(phoneE164, d, text);
     }
@@ -476,7 +504,79 @@ export class OnboardingService {
         MESSAGES.invalid('that plan. Reply with a number'),
         planMenu(plans),
       ];
-    return this.sendLink(phoneE164, d, picked.plan);
+    return this.go(phoneE164, 'code', { ...d, planId: picked.plan.id }, [
+      MESSAGES.askCode(planLabel(picked.plan)),
+    ]);
+  }
+
+  /** Optional coupon / referral code before the payment link. */
+  private async handleCode(
+    phoneE164: string,
+    d: OnboardingData,
+    text: string,
+  ): Promise<string[]> {
+    const plans = await this.ports.plans.list();
+    const plan = plans.find((p) => p.id === d.planId);
+    if (!plan || !d.accountId) {
+      return this.enterPlan(phoneE164, { ...d, planId: undefined }, []);
+    }
+    if (isSkip(text)) {
+      // The coupon may have expired or been used up since it was checked.
+      if (d.couponCode) {
+        const still = await this.ports.codes.previewCoupon({
+          code: d.couponCode,
+          accountId: d.accountId,
+          planId: plan.id,
+        });
+        if (!still.valid) {
+          return this.go(
+            phoneE164,
+            'code',
+            { ...d, couponCode: undefined, couponSummary: undefined },
+            [
+              `${still.message} Your coupon ${d.couponCode} was removed. Reply SKIP for the payment link at the full price, or type another code.`,
+            ],
+          );
+        }
+      }
+      return this.sendLink(phoneE164, d, plan);
+    }
+
+    const code = normalizeCode(text);
+    if (!code) {
+      return [
+        "That does not look like a code. Type the code exactly, or reply SKIP to get the payment link.",
+      ];
+    }
+
+    const coupon = await this.ports.codes.previewCoupon({
+      code,
+      accountId: d.accountId,
+      planId: plan.id,
+    });
+    if (coupon.valid) {
+      if (d.couponCode && d.couponCode !== coupon.code) return [MESSAGES.oneCoupon];
+      const couponSummary = `Coupon ${coupon.code}: ${coupon.percent}% off. ${rupees(coupon.original)} → ${rupees(coupon.payable)}`;
+      return this.go(
+        phoneE164,
+        'code',
+        { ...d, couponCode: coupon.code, couponSummary },
+        [`✅ ${couponSummary}`, MESSAGES.anotherCode],
+      );
+    }
+    // A real coupon that does not fit (expired, other plan, used up): say why.
+    if (coupon.reason !== 'NOT_FOUND') {
+      return [`${coupon.message} Try another code, or reply SKIP.`];
+    }
+
+    const referral = await this.ports.codes.applyReferral(d.accountId, code);
+    if (!referral.ok) {
+      return [`${referral.message} Check the code and type it again, or reply SKIP.`];
+    }
+    return this.go(phoneE164, 'code', { ...d, referralApplied: true }, [
+      MESSAGES.referralSaved,
+      MESSAGES.anotherCode,
+    ]);
   }
 
   private async sendLink(
@@ -495,6 +595,7 @@ export class OnboardingService {
         name: d.name,
         email: d.email,
         phoneE164,
+        couponCode: d.couponCode,
       }));
     } catch (error) {
       const reason = error instanceof Error ? error.message : '';
@@ -508,8 +609,9 @@ export class OnboardingService {
       paymentLinkUrl: url,
       retries: 0,
     });
+    const price = d.couponSummary ? `\n${d.couponSummary}` : '';
     return [
-      `${planLabel(plan)}\n\nPay securely here (UPI, cards, net banking):\n${url}\n\nI will message you here as soon as the payment is confirmed. ✅`,
+      `${planLabel(plan)}${price}\n\nPay securely here (UPI, cards, net banking):\n${url}\n\nI will message you here as soon as the payment is confirmed. ✅`,
     ];
   }
 
@@ -545,6 +647,19 @@ export class OnboardingService {
           : menu,
       ];
     }
-    return this.enterPlan(phoneE164, { ...d, paymentLinkUrl: undefined }, []);
+    // A coupon was checked for the old plan only: drop it rather than charge a stale price.
+    const dropped = d.couponCode
+      ? [`Your coupon ${d.couponCode} was removed. You can enter it again after choosing the plan.`]
+      : [];
+    return this.enterPlan(
+      phoneE164,
+      {
+        ...d,
+        paymentLinkUrl: undefined,
+        couponCode: undefined,
+        couponSummary: undefined,
+      },
+      dropped,
+    );
   }
 }

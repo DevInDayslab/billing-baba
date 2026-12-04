@@ -1,3 +1,4 @@
+import type { LineDetails } from '../../../shared/documents/line-details';
 import type { ToolContext } from '../tool-registry';
 
 export type PartyPayload = {
@@ -14,6 +15,8 @@ export type DocLine = {
   unit: string;
   unitPrice: string;
   taxRate: string;
+  /** Serial, batch, model, mfg/exp date, size (sales documents only). */
+  details?: LineDetails;
 };
 
 export type DocumentPayload = {
@@ -113,6 +116,7 @@ export type DocumentDetail = {
     quantity: string;
     unit: string;
     rate: string;
+    details?: LineDetails;
   }[];
 };
 
