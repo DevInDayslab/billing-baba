@@ -59,6 +59,18 @@ void main() {
     });
     expect(me.licensed, isTrue);
     expect(me.hasAccess, isFalse);
+    expect(me.readOnly, isFalse);
+    expect(me.readOnlyUntil, isNull);
+    final ro = DriveMe.fromJson({
+      'licensed': false,
+      'has_access': true,
+      'is_owner': true,
+      'read_only': true,
+      'read_only_until': '2027-01-18T00:00:00.000Z',
+    });
+    expect(ro.readOnly, isTrue);
+    expect(ro.canWrite, isFalse);
+    expect(ro.readOnlyUntil?.toUtc(), DateTime.utc(2027, 1, 18));
     final m = DriveMember.fromJson({
       'account_id': 'a1',
       'name': '',

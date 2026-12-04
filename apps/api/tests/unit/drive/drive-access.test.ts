@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import {
-  type DriveAccessStore,
+  DRIVE_READ_ONLY_GRACE_DAYS,
   DriveAccessService,
+  type DriveAccessStore,
 } from '../../../src/modules/drive/drive-access';
-import { AppError } from '../../../src/shared/errors/app-error';
+import type { AppError } from '../../../src/shared/errors/app-error';
 
 const BIZ = 'biz-1';
 const OWNER = 'acc-owner';
@@ -42,18 +43,25 @@ class FakeAccessStore implements DriveAccessStore {
 
 let store: FakeAccessStore;
 let licensed: boolean;
+let expiresAt: string | null;
 let service: DriveAccessService;
+
+const NOW = new Date('2026-12-04T12:00:00.000Z');
+const daysAgo = (d: number) =>
+  new Date(NOW.getTime() - d * 86_400_000).toISOString();
 
 beforeEach(() => {
   store = new FakeAccessStore();
   licensed = true;
-  service = new DriveAccessService(store, {
-    resolveOwnerAccountIdForBusiness: async (b) => (b === BIZ ? OWNER : null),
-    assertBusinessOperational: async () => {
-      if (!licensed)
-        throw new AppError('LICENSE_REQUIRED', 'An active plan is required', 403);
+  expiresAt = null;
+  service = new DriveAccessService(
+    store,
+    {
+      resolveOwnerAccountIdForBusiness: async (b) => (b === BIZ ? OWNER : null),
+      getAccountEntitlements: async () => ({ licensed, expiresAt }),
     },
-  });
+    () => NOW,
+  );
 });
 
 const code = async (p: Promise<unknown>) => {
@@ -67,44 +75,62 @@ const code = async (p: Promise<unknown>) => {
 
 describe('DriveAccessService.resolve', () => {
   test('the owner uses their own Drive', async () => {
-    expect(await service.resolve({ accountId: OWNER, businessId: BIZ })).toEqual({
+    expect(
+      await service.resolve({ accountId: OWNER, businessId: BIZ }, 'write'),
+    ).toEqual({
       scope: { accountId: OWNER, businessId: BIZ },
       isOwner: true,
+      readOnlyUntil: null,
     });
   });
 
   test('a member without access is refused', async () => {
     expect(
-      await code(service.resolve({ accountId: STAFF, businessId: BIZ })),
+      await code(
+        service.resolve({ accountId: STAFF, businessId: BIZ }, 'read'),
+      ),
     ).toBe('DRIVE_ACCESS_DENIED');
   });
 
   test("a member with access uses the owner's Drive", async () => {
     await service.setAccess({ accountId: OWNER, businessId: BIZ }, STAFF, true);
-    expect(await service.resolve({ accountId: STAFF, businessId: BIZ })).toEqual({
+    expect(
+      await service.resolve({ accountId: STAFF, businessId: BIZ }, 'write'),
+    ).toEqual({
       scope: { accountId: OWNER, businessId: BIZ },
       isOwner: false,
+      readOnlyUntil: null,
     });
   });
 
   test('revoking access takes effect at once', async () => {
     await service.setAccess({ accountId: OWNER, businessId: BIZ }, STAFF, true);
-    await service.setAccess({ accountId: OWNER, businessId: BIZ }, STAFF, false);
+    await service.setAccess(
+      { accountId: OWNER, businessId: BIZ },
+      STAFF,
+      false,
+    );
     expect(
-      await code(service.resolve({ accountId: STAFF, businessId: BIZ })),
+      await code(
+        service.resolve({ accountId: STAFF, businessId: BIZ }, 'read'),
+      ),
     ).toBe('DRIVE_ACCESS_DENIED');
   });
 
   test('an unlicensed business is refused with the licence error', async () => {
     licensed = false;
     expect(
-      await code(service.resolve({ accountId: OWNER, businessId: BIZ })),
+      await code(
+        service.resolve({ accountId: OWNER, businessId: BIZ }, 'read'),
+      ),
     ).toBe('LICENSE_REQUIRED');
   });
 
   test('an unknown business is not found', async () => {
     expect(
-      await code(service.resolve({ accountId: OWNER, businessId: 'nope' })),
+      await code(
+        service.resolve({ accountId: OWNER, businessId: 'nope' }, 'read'),
+      ),
     ).toBe('BUSINESS_NOT_FOUND');
   });
 });
@@ -112,17 +138,116 @@ describe('DriveAccessService.resolve', () => {
 describe('DriveAccessService.status', () => {
   test('reports licence and access without throwing', async () => {
     licensed = false;
-    expect(await service.status({ accountId: STAFF, businessId: BIZ })).toEqual({
-      licensed: false,
-      hasAccess: false,
-      isOwner: false,
-    });
+    expect(await service.status({ accountId: STAFF, businessId: BIZ })).toEqual(
+      {
+        licensed: false,
+        hasAccess: false,
+        isOwner: false,
+        readOnly: false,
+        readOnlyUntil: null,
+      },
+    );
     licensed = true;
-    expect(await service.status({ accountId: OWNER, businessId: BIZ })).toEqual({
-      licensed: true,
-      hasAccess: true,
-      isOwner: true,
-    });
+    expect(await service.status({ accountId: OWNER, businessId: BIZ })).toEqual(
+      {
+        licensed: true,
+        hasAccess: true,
+        isOwner: true,
+        readOnly: false,
+        readOnlyUntil: null,
+      },
+    );
+  });
+});
+
+describe('view-only window after the plan ends', () => {
+  const OWNER_WHO = { accountId: OWNER, businessId: BIZ };
+
+  test('within 45 days of expiry the owner can read, until expiry + 45 days', async () => {
+    licensed = false;
+    expiresAt = daysAgo(10);
+    const r = await service.resolve(OWNER_WHO, 'read');
+    expect(r.scope).toEqual({ accountId: OWNER, businessId: BIZ });
+    expect(r.readOnlyUntil?.toISOString()).toBe(
+      new Date(
+        Date.parse(expiresAt) + DRIVE_READ_ONLY_GRACE_DAYS * 86_400_000,
+      ).toISOString(),
+    );
+    expect(DRIVE_READ_ONLY_GRACE_DAYS).toBe(45);
+  });
+
+  test('within the window writing is refused as read-only', async () => {
+    licensed = false;
+    expiresAt = daysAgo(10);
+    expect(await code(service.resolve(OWNER_WHO, 'write'))).toBe(
+      'DRIVE_READ_ONLY',
+    );
+  });
+
+  test('a member with access can read in the window but not write', async () => {
+    await service.setAccess(OWNER_WHO, STAFF, true);
+    licensed = false;
+    expiresAt = daysAgo(10);
+    const staff = { accountId: STAFF, businessId: BIZ };
+    expect(await code(service.resolve(staff, 'read'))).toBe('ok');
+    expect(await code(service.resolve(staff, 'write'))).toBe('DRIVE_READ_ONLY');
+  });
+
+  test('a member without access is still refused in the window', async () => {
+    licensed = false;
+    expiresAt = daysAgo(10);
+    expect(
+      await code(
+        service.resolve({ accountId: STAFF, businessId: BIZ }, 'read'),
+      ),
+    ).toBe('DRIVE_ACCESS_DENIED');
+  });
+
+  test('after 45 days even reading is refused', async () => {
+    licensed = false;
+    expiresAt = daysAgo(45);
+    expect(await code(service.resolve(OWNER_WHO, 'read'))).toBe(
+      'LICENSE_REQUIRED',
+    );
+    expiresAt = daysAgo(46);
+    expect(await code(service.resolve(OWNER_WHO, 'read'))).toBe(
+      'LICENSE_REQUIRED',
+    );
+  });
+
+  test('no expiry date means no window', async () => {
+    licensed = false;
+    expiresAt = null;
+    expect(await code(service.resolve(OWNER_WHO, 'read'))).toBe(
+      'LICENSE_REQUIRED',
+    );
+  });
+
+  test('status reports the window', async () => {
+    licensed = false;
+    expiresAt = daysAgo(10);
+    const s = await service.status(OWNER_WHO);
+    expect(s.licensed).toBe(false);
+    expect(s.readOnly).toBe(true);
+    expect(s.readOnlyUntil).toBeInstanceOf(Date);
+  });
+
+  test('managing access is refused in the window', async () => {
+    licensed = false;
+    expiresAt = daysAgo(10);
+    expect(await code(service.setAccess(OWNER_WHO, STAFF, true))).toBe(
+      'DRIVE_READ_ONLY',
+    );
+  });
+
+  test('the upload link needs an active plan', async () => {
+    licensed = false;
+    expiresAt = daysAgo(10);
+    expect(await code(service.assertOwnerCanWrite(OWNER))).toBe(
+      'DRIVE_READ_ONLY',
+    );
+    licensed = true;
+    expect(await code(service.assertOwnerCanWrite(OWNER))).toBe('ok');
   });
 });
 
@@ -138,7 +263,11 @@ describe('DriveAccessService.setAccess and listMembers', () => {
   test('access can only be given to a member of the business', async () => {
     expect(
       await code(
-        service.setAccess({ accountId: OWNER, businessId: BIZ }, OUTSIDER, true),
+        service.setAccess(
+          { accountId: OWNER, businessId: BIZ },
+          OUTSIDER,
+          true,
+        ),
       ),
     ).toBe('NOT_FOUND');
   });

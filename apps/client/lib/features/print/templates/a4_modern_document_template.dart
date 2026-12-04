@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:billing_baba/features/print/application/print_amount_words.dart';
@@ -26,12 +27,16 @@ const _muted = PdfColor.fromInt(0xFF64748B);
 const _line = PdfColor.fromInt(0xFFE2E8F0);
 const _body = PdfColor.fromInt(0xFF334155);
 
+/// Zone key set while rendering for the on-screen settings preview.
+const _previewContrastKey = #a4ModernPreviewContrast;
+
 /// The "Modern" A4 layout: same design as the server's Modern PDF
 /// (`invoice-document.pdf-renderer.ts`), with the owner's accent colour.
 class A4ModernDocumentTemplate implements PrintTemplate {
   A4ModernDocumentTemplate({
     String? accentHex,
     this.layout = const PrintTemplateLayout(),
+    this.previewContrast = false,
   }) : accent = accentHex != null && _hex.hasMatch(accentHex)
            ? PdfColor.fromHex(accentHex)
            : _ink;
@@ -40,6 +45,11 @@ class A4ModernDocumentTemplate implements PrintTemplate {
 
   /// Orientation, text sizes, company block and terms from Print settings.
   final PrintTemplateLayout layout;
+
+  /// For the small on-screen settings preview only: draws the light grey
+  /// detail text in dark ink so it stays legible when the page is shrunk.
+  /// Printed and shared PDFs always leave this off.
+  final bool previewContrast;
 
   PdfColor get _tint => _mix(0.08);
   PdfColor get _tintStrong => _mix(0.16);
@@ -65,7 +75,10 @@ class A4ModernDocumentTemplate implements PrintTemplate {
   @override
   Future<Uint8List> render(PrintableDocument document) async {
     await InvoicePdfFonts.ensureLoaded();
-    return layout.apply(() => _render(document));
+    return runZoned(
+      () => layout.apply(() => _render(document)),
+      zoneValues: {_previewContrastKey: previewContrast},
+    );
   }
 
   Future<Uint8List> _render(PrintableDocument document) async {
@@ -589,9 +602,19 @@ class A4ModernDocumentTemplate implements PrintTemplate {
             ? (InvoicePdfFonts.bold ?? InvoicePdfFonts.regular)
             : InvoicePdfFonts.regular,
         fontSize: InvoicePdfFonts.scaled(size),
-        color: color ?? _ink,
+        color: _legible(color ?? _ink),
         fontFallback: [?InvoicePdfFonts.symbols],
       );
+
+  /// In preview contrast mode, grey text becomes ink; other colours
+  /// (white on the accent, status pills) are kept.
+  static PdfColor _legible(PdfColor color) {
+    if (Zone.current[_previewContrastKey] != true) return color;
+    if (color == _muted || color == _body || color == PdfColors.grey500) {
+      return _ink;
+    }
+    return color;
+  }
 
   static bool _has(String? v) => v != null && v.trim().isNotEmpty;
 

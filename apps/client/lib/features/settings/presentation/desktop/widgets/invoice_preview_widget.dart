@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -288,7 +291,13 @@ class InvoicePreviewWidget extends ConsumerWidget {
   }
 }
 
-class _TemplatePdfPreview extends StatelessWidget {
+/// Renders the real A4 template PDF and shows its pages fitted into the
+/// preview panel, centred like the standard preview.
+///
+/// The pages are rasterised at a fixed, high resolution and scaled down on
+/// screen, so the text stays sharp at any panel size (printing's PdfPreview
+/// derives its dpi from a max page width, which is ~40 dpi for landscape A4).
+class _TemplatePdfPreview extends StatefulWidget {
   const _TemplatePdfPreview({
     required this.document,
     required this.settings,
@@ -300,30 +309,154 @@ class _TemplatePdfPreview extends StatelessWidget {
   final InvoiceTemplateChoice template;
 
   @override
-  Widget build(BuildContext context) {
-    final layout = PrintTemplateLayout.fromSettings(settings);
-    return PdfPreview(
-      // A new key re-renders the page whenever a setting or the template changes.
-      key: ValueKey(
-        '${template.id.name}-${template.accentHex}-'
-        '${PrintSettingsRepository.cloudJsonOf(settings)}',
-      ),
-      build: (_) => template.id == InvoiceTemplateId.modern
-          ? A4ModernDocumentTemplate(
-              accentHex: template.accentHex,
+  State<_TemplatePdfPreview> createState() => _TemplatePdfPreviewState();
+}
+
+class _TemplatePdfPreviewState extends State<_TemplatePdfPreview> {
+  /// About 2.5k px across a landscape A4 page: sharp on high-DPI screens.
+  static const _rasterDpi = 220.0;
+  static const double _pagePadding = AppSpacing.md;
+
+  List<ui.Image> _pages = const [];
+  String? _renderedSignature;
+  int _generation = 0;
+  Object? _error;
+
+  String get _signature =>
+      '${widget.template.id.name}-${widget.template.accentHex}-'
+      '${PrintSettingsRepository.cloudJsonOf(widget.settings)}-'
+      '${widget.document.metadata.documentNumber}-'
+      '${widget.document.totals.totalAmount}-'
+      '${widget.document.company.profile.name}';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_render());
+  }
+
+  @override
+  void didUpdateWidget(covariant _TemplatePdfPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_signature != _renderedSignature) unawaited(_render());
+  }
+
+  Future<void> _render() async {
+    final generation = ++_generation;
+    final signature = _signature;
+    _renderedSignature = signature;
+    try {
+      final layout = PrintTemplateLayout.fromSettings(widget.settings);
+      final bytes = widget.template.id == InvoiceTemplateId.modern
+          ? await A4ModernDocumentTemplate(
+              accentHex: widget.template.accentHex,
               layout: layout,
-            ).render(document)
-          : A4CommercialDocumentTemplate(layout: layout).render(document),
-      initialPageFormat: layout.pageFormat,
-      maxPageWidth: 460,
-      allowPrinting: false,
-      allowSharing: false,
-      useActions: false,
-      canChangePageFormat: false,
-      canChangeOrientation: false,
-      canDebug: false,
-      scrollViewDecoration: const BoxDecoration(color: AppColors.background),
-      loadingWidget: const Center(child: CircularProgressIndicator()),
+              previewContrast: true,
+            ).render(widget.document)
+          : await A4CommercialDocumentTemplate(
+              layout: layout,
+            ).render(widget.document);
+      final images = <ui.Image>[];
+      await for (final page in Printing.raster(bytes, dpi: _rasterDpi)) {
+        images.add(await page.toImage());
+      }
+      if (!mounted || generation != _generation) {
+        for (final image in images) {
+          image.dispose();
+        }
+        return;
+      }
+      final previous = _pages;
+      setState(() {
+        _pages = images;
+        _error = null;
+      });
+      for (final image in previous) {
+        image.dispose();
+      }
+    } on Object catch (e) {
+      if (!mounted || generation != _generation) return;
+      setState(() => _error = e);
+    }
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    for (final image in _pages) {
+      image.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_pages.isEmpty) {
+      return _error != null
+          ? Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Text(
+                'Could not render the preview.',
+                style: AppTypography.inter(
+                  fontSize: AppTypography.bodySmallSize,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          : const CircularProgressIndicator();
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth - _pagePadding * 2;
+        final availableHeight = constraints.maxHeight - _pagePadding * 2;
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(_pagePadding),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final (i, image) in _pages.indexed) ...[
+                    if (i > 0) const SizedBox(height: _pagePadding),
+                    _fittedPage(image, availableWidth, availableHeight),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// One page, scaled to fit wholly inside the panel (like BoxFit.contain).
+  Widget _fittedPage(ui.Image image, double maxWidth, double maxHeight) {
+    final aspect = image.width / image.height;
+    var width = maxWidth;
+    var height = width / aspect;
+    if (height > maxHeight) {
+      height = maxHeight;
+      width = height * aspect;
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: RawImage(
+        image: image,
+        width: width,
+        height: height,
+        fit: BoxFit.fill,
+      ),
     );
   }
 }
