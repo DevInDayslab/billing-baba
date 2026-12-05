@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/features/app_update/application/auto_update_backup_service.dart';
+import 'package:billing_baba/features/backup/application/backup_folder_settings.dart';
 import 'package:billing_baba/features/backup/application/backup_service.dart';
+import 'package:billing_baba/features/backup/data/backup_exporter.dart';
+import 'package:billing_baba/features/backup/data/backup_folder_writer.dart';
 import 'package:billing_baba/features/backup/backup_constants.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
@@ -123,6 +126,51 @@ class AutoBackupService {
     await _runBackup(attempt: 1);
   }
 
+  /// Runs one backup now, whatever the schedule says ("Back up now").
+  Future<void> backupNow() => _runBackupBody(attempt: 2, rethrowErrors: true);
+
+  /// Saves to the chosen folder when one is set (desktop), otherwise to the
+  /// app's backup folder. Returns a message when the chosen folder could not be
+  /// used: the backup is then kept in the app's folder instead, so a backup
+  /// always exists.
+  Future<String?> _saveExport(BackupExportResult export) async {
+    final businessId = export.manifest.businessId;
+    if (backupFolderSupported) {
+      final folderSettings = _ref.read(backupFolderSettingsProvider.notifier);
+      final settings = await _ref.read(backupFolderSettingsProvider.future);
+      if (settings.hasCustomFolder) {
+        try {
+          await folderSettings.withFolder(
+            (folder) => const BackupFolderWriter().write(
+              folder: folder,
+              export: export,
+              businessId: businessId,
+              keepCount: settings.keepCount,
+            ),
+          );
+          return null;
+        } on Object catch (error) {
+          debugPrint('AutoBackupService: chosen folder failed: $error');
+          await _ref
+              .read(autoUpdateBackupServiceProvider)
+              .saveExportToAutoBackupDirectory(
+                export,
+                fileName: 'auto_${export.suggestedFilename}',
+              );
+          return 'Could not save to ${settings.folderPath}. The backup was '
+              'kept in the app folder. Choose the backup folder again.';
+        }
+      }
+    }
+    await _ref
+        .read(autoUpdateBackupServiceProvider)
+        .saveExportToAutoBackupDirectory(
+          export,
+          fileName: 'auto_${export.suggestedFilename}',
+        );
+    return null;
+  }
+
   Future<int> _countMutationsSince({
     required String businessId,
     required DateTime? since,
@@ -154,20 +202,23 @@ class AutoBackupService {
     }
   }
 
-  Future<void> _runBackupBody({required int attempt}) async {
+  Future<void> _runBackupBody({
+    required int attempt,
+    bool rethrowErrors = false,
+  }) async {
     try {
       final backupService = await _ref.read(backupServiceProvider.future);
       final export = await backupService.exportBackup();
-      final writer = _ref.read(autoUpdateBackupServiceProvider);
-      await writer.saveExportToAutoBackupDirectory(
-        export,
-        fileName: 'auto_${export.suggestedFilename}',
-      );
+      final folderError = await _saveExport(export);
 
       final repo = await _ref.read(generalSettingsRepositoryProvider.future);
       final at = DateTime.now();
       await repo.recordLastBackupAt(at);
-      await repo.clearAutoBackupLastError();
+      if (folderError == null) {
+        await repo.clearAutoBackupLastError();
+      } else {
+        await repo.recordAutoBackupLastError(folderError);
+      }
       _retryScheduled = false;
       _retryTimer?.cancel();
       _retryTimer = null;
@@ -180,7 +231,7 @@ class AutoBackupService {
         'AutoBackupService failed (attempt $attempt): $error\n$stackTrace',
       );
 
-      if (attempt == 1 && !_retryScheduled) {
+      if (attempt == 1 && !_retryScheduled && !rethrowErrors) {
         _retryScheduled = true;
         _retryTimer?.cancel();
         _retryTimer = Timer(kAutoBackupRetryDelay, () {
@@ -196,6 +247,7 @@ class AutoBackupService {
       await repo.recordAutoBackupLastError(message);
       _retryScheduled = false;
       _ref.invalidate(autoBackupStatusProvider);
+      if (rethrowErrors) rethrow;
     }
   }
 }

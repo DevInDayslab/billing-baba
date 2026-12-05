@@ -62,7 +62,9 @@ abstract final class ImportPartiesExcelService {
         );
       }
 
-      final phoneError = Validators.requiredPhone(row.mobile);
+      // Mobile is optional; when given it must be valid and not taken.
+      final hasPhone = row.mobile.trim().isNotEmpty;
+      final phoneError = hasPhone ? Validators.phone(row.mobile.trim()) : null;
       if (phoneError != null) {
         return _previewRow(
           row: row,
@@ -72,7 +74,7 @@ abstract final class ImportPartiesExcelService {
         );
       }
 
-      if (seenPhones.contains(normalizedPhone)) {
+      if (hasPhone && seenPhones.contains(normalizedPhone)) {
         return _previewRow(
           row: row,
           display: display,
@@ -80,9 +82,9 @@ abstract final class ImportPartiesExcelService {
           issueMessage: 'Duplicate mobile number in file',
         );
       }
-      seenPhones.add(normalizedPhone);
+      if (hasPhone) seenPhones.add(normalizedPhone);
 
-      if (existingPhones.contains(normalizedPhone)) {
+      if (hasPhone && existingPhones.contains(normalizedPhone)) {
         return _previewRow(
           row: row,
           display: display,

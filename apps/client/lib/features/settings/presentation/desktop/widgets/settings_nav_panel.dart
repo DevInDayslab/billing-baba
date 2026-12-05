@@ -34,6 +34,12 @@ class SettingsNavPanel extends StatelessWidget {
               showProBadge: item.showProBadge,
               onTap: () => onRouteSelected(item.route),
             ),
+          // Desktop only: mobile reaches backup from its own menu.
+          _NavItemTile(
+            label: 'Backup & Restore',
+            isSelected: selectedRoute == AppRoutes.settingsBackup,
+            onTap: () => onRouteSelected(AppRoutes.settingsBackup),
+          ),
         ],
       ),
     );

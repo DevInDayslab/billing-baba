@@ -61,6 +61,22 @@ $manifest = [ordered]@{
 }
 
 if (Test-Path $MacInstallerPath) {
+  # A UDIF disk image ends with a 512-byte trailer starting with "koly".
+  # Rejects e.g. a ZIP renamed to .dmg, which macOS reports as corrupted.
+  $stream = [System.IO.File]::OpenRead((Resolve-Path $MacInstallerPath).Path)
+  try {
+    $magic = New-Object byte[] 4
+    if ($stream.Length -ge 512) {
+      $null = $stream.Seek(-512, [System.IO.SeekOrigin]::End)
+      $null = $stream.Read($magic, 0, 4)
+    }
+  } finally {
+    $stream.Dispose()
+  }
+  if ([System.Text.Encoding]::ASCII.GetString($magic) -ne "koly") {
+    Write-Error "Not a valid disk image: $MacInstallerPath (build it with scripts/package-macos-dmg.sh)"
+  }
+
   $macName = Split-Path $MacInstallerPath -Leaf
   $manifest.mac_installer_url = "$base/$macName"
   $manifest.mac_sha256 = (Get-FileHash -Path $MacInstallerPath -Algorithm SHA256).Hash.ToLower()

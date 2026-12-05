@@ -1813,7 +1813,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
   bool _validate() {
     final partyNameError = Validators.partyName(_partyNameController.text);
-    final phoneError = Validators.requiredPhone(_phoneController.text);
+    // Optional: walk-in and cash parties often have no number.
+    final phoneError = Validators.phone(_phoneController.text.trim());
     final emailError = Validators.email(_emailController.text);
     final gstinError = _validateGstinField();
     final partyGroupingEnabled = ref.read(partyGroupingEnabledProvider);
@@ -2783,7 +2784,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       builder: (context, _, __) {
         return _buildInlineTextField(
           controller: _phoneController,
-          hint: 'Mobile Number *',
+          hint: 'Mobile Number',
           keyboardType: TextInputType.number,
           maxLength: 10,
           prefix: AppPlatform.current.isMobile

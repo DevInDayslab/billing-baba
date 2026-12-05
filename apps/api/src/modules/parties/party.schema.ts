@@ -27,12 +27,16 @@ const optionalMobile = z
   .optional()
   .transform((value) => (value === '' ? undefined : value));
 
-const requiredMobile = z
+/** Mobile on create: optional, but when given it is cut to its last 10 digits
+ * (so `+91 …` and `0…` work) and must then be exactly 10 digits. */
+const createMobile = z
   .string()
   .trim()
-  .min(1, 'Mobile number is required')
-  .transform((value) => value.replace(/\D/g, '').slice(-10))
-  .refine((value) => value.length === 10, {
+  .optional()
+  .transform((value) =>
+    value ? value.replace(/\D/g, '').slice(-10) : undefined,
+  )
+  .refine((value) => value === undefined || value.length === 10, {
     message: 'Phone must be exactly 10 digits',
   });
 
@@ -120,7 +124,9 @@ export const createPartyBodySchema = z.object({
   name: z.string().trim().min(1, 'Party name is required').max(200),
   legal_name: optionalText(200),
   alias: optionalText(200),
-  mobile: requiredMobile,
+  // Optional: walk-in and cash parties often have no number. When given, the
+  // service still requires exactly 10 digits.
+  mobile: createMobile,
   additional_phones: additionalPhonesField,
   email: optionalEmail,
   gstin: optionalGstin,

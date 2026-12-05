@@ -231,9 +231,9 @@ class _CatalogHeader extends StatelessWidget {
           'All-in-One Business Management Software',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
             color: AppColors.textPrimary,
             height: 1.2,
           ),
@@ -244,12 +244,12 @@ class _CatalogHeader extends StatelessWidget {
           'and grow your business.',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 13,
-            height: 1.35,
+            fontSize: 14,
+            height: 1.4,
             color: AppColors.textSecondary,
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: AppSpacing.md),
         const _TrustChipRow(),
       ],
     );
@@ -280,17 +280,30 @@ class _TrustChipRow extends StatelessWidget {
               vertical: 4,
             ),
             decoration: BoxDecoration(
-              color: AppColors.chipBackground,
+              color: AppColors.primary.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: AppColors.chipBorder),
-            ),
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.14),
               ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  LucideIcons.check,
+                  size: 12,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
             ),
           ),
       ],
@@ -345,33 +358,39 @@ class _ProductFeatureList extends StatelessWidget {
 
   static const _items = [
     _FeatureRowData(
+      color: Color(0xFF6338E0),
       icon: LucideIcons.receipt,
       title: 'Complete Billing Software',
       description:
           'Create invoices, manage inventory, GST and more — all in one place.',
     ),
     _FeatureRowData(
+      color: Color(0xFF0EA5E9),
       icon: LucideIcons.users,
       title: 'CRM Software & Support',
       description:
           'Manage parties, customers and relationships with expert support.',
     ),
     _FeatureRowData(
+      color: Color(0xFFF97316),
       icon: LucideIcons.store,
       title: 'POS Billing Software',
       description: 'Fast and reliable point-of-sale billing for your store.',
     ),
     _FeatureRowData(
+      color: Color(0xFFEC4899),
       icon: LucideIcons.sparkles,
       title: 'Personalised Experience',
       description: 'Setup and workflow tailored to your business needs.',
     ),
     _FeatureRowData(
+      color: Color(0xFF16A34A),
       icon: LucideIcons.headset,
       title: 'Support & Quick Resolutions',
       description: 'Get dedicated support and fast issue resolution.',
     ),
     _FeatureRowData(
+      color: Color(0xFF8B5CF6),
       icon: LucideIcons.layoutGrid,
       title: 'Easy & Modern UI',
       description:
@@ -388,29 +407,66 @@ class _ProductFeatureList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xl,
+        AppSpacing.lg,
+        AppSpacing.xl,
+        AppSpacing.lg,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppRadius.mdBorder,
+        borderRadius: AppRadius.cardBorder,
         border: Border.all(color: AppColors.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              const Text(
+                'Everything included',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'PRO',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: Column(
               children: [
-                for (final item in _items)
+                for (final (i, item) in _items.indexed) ...[
+                  if (i > 0) const Divider(height: 1, color: AppColors.divider),
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: _FeatureRow(item: item, compact: true),
+                      child: _FeatureRow(item: item),
                     ),
                   ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           Wrap(
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
@@ -434,7 +490,7 @@ class _ProductFeatureList extends StatelessWidget {
                       Text(
                         label,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textSecondary,
                         ),
@@ -455,38 +511,38 @@ class _FeatureRowData {
     required this.icon,
     required this.title,
     required this.description,
+    required this.color,
   });
 
+  final Color color;
   final IconData icon;
   final String title;
   final String description;
 }
 
 class _FeatureRow extends StatelessWidget {
-  const _FeatureRow({required this.item, this.compact = false});
+  const _FeatureRow({required this.item});
 
   final _FeatureRowData item;
-  final bool compact;
+  static const compact = false;
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = compact ? 34.0 : 44.0;
-    final iconGlyph = compact ? 18.0 : 20.0;
+    final iconSize = compact ? 34.0 : 40.0;
+    final iconGlyph = compact ? 18.0 : 19.0;
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
           width: iconSize,
           height: iconSize,
           decoration: BoxDecoration(
-            color: AppColors.chipBackground,
-            borderRadius: AppRadius.smBorder,
-            border: Border.all(color: AppColors.chipBorder),
+            color: item.color.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(11),
           ),
-          child: Icon(item.icon, size: iconGlyph, color: AppColors.primary),
+          child: Icon(item.icon, size: iconGlyph, color: item.color),
         ),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -560,7 +616,7 @@ class _PricingPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _HeroPreview(),
+        const Expanded(child: _HeroPreview()),
         const SizedBox(height: AppSpacing.md),
         _PlanPeriodTabs(
           plans: plans,
@@ -569,33 +625,38 @@ class _PricingPanel extends StatelessWidget {
           onSelect: onSelect,
         ),
         const SizedBox(height: AppSpacing.md),
-        _PricingSummaryCard(
-          pricing: pricing,
-          periodSuffix: periodSuffix,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        const _PlanIncludedStrip(),
-        const SizedBox(height: AppSpacing.sm),
-        const _CheckoutAssuranceRow(),
-        const Spacer(),
-        if (isLicensed) ...[
-          _ActivePlanExpiryBanner(entitlements: entitlements!),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-        FilledButton(
-          onPressed: onSubscribe,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(double.infinity, 42),
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(999),
-            ),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.cardBorder,
+            border: Border.all(color: AppColors.divider),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0D101828),
+                blurRadius: 16,
+                offset: Offset(0, 4),
+              ),
+            ],
           ),
-          child: Text(
-            ctaLabel,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _PricingSummaryCard(
+                pricing: pricing,
+                periodSuffix: periodSuffix,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const _PlanIncludedStrip(),
+              const SizedBox(height: AppSpacing.md),
+              if (isLicensed) ...[
+                _ActivePlanExpiryBanner(entitlements: entitlements!),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              _GradientCta(label: ctaLabel, onPressed: onSubscribe),
+              const SizedBox(height: AppSpacing.md),
+              const _CheckoutAssuranceRow(),
+            ],
           ),
         ),
       ],
@@ -708,13 +769,29 @@ class _ActivePlanExpiryBannerState
           vertical: AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: AppColors.primary.withValues(alpha: 0.08),
+          color: AppColors.surface,
           borderRadius: AppRadius.mdBorder,
           border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _isCancelled
+                    ? AppColors.warningSoft
+                    : AppColors.primary.withValues(alpha: 0.12),
+              ),
+              child: Icon(
+                _isCancelled ? LucideIcons.clock : LucideIcons.badgeCheck,
+                size: 18,
+                color: _isCancelled ? AppColors.warning : AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -807,6 +884,63 @@ class _ActivePlanExpiryBannerState
   }
 }
 
+class _GradientCta extends StatefulWidget {
+  const _GradientCta({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  State<_GradientCta> createState() => _GradientCtaState();
+}
+
+class _GradientCtaState extends State<_GradientCta> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(999);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        height: 50,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: _hover ? const Color(0xFF5530C9) : AppColors.primary,
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: _hover ? 0.30 : 0.18),
+              blurRadius: _hover ? 18 : 10,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: widget.onPressed,
+            child: Center(
+              child: Text(
+                widget.label,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PricingSummaryCard extends StatelessWidget {
   const _PricingSummaryCard({
     required this.pricing,
@@ -818,18 +952,10 @@ class _PricingSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.mdBorder,
-        border: Border.all(color: AppColors.divider),
-      ),
+    return Padding(
+      padding: EdgeInsets.zero,
       child: SizedBox(
-        height: 88,
+        height: 92,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -861,9 +987,9 @@ class _PricingSummaryCard extends StatelessWidget {
                         Text(
                           '${_ProCatalogPlansPricingViewState._currency.format(pricing.amount)} $periodSuffix',
                           style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.5,
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1,
                             color: AppColors.textPrimary,
                           ),
                         ),
@@ -909,31 +1035,34 @@ class _PlanIncludedStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
-        color: AppColors.chipBackground,
+        color: AppColors.surface,
         borderRadius: AppRadius.mdBorder,
         border: Border.all(color: AppColors.divider),
       ),
       child: Wrap(
-        spacing: AppSpacing.md,
-        runSpacing: AppSpacing.xs,
-        alignment: WrapAlignment.center,
+        spacing: AppSpacing.lg,
+        runSpacing: AppSpacing.sm,
+        alignment: WrapAlignment.spaceAround,
         children: [
           for (final item in _items)
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                const Icon(
                   Icons.check_circle_rounded,
-                  size: 14,
-                  color: AppColors.primary.withValues(alpha: 0.85),
+                  size: 16,
+                  color: AppColors.success,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 6),
                 Text(
                   item,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textPrimary,
                   ),
@@ -1003,11 +1132,11 @@ class _HeroPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 148,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 148),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: AppColors.chipBackground,
+          color: const Color(0xFFF7F8FA),
           borderRadius: AppRadius.cardBorder,
           border: Border.all(color: AppColors.divider),
         ),
@@ -1242,10 +1371,19 @@ class _PlanPeriodPill extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           decoration: BoxDecoration(
             color: selected ? AppColors.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.22),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1262,7 +1400,7 @@ class _PlanPeriodPill extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: fg,
                       ),
@@ -1271,7 +1409,7 @@ class _PlanPeriodPill extends StatelessWidget {
                       const SizedBox(width: 3),
                       Icon(
                         LucideIcons.star,
-                        size: 10,
+                        size: 12,
                         color: selected ? Colors.white : AppColors.primary,
                       ),
                     ],
@@ -1292,14 +1430,14 @@ class _PlanPeriodPill extends StatelessWidget {
                   child: Text(
                     '$discountPercent% OFF',
                     style: TextStyle(
-                      fontSize: 8,
+                      fontSize: 9,
                       fontWeight: FontWeight.w800,
                       color: offBadgeFg,
                     ),
                   ),
                 )
               else
-                const SizedBox(height: 12),
+                const SizedBox(height: 13),
             ],
           ),
         ),

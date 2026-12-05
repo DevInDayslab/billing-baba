@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'dart:async';
 
+import 'package:billing_baba/features/backup/data/pending_restore.dart';
+import 'package:billing_baba/core/services/storage_service.dart';
 import 'package:billing_baba/app.dart';
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/database/drift_database_paths.dart';
@@ -34,6 +37,13 @@ Future<void> main() async {
       // Resolve SQLite path on the UI isolate before Drift's background isolate
       // opens the DB (Documents is often blocked on Windows → CANTOPEN).
       await DriftDatabasePaths.ensureInitialized();
+      // A restore chosen in Backup & Restore is applied here, before anything
+      // opens the database.
+      final restoreStorage = StorageService();
+      await restoreStorage.init();
+      await PendingRestore(
+        databaseFile: File(DriftDatabasePaths.cachedPath!),
+      ).applyIfPending(storage: restoreStorage);
       await WindowsWebViewEnvironment.ensureInitialized();
 
       AppConfig.logStartupConfig();

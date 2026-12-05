@@ -9,6 +9,7 @@ import 'package:billing_baba/features/parties/models/party_list_query.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
+import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -274,7 +275,8 @@ class PartyMasterRepository {
       partyStatus: request.partyStatus,
       pricingTier: request.pricingTier,
       gstin: _emptyToNull(request.gstin),
-      stateCode: _emptyToNull(request.stateCode),
+      stateCode:
+          _emptyToNull(request.stateCode) ?? _stateCodeFor(request.state),
       areaId: request.areaId,
       creditLimit: request.creditLimit ?? '0',
       openingBalance: request.openingBalance ?? '0',
@@ -302,7 +304,11 @@ class PartyMasterRepository {
       partyStatus: request.partyStatus ?? existing.partyStatus,
       pricingTier: request.pricingTier ?? existing.pricingTier,
       gstin: _coalesceNullable(request.gstin, existing.gstin),
-      stateCode: _coalesceNullable(request.stateCode, existing.stateCode),
+      stateCode: _coalesceNullable(
+        request.stateCode ??
+            (request.state == null ? null : _stateCodeFor(request.state) ?? ''),
+        existing.stateCode,
+      ),
       areaId: request.areaId ?? existing.areaId,
       creditLimit: request.creditLimit ?? existing.creditLimit,
       openingBalance: request.openingBalance ?? existing.openingBalance,
@@ -341,6 +347,10 @@ class PartyMasterRepository {
       'is_active': row.isActive,
     };
   }
+
+  /// Parties store the GST state code; the forms send the state's name.
+  static String? _stateCodeFor(String? stateName) =>
+      GstinVerificationAutofill.stateCodeForName(stateName);
 
   static String? _emptyToNull(String? value) {
     if (value == null) return null;

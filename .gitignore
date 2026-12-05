@@ -55,3 +55,6 @@ credentials.json
 secrets/
 .vercel
 .env*
+
+# Local sample exports (Tally/Vyapar/Busy) for import work
+integration_samples/

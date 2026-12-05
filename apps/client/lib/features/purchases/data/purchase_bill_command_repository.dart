@@ -141,7 +141,7 @@ class PurchaseBillCommandRepository {
           unit: item.unit,
           unitPrice: purchaseMoney(item.pricePerUnit),
           discountAmount: '0',
-          taxType: item.taxPercent > 0 ? 'gst' : 'none',
+          taxType: item.taxPercent > 0 ? 'cgst_sgst' : 'none',
           taxRate: purchaseMoney(item.taxPercent),
           cgstAmount: purchaseMoney(item.lineTax / 2),
           sgstAmount: purchaseMoney(item.lineTax / 2),
