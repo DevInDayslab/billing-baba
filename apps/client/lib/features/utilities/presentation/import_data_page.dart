@@ -1,21 +1,39 @@
+import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/utilities/application/import_items_excel_provider.dart';
+import 'package:billing_baba/features/utilities/application/import_parties_excel_provider.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_business_data_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_from_vyapar_shell.dart'
     show ImportBackupSource;
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_excel_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_from_business_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_library_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_excel_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_from_business_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_ui_kit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-/// One place to move from other billing software: pick the app, pick its
-/// file, tick what to bring.
-class ImportDataPage extends StatefulWidget {
-  const ImportDataPage({super.key});
+/// Which section of the import hub to show first.
+enum ImportFocus { everything, parties, items }
+
+/// The one place to bring data in: switch from another app, or add parties
+/// or items from Excel, another business, barcodes or the library.
+class ImportDataPage extends ConsumerStatefulWidget {
+  const ImportDataPage({this.focus = ImportFocus.everything, super.key});
+
+  final ImportFocus focus;
 
   @override
-  State<ImportDataPage> createState() => _ImportDataPageState();
+  ConsumerState<ImportDataPage> createState() => _ImportDataPageState();
 }
 
-class _ImportDataPageState extends State<ImportDataPage> {
-  ImportBackupSource? _source;
+/// Opens one import flow; it calls back to return to the hub.
+typedef _FlowBuilder = Widget Function(VoidCallback back);
+
+class _ImportDataPageState extends ConsumerState<ImportDataPage> {
+  _FlowBuilder? _flow;
 
   static const List<ImportBackupSource> _sources = [
     ImportBackupSource.vyapar,
@@ -23,67 +41,137 @@ class _ImportDataPageState extends State<ImportDataPage> {
     ImportBackupSource.busy,
   ];
 
+  void _open(_FlowBuilder flow) => setState(() => _flow = flow);
+  void _back() => setState(() => _flow = null);
+
+  List<_Option> get _partyOptions => [
+    _Option(
+      icon: Icons.table_chart_outlined,
+      color: const Color(0xFF16A34A),
+      title: 'From Excel',
+      text: 'Upload a sheet of customers and suppliers.',
+      onTap: () {
+        ref.read(importPartiesExcelProvider.notifier).reset();
+        _open((back) => ImportPartiesExcelContent(onBack: back));
+      },
+    ),
+    _Option(
+      icon: Icons.storefront_outlined,
+      color: const Color(0xFF7C3AED),
+      title: 'From another business',
+      text: 'Copy parties from one of your other companies.',
+      onTap: () =>
+          _open((back) => ImportPartiesFromBusinessContent(onBack: back)),
+    ),
+  ];
+
+  List<_Option> get _itemOptions => [
+    _Option(
+      icon: Icons.qr_code_scanner_rounded,
+      color: const Color(0xFF0EA5E9),
+      title: 'Scan barcodes',
+      text: 'Fetch item details from 100 Mn+ barcodes.',
+      badge: 'Fastest',
+      onTap: () => context.push(AppRoutes.utilitiesAddItemsBarcode),
+    ),
+    _Option(
+      icon: Icons.auto_stories_outlined,
+      color: const Color(0xFFD97706),
+      title: 'Billing Baba library',
+      badge: 'Ready-made',
+      featured: true,
+      text: 'Pick ready-made items by industry and brand.',
+      onTap: () => _open((back) => ImportItemsLibraryContent(onBack: back)),
+    ),
+    _Option(
+      icon: Icons.table_chart_outlined,
+      color: const Color(0xFF16A34A),
+      title: 'From Excel',
+      text: 'Upload a sheet of items with prices and stock.',
+      onTap: () {
+        ref.read(importItemsExcelProvider.notifier).reset();
+        _open((back) => ImportItemsExcelContent(onBack: back));
+      },
+    ),
+    _Option(
+      icon: Icons.storefront_outlined,
+      color: const Color(0xFF7C3AED),
+      title: 'From another business',
+      text: 'Copy items from one of your other companies.',
+      onTap: () =>
+          _open((back) => ImportItemsFromBusinessContent(onBack: back)),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final source = _source;
-    if (source != null) {
-      return ImportBusinessDataContent(
-        source: source,
-        onBack: () => setState(() => _source = null),
-      );
-    }
+    final flow = _flow;
+    if (flow != null) return flow(_back);
+
+    final apps = _Section(
+      title: 'Switch from another app',
+      subtitle:
+          'Parties, items, bills, payments, balances and stock, all in one '
+          'go. Takes about 2 minutes.',
+      child: _Grid(
+        minTileWidth: 240,
+        children: [
+          for (final s in _sources)
+            _SourceTile(
+              source: s,
+              onTap: () => _open(
+                (back) => ImportBusinessDataContent(source: s, onBack: back),
+              ),
+            ),
+        ],
+      ),
+    );
+    final parties = _Section(
+      title: 'Add parties',
+      subtitle: 'Customers and suppliers, with their balances.',
+      child: _Grid(
+        minTileWidth: 240,
+        children: [for (final o in _partyOptions) _OptionTile(option: o)],
+      ),
+    );
+    final items = _Section(
+      title: 'Add items',
+      subtitle: 'Products and services, with prices, tax and stock.',
+      child: _Grid(
+        minTileWidth: 200,
+        children: [for (final o in _itemOptions) _OptionTile(option: o)],
+      ),
+    );
+    final sections = switch (widget.focus) {
+      ImportFocus.everything => [apps, parties, items],
+      ImportFocus.parties => [parties, apps, items],
+      ImportFocus.items => [items, apps, parties],
+    };
+
     return ColoredBox(
       color: AppColors.background,
       child: Align(
         alignment: Alignment.topCenter,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xxxl,
-            vertical: AppSpacing.xxxl,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const _Hero(),
-                const SizedBox(height: AppSpacing.xxl),
-                LayoutBuilder(
-                  builder: (context, box) {
-                    final columns = box.maxWidth >= 720 ? 3 : 1;
-                    final tiles = [
-                      for (final s in _sources)
-                        _SourceTile(
-                          source: s,
-                          onTap: () => setState(() => _source = s),
-                        ),
-                    ];
-                    if (columns == 1) {
-                      return Column(
-                        children: [
-                          for (final (i, t) in tiles.indexed) ...[
-                            if (i > 0) const SizedBox(height: AppSpacing.lg),
-                            t,
-                          ],
-                        ],
-                      );
-                    }
-                    return IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final (i, t) in tiles.indexed) ...[
-                            if (i > 0) const SizedBox(width: AppSpacing.lg),
-                            Expanded(child: t),
-                          ],
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: AppSpacing.xxl),
-                const _Promises(),
-              ],
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(
+            context,
+          ).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.xxxl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 980),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _Hero(),
+                  for (final s in sections) ...[
+                    const SizedBox(height: AppSpacing.xxxl),
+                    s,
+                  ],
+                  const SizedBox(height: AppSpacing.xxxl),
+                  const _Promises(),
+                ],
+              ),
             ),
           ),
         ),
@@ -97,17 +185,11 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ImportChip(
-          label: 'Switch in about 2 minutes',
-          color: AppColors.primary,
-          background: AppColors.primary.withValues(alpha: 0.08),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        const Text(
-          'Bring your business across',
+        Text(
+          'Import',
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w700,
@@ -115,10 +197,10 @@ class _Hero extends StatelessWidget {
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        const Text(
-          'Choose the app you use today. Parties, items, bills, payments, '
-          'balances and stock all come with you.',
+        SizedBox(height: AppSpacing.xs),
+        Text(
+          'Bring your data in. Pick where it comes from and we take it '
+          'from there.',
           style: TextStyle(
             fontSize: 15,
             height: 1.45,
@@ -130,22 +212,111 @@ class _Hero extends StatelessWidget {
   }
 }
 
-class _SourceTile extends StatefulWidget {
-  const _SourceTile({required this.source, required this.onTap});
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.subtitle,
+    required this.child,
+  });
 
-  final ImportBackupSource source;
-  final VoidCallback onTap;
+  final String title;
+  final String subtitle;
+  final Widget child;
 
   @override
-  State<_SourceTile> createState() => _SourceTileState();
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        child,
+      ],
+    );
+  }
 }
 
-class _SourceTileState extends State<_SourceTile> {
+/// Equal-width tiles, as many per row as fit, rows of equal height.
+class _Grid extends StatelessWidget {
+  const _Grid({required this.minTileWidth, required this.children});
+
+  final double minTileWidth;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = AppSpacing.lg;
+        final perRow = ((box.maxWidth + gap) / (minTileWidth + gap))
+            .floor()
+            .clamp(1, children.length);
+        final rows = <Widget>[];
+        for (var i = 0; i < children.length; i += perRow) {
+          final row = children.sublist(
+            i,
+            (i + perRow).clamp(0, children.length),
+          );
+          if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
+          rows.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var j = 0; j < perRow; j++) ...[
+                    if (j > 0) const SizedBox(width: gap),
+                    Expanded(
+                      child: j < row.length ? row[j] : const SizedBox(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        return Column(children: rows);
+      },
+    );
+  }
+}
+
+/// A card that lifts and takes [accent] on hover.
+class _HoverCard extends StatefulWidget {
+  const _HoverCard({
+    required this.accent,
+    required this.onTap,
+    required this.builder,
+    this.featured = false,
+  });
+
+  /// Tinted with [accent] even at rest, to stand out a little.
+  final bool featured;
+  final Color accent;
+  final VoidCallback onTap;
+  final Widget Function(bool hover) builder;
+
+  @override
+  State<_HoverCard> createState() => _HoverCardState();
+}
+
+class _HoverCardState extends State<_HoverCard> {
   bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
-    final source = widget.source;
+    final radius = BorderRadius.circular(AppRadius.card);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -155,17 +326,32 @@ class _SourceTileState extends State<_SourceTile> {
         curve: Curves.easeOut,
         transform: Matrix4.translationValues(0, _hover ? -3 : 0, 0),
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
+          color: widget.featured ? null : AppColors.surface,
+          gradient: widget.featured
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.alphaBlend(
+                      widget.accent.withValues(alpha: 0.10),
+                      AppColors.surface,
+                    ),
+                    AppColors.surface,
+                  ],
+                )
+              : null,
+          borderRadius: radius,
           border: Border.all(
             color: _hover
-                ? source.accent.withValues(alpha: 0.45)
+                ? widget.accent.withValues(alpha: 0.45)
+                : widget.featured
+                ? widget.accent.withValues(alpha: 0.35)
                 : importCardBorder,
           ),
           boxShadow: _hover
               ? [
                   BoxShadow(
-                    color: source.accent.withValues(alpha: 0.14),
+                    color: widget.accent.withValues(alpha: 0.14),
                     blurRadius: 28,
                     offset: const Offset(0, 12),
                   ),
@@ -175,67 +361,176 @@ class _SourceTileState extends State<_SourceTile> {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.card),
+            borderRadius: radius,
             onTap: widget.onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xxl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ImportSourceLogo(source: source, size: 60),
-                      const Spacer(),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _hover
-                              ? source.accent
-                              : AppColors.chipBackground,
-                        ),
-                        child: Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 18,
-                          color: _hover
-                              ? Colors.white
-                              : AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  Text(
-                    source.name,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    source.tagline,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final b in source.brings) ImportChip(label: b),
-                    ],
-                  ),
-                ],
+            child: widget.builder(_hover),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Arrow extends StatelessWidget {
+  const _Arrow({required this.hover, required this.accent});
+
+  final bool hover;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: hover ? accent : AppColors.chipBackground,
+      ),
+      child: Icon(
+        Icons.arrow_forward_rounded,
+        size: 17,
+        color: hover ? Colors.white : AppColors.textSecondary,
+      ),
+    );
+  }
+}
+
+class _SourceTile extends StatelessWidget {
+  const _SourceTile({required this.source, required this.onTap});
+
+  final ImportBackupSource source;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _HoverCard(
+      accent: source.accent,
+      onTap: onTap,
+      builder: (hover) => Padding(
+        padding: const EdgeInsets.all(AppSpacing.xxl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                ImportSourceLogo(source: source, size: 56),
+                const Spacer(),
+                _Arrow(hover: hover, accent: source.accent),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              source.name,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
               ),
             ),
-          ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              source.tagline,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [for (final b in source.brings) ImportChip(label: b)],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Option {
+  const _Option({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.text,
+    required this.onTap,
+    this.badge,
+    this.featured = false,
+  });
+
+  final bool featured;
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String text;
+  final VoidCallback onTap;
+  final String? badge;
+}
+
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({required this.option});
+
+  final _Option option;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = option;
+    return _HoverCard(
+      accent: o.color,
+      featured: o.featured,
+      onTap: o.onTap,
+      builder: (hover) => Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: o.color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(o.icon, color: o.color, size: 22),
+                ),
+                const Spacer(),
+                if (o.badge != null)
+                  ImportChip(
+                    label: o.badge!,
+                    color: o.featured ? o.color : AppColors.success,
+                    background: o.featured
+                        ? o.color.withValues(alpha: 0.12)
+                        : AppColors.successSoft,
+                  )
+                else
+                  _Arrow(hover: hover, accent: o.color),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              o.title,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              o.text,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -249,17 +544,17 @@ class _Promises extends StatelessWidget {
     (
       Icons.lock_outline_rounded,
       'Read on this computer',
-      'Your file never leaves this device to be read.',
+      'Files are read on this device.',
     ),
     (
       Icons.checklist_rounded,
       'You choose what comes',
-      'Nothing is added until you press Import.',
+      'Nothing is added until you confirm.',
     ),
     (
       Icons.balance_rounded,
       'Balances match today',
-      'Party balances and stock line up with your old app.',
+      'Moving apps keeps balances and stock right.',
     ),
   ];
 
@@ -281,9 +576,8 @@ class _Promises extends StatelessWidget {
         children: [
           for (final (icon, title, text) in _items)
             SizedBox(
-              width: 260,
+              width: 270,
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     width: 36,
@@ -306,12 +600,10 @@ class _Promises extends StatelessWidget {
                             color: AppColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 2),
                         Text(
                           text,
                           style: const TextStyle(
                             fontSize: 12,
-                            height: 1.4,
                             color: AppColors.textSecondary,
                           ),
                         ),
