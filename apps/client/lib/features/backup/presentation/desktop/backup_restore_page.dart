@@ -1,5 +1,8 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/backup/application/auto_backup_service.dart';
+import 'package:billing_baba/features/backup/application/backup_folder_settings.dart';
 import 'package:billing_baba/features/backup/application/backup_service.dart';
+import 'package:billing_baba/features/backup/data/backup_folder_writer.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/backup/data/backup_importer.dart';
 import 'package:billing_baba/features/backup/presentation/mobile/mobile_backup_export_sheet.dart';
@@ -102,6 +105,32 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
       allowedExtensions: const ['biba'],
     );
     if (picked.isEmpty) return;
+    if (!mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore this backup?'),
+        content: Text(
+          'Restoring "${picked.single.name}" replaces the data on this device '
+          'with the data in the backup. Anything entered after the backup was '
+          'made and not yet synced will be lost.\n\n'
+          'Create a backup first if you are not sure.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Restore'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
 
     final bytes = await picked.single.readAsBytes();
     if (bytes.isEmpty) {
@@ -174,6 +203,12 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
               ),
             ],
           ),
+          if (backupFolderSupported) ...[
+            const Gap(32),
+            const Divider(height: 1),
+            const Gap(24),
+            const _AutomaticBackupSection(),
+          ],
           if (_busy) ...[
             const Gap(24),
             const LinearProgressIndicator(),
@@ -196,6 +231,161 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Backup & Restore')),
       body: body,
+    );
+  }
+}
+
+/// Desktop: daily automatic backups to a folder the user chooses.
+class _AutomaticBackupSection extends ConsumerStatefulWidget {
+  const _AutomaticBackupSection();
+
+  @override
+  ConsumerState<_AutomaticBackupSection> createState() =>
+      _AutomaticBackupSectionState();
+}
+
+class _AutomaticBackupSectionState
+    extends ConsumerState<_AutomaticBackupSection> {
+  bool _running = false;
+  String? _message;
+
+  Future<void> _chooseFolder() async {
+    final current = ref.read(backupFolderSettingsProvider).value?.folderPath;
+    final path = await FilePicker.getDirectoryPath(
+      dialogTitle: 'Choose a folder for automatic backups',
+      initialDirectory: current,
+      lockParentWindow: true,
+    );
+    if (path == null) return;
+    try {
+      await ref.read(backupFolderSettingsProvider.notifier).setFolder(path);
+      if (mounted) setState(() => _message = null);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _message = 'Could not use that folder: $error');
+      }
+    }
+  }
+
+  Future<void> _backupNow() async {
+    setState(() {
+      _running = true;
+      _message = null;
+    });
+    try {
+      await ref.read(autoBackupServiceProvider).backupNow();
+      final status = await ref.refresh(autoBackupStatusProvider.future);
+      if (mounted) {
+        setState(() => _message = status.lastError ?? 'Backup saved');
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => _message = 'Backup failed: $error');
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondary = theme.textTheme.bodyMedium?.copyWith(
+      color: AppColors.textSecondary,
+    );
+    final enabled =
+        ref.watch(generalSettingsProvider).value?.autoBackupEnabled ?? false;
+    final folder = ref.watch(backupFolderSettingsProvider).value;
+    final status = ref.watch(autoBackupStatusProvider).value;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('Automatic backups', style: theme.textTheme.titleMedium),
+          subtitle: Text(
+            'Once a day, and after many changes, while the app is open.',
+            style: secondary,
+          ),
+          value: enabled,
+          onChanged: (value) => ref
+              .read(generalSettingsProvider.notifier)
+              .patch((s) => s.copyWith(autoBackupEnabled: value)),
+        ),
+        const Gap(12),
+        Text('Save backups to', style: theme.textTheme.labelLarge),
+        const Gap(6),
+        Row(
+          children: [
+            const Icon(Icons.folder_outlined, size: 20),
+            const Gap(8),
+            Expanded(
+              child: Text(
+                folder?.folderPath ?? "App's backup folder (default)",
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Gap(12),
+            OutlinedButton(
+              onPressed: _chooseFolder,
+              child: const Text('Choose folder'),
+            ),
+            if (folder?.hasCustomFolder ?? false) ...[
+              const Gap(8),
+              TextButton(
+                onPressed: () => ref
+                    .read(backupFolderSettingsProvider.notifier)
+                    .clearFolder(),
+                child: const Text('Use default'),
+              ),
+            ],
+          ],
+        ),
+        const Gap(16),
+        Row(
+          children: [
+            Text('Keep the last', style: theme.textTheme.labelLarge),
+            const Gap(12),
+            DropdownButton<int>(
+              value: folder?.keepCount ?? kDefaultBackupKeepCount,
+              items: [
+                for (final n in kBackupKeepCountOptions)
+                  DropdownMenuItem(value: n, child: Text('$n backups')),
+              ],
+              onChanged: (folder?.hasCustomFolder ?? false)
+                  ? (n) {
+                      if (n == null) return;
+                      ref
+                          .read(backupFolderSettingsProvider.notifier)
+                          .setKeepCount(n);
+                    }
+                  : null,
+            ),
+          ],
+        ),
+        if (!(folder?.hasCustomFolder ?? false))
+          Text(
+            'The app folder always keeps the last '
+            '$kDefaultBackupKeepCount backups.',
+            style: secondary,
+          ),
+        const Gap(16),
+        Row(
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: _running ? null : _backupNow,
+              icon: const Icon(Icons.backup_outlined),
+              label: const Text('Back up now'),
+            ),
+            const Gap(16),
+            Expanded(
+              child: Text(
+                _message ?? status?.caption() ?? '',
+                style: secondary,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

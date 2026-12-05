@@ -60,6 +60,15 @@ abstract final class StorageKeys {
   static const gstTaxCatalogSeeded = 'gst_tax_catalog_seeded';
   static const lastLocalBackupAt = 'last_local_backup_at';
   static const autoBackupLastError = 'auto_backup_last_error';
+
+  /// Device-local (never synced): folder chosen for automatic backups.
+  static const backupFolderPath = 'backup_folder_path';
+
+  /// macOS security-scoped bookmark for [backupFolderPath].
+  static const backupFolderBookmark = 'backup_folder_bookmark';
+
+  /// How many automatic backups to keep per business in the chosen folder.
+  static const backupKeepCount = 'backup_keep_count';
   static const saleInvoiceSettings = 'sale_invoice_settings';
   static const dashboardTasks = 'dashboard_tasks';
 
