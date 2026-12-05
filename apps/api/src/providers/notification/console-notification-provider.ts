@@ -3,6 +3,7 @@ import type {
   NotificationProvider,
   NotificationSendResult,
   SendMediaParams,
+  SendTemplateParams,
   SendTextParams,
 } from './notification-provider';
 
@@ -57,6 +58,22 @@ export class ConsoleNotificationProvider implements NotificationProvider {
     return {
       success: true,
       providerMessageId: `console-media-${Date.now()}`,
+    };
+  }
+
+  async sendTemplate(
+    params: SendTemplateParams,
+  ): Promise<NotificationSendResult> {
+    console.log('==============================');
+    console.log(`[${this.name}] OUTBOUND TEMPLATE ${params.templateId}`);
+    console.log(`To: ${maskPhoneE164(params.to)}`);
+    if (this.environment !== 'production') {
+      console.log(`Variables: ${JSON.stringify(params.variables ?? {})}`);
+    }
+    console.log('==============================');
+    return {
+      success: true,
+      providerMessageId: `console-template-${Date.now()}`,
     };
   }
 }

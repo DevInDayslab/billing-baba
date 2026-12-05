@@ -7,7 +7,7 @@ import { changePasswordAction } from "@/actions/auth";
 import { Field } from "@/components/app/form-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/app/password-input";
 
 export function ChangePasswordForm({ forced }: { forced: boolean }) {
   const router = useRouter();
@@ -40,13 +40,13 @@ export function ChangePasswordForm({ forced }: { forced: boolean }) {
         </Alert>
       )}
       <Field label="Current password" htmlFor="current">
-        <Input id="current" name="current" type="password" autoComplete="current-password" required />
+        <PasswordInput id="current" name="current" autoComplete="current-password" required />
       </Field>
       <Field label="New password" htmlFor="next" hint="At least 12 characters, with three of: lowercase, uppercase, digits, symbols.">
-        <Input id="next" name="next" type="password" autoComplete="new-password" required minLength={12} />
+        <PasswordInput id="next" name="next" autoComplete="new-password" required minLength={12} />
       </Field>
       <Field label="Confirm new password" htmlFor="confirm">
-        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required minLength={12} />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required minLength={12} />
       </Field>
       <div><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Change password"}</Button></div>
     </form>

@@ -1,12 +1,4 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  createHmac,
-  randomBytes,
-  scrypt,
-  timingSafeEqual,
-} from 'node:crypto';
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
@@ -80,7 +72,7 @@ export function checkPasswordStrength(password: string): PasswordIssue {
 
 // ---- Signed session tokens (HS256) ---------------------------------------
 
-export type AdminTokenPurpose = 'session' | 'totp' | 'setup';
+export type AdminTokenPurpose = 'session';
 
 export type AdminTokenPayload = {
   sub: string;
@@ -145,120 +137,4 @@ export function verifyAdminToken(
   } catch {
     return null;
   }
-}
-
-// ---- TOTP (RFC 6238, SHA-1, 6 digits, 30s) -------------------------------
-
-const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-
-export function base32Encode(buf: Buffer): string {
-  let bits = 0;
-  let value = 0;
-  let out = '';
-  for (const byte of buf) {
-    value = (value << 8) | byte;
-    bits += 8;
-    while (bits >= 5) {
-      out += B32[(value >>> (bits - 5)) & 31];
-      bits -= 5;
-    }
-  }
-  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
-  return out;
-}
-
-export function base32Decode(input: string): Buffer {
-  let bits = 0;
-  let value = 0;
-  const bytes: number[] = [];
-  for (const char of input.replace(/=+$/, '').toUpperCase()) {
-    const idx = B32.indexOf(char);
-    if (idx < 0) throw new Error('Invalid base32');
-    value = (value << 5) | idx;
-    bits += 5;
-    if (bits >= 8) {
-      bytes.push((value >>> (bits - 8)) & 255);
-      bits -= 8;
-    }
-  }
-  return Buffer.from(bytes);
-}
-
-export function generateTotpSecret(): string {
-  return base32Encode(randomBytes(20));
-}
-
-export function totpAt(secretB32: string, step: number): string {
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(step));
-  const digest = createHmac('sha1', base32Decode(secretB32))
-    .update(counter)
-    .digest();
-  const offset = (digest[digest.length - 1] as number) & 0xf;
-  const code =
-    (((digest[offset] as number) & 0x7f) << 24) |
-    (((digest[offset + 1] as number) & 0xff) << 16) |
-    (((digest[offset + 2] as number) & 0xff) << 8) |
-    ((digest[offset + 3] as number) & 0xff);
-  return String(code % 1_000_000).padStart(6, '0');
-}
-
-export const TOTP_PERIOD_SECONDS = 30;
-
-/**
- * Returns the matching time-step (±1 step of clock drift) or null. The caller
- * stores it and rejects any step <= the last accepted one, blocking replay.
- */
-export function verifyTotp(
-  secretB32: string,
-  code: string,
-  lastAcceptedStep: number | null,
-  now = Date.now(),
-): number | null {
-  if (!/^\d{6}$/.test(code)) return null;
-  const current = Math.floor(now / 1000 / TOTP_PERIOD_SECONDS);
-  for (const step of [current, current - 1, current + 1]) {
-    if (lastAcceptedStep !== null && step <= lastAcceptedStep) continue;
-    const expected = Buffer.from(totpAt(secretB32, step));
-    const given = Buffer.from(code);
-    if (timingSafeEqual(expected, given)) return step;
-  }
-  return null;
-}
-
-export function totpProvisioningUri(
-  secretB32: string,
-  email: string,
-  issuer = 'Billing Baba Admin',
-): string {
-  const label = encodeURIComponent(`${issuer}:${email}`);
-  return `otpauth://totp/${label}?secret=${secretB32}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=${TOTP_PERIOD_SECONDS}`;
-}
-
-// ---- TOTP secret sealing (AES-256-GCM, key derived from ADMIN_JWT_SECRET) --
-
-function sealingKey(secret: string): Buffer {
-  return createHash('sha256').update(`admin-totp-seal:${secret}`).digest();
-}
-
-export function sealSecret(secret: string, plaintext: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', sealingKey(secret), iv);
-  const enc = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-  return `${iv.toString('base64')}.${cipher.getAuthTag().toString('base64')}.${enc.toString('base64')}`;
-}
-
-export function openSecret(secret: string, sealed: string): string {
-  const [iv, tag, enc] = sealed.split('.');
-  if (!iv || !tag || !enc) throw new Error('Malformed sealed secret');
-  const decipher = createDecipheriv(
-    'aes-256-gcm',
-    sealingKey(secret),
-    Buffer.from(iv, 'base64'),
-  );
-  decipher.setAuthTag(Buffer.from(tag, 'base64'));
-  return Buffer.concat([
-    decipher.update(Buffer.from(enc, 'base64')),
-    decipher.final(),
-  ]).toString('utf8');
 }

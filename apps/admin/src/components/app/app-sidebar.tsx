@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarClock,
+  Gift,
   LayoutDashboard,
   ScrollText,
   ShieldCheck,
@@ -42,7 +43,10 @@ const NAV = [
   },
   {
     label: "Growth",
-    items: [{ href: "/coupons", label: "Coupons", icon: Ticket, permission: "coupons.view" }],
+    items: [
+      { href: "/coupons", label: "Coupons", icon: Ticket, permission: "coupons.view" },
+      { href: "/referrals", label: "Referrals", icon: Gift, permission: "referrals.view" },
+    ],
   },
   {
     label: "Team",
