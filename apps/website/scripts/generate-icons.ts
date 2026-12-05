@@ -22,38 +22,26 @@ function icon(size: number, radiusPct = 0.22, pad = 0.04) {
   return new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng();
 }
 
-/** Tab-size mark: the detailed logo is unreadable at 16-32px, so use a bold violet rupee tile. */
-function tab(size: number) {
-  const r = size * 0.24;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b6ae8"/><stop offset="1" stop-color="#4a27c0"/></linearGradient></defs>
-    <rect width="100" height="100" rx="${(r / size) * 100}" fill="url(#g)"/>
-    <path d="M27 24H73M27 41H73M33 24H46C62 24 69 34 69 41C69 53 58 58 45 58H33L67 84" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>`;
-  return new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng();
-}
+/*
+ * public/icon.svg, the vector logo, is the main tab icon. The files below are fallbacks.
+ *
+ * The tab icons (favicon.ico, favicon-16.png, favicon-32.png) are not generated here:
+ * resvg's downscaling leaves a logo this detailed soft at 16-48px. They are made with
+ * ImageMagick's Lanczos filter and light sharpening, then committed. For each size s
+ * (16, 32, 48), with inner = s*31/32 and r = s*7/32, both rounded down:
+ *
+ *   magick -size ${s}x${s} xc:none -fill white -draw "roundrectangle 0,0 $((s-1)),$((s-1)) $r,$r" \\
+ *     \\( public/brand/logo.png -trim +repage -filter Lanczos -resize ${inner}x${inner} \\
+ *        -unsharp 0x0.6+0.9+0.01 \\) -gravity center -composite -strip PNG32:favicon-${s}.png
+ *
+ *   magick favicon-16.png favicon-32.png favicon-48.png public/favicon.ico
+ */
 
 const out: Record<string, Buffer> = {
-  'favicon-16.png': tab(16),
-  'favicon-32.png': tab(32),
   'apple-touch-icon.png': icon(180, 0, 0.06), // iOS rounds the corners itself
   'icon-192.png': icon(192),
   'icon-512.png': icon(512),
 };
 for (const [name, buf] of Object.entries(out)) writeFileSync(join(pub, name), buf);
-
-// favicon.ico: a single 32x32 PNG-in-ICO
-const png = out['favicon-32.png'];
-const header = Buffer.alloc(22);
-header.writeUInt16LE(0, 0);
-header.writeUInt16LE(1, 2);
-header.writeUInt16LE(1, 4);
-header.writeUInt8(32, 6);
-header.writeUInt8(32, 7);
-header.writeUInt16LE(1, 10);
-header.writeUInt16LE(32, 12);
-header.writeUInt32LE(png.length, 14);
-header.writeUInt32LE(22, 18);
-writeFileSync(join(pub, 'favicon.ico'), Buffer.concat([header, png]));
 
 console.log('Generated icons in public/');
