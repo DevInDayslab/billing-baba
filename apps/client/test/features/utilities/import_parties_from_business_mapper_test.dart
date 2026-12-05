@@ -81,7 +81,7 @@ void main() {
     expect(rows.single.status, ImportRowStatus.duplicate);
   });
 
-  test('party without mobile is an error row', () {
+  test('party without mobile is copied without one', () {
     final rows = buildBusinessImportPreviewRows(
       source: SourcePartiesSnapshot(
         parties: [_party('p3', 'No Phone', '')],
@@ -90,8 +90,8 @@ void main() {
       existingParties: const [],
       includeBalances: false,
     );
-    expect(rows.single.status, ImportRowStatus.error);
-    expect(rows.single.canImport, isFalse);
+    expect(rows.single.status, ImportRowStatus.valid);
+    expect(rows.single.importResult!.phone, isEmpty);
   });
 
   test('empty source -> no rows', () {
