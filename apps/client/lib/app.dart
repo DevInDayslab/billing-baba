@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/features/licensing/presentation/offline_license_notice.dart';
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/platform/desktop_app_menu_bar.dart';
@@ -99,6 +100,12 @@ class _BillingBabaAppState extends ConsumerState<BillingBabaApp> {
                             left: 0,
                             right: 0,
                             child: PaymentRecoveryBanner(),
+                          ),
+                          const Positioned(
+                            left: AppSpacing.lg,
+                            right: AppSpacing.lg,
+                            bottom: AppSpacing.lg,
+                            child: OfflineLicenseNotice(),
                           ),
                           if (isBlocking)
                             Positioned.fill(
