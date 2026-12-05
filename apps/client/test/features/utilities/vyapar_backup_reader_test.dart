@@ -30,11 +30,16 @@ Uint8List _vyaparDatabase() {
         (4, 'Rent', '', '', 0, '', 2, '', '', '', 0, 0);
 
       CREATE TABLE kb_transactions (txn_id INTEGER, txn_name_id INTEGER,
-        txn_type INTEGER);
-      INSERT INTO kb_transactions VALUES (1, 1, 1), (2, 2, 2), (3, 1, 3);
+        txn_type INTEGER, txn_date_modified TEXT);
+      INSERT INTO kb_transactions VALUES
+        (1, 1, 1, '2026-07-20 10:00:00'),
+        (2, 2, 2, '2026-07-26 03:56:13'),
+        (3, 1, 3, '2026-07-01 09:00:00');
 
-      CREATE TABLE kb_tax_code (tax_code_id INTEGER, tax_rate REAL);
-      INSERT INTO kb_tax_code VALUES (4, 0), (16, 18);
+      CREATE TABLE kb_tax_code (tax_code_id INTEGER, tax_rate REAL,
+        tax_code_type INTEGER, tax_rate_type INTEGER);
+      INSERT INTO kb_tax_code VALUES (4, 0, 1, NULL), (16, 18, 1, NULL),
+        (21, 18, 0, 3), (22, 9, 0, 1), (23, 9, 0, 2);
 
       CREATE TABLE kb_item_units (unit_id INTEGER, unit_name TEXT,
         unit_short_name TEXT);
@@ -55,7 +60,10 @@ Uint8List _vyaparDatabase() {
         (3, 'Office Rent', 0, 0, 0, 2, '', NULL, '', NULL, 2, 2, '', 1, 0),
         (4, 'Delivery Van', 0, 0, 1, 5, '', NULL, '', NULL, 2, 2, '', 1, 0),
         (5, 'Old Sugar', 40, 35, -3, 1, '', 9, '', 4, 2, 2, '', 0, 0),
-        (6, 'Oversold Dal', 90, 80, -2, 1, '', 9, '', 4, 2, 2, '', 1, 0);
+        (6, 'Oversold Dal', 90, 80, -2, 1, '', 9, '', 4, 2, 2, '', 1, 0),
+        (7, 'Ghee', 500, 450, 5, 1, '', 9, '', 22, 2, 2, '', 1, 0),
+        (8, 'Paneer', 300, 250, 5, 1, '', 9, '', 23, 2, 2, '', 1, 0),
+        (9, 'Butter', 60, 50, 5, 1, '', 9, '', 21, 2, 2, '', 1, 0);
     ''');
   db.close();
   final bytes = File(path).readAsBytesSync();
@@ -72,6 +80,10 @@ void main() {
 
   test('reads the company name', () {
     expect(backup.companyName, 'Sharma Stores');
+  });
+
+  test('backup date is the latest change recorded in it', () {
+    expect(backup.savedAt, DateTime(2026, 7, 26, 3, 56, 13));
   });
 
   group('parties', () {
@@ -112,6 +124,9 @@ void main() {
         'Basmati Rice',
         'Home Delivery',
         'Oversold Dal',
+        'Ghee',
+        'Paneer',
+        'Butter',
       ]);
     });
 
@@ -148,6 +163,13 @@ void main() {
       expect(delivery.taxPercent, isNull);
     });
 
+    test('an SGST or CGST code alone means the full GST rate', () {
+      final rate = {for (final i in backup.items) i.name: i.taxPercent};
+      expect(rate['Ghee'], 18); // SGST@9%
+      expect(rate['Paneer'], 18); // CGST@9%
+      expect(rate['Butter'], 18); // IGST@18%
+    });
+
     test('negative stock starts at zero', () {
       expect(backup.items[2].stock, 0);
     });
@@ -161,7 +183,7 @@ void main() {
     final fromZip = await VyaparBackupReader.read(zipped);
 
     expect(fromZip.parties, hasLength(3));
-    expect(fromZip.items, hasLength(3));
+    expect(fromZip.items, hasLength(6));
   });
 
   test('a file that is not a Vyapar backup is refused clearly', () async {

@@ -66,6 +66,7 @@ class ImportItemsFromVyaparContent extends ConsumerWidget {
           existingItems: existing,
           units: units,
           includeStock: option,
+          asOf: backup.savedAt,
         ))
           _entryFor(row),
       ],

@@ -7,6 +7,7 @@ import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/shared/widgets/desktop_app_toast.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
@@ -341,6 +342,15 @@ class _BackupSummaryCard extends StatelessWidget {
               color: AppColors.textPrimary,
             ),
           ),
+          if (backup.savedAt case final savedAt?) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Balances and stock are as of '
+              '${DateFormat('d MMM yyyy, h:mm a').format(savedAt)}, '
+              'when this backup was taken.',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+          ],
           if (skipped.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             _SkippedList(skipped: skipped),

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -92,9 +93,14 @@ class VyaparBackup {
     required this.parties,
     required this.items,
     required this.skippedItems,
+    this.savedAt,
   });
 
   final String companyName;
+
+  /// When the backup was taken: the latest change recorded in it. Balances
+  /// and stock are as of this moment. Null when the backup holds no dates.
+  final DateTime? savedAt;
   final List<VyaparParty> parties;
   final List<VyaparItem> items;
   final List<VyaparSkipped> skippedItems;
@@ -130,12 +136,17 @@ abstract final class VyaparBackupReader {
   static const _salesTypes = [1, 3, 21]; // sale, payment in, sale return
   static const _purchaseTypes = [2, 4, 23]; // purchase, payment out, return
 
-  static Future<VyaparBackup> read(Uint8List bytes) async {
+  /// Unzips and reads on a background isolate: a backup of a few years can
+  /// be tens of megabytes, and the screen must not freeze meanwhile.
+  static Future<VyaparBackup> read(Uint8List bytes) =>
+      Isolate.run(() => _read(bytes));
+
+  static VyaparBackup _read(Uint8List bytes) {
     final database = _extractDatabase(bytes);
-    final dir = await Directory.systemTemp.createTemp('vyapar_import_');
+    final dir = Directory.systemTemp.createTempSync('vyapar_import_');
     final file = File(p.join(dir.path, 'backup.vyp'));
     try {
-      await file.writeAsBytes(database, flush: true);
+      file.writeAsBytesSync(database, flush: true);
       final db = _open(file.path);
       try {
         return _readAll(db);
@@ -143,7 +154,7 @@ abstract final class VyaparBackupReader {
         db.close();
       }
     } finally {
-      await dir.delete(recursive: true);
+      dir.deleteSync(recursive: true);
     }
   }
 
@@ -199,6 +210,7 @@ abstract final class VyaparBackupReader {
     final items = _items(db);
     return VyaparBackup(
       companyName: _companyName(db),
+      savedAt: _savedAt(db),
       parties: _parties(db),
       items: items.items,
       skippedItems: items.skipped,
@@ -215,6 +227,28 @@ abstract final class VyaparBackupReader {
       // Older backups: no firm table. The name is only shown to the user.
     }
     return '';
+  }
+
+  static DateTime? _savedAt(Database db) {
+    // Vyapar writes dates as `yyyy-MM-dd HH:mm:ss` local time.
+    const sources = {
+      'kb_transactions': 'txn_date_modified',
+      'kb_names': 'date_modified',
+      'kb_items': 'item_date_modified',
+    };
+    DateTime? latest;
+    for (final MapEntry(key: table, value: column) in sources.entries) {
+      try {
+        final rows = db.select('SELECT MAX($column) AS latest FROM $table');
+        final value = DateTime.tryParse(_text(rows.first['latest']));
+        if (value != null && (latest == null || value.isAfter(latest))) {
+          latest = value;
+        }
+      } on SqliteException {
+        // Column missing in this Vyapar version; use the others.
+      }
+    }
+    return latest;
   }
 
   static List<VyaparParty> _parties(Database db) {
@@ -272,10 +306,8 @@ abstract final class VyaparBackupReader {
     Database db,
   ) {
     final taxRates = <int, double>{
-      for (final row in db.select(
-        'SELECT tax_code_id, tax_rate FROM kb_tax_code',
-      ))
-        row['tax_code_id'] as int: _number(row['tax_rate']),
+      for (final row in db.select('SELECT * FROM kb_tax_code'))
+        row['tax_code_id'] as int: _gstPercent(row),
     };
     final units = <int, String>{
       for (final row in db.select(
@@ -331,6 +363,22 @@ abstract final class VyaparBackupReader {
       );
     }
     return (items: items, skipped: skipped);
+  }
+
+  // `tax_code_type` 1 is a GST group (its rate is the total); 0 is a single
+  // component, where `tax_rate_type` 1 is SGST and 2 is CGST.
+  static const _singleTaxCode = 0;
+  static const _sgst = 1;
+  static const _cgst = 2;
+
+  /// The total GST an item pays. An item set to a single SGST or CGST code
+  /// pays the other half too, so its rate is doubled (SGST@9% is 18% GST).
+  static double _gstPercent(Row row) {
+    final rate = _number(row['tax_rate']);
+    final isHalf =
+        row['tax_code_type'] == _singleTaxCode &&
+        (row['tax_rate_type'] == _sgst || row['tax_rate_type'] == _cgst);
+    return isHalf ? rate * 2 : rate;
   }
 
   static bool _isSqlite(List<int> bytes) {

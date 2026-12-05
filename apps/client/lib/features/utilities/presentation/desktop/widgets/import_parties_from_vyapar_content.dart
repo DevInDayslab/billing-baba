@@ -1,5 +1,7 @@
 import 'package:billing_baba/core/network/api_validation_exception.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
+import 'package:billing_baba/features/parties/application/party_groups_provider.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/utilities/application/import_from_vyapar_mapper.dart';
 import 'package:billing_baba/features/utilities/application/import_parties_commit.dart';
@@ -47,8 +49,18 @@ class ImportPartiesFromVyaparContent extends ConsumerWidget {
     final existing = await ref.read(allPartiesListProvider.future);
     if (!context.mounted) return;
 
-    // Only masters come across, so today's balance is the opening balance.
-    final asOf = DateTime.now();
+    // Only masters come across, so each balance in the backup becomes the
+    // opening balance as of when the backup was taken.
+    final asOf = backup.savedAt ?? DateTime.now();
+    final businessState = ref.read(businessProfileProvider).asData?.value.state;
+    // Same default group as a party added by hand.
+    final generalGroup =
+        ref
+            .read(partyGroupsProvider)
+            .map((group) => group.name)
+            .where((name) => name.toLowerCase() == 'general')
+            .firstOrNull ??
+        '';
     final rows = await showImportSelectDialog<ImportPartyPreviewRow>(
       context,
       title: 'Select parties to import',
@@ -61,6 +73,8 @@ class ImportPartiesFromVyaparContent extends ConsumerWidget {
           existingParties: existing,
           includeBalances: option,
           asOf: asOf,
+          businessState: businessState,
+          partyGroup: generalGroup,
         ))
           _entryFor(row),
       ],
@@ -90,9 +104,11 @@ class ImportPartiesFromVyaparContent extends ConsumerWidget {
       key: row.sheetRowNumber,
       payload: row.copyWith(isSelected: true),
       title: row.partyName,
-      subtitle: valid
-          ? '${row.mobile} • ${row.typeLabel}'
-          : '${row.mobile} • ${row.issueMessage ?? ''}',
+      subtitle: [
+        if (row.mobile.isNotEmpty && row.mobile != '-') row.mobile,
+        if (valid) row.typeLabel,
+        if (row.issueMessage != null) row.issueMessage!,
+      ].join(' • '),
       selectable: valid,
       trailingText: amount == 0
           ? null

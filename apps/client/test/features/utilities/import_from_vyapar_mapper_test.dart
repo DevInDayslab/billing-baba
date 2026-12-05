@@ -12,13 +12,14 @@ VyaparParty _party(
   double balance = 0,
   double? creditLimit,
   String type = 'customer',
+  String state = 'Delhi',
 }) => VyaparParty(
   name: name,
   partyType: type,
   phone: phone,
   email: '',
   gstin: gstin,
-  state: 'Delhi',
+  state: state,
   billingAddress: 'MG Road',
   shippingAddress: '',
   balance: balance,
@@ -137,14 +138,81 @@ void main() {
     expect(rows[1].importResult!.openingBalance, '250.00');
   });
 
-  test('a mobile that is given must still be valid', () {
-    final rows = buildVyaparPartyImportRows(
+  test('a number too short to be a mobile is left out, not the party', () {
+    final row = buildVyaparPartyImportRows(
       backup: _backup(parties: [_party('Short Number', phone: '12345')]),
       existingParties: const [],
       includeBalances: true,
       asOf: asOf,
-    );
-    expect(rows.single.status, ImportRowStatus.error);
+    ).single;
+    expect(row.status, ImportRowStatus.valid);
+    expect(row.importResult!.phone, '');
+    expect(row.issueMessage, contains('12345'));
+  });
+
+  group('phone numbers', () {
+    test('Indian mobiles in the ways people type them', () {
+      expect(vyaparPhone('9876543210'), '9876543210');
+      expect(vyaparPhone('09876543210'), '9876543210');
+      expect(vyaparPhone('+91 98765 43210'), '9876543210');
+      expect(vyaparPhone('91-9876543210'), '9876543210');
+    });
+
+    test('never cut to someone else\'s last 10 digits', () {
+      expect(vyaparPhone('87879879887'), ''); // one digit too many
+      expect(vyaparPhone('011 2345 6789'), ''); // Delhi landline
+      expect(vyaparPhone('+1 415 555 0100'), ''); // foreign
+      expect(vyaparPhone('1234567890'), ''); // not a mobile
+    });
+
+    test('the party comes across without it, and the row says why', () {
+      final row = buildVyaparPartyImportRows(
+        backup: _backup(parties: [_party('Typo', phone: '87879879887')]),
+        existingParties: const [],
+        includeBalances: true,
+        asOf: asOf,
+      ).single;
+      expect(row.status, ImportRowStatus.valid);
+      expect(row.importResult!.phone, '');
+      expect(row.issueMessage, contains('87879879887'));
+    });
+  });
+
+  group('state', () {
+    test('GSTIN decides for a registered party', () {
+      // 27 = Maharashtra, even if Vyapar holds another state.
+      final party = _party('Mumbai Co', gstin: '27AABCU9603R1ZM');
+      expect(vyaparPartyState(party, businessState: 'Delhi'), 'Maharashtra');
+    });
+
+    test('otherwise the state Vyapar holds, in the app spelling', () {
+      final party = _party('Port Blair Co', state: 'Andaman & Nicobar Islands');
+      expect(vyaparPartyState(party), 'Andaman and Nicobar Islands');
+    });
+
+    test('no state and no GSTIN: the business\'s own state', () {
+      final party = _party('Walk-in', state: '');
+      expect(vyaparPartyState(party, businessState: 'Gujarat'), 'Gujarat');
+    });
+
+    test('never falls back to an unrelated default', () {
+      final party = _party('Walk-in', state: '');
+      expect(vyaparPartyState(party), isEmpty);
+    });
+
+    test('the preview row and saved party use the resolved state', () {
+      final row = buildVyaparPartyImportRows(
+        backup: _backup(
+          parties: [_party('Walk-in', phone: '9876543299', state: '')],
+        ),
+        existingParties: const [],
+        includeBalances: true,
+        asOf: asOf,
+        businessState: 'Gujarat',
+      ).single;
+      expect(row.state, 'Gujarat');
+      expect(row.importResult!.state, 'Gujarat');
+    });
   });
 
   group('items', () {
@@ -172,6 +240,20 @@ void main() {
           ],
           includeStock: includeStock,
         );
+
+    test('opening stock is dated to the backup', () {
+      final backupDate = DateTime(2026, 7, 26, 3, 56);
+      final form = buildVyaparItemImportRows(
+        backup: _backup(items: const [rice]),
+        existingItems: const [],
+        units: const [
+          InventoryUnit(id: 'u-kg', fullName: 'Kilogram', shortName: 'Kg'),
+        ],
+        includeStock: true,
+        asOf: backupDate,
+      ).single.importForm!;
+      expect(form.asOfDate, backupDate);
+    });
 
     test('stock in hand becomes opening stock when chosen', () {
       expect(rows(includeStock: true).first.importForm!.openingQty, 40);
