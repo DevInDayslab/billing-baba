@@ -6,13 +6,14 @@ import 'package:billing_baba/features/utilities/presentation/desktop/widgets/imp
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_from_business_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_library_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_method_card.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_from_vyapar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
-enum ImportItemsMethod { barcode, library, excel, business }
+enum ImportItemsMethod { barcode, library, excel, business, vyapar }
 
 class ImportItemsContent extends ConsumerStatefulWidget {
   const ImportItemsContent({super.key});
@@ -26,12 +27,19 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
   bool _showExcelFlow = false;
   bool _showLibraryFlow = false;
   bool _showBusinessFlow = false;
+  bool _showVyaparFlow = false;
 
   @override
   Widget build(BuildContext context) {
     if (_showBusinessFlow) {
       return ImportItemsFromBusinessContent(
         onBack: () => setState(() => _showBusinessFlow = false),
+      );
+    }
+
+    if (_showVyaparFlow) {
+      return ImportItemsFromVyaparContent(
+        onBack: () => setState(() => _showVyaparFlow = false),
       );
     }
 
@@ -184,6 +192,23 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: ImportMethodCard(
+                                  isSelected:
+                                      _selectedMethod ==
+                                      ImportItemsMethod.vyapar,
+                                  icon: Icons.drive_folder_upload_outlined,
+                                  title: 'Import From Vyapar',
+                                  description:
+                                      'Bring your items, prices, GST rates and '
+                                      'stock across from a Vyapar backup file.',
+                                  onTap: () => setState(
+                                    () => _selectedMethod =
+                                        ImportItemsMethod.vyapar,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -238,6 +263,8 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
         setState(() => _showExcelFlow = true);
       case ImportItemsMethod.business:
         setState(() => _showBusinessFlow = true);
+      case ImportItemsMethod.vyapar:
+        setState(() => _showVyaparFlow = true);
     }
   }
 }

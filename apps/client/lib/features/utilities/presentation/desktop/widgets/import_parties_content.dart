@@ -4,12 +4,13 @@ import 'package:billing_baba/features/utilities/application/import_parties_excel
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_method_card.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_excel_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_from_business_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_from_vyapar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
-enum ImportPartiesMethod { excel, business }
+enum ImportPartiesMethod { excel, business, vyapar }
 
 /// Desktop Import Parties entry: choose Excel or another business.
 class ImportPartiesContent extends ConsumerStatefulWidget {
@@ -31,6 +32,8 @@ class _ImportPartiesContentState extends ConsumerState<ImportPartiesContent> {
         return ImportPartiesExcelContent(onBack: _backToPicker);
       case ImportPartiesMethod.business:
         return ImportPartiesFromBusinessContent(onBack: _backToPicker);
+      case ImportPartiesMethod.vyapar:
+        return ImportPartiesFromVyaparContent(onBack: _backToPicker);
       case null:
         break;
     }
@@ -41,7 +44,7 @@ class _ImportPartiesContentState extends ConsumerState<ImportPartiesContent> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 780),
+            constraints: const BoxConstraints(maxWidth: 960),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: AppColors.surface,
@@ -130,6 +133,24 @@ class _ImportPartiesContentState extends ConsumerState<ImportPartiesContent> {
                                   onTap: () => setState(
                                     () => _selectedMethod =
                                         ImportPartiesMethod.business,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: ImportMethodCard(
+                                  isSelected:
+                                      _selectedMethod ==
+                                      ImportPartiesMethod.vyapar,
+                                  icon: Icons.drive_folder_upload_outlined,
+                                  title: 'Import From Vyapar',
+                                  description:
+                                      'Bring your customers and suppliers, with '
+                                      'what they owe you or you owe them, from '
+                                      'a Vyapar backup file.',
+                                  onTap: () => setState(
+                                    () => _selectedMethod =
+                                        ImportPartiesMethod.vyapar,
                                   ),
                                 ),
                               ),

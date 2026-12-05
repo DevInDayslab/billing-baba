@@ -33,7 +33,7 @@ class ImportSelectEntry<T> {
 /// Lets the user tick which records of another business to copy.
 ///
 /// [buildEntries] is called again whenever the optional checkbox
-/// ([optionLabel], off by default) is toggled. Returns the payloads of the
+/// ([optionLabel], off unless [initialOption]) is toggled. Returns the payloads of the
 /// ticked entries, or null if cancelled.
 Future<List<T>?> showImportSelectDialog<T>(
   BuildContext context, {
@@ -42,6 +42,7 @@ Future<List<T>?> showImportSelectDialog<T>(
   required String searchHint,
   required List<ImportSelectEntry<T>> Function({required bool option})
   buildEntries,
+  bool initialOption = false,
 }) {
   return showDialog<List<T>>(
     context: context,
@@ -51,6 +52,7 @@ Future<List<T>?> showImportSelectDialog<T>(
       optionLabel: optionLabel,
       searchHint: searchHint,
       buildEntries: buildEntries,
+      initialOption: initialOption,
     ),
   );
 }
@@ -61,8 +63,10 @@ class _ImportSelectDialog<T> extends StatefulWidget {
     required this.optionLabel,
     required this.searchHint,
     required this.buildEntries,
+    this.initialOption = false,
   });
 
+  final bool initialOption;
   final String title;
   final String optionLabel;
   final String searchHint;
@@ -74,7 +78,7 @@ class _ImportSelectDialog<T> extends StatefulWidget {
 }
 
 class _ImportSelectDialogState<T> extends State<_ImportSelectDialog<T>> {
-  bool _option = false;
+  late bool _option = widget.initialOption;
   String _query = '';
 
   /// Keys the user unticked. Selectable entries are ticked by default.
