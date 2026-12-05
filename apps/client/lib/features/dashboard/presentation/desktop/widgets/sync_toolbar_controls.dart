@@ -178,13 +178,22 @@ class _CloudSyncToolbarButtonState extends ConsumerState<CloudSyncToolbarButton>
       SyncCloudVisualState.synced => _syncedProductionTooltip(snapshot),
       SyncCloudVisualState.syncing =>
         'Synchronizing\nUploading your latest changes...',
-      SyncCloudVisualState.offline =>
-        'Offline\nWorking locally\nChanges will sync later',
+      SyncCloudVisualState.offline => _offlineProductionTooltip(snapshot),
       SyncCloudVisualState.pending =>
         'Pending changes\nWorking locally\nChanges will sync later',
       SyncCloudVisualState.error =>
         'Sync failed\nWorking locally\nTap to retry',
     };
+  }
+
+  String _offlineProductionTooltip(SyncUiSnapshot snapshot) {
+    final last = snapshot.lastSyncTime;
+    final lastLine = last == null
+        ? ''
+        : '\nLast synced ${_formatLastSync(last)}';
+    return "You're offline\n"
+        'Working locally — changes will sync when you reconnect'
+        '$lastLine';
   }
 
   String _syncedProductionTooltip(SyncUiSnapshot snapshot) {
@@ -510,7 +519,7 @@ class _CloudSyncIcon extends StatelessWidget {
       ),
       SyncCloudVisualState.offline => (
         Icons.cloud_off_outlined,
-        AppColors.textSecondary,
+        Colors.orange.shade700,
       ),
       SyncCloudVisualState.pending => (
         Icons.cloud_upload_outlined,

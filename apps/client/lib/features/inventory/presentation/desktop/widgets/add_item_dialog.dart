@@ -1074,11 +1074,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         return;
       }
       _showSaveError(InventoryErrorMapper.validationMessage(error));
-    } on LicenseRequiredException {
+    } on LicenseRequiredException catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      await showSubscriptionRequiredDialog(
+      await presentSubscriptionRequiredForError(
         context,
+        error,
         ref: ref,
         closeHostRouteOnNavigate: widget.fullPage,
       );

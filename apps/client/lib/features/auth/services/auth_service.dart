@@ -30,7 +30,10 @@ class AuthService {
 
   /// Coalesces concurrent [refreshStoredSession] callers onto one in-flight refresh
   /// so rotated refresh tokens are not reused (which would clear the session).
-  static Future<AuthSession?>? _inflightRefreshStoredSession;
+  /// `offline` is true when it failed only because the API was unreachable;
+  /// each caller then decides for itself whether to keep the session.
+  static Future<({AuthSession? session, bool offline})>?
+  _inflightRefreshStoredSession;
 
   static Future<T> _withRefreshLock<T>(Future<T> Function() action) {
     final operation = _refreshMutexChain.then((_) => action());
@@ -115,6 +118,7 @@ class AuthService {
       return refreshStoredSession(
         refreshToken: refreshToken,
         businessId: selectedId,
+        keepSessionWhenOffline: true,
       );
     }
 
@@ -128,6 +132,7 @@ class AuthService {
         return refreshStoredSession(
           refreshToken: refreshToken,
           businessId: selectedId,
+          keepSessionWhenOffline: true,
         );
       }
       final session = AuthSession(
@@ -147,23 +152,13 @@ class AuthService {
         return refreshStoredSession(
           refreshToken: refreshToken,
           businessId: selectedId,
+          keepSessionWhenOffline: true,
         );
       }
       if (NetworkExceptionClassifier.isConnectivityError(e)) {
-        final storedPhone = _storage.read(StorageKeys.accountPhone) ?? '';
-        final phone = JwtUtils.phone(accessToken) ?? storedPhone;
-        // API JWTs use account_id / user_id — never `sub`.
-        final userId = JwtUtils.sessionUserId(accessToken) ?? 'offline';
-        return AuthSession(
+        return offlineSessionFromStoredTokens(
           accessToken: accessToken,
           refreshToken: refreshToken,
-          expiresIn: 0,
-          user: AuthUser(
-            id: userId,
-            phone: phone,
-            role: JwtUtils.role(accessToken),
-          ),
-          businesses: const [],
         );
       }
       await clearSession();
@@ -171,10 +166,37 @@ class AuthService {
     }
   }
 
+  /// Session rebuilt from the stored tokens when the API cannot be reached.
+  /// Business list comes from the local cache, as for any offline start.
+  AuthSession offlineSessionFromStoredTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) {
+    final storedPhone = _storage.read(StorageKeys.accountPhone) ?? '';
+    final phone = JwtUtils.phone(accessToken) ?? storedPhone;
+    // API JWTs use account_id / user_id — never `sub`.
+    final userId = JwtUtils.sessionUserId(accessToken) ?? 'offline';
+    return AuthSession(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+      expiresIn: 0,
+      user: AuthUser(
+        id: userId,
+        phone: phone,
+        role: JwtUtils.role(accessToken),
+      ),
+      businesses: const [],
+    );
+  }
+
+  /// [keepSessionWhenOffline]: on a connectivity failure, return a session
+  /// built from the stored tokens instead of null. Only app start-up uses it;
+  /// other callers (switch company, 401 retry) rely on null meaning "abort".
   Future<AuthSession?> refreshStoredSession({
     String? refreshToken,
     String? businessId,
     bool preserveBusinessScope = true,
+    bool keepSessionWhenOffline = false,
   }) async {
     final token =
         refreshToken ?? await _storage.readSecure(StorageKeys.refreshToken);
@@ -200,12 +222,39 @@ class AuthService {
             ? storedBusinessId
             : null);
 
-    final inflight = _inflightRefreshStoredSession;
-    if (inflight != null) {
-      return inflight;
+    final result = await (_inflightRefreshStoredSession ??
+        _startRefreshStoredSession(
+          accessToken: accessToken,
+          token: token,
+          businessId: businessId,
+          effectiveBusinessId: effectiveBusinessId,
+        ));
+    if (result.session != null || !result.offline || !keepSessionWhenOffline) {
+      return result.session;
     }
+    // App start-up: stay signed in offline; the token is renewed once the
+    // network is back.
+    final storedAccess = await _storage.readSecure(StorageKeys.accessToken);
+    final storedRefresh =
+        await _storage.readSecure(StorageKeys.refreshToken) ?? token;
+    if (storedAccess == null ||
+        storedAccess.isEmpty ||
+        storedRefresh.isEmpty) {
+      return null;
+    }
+    return offlineSessionFromStoredTokens(
+      accessToken: storedAccess,
+      refreshToken: storedRefresh,
+    );
+  }
 
-    late final Future<AuthSession?> operation;
+  Future<({AuthSession? session, bool offline})> _startRefreshStoredSession({
+    required String? accessToken,
+    required String token,
+    required String? businessId,
+    required String? effectiveBusinessId,
+  }) {
+    late final Future<({AuthSession? session, bool offline})> operation;
     operation =
         _withRefreshLock(() async {
           // Another refresh may have completed (e.g. selectBusiness) while we waited.
@@ -220,7 +269,7 @@ class AuthService {
               latestAccess != accessToken &&
               latestRefresh != null &&
               latestRefresh.isNotEmpty) {
-            return AuthSession(
+            final session = AuthSession(
               accessToken: latestAccess,
               refreshToken: latestRefresh,
               expiresIn: 0,
@@ -234,10 +283,11 @@ class AuthService {
               ),
               businesses: const [],
             );
+            return (session: session, offline: false);
           }
 
           final tokenToUse = latestRefresh ?? token;
-          if (tokenToUse.isEmpty) return null;
+          if (tokenToUse.isEmpty) return (session: null, offline: false);
 
           try {
             final session = await _repository.refresh(
@@ -249,11 +299,11 @@ class AuthService {
               explicitBusinessId: businessId ?? effectiveBusinessId,
             );
             await persistSession(session, businessId: persistBusinessId);
-            return session;
+            return (session: session, offline: false);
           } on DioException catch (e) {
             if (NetworkExceptionClassifier.isConnectivityError(e)) {
               // Keep stored tokens when the backend is unreachable.
-              return null;
+              return (session: null, offline: true);
             }
             // Only wipe local credentials on definitive auth failures. Clearing on
             // every Dio error (timeouts, 5xx) left Switch Company with Headers:{}
@@ -262,7 +312,7 @@ class AuthService {
             if (status == 401 || status == 403) {
               await clearSession();
             }
-            return null;
+            return (session: null, offline: false);
           }
         }).whenComplete(() {
           if (identical(_inflightRefreshStoredSession, operation)) {
