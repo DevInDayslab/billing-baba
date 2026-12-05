@@ -4,6 +4,7 @@ import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
 import { resolveStorageProvider } from '../../providers/storage/create-storage-provider';
 import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
+import { licenceTokenFor } from '../../shared/entitlements/licence-token';
 import { AppError } from '../../shared/errors/app-error';
 import { BusinessRepository } from '../business/business.repository';
 import { AccountAvatarService } from '../business/business-branding.service';
@@ -656,6 +657,11 @@ export class AuthService {
         ),
       },
       entitlements,
+      licence_token: licenceTokenFor(
+        payload.account_id,
+        entitlements,
+        this.config.licenceSigning ?? null,
+      ),
     };
   }
 

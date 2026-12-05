@@ -10,6 +10,7 @@ import 'package:billing_baba/features/dashboard/presentation/mobile/application/
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_order_notification_watcher.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_vendor_notification_watcher.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_overlay.dart';
+import 'package:billing_baba/features/licensing/presentation/offline_licence_banner.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
 import 'package:billing_baba/features/dashboard/presentation/mobile/application/mobile_home_models.dart';
 import 'package:billing_baba/shared/image/image_startup_warmup.dart';
@@ -114,7 +115,7 @@ class _MobileShellState extends ConsumerState<MobileShell> {
             backgroundColor: AppColors.background,
             extendBody: true,
             body: NazdikwalaOrderPopupOverlay(
-              child: _routeBody(),
+              child: MobileLicenceBannerLayout(child: _routeBody()),
             ),
             bottomNavigationBar: hideBottomNav
                 ? null
