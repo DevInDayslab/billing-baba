@@ -138,7 +138,7 @@ class SalesReturnCommandRepository {
           discountAmount: money(
             item.qty * item.pricePerUnit * item.discountPercent / 100,
           ),
-          taxType: item.taxPercent > 0 ? 'gst' : 'none',
+          taxType: item.taxPercent > 0 ? 'cgst_sgst' : 'none',
           taxRate: money(item.taxPercent),
           cgstAmount: money(saleLineTax(item, options: lineTaxOptions) / 2),
           sgstAmount: money(saleLineTax(item, options: lineTaxOptions) / 2),

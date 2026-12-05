@@ -36,13 +36,23 @@ List<ImportPartyPreviewRow> buildVyaparPartyImportRows({
   String partyGroup = '',
 }) {
   final parties = backup.parties;
+  // Vyapar lets two parties share a phone; the app does not. The later one
+  // comes across without it rather than being left out.
+  final seenPhones = <String>{};
+  final phones = [
+    for (final party in parties)
+      switch (vyaparPhone(party.phone)) {
+        final phone when phone.isNotEmpty && seenPhones.add(phone) => phone,
+        _ => '',
+      },
+  ];
   final rows = ImportPartiesExcelService.buildPreviewRows(
     parsedRows: [
       for (var i = 0; i < parties.length; i++)
         ParsedImportPartyExcelRow(
           sheetRowNumber: i + 1,
           partyName: parties[i].name,
-          mobile: vyaparPhone(parties[i].phone),
+          mobile: phones[i],
           partyType: parties[i].partyType,
           email: parties[i].email,
           gstin: parties[i].gstin,
@@ -70,7 +80,12 @@ List<ImportPartyPreviewRow> buildVyaparPartyImportRows({
             parties[row.sheetRowNumber - 1],
             asOf: asOf,
           ),
-          issueMessage: _droppedPhoneNote(parties[row.sheetRowNumber - 1]),
+          issueMessage:
+              phones[row.sheetRowNumber - 1].isEmpty &&
+                  vyaparPhone(parties[row.sheetRowNumber - 1].phone).isNotEmpty
+              ? '${vyaparPhone(parties[row.sheetRowNumber - 1].phone)} is '
+                    'used by another party; imported without it'
+              : _droppedPhoneNote(parties[row.sheetRowNumber - 1]),
         ),
   ];
 }

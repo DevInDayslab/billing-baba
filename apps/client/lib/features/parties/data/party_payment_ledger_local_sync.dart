@@ -17,6 +17,23 @@ class PartyPaymentLedgerLocalSync {
   final PurchaseLocalDataSource _purchaseLocal;
 
   static const paymentInDocumentType = 'payment_in';
+
+  /// The part of [payment] not settled against any bill.
+  ///
+  /// Payment copies keep this in `paid_amount`: the settled part is already
+  /// in the paid amount of each bill, so the party ledger must not count it
+  /// again. With no allocations (an advance, or an older server that does
+  /// not list them) it is the whole amount.
+  static String unallocatedPaymentAmount(PaymentDto payment) {
+    final amount = double.tryParse(payment.amount) ?? 0;
+    final allocated = payment.allocations.fold<double>(
+      0,
+      (sum, a) => sum + (double.tryParse(a.allocatedAmount) ?? 0),
+    );
+    final rest = amount - allocated;
+    return (rest < 0 ? 0 : rest).toStringAsFixed(4);
+  }
+
   static const paymentOutDocumentType = 'payment_out';
 
   Future<void> upsertFromPaymentDto({
@@ -103,7 +120,7 @@ class PartyPaymentLedgerLocalSync {
       discountTotal: '0',
       taxAmount: '0',
       totalAmount: payment.amount,
-      paidAmount: payment.amount,
+      paidAmount: unallocatedPaymentAmount(payment),
       documentDate: documentDate,
       syncVersion: 1,
       createdAt: createdAt,
@@ -133,7 +150,7 @@ class PartyPaymentLedgerLocalSync {
       discountTotal: '0',
       taxAmount: '0',
       totalAmount: payment.amount,
-      paidAmount: payment.amount,
+      paidAmount: unallocatedPaymentAmount(payment),
       documentDate: documentDate,
       syncVersion: 1,
       createdAt: createdAt,

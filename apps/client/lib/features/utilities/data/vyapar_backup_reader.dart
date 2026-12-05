@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:billing_baba/features/utilities/data/vyapar_history.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
@@ -36,6 +37,19 @@ class VyaparParty {
   /// sign Billing Baba uses).
   final double balance;
   final double? creditLimit;
+
+  VyaparParty copyWith({double? balance}) => VyaparParty(
+    name: name,
+    partyType: partyType,
+    phone: phone,
+    email: email,
+    gstin: gstin,
+    state: state,
+    billingAddress: billingAddress,
+    shippingAddress: shippingAddress,
+    balance: balance ?? this.balance,
+    creditLimit: creditLimit,
+  );
 }
 
 /// An item as Vyapar holds it today.
@@ -77,6 +91,22 @@ class VyaparItem {
   /// Vyapar marks each price as with or without tax.
   final bool salePriceIncludesTax;
   final bool purchasePriceIncludesTax;
+
+  VyaparItem copyWith({double? stock}) => VyaparItem(
+    name: name,
+    isService: isService,
+    code: code,
+    salePrice: salePrice,
+    purchasePrice: purchasePrice,
+    mrp: mrp,
+    taxPercent: taxPercent,
+    unit: unit,
+    hsnSac: hsnSac,
+    stock: stock ?? this.stock,
+    description: description,
+    salePriceIncludesTax: salePriceIncludesTax,
+    purchasePriceIncludesTax: purchasePriceIncludesTax,
+  );
 }
 
 /// Something in the backup that is not imported, and why.
@@ -94,6 +124,10 @@ class VyaparBackup {
     required this.items,
     required this.skippedItems,
     this.savedAt,
+    this.inactiveItems = const [],
+    this.documents = const [],
+    this.payments = const [],
+    this.skippedHistory = const [],
   });
 
   final String companyName;
@@ -104,6 +138,35 @@ class VyaparBackup {
   final List<VyaparParty> parties;
   final List<VyaparItem> items;
   final List<VyaparSkipped> skippedItems;
+
+  /// Items switched off in Vyapar. Not offered on their own, but brought
+  /// across when an imported bill uses them.
+  final List<VyaparItem> inactiveItems;
+
+  /// Sales, purchases and returns, oldest first.
+  final List<VyaparDocument> documents;
+
+  /// Payment-In and Payment-Out entries, oldest first.
+  final List<VyaparPayment> payments;
+
+  /// Bills and payments that cannot come across, and why.
+  final List<VyaparSkipped> skippedHistory;
+
+  /// The same backup with only [documents] and [payments] as its history.
+  VyaparBackup withHistory(
+    List<VyaparDocument> documents,
+    List<VyaparPayment> payments,
+  ) => VyaparBackup(
+    companyName: companyName,
+    savedAt: savedAt,
+    parties: parties,
+    items: items,
+    skippedItems: skippedItems,
+    inactiveItems: inactiveItems,
+    documents: documents,
+    payments: payments,
+    skippedHistory: skippedHistory,
+  );
 }
 
 class VyaparBackupException implements Exception {
@@ -208,13 +271,246 @@ abstract final class VyaparBackupReader {
 
   static VyaparBackup _readAll(Database db) {
     final items = _items(db);
+    final taxRates = _orEmpty(() => _taxRates(db), const <int, double>{});
+    final partyNames = {
+      for (final row in db.select(
+        'SELECT name_id, full_name FROM kb_names WHERE name_type = 1',
+      ))
+        row['name_id'] as int: _text(row['full_name']),
+    };
+    final skippedHistory = <VyaparSkipped>[];
+    final history = (
+      documents: _orEmpty(
+        () => _documents(db, partyNames, taxRates, skippedHistory),
+        const <VyaparDocument>[],
+      ),
+      payments: _orEmpty(
+        () => _payments(db, partyNames, skippedHistory),
+        const <VyaparPayment>[],
+      ),
+      skipped: skippedHistory,
+    );
     return VyaparBackup(
       companyName: _companyName(db),
       savedAt: _savedAt(db),
       parties: _parties(db),
       items: items.items,
       skippedItems: items.skipped,
+      inactiveItems: items.inactive,
+      documents: history.documents,
+      payments: history.payments,
+      skippedHistory: history.skipped,
     );
+  }
+
+  /// Bills live in tables older or trimmed backups may not have: without
+  /// them, parties and items still import.
+  static T _orEmpty<T>(T Function() read, T empty) {
+    try {
+      return read();
+    } on SqliteException {
+      return empty;
+    }
+  }
+
+  // Vyapar transaction types for bills and payments.
+  static const Map<int, VyaparDocumentKind> _documentKinds = {
+    1: VyaparDocumentKind.sale,
+    2: VyaparDocumentKind.purchase,
+    21: VyaparDocumentKind.saleReturn,
+    23: VyaparDocumentKind.purchaseReturn,
+  };
+  static const _paymentIn = 3;
+  static const _paymentOut = 4;
+
+  static Map<int, double> _taxRates(Database db) => {
+    for (final row in db.select('SELECT * FROM kb_tax_code'))
+      row['tax_code_id'] as int: _gstPercent(row),
+  };
+
+  static Map<int, String> _paymentModes(Database db) {
+    try {
+      return {
+        for (final row in db.select('SELECT * FROM kb_paymentTypes'))
+          row['paymentType_id'] as int: _paymentMode(
+            _text(row['paymentType_type']),
+            _text(row['paymentType_name']),
+          ),
+      };
+    } on SqliteException {
+      return const {};
+    }
+  }
+
+  /// Vyapar's payment types (Cash, Cheque, or a named bank account) as the
+  /// app's payment modes.
+  static String _paymentMode(String type, String name) {
+    final kind = type.toUpperCase();
+    if (kind == 'CASH') return 'cash';
+    if (kind == 'CHEQUE') return 'cheque';
+    final lower = name.toLowerCase();
+    const upiApps = ['upi', 'gpay', 'google pay', 'phonepe', 'paytm', 'bhim'];
+    if (upiApps.any(lower.contains)) return 'upi';
+    if (kind == 'BANK') return 'bank_transfer';
+    return 'other';
+  }
+
+  static DateTime? _date(Object? value) => DateTime.tryParse(_text(value));
+
+  static List<VyaparDocument> _documents(
+    Database db,
+    Map<int, String> partyNames,
+    Map<int, double> taxRates,
+    List<VyaparSkipped> skipped,
+  ) {
+    final itemNames = {
+      for (final row in db.select('SELECT item_id, item_name FROM kb_items'))
+        row['item_id'] as int: _text(row['item_name']),
+    };
+    final modes = _paymentModes(db);
+
+    final lines = <int, List<VyaparDocumentLine>>{};
+    for (final row in db.select(
+      'SELECT * FROM kb_lineitems ORDER BY lineitem_id',
+    )) {
+      final name = itemNames[row['item_id']];
+      if (name == null || name.isEmpty) continue;
+      final taxId = row['lineitem_tax_id'] as int?;
+      (lines[row['lineitem_txn_id'] as int] ??= []).add(
+        VyaparDocumentLine(
+          itemName: name,
+          quantity: _number(row['quantity']),
+          freeQuantity: _number(row['lineitem_free_quantity']),
+          unitPrice: _number(row['priceperunit']),
+          discountAmount: _number(row['lineitem_discount_amount']),
+          taxPercent: taxId == null ? 0 : taxRates[taxId] ?? 0,
+        ),
+      );
+    }
+
+    final kinds = _documentKinds.keys.join(',');
+    final documents = <VyaparDocument>[];
+    for (final row in db.select(
+      'SELECT * FROM kb_transactions WHERE txn_type IN ($kinds) '
+      'ORDER BY txn_date, txn_id',
+    )) {
+      final kind = _documentKinds[row['txn_type']]!;
+      final number =
+          '${_text(row['txn_invoice_prefix'])}'
+          '${_text(row['txn_ref_number_char'])}';
+      final party = partyNames[row['txn_name_id']] ?? '';
+      final label = [
+        kind.singular,
+        if (number.isNotEmpty) number,
+        if (party.isNotEmpty) '($party)',
+      ].join(' ');
+      final date = _date(row['txn_date']);
+      final docLines = lines[row['txn_id']] ?? const <VyaparDocumentLine>[];
+      final total =
+          _number(row['txn_cash_amount']) + _number(row['txn_balance_amount']);
+
+      final String? reason;
+      if (date == null) {
+        reason = 'No date in Vyapar';
+      } else if (docLines.isEmpty) {
+        reason = 'No items on the bill (amount only)';
+      } else if (party.isEmpty && !kind.allowsNoParty) {
+        reason = 'No supplier on the bill';
+      } else {
+        reason = null;
+      }
+      if (reason != null) {
+        skipped.add(VyaparSkipped(label, reason));
+        continue;
+      }
+
+      documents.add(
+        VyaparDocument(
+          kind: kind,
+          partyName: party,
+          date: date!,
+          number: number,
+          lines: _withBillDiscount(
+            docLines,
+            _number(row['txn_discount_amount']),
+          ),
+          total: total,
+          paidAmount: _number(row['txn_cash_amount']),
+          paymentMode: modes[row['txn_payment_type_id']] ?? 'cash',
+          notes: _text(row['txn_description']),
+        ),
+      );
+    }
+    return documents;
+  }
+
+  /// Spreads a discount given on the whole bill over its lines, in
+  /// proportion to each line's amount, since the app's lines hold discount
+  /// and the bill does not.
+  static List<VyaparDocumentLine> _withBillDiscount(
+    List<VyaparDocumentLine> lines,
+    double billDiscount,
+  ) {
+    if (billDiscount <= 0) return lines;
+    double net(VyaparDocumentLine l) =>
+        l.quantity * l.unitPrice - l.discountAmount;
+    final base = lines.fold<double>(0, (sum, l) => sum + net(l));
+    if (base <= 0) return lines;
+    return [
+      for (final l in lines)
+        VyaparDocumentLine(
+          itemName: l.itemName,
+          quantity: l.quantity,
+          freeQuantity: l.freeQuantity,
+          unitPrice: l.unitPrice,
+          discountAmount: l.discountAmount + billDiscount * net(l) / base,
+          taxPercent: l.taxPercent,
+        ),
+    ];
+  }
+
+  static List<VyaparPayment> _payments(
+    Database db,
+    Map<int, String> partyNames,
+    List<VyaparSkipped> skipped,
+  ) {
+    final modes = _paymentModes(db);
+    final payments = <VyaparPayment>[];
+    for (final row in db.select(
+      'SELECT * FROM kb_transactions '
+      'WHERE txn_type IN ($_paymentIn, $_paymentOut) '
+      'ORDER BY txn_date, txn_id',
+    )) {
+      final amount = _number(row['txn_cash_amount']);
+      if (amount <= 0) continue;
+      final isReceived = row['txn_type'] == _paymentIn;
+      final party = partyNames[row['txn_name_id']] ?? '';
+      final date = _date(row['txn_date']);
+      final label =
+          '${isReceived ? 'Payment in' : 'Payment out'} '
+          '${amount.toStringAsFixed(2)}'
+          '${party.isEmpty ? '' : ' ($party)'}';
+      if (party.isEmpty) {
+        skipped.add(VyaparSkipped(label, 'No party on the payment'));
+        continue;
+      }
+      if (date == null) {
+        skipped.add(VyaparSkipped(label, 'No date in Vyapar'));
+        continue;
+      }
+      payments.add(
+        VyaparPayment(
+          isReceived: isReceived,
+          partyName: party,
+          date: date,
+          amount: amount,
+          paymentMode: modes[row['txn_payment_type_id']] ?? 'cash',
+          reference: _text(row['txn_ref_number_char']),
+          notes: _text(row['txn_description']),
+        ),
+      );
+    }
+    return payments;
   }
 
   static String _companyName(Database db) {
@@ -302,13 +598,13 @@ abstract final class VyaparBackupReader {
     return balance < 0 ? 'supplier' : 'customer';
   }
 
-  static ({List<VyaparItem> items, List<VyaparSkipped> skipped}) _items(
-    Database db,
-  ) {
-    final taxRates = <int, double>{
-      for (final row in db.select('SELECT * FROM kb_tax_code'))
-        row['tax_code_id'] as int: _gstPercent(row),
-    };
+  static ({
+    List<VyaparItem> items,
+    List<VyaparItem> inactive,
+    List<VyaparSkipped> skipped,
+  })
+  _items(Database db) {
+    final taxRates = _orEmpty(() => _taxRates(db), const <int, double>{});
     final units = <int, String>{
       for (final row in db.select(
         'SELECT unit_id, unit_short_name, unit_name FROM kb_item_units',
@@ -319,6 +615,7 @@ abstract final class VyaparBackupReader {
     };
 
     final items = <VyaparItem>[];
+    final inactive = <VyaparItem>[];
     final skipped = <VyaparSkipped>[];
     for (final row in db.select('SELECT * FROM kb_items ORDER BY item_id')) {
       final name = _text(row['item_name']);
@@ -336,14 +633,14 @@ abstract final class VyaparBackupReader {
         skipped.add(VyaparSkipped(name, 'Not a stock item or service'));
         continue;
       }
-      if ((row['item_is_active'] as int? ?? 1) == 0) {
+      final isActive = (row['item_is_active'] as int? ?? 1) != 0;
+      if (!isActive) {
         skipped.add(VyaparSkipped(name, 'Inactive in Vyapar'));
-        continue;
       }
       final isService = type == _itemTypeService;
       final taxId = row['item_tax_id'] as int?;
       final stock = _number(row['item_stock_quantity']);
-      items.add(
+      (isActive ? items : inactive).add(
         VyaparItem(
           name: name,
           isService: isService,
@@ -362,7 +659,7 @@ abstract final class VyaparBackupReader {
         ),
       );
     }
-    return (items: items, skipped: skipped);
+    return (items: items, inactive: inactive, skipped: skipped);
   }
 
   // `tax_code_type` 1 is a GST group (its rate is the total); 0 is a single

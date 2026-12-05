@@ -62,7 +62,7 @@ Map<String, dynamic> buildSalesLineRowPayload({
     taxOption: taxOption,
     lineTaxPercent: item.taxPercent,
   );
-  final taxType = taxPercent > 0 ? 'gst' : 'none';
+  final taxType = taxPercent > 0 ? 'cgst_sgst' : 'none';
   final lineTax = saleLineTax(item, options: lineTaxOptions);
   final halfTax = money(lineTax / 2);
 

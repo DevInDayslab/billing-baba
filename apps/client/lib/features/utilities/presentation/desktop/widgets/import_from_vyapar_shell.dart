@@ -1,15 +1,57 @@
+import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
+import 'package:billing_baba/features/utilities/data/tally_ledger_reader.dart';
 import 'package:billing_baba/features/utilities/data/vyapar_backup_reader.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_from_business_shell.dart'
     show ImportStatusSetter;
-import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/shared/widgets/desktop_app_toast.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
+
+/// Where an import reads from, and how to tell the user to get the file.
+class ImportBackupSource {
+  const ImportBackupSource({
+    required this.name,
+    required this.fileNoun,
+    required this.steps,
+    required this.read,
+  });
+
+  /// The other app's name, for example `Vyapar`.
+  final String name;
+
+  /// What the user picks, for example `backup` or `ledger list`.
+  final String fileNoun;
+  final List<String> steps;
+  final Future<VyaparBackup> Function(Uint8List bytes) read;
+
+  static const vyapar = ImportBackupSource(
+    name: 'Vyapar',
+    fileNoun: 'backup',
+    steps: [
+      'Open Vyapar on your computer.',
+      'Go to Backup & Restore and choose "Backup to computer".',
+      'Choose that backup file here.',
+    ],
+    read: VyaparBackupReader.read,
+  );
+
+  static const tally = ImportBackupSource(
+    name: 'Tally',
+    fileNoun: 'ledger list',
+    steps: [
+      'Open TallyPrime and go to Display More Reports › List of Accounts.',
+      'Press Export (Alt+E), choose Excel (Spreadsheet) and export.',
+      'Choose that .xlsx file here.',
+    ],
+    read: TallyLedgerReader.read,
+  );
+}
 
 typedef VyaparImportRunner =
     Future<void> Function(
@@ -29,9 +71,11 @@ class ImportFromVyaparShell extends StatefulWidget {
     required this.onBack,
     required this.run,
     this.errorMessage,
+    this.source = ImportBackupSource.vyapar,
     super.key,
   });
 
+  final ImportBackupSource source;
   final String title;
 
   /// Plural noun for what this flow imports, for example `parties`.
@@ -62,7 +106,7 @@ class _ImportFromVyaparShellState extends State<ImportFromVyaparShell> {
   }
 
   Future<void> _pickBackup() async {
-    // Vyapar names its backups `*.vyb` or `*.vyp.zip`; extensions vary by
+    // Vyapar names its backups `*.vyb` or `*.vyp.zip`, extensions vary by
     // version, so any file is accepted and checked when read.
     final picked = await FilePicker.pickFiles();
     if (!mounted || picked.isEmpty) return;
@@ -71,7 +115,7 @@ class _ImportFromVyaparShellState extends State<ImportFromVyaparShell> {
     setState(() => _busy = true);
     _setStatus('Reading ${file.name}...');
     try {
-      final backup = await VyaparBackupReader.read(await file.readAsBytes());
+      final backup = await widget.source.read(await file.readAsBytes());
       if (!mounted) return;
       setState(() {
         _backup = backup;
@@ -152,13 +196,18 @@ class _ImportFromVyaparShellState extends State<ImportFromVyaparShell> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 if (_statusText != null) ...[
-                  _ProgressCard(text: _statusText!, progress: _progress),
+                  ImportProgressCard(text: _statusText!, progress: _progress),
                   const SizedBox(height: AppSpacing.lg),
                 ],
                 if (backup == null)
-                  _ChooseBackupCard(busy: _busy, onChoose: _pickBackup)
+                  ImportChooseFileCard(
+                    source: widget.source,
+                    busy: _busy,
+                    onChoose: _pickBackup,
+                  )
                 else
                   _BackupSummaryCard(
+                    source: widget.source,
                     backup: backup,
                     fileName: _fileName ?? '',
                     noun: widget.noun,
@@ -177,8 +226,8 @@ class _ImportFromVyaparShellState extends State<ImportFromVyaparShell> {
   }
 }
 
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
+class ImportPanel extends StatelessWidget {
+  const ImportPanel({required this.child, super.key});
 
   final Widget child;
 
@@ -196,36 +245,41 @@ class _Panel extends StatelessWidget {
   }
 }
 
-class _ChooseBackupCard extends StatelessWidget {
-  const _ChooseBackupCard({required this.busy, required this.onChoose});
+class ImportChooseFileCard extends StatelessWidget {
+  const ImportChooseFileCard({
+    required this.source,
+    required this.busy,
+    required this.onChoose,
+    super.key,
+  });
 
+  final ImportBackupSource source;
   final bool busy;
   final VoidCallback onChoose;
 
   @override
   Widget build(BuildContext context) {
-    const steps = [
-      'Open Vyapar on your computer.',
-      'Go to Backup & Restore and choose "Backup to computer".',
-      'Choose that backup file here.',
-    ];
-    return _Panel(
+    final steps = source.steps;
+    return ImportPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Bring your data across from Vyapar',
-            style: TextStyle(
+          Text(
+            'Bring your data across from ${source.name}',
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          const Text(
-            'Your Vyapar backup file is read on this computer. Nothing is '
-            'added until you choose what to import.',
-            style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+          Text(
+            'Your ${source.name} ${source.fileNoun} is read on this computer. '
+            'Nothing is added until you choose what to import.',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           for (var i = 0; i < steps.length; i++)
@@ -264,8 +318,8 @@ class _ChooseBackupCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Align(
             alignment: Alignment.centerLeft,
-            child: _PrimaryButton(
-              label: 'Choose Vyapar backup',
+            child: ImportPrimaryButton(
+              label: 'Choose ${source.name} ${source.fileNoun}',
               icon: Icons.upload_file_outlined,
               onPressed: busy ? null : onChoose,
             ),
@@ -278,6 +332,7 @@ class _ChooseBackupCard extends StatelessWidget {
 
 class _BackupSummaryCard extends StatelessWidget {
   const _BackupSummaryCard({
+    required this.source,
     required this.backup,
     required this.fileName,
     required this.noun,
@@ -288,6 +343,7 @@ class _BackupSummaryCard extends StatelessWidget {
     required this.onChooseAnother,
   });
 
+  final ImportBackupSource source;
   final VyaparBackup backup;
   final String fileName;
   final String noun;
@@ -300,9 +356,9 @@ class _BackupSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final company = backup.companyName.isEmpty
-        ? 'Vyapar backup'
+        ? '${source.name} ${source.fileNoun}'
         : backup.companyName;
-    return _Panel(
+    return ImportPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -336,7 +392,9 @@ class _BackupSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            count == 0 ? 'No $noun in this backup.' : '$count $noun found.',
+            count == 0
+                ? 'No $noun in this ${source.fileNoun}.'
+                : '$count $noun found.',
             style: const TextStyle(
               fontSize: 15,
               color: AppColors.textPrimary,
@@ -353,12 +411,12 @@ class _BackupSummaryCard extends StatelessWidget {
           ],
           if (skipped.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
-            _SkippedList(skipped: skipped),
+            ImportSkippedList(skipped: skipped),
           ],
           const SizedBox(height: AppSpacing.xl),
           Row(
             children: [
-              _PrimaryButton(
+              ImportPrimaryButton(
                 label: 'Choose $noun to import',
                 icon: Icons.checklist_rounded,
                 onPressed: busy || count == 0 ? null : onImport,
@@ -366,7 +424,7 @@ class _BackupSummaryCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.md),
               TextButton(
                 onPressed: busy ? null : onChooseAnother,
-                child: const Text('Use another backup'),
+                child: Text('Use another ${source.fileNoun}'),
               ),
             ],
           ),
@@ -376,8 +434,8 @@ class _BackupSummaryCard extends StatelessWidget {
   }
 }
 
-class _SkippedList extends StatelessWidget {
-  const _SkippedList({required this.skipped});
+class ImportSkippedList extends StatelessWidget {
+  const ImportSkippedList({required this.skipped, super.key});
 
   final List<VyaparSkipped> skipped;
 
@@ -420,11 +478,12 @@ class _SkippedList extends StatelessWidget {
   }
 }
 
-class _PrimaryButton extends StatelessWidget {
-  const _PrimaryButton({
+class ImportPrimaryButton extends StatelessWidget {
+  const ImportPrimaryButton({
     required this.label,
     required this.icon,
     required this.onPressed,
+    super.key,
   });
 
   final String label;
@@ -452,8 +511,12 @@ class _PrimaryButton extends StatelessWidget {
   }
 }
 
-class _ProgressCard extends StatelessWidget {
-  const _ProgressCard({required this.text, required this.progress});
+class ImportProgressCard extends StatelessWidget {
+  const ImportProgressCard({
+    required this.text,
+    required this.progress,
+    super.key,
+  });
 
   final String text;
   final double? progress;

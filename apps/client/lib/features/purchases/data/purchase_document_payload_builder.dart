@@ -46,7 +46,7 @@ Map<String, dynamic> buildPurchaseLineRowPayload({
   required PurchaseLineItem item,
   required int sortOrder,
 }) {
-  final taxType = item.taxPercent > 0 ? 'gst' : 'none';
+  final taxType = item.taxPercent > 0 ? 'cgst_sgst' : 'none';
   final lineTax = item.lineTax;
   final halfTax = purchaseMoney(lineTax / 2);
 

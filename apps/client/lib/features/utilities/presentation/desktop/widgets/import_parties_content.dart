@@ -1,16 +1,18 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/utilities/application/import_parties_excel_provider.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_from_vyapar_shell.dart'
+    show ImportBackupSource;
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_business_data_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_method_card.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_excel_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_from_business_content.dart';
-import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_parties_from_vyapar_content.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
-enum ImportPartiesMethod { excel, business, vyapar }
+enum ImportPartiesMethod { excel, business, vyapar, tally }
 
 /// Desktop Import Parties entry: choose Excel or another business.
 class ImportPartiesContent extends ConsumerStatefulWidget {
@@ -33,7 +35,15 @@ class _ImportPartiesContentState extends ConsumerState<ImportPartiesContent> {
       case ImportPartiesMethod.business:
         return ImportPartiesFromBusinessContent(onBack: _backToPicker);
       case ImportPartiesMethod.vyapar:
-        return ImportPartiesFromVyaparContent(onBack: _backToPicker);
+        return ImportBusinessDataContent(
+          source: ImportBackupSource.vyapar,
+          onBack: _backToPicker,
+        );
+      case ImportPartiesMethod.tally:
+        return ImportBusinessDataContent(
+          source: ImportBackupSource.tally,
+          onBack: _backToPicker,
+        );
       case null:
         break;
     }
@@ -145,12 +155,29 @@ class _ImportPartiesContentState extends ConsumerState<ImportPartiesContent> {
                                   icon: Icons.drive_folder_upload_outlined,
                                   title: 'Import From Vyapar',
                                   description:
-                                      'Bring your customers and suppliers, with '
-                                      'what they owe you or you owe them, from '
-                                      'a Vyapar backup file.',
+                                      'Bring parties, items, bills and '
+                                      'payments from a Vyapar backup in one go.',
                                   onTap: () => setState(
                                     () => _selectedMethod =
                                         ImportPartiesMethod.vyapar,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: ImportMethodCard(
+                                  isSelected:
+                                      _selectedMethod ==
+                                      ImportPartiesMethod.tally,
+                                  icon: Icons.account_balance_outlined,
+                                  title: 'Import From Tally',
+                                  description:
+                                      'Bring your Sundry Debtors and '
+                                      'Creditors, with their opening '
+                                      'balances, from a Tally ledger list.',
+                                  onTap: () => setState(
+                                    () => _selectedMethod =
+                                        ImportPartiesMethod.tally,
                                   ),
                                 ),
                               ),

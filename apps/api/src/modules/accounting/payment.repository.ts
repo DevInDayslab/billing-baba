@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import {
   ledgerEntries,
@@ -68,7 +68,45 @@ export class PaymentRepository {
       .limit(params.limit)
       .offset(offset);
 
-    return { rows: rows.map(toPaymentRecord), total };
+    const records = rows.map(toPaymentRecord);
+    // Clients need the allocations to tell how much of each payment is
+    // already counted in the paid amount of the bills it settles.
+    const allocations = await this.listAllocationsForPayments(
+      params.businessId,
+      records.map((record) => record.id),
+    );
+    for (const record of records) {
+      record.allocations = allocations.get(record.id) ?? [];
+    }
+
+    return { rows: records, total };
+  }
+
+  async listAllocationsForPayments(
+    businessId: string,
+    paymentIds: string[],
+  ): Promise<Map<string, PaymentAllocationRecord[]>> {
+    const byPayment = new Map<string, PaymentAllocationRecord[]>();
+    if (paymentIds.length === 0) return byPayment;
+
+    const rows = await this.db
+      .select()
+      .from(paymentAllocations)
+      .where(
+        and(
+          inArray(paymentAllocations.paymentId, paymentIds),
+          eq(paymentAllocations.businessId, businessId),
+          eq(paymentAllocations.isDeleted, false),
+        ),
+      );
+
+    for (const row of rows) {
+      const record = toAllocationRecord(row);
+      const list = byPayment.get(row.paymentId) ?? [];
+      list.push(record);
+      byPayment.set(row.paymentId, list);
+    }
+    return byPayment;
   }
 
   async findById(

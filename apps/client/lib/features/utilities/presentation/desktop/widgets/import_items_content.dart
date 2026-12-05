@@ -6,7 +6,9 @@ import 'package:billing_baba/features/utilities/presentation/desktop/widgets/imp
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_from_business_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_library_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_method_card.dart';
-import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_from_vyapar_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_business_data_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_from_vyapar_shell.dart'
+    show ImportBackupSource;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -38,7 +40,8 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
     }
 
     if (_showVyaparFlow) {
-      return ImportItemsFromVyaparContent(
+      return ImportBusinessDataContent(
+        source: ImportBackupSource.vyapar,
         onBack: () => setState(() => _showVyaparFlow = false),
       );
     }
@@ -201,8 +204,8 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
                                   icon: Icons.drive_folder_upload_outlined,
                                   title: 'Import From Vyapar',
                                   description:
-                                      'Bring your items, prices, GST rates and '
-                                      'stock across from a Vyapar backup file.',
+                                      'Bring parties, items, bills and '
+                                      'payments from a Vyapar backup in one go.',
                                   onTap: () => setState(
                                     () => _selectedMethod =
                                         ImportItemsMethod.vyapar,

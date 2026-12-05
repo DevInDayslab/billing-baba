@@ -114,6 +114,7 @@ import 'package:billing_baba/features/utilities/presentation/barcode_generator_p
 import 'package:billing_baba/features/utilities/presentation/bulk_update_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/export_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_items_page.dart';
+import 'package:billing_baba/features/utilities/presentation/import_data_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_parties_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -871,7 +872,11 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.utilities,
-            redirect: (_, _) => AppRoutes.utilitiesImportItems,
+            redirect: (_, _) => AppRoutes.utilitiesImportData,
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportData,
+            builder: (context, state) => const ImportDataPage(),
           ),
           GoRoute(
             path: AppRoutes.utilitiesImportItems,
