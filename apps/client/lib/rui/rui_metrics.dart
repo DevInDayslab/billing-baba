@@ -20,19 +20,27 @@ abstract final class RuiMetrics {
   static const borderColor = posCardBorder;
 
   static const dateTimePanelWidth = 130.0;
-  static const dateTimePanelPadding =
-      EdgeInsets.fromLTRB(6, 2, 6, 2);
+  static const dateTimePanelPadding = EdgeInsets.fromLTRB(6, 2, 6, 2);
   static const dateTimeRowIconSize = 14.0;
   static const dateTimeRowFontSize = 13.0;
   static const dateTimeRowMinHeight = 22.0;
-  static const dateTimeRowPadding =
-      EdgeInsets.symmetric(horizontal: 2, vertical: 2);
+  static const dateTimeRowPadding = EdgeInsets.symmetric(
+    horizontal: 2,
+    vertical: 2,
+  );
+
   /// Legacy default; prefer omitting [RuiDateTimePanel.height] to hug content.
   static const dateTimePanelHeight = 42.0;
   static const dateTimePanelEditHeight = 58.0;
 
   static const invoiceFieldWidth = 92.0;
   static const headerFieldGap = 8.0;
+
+  /// Space reserved for quick-action icons beside the customer field.
+  static const headerQuickActionsReservedWidth = 280.0;
+
+  /// Applied to the computed customer field width in the invoice header row.
+  static const headerCustomerWidthScale = 1.2;
 
   static const iconActionSize = 32.0;
   static const iconActionIconSize = 20.0;

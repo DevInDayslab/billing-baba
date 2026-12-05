@@ -38,8 +38,7 @@ class LoanTransactionsLocal extends Table {
   TextColumn get loanAccountId => text()();
   TextColumn get transactionType => text()();
   TextColumn get transactionDate => text()();
-  TextColumn get principalAmount =>
-      text().withDefault(const Constant('0'))();
+  TextColumn get principalAmount => text().withDefault(const Constant('0'))();
   TextColumn get interestAmount => text().withDefault(const Constant('0'))();
   TextColumn get chargesAmount => text().withDefault(const Constant('0'))();
   TextColumn get bankAccountId => text()();

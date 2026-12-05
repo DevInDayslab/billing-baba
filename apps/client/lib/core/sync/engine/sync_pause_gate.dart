@@ -22,11 +22,5 @@ class SyncPauseGate {
 
   void resume() => _paused = false;
 
-  /// Bumps [generation] when the app backgrounds so in-flight sync can stop
-  /// without treating the interruption as a hard failure.
-  void invalidateInFlightForAppLifecycle() {
-    _generation++;
-  }
-
   bool isStale(int capturedGeneration) => capturedGeneration != _generation;
 }

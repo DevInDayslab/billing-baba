@@ -71,7 +71,10 @@ String alternativePickerStockQuantityLabel(InventoryItem item) {
   ];
   final index = categoryName.hashCode.abs() % palette.length;
   final (foreground, _) = palette[index];
-  return (background: foreground.withValues(alpha: 0.1), foreground: foreground);
+  return (
+    background: foreground.withValues(alpha: 0.1),
+    foreground: foreground,
+  );
 }
 
 /// Multi-select picker for alternative items (desktop).
@@ -428,7 +431,8 @@ class _AlternativeItemsPickerDialogState
 
   Map<String, String> get _categoryNameById {
     final categories =
-        ref.watch(inventoryCategoriesProvider).value ?? const <InventoryCategory>[];
+        ref.watch(inventoryCategoriesProvider).value ??
+        const <InventoryCategory>[];
     return {for (final category in categories) category.id: category.name};
   }
 
@@ -447,8 +451,9 @@ class _AlternativeItemsPickerDialogState
           )
           .toList();
     } else if (_categoryFilterId != null) {
-      items =
-          items.where((item) => item.categoryId == _categoryFilterId).toList();
+      items = items
+          .where((item) => item.categoryId == _categoryFilterId)
+          .toList();
     }
     return items;
   }
@@ -473,8 +478,8 @@ class _AlternativeItemsPickerDialogState
     final sortedIds = usedCategoryIds.toList()
       ..sort(
         (a, b) => (names[a] ?? a).toLowerCase().compareTo(
-              (names[b] ?? b).toLowerCase(),
-            ),
+          (names[b] ?? b).toLowerCase(),
+        ),
       );
     for (final id in sortedIds) {
       options.add(
@@ -832,7 +837,9 @@ class _AlternativePickerItemRowState extends State<_AlternativePickerItemRow> {
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                _AlternativePickerItemThumb(imageUrl: widget.item.primaryImageUrl),
+                _AlternativePickerItemThumb(
+                  imageUrl: widget.item.primaryImageUrl,
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(

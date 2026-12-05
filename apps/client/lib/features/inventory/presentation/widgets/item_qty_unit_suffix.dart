@@ -49,15 +49,15 @@ class ItemQtyUnitSuffix extends StatelessWidget {
     return SizedBox(
       width: compact ? 88 : 96,
       child: SaleGenericSelectDropdown(
-          borderless: true,
-          compact: compact,
-          triggerHeight: saleFieldHeight - 20,
-          value: selectedShortName,
-          options: unitOptions.map((unit) => unit.shortName).toList(),
-          onSelected: (shortName) {
-            final unit = unitOptions.firstWhereOrNull(
-              (entry) => entry.shortName == shortName,
-            );
+        borderless: true,
+        compact: compact,
+        triggerHeight: saleFieldHeight - 20,
+        value: selectedShortName,
+        options: unitOptions.map((unit) => unit.shortName).toList(),
+        onSelected: (shortName) {
+          final unit = unitOptions.firstWhereOrNull(
+            (entry) => entry.shortName == shortName,
+          );
           if (unit != null) onUnitSelected(unit.id);
         },
       ),

@@ -324,16 +324,18 @@ DesktopToastVariant inferToastVariantFromMessage(String message) {
   final lower = message.trim().toLowerCase();
   if (lower.isEmpty) return DesktopToastVariant.error;
 
-  if (RegExp(r'\b(failed|failure|error|invalid|unable|cannot|not found|already exists)\b')
-          .hasMatch(lower) ||
+  if (RegExp(
+        r'\b(failed|failure|error|invalid|unable|cannot|not found|already exists)\b',
+      ).hasMatch(lower) ||
       lower.contains('unsuccessful')) {
     return DesktopToastVariant.error;
   }
 
   if (RegExp(r'\bsuccessfully\b').hasMatch(lower) ||
       RegExp(r'\bsuccess\b').hasMatch(lower) ||
-      RegExp(r'\b(joined|added|saved|created|updated|completed|copied|sent|restored)\b')
-          .hasMatch(lower)) {
+      RegExp(
+        r'\b(joined|added|saved|created|updated|completed|copied|sent|restored)\b',
+      ).hasMatch(lower)) {
     return DesktopToastVariant.success;
   }
 

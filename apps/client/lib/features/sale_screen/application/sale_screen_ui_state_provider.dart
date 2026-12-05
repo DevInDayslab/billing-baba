@@ -58,7 +58,10 @@ class SaleScreenUiState extends _$SaleScreenUiState {
     state = {...state, sessionKey: ui};
   }
 
-  void patch(String sessionKey, SaleScreenTabUiState Function(SaleScreenTabUiState) update) {
+  void patch(
+    String sessionKey,
+    SaleScreenTabUiState Function(SaleScreenTabUiState) update,
+  ) {
     final current = uiFor(sessionKey);
     state = {...state, sessionKey: update(current)};
   }

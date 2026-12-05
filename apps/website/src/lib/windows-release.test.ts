@@ -12,6 +12,7 @@ const validManifest = {
   latest_build: 2,
   min_supported_build: 1,
   installer_url: 'https://updates.example.com/BillingBabaSetup-v1.0.1.exe',
+  mac_installer_url: 'https://updates.example.com/BillingBaba-macOS-v1.0.1.dmg',
   sha256: 'abc123',
   release_notes: 'Fixes',
   force_update: false,
@@ -66,6 +67,13 @@ describe('validateWindowsRelease', () => {
       parseWindowsReleaseManifest(validManifest),
     );
     expect(result.ok).toBe(true);
+  });
+
+  it('rejects a macOS installer on another host', () => {
+    expect(() => assertManifestUrlPolicy(manifestUrl, parseWindowsReleaseManifest({
+      ...validManifest,
+      mac_installer_url: 'https://cdn.example.com/BillingBaba.dmg',
+    }))).toThrow(/Mac installer host/);
   });
 });
 

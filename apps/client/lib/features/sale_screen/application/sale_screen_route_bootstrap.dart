@@ -1,4 +1,6 @@
+import 'package:billing_baba/core/routing/mobile_document_routes.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
+import 'package:billing_baba/features/parties/data/party_payment_ledger_local_sync.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_items_provider.dart';
 import 'package:billing_baba/features/sale_screen/application/pos_cart_from_sales_document.dart';
@@ -8,6 +10,16 @@ import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.
 import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// Thrown when the requested document belongs on a different screen.
+class SaleScreenRedirect implements Exception {
+  const SaleScreenRedirect(this.route);
+
+  final String route;
+
+  @override
+  String toString() => 'SaleScreenRedirect($route)';
+}
 
 int? saleScreenTabIndexForEditingDocument(
   WidgetRef ref,
@@ -24,7 +36,10 @@ int? saleScreenTabIndexForEditingDocument(
   return null;
 }
 
-/// Loads [documentId] into the active sale-screen tab cart for editing.
+/// Loads [documentId] into a sale-screen tab cart for editing.
+///
+/// If a tab is already editing [documentId], that tab is focused instead of
+/// opening a duplicate (and any unsaved edits in it are kept).
 Future<void> applySaleScreenEditBootstrap({
   required WidgetRef ref,
   required String documentId,
@@ -41,6 +56,15 @@ Future<void> applySaleScreenEditBootstrap({
 
   final service = await ref.read(salesServiceProvider.future);
   final document = await service.getSalesDocument(normalizedId);
+
+  // Payments mirrored into local sales documents are not editable here; send
+  // them to the Payment In screen instead of failing to hydrate a cart.
+  if (document.documentType ==
+      PartyPaymentLedgerLocalSync.paymentInDocumentType) {
+    throw SaleScreenRedirect(
+      MobileDocumentRoutes.addPaymentIn(paymentId: documentId),
+    );
+  }
 
   final parties = await ref.read(partyPickerListProvider.future);
   final partyName = document.partyId == null
@@ -71,9 +95,11 @@ Future<void> applySaleScreenEditBootstrap({
     }
   }
 
-  ref.read(posCartProvider(sessionKey: sessionKey).notifier).applyHydratedState(
-    hydrated,
-  );
+  ref
+      .read(posCartProvider(sessionKey: sessionKey).notifier)
+      .applyHydratedState(
+        hydrated,
+      );
 }
 
 /// Handles `/sale-screen` query params for create and edit deep links.

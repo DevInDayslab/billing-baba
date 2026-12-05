@@ -80,6 +80,33 @@ export function DesktopWindow({
   );
 }
 
+/** All-in-one desktop monitor with a stand. Content is expected to be 1000×620. */
+export function MonitorFrame({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn('relative', className)}>
+      <div className="relative rounded-[1.1rem] bg-[linear-gradient(180deg,#2a2545,#15112b)] p-[1.4%] pb-0 shadow-[0_0_0_1px_rgb(255_255_255/8%)_inset,0_60px_90px_-40px_rgb(50_26_143/55%),0_24px_40px_-24px_rgb(21_17_43/45%)]">
+        <div className="overflow-hidden rounded-[0.45rem] bg-white">
+          <Scaled width={1000} height={620}>
+            {children}
+          </Scaled>
+        </div>
+        {/* Chin */}
+        <div className="flex aspect-[60/1] items-center justify-center">
+          <span className="h-1 w-1 rounded-full bg-white/25" />
+        </div>
+        {/* Screen glare */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[1.1rem] bg-[linear-gradient(115deg,rgb(255_255_255/10%)_0%,transparent_38%)]"
+        />
+      </div>
+      {/* Stand */}
+      <div aria-hidden className="mx-auto aspect-[2.4/1] w-[15%] bg-[linear-gradient(90deg,#c9c6d6,#f1f0f6_45%,#b7b3c7)] [clip-path:polygon(12%_0,88%_0,100%_100%,0_100%)]" />
+      <div aria-hidden className="mx-auto aspect-[40/1] w-[30%] rounded-t-sm rounded-b-[0.6rem] bg-[linear-gradient(180deg,#e9e7f1,#b9b5c9)] shadow-[0_16px_24px_-10px_rgb(21_17_43/45%)]" />
+    </div>
+  );
+}
+
 /** Phone chrome with a dynamic island. Content is expected to be 390×800. */
 export function PhoneFrame({
   children,
@@ -90,19 +117,22 @@ export function PhoneFrame({
   className?: string;
   dark?: boolean;
 }) {
+  // Corners and bezel scale with the phone's own width (cqw), so a small phone
+  // keeps the same proportions as a large one instead of turning into a pill.
   return (
-    <div
-      className={cn(
-        'relative rounded-[2.6rem] p-[7px] shadow-[0_0_0_1.5px_rgb(21_17_43/90%),0_0_0_5px_rgb(21_17_43/8%),0_50px_80px_-30px_rgb(50_26_143/65%)]',
-        dark ? 'bg-[#0b0820]' : 'bg-bb-ink',
-        className,
-      )}
-    >
-      <div className="relative overflow-hidden rounded-[2.1rem] bg-white">
-        <Scaled width={390} height={800}>
-          {children}
-        </Scaled>
-        <span className="absolute left-1/2 top-[2.2%] h-[2.6%] w-[28%] -translate-x-1/2 rounded-full bg-bb-ink" />
+    <div className={cn('@container', className)}>
+      <div
+        className={cn(
+          'relative rounded-[min(2.6rem,15cqw)] p-[min(7px,2.4cqw)] shadow-[0_0_0_1.5px_rgb(21_17_43/90%),0_0_0_min(5px,1.6cqw)_rgb(21_17_43/8%),0_50px_80px_-30px_rgb(50_26_143/65%)]',
+          dark ? 'bg-[#0b0820]' : 'bg-bb-ink',
+        )}
+      >
+        <div className="relative overflow-hidden rounded-[min(2.1rem,12.6cqw)] bg-white">
+          <Scaled width={390} height={800}>
+            {children}
+          </Scaled>
+          <span className="absolute left-1/2 top-[2.2%] h-[2.6%] w-[28%] -translate-x-1/2 rounded-full bg-bb-ink" />
+        </div>
       </div>
     </div>
   );

@@ -94,7 +94,12 @@ class PrintDataService {
     final profileFuture = _businessService.fetchBusinessProfile();
 
     final document = await documentFuture;
-    _assertSalesDocumentKind(document, request.kind);
+    final isInvoiceAsChallan =
+        request is DeliveryChallanPrintRequest && request.isFromSaleInvoice;
+    _assertSalesDocumentKind(
+      document,
+      isInvoiceAsChallan ? PrintableDocumentKind.saleInvoice : request.kind,
+    );
 
     final profile = await profileFuture;
     final company = PrintableCompany(profile: profile);
@@ -117,8 +122,8 @@ class PrintDataService {
       assetsFuture.then((value) => assets = value),
     ]);
 
-    final showChallanPricing = request.kind !=
-            PrintableDocumentKind.deliveryChallan ||
+    final showChallanPricing =
+        request.kind != PrintableDocumentKind.deliveryChallan ||
         deliveryChallanPrintAmount;
 
     return PrintableDocument(

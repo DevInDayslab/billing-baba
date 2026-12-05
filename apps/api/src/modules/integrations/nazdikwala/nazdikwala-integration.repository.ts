@@ -91,7 +91,9 @@ export class NazdikwalaIntegrationRepository {
         ...(extra?.lastEventAt !== undefined
           ? { lastEventAt: extra.lastEventAt }
           : {}),
-        ...(extra?.lastError !== undefined ? { lastError: extra.lastError } : {}),
+        ...(extra?.lastError !== undefined
+          ? { lastError: extra.lastError }
+          : {}),
         ...(settingsPatch ? { settings: settingsPatch } : {}),
       })
       .where(eq(businessIntegrations.integrationId, integrationId))
@@ -218,9 +220,7 @@ export class NazdikwalaIntegrationRepository {
       .update(integrationLinkChallenges)
       .set({
         verificationAttemptCount: sql`${integrationLinkChallenges.verificationAttemptCount} + 1`,
-        ...(invalidate
-          ? { invalidatedAt: new Date() }
-          : {}),
+        ...(invalidate ? { invalidatedAt: new Date() } : {}),
       })
       .where(eq(integrationLinkChallenges.linkChallengeId, linkChallengeId));
   }
@@ -256,10 +256,7 @@ export class NazdikwalaIntegrationRepository {
     return row ?? null;
   }
 
-  async consumeAuthorizationCode(
-    id: string,
-    reason?: string,
-  ) {
+  async consumeAuthorizationCode(id: string, reason?: string) {
     await this.db
       .update(integrationAuthorizationCodes)
       .set({
@@ -366,6 +363,10 @@ export class NazdikwalaIntegrationRepository {
       );
   }
 
+  /**
+   * Rotation replaces only the key Nazdik Wala signs with. The `sign_outbound`
+   * key came from Nazdik Wala and has no replacement here, so it must not expire.
+   */
   async markOtherCredentialsRotating(
     integrationId: string,
     keepCredentialId: string,
@@ -380,6 +381,7 @@ export class NazdikwalaIntegrationRepository {
       .where(
         and(
           eq(integrationPartnerCredentials.integrationId, integrationId),
+          eq(integrationPartnerCredentials.credentialRole, 'verify_inbound'),
           sql`${integrationPartnerCredentials.id} <> ${keepCredentialId}`,
           inArray(integrationPartnerCredentials.status, ['active', 'rotating']),
         ),
@@ -489,11 +491,12 @@ export class NazdikwalaIntegrationRepository {
         partyId: input.partyId ?? null,
         salesDocumentId: input.salesDocumentId ?? null,
       })
+      .onConflictDoNothing({
+        target: [onlineOrders.businessId, onlineOrders.externalOrderId],
+      })
       .returning();
-    if (!row) {
-      throw new Error('Failed to insert online order');
-    }
-    return row;
+    // Null: another delivery of this order inserted it in the meantime.
+    return row ?? null;
   }
 
   async findOnlineOrderById(businessId: string, onlineOrderId: string) {
@@ -513,7 +516,12 @@ export class NazdikwalaIntegrationRepository {
   async listOnlineOrders(businessId: string, status?: string) {
     const filters = [eq(onlineOrders.businessId, businessId)];
     if (status) {
-      filters.push(eq(onlineOrders.status, status as typeof onlineOrders.$inferSelect.status));
+      filters.push(
+        eq(
+          onlineOrders.status,
+          status as typeof onlineOrders.$inferSelect.status,
+        ),
+      );
     }
     return this.db
       .select()

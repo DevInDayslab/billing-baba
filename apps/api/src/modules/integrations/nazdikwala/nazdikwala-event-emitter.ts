@@ -62,9 +62,9 @@ export async function emitNazdikwalaProductPrice(
     return;
   }
 
-  const integration = await new NazdikwalaIntegrationRepository(db).findByBusinessId(
-    input.businessId,
-  );
+  const integration = await new NazdikwalaIntegrationRepository(
+    db,
+  ).findByBusinessId(input.businessId);
   if (!integration || integration.status !== 'connected') {
     return;
   }
@@ -118,9 +118,9 @@ export async function emitNazdikwalaProductItemUpsert(
     return;
   }
 
-  const integration = await new NazdikwalaIntegrationRepository(db).findByBusinessId(
-    input.businessId,
-  );
+  const integration = await new NazdikwalaIntegrationRepository(
+    db,
+  ).findByBusinessId(input.businessId);
   if (!integration || integration.status !== 'connected') {
     return;
   }
@@ -133,7 +133,9 @@ export async function emitNazdikwalaProductItemUpsert(
       baseUnit: items.baseUnit,
     })
     .from(items)
-    .where(and(eq(items.id, input.itemId), eq(items.businessId, input.businessId)))
+    .where(
+      and(eq(items.id, input.itemId), eq(items.businessId, input.businessId)),
+    )
     .limit(1);
   if (!item) {
     return;
@@ -174,32 +176,6 @@ export async function emitNazdikwalaProductItemUpsert(
   await postNazdikwalaPartnerWebhook(config, {
     integrationId: integration.integrationId,
     path: '/webhooks/billing-baba',
-    body,
-  });
-}
-
-export async function emitNazdikwalaOrderStatus(
-  config: AppConfig,
-  input: {
-    integrationId: string;
-    nazdikwalaOrderId: string;
-    status: 'accepted' | 'rejected';
-  },
-): Promise<void> {
-  const body = {
-    schema_version: 1,
-    event_id: randomUUID(),
-    event_type: 'billing_baba.online_order.status_updated',
-    integration_id: input.integrationId,
-    occurred_at: new Date().toISOString(),
-    data: {
-      nazdikwala_order_id: input.nazdikwalaOrderId,
-      status: input.status,
-    },
-  };
-  await postNazdikwalaPartnerWebhook(config, {
-    integrationId: input.integrationId,
-    path: '/webhooks/billing-baba/orders',
     body,
   });
 }

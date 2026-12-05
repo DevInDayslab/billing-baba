@@ -129,7 +129,9 @@ class PartyGroups extends Notifier<List<PartyGroupEntry>> {
     }
   }
 
-  Iterable<PartyGroupEntry> _entriesFromParties(List<PartyModel> parties) sync* {
+  Iterable<PartyGroupEntry> _entriesFromParties(
+    List<PartyModel> parties,
+  ) sync* {
     for (final party in parties) {
       final group = party.partyGroup.trim();
       if (group.isNotEmpty) yield PartyGroupEntry(name: group);
@@ -201,9 +203,7 @@ class PartyGroups extends Notifier<List<PartyGroupEntry>> {
       toRemove.add(subgroup.name);
     }
 
-    state = state
-        .where((group) => !toRemove.contains(group.name))
-        .toList();
+    state = state.where((group) => !toRemove.contains(group.name)).toList();
     for (final removed in toRemove) {
       ref.read(partyListProvider.notifier).clearPartyGroup(removed);
     }

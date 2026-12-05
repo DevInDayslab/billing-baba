@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final recycleBinListProvider =
     AsyncNotifierProvider<RecycleBinListNotifier, List<RecycleBinItem>>(
-  RecycleBinListNotifier.new,
-);
+      RecycleBinListNotifier.new,
+    );
 
 class RecycleBinListNotifier extends AsyncNotifier<List<RecycleBinItem>> {
   @override

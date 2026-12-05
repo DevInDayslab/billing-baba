@@ -8,6 +8,10 @@ abstract final class StorageKeys {
   /// Survives logout — used for login greeting ("Welcome" vs "Welcome Back").
   static const hasLoggedInBefore = 'has_logged_in_before';
   static const cachedBusinesses = 'cached_businesses';
+
+  /// Last server-verified plan, so a paid user stays unlocked when the app
+  /// opens offline. Cleared on logout and account deletion.
+  static const cachedEntitlements = 'cached_entitlements';
   static const cachedBusinessesAccountId = 'cached_businesses_account_id';
   static const cachedProfile = 'cached_profile';
   static const lastOpenedBusinessId = 'last_opened_business_id';
@@ -47,8 +51,7 @@ abstract final class StorageKeys {
       'sale_line_item_column_visibility';
   static const saleInvoiceTableColumnVisibility =
       'sale_invoice_table_column_visibility';
-  static const transactionTableColumnWidths =
-      'transaction_table_column_widths';
+  static const transactionTableColumnWidths = 'transaction_table_column_widths';
   static const itemSettings = 'item_settings';
   static const generalSettings = 'general_settings';
   static const partySettings = 'party_settings';
@@ -90,6 +93,11 @@ abstract final class StorageKeys {
   static String appPasscodeHashFor(String businessId) =>
       'app_passcode_hash_$businessId';
 
+  /// Which passcode protections are on for this device — secure storage only,
+  /// never synced.
+  static String devicePasscodeSettingsFor(String businessId) =>
+      'device_passcode_settings_$businessId';
+
   /// Stable install-lifetime sync device id (UUID).
   static const syncDeviceId = 'sync_device_id';
 
@@ -107,6 +115,14 @@ abstract final class StorageKeys {
 
   static String syncPullCursorFor(String businessId) =>
       'sync_pull_cursor_$businessId';
+
+  /// JSON list of payments saved offline that the server has not confirmed.
+  static String pendingPaymentsFor(String businessId) =>
+      'pending_payments_$businessId';
+
+  /// `<appVersion>|<iso8601>` of the last successful device registration.
+  static String syncDeviceRegisteredFor(String businessId) =>
+      'sync_device_registered_$businessId';
 
   static String syncBootstrappedAtFor(String businessId) =>
       'sync_bootstrapped_at_$businessId';
@@ -132,4 +148,7 @@ abstract final class StorageKeys {
   /// Nazdikwala online orders that already raised an in-app notification.
   static String nazdikwalaNotifiedOrderIdsFor(String businessId) =>
       'nazdikwala_notified_order_ids_$businessId';
+
+  static String nazdikwalaSeenNotificationIdsFor(String businessId) =>
+      'nazdikwala_seen_notification_ids_$businessId';
 }

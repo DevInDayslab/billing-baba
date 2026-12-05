@@ -114,8 +114,8 @@ class BusinessCardMenu extends StatelessWidget {
   List<PopupMenuEntry<CompanyCardMenuAction>> _mobileMenuItems() {
     return switch (entry.relationship) {
       CompanyRelationship.owner => _ownerMenuItems(includeBackup: false),
-      CompanyRelationship.secondaryAdmin || CompanyRelationship.member =>
-        const [],
+      CompanyRelationship.secondaryAdmin ||
+      CompanyRelationship.member => const [],
       CompanyRelationship.pendingInvite => [
         const PopupMenuItem(
           value: CompanyCardMenuAction.accept,

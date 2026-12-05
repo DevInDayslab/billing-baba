@@ -6,7 +6,10 @@ import { and, eq } from 'drizzle-orm';
 import { loadAppConfig } from '../../src/config/app_config';
 import { getDb } from '../../src/db/client';
 import { salesDocuments } from '../../src/db/schema/sales/tables';
-import { applyIntegrationTestEnv, signPartnerRequest } from '../helpers/integration-hmac';
+import {
+  applyIntegrationTestEnv,
+  signPartnerRequest,
+} from '../helpers/integration-hmac';
 import { createTestApp, jsonAuthHeaders, uniqueSuffix } from '../helpers/app';
 import { canRunDbTests, INTEGRATION_TIMEOUT_MS } from '../helpers/env';
 import { createInventoryFixtures } from '../helpers/fixtures';
@@ -24,7 +27,11 @@ describe.skipIf(!canRunDbTests)('Nazdikwala online order operator APIs', () => {
     const secrets = applyIntegrationTestEnv();
     app = await createTestApp();
     link = await connectNazdikwalaForTests(app, secrets.platformSecret);
-    const fixtures = await createInventoryFixtures(app, link.ownerToken, suffix);
+    const fixtures = await createInventoryFixtures(
+      app,
+      link.ownerToken,
+      suffix,
+    );
     itemId = fixtures.itemId;
     unitShortName = fixtures.unitShortName;
 
@@ -69,7 +76,8 @@ describe.skipIf(!canRunDbTests)('Nazdikwala online order operator APIs', () => {
       payload: signed.payload,
     });
     expect(ingested.statusCode).toBe(202);
-    onlineOrderId = (ingested.json() as { online_order_id: string }).online_order_id;
+    onlineOrderId = (ingested.json() as { online_order_id: string })
+      .online_order_id;
   });
 
   afterAll(async () => {
@@ -140,9 +148,8 @@ describe.skipIf(!canRunDbTests)('Nazdikwala online order operator APIs', () => {
         headers: jsonAuthHeaders(link.ownerToken),
       });
       expect(list.statusCode).toBe(200);
-      const rows = (
-        list.json() as { data: { data: Array<{ id: string }> } }
-      ).data.data;
+      const rows = (list.json() as { data: { data: Array<{ id: string }> } })
+        .data.data;
       expect(rows.some((row) => row.id === onlineOrderId)).toBe(true);
     },
     INTEGRATION_TIMEOUT_MS,

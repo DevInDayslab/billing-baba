@@ -49,7 +49,8 @@ class _NazdikwalaNewOrderPopupCardState
   void didUpdateWidget(covariant NazdikwalaNewOrderPopupCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.order.id != widget.order.id ||
-        oldWidget.order.acceptanceExpiresAt != widget.order.acceptanceExpiresAt) {
+        oldWidget.order.acceptanceExpiresAt !=
+            widget.order.acceptanceExpiresAt) {
       if (widget.order.isAcceptanceExpired && !_expiredOverlayVisible) {
         setState(() => _expiredOverlayVisible = true);
       }
@@ -81,7 +82,11 @@ class _NazdikwalaNewOrderPopupCardState
   void _handleAcceptanceExpired() {
     if (!mounted) return;
     setState(() => _expiredOverlayVisible = true);
-    unawaited(ref.read(nazdikwalaOnlineOrdersProvider.notifier).refresh());
+    unawaited(
+      ref
+          .read(nazdikwalaOnlineOrdersProvider.notifier)
+          .refresh(fromNazdikwala: true),
+    );
   }
 
   bool get _showExpiredOverlay =>
@@ -95,7 +100,7 @@ class _NazdikwalaNewOrderPopupCardState
     final order = widget.order;
     final isBusy = widget.isBusy;
 
-     return Material(
+    return Material(
       elevation: 12,
       shadowColor: Colors.black.withValues(alpha: 0.22),
       borderRadius: BorderRadius.circular(16),
@@ -106,158 +111,166 @@ class _NazdikwalaNewOrderPopupCardState
         child: Stack(
           children: [
             Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: _accentSoft,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      LucideIcons.bellRing,
-                      color: _accent,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'NEW ORDER',
-                          style: AppTypography.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          order.displayOrderNumber,
-                          style: AppTypography.inter(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                            height: 1.15,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: isBusy ? null : () => notifier.dismissActive(),
-                    icon: const Icon(Icons.close, size: 20),
-                    tooltip: 'Close',
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                order.displaySubtitle,
-                style: AppTypography.inter(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              if (error != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  error,
-                  style: AppTypography.inter(
-                    fontSize: 12,
-                    color: AppColors.error,
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: isBusy ? null : () => notifier.rejectActive(),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: AppColors.divider),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: _accentSoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          LucideIcons.bellRing,
+                          color: _accent,
+                          size: 20,
+                        ),
                       ),
-                      child: const Text('Decline'),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  TextButton(
-                    onPressed: isBusy
-                        ? null
-                        : () {
-                            notifier.dismissActive();
-                            if (AppPlatform.current.isDesktop) {
-                              ref
-                                  .read(dashboardActiveTabProvider.notifier)
-                                  .select(DashboardHomeTab.myOnlineStore);
-                              context.go(AppRoutes.home);
-                            } else {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      const NazdikwalaOnlineOrdersScreen(),
-                                ),
-                              );
-                            }
-                          },
-                    child: const Text('View details'),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: isBusy ? null : () => notifier.acceptActive(),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _accent,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: isBusy
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'NEW ORDER',
+                              style: AppTypography.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textSecondary,
+                                letterSpacing: 0.6,
                               ),
-                            )
-                          : const Text('Accept'),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              order.displayOrderNumber,
+                              style: AppTypography.inter(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                                height: 1.15,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: isBusy
+                            ? null
+                            : () => notifier.dismissActive(),
+                        icon: const Icon(Icons.close, size: 20),
+                        tooltip: 'Close',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    order.displaySubtitle,
+                    style: AppTypography.inter(
+                      fontSize: 14,
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      error,
+                      style: AppTypography.inter(
+                        fontSize: 12,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: isBusy
+                              ? null
+                              : () => notifier.rejectActive(),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            side: const BorderSide(color: AppColors.divider),
+                          ),
+                          child: const Text('Decline'),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      TextButton(
+                        onPressed: isBusy
+                            ? null
+                            : () {
+                                notifier.dismissActive();
+                                if (AppPlatform.current.isDesktop) {
+                                  ref
+                                      .read(dashboardActiveTabProvider.notifier)
+                                      .select(DashboardHomeTab.myOnlineStore);
+                                  context.go(AppRoutes.home);
+                                } else {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          const NazdikwalaOnlineOrdersScreen(),
+                                    ),
+                                  );
+                                }
+                              },
+                        child: const Text('View details'),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: isBusy
+                              ? null
+                              : () => notifier.acceptActive(),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _accent,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          child: isBusy
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Accept'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Center(
+                    child: TextButton(
+                      onPressed: isBusy
+                          ? null
+                          : () => context.go(
+                              AppRoutes.settingsIntegrationsNazdikwala,
+                            ),
+                      child: Text(
+                        'Turn off in Settings → Nazdikwala',
+                        style: AppTypography.inter(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Center(
-                child: TextButton(
-                  onPressed: isBusy
-                      ? null
-                      : () => context.go(AppRoutes.settingsIntegrationsNazdikwala),
-                  child: Text(
-                    'Turn off in Settings → Nazdikwala',
-                    style: AppTypography.inter(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
             ),
             if (_showExpiredOverlay)
               Positioned.fill(

@@ -22,7 +22,8 @@ class _ItemCustomFieldsDialog extends StatefulWidget {
   final List<ItemCustomFieldSetting> initial;
 
   @override
-  State<_ItemCustomFieldsDialog> createState() => _ItemCustomFieldsDialogState();
+  State<_ItemCustomFieldsDialog> createState() =>
+      _ItemCustomFieldsDialogState();
 }
 
 class _ItemCustomFieldsDialogState extends State<_ItemCustomFieldsDialog> {
@@ -74,7 +75,11 @@ class _ItemCustomFieldsDialogState extends State<_ItemCustomFieldsDialog> {
                   builder: (context, constraints) {
                     final twoCol = constraints.maxWidth >= 520;
                     final children = <Widget>[];
-                    for (var i = 0; i < ItemFieldCatalog.customFieldCount; i++) {
+                    for (
+                      var i = 0;
+                      i < ItemFieldCatalog.customFieldCount;
+                      i++
+                    ) {
                       children.add(
                         _CustomFieldEditor(
                           index: i,
@@ -163,8 +168,7 @@ class _CustomFieldEditor extends StatelessWidget {
           children: [
             Checkbox(
               value: config.enabled,
-              onChanged: (v) =>
-                  onChanged(config.copyWith(enabled: v ?? false)),
+              onChanged: (v) => onChanged(config.copyWith(enabled: v ?? false)),
               activeColor: AppColors.primary,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
@@ -222,13 +226,16 @@ class _CustomFieldPlaceholderField extends StatefulWidget {
       _CustomFieldPlaceholderFieldState();
 }
 
-class _CustomFieldPlaceholderFieldState extends State<_CustomFieldPlaceholderField> {
+class _CustomFieldPlaceholderFieldState
+    extends State<_CustomFieldPlaceholderField> {
   late final TextEditingController _controller;
 
   @override
   void initState() {
     super.initState();
-    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(widget.index);
+    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
+      widget.index,
+    );
     _controller = TextEditingController(
       text: ItemVyaparLabelCodec.editorText(widget.config.placeholder, example),
     );
@@ -237,7 +244,9 @@ class _CustomFieldPlaceholderFieldState extends State<_CustomFieldPlaceholderFie
   @override
   void didUpdateWidget(covariant _CustomFieldPlaceholderField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(widget.index);
+    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
+      widget.index,
+    );
     final nextText = ItemVyaparLabelCodec.editorText(
       widget.config.placeholder,
       example,
@@ -256,7 +265,9 @@ class _CustomFieldPlaceholderFieldState extends State<_CustomFieldPlaceholderFie
 
   @override
   Widget build(BuildContext context) {
-    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(widget.index);
+    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
+      widget.index,
+    );
     return TextField(
       controller: _controller,
       enabled: widget.config.enabled,

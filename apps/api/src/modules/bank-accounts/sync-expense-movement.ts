@@ -7,7 +7,10 @@ import {
   postExpenseLedgerEntry,
   reverseExpenseLedgerEntry,
 } from '../purchases/expense-ledger.service';
-import { syncExpenseMovement, voidExpenseMovement } from './expense-movement.helper';
+import {
+  syncExpenseMovement,
+  voidExpenseMovement,
+} from './expense-movement.helper';
 import type { RowMutationInput } from '../sync/apply/sync-apply.types';
 
 export async function afterExpenseRowMutation(

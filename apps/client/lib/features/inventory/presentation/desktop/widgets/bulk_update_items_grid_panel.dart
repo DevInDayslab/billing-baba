@@ -925,7 +925,9 @@ class _BulkUpdateGrid extends StatelessWidget {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
+        borderSide: BorderSide(
+          color: AppColors.primary.withValues(alpha: 0.45),
+        ),
       ),
     );
   }

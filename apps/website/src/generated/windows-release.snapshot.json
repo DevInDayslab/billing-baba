@@ -1,4 +1,21 @@
 {
-  "status": "unavailable",
-  "reason": "No release snapshot yet"
+  "status": "ok",
+  "manifestUrl": "https://s3-public-presigner-production-30de.up.railway.app/updates/windows/version.json",
+  "release": {
+    "manifest": {
+      "latest_version": "1.3.4",
+      "latest_build": 1,
+      "min_supported_build": 1,
+      "installer_url": "https://s3-public-presigner-production-30de.up.railway.app/updates/windows/BillingBabaSetup-v1.3.4.exe",
+      "mac_installer_url": "https://s3-public-presigner-production-30de.up.railway.app/updates/windows/BillingBaba-macOS-v1.3.4.dmg",
+      "mac_sha256": "b6a8b18c33345030a9a855d49f9fe48da246fd7d683e26a04be2f8698d6e2317",
+      "sha256": "9e6b65f586e8c5be6d26603f5c0d09bda753248dfe646a2b6dc976c322778a37",
+      "release_notes": "Bug fixes and improvements",
+      "force_update": false,
+      "published_at": "2026-11-28T22:06:23Z"
+    },
+    "manifestUrl": "https://s3-public-presigner-production-30de.up.railway.app/updates/windows/version.json",
+    "publishedAt": "2026-11-28T22:06:23.000Z"
+  },
+  "fetchedAt": "2026-11-28T22:09:51.943Z"
 }

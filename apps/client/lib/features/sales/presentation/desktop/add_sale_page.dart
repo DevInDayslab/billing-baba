@@ -64,6 +64,7 @@ const _sectionGap = 16.0;
 const _addressFieldLines = 3;
 const _invoiceMetaWidth = 200.0;
 const _narrowBreakpoint = 720.0;
+
 /// Customer + phone share equal width (~30% narrower than the old 6/5 split).
 const _partyContactFieldFlex = 4;
 const _phoneRowTrailingSpacerFlex = 12;
@@ -243,7 +244,9 @@ class _AddSalePageState extends ConsumerState<DesktopAddSalePage> {
     String barcode,
     String sessionKey,
   ) async {
-    final handler = BarcodeScanHandler(debounce: BarcodeScanHandler.hidDebounce);
+    final handler = BarcodeScanHandler(
+      debounce: BarcodeScanHandler.hidDebounce,
+    );
     final serialRow = saleDocumentBarcodeSerialRow(ref, sessionKey);
     if (serialRow != null) {
       final result = await handler.process(
@@ -269,7 +272,9 @@ class _AddSalePageState extends ConsumerState<DesktopAddSalePage> {
           final line = form.items[serialRow];
           notifier.updateLineItem(
             serialRow,
-            line.copyWith(serialNo: _mergeSerialNo(line.serialNo, result.barcode)),
+            line.copyWith(
+              serialNo: _mergeSerialNo(line.serialNo, result.barcode),
+            ),
           );
         }
       }
@@ -543,35 +548,43 @@ class _PageHeader extends ConsumerWidget {
 
     return Row(
       children: [
-        if (showTitle) ...[
-          Flexible(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
+        // Left group fills all free space so the action icons below sit
+        // flush against the right edge (a Flexible title + Spacer would
+        // split the free space and strand the icons mid-row).
+        Expanded(
+          child: Row(
+            children: [
+              if (showTitle) ...[
+                Flexible(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+              ],
+              if (!readOnly)
+                _SaleTypeToggle(
+                  saleType: form.saleType,
+                  onChanged: notifier.toggleSaleType,
+                ),
+              if (!readOnly && features.wholesalePriceToggleOnInvoice) ...[
+                const SizedBox(width: AppSpacing.md),
+                FilterChip(
+                  label: const Text('Wholesale price'),
+                  selected: form.useWholesalePriceOnInvoice,
+                  onSelected: notifier.setUseWholesalePriceOnInvoice,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ],
           ),
-          const SizedBox(width: AppSpacing.md),
-        ],
-        if (!readOnly)
-          _SaleTypeToggle(
-            saleType: form.saleType,
-            onChanged: notifier.toggleSaleType,
-          ),
-        if (!readOnly && features.wholesalePriceToggleOnInvoice) ...[
-          const SizedBox(width: AppSpacing.md),
-          FilterChip(
-            label: const Text('Wholesale price'),
-            selected: form.useWholesalePriceOnInvoice,
-            onSelected: notifier.setUseWholesalePriceOnInvoice,
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
-        const Spacer(),
+        ),
         if (!readOnly && features.showProfitOnSaleInvoice)
           TextButton.icon(
             onPressed: () => showSaleInvoiceProfitDialog(
@@ -885,15 +898,16 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
         : null;
     final headerVisibility = ref.watch(saleTransactionHeaderVisibilityProvider);
     final transactionFeatures = ref.watch(saleTransactionFeaturesProvider);
-    final isLiteSale = ref.watch(saleTransactionTotalsSettingsProvider).isLiteSale;
-    final showEWayBill =
-        !isLiteSale && transactionFeatures.showEWayBillNumber;
+    final isLiteSale = ref
+        .watch(saleTransactionTotalsSettingsProvider)
+        .isLiteSale;
+    final showEWayBill = !isLiteSale && transactionFeatures.showEWayBillNumber;
     final selectedParty = form.partyId == null || form.partyId!.isEmpty
         ? null
         : ref
-            .watch(partiesListProvider)
-            .where((party) => party.id == form.partyId)
-            .firstOrNull;
+              .watch(partiesListProvider)
+              .where((party) => party.id == form.partyId)
+              .firstOrNull;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -936,8 +950,8 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
             },
           ),
         );
-        final billingNameOnInvoiceField = !isLiteSale &&
-                headerVisibility.showBillingNameOnInvoice
+        final billingNameOnInvoiceField =
+            !isLiteSale && headerVisibility.showBillingNameOnInvoice
             ? _LabeledField(
                 label: 'Billing Name (Optional)',
                 child: _SaleTextField(
@@ -1078,7 +1092,10 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                         ),
                         if (eWayBillField != null) ...[
                           const SizedBox(width: _sectionGap),
-                          Expanded(flex: _eWayBillRowFlex, child: eWayBillField),
+                          Expanded(
+                            flex: _eWayBillRowFlex,
+                            child: eWayBillField,
+                          ),
                         ],
                         Expanded(
                           flex: _addressRowTrailingSpacerFlex,
@@ -1131,7 +1148,9 @@ class _InvoiceDetailsFields extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final headerVisibility = ref.watch(saleTransactionHeaderVisibilityProvider);
     final transactionFeatures = ref.watch(saleTransactionFeaturesProvider);
-    final isLiteSale = ref.watch(saleTransactionTotalsSettingsProvider).isLiteSale;
+    final isLiteSale = ref
+        .watch(saleTransactionTotalsSettingsProvider)
+        .isLiteSale;
     final paymentTermOptions = ref.watch(salePaymentTermNameOptionsProvider);
     final form = ref.watch(addSaleFormProvider(sessionKey: sessionKey));
     final notifier = ref.read(
@@ -1156,8 +1175,7 @@ class _InvoiceDetailsFields extends ConsumerWidget {
     final fieldValue = isManualNumber ? form.invoiceNumber : displayNumber;
     final fieldReadOnly = !allowManualInvoiceToggle || !isManualNumber;
     final showPlaceOfSupply = ref.watch(gstPlaceOfSupplyEnabledProvider);
-    final allowEditDateTime =
-        headerVisibility.allowEditTransactionDateAndTime;
+    final allowEditDateTime = headerVisibility.allowEditTransactionDateAndTime;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1291,9 +1309,9 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           _LabeledField(
             label: 'State of supply',
             child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
+              value: form.stateOfSupply,
+              onSelected: notifier.updateStateOfSupply,
+            ),
           ),
         ],
         if (!isLiteSale && headerVisibility.showCustomerPoDetails) ...[
@@ -1433,7 +1451,8 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
                   onPressed: isBusy
                       ? null
                       : () => _runExclusive(
-                          () => _handleSendOnWhatsApp(context, docId, form.phone),
+                          () =>
+                              _handleSendOnWhatsApp(context, docId, form.phone),
                         ),
                   icon: const Icon(LucideIcons.messageCircle, size: 16),
                   label: const Text(
@@ -1734,12 +1753,11 @@ class _BottomActionBarState extends ConsumerState<_BottomActionBar> {
 
     final saved = ref.read(addSaleFormProvider(sessionKey: widget.sessionKey));
     final docId = saved.documentId;
-    final showPreview = ref.read(saleTransactionFeaturesProvider).showInvoicePreviewOnSave;
+    final showPreview = ref
+        .read(saleTransactionFeaturesProvider)
+        .showInvoicePreviewOnSave;
 
-    if (!widget.isEditing &&
-        showPreview &&
-        docId != null &&
-        docId.isNotEmpty) {
+    if (!widget.isEditing && showPreview && docId != null && docId.isNotEmpty) {
       await SaleInvoicePrintActions.preview(
         context,
         ref,
@@ -2106,7 +2124,9 @@ class _SaleTabsActiveFormLabelListener extends ConsumerWidget {
             previous?.billingName == next.billingName) {
           return;
         }
-        ref.read(saleTabsProvider().notifier).updateTabLabel(
+        ref
+            .read(saleTabsProvider().notifier)
+            .updateTabLabel(
               tabsState.activeIndex,
               saleTabLabelForForm(
                 saleNumber: tabsState.activeTab.saleNumber,

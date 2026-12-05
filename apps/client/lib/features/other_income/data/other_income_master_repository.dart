@@ -56,7 +56,10 @@ class OtherIncomeMasterRepository {
       if (items.isEmpty) {
         var page = 1;
         while (true) {
-          final response = await _remote.listIncomeItems(page: page, limit: 100);
+          final response = await _remote.listIncomeItems(
+            page: page,
+            limit: 100,
+          );
           for (final dto in response.items) {
             await _local.upsertOtherIncomeItemFromDto(businessId, dto);
           }
@@ -70,7 +73,9 @@ class OtherIncomeMasterRepository {
     }
   }
 
-  Future<PaginatedOtherIncomesDto> listOtherIncomes(OtherIncomeListQuery query) async {
+  Future<PaginatedOtherIncomesDto> listOtherIncomes(
+    OtherIncomeListQuery query,
+  ) async {
     final businessId = _requireBusinessId();
     await _hydrateIfEmpty(businessId);
     final all = await _local.listOtherIncomes(
@@ -99,7 +104,9 @@ class OtherIncomeMasterRepository {
     return remote;
   }
 
-  Future<OtherIncomeDto> createOtherIncome(CreateOtherIncomeRequest request) async {
+  Future<OtherIncomeDto> createOtherIncome(
+    CreateOtherIncomeRequest request,
+  ) async {
     assertLicensedMutation();
     final businessId = _requireBusinessId();
     final now = DateTime.now().toUtc();

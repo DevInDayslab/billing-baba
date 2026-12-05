@@ -12,7 +12,6 @@ export const SITE = {
   tagline: 'GST billing that keeps working when the internet doesn’t.',
   playStoreUrl: (import.meta.env?.VITE_PLAY_STORE_URL as string | undefined)?.trim() || '',
   appStoreUrl: (import.meta.env?.VITE_APP_STORE_URL as string | undefined)?.trim() || '',
-  macDownloadUrl: (import.meta.env?.VITE_MAC_DOWNLOAD_URL as string | undefined)?.trim() || '',
 };
 
 export const aiNotifyHref = `mailto:${SITE.supportEmail}?subject=${encodeURIComponent(
@@ -117,7 +116,7 @@ export const platformBySlug = (slug?: string) => PLATFORMS.find((p) => p.slug ==
 export function platformLink(id: PlatformId): string | null {
   if (id === 'android') return SITE.playStoreUrl || null;
   if (id === 'ios') return SITE.appStoreUrl || null;
-  if (id === 'macos') return SITE.macDownloadUrl || null;
+  // macOS resolves through the shared desktop release manifest.
   return null; // windows resolves through the release manifest
 }
 

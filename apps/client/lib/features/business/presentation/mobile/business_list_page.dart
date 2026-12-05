@@ -1,9 +1,11 @@
+import 'package:billing_baba/features/auth/presentation/shared/delete_account_flow.dart';
 import 'dart:async';
 
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/company_list_cloud_backup.dart';
@@ -77,42 +79,11 @@ class _MobileBusinessListPageState
     unawaited(ref.read(mobileBusinessPickerProvider.notifier).refresh());
   }
 
-  Future<void> _onDeleteAccount() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete account'),
-        content: const Text(
-          'This permanently deletes your account and all businesses. '
-          "You can't undo this.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete account'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await ref.read(authProvider.notifier).deleteAccount();
-      ref.read(mobileBusinessSelectionProvider.notifier).reset();
-      if (!mounted) return;
-      context.go(AppRoutes.login);
-    } on Object catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(OfflineUiMessages.messageFor(error))),
-      );
-    }
-  }
+  Future<void> _onDeleteAccount() => DeleteAccountFlow.start(
+    context,
+    ref,
+    onDeleted: () => ref.read(mobileBusinessSelectionProvider.notifier).reset(),
+  );
 
   Future<void> _onLogout() async {
     final confirmed = await showDialog<bool>(
@@ -217,6 +188,12 @@ class _MobileBusinessListPageState
         if (!mounted || updated != true) return;
         _reloadCompanies();
       case CompanyCardMenuAction.delete:
+        final passcode = await confirmCompanyPasscode(
+          context,
+          businessId: entry.id,
+          companyName: entry.name,
+        );
+        if (!mounted || passcode == CompanyPasscodeResult.denied) return;
         final confirmed = await showDeleteBusinessDialog(
           context,
           companyName: entry.name,
@@ -224,27 +201,33 @@ class _MobileBusinessListPageState
         if (!mounted || confirmed != true) return;
 
         final container = ProviderScope.containerOf(context, listen: false);
+        final messenger = ScaffoldMessenger.of(context);
+        final undoPendingMark = container
+            .read(mobileBusinessPickerProvider.notifier)
+            .markPendingDeletion(entry.id);
         try {
-          await container
+          final deletion = container
               .read(businessListProvider.notifier)
               .scheduleBusinessDeletion(entry.id);
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             SnackBar(
               content: Text(
                 '${entry.name} scheduled for deletion in 30 days',
               ),
             ),
           );
+          await deletion;
+          if (!context.mounted) return;
           _reloadCompanies();
         } on Object catch (error) {
+          undoPendingMark();
           if (!context.mounted) return;
           final message = error is DioException
               ? ApiErrorParser.userFacingMessage(error)
               : 'Could not delete company. Please try again.';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message)),
-          );
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message)));
         }
       case CompanyCardMenuAction.manageUsers:
         if (!context.mounted) return;

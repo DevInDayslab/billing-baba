@@ -9,7 +9,11 @@ import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// One catalog item rate taken from a finalized sale line.
-typedef SaleTxnItemPrice = ({String itemId, double pricePerUnit, bool priceIsTaxInclusive});
+typedef SaleTxnItemPrice = ({
+  String itemId,
+  double pricePerUnit,
+  bool priceIsTaxInclusive,
+});
 
 /// Item Settings → Update sale price from transaction: push line rates to inventory.
 Future<void> applyUpdateSalePriceFromTransaction(
@@ -80,7 +84,9 @@ bool _shouldUpdateCatalogPrice(InventoryItem? item, SaleTxnItemPrice txn) {
   return (txn.pricePerUnit - (item.salePrice ?? 0)).abs() > epsilon;
 }
 
-Iterable<SaleTxnItemPrice> saleTxnPricesFromSaleLines(Iterable<SaleLineItem> items) {
+Iterable<SaleTxnItemPrice> saleTxnPricesFromSaleLines(
+  Iterable<SaleLineItem> items,
+) {
   return [
     for (final line in items)
       if (line.itemId != null && line.itemId!.isNotEmpty)

@@ -10,11 +10,16 @@ class CommonInvoiceToggles extends StatefulWidget {
   const CommonInvoiceToggles({
     required this.settings,
     required this.onUpdate,
+    this.showBankDetails = true,
     super.key,
   });
 
   final PrintSettings settings;
   final ValueChanged<PrintSettingsUpdater> onUpdate;
+
+  /// False for the GST commercial and Modern templates, which do not print
+  /// bank details.
+  final bool showBankDetails;
 
   @override
   State<CommonInvoiceToggles> createState() => _CommonInvoiceTogglesState();
@@ -149,17 +154,19 @@ class _CommonInvoiceTogglesState extends State<CommonInvoiceToggles> {
           thickness: 1,
           color: listPanelCardBorder,
         ),
-        _ToggleRow(
-          label: 'Print Bank Details',
-          value: settings.printBankDetails,
-          onChanged: (value) =>
-              _update((s) => s.copyWith(printBankDetails: value)),
-        ),
-        const Divider(
-          height: 1,
-          thickness: 1,
-          color: listPanelCardBorder,
-        ),
+        if (widget.showBankDetails) ...[
+          _ToggleRow(
+            label: 'Print Bank Details',
+            value: settings.printBankDetails,
+            onChanged: (value) =>
+                _update((s) => s.copyWith(printBankDetails: value)),
+          ),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: listPanelCardBorder,
+          ),
+        ],
         _ToggleRow(
           label: 'Print Terms',
           value: settings.printTermsAndConditions,

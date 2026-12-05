@@ -15,11 +15,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Polls Nazdikwala for pending orders and mirrors new ones into the app bell.
 final nazdikwalaOnlineOrderNotificationWatcherProvider =
     Provider<_NazdikwalaOnlineOrderNotificationWatcher>((ref) {
-  final watcher = _NazdikwalaOnlineOrderNotificationWatcher(ref);
-  ref.onDispose(watcher.dispose);
-  watcher.start();
-  return watcher;
-});
+      final watcher = _NazdikwalaOnlineOrderNotificationWatcher(ref);
+      ref.onDispose(watcher.dispose);
+      watcher.start();
+      return watcher;
+    });
 
 class _NazdikwalaOnlineOrderNotificationWatcher {
   _NazdikwalaOnlineOrderNotificationWatcher(this._ref);
@@ -102,8 +102,9 @@ class _NazdikwalaOnlineOrderNotificationWatcher {
     if (businessId == null) return;
 
     try {
-      final repo =
-          await _ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      final repo = await _ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
       final pending = await repo.listOnlineOrders(status: 'pending');
       final storage = await _ref.read(storageServiceProvider.future);
       for (final order in pending) {
@@ -130,8 +131,9 @@ class _NazdikwalaOnlineOrderNotificationWatcher {
     }
 
     try {
-      final repo =
-          await _ref.read(nazdikwalaIntegrationRepositoryProvider.future);
+      final repo = await _ref.read(
+        nazdikwalaIntegrationRepositoryProvider.future,
+      );
       final pending = await repo.listOnlineOrders(status: 'pending');
       final newcomers = pending.where(_isNotifiable).toList();
       if (newcomers.isEmpty) return;
@@ -158,8 +160,9 @@ class _NazdikwalaOnlineOrderNotificationWatcher {
     if (businessId == null) return;
 
     try {
-      final notificationService =
-          await _ref.read(notificationServiceProvider.future);
+      final notificationService = await _ref.read(
+        notificationServiceProvider.future,
+      );
       await notificationService.createNotification(
         title: 'New order · ${order.displayOrderNumber}',
         body: order.displaySubtitle,

@@ -59,8 +59,8 @@ class CreateBusinessFormState {
           ? 0
           : submitProgress ?? this.submitProgress,
       submitStage: clearSubmitFeedback ? null : submitStage ?? this.submitStage,
-      submitSucceeded: !clearSubmitFeedback &&
-          (submitSucceeded ?? this.submitSucceeded),
+      submitSucceeded:
+          !clearSubmitFeedback && (submitSucceeded ?? this.submitSucceeded),
       fieldErrors: clearFieldErrors
           ? const {}
           : fieldErrors ?? this.fieldErrors,

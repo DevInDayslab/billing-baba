@@ -31,11 +31,11 @@ PurchaseBillTotals computePurchaseBillTotals({
       ? _billTax(taxOption: form.taxOption, subtotal: discountedSubtotal)
       : form.items.fold<double>(0, (sum, item) => sum + item.lineTax);
 
-  final rawGrandTotal = settings.transactionWiseTax &&
-          isBillLevelTaxActive(form.taxOption)
+  final rawGrandTotal =
+      settings.transactionWiseTax && isBillLevelTaxActive(form.taxOption)
       ? discountedSubtotal + totalTax
       : form.items.fold<double>(0, (sum, item) => sum + item.amount) -
-          transactionDiscountAmount;
+            transactionDiscountAmount;
 
   final roundEnabled = settings.roundOffTransactionAmount && form.roundOff;
   final roundOffAmount = transactionRoundOffDelta(

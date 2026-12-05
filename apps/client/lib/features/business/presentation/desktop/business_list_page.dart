@@ -6,6 +6,7 @@ import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -49,7 +50,12 @@ class DesktopBusinessListPage extends ConsumerStatefulWidget {
 
 /// Preview card id removed — shared companies come from [companyDirectoryProvider].
 
-enum _CompanyScopeFilter { all, myCompanies, sharedCompanies, inactiveCompanies }
+enum _CompanyScopeFilter {
+  all,
+  myCompanies,
+  sharedCompanies,
+  inactiveCompanies,
+}
 
 class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   static const _headerColor = Color(0xFF1A1A2E);
@@ -126,9 +132,8 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
       _CompanyScopeFilter.all => entries,
       _CompanyScopeFilter.inactiveCompanies =>
         entries.where((entry) => entry.isInactiveListingEntry).toList(),
-      _CompanyScopeFilter.myCompanies => entries
-          .where((entry) => entry.relationship.isOwner)
-          .toList(),
+      _CompanyScopeFilter.myCompanies =>
+        entries.where((entry) => entry.relationship.isOwner).toList(),
       _CompanyScopeFilter.sharedCompanies =>
         entries.where((entry) => entry.isSharedTab).toList(),
     };
@@ -150,10 +155,12 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
 
   List<CompanyListEntry> _sortForDisplay(List<CompanyListEntry> entries) {
     if (_scopeFilter == _CompanyScopeFilter.inactiveCompanies) {
-      final markedInactive =
-          entries.where((entry) => entry.isMarkedInactive).toList();
-      final pendingDeletion =
-          entries.where((entry) => entry.isPendingDeletion).toList();
+      final markedInactive = entries
+          .where((entry) => entry.isMarkedInactive)
+          .toList();
+      final pendingDeletion = entries
+          .where((entry) => entry.isPendingDeletion)
+          .toList();
       return [...markedInactive, ...pendingDeletion];
     }
     final owned = entries.where((entry) => entry.relationship.isOwner).toList();
@@ -178,6 +185,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
       return entry.copyWith(
         createdAt: entry.createdAt ?? stats.createdAt,
         salesLastWeek: entry.salesLastWeek ?? stats.salesLastWeek,
+        lastSaleAt: stats.lastTransactionAt ?? entry.lastSaleAt,
       );
     }).toList();
   }
@@ -236,6 +244,12 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
         if (!mounted || updated != true) return;
         ref.invalidate(companyDirectoryProvider);
       case CompanyCardMenuAction.delete:
+        final passcode = await confirmCompanyPasscode(
+          context,
+          businessId: entry.id,
+          companyName: entry.name,
+        );
+        if (!mounted || passcode == CompanyPasscodeResult.denied) return;
         final confirmed = await showDeleteBusinessDialog(
           context,
           companyName: entry.name,
@@ -243,27 +257,29 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
         if (!mounted || confirmed != true) return;
 
         final container = ProviderScope.containerOf(context, listen: false);
+        final messenger = ScaffoldMessenger.of(context);
         try {
-          await container
+          final deletion = container
               .read(businessListProvider.notifier)
               .scheduleBusinessDeletion(entry.id);
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             SnackBar(
               content: Text(
                 '${entry.name} scheduled for deletion in 30 days',
               ),
             ),
           );
+          await deletion;
+          if (!context.mounted) return;
           ref.invalidate(companyDirectoryProvider);
         } on Object catch (error) {
           if (!context.mounted) return;
           final message = error is DioException
               ? ApiErrorParser.userFacingMessage(error)
               : 'Could not delete company. Please try again.';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message)),
-          );
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message)));
         }
       case CompanyCardMenuAction.manageUsers:
         if (!context.mounted) return;
@@ -429,10 +445,12 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
     final businesses = ref.watch(businessListProvider).asData?.value;
     final phoneNumber = ref.watch(loggedInPhoneProvider);
     final localStats = ref.watch(companyListLocalStatsProvider).value ?? {};
-    final syncOverrides = ref.watch(companyListSyncOverridesProvider).value ?? {};
+    final syncOverrides =
+        ref.watch(companyListSyncOverridesProvider).value ?? {};
     final inactiveIds = ref.watch(companyListInactiveProvider).value ?? {};
-    final canCreateBusiness =
-        ref.watch(accountCompanyAccessProvider).canCreateBusiness;
+    final canCreateBusiness = ref
+        .watch(accountCompanyAccessProvider)
+        .canCreateBusiness;
 
     SwitchCompanyDebugLog.lifecycle(
       'BusinessListPage',
@@ -701,7 +719,11 @@ class _Header extends StatelessWidget {
                       const SizedBox(width: AppSpacing.md),
                       FilledButton.icon(
                         onPressed: onCreate,
-                        icon: const Icon(Icons.add, size: 18, color: Colors.white),
+                        icon: const Icon(
+                          Icons.add,
+                          size: 18,
+                          color: Colors.white,
+                        ),
                         label: const Text(
                           'Create Business',
                           style: TextStyle(color: Colors.white),
@@ -963,7 +985,8 @@ class _CompanyListBody extends ConsumerWidget {
                 menuListing: _menuListingFor(entry),
                 backupUi: backupByCompany[entry.id],
                 onOpen: () => onOpen(entry),
-                onAccept: entry.relationship.isPending &&
+                onAccept:
+                    entry.relationship.isPending &&
                         !entry.relationship.isExpired
                     ? () => onAction(entry, CompanyCardMenuAction.accept)
                     : null,

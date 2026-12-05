@@ -246,7 +246,8 @@ class _SaleProductGridState extends State<_SaleProductGrid> {
       builder: (context, constraints) {
         final columns = saleProductColumnCount(constraints.maxWidth);
         final gap = AppSpacing.sm;
-        final cardWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        final cardWidth =
+            (constraints.maxWidth - gap * (columns - 1)) / columns;
 
         return DesktopScrollbar(
           controller: _scrollController,

@@ -27,8 +27,7 @@ class MobilePartyTransactionSettingsPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final showPaymentReminder =
-        ref.watch(partyPaymentReminderEnabledProvider);
+    final showPaymentReminder = ref.watch(partyPaymentReminderEnabledProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

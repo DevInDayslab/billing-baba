@@ -1,8 +1,8 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
+import 'package:billing_baba/shared/utils/date_input_formatter.dart';
 import 'package:billing_baba/shared/widgets/forms/form_control_decoration.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 const _selectedDayFill = Color(0xFF212121);
@@ -50,6 +50,7 @@ class SaleSingleDatePickerAnchor extends StatefulWidget {
   final Widget child;
   final DateTime? selectedDate;
   final ValueChanged<DateTime> onDateSelected;
+
   /// Inclusive upper bound; days after this are not selectable.
   final DateTime? lastDate;
 
@@ -216,45 +217,8 @@ String formatSaleSingleDate(DateTime? date) {
 }
 
 /// Formats typed digits into `dd/MM/yyyy` (max 8 digits).
-class SaleSingleDateMaskFormatter extends TextInputFormatter {
-  const SaleSingleDateMaskFormatter();
-
-  static const _maxDigits = 8;
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length > _maxDigits) {
-      return oldValue;
-    }
-
-    final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (i == 2 || i == 4) buffer.write('/');
-      buffer.write(digits[i]);
-    }
-    final text = buffer.toString();
-
-    var offset = newValue.selection.end;
-    final oldDigits = oldValue.text.replaceAll(RegExp(r'\D'), '').length;
-    final newDigits = digits.length;
-    if (newDigits > oldDigits) {
-      offset = text.length;
-    } else {
-      offset = offset.clamp(0, text.length);
-    }
-
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: offset),
-    );
-  }
-}
-
-const saleSingleDateMaskFormatter = SaleSingleDateMaskFormatter();
+const DateInputMaskFormatter saleSingleDateMaskFormatter =
+    DateInputMaskFormatter.ddMMyyyy;
 
 DateTime? parseSaleSingleDateInput(String value) {
   final trimmed = value.trim();
@@ -287,6 +251,7 @@ class SaleEditableSingleDateField extends StatefulWidget {
   final InputDecoration? decoration;
   final String hintText;
   final TextStyle? style;
+
   /// Inclusive upper bound; typed and picked dates are clamped to this day.
   final DateTime? lastDate;
 
@@ -418,7 +383,7 @@ class _SaleEditableSingleDateFieldState
         style: widget.style ?? saleFieldTextStyle,
         decoration: decoration,
         keyboardType: TextInputType.number,
-        inputFormatters: [saleSingleDateMaskFormatter],
+        inputFormatters: const [saleSingleDateMaskFormatter],
         onChanged: _onTextChanged,
         onEditingComplete: _commitTypedDateOrRevert,
         onTapOutside: (_) => _commitTypedDateOrRevert(),

@@ -256,7 +256,9 @@ class _HistoryHeadButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
               color: _inactiveTabBackground,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(8),
+              ),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,

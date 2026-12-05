@@ -40,7 +40,10 @@ const bbInboundPlatform =
   '';
 
 function hmac(secret: string, timestamp: string, body: string): string {
-  return crypto.createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${timestamp}.${body}`)
+    .digest('hex');
 }
 
 function signPlatform(secret: string, body: unknown) {
@@ -99,7 +102,9 @@ function record(row: Row) {
 
 async function main() {
   if (!bbBase || !nwBase || !nwPlatform) {
-    throw new Error('Missing BB_E2E_URL / NAZDIKWALA_E2E_URL / platform secrets in .acceptance.env');
+    throw new Error(
+      'Missing BB_E2E_URL / NAZDIKWALA_E2E_URL / platform secrets in .acceptance.env',
+    );
   }
 
   const bbLogin = await req(`${bbBase}/auth/dev-login`, {
@@ -107,8 +112,8 @@ async function main() {
     headers: { 'content-type': 'application/json' },
     body: '{}',
   });
-  const ownerToken = (bbLogin.json as { data?: { access_token?: string } })?.data
-    ?.access_token;
+  const ownerToken = (bbLogin.json as { data?: { access_token?: string } })
+    ?.data?.access_token;
   if (!ownerToken) throw new Error(`BB dev-login failed: ${bbLogin.status}`);
 
   const me = await req(`${bbBase}/auth/me`, {
@@ -146,31 +151,45 @@ async function main() {
     }),
   });
 
-  const authHdr = { authorization: `Bearer ${ownerToken}`, 'content-type': 'application/json' };
-  const vendorHdr = { authorization: `Bearer ${vendorJwt}`, 'content-type': 'application/json' };
+  const authHdr = {
+    authorization: `Bearer ${ownerToken}`,
+    'content-type': 'application/json',
+  };
+  const vendorHdr = {
+    authorization: `Bearer ${vendorJwt}`,
+    'content-type': 'application/json',
+  };
 
   async function ensureDisconnected() {
     const st = await req(`${bbBase}/integrations/nazdikwala/status`, {
       headers: { authorization: `Bearer ${ownerToken}` },
     });
-    const connected = (st.json as { data?: { connected?: boolean } })?.data?.connected;
+    const connected = (st.json as { data?: { connected?: boolean } })?.data
+      ?.connected;
     if (connected) {
       await req(`${bbBase}/integrations/nazdikwala/disconnect`, {
         method: 'POST',
         headers: authHdr,
-        body: JSON.stringify({ schema_version: 1, idempotency_key: crypto.randomUUID() }),
+        body: JSON.stringify({
+          schema_version: 1,
+          idempotency_key: crypto.randomUUID(),
+        }),
       });
     }
     const nwSt = await req(`${nwBase}/vendors/me/integrations/billing-baba`, {
       headers: { authorization: `Bearer ${vendorJwt}` },
     });
     const nwConnected =
-      (nwSt.json as { data?: { status?: string } })?.data?.status === 'CONNECTED';
+      (nwSt.json as { data?: { status?: string } })?.data?.status ===
+      'CONNECTED';
     if (nwConnected) {
       await req(`${nwBase}/vendors/me/integrations/billing-baba/disconnect`, {
         method: 'POST',
         headers: vendorHdr,
-        body: JSON.stringify({ schema_version: 1, idempotency_key: crypto.randomUUID() }),
+        body: JSON.stringify({
+          schema_version: 1,
+          idempotency_key: crypto.randomUUID(),
+        }),
       });
     }
   }
@@ -178,15 +197,18 @@ async function main() {
   await ensureDisconnected();
 
   // --- Invalid auth samples ---
-  const noAuthInit = await req(`${bbBase}/integrations/nazdikwala/link/initiate`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      schema_version: 1,
-      business_id: businessId,
-      idempotency_key: crypto.randomUUID(),
-    }),
-  });
+  const noAuthInit = await req(
+    `${bbBase}/integrations/nazdikwala/link/initiate`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        schema_version: 1,
+        business_id: businessId,
+        idempotency_key: crypto.randomUUID(),
+      }),
+    },
+  );
   record({
     platform: 'BB',
     endpoint: '/integrations/nazdikwala/link/initiate',
@@ -195,15 +217,18 @@ async function main() {
     invalidAuth: String(noAuthInit.status),
   });
 
-  const badPlatform = await req(`${bbBase}/integrations/nazdikwala/link/authorize`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-integration-timestamp': String(Math.floor(Date.now() / 1000)),
-      'x-integration-signature': 'deadbeef',
+  const badPlatform = await req(
+    `${bbBase}/integrations/nazdikwala/link/authorize`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-integration-timestamp': String(Math.floor(Date.now() / 1000)),
+        'x-integration-signature': 'deadbeef',
+      },
+      body: JSON.stringify({ schema_version: 1 }),
     },
-    body: JSON.stringify({ schema_version: 1 }),
-  });
+  );
   record({
     platform: 'BB',
     endpoint: '/integrations/nazdikwala/link/authorize',
@@ -212,11 +237,14 @@ async function main() {
     invalidAuth: String(badPlatform.status),
   });
 
-  const badNwPlatform = await req(`${nwBase}/integrations/billing-baba/platform/ping`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ schema_version: 1 }),
-  });
+  const badNwPlatform = await req(
+    `${nwBase}/integrations/billing-baba/platform/ping`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ schema_version: 1 }),
+    },
+  );
   record({
     platform: 'NW',
     endpoint: '/integrations/billing-baba/platform/ping',
@@ -225,9 +253,12 @@ async function main() {
     invalidAuth: String(badNwPlatform.status),
   });
 
-  const badVendor = await req(`${nwBase}/vendors/me/integrations/billing-baba`, {
-    headers: { authorization: 'Bearer invalid' },
-  });
+  const badVendor = await req(
+    `${nwBase}/vendors/me/integrations/billing-baba`,
+    {
+      headers: { authorization: 'Bearer invalid' },
+    },
+  );
   record({
     platform: 'NW',
     endpoint: '/vendors/me/integrations/billing-baba',
@@ -237,11 +268,17 @@ async function main() {
   });
 
   // --- NW connect ---
-  const connect = await req(`${nwBase}/vendors/me/integrations/billing-baba/connect`, {
-    method: 'POST',
-    headers: vendorHdr,
-    body: JSON.stringify({ schema_version: 1, idempotency_key: crypto.randomUUID() }),
-  });
+  const connect = await req(
+    `${nwBase}/vendors/me/integrations/billing-baba/connect`,
+    {
+      method: 'POST',
+      headers: vendorHdr,
+      body: JSON.stringify({
+        schema_version: 1,
+        idempotency_key: crypto.randomUUID(),
+      }),
+    },
+  );
   record({
     platform: 'NW',
     endpoint: '/vendors/me/integrations/billing-baba/connect',
@@ -271,10 +308,12 @@ async function main() {
       idempotency_key: idem,
     }),
   });
-  const initBody = init1.json as { data?: { link_challenge_id?: string; challenge_code?: string } };
+  const initBody = init1.json as {
+    data?: { link_challenge_id?: string; challenge_code?: string };
+  };
   const sameChallenge =
-    (init2.json as { data?: { link_challenge_id?: string } })?.data?.link_challenge_id ===
-    initBody.data?.link_challenge_id;
+    (init2.json as { data?: { link_challenge_id?: string } })?.data
+      ?.link_challenge_id === initBody.data?.link_challenge_id;
   record({
     platform: 'BB',
     endpoint: '/integrations/nazdikwala/link/initiate',
@@ -311,7 +350,8 @@ async function main() {
       }),
     },
   );
-  const completeData = (complete.json as { data?: Record<string, unknown> })?.data;
+  const completeData = (complete.json as { data?: Record<string, unknown> })
+    ?.data;
   const integrationId = String(completeData?.integration_id ?? '');
   const partnerSecret = String(completeData?.partner_secret ?? '');
   record({
@@ -320,7 +360,10 @@ async function main() {
     method: 'POST',
     valid: `${complete.status}`,
     invalidAuth: '401',
-    notes: complete.status === 200 ? `integration_id=${integrationId}` : complete.text.slice(0, 120),
+    notes:
+      complete.status === 200
+        ? `integration_id=${integrationId}`
+        : complete.text.slice(0, 120),
   });
 
   // --- Status ---
@@ -348,11 +391,14 @@ async function main() {
 
   // --- Platform pings ---
   const nwPingSigned = signPlatform(bbInboundPlatform, { schema_version: 1 });
-  const nwPing = await req(`${nwBase}/integrations/billing-baba/platform/ping`, {
-    method: 'POST',
-    headers: nwPingSigned.headers,
-    body: nwPingSigned.payload,
-  });
+  const nwPing = await req(
+    `${nwBase}/integrations/billing-baba/platform/ping`,
+    {
+      method: 'POST',
+      headers: nwPingSigned.headers,
+      body: nwPingSigned.payload,
+    },
+  );
   record({
     platform: 'NW',
     endpoint: '/integrations/billing-baba/platform/ping',
@@ -375,26 +421,35 @@ async function main() {
 
   const partnerBody = { schema_version: 1 };
   const partnerSigned = signPartner(partnerSecret, integrationId, partnerBody);
-  const bbPartnerPing = await req(`${bbBase}/integrations/nazdikwala/partner/ping`, {
-    method: 'POST',
-    headers: partnerSigned.headers,
-    body: partnerSigned.payload,
-  });
+  const bbPartnerPing = await req(
+    `${bbBase}/integrations/nazdikwala/partner/ping`,
+    {
+      method: 'POST',
+      headers: partnerSigned.headers,
+      body: partnerSigned.payload,
+    },
+  );
   record({
     platform: 'BB',
     endpoint: '/integrations/nazdikwala/partner/ping',
     method: 'POST',
     valid: `${bbPartnerPing.status}`,
     invalidAuth: '401',
-    notes: bbPing.status !== 200 ? undefined : `wrong-sig probe ${bbPing.status}`,
+    notes:
+      bbPing.status !== 200 ? undefined : `wrong-sig probe ${bbPing.status}`,
   });
 
-  const nwPartnerSigned = signPartner(partnerSecret, integrationId, { schema_version: 1 });
-  const nwPartnerPing = await req(`${nwBase}/integrations/billing-baba/partner/ping`, {
-    method: 'POST',
-    headers: nwPartnerSigned.headers,
-    body: nwPartnerSigned.payload,
+  const nwPartnerSigned = signPartner(partnerSecret, integrationId, {
+    schema_version: 1,
   });
+  const nwPartnerPing = await req(
+    `${nwBase}/integrations/billing-baba/partner/ping`,
+    {
+      method: 'POST',
+      headers: nwPartnerSigned.headers,
+      body: nwPartnerSigned.payload,
+    },
+  );
   record({
     platform: 'NW',
     endpoint: '/integrations/billing-baba/partner/ping',
@@ -405,16 +460,22 @@ async function main() {
 
   // --- Credential rotate (JWT) ---
   const rotKey = crypto.randomUUID();
-  const bbRotate = await req(`${bbBase}/integrations/nazdikwala/credentials/rotate`, {
-    method: 'POST',
-    headers: authHdr,
-    body: JSON.stringify({ schema_version: 1, idempotency_key: rotKey }),
-  });
-  const bbRotate2 = await req(`${bbBase}/integrations/nazdikwala/credentials/rotate`, {
-    method: 'POST',
-    headers: authHdr,
-    body: JSON.stringify({ schema_version: 1, idempotency_key: rotKey }),
-  });
+  const bbRotate = await req(
+    `${bbBase}/integrations/nazdikwala/credentials/rotate`,
+    {
+      method: 'POST',
+      headers: authHdr,
+      body: JSON.stringify({ schema_version: 1, idempotency_key: rotKey }),
+    },
+  );
+  const bbRotate2 = await req(
+    `${bbBase}/integrations/nazdikwala/credentials/rotate`,
+    {
+      method: 'POST',
+      headers: authHdr,
+      body: JSON.stringify({ schema_version: 1, idempotency_key: rotKey }),
+    },
+  );
   record({
     platform: 'BB',
     endpoint: '/integrations/nazdikwala/credentials/rotate',
@@ -441,11 +502,17 @@ async function main() {
   });
 
   // --- BB platform secret rotate (JWT owner) ---
-  const platRot = await req(`${bbBase}/integrations/nazdikwala/platform-secret/rotate`, {
-    method: 'POST',
-    headers: authHdr,
-    body: JSON.stringify({ schema_version: 1, idempotency_key: crypto.randomUUID() }),
-  });
+  const platRot = await req(
+    `${bbBase}/integrations/nazdikwala/platform-secret/rotate`,
+    {
+      method: 'POST',
+      headers: authHdr,
+      body: JSON.stringify({
+        schema_version: 1,
+        idempotency_key: crypto.randomUUID(),
+      }),
+    },
+  );
   record({
     platform: 'BB',
     endpoint: '/integrations/nazdikwala/platform-secret/rotate',
@@ -458,7 +525,10 @@ async function main() {
   const bbDisc = await req(`${bbBase}/integrations/nazdikwala/disconnect`, {
     method: 'POST',
     headers: authHdr,
-    body: JSON.stringify({ schema_version: 1, idempotency_key: crypto.randomUUID() }),
+    body: JSON.stringify({
+      schema_version: 1,
+      idempotency_key: crypto.randomUUID(),
+    }),
   });
   record({
     platform: 'BB',
@@ -468,11 +538,17 @@ async function main() {
     invalidAuth: '401',
   });
 
-  const nwDisc = await req(`${nwBase}/vendors/me/integrations/billing-baba/disconnect`, {
-    method: 'POST',
-    headers: vendorHdr,
-    body: JSON.stringify({ schema_version: 1, idempotency_key: crypto.randomUUID() }),
-  });
+  const nwDisc = await req(
+    `${nwBase}/vendors/me/integrations/billing-baba/disconnect`,
+    {
+      method: 'POST',
+      headers: vendorHdr,
+      body: JSON.stringify({
+        schema_version: 1,
+        idempotency_key: crypto.randomUUID(),
+      }),
+    },
+  );
   record({
     platform: 'NW',
     endpoint: '/vendors/me/integrations/billing-baba/disconnect',
@@ -485,9 +561,12 @@ async function main() {
   const vendorId = (
     nwStatus.json as { data?: { billing_baba_business_id?: string } }
   )?.data;
-  const nwVendorRow = await req(`${nwBase}/vendors/me/integrations/billing-baba`, {
-    headers: { authorization: `Bearer ${vendorJwt}` },
-  });
+  const nwVendorRow = await req(
+    `${nwBase}/vendors/me/integrations/billing-baba`,
+    {
+      headers: { authorization: `Bearer ${vendorJwt}` },
+    },
+  );
   void vendorId;
 
   const bbStatusDisc = await req(`${bbBase}/integrations/nazdikwala/status`, {
@@ -514,11 +593,17 @@ async function main() {
     notes: reconnVendor ? undefined : 'no vendor id in status',
   });
 
-  const nwReconn = await req(`${nwBase}/vendors/me/integrations/billing-baba/reconnect`, {
-    method: 'POST',
-    headers: vendorHdr,
-    body: JSON.stringify({ schema_version: 1, idempotency_key: crypto.randomUUID() }),
-  });
+  const nwReconn = await req(
+    `${nwBase}/vendors/me/integrations/billing-baba/reconnect`,
+    {
+      method: 'POST',
+      headers: vendorHdr,
+      body: JSON.stringify({
+        schema_version: 1,
+        idempotency_key: crypto.randomUUID(),
+      }),
+    },
+  );
   record({
     platform: 'NW',
     endpoint: '/vendors/me/integrations/billing-baba/reconnect',
@@ -558,7 +643,9 @@ async function main() {
       idempotency_key: crypto.randomUUID(),
     }),
   });
-  const ib = initB.json as { data?: { link_challenge_id?: string; challenge_code?: string } };
+  const ib = initB.json as {
+    data?: { link_challenge_id?: string; challenge_code?: string };
+  };
   const vendorForAuth = reconnVendor ?? crypto.randomUUID();
   const authBody = {
     schema_version: 1 as const,
@@ -568,11 +655,14 @@ async function main() {
     idempotency_key: crypto.randomUUID(),
   };
   const authSigned = signPlatform(nwPlatform, authBody);
-  const authorize = await req(`${bbBase}/integrations/nazdikwala/link/authorize`, {
-    method: 'POST',
-    headers: authSigned.headers,
-    body: authSigned.payload,
-  });
+  const authorize = await req(
+    `${bbBase}/integrations/nazdikwala/link/authorize`,
+    {
+      method: 'POST',
+      headers: authSigned.headers,
+      body: authSigned.payload,
+    },
+  );
   record({
     platform: 'BB',
     endpoint: '/integrations/nazdikwala/link/authorize',
@@ -596,11 +686,14 @@ async function main() {
       idempotency_key: crypto.randomUUID(),
     };
     const completeSigned = signPlatform(nwPlatform, completeBody);
-    const bbComplete = await req(`${bbBase}/integrations/nazdikwala/link/complete`, {
-      method: 'POST',
-      headers: completeSigned.headers,
-      body: completeSigned.payload,
-    });
+    const bbComplete = await req(
+      `${bbBase}/integrations/nazdikwala/link/complete`,
+      {
+        method: 'POST',
+        headers: completeSigned.headers,
+        body: completeSigned.payload,
+      },
+    );
     record({
       platform: 'BB',
       endpoint: '/integrations/nazdikwala/link/complete',
@@ -619,7 +712,9 @@ async function main() {
     });
   }
 
-  console.log('\n| Platform | Endpoint | Method | Valid request | Invalid auth | Notes |');
+  console.log(
+    '\n| Platform | Endpoint | Method | Valid request | Invalid auth | Notes |',
+  );
   console.log('|---|---|---|---|---|---|');
   for (const r of rows) {
     console.log(
@@ -629,8 +724,9 @@ async function main() {
 
   const failures = rows.filter(
     (r) =>
-      !/^(200|201|204|401|403|400|409|503|skipped)/.test(r.valid.split(' ')[0] ?? '') &&
-      !r.valid.includes('see'),
+      !/^(200|201|204|401|403|400|409|503|skipped)/.test(
+        r.valid.split(' ')[0] ?? '',
+      ) && !r.valid.includes('see'),
   );
   if (failures.length) {
     console.error('\nUnexpected valid-status failures:', failures);

@@ -26,7 +26,8 @@ bool reportEnvelopeColumnUsesFlexWidth(String key) {
 }
 
 double? reportEnvelopeColumnFixedWidth(String key) {
-  if (reportEnvelopeColumnIsNumeric(key)) return reportEnvelopeAmountColumnWidth;
+  if (reportEnvelopeColumnIsNumeric(key))
+    return reportEnvelopeAmountColumnWidth;
   if (key == 'gstin') return 152;
   if (key.contains('date')) return 104;
   if (key == 'invoice_no' || key == 'document_no' || key == 'bill_no') {

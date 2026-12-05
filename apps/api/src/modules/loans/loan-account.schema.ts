@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-const sortFieldValues = ['name', 'created_at', 'opening_balance_as_of'] as const;
+const sortFieldValues = [
+  'name',
+  'created_at',
+  'opening_balance_as_of',
+] as const;
 const sortOrderValues = ['asc', 'desc'] as const;
 const moneyPattern = /^\d+(\.\d{1,4})?$/;
 
@@ -34,7 +38,10 @@ export const createLoanAccountBodySchema = z.object({
     .optional()
     .nullable(),
   term_months: z.coerce.number().int().min(1).max(600).optional().nullable(),
-  received_bank_account_id: z.uuid('Invalid bank account ID').optional().nullable(),
+  received_bank_account_id: z
+    .uuid('Invalid bank account ID')
+    .optional()
+    .nullable(),
 });
 
 export type CreateLoanAccountBody = z.infer<typeof createLoanAccountBodySchema>;

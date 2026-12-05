@@ -16,7 +16,9 @@ class SaleInvoiceTableColumnPickerButton extends ConsumerWidget {
     final featureFlags = SaleInvoiceTableColumnFlags.fromFeatures(
       ref.watch(saleTransactionFeaturesProvider),
     );
-    final notifier = ref.read(saleInvoiceTableColumnVisibilityProvider.notifier);
+    final notifier = ref.read(
+      saleInvoiceTableColumnVisibilityProvider.notifier,
+    );
 
     return MenuAnchor(
       style: MenuStyle(
@@ -60,11 +62,14 @@ class SaleInvoiceTableColumnPickerButton extends ConsumerWidget {
                       _ => true,
                     },
                     subtitle: switch (column) {
-                      SaleInvoiceTableColumn.balance when !featureFlags.showBalance =>
+                      SaleInvoiceTableColumn.balance
+                          when !featureFlags.showBalance =>
                         'Enable in sale settings',
-                      SaleInvoiceTableColumn.dueDate when !featureFlags.showDueDate =>
+                      SaleInvoiceTableColumn.dueDate
+                          when !featureFlags.showDueDate =>
                         'Enable due dates in settings',
-                      SaleInvoiceTableColumn.status when !featureFlags.showStatus =>
+                      SaleInvoiceTableColumn.status
+                          when !featureFlags.showStatus =>
                         'Enable in sale settings',
                       _ => null,
                     },

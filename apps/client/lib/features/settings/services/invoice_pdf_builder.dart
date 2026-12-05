@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
+import 'package:billing_baba/features/print/application/print_amount_words.dart';
 import 'package:billing_baba/features/print/models/pdf_page_profile.dart';
 import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_fonts.dart';
+import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_theme.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/invoice_preview_widget.dart'
     show InvoicePreviewWidget;
@@ -22,8 +24,12 @@ class InvoiceData {
     required this.tax,
     required this.total,
     this.logoBytes,
+    this.title = 'TAX INVOICE',
+    this.partyHeading = 'Bill To',
   });
 
+  /// Document title shown top right (TAX INVOICE, QUOTATION, DELIVERY CHALLAN, ...).
+  final String title;
   final String invoiceNo;
   final DateTime date;
   final String? customerName;
@@ -32,6 +38,9 @@ class InvoiceData {
   final double tax;
   final double total;
   final Uint8List? logoBytes;
+
+  /// Heading of the party card (Bill To, Supplier, Ship To).
+  final String partyHeading;
 }
 
 class InvoiceLineData {
@@ -40,12 +49,20 @@ class InvoiceLineData {
     required this.qty,
     required this.rate,
     required this.amount,
+    this.details,
   });
 
   final String name;
   final num qty;
   final double rate;
   final double amount;
+
+  /// Serial, batch, expiry… of this line ("Batch: B7 · Exp: 2027-03").
+  final String? details;
+
+  /// Item name, with the details on a second line when set.
+  String get printName =>
+      details == null || details!.isEmpty ? name : '$name\n$details';
 }
 
 /// Builds printable invoice PDFs from settings + business + invoice data.
@@ -65,6 +82,12 @@ class InvoicePdfBuilder {
   static final _currency = NumberFormat.currency(
     locale: 'en_IN',
     symbol: 'Rs ',
+    decimalDigits: 2,
+  );
+
+  static final _rupee = NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
     decimalDigits: 2,
   );
 
@@ -263,130 +286,307 @@ class InvoicePdfBuilder {
     final pageFormat = settings.orientation == RegularOrientation.landscape
         ? PdfPageFormat.a4.landscape
         : PdfPageFormat.a4;
-    final invoiceSize = _invoiceTextSize();
+    final bodySize = _invoiceTextSize();
     final companySize = _companyTextSize();
 
-    pw.TextStyle body({bool emphasized = false}) => InvoicePdfFonts.style(
-      fontSize: invoiceSize,
+    pw.TextStyle body({bool emphasized = false, PdfColor? color}) =>
+        InvoicePdfFonts.style(
+          fontSize: bodySize,
+          fontWeight: emphasized ? pw.FontWeight.bold : pw.FontWeight.normal,
+          color: color,
+        );
+
+    pw.TextStyle company({
+      bool emphasized = false,
+      double scale = 1,
+      PdfColor? color,
+    }) => InvoicePdfFonts.style(
+      fontSize: companySize * scale,
       fontWeight: emphasized ? pw.FontWeight.bold : pw.FontWeight.normal,
+      color: color,
     );
 
-    pw.TextStyle company({bool emphasized = false}) => InvoicePdfFonts.style(
-      fontSize: companySize,
-      fontWeight: emphasized ? pw.FontWeight.bold : pw.FontWeight.normal,
-    );
+    final hasCustomer =
+        invoice.customerName != null && invoice.customerName!.trim().isNotEmpty;
 
     doc.addPage(
       pw.MultiPage(
         pageFormat: pageFormat,
         margin: PdfPageProfile.transactionInvoice.pageMargins,
+        footer: (context) => pw.Container(
+          margin: const pw.EdgeInsets.only(top: 8),
+          padding: const pw.EdgeInsets.only(top: 6),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(
+              top: pw.BorderSide(color: InvoicePdfTheme.border, width: 0.5),
+            ),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                'Thank you for your business.',
+                style: InvoicePdfTheme.mutedBody(size: 8),
+              ),
+              pw.Text(
+                'Page ${context.pageNumber} of ${context.pagesCount}',
+                style: InvoicePdfTheme.mutedBody(size: 8),
+              ),
+            ],
+          ),
+        ),
         build: (context) => [
+          // Accent bar.
+          pw.Container(height: 5, color: InvoicePdfTheme.accent),
+          pw.SizedBox(height: 14),
           pw.Row(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
+              if (settings.printCompanyLogo) ...[
+                if (invoice.logoBytes != null)
+                  pw.SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: pw.Image(
+                      pw.MemoryImage(invoice.logoBytes!),
+                    ),
+                  )
+                else
+                  pw.Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const pw.BoxDecoration(
+                      shape: pw.BoxShape.circle,
+                      color: InvoicePdfTheme.accentTint,
+                    ),
+                    alignment: pw.Alignment.center,
+                    child: pw.Text(
+                      business.name.isNotEmpty
+                          ? business.name[0].toUpperCase()
+                          : 'B',
+                      style: company(
+                        emphasized: true,
+                        color: InvoicePdfTheme.accent,
+                      ),
+                    ),
+                  ),
+                pw.SizedBox(width: 12),
+              ],
               pw.Expanded(
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    if (settings.printCompanyLogo) ...[
-                      if (invoice.logoBytes != null)
-                        pw.Image(
-                          pw.MemoryImage(invoice.logoBytes!),
-                          width: 32,
-                          height: 32,
-                        )
-                      else
-                        pw.Container(
-                          width: 32,
-                          height: 32,
-                          decoration: const pw.BoxDecoration(
-                            shape: pw.BoxShape.circle,
-                            color: PdfColor.fromInt(0x1F1565C0),
-                          ),
-                          alignment: pw.Alignment.center,
-                          child: pw.Text(
-                            business.name.isNotEmpty
-                                ? business.name[0].toUpperCase()
-                                : 'B',
-                            style: company(emphasized: true),
-                          ),
-                        ),
-                      pw.SizedBox(height: 4),
-                    ],
                     if (settings.printCompanyName)
-                      pw.Text(business.name, style: company(emphasized: true)),
+                      pw.Text(
+                        business.name,
+                        style: company(emphasized: true, scale: 1.35),
+                      ),
                     if (settings.printAddress &&
                         business.address != null &&
                         business.address!.trim().isNotEmpty)
-                      pw.Text(business.address!.trim(), style: company()),
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(top: 3),
+                        child: pw.Text(
+                          business.address!.trim(),
+                          style: body(color: InvoicePdfTheme.muted),
+                        ),
+                      ),
                     if (settings.printPhone &&
                         business.phone != null &&
                         business.phone!.trim().isNotEmpty)
                       pw.Text(
                         'Phone: ${business.phone!.trim()}',
-                        style: company(),
+                        style: body(color: InvoicePdfTheme.muted),
                       ),
                     if (settings.printGstin &&
                         business.gstin != null &&
                         business.gstin!.trim().isNotEmpty)
                       pw.Text(
                         'GSTIN: ${business.gstin!.trim()}',
-                        style: company(),
+                        style: body(color: InvoicePdfTheme.muted),
                       ),
                   ],
                 ),
               ),
+              pw.SizedBox(width: 16),
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
-                  pw.Text('TAX INVOICE', style: company(emphasized: true)),
-                  pw.Text('No: ${invoice.invoiceNo}', style: body()),
                   pw.Text(
-                    'Date: ${_regularDateFormat.format(invoice.date)}',
-                    style: body(),
+                    invoice.title,
+                    style: company(
+                      emphasized: true,
+                      scale: 1.45,
+                      color: InvoicePdfTheme.accent,
+                    ),
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    '#${invoice.invoiceNo}',
+                    style: body(emphasized: true),
+                  ),
+                  pw.Text(
+                    _regularDateFormat.format(invoice.date),
+                    style: body(color: InvoicePdfTheme.muted),
                   ),
                 ],
               ),
             ],
           ),
-          pw.SizedBox(height: 12),
-          pw.Text('Bill To', style: body(emphasized: true)),
-          pw.Text(
-            invoice.customerName ?? 'Walk-in Customer',
-            style: body(emphasized: true),
+          pw.SizedBox(height: 16),
+          pw.SizedBox(
+            height: 58,
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                pw.Expanded(
+                  child: pw.Container(
+                    padding: const pw.EdgeInsets.all(10),
+                    decoration: InvoicePdfTheme.cardDecoration(),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          invoice.partyHeading.toUpperCase(),
+                          style: InvoicePdfTheme.mutedBody(size: 7.5),
+                        ),
+                        pw.SizedBox(height: 4),
+                        pw.Text(
+                          hasCustomer
+                              ? invoice.customerName!.trim()
+                              : 'Walk-in Customer',
+                          style: body(emphasized: true),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                pw.SizedBox(width: 12),
+                pw.Expanded(
+                  child: pw.Container(
+                    padding: const pw.EdgeInsets.all(10),
+                    decoration: const pw.BoxDecoration(
+                      color: InvoicePdfTheme.accentTint,
+                      borderRadius: pw.BorderRadius.all(
+                        pw.Radius.circular(4),
+                      ),
+                    ),
+                    child: pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.end,
+                      children: [
+                        pw.Text(
+                          'TOTAL AMOUNT',
+                          style: InvoicePdfTheme.mutedBody(size: 7.5),
+                        ),
+                        pw.SizedBox(height: 4),
+                        pw.Text(
+                          _formatRupee(invoice.total),
+                          style: company(
+                            emphasized: true,
+                            scale: 1.3,
+                            color: InvoicePdfTheme.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          pw.SizedBox(height: 8),
+          pw.SizedBox(height: 14),
           _regularItemsTable(body),
-          pw.SizedBox(height: 8),
+          pw.SizedBox(height: 10),
           pw.Align(
             alignment: pw.Alignment.centerRight,
             child: pw.SizedBox(
-              width: 160,
+              width: 210,
               child: pw.Column(
                 children: [
-                  _totalRow('Subtotal', _format(invoice.subtotal), body()),
-                  _totalRow('Tax', _format(invoice.tax), body()),
-                  _totalRow(
-                    'Grand Total',
-                    _format(invoice.total),
-                    body(emphasized: true),
+                  _totalRow('Subtotal', _formatRupee(invoice.subtotal), body()),
+                  _totalRow('Tax', _formatRupee(invoice.tax), body()),
+                  pw.SizedBox(height: 4),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    decoration: const pw.BoxDecoration(
+                      color: InvoicePdfTheme.accent,
+                      borderRadius: pw.BorderRadius.all(pw.Radius.circular(3)),
+                    ),
+                    child: pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Text(
+                          'Grand Total',
+                          style: body(
+                            emphasized: true,
+                            color: PdfColors.white,
+                          ),
+                        ),
+                        pw.Text(
+                          _formatRupee(invoice.total),
+                          style: body(
+                            emphasized: true,
+                            color: PdfColors.white,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-          if (settings.printBankDetails) ...[
-            pw.SizedBox(height: 8),
-            pw.Text(
-              'Bank: Sample Account | IFSC: SAMPLE0001',
-              style: body(),
-            ),
-          ],
+          pw.SizedBox(height: 10),
+          pw.Text(
+            'AMOUNT IN WORDS',
+            style: InvoicePdfTheme.mutedBody(size: 7.5),
+          ),
+          pw.SizedBox(height: 2),
+          pw.Text(
+            PrintAmountWords.fromDouble(invoice.total),
+            style: body(emphasized: true),
+          ),
           if (settings.printTermsAndConditions &&
               settings.termsAndConditions.trim().isNotEmpty) ...[
-            pw.SizedBox(height: 8),
-            pw.Text(settings.termsAndConditions.trim(), style: body()),
+            pw.SizedBox(height: 14),
+            pw.Text(
+              'TERMS & CONDITIONS',
+              style: InvoicePdfTheme.mutedBody(size: 7.5),
+            ),
+            pw.SizedBox(height: 2),
+            pw.Text(
+              settings.termsAndConditions.trim(),
+              style: body(color: InvoicePdfTheme.muted),
+            ),
           ],
+          pw.SizedBox(height: 28),
+          pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: pw.SizedBox(
+              width: 170,
+              child: pw.Column(
+                children: [
+                  pw.Container(
+                    decoration: const pw.BoxDecoration(
+                      border: pw.Border(
+                        top: pw.BorderSide(color: InvoicePdfTheme.border),
+                      ),
+                    ),
+                    padding: const pw.EdgeInsets.only(top: 5),
+                    child: pw.Center(
+                      child: pw.Text(
+                        'Authorized Signatory',
+                        style: InvoicePdfTheme.mutedBody(size: 8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -442,7 +642,7 @@ class InvoicePdfBuilder {
         for (final item in invoice.items)
           pw.TableRow(
             children: [
-              _thermalCell(item.name, style(), maxLines: 4),
+              _thermalCell(item.printName, style(), maxLines: 6),
               _thermalCell(
                 '${item.qty}',
                 style(),
@@ -511,79 +711,72 @@ class InvoicePdfBuilder {
     );
   }
 
-  pw.Widget _regularItemsTable(pw.TextStyle Function({bool emphasized}) style) {
+  pw.Widget _regularItemsTable(
+    pw.TextStyle Function({bool emphasized, PdfColor? color}) style,
+  ) {
+    pw.Widget cell(
+      String text, {
+      pw.TextAlign align = pw.TextAlign.left,
+      bool header = false,
+      int? maxLines,
+    }) => pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: pw.Text(
+        text,
+        textAlign: align,
+        maxLines: maxLines,
+        style: header
+            ? style(emphasized: true, color: InvoicePdfTheme.accent).copyWith(
+                fontSize: 8.5,
+              )
+            : style(),
+      ),
+    );
+
     return pw.Table(
-      border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
+      border: const pw.TableBorder(
+        horizontalInside: pw.BorderSide(
+          color: InvoicePdfTheme.border,
+          width: 0.5,
+        ),
+        bottom: pw.BorderSide(color: InvoicePdfTheme.border, width: 0.5),
+      ),
       columnWidths: const {
-        0: pw.FlexColumnWidth(3),
-        1: pw.FlexColumnWidth(),
-        2: pw.FlexColumnWidth(),
-        3: pw.FlexColumnWidth(),
+        0: pw.FixedColumnWidth(26),
+        1: pw.FlexColumnWidth(4),
+        2: pw.FlexColumnWidth(1),
+        3: pw.FlexColumnWidth(1.6),
+        4: pw.FlexColumnWidth(1.8),
       },
       children: [
         pw.TableRow(
-          decoration: const pw.BoxDecoration(color: PdfColors.grey100),
+          repeat: true,
+          decoration: const pw.BoxDecoration(color: InvoicePdfTheme.accentTint),
           children: [
-            pw.Padding(
-              padding: const pw.EdgeInsets.all(4),
-              child: pw.Text('Description', style: style(emphasized: true)),
-            ),
-            pw.Padding(
-              padding: const pw.EdgeInsets.all(4),
-              child: pw.Text(
-                'Qty',
-                style: style(emphasized: true),
-                textAlign: pw.TextAlign.center,
-              ),
-            ),
-            pw.Padding(
-              padding: const pw.EdgeInsets.all(4),
-              child: pw.Text(
-                'Rate',
-                style: style(emphasized: true),
-                textAlign: pw.TextAlign.right,
-              ),
-            ),
-            pw.Padding(
-              padding: const pw.EdgeInsets.all(4),
-              child: pw.Text(
-                'Amount',
-                style: style(emphasized: true),
-                textAlign: pw.TextAlign.right,
-              ),
-            ),
+            cell('#', align: pw.TextAlign.center, header: true),
+            cell('ITEM', header: true),
+            cell('QTY', align: pw.TextAlign.center, header: true),
+            cell('RATE', align: pw.TextAlign.right, header: true),
+            cell('AMOUNT', align: pw.TextAlign.right, header: true),
           ],
         ),
-        for (final item in invoice.items)
+        for (var i = 0; i < invoice.items.length; i++)
           pw.TableRow(
+            verticalAlignment: pw.TableCellVerticalAlignment.middle,
             children: [
-              pw.Padding(
-                padding: const pw.EdgeInsets.all(4),
-                child: pw.Text(item.name, style: style(), maxLines: 4),
+              cell('${i + 1}', align: pw.TextAlign.center),
+              cell(invoice.items[i].printName, maxLines: 6),
+              cell(
+                _formatQty(invoice.items[i].qty),
+                align: pw.TextAlign.center,
               ),
-              pw.Padding(
-                padding: const pw.EdgeInsets.all(4),
-                child: pw.Text(
-                  '${item.qty}',
-                  style: style(),
-                  textAlign: pw.TextAlign.center,
-                ),
+              cell(
+                _formatRupee(invoice.items[i].rate),
+                align: pw.TextAlign.right,
               ),
-              pw.Padding(
-                padding: const pw.EdgeInsets.all(4),
-                child: pw.Text(
-                  _format(item.rate),
-                  style: style(),
-                  textAlign: pw.TextAlign.right,
-                ),
-              ),
-              pw.Padding(
-                padding: const pw.EdgeInsets.all(4),
-                child: pw.Text(
-                  _format(item.amount),
-                  style: style(),
-                  textAlign: pw.TextAlign.right,
-                ),
+              cell(
+                _formatRupee(invoice.items[i].amount),
+                align: pw.TextAlign.right,
               ),
             ],
           ),
@@ -639,4 +832,10 @@ class InvoicePdfBuilder {
   };
 
   String _format(double value) => _currency.format(value);
+
+  String _formatRupee(double value) => _rupee.format(value);
+
+  String _formatQty(num value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toString();
 }

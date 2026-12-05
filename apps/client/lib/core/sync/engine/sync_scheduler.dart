@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/logging/logging_service.dart';
-import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/core/sync/models/sync_state.dart';
 import 'package:flutter/widgets.dart';
 
@@ -10,8 +9,9 @@ typedef SyncScheduleCallback = void Function(SyncScheduleTrigger trigger);
 /// Default interval when a test or caller does not specify one.
 const Duration kDefaultSyncInterval = Duration(minutes: 5);
 
-/// Foreground poll so another device's sale/purchase appears without hot reload.
-const Duration kForegroundSyncInterval = Duration(seconds: 60);
+/// Foreground poll so another device's sale/purchase appears quickly. A quiet
+/// pass is a single small request.
+const Duration kForegroundSyncInterval = Duration(seconds: 15);
 
 enum SyncScheduleTrigger {
   appStartup,
@@ -78,15 +78,10 @@ class SyncScheduler with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.paused:
-      case AppLifecycleState.inactive:
-      case AppLifecycleState.hidden:
-        SyncPauseGate.instance.invalidateInFlightForAppLifecycle();
-      case AppLifecycleState.resumed:
-        _emit(SyncScheduleTrigger.applicationResume);
-      case AppLifecycleState.detached:
-        break;
+    // Leaving the foreground does not cancel a running pass: an interrupted
+    // request is already treated as "retry later".
+    if (state == AppLifecycleState.resumed) {
+      _emit(SyncScheduleTrigger.applicationResume);
     }
   }
 

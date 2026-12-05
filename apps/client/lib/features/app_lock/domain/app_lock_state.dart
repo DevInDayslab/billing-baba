@@ -1,21 +1,22 @@
-/// UI gate for app-wide passcode lock (synced flag + per-device PIN hash).
+/// UI gate for the app-wide passcode lock (a per-device setting).
 enum AppLockStatus {
-  /// Passcode off or user not in an authenticated company session.
+  /// App lock off on this device, or user not in an authenticated session.
   disabled,
 
-  /// Passcode on and UI is gated until the correct PIN is entered.
+  /// A company was just entered and its setting is not read yet. UI is covered.
+  checking,
+
+  /// App lock on and UI is gated until the correct PIN is entered.
   locked,
 
   /// User entered the correct PIN this session (until next lock trigger).
   unlocked,
-
-  /// Synced flag is on but this device has no PIN stored yet.
-  needsSetup,
 }
 
 class AppLockState {
   const AppLockState({
     this.status = AppLockStatus.disabled,
+    this.businessId = '',
     this.failedAttempts = 0,
     this.cooldownUntil,
     this.isProcessing = false,
@@ -23,13 +24,17 @@ class AppLockState {
   });
 
   final AppLockStatus status;
+
+  /// Company that [status] applies to. Unlocking one never unlocks another.
+  final String businessId;
   final int failedAttempts;
   final DateTime? cooldownUntil;
   final bool isProcessing;
   final String? errorMessage;
 
+  /// True while the app underneath must be neither seen nor used.
   bool get isGating =>
-      status == AppLockStatus.locked || status == AppLockStatus.needsSetup;
+      status == AppLockStatus.locked || status == AppLockStatus.checking;
 
   bool get isInCooldown {
     final until = cooldownUntil;
@@ -46,6 +51,7 @@ class AppLockState {
 
   AppLockState copyWith({
     AppLockStatus? status,
+    String? businessId,
     int? failedAttempts,
     DateTime? cooldownUntil,
     bool clearCooldown = false,
@@ -55,6 +61,7 @@ class AppLockState {
   }) {
     return AppLockState(
       status: status ?? this.status,
+      businessId: businessId ?? this.businessId,
       failedAttempts: failedAttempts ?? this.failedAttempts,
       cooldownUntil: clearCooldown ? null : cooldownUntil ?? this.cooldownUntil,
       isProcessing: isProcessing ?? this.isProcessing,

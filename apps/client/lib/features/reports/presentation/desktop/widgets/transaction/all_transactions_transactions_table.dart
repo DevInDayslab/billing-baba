@@ -195,8 +195,9 @@ class _AllTransactionsTableColumns {
     required List<ReportTransactionRow> rows,
   }) {
     final filters = ref.watch(allTransactionsColumnFiltersProvider);
-    final filtersNotifier =
-        ref.read(allTransactionsColumnFiltersProvider.notifier);
+    final filtersNotifier = ref.read(
+      allTransactionsColumnFiltersProvider.notifier,
+    );
     final typeOptions = _uniqueSortedValues([
       ...dayBookTypeFilterOptions,
       ...rows.map((row) => row.type),

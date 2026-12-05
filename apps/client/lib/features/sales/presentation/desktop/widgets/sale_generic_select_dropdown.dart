@@ -121,138 +121,140 @@ class SaleGenericSelectDropdownState extends State<SaleGenericSelectDropdown> {
               menuHorizontalOffset,
               widget.compact ? 2 : 4,
             ),
-          style: MenuStyle(
-            backgroundColor: const WidgetStatePropertyAll(AppColors.surface),
-            elevation: WidgetStatePropertyAll(_usesIconMenu ? 8 : 4),
-            shadowColor: const WidgetStatePropertyAll(Colors.black26),
-            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: widget.borderRadius != null
-                    ? BorderRadius.circular(widget.borderRadius!)
-                    : (_usesIconMenu
-                        ? BorderRadius.circular(10)
-                        : AppRadius.mdBorder),
-                side: BorderSide(
-                  color: widget.borderColor ?? saleFieldBorderColor,
+            style: MenuStyle(
+              backgroundColor: const WidgetStatePropertyAll(AppColors.surface),
+              elevation: WidgetStatePropertyAll(_usesIconMenu ? 8 : 4),
+              shadowColor: const WidgetStatePropertyAll(Colors.black26),
+              surfaceTintColor: const WidgetStatePropertyAll(
+                Colors.transparent,
+              ),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: widget.borderRadius != null
+                      ? BorderRadius.circular(widget.borderRadius!)
+                      : (_usesIconMenu
+                            ? BorderRadius.circular(10)
+                            : AppRadius.mdBorder),
+                  side: BorderSide(
+                    color: widget.borderColor ?? saleFieldBorderColor,
+                  ),
                 ),
               ),
+              padding: WidgetStatePropertyAll(
+                _usesIconMenu
+                    ? const EdgeInsets.symmetric(vertical: 6, horizontal: 4)
+                    : EdgeInsets.zero,
+              ),
+              minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
+              maximumSize: WidgetStatePropertyAll(
+                Size(menuWidth, widget.maxMenuHeight),
+              ),
             ),
-            padding: WidgetStatePropertyAll(
-              _usesIconMenu
-                  ? const EdgeInsets.symmetric(vertical: 6, horizontal: 4)
-                  : EdgeInsets.zero,
-            ),
-            minimumSize: WidgetStatePropertyAll(Size(menuWidth, 0)),
-            maximumSize: WidgetStatePropertyAll(
-              Size(menuWidth, widget.maxMenuHeight),
-            ),
-          ),
-          menuChildren: _buildMenuChildren(),
-          builder: (context, controller, child) {
-            final height =
-                widget.triggerHeight ??
-                (widget.compact ? saleCompactFieldHeight : saleFieldHeight);
-            final tightBorderlessSuffix =
-                widget.borderless && widget.compact;
-            final labelStyle = TextStyle(
-              fontSize: widget.compact ? 12 : 14,
-              height: 1,
-              color: isPlaceholder
-                  ? Colors.grey.shade400
-                  : AppColors.textPrimary,
-            );
-            final centerText = widget.textAlign == TextAlign.center;
-            final triggerAlignment = switch (widget.textAlign) {
-              TextAlign.center => Alignment.center,
-              TextAlign.end => Alignment.centerRight,
-              _ => Alignment.centerLeft,
-            };
-            return SizedBox(
-              height: height,
-              width: double.infinity,
-              child: SaleFieldTrigger(
-                onTap: () {
-                  if (controller.isOpen) {
-                    controller.close();
-                  } else {
-                    controller.open();
-                  }
-                },
-                hasError: widget.hasError,
-                compact: widget.compact,
-                borderless: widget.borderless,
+            menuChildren: _buildMenuChildren(),
+            builder: (context, controller, child) {
+              final height =
+                  widget.triggerHeight ??
+                  (widget.compact ? saleCompactFieldHeight : saleFieldHeight);
+              final tightBorderlessSuffix = widget.borderless && widget.compact;
+              final labelStyle = TextStyle(
+                fontSize: widget.compact ? 12 : 14,
+                height: 1,
+                color: isPlaceholder
+                    ? Colors.grey.shade400
+                    : AppColors.textPrimary,
+              );
+              final centerText = widget.textAlign == TextAlign.center;
+              final triggerAlignment = switch (widget.textAlign) {
+                TextAlign.center => Alignment.center,
+                TextAlign.end => Alignment.centerRight,
+                _ => Alignment.centerLeft,
+              };
+              return SizedBox(
                 height: height,
-                borderRadius: widget.borderRadius,
-                borderColor: widget.borderColor,
-                contentAlignment: triggerAlignment,
-                child: centerText
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Center(
-                            child: AppEllipsisText(
-                              displayText,
-                              style: labelStyle,
-                              textAlign: TextAlign.center,
+                width: double.infinity,
+                child: SaleFieldTrigger(
+                  onTap: () {
+                    if (controller.isOpen) {
+                      controller.close();
+                    } else {
+                      controller.open();
+                    }
+                  },
+                  hasError: widget.hasError,
+                  compact: widget.compact,
+                  borderless: widget.borderless,
+                  height: height,
+                  borderRadius: widget.borderRadius,
+                  borderColor: widget.borderColor,
+                  contentAlignment: triggerAlignment,
+                  child: centerText
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Center(
+                              child: AppEllipsisText(
+                                displayText,
+                                style: labelStyle,
+                                textAlign: TextAlign.center,
+                              ),
                             ),
-                          ),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Icon(
-                              Icons.keyboard_arrow_down,
-                              size: widget.compact ? 16 : 18,
-                              color: AppColors.textSecondary,
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Icon(
+                                Icons.keyboard_arrow_down,
+                                size: widget.compact ? 16 : 18,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
-                          ),
-                        ],
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.max,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          if (tightBorderlessSuffix) ...[
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  displayText,
-                                  style: labelStyle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textHeightBehavior: const TextHeightBehavior(
-                                    applyHeightToFirstAscent: false,
-                                    applyHeightToLastDescent: false,
+                          ],
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.max,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            if (tightBorderlessSuffix) ...[
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    displayText,
+                                    style: labelStyle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textHeightBehavior:
+                                        const TextHeightBehavior(
+                                          applyHeightToFirstAscent: false,
+                                          applyHeightToLastDescent: false,
+                                        ),
                                   ),
                                 ),
                               ),
-                            ),
-                            Icon(
-                              Icons.keyboard_arrow_down,
-                              size: widget.compact ? 16 : 18,
-                              color: AppColors.textSecondary,
-                            ),
-                          ] else ...[
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: AppEllipsisText(
-                                  displayText,
-                                  style: labelStyle,
+                              Icon(
+                                Icons.keyboard_arrow_down,
+                                size: widget.compact ? 16 : 18,
+                                color: AppColors.textSecondary,
+                              ),
+                            ] else ...[
+                              Expanded(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: AppEllipsisText(
+                                    displayText,
+                                    style: labelStyle,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Icon(
-                              Icons.keyboard_arrow_down,
-                              size: widget.compact ? 16 : 18,
-                              color: AppColors.textSecondary,
-                            ),
+                              Icon(
+                                Icons.keyboard_arrow_down,
+                                size: widget.compact ? 16 : 18,
+                                color: AppColors.textSecondary,
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-              ),
-            );
-          },
+                        ),
+                ),
+              );
+            },
           ),
         );
       },

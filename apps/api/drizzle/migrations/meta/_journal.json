@@ -566,7 +566,196 @@
       "idx": 80,
       "version": "7",
       "when": 1790600000000,
-      "tag": "0080_party_reminder_schedules",
+      "tag": "0080_library_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1790700000000,
+      "tag": "0081_apple_subscriptions",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1790750000000,
+      "tag": "0082_library_snacks_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1790800000000,
+      "tag": "0083_library_ready_to_eat",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1790850000000,
+      "tag": "0084_library_general_medical",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1790900000000,
+      "tag": "0085_library_vitamins_minerals",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1790950000000,
+      "tag": "0086_library_dairy",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1791000000000,
+      "tag": "0087_library_ice_cream",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1791050000000,
+      "tag": "0088_library_household_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1791100000000,
+      "tag": "0089_library_bakery_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1791150000000,
+      "tag": "0090_library_detergents_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1791200000000,
+      "tag": "0091_library_chocolates_toffees_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1791250000000,
+      "tag": "0092_library_vendor_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1791300000000,
+      "tag": "0093_whatsapp_inbound_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1791350000000,
+      "tag": "0094_whatsapp_identities",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1791400000000,
+      "tag": "0095_whatsapp_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1791450000000,
+      "tag": "0096_whatsapp_link_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1791500000000,
+      "tag": "0097_ai_pending_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1791550000000,
+      "tag": "0098_ai_audit_and_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1791600000000,
+      "tag": "0099_ai_drive",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1791650000000,
+      "tag": "0100_file_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1791700000000,
+      "tag": "0101_coupons",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1791750000000,
+      "tag": "0102_admin_panel",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1791800000000,
+      "tag": "0103_admin_user_contact",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1791850000000,
+      "tag": "0104_renewal_outreach",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1791900000000,
+      "tag": "0105_referrals",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1791950000000,
+      "tag": "0106_drive_access_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1792000000000,
+      "tag": "0107_party_reminder_schedules",
       "breakpoints": true
     }
   ]

@@ -55,7 +55,9 @@ class _MobileHomePageState extends ConsumerState<MobileHomePage> {
   void initState() {
     super.initState();
     final homeState = ref.read(mobileHomeControllerProvider);
-    _pageController = PageController(initialPage: _viewIndex(homeState.activeView));
+    _pageController = PageController(
+      initialPage: _viewIndex(homeState.activeView),
+    );
   }
 
   @override

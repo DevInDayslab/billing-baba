@@ -118,8 +118,7 @@ final companySessionBootstrapProvider = Provider<void>((ref) {
           return;
         }
 
-        for (final b
-            in authSession.businesses) {
+        for (final b in authSession.businesses) {
           if (b.id == businessId) {
             final built = CompanySessionSeeder.buildSessionFromAuth(
               session: authSession,

@@ -62,7 +62,7 @@ describe.skipIf(!canRunDbTests)('Nazdikwala catalog integration', () => {
       nazdikwala_vendor_id: vendorId,
       idempotency_key: crypto.randomUUID(),
     };
-  const authSigned = signPlatformRequest(platformSecret, authPayload);
+    const authSigned = signPlatformRequest(platformSecret, authPayload);
     const authRes = await app.inject({
       method: 'POST',
       url: `${prefix}/link/authorize`,
@@ -109,7 +109,10 @@ describe.skipIf(!canRunDbTests)('Nazdikwala catalog integration', () => {
         headers: signed.headers,
       });
       expect(res.statusCode).toBe(200);
-      const body = res.json() as { data: unknown[]; next_cursor: string | null };
+      const body = res.json() as {
+        data: unknown[];
+        next_cursor: string | null;
+      };
       expect(Array.isArray(body.data)).toBe(true);
       expect(config.integration).not.toBeNull();
     },

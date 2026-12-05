@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/dashboard/application/dashboard_widget_preferences_provider.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_side_widget.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_chat_provider.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_orders_provider.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/notifications/presentation/desktop/desktop_notification_popover.dart';
@@ -13,8 +14,12 @@ class DashboardTabBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activeTab = ref.watch(dashboardActiveTabProvider);
-    final pendingOnlineOrders =
-        ref.watch(nazdikwalaOnlineOrdersProvider).pendingCount;
+    final pendingOnlineOrders = ref
+        .watch(nazdikwalaOnlineOrdersProvider)
+        .pendingCount;
+    final unreadMessages = ref
+        .watch(nazdikwalaConversationsProvider)
+        .unreadCount;
 
     return Container(
       width: double.infinity,
@@ -30,8 +35,10 @@ class DashboardTabBar extends ConsumerWidget {
               child: _DashboardTabItem(
                 label: tab.label,
                 isActive: activeTab == tab,
-                showAttentionDot: tab == DashboardHomeTab.myOnlineStore &&
-                    pendingOnlineOrders > 0,
+                showAttentionDot:
+                    (tab == DashboardHomeTab.myOnlineStore &&
+                        pendingOnlineOrders > 0) ||
+                    (tab == DashboardHomeTab.messages && unreadMessages > 0),
                 onTap: () =>
                     ref.read(dashboardActiveTabProvider.notifier).select(tab),
               ),
@@ -99,8 +106,9 @@ class _DashboardTabItemState extends State<_DashboardTabItem> {
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   style: DashboardTypography.tabLabel.copyWith(
-                    fontWeight:
-                        widget.isActive ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: widget.isActive
+                        ? FontWeight.w600
+                        : FontWeight.w500,
                     color: widget.isActive
                         ? AppColors.textPrimary
                         : AppColors.textSecondary,

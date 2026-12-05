@@ -7,7 +7,10 @@ import type {
   UpdateExpenseBody,
 } from './expense.schema';
 import type { ExpenseRecord } from './expense.types';
-import { syncExpenseMovement, voidExpenseMovement } from '../bank-accounts/expense-movement.helper';
+import {
+  syncExpenseMovement,
+  voidExpenseMovement,
+} from '../bank-accounts/expense-movement.helper';
 import {
   postExpenseLedgerEntry,
   reverseExpenseLedgerEntry,
@@ -109,7 +112,12 @@ export class ExpenseService extends PurchasesServiceBase {
         businessId,
         expense,
       });
-      await syncExpenseMovement(tx as unknown as typeof this.db, businessId, expense, userId);
+      await syncExpenseMovement(
+        tx as unknown as typeof this.db,
+        businessId,
+        expense,
+        userId,
+      );
       return expense;
     });
   }
@@ -191,7 +199,12 @@ export class ExpenseService extends PurchasesServiceBase {
         businessId,
         expense: updated,
       });
-      await syncExpenseMovement(tx as unknown as typeof this.db, businessId, updated, userId);
+      await syncExpenseMovement(
+        tx as unknown as typeof this.db,
+        businessId,
+        updated,
+        userId,
+      );
       return updated;
     });
   }
@@ -224,7 +237,11 @@ export class ExpenseService extends PurchasesServiceBase {
       if (!deleted) {
         throw new AppError('NOT_FOUND', 'Expense not found', 404);
       }
-      await voidExpenseMovement(tx as unknown as typeof this.db, businessId, expenseId);
+      await voidExpenseMovement(
+        tx as unknown as typeof this.db,
+        businessId,
+        expenseId,
+      );
     });
   }
 
@@ -308,7 +325,10 @@ export class ExpenseService extends PurchasesServiceBase {
     expenseId: string,
   ): Promise<void> {
     await this.assertBusinessAccess(businessId, accountId);
-    const purged = await this.repository.purgeFromRecycle(businessId, expenseId);
+    const purged = await this.repository.purgeFromRecycle(
+      businessId,
+      expenseId,
+    );
     if (!purged) {
       throw new AppError('NOT_FOUND', 'Deleted expense not found', 404);
     }

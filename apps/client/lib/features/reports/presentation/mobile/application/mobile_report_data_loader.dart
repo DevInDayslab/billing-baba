@@ -107,7 +107,8 @@ abstract final class MobileReportDataLoader {
         ref
             .watch(salePurchaseByPartyGroupReportProvider)
             .whenData((data) => _fromSalePurchaseByPartyGroup(data, config)),
-      (ReportNavGroup.gst, _) when _gstTypeForSubsection(subsectionId) != null =>
+      (ReportNavGroup.gst, _)
+          when _gstTypeForSubsection(subsectionId) != null =>
         ref
             .watch(gstReportProvider(_gstTypeForSubsection(subsectionId)!))
             .whenData(
@@ -165,7 +166,8 @@ abstract final class MobileReportDataLoader {
                   ? _empty(config)
                   : _fromBankStatement(data, config),
             ),
-      (ReportNavGroup.taxes, _) when _taxKindForSubsection(subsectionId) != null =>
+      (ReportNavGroup.taxes, _)
+          when _taxKindForSubsection(subsectionId) != null =>
         ref
             .watch(taxReportProvider(_taxKindForSubsection(subsectionId)!))
             .whenData(
@@ -195,17 +197,20 @@ abstract final class MobileReportDataLoader {
         ref
             .watch(otherIncomeReportProvider)
             .whenData(
-              (data) =>
-                  MobileOtherIncomeLoanReportMapper.fromOtherIncome(data, config),
+              (data) => MobileOtherIncomeLoanReportMapper.fromOtherIncome(
+                data,
+                config,
+              ),
             ),
       (ReportNavGroup.otherIncomeReport, 'otherIncomeCategoryReport') =>
         ref
             .watch(otherIncomeByCategoryReportProvider)
             .whenData(
-              (data) => MobileOtherIncomeLoanReportMapper.fromOtherIncomeCategories(
-                data,
-                config,
-              ),
+              (data) =>
+                  MobileOtherIncomeLoanReportMapper.fromOtherIncomeCategories(
+                    data,
+                    config,
+                  ),
             ),
       (ReportNavGroup.otherIncomeReport, 'otherIncomeItemReport') =>
         ref

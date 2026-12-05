@@ -13,9 +13,16 @@ abstract final class ItemPricingFormCodec {
   static const minWholesaleQtyUnitIdKey = '_bb_min_wholesale_qty_unit_id';
   static const wholesalePriceTaxModeKey = '_bb_wholesale_price_tax_mode';
 
-  static void applyFormState(Map<String, String> target, AddItemFormState form) {
+  static void applyFormState(
+    Map<String, String> target,
+    AddItemFormState form,
+  ) {
     _writeDouble(target, mrpSaleDiscountKey, form.mrpSaleDiscount);
-    _writeDiscountKind(target, mrpSaleDiscountKindKey, form.mrpSaleDiscountKind);
+    _writeDiscountKind(
+      target,
+      mrpSaleDiscountKindKey,
+      form.mrpSaleDiscountKind,
+    );
     _writeDouble(target, mrpWholesaleDiscountKey, form.mrpWholesaleDiscount);
     _writeDiscountKind(
       target,
@@ -35,7 +42,9 @@ abstract final class ItemPricingFormCodec {
     } else {
       target.remove(minWholesaleQtyUnitIdKey);
     }
-    target[wholesalePriceTaxModeKey] = _taxModeStorage(form.wholesalePriceTaxMode);
+    target[wholesalePriceTaxModeKey] = _taxModeStorage(
+      form.wholesalePriceTaxMode,
+    );
   }
 
   static PricingFormSnapshot readFrom(Object? customFields) {
@@ -57,7 +66,11 @@ abstract final class ItemPricingFormCodec {
     );
   }
 
-  static void _writeDouble(Map<String, String> target, String key, double value) {
+  static void _writeDouble(
+    Map<String, String> target,
+    String key,
+    double value,
+  ) {
     if (value <= 0) {
       target.remove(key);
       return;

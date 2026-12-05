@@ -40,7 +40,9 @@ AppUpdateInfo sampleUpdateInfo({
     latestVersion: version,
     latestBuild: latestBuild,
     minSupportedBuild: minSupportedBuild,
-    installerUrl: installerUrl ?? 'https://updates.example.com/BillingBabaSetup-v$version.exe',
+    installerUrl:
+        installerUrl ??
+        'https://updates.example.com/BillingBabaSetup-v$version.exe',
     sha256: sha256 ?? 'abc123',
     releaseNotes: releaseNotes,
     forceUpdate: forceUpdate,
@@ -55,7 +57,9 @@ Map<String, dynamic> manifestJson({
   bool forceUpdate = false,
   int minSupportedBuild = 1,
 }) {
-  final base = installerUrl ?? 'https://updates.example.com/BillingBabaSetup-v$version.exe';
+  final base =
+      installerUrl ??
+      'https://updates.example.com/BillingBabaSetup-v$version.exe';
   return {
     'latest_version': version,
     'latest_build': latestBuild,
@@ -144,10 +148,12 @@ class _InstallerBytesAdapter implements HttpClientAdapter {
     if (delayBeforeRespond != null) {
       await Future<void>.delayed(delayBeforeRespond!);
     }
-    cancelFuture?.then((_) => throw DioException(
-      requestOptions: options,
-      type: DioExceptionType.cancel,
-    ));
+    cancelFuture?.then(
+      (_) => throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+      ),
+    );
     return ResponseBody.fromBytes(
       Uint8List.fromList(bytes),
       200,

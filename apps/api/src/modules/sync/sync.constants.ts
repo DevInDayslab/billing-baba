@@ -15,6 +15,15 @@ export const SYNC_PULL_LIMIT_DEFAULT = 200;
 
 export const SYNC_PULL_LIMIT_MAX = 500;
 
+/**
+ * A final pull page never moves the cursor closer to "now" than this.
+ *
+ * `updated_at` is stamped before a transaction commits, so a row can become
+ * visible after a later-stamped row was already delivered. Re-reading this
+ * trailing window catches it; clients ignore versions they already have.
+ */
+export const SYNC_PULL_SAFETY_LAG_MS = 15_000;
+
 export const SYNC_BOOTSTRAP_CHUNK_MAX_BYTES = 2_097_152;
 
 export const SYNC_BOOTSTRAP_TTL_MS = 60 * 60 * 1000;

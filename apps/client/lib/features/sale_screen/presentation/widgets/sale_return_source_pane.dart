@@ -217,8 +217,9 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
       sourceLine: sourceLine,
       priorReturns: priorReturns,
     );
-    final currentCart =
-        ref.read(posCartProvider(sessionKey: widget.cartSessionKey));
+    final currentCart = ref.read(
+      posCartProvider(sessionKey: widget.cartSessionKey),
+    );
     final current = currentCart.returnQtyBySourceLineId[line.sourceLineId] ?? 0;
     if (current >= maxQty) {
       if (!mounted) return;
@@ -320,15 +321,18 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
                 child: TextField(
                   controller: _searchController,
                   focusNode: _searchFocusNode,
-                  decoration: buildSaleFieldDecoration(
-                    hint: _searchIdleHint ?? 'Search invoices, items, amounts…',
-                  ).copyWith(
-                    prefixIcon: const Icon(
-                      Icons.search,
-                      color: AppColors.textSecondary,
-                      size: 20,
-                    ),
-                  ),
+                  decoration:
+                      buildSaleFieldDecoration(
+                        hint:
+                            _searchIdleHint ??
+                            'Search invoices, items, amounts…',
+                      ).copyWith(
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
+                      ),
                   onChanged: _onSearchChanged,
                 ),
               ),
@@ -405,7 +409,8 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
           const SizedBox(height: AppSpacing.md),
           _SectionLabel(
             icon: LucideIcons.fileText,
-            label: ui.returnInvoiceSearch.trim().isNotEmpty ||
+            label:
+                ui.returnInvoiceSearch.trim().isNotEmpty ||
                     ui.returnBrowseDate != null
                 ? 'Matching invoices'
                 : 'Last 5 invoices',
@@ -534,9 +539,9 @@ class _ReturnInvoiceCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
-    final returnQtys =
-        ref.watch(posCartProvider(sessionKey: cartSessionKey))
-            .returnQtyBySourceLineId;
+    final returnQtys = ref
+        .watch(posCartProvider(sessionKey: cartSessionKey))
+        .returnQtyBySourceLineId;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -643,8 +648,7 @@ class _ReturnInvoiceCard extends ConsumerWidget {
                       final line = invoice.lines[index];
                       final posItem = posItemForLine(line);
                       if (posItem == null) return const SizedBox.shrink();
-                      final returnQty =
-                          returnQtys[line.sourceLineId] ?? 0;
+                      final returnQty = returnQtys[line.sourceLineId] ?? 0;
                       return _ReturnSourceItemCard(
                         item: posItem,
                         soldQty: line.quantity,
@@ -699,105 +703,105 @@ class _ReturnSourceItemCardState extends State<_ReturnSourceItemCard> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Material(
-      color: AppColors.surface,
-      borderRadius: AppRadius.mdBorder,
-      child: InkWell(
-        onTap: widget.onTap,
+        color: AppColors.surface,
         borderRadius: AppRadius.mdBorder,
-        hoverColor: posSelectedBackground.withValues(alpha: 0.5),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.mdBorder,
-            border: Border.all(
-              color: widget.returnQty > 0
-                  ? AppColors.primary.withValues(alpha: 0.55)
-                  : posCardBorder,
-              width: widget.returnQty > 0 ? 2 : 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: ItemCard.imageHeight,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: PosCategoryStyle.backgroundColor(
-                          widget.item.categoryStyleKey,
-                        ),
-                        borderRadius: AppRadius.smBorder,
-                      ),
-                      child: ClipRRect(
-                        borderRadius: AppRadius.smBorder,
-                        child: PosItemThumbnail(item: widget.item),
-                      ),
-                    ),
-                    if (widget.returnQty > 0)
-                      Positioned(
-                        right: 6,
-                        top: 6,
-                        child: _ReturnQtyRemoveBadge(
-                          quantity: widget.returnQty,
-                          showRemove: _hovered && canRemove,
-                          onRemove: widget.onClear,
-                        ),
-                      ),
-                  ],
-                ),
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: AppRadius.mdBorder,
+          hoverColor: posSelectedBackground.withValues(alpha: 0.5),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.mdBorder,
+              border: Border.all(
+                color: widget.returnQty > 0
+                    ? AppColors.primary.withValues(alpha: 0.55)
+                    : posCardBorder,
+                width: widget.returnQty > 0 ? 2 : 1,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      widget.item.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: PosStyles.itemNameStyle,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.item.sku,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: PosStyles.metadataStyle.copyWith(fontSize: 10),
-                    ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _money.format(widget.item.price),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: ItemCard.imageHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: PosCategoryStyle.backgroundColor(
+                            widget.item.categoryStyleKey,
+                          ),
+                          borderRadius: AppRadius.smBorder,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: AppRadius.smBorder,
+                          child: PosItemThumbnail(item: widget.item),
+                        ),
+                      ),
+                      if (widget.returnQty > 0)
+                        Positioned(
+                          right: 6,
+                          top: 6,
+                          child: _ReturnQtyRemoveBadge(
+                            quantity: widget.returnQty,
+                            showRemove: _hovered && canRemove,
+                            onRemove: widget.onClear,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        widget.item.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: PosStyles.itemNameStyle,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.item.sku,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PosStyles.metadataStyle.copyWith(fontSize: 10),
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _money.format(widget.item.price),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: PosStyles.priceStyle,
+                            ),
+                          ),
+                          Text(
+                            'Sold: $soldLabel',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: PosStyles.priceStyle,
+                            style: PosStyles.metadataStyle.copyWith(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
-                        ),
-                        Text(
-                          'Sold: $soldLabel',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: PosStyles.metadataStyle.copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }
@@ -821,8 +825,9 @@ class _ReturnQtyRemoveBadge extends StatelessWidget {
       child: Tooltip(
         message: showRemove ? 'Remove from return' : 'Selected for return',
         child: MouseRegion(
-          cursor:
-              showRemove ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          cursor: showRemove
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

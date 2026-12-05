@@ -23,7 +23,9 @@ class OrderPriceBreakdown extends StatelessWidget {
         children: [
           _SummaryRow(
             label: 'Subtotal',
-            value: formatSubscriptionPrice(pricing.subtotal),
+            value: formatSubscriptionPrice(
+              pricing.subtotal + pricing.couponDiscount,
+            ),
           ),
           if (pricing.planDiscount > 0) ...[
             const SizedBox(height: AppSpacing.sm),

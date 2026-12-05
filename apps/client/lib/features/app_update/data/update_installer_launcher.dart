@@ -1,86 +1,63 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/features/app_update/domain/install_launch_result.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
-/// PowerShell script: wait for the app to exit, then run the installer elevated.
-String buildWindowsUpdateApplyScript(String installerPath) {
-  final escaped = installerPath.replaceAll("'", "''");
-  return r"$ErrorActionPreference = 'Stop'" '\n'
-      r"while (Get-Process -Name billing_baba -ErrorAction SilentlyContinue) {" '\n'
-      r"  Start-Sleep -Milliseconds 500" '\n'
-      r"}" '\n'
-      "Start-Process -FilePath '$escaped' "
-      r"-ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS' "
-      r"-Verb RunAs -Wait";
+/// Starts the installer and completes with its exit code once it terminates.
+typedef WindowsInstallerStarter =
+    Future<Future<int> Function()> Function(
+      String executable,
+      List<String> arguments,
+    );
+
+/// Written by the installer once it is elevated and about to replace files.
+/// Must match the `UPDATESIGNAL` handling in `installer/BillingBaba.iss`.
+const windowsUpdateSignalFileName = 'update_ready.signal';
+
+List<String> windowsUpdateInstallerArgs({
+  required String signalPath,
+  required String logPath,
+}) => [
+  '/SP-',
+  '/SILENT',
+  '/SUPPRESSMSGBOXES',
+  '/NORESTART',
+  '/CLOSEAPPLICATIONS',
+  '/FORCECLOSEAPPLICATIONS',
+  '/LOG=$logPath',
+  '/UPDATESIGNAL=$signalPath',
+];
+
+/// The installer is started without elevation so that it can raise the UAC
+/// prompt itself and still relaunch the app as the signed-in user.
+Future<Future<int> Function()> _startInstaller(
+  String executable,
+  List<String> arguments,
+) async {
+  final process = await Process.start(executable, arguments);
+  return () => process.exitCode;
 }
 
-typedef WindowsInstallerProcessRunner =
-    Future<int> Function(
-      String executable,
-      List<String> arguments, {
-      bool runInShell,
-    });
-
-/// PowerShell args for the post-exit elevated installer helper.
-///
-/// Must not use `-WindowStyle Hidden` — elevation from a hidden helper often
-/// fails to show the UAC consent prompt on Windows.
-List<String> windowsUpdateHelperPowerShellArgs(String scriptPath) => [
-  '-NoProfile',
-  '-ExecutionPolicy',
-  'Bypass',
-  '-WindowStyle',
-  'Normal',
-  '-File',
-  scriptPath,
-];
-
-/// Spawns the helper via `cmd start` so it is not tied to the app's Windows job
-/// object (a detached child of `billing_baba.exe` is killed on `exit(0)`).
-List<String> windowsUpdateHelperCmdStartArgs(List<String> powerShellArgs) => [
-  '/c',
-  'start',
-  '',
-  'powershell.exe',
-  ...powerShellArgs,
-];
-
+/// Returns [InstallLaunchResult.started] only once the installer confirms it is
+/// ready, which is the caller's cue to exit the app.
 Future<InstallLaunchResult> launchUpdateInstaller(
   File installerFile, {
-  WindowsInstallerProcessRunner? windowsProcessRunner,
+  WindowsInstallerStarter? windowsInstallerStarter,
+  Duration readyTimeout = const Duration(minutes: 5),
+  Duration pollInterval = const Duration(milliseconds: 250),
 }) async {
   if (!kIsWeb && Platform.isWindows) {
-    final scriptPath = p.join(
-      Directory.systemTemp.path,
-      'billing_baba_apply_update.ps1',
+    return _launchWindowsInstaller(
+      installerFile,
+      start: windowsInstallerStarter ?? _startInstaller,
+      readyTimeout: readyTimeout,
+      pollInterval: pollInterval,
     );
-    await File(scriptPath).writeAsString(
-      buildWindowsUpdateApplyScript(installerFile.path),
-    );
-
-    final psArgs = windowsUpdateHelperPowerShellArgs(scriptPath);
-
-    if (windowsProcessRunner != null) {
-      final exitCode = await windowsProcessRunner(
-        'powershell.exe',
-        psArgs,
-        runInShell: false,
-      );
-      return exitCode == 0
-          ? InstallLaunchResult.started
-          : InstallLaunchResult.userCancelledOrFailed;
-    }
-
-    await Process.start(
-      'cmd.exe',
-      windowsUpdateHelperCmdStartArgs(psArgs),
-      mode: ProcessStartMode.detached,
-    );
-    return InstallLaunchResult.started;
   }
 
   final uri = Uri.parse(AppConfig.websiteUrl);
@@ -88,4 +65,45 @@ Future<InstallLaunchResult> launchUpdateInstaller(
   return launched
       ? InstallLaunchResult.started
       : InstallLaunchResult.userCancelledOrFailed;
+}
+
+Future<InstallLaunchResult> _launchWindowsInstaller(
+  File installerFile, {
+  required WindowsInstallerStarter start,
+  required Duration readyTimeout,
+  required Duration pollInterval,
+}) async {
+  final signal = File(
+    p.join(installerFile.parent.path, windowsUpdateSignalFileName),
+  );
+  final logPath = p.join(
+    Directory.systemTemp.path,
+    'billing_baba_update.log',
+  );
+
+  try {
+    if (signal.existsSync()) signal.deleteSync();
+
+    final waitForExit = await start(
+      installerFile.path,
+      windowsUpdateInstallerArgs(signalPath: signal.path, logPath: logPath),
+    );
+    int? exitCode;
+    unawaited(waitForExit().then((code) => exitCode = code));
+
+    final elapsed = Stopwatch()..start();
+    while (exitCode == null && elapsed.elapsed < readyTimeout) {
+      if (signal.existsSync()) return InstallLaunchResult.started;
+      await Future<void>.delayed(pollInterval);
+    }
+    if (signal.existsSync()) return InstallLaunchResult.started;
+
+    LoggingService.instance.warn(
+      '[UPDATE] installer did not become ready '
+      '(exit code: ${exitCode ?? 'still running'}); see $logPath',
+    );
+  } on Object catch (e, st) {
+    LoggingService.instance.error('[UPDATE] installer launch failed', e, st);
+  }
+  return InstallLaunchResult.userCancelledOrFailed;
 }

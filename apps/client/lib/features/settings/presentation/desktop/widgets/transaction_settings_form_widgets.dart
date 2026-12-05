@@ -19,9 +19,11 @@ class TransactionSettingsCheckboxRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool?>? onChanged;
   final TransactionSettingsInfoKey? infoKey;
+
   /// Optional action shown indented under this row (e.g. Set Payment Terms).
   final String? linkLabel;
   final VoidCallback? onLinkTap;
+
   /// When false, hides [linkLabel] even if set (e.g. gate on checkbox value).
   final bool showLink;
 
@@ -29,8 +31,7 @@ class TransactionSettingsCheckboxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showNestedLink =
-        linkLabel != null && onLinkTap != null && showLink;
+    final showNestedLink = linkLabel != null && onLinkTap != null && showLink;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs + 2),
@@ -59,7 +60,9 @@ class TransactionSettingsCheckboxRow extends StatelessWidget {
               if (infoKey != null)
                 SettingsInfoHoverIcon(
                   heading: label,
-                  sections: TransactionSettingsInfoCatalog.sectionsFor(infoKey!),
+                  sections: TransactionSettingsInfoCatalog.sectionsFor(
+                    infoKey!,
+                  ),
                 ),
             ],
           ),

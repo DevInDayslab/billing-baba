@@ -114,8 +114,7 @@ bool canMarkDispatch(NazdikwalaOnlineOrder order) {
   if (_isPickup(order.fulfillmentType)) {
     return step == NazdikwalaFulfillmentStep.preparing;
   }
-  if (!order.needsPreparation &&
-      step == NazdikwalaFulfillmentStep.accepted) {
+  if (!order.needsPreparation && step == NazdikwalaFulfillmentStep.accepted) {
     return true;
   }
   return step == NazdikwalaFulfillmentStep.outForDelivery;
@@ -134,8 +133,7 @@ String dispatchTargetStatus(NazdikwalaOnlineOrder order) {
   final nw = order.nwOrderStatus ?? '';
   final step = stepForNwStatus(nw);
   if (_isPickup(order.fulfillmentType)) return 'DELIVERED';
-  if (!order.needsPreparation &&
-      step == NazdikwalaFulfillmentStep.accepted) {
+  if (!order.needsPreparation && step == NazdikwalaFulfillmentStep.accepted) {
     return 'OUT_FOR_DELIVERY';
   }
   return 'DELIVERED';

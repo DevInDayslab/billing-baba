@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/sync/application/remote_pull_refresh_provider.dart';
 import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -24,6 +25,7 @@ Future<void> stopSyncEngineIfRunning(Ref ref) async {
 /// Covers cold start (stored JWT), company open, and provider invalidation
 /// after a company switch.
 final syncEngineLifecycleProvider = Provider<void>((ref) {
+  ref.watch(remotePullRefreshProvider);
   var startInFlight = false;
 
   Future<void> tryStart() async {

@@ -50,8 +50,9 @@ class ExpenseLineItem {
   }) {
     return ExpenseLineItem(
       id: id ?? this.id,
-      expenseItemId:
-          clearExpenseItemId ? null : (expenseItemId ?? this.expenseItemId),
+      expenseItemId: clearExpenseItemId
+          ? null
+          : (expenseItemId ?? this.expenseItemId),
       itemName: itemName ?? this.itemName,
       description: description ?? this.description,
       qty: qty ?? this.qty,
@@ -86,8 +87,9 @@ class ExpensePaymentEntry {
       type: type ?? this.type,
       amount: amount ?? this.amount,
       referenceNo: referenceNo ?? this.referenceNo,
-      bankAccountId:
-          clearBankAccountId ? null : (bankAccountId ?? this.bankAccountId),
+      bankAccountId: clearBankAccountId
+          ? null
+          : (bankAccountId ?? this.bankAccountId),
     );
   }
 }

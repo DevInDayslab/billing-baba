@@ -746,7 +746,12 @@ class AddSaleForm extends _$AddSaleForm {
       dueDate: dueDate,
       receivedEnabled: type == SaleType.credit && state.receivedEnabled,
       payments: type == SaleType.cash
-          ? [payments.first.copyWith(type: 'Cash', amount: _invoiceTotalAfterLoyalty())]
+          ? [
+              payments.first.copyWith(
+                type: 'Cash',
+                amount: _invoiceTotalAfterLoyalty(),
+              ),
+            ]
           : payments,
       isDirty: true,
     );
@@ -839,8 +844,7 @@ class AddSaleForm extends _$AddSaleForm {
     final features = ref.read(saleTransactionFeaturesProvider);
     final totalsSettings = ref.read(saleTransactionTotalsSettingsProvider);
     final settings = ref.read(saleInvoiceSettingsProvider).value;
-    final target =
-        header.cashSaleByDefault ? SaleType.cash : SaleType.credit;
+    final target = header.cashSaleByDefault ? SaleType.cash : SaleType.credit;
 
     final payments = [...state.payments];
     if (payments.isEmpty) {
@@ -877,13 +881,13 @@ class AddSaleForm extends _$AddSaleForm {
       final due = target == SaleType.cash
           ? null
           : _dueDateForCurrentPaymentTerms(next.invoiceDate) ??
-              (next.invoiceDate != null
-                  ? dueDateFromPaymentTerm(
-                      invoiceDate: next.invoiceDate!,
-                      termName: defaultTerm.name,
-                      terms: terms,
-                    )
-                  : null);
+                (next.invoiceDate != null
+                    ? dueDateFromPaymentTerm(
+                        invoiceDate: next.invoiceDate!,
+                        termName: defaultTerm.name,
+                        terms: terms,
+                      )
+                    : null);
       next = next.copyWith(
         paymentTerms: defaultTerm.name,
         dueDate: due,
@@ -949,7 +953,9 @@ class AddSaleForm extends _$AddSaleForm {
   }
 
   void updateTransactionDiscountPercent(double value) {
-    if (!ref.read(saleTransactionTotalsSettingsProvider).transactionWiseDiscount) {
+    if (!ref
+        .read(saleTransactionTotalsSettingsProvider)
+        .transactionWiseDiscount) {
       return;
     }
     final clamped = value.clamp(0, 100).toDouble();
@@ -1308,7 +1314,10 @@ class AddSaleForm extends _$AddSaleForm {
     if (finalize) {
       final stockError = validateSaleLinesForNegativeStock(ref, state.items);
       if (stockError != null) {
-        state = state.copyWith(showValidationErrors: true, saveError: stockError);
+        state = state.copyWith(
+          showValidationErrors: true,
+          saveError: stockError,
+        );
         return AddSaleSaveResult(error: stockError);
       }
     }

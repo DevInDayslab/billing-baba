@@ -48,8 +48,8 @@ Future<void> handlePurchaseReturnMenuAction({
   required PurchaseReturnModel item,
 }) async {
   final needsPasscode = switch (action) {
-    PurchaseReturnMenuAction.viewEdit || PurchaseReturnMenuAction.delete =>
-      true,
+    PurchaseReturnMenuAction.viewEdit ||
+    PurchaseReturnMenuAction.delete => true,
     _ => false,
   };
   if (needsPasscode && !await requireTransactionPasscode(context, ref)) {

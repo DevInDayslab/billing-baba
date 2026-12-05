@@ -422,7 +422,10 @@ export class ItemMediaService extends InventoryServiceBase {
     );
 
     const rackOwnerTypes = new Set(['rack', 'item_location', 'location']);
-    if (asset.purpose !== 'items' || !rackOwnerTypes.has(asset.ownerType ?? '')) {
+    if (
+      asset.purpose !== 'items' ||
+      !rackOwnerTypes.has(asset.ownerType ?? '')
+    ) {
       throw new AppError(
         'VALIDATION_ERROR',
         'Upload intent does not match rack photo',

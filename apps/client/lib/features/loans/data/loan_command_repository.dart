@@ -16,13 +16,13 @@ class LoanCommandRepository {
     required SyncQueue syncQueue,
     required String Function() businessIdReader,
     String? Function()? deviceIdReader,
-  })  : _db = db,
-        _syncQueue = syncQueue,
-        _businessIdReader = businessIdReader,
-        _deviceIdReader = deviceIdReader,
-        _accountSync = LoanAccountSync(db),
-        _transactionSync = LoanTransactionSync(db),
-        _accounts = LoanAccountLocalSource(db);
+  }) : _db = db,
+       _syncQueue = syncQueue,
+       _businessIdReader = businessIdReader,
+       _deviceIdReader = deviceIdReader,
+       _accountSync = LoanAccountSync(db),
+       _transactionSync = LoanTransactionSync(db),
+       _accounts = LoanAccountLocalSource(db);
 
   final AppDatabase _db;
   final SyncQueue _syncQueue;
@@ -140,9 +140,9 @@ class LoanCommandRepository {
       clientUpdatedAt: now,
     );
 
-    final row = await (_db.select(_db.loanTransactionsLocal)
-          ..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.loanTransactionsLocal,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (row == null) {
       throw StateError('Failed to persist loan transaction locally');
     }

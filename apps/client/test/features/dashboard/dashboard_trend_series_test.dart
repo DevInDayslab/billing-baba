@@ -34,17 +34,20 @@ void main() {
       expect(merged.map((p) => p.amount), [0, 500, 0]);
     });
 
-    test('normalizeDashboardTrend returns dense zero series when sparse empty', () {
-      final query = const DashboardQuery(period: DashboardPeriod.thisMonth);
-      final normalized = DashboardTrendSeries.normalizeDashboardTrend(
-        const [],
-        query,
-        now: DateTime(2026, 10, 16),
-      );
+    test(
+      'normalizeDashboardTrend returns dense zero series when sparse empty',
+      () {
+        final query = const DashboardQuery(period: DashboardPeriod.thisMonth);
+        final normalized = DashboardTrendSeries.normalizeDashboardTrend(
+          const [],
+          query,
+          now: DateTime(2026, 10, 16),
+        );
 
-      expect(normalized.length, 31);
-      expect(normalized.every((p) => p.amount == 0), isTrue);
-    });
+        expect(normalized.length, 31);
+        expect(normalized.every((p) => p.amount == 0), isTrue);
+      },
+    );
 
     test('combineSparseTrendSources prefers later source for same day', () {
       final remote = [

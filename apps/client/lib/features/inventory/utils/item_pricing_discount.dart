@@ -47,8 +47,7 @@ abstract final class ItemPricingDiscount {
       PriceDiscountKind.amount => ItemPriceLimits.roundAmount(discount),
     };
     final raw = switch (kind) {
-      PriceDiscountKind.percentage =>
-        mrp * (1 - resolvedDiscount / 100),
+      PriceDiscountKind.percentage => mrp * (1 - resolvedDiscount / 100),
       PriceDiscountKind.amount =>
         (mrp - resolvedDiscount).clamp(0, double.infinity).toDouble(),
     };

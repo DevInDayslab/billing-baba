@@ -62,7 +62,9 @@ export class AccountMovementService {
     await this.repo().voidByReference(businessId, referenceType, referenceId);
   }
 
-  shouldSkipExpenseMovement(sourceReferenceType: string | null | undefined): boolean {
+  shouldSkipExpenseMovement(
+    sourceReferenceType: string | null | undefined,
+  ): boolean {
     if (!sourceReferenceType) return false;
     return NON_CASH_EXPENSE_SOURCE_TYPES.has(sourceReferenceType);
   }

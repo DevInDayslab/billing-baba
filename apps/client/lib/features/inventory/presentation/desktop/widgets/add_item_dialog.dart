@@ -42,6 +42,7 @@ import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_product_images_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/desktop_add_item_image_editor_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/duplicate_item_name_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/reorderable_item_gallery_strip.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/alternatives_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/general_information_section.dart';
@@ -112,6 +113,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const _cardBorder = Color(0xFFE0E0E0);
 const _upperSectionCollapseDuration = Duration(milliseconds: 250);
 const _upperSectionCollapseCurve = Curves.easeInOut;
+
 /// Tab row + underline indicator + divider (TabBar divider disabled).
 const _desktopPinnedTabBarExtent = 44.0;
 const _tabActiveColor = Color(0xFFD32F2F);
@@ -195,6 +197,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   final _rackCapacityController = TextEditingController();
   final _rackEmployeeController = TextEditingController();
   final _onlineStorePriceController = TextEditingController();
+  bool _onlineSameAsSale = false;
   final _onlineStoreDescriptionController = TextEditingController();
   final _additionalCessController = TextEditingController();
   final List<TextEditingController> _customFieldControllers = List.generate(
@@ -213,6 +216,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   bool _allowPop = false;
   bool _isClosing = false;
   bool _formDetailsExpanded = true;
+
   /// Set after first successful save in Add Item flow when the dialog stays open.
   String? _savedItemId;
   String? _rackLocationId;
@@ -295,7 +299,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     final signature = _tabLayoutSignatureFor(settings, type);
     final tabs = _visibleTabs(settings, type);
     if (tabs.isEmpty) return;
-    if (_tabLayoutSignature == signature && _tabController.length == tabs.length) {
+    if (_tabLayoutSignature == signature &&
+        _tabController.length == tabs.length) {
       return;
     }
     _tabLayoutSignature = signature;
@@ -554,8 +559,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       }
       _syncMrpSaleDiscountController();
 
-      final tierMap =
-          ref.read(itemTierPricesProvider.notifier).tierPricesFor(item.id);
+      final tierMap = ref
+          .read(itemTierPricesProvider.notifier)
+          .tierPricesFor(item.id);
       var tiers = const <TierPriceModel>[];
       try {
         tiers = await service.fetchItemTierPrices(item.id);
@@ -563,7 +569,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         // Tier prices may be unavailable offline; form still opens from local item.
       }
 
-      final wholesaleFromTiers = tiers
+      final wholesaleFromTiers =
+          tiers
               .where((tier) => tier.pricingTier == 'tier_2')
               .map((tier) => tier.price)
               .firstOrNull ??
@@ -607,8 +614,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           _syncMinStockController(
             reorderLevel,
             ref.read(unitsProvider),
-            quantityDecimalPlaces:
-                ref.read(itemQuantityDecimalPlacesProvider),
+            quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
           );
         }
       }
@@ -647,8 +653,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       final saleTaxMode = ItemPricingTaxCodec.salePriceTaxModeFrom(
         detailDto.customFields,
       );
+      // New items default to With Tax; items saved before a sale tax mode
+      // was stored were priced Without Tax, so keep that when editing them.
       if (saleTaxMode != null) {
         notifier.setSalePriceTaxMode(saleTaxMode);
+      } else {
+        notifier.hydrateSalePriceTaxMode(PriceTaxMode.withoutTax);
       }
 
       final batchMode = ItemInventoryTrackingCodec.batchModeFrom(
@@ -804,10 +814,12 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   Future<void> _patchCalculateTaxBasedOnMrp(bool value) async {
-    await ref.read(itemSettingsProvider.notifier).patch(
-      (settings) => settings.copyWith(calculateTaxBasedOnMrp: value),
-      silent: true,
-    );
+    await ref
+        .read(itemSettingsProvider.notifier)
+        .patch(
+          (settings) => settings.copyWith(calculateTaxBasedOnMrp: value),
+          silent: true,
+        );
   }
 
   Widget _buildMaintainedTabPanel({
@@ -902,7 +914,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     if (normalized != raw) {
       _itemNameController.text = normalized;
     }
-    ref.read(addItemFormProvider.notifier).setItemNameFromController(normalized);
+    ref
+        .read(addItemFormProvider.notifier)
+        .setItemNameFromController(normalized);
   }
 
   void _syncPricingFieldsFromControllers(AddItemForm notifier) {
@@ -967,6 +981,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       );
       return;
     }
+
+    if (!await _confirmDuplicateNameIfNeeded()) return;
+    if (!mounted) return;
 
     setState(() {
       _rackEmployeeError = null;
@@ -1084,6 +1101,31 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       }
       _showSaveError(InventoryErrorMapper.messageForSaveItem(error));
     }
+  }
+
+  /// Duplicate item names are allowed, but the user confirms first.
+  /// Returns false when the user cancels. A failed lookup never blocks saving.
+  Future<bool> _confirmDuplicateNameIfNeeded() async {
+    final name = ref.read(addItemFormProvider).itemName.trim();
+    if (name.isEmpty) return true;
+    final editItem = widget.editItem;
+    if (editItem != null &&
+        Validators.normalizeMasterName(editItem.name) ==
+            Validators.normalizeMasterName(name)) {
+      return true;
+    }
+    bool exists;
+    try {
+      final service = await ref.read(inventoryServiceProvider.future);
+      exists = await service.hasActiveItemNameConflict(
+        name,
+        excludeItemId: editItem?.id,
+      );
+    } on Object {
+      exists = false;
+    }
+    if (!exists || !mounted) return true;
+    return showDuplicateItemNameConfirmation(context, itemName: name);
   }
 
   void _revealFieldErrors() {
@@ -1243,11 +1285,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     final capacityChanged = form.rackCapacity != _initialRackCapacity;
     final hasWork =
         rackShelfHasPendingWork(
-      rack: rack,
-      initialRack: _initialRackLocation,
-      employee: employee,
-      pendingPhoto: _pendingRackPhoto,
-      locationId: _rackLocationId,
+          rack: rack,
+          initialRack: _initialRackLocation,
+          employee: employee,
+          pendingPhoto: _pendingRackPhoto,
+          locationId: _rackLocationId,
         ) ||
         capacityChanged;
 
@@ -1626,6 +1668,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _initialRackLocation = '';
     _initialRackCapacity = 0;
     _onlineStorePriceController.clear();
+    _onlineSameAsSale = false;
     _onlineStoreDescriptionController.clear();
     _primaryImageUrlController.clear();
     _pendingItemPhotos.clear();
@@ -1758,7 +1801,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           quantityDecimalPlaces: settings.quantityDecimalPlaces,
         );
       }
-      if (!settings.vyapar.serialTrackingEnabled && form.serialTrackingEnabled) {
+      if (!settings.vyapar.serialTrackingEnabled &&
+          form.serialTrackingEnabled) {
         notifier.clearSerialTracking();
       }
     });
@@ -2021,7 +2065,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             pinned: true,
             delegate: _AddItemPinnedTabBarDelegate(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: FormSpacing.page),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: FormSpacing.page,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -2060,6 +2106,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   Widget _buildUpperSectionCollapseHandle() {
     return Center(
+      // Highlighted (brand-tinted pill) so users notice the hidden details.
       child: IconButton(
         onPressed: _toggleUpperSectionExpanded,
         icon: AnimatedRotation(
@@ -2068,15 +2115,22 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           curve: _upperSectionCollapseCurve,
           child: const Icon(
             Icons.expand_more,
-            color: AppColors.textSecondary,
+            color: AppColors.primary,
+            size: 22,
           ),
         ),
         tooltip: _formDetailsExpanded
             ? 'Collapse item details'
             : 'Expand item details',
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.tabActiveTint,
+          hoverColor: AppColors.primary.withValues(alpha: 0.12),
+          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
+          shape: const StadiumBorder(),
+        ),
         visualDensity: VisualDensity.compact,
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 36, height: 28),
+        constraints: const BoxConstraints.tightFor(width: 44, height: 28),
       ),
     );
   }
@@ -2100,7 +2154,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MobileAddItemImageStrip(
-          pendingPhotos: _pendingItemPhotos.map((media) => media.bytes).toList(),
+          pendingPhotos: _pendingItemPhotos
+              .map((media) => media.bytes)
+              .toList(),
           onAddPhoto: () => unawaited(_addItemPhoto()),
           onTapPendingPhoto: (index) => unawaited(_openPendingPhoto(index)),
           itemId: widget.editItem?.id,
@@ -2296,6 +2352,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onSalePriceChanged: (value) {
         notifier.updateSalePrice(value);
         _syncMrpSaleDiscountController();
+        if (_onlineSameAsSale) _syncOnlinePriceFromSale(notifier);
       },
       onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
       salePriceDiscountController: _salePriceDiscountController,
@@ -2416,11 +2473,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                 ),
         ),
       ),
-      AddItemTabId.productDescription =>
-        MobileAddItemProductDescriptionSection(
-          descriptionController: _onlineStoreDescriptionController,
-          onDescriptionChanged: notifier.updateOnlineStoreDescription,
-        ),
+      AddItemTabId.productDescription => MobileAddItemProductDescriptionSection(
+        descriptionController: _onlineStoreDescriptionController,
+        onDescriptionChanged: notifier.updateOnlineStoreDescription,
+      ),
       AddItemTabId.manufacturing => Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: _buildManufacturingTab(form, notifier),
@@ -2536,7 +2592,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
               closeHostOnMoreSettings: true,
             ),
           ),
-          icon: const Icon(Icons.settings_outlined, color: AppColors.textSecondary),
+          icon: const Icon(
+            Icons.settings_outlined,
+            color: AppColors.textSecondary,
+          ),
           tooltip: 'Item settings',
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
@@ -2663,6 +2722,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       onSalePriceChanged: (value) {
         notifier.updateSalePrice(value);
         _syncMrpSaleDiscountController();
+        if (_onlineSameAsSale) _syncOnlinePriceFromSale(notifier);
       },
       onSalePriceTaxModeChanged: notifier.setSalePriceTaxMode,
       salePriceDiscountController: _salePriceDiscountController,
@@ -2762,8 +2822,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       _minStockController.text = '';
       return;
     }
-    _minStockController.text =
-        IndianDecimalInputFormatter.formatCleanedDecimal(plain);
+    _minStockController.text = IndianDecimalInputFormatter.formatCleanedDecimal(
+      plain,
+    );
   }
 
   void _syncRackCapacityController(
@@ -2888,7 +2949,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       secondaryUnitId: form.secondaryUnitId,
       baseToSecondaryRate: baseToSecondaryRate,
     );
-    _rackCapacityController.text = _formatAddItemRackCapacityDisplay(newDisplay);
+    _rackCapacityController.text = _formatAddItemRackCapacityDisplay(
+      newDisplay,
+    );
     notifier.updateRackCapacity(baseQty.round());
   }
 
@@ -3142,12 +3205,24 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       itemType: form.itemType,
       priceController: _onlineStorePriceController,
       onPriceChanged: notifier.updateOnlineStorePrice,
+      sameAsSalePrice: _onlineSameAsSale,
+      onSameAsSalePriceChanged: (checked) {
+        setState(() => _onlineSameAsSale = checked);
+        if (checked) _syncOnlinePriceFromSale(notifier);
+      },
       descriptionController: form.itemType == ItemType.service
           ? _onlineStoreDescriptionController
           : null,
       onDescriptionChanged: form.itemType == ItemType.service
           ? notifier.updateOnlineStoreDescription
           : null,
+    );
+  }
+
+  void _syncOnlinePriceFromSale(AddItemForm notifier) {
+    _onlineStorePriceController.text = _salePriceController.text;
+    notifier.updateOnlineStorePrice(
+      parseIndianItemPriceInput(_salePriceController.text),
     );
   }
 

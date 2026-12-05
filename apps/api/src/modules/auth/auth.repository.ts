@@ -1,10 +1,7 @@
 import { and, eq, exists, gt, isNull, sql } from 'drizzle-orm';
-import {
-  phoneLookupVariants,
-  toAccountPhone,
-} from './msg91-widget.service';
 import type { Database } from '../../db/client';
 import { businesses } from '../../db/schema/business/tables';
+import { companyMembers } from '../../db/schema/collaboration/tables';
 import {
   accounts,
   deviceTrustTokens,
@@ -22,7 +19,9 @@ import {
 } from '../../shared/dev-demo.constants';
 import { SYSTEM_EXPENSE_CATEGORIES } from '../purchases/expense-category.constants';
 import { ensureSystemExpenseCategories } from '../purchases/expense-sync.service';
+import { type PurgedStorageObject, purgeAccountData } from './account-purge';
 import type { AccountRecord, BusinessMembership } from './auth.types';
+import { phoneLookupVariants, toAccountPhone } from './msg91-widget.service';
 
 export class AuthRepository {
   constructor(private readonly db: Database) {}
@@ -201,16 +200,24 @@ export class AuthRepository {
     phone: string;
   }): Promise<BusinessMembership> {
     return this.db.transaction(async (tx) => {
+      // GSTINs are unique. The demo one may already be taken (dev and review
+      // logins share these defaults), which must not block signing in.
+      const demoGstinFree =
+        input.businessName === DEV_BUSINESS_NAME &&
+        (
+          await tx
+            .select({ id: businesses.id })
+            .from(businesses)
+            .where(eq(businesses.gstin, DEV_BUSINESS_GSTIN))
+            .limit(1)
+        ).length === 0;
       const [business] = await tx
         .insert(businesses)
         .values({
           name: input.businessName,
           stateCode: DEV_BUSINESS_STATE_CODE,
           valuationMethod: 'average',
-          gstin:
-            input.businessName === DEV_BUSINESS_NAME
-              ? DEV_BUSINESS_GSTIN
-              : null,
+          gstin: demoGstinFree ? DEV_BUSINESS_GSTIN : null,
           phone:
             input.businessName === DEV_BUSINESS_NAME
               ? DEV_BUSINESS_PHONE
@@ -294,7 +301,11 @@ export class AuthRepository {
       if (firstGodown) {
         await this.db
           .update(godowns)
-          .set({ isDefault: true, updatedAt: new Date() })
+          .set({
+            isDefault: true,
+            updatedAt: new Date(),
+            syncVersion: sql`${godowns.syncVersion} + 1`,
+          })
           .where(eq(godowns.id, firstGodown.id));
       }
     }
@@ -349,6 +360,26 @@ export class AuthRepository {
       role: row.role,
       gstin: row.gstin,
     }));
+  }
+
+  /**
+   * True when the account has ever belonged to a company, including deleted or
+   * left ones.
+   */
+  async hasCompanyHistory(accountId: string): Promise<boolean> {
+    const [owned] = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.accountId, accountId))
+      .limit(1);
+    if (owned) return true;
+
+    const [shared] = await this.db
+      .select({ id: companyMembers.id })
+      .from(companyMembers)
+      .where(eq(companyMembers.accountId, accountId))
+      .limit(1);
+    return Boolean(shared);
   }
 
   async findAccountById(accountId: string): Promise<AccountRecord | null> {
@@ -576,31 +607,8 @@ export class AuthRepository {
     return row;
   }
 
-  async purgeAccount(accountId: string): Promise<void> {
-    const now = new Date();
-    await this.db.transaction(async (tx) => {
-      await tx
-        .update(users)
-        .set({
-          isDeleted: true,
-          deletedAt: now,
-          updatedAt: now,
-          syncVersion: sql`${users.syncVersion} + 1`,
-        })
-        .where(
-          and(eq(users.accountId, accountId), eq(users.isDeleted, false)),
-        );
-
-      await tx
-        .update(refreshTokens)
-        .set({ revokedAt: now })
-        .where(eq(refreshTokens.accountId, accountId));
-
-      await tx
-        .delete(deviceTrustTokens)
-        .where(eq(deviceTrustTokens.accountId, accountId));
-
-      await tx.delete(accounts).where(eq(accounts.id, accountId));
-    });
+  /** Hard-deletes the account and all data it owns. See account-purge.ts. */
+  async purgeAccount(accountId: string): Promise<PurgedStorageObject[]> {
+    return this.db.transaction((tx) => purgeAccountData(tx, accountId));
   }
 }

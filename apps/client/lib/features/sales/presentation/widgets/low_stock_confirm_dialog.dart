@@ -87,7 +87,8 @@ class _LowStockConfirmDialogState extends State<_LowStockConfirmDialog> {
               ),
               Expanded(
                 child: GestureDetector(
-                  onTap: () => setState(() => _doNotShowAgain = !_doNotShowAgain),
+                  onTap: () =>
+                      setState(() => _doNotShowAgain = !_doNotShowAgain),
                   child: Text(
                     'Do not show next time.',
                     style: AppTypography.inter(

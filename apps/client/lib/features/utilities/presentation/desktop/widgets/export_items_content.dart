@@ -161,9 +161,7 @@ class _ExportItemsContentState extends ConsumerState<ExportItemsContent> {
                                   )
                                 : const Icon(Icons.upload_outlined, size: 20),
                             label: Text(
-                              _isExporting
-                                  ? 'Exporting…'
-                                  : 'Export to Excel',
+                              _isExporting ? 'Exporting…' : 'Export to Excel',
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,

@@ -11,11 +11,7 @@ import {
 } from '../helpers/integration-hmac';
 import { getDb } from '../../src/db/client';
 import { integrationPlatformSecrets } from '../../src/db/schema/integrations/tables';
-import {
-  createTestApp,
-  jsonAuthHeaders,
-  login,
-} from '../helpers/app';
+import { createTestApp, jsonAuthHeaders, login } from '../helpers/app';
 import { canRunDbTests, INTEGRATION_TIMEOUT_MS } from '../helpers/env';
 
 describe.skipIf(!canRunDbTests)('Nazdikwala integration auth', () => {
@@ -289,8 +285,7 @@ describe.skipIf(!canRunDbTests)('Nazdikwala integration auth', () => {
         data: { link_challenge_id: string };
       };
       const config = loadAppConfig();
-      const max =
-        config.integration?.operational.challengeMaxAttempts ?? 5;
+      const max = config.integration?.operational.challengeMaxAttempts ?? 5;
 
       for (let i = 0; i < max; i += 1) {
         const authorizePayload = {
@@ -849,7 +844,9 @@ describe.skipIf(!canRunDbTests)('Nazdikwala integration auth', () => {
         link_challenge_id: string;
         business_display_name: string;
       };
-      expect(previewBody.link_challenge_id).toBe(initBody.data.link_challenge_id);
+      expect(previewBody.link_challenge_id).toBe(
+        initBody.data.link_challenge_id,
+      );
       expect(previewBody.business_display_name).toBeTruthy();
 
       const signedAuthorize = signPlatformRequest(platformSecret, {

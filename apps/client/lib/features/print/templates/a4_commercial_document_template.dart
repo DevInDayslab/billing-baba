@@ -8,10 +8,16 @@ import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_fonts.
 import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_sections.dart';
 import 'package:billing_baba/features/print/templates/invoice/invoice_pdf_theme.dart';
 import 'package:billing_baba/features/print/templates/print_template.dart';
+import 'package:billing_baba/features/print/templates/print_template_layout.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 /// Production A4 layout for all commercial documents.
 class A4CommercialDocumentTemplate implements PrintTemplate {
+  A4CommercialDocumentTemplate({this.layout = const PrintTemplateLayout()});
+
+  /// Orientation, text sizes, company block and terms from Print settings.
+  final PrintTemplateLayout layout;
+
   @override
   String get id => 'a4_commercial_document_v1';
 
@@ -21,7 +27,10 @@ class A4CommercialDocumentTemplate implements PrintTemplate {
   @override
   Future<Uint8List> render(PrintableDocument document) async {
     await InvoicePdfFonts.ensureLoaded();
+    return layout.apply(() => _render(document));
+  }
 
+  Future<Uint8List> _render(PrintableDocument document) async {
     final config = CommercialDocumentLayoutConfig.forDocument(document);
     final showGst = config.showGstColumns;
     final showLinePricing = config.showLinePricing;
@@ -34,7 +43,7 @@ class A4CommercialDocumentTemplate implements PrintTemplate {
     pdf.addPage(
       pw.MultiPage(
         pageTheme: pw.PageTheme(
-          pageFormat: PdfPageProfile.transaction.pageFormat,
+          pageFormat: layout.pageFormat,
           margin: PdfPageProfile.transaction.pageMargins,
           buildBackground: (context) =>
               CommercialDocumentPdfSections.watermark(
@@ -50,6 +59,7 @@ class A4CommercialDocumentTemplate implements PrintTemplate {
                 CommercialDocumentPdfSections.pageHeaderSection(
                   document,
                   config,
+                  layout: layout,
                 ),
               pw.SizedBox(height: InvoicePdfTheme.spacingMd),
               pw.Table(
@@ -103,7 +113,11 @@ class A4CommercialDocumentTemplate implements PrintTemplate {
               showLinePricing: showLinePricing,
             ),
           ),
-          CommercialDocumentPdfSections.closingSection(document, config),
+          CommercialDocumentPdfSections.closingSection(
+            document,
+            config,
+            layout: layout,
+          ),
         ],
       ),
     );

@@ -46,9 +46,8 @@ export const businessSettings = pgTable(
     defaultInvoiceTaxRate: money('default_invoice_tax_rate'),
     enableTds: boolean('enable_tds').notNull().default(false),
     enableTcs: boolean('enable_tcs').notNull().default(false),
-    clientPreferences: jsonb('client_preferences').$type<
-      Record<string, unknown>
-    >(),
+    clientPreferences:
+      jsonb('client_preferences').$type<Record<string, unknown>>(),
   },
   (table) => [
     syncPullIndex(

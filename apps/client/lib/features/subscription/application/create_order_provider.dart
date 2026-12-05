@@ -13,11 +13,17 @@ class CreateOrderController extends _$CreateOrderController {
   @override
   AsyncValue<CreateOrderResult?> build() => const AsyncData(null);
 
-  Future<CreateOrderResult?> createOrder({required String planId}) async {
+  Future<CreateOrderResult?> createOrder({
+    required String planId,
+    String? couponCode,
+  }) async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final service = await ref.read(subscriptionServiceProvider.future);
-      final result = await service.createOrder(planId: planId);
+      final result = await service.createOrder(
+        planId: planId,
+        couponCode: couponCode,
+      );
       debugPrint('create-order response: $result');
       return result;
     });
@@ -25,8 +31,9 @@ class CreateOrderController extends _$CreateOrderController {
   }
 
   Future<CreateOrderResult?> createOrderForPlanType(
-    SubscriptionPlanType planType,
-  ) async {
+    SubscriptionPlanType planType, {
+    String? couponCode,
+  }) async {
     final service = await ref.read(subscriptionServiceProvider.future);
     final plans = await service.getPlans();
     SubscriptionPlan? match;
@@ -37,7 +44,7 @@ class CreateOrderController extends _$CreateOrderController {
       }
     }
     if (match == null) return null;
-    return createOrder(planId: match.id);
+    return createOrder(planId: match.id, couponCode: couponCode);
   }
 
   String? errorMessage() {

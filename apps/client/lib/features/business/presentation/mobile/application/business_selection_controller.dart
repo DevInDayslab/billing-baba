@@ -59,6 +59,32 @@ class MobileBusinessPicker extends AsyncNotifier<List<CompanyListEntry>> {
     await _syncLatest(generation, replaceImmediately: true);
   }
 
+  /// Shows [id] as pending deletion before the server confirms it. Returns a
+  /// callback that puts the row back if the request fails.
+  void Function() markPendingDeletion(String id) {
+    final previous = state.asData?.value
+        .where((entry) => entry.id == id)
+        .firstOrNull;
+    if (previous == null) return () {};
+
+    void replace(CompanyListEntry replacement) {
+      final current = state.asData?.value;
+      if (!ref.mounted || current == null) return;
+      // An in-flight sync started earlier must not overwrite this change.
+      _generation++;
+      state = AsyncData([
+        for (final entry in current) entry.id == id ? replacement : entry,
+      ]);
+    }
+
+    replace(
+      previous.copyWith(
+        scheduledDeletionAt: DateTime.now().add(const Duration(days: 30)),
+      ),
+    );
+    return () => replace(previous);
+  }
+
   /// Cache paints first. Owned companies and shared companies then refresh
   /// together so logos, deletions, and invites land on the first open.
   Future<void> _syncLatest(
@@ -80,9 +106,11 @@ class MobileBusinessPicker extends AsyncNotifier<List<CompanyListEntry>> {
     void publish() {
       if (!ref.mounted || generation != _generation) return;
       final current = state.asData?.value ?? const <CompanyListEntry>[];
-      final owned = remoteOwned ??
+      final owned =
+          remoteOwned ??
           current.where((entry) => entry.relationship.isOwner).toList();
-      final shared = remoteShared ??
+      final shared =
+          remoteShared ??
           current.where((entry) => !entry.relationship.isOwner).toList();
       state = AsyncData([...owned, ...shared]);
     }

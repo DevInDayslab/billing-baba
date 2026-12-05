@@ -15,7 +15,11 @@ export function createAuthRoutes(config: AppConfig): FastifyPluginAsync {
     app.post('/logout', { preHandler: authenticate }, controller.logout);
     app.get('/me', { preHandler: authenticate }, controller.me);
     app.delete('/me', { preHandler: authenticate }, controller.deleteAccount);
-    app.patch('/me/contact', { preHandler: authenticate }, controller.updateAccountContact);
+    app.patch(
+      '/me/contact',
+      { preHandler: authenticate },
+      controller.updateAccountContact,
+    );
     app.post(
       '/me/avatar',
       { preHandler: authenticate },
@@ -26,6 +30,11 @@ export function createAuthRoutes(config: AppConfig): FastifyPluginAsync {
       { preHandler: authenticate },
       brandingController.deleteAvatar,
     );
+
+    if (config.reviewLoginPhone && config.reviewLoginOtp) {
+      app.post('/review-login', controller.reviewLogin);
+      app.post('/review-login/check', controller.reviewLoginCheck);
+    }
 
     if (config.enableDevLogin) {
       app.post('/dev-login', controller.devLogin);

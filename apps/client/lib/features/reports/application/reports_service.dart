@@ -33,7 +33,9 @@ part 'reports_service.g.dart';
 @Riverpod(keepAlive: true)
 Future<ReportsService> reportsService(Ref ref) async {
   final api = await ref.watch(apiClientProvider.future);
-  final localMetrics = await ref.watch(localBusinessMetricsServiceProvider.future);
+  final localMetrics = await ref.watch(
+    localBusinessMetricsServiceProvider.future,
+  );
   return ReportsService(
     repository: ReportsRepository(
       remote: ReportsRemoteDataSource(api.dio),
@@ -307,8 +309,7 @@ class ItemReportByPartyReportData {
   final double? totalSaleAmount;
 
   double get resolvedTotalSaleAmount =>
-      totalSaleAmount ??
-      rows.fold<double>(0, (sum, row) => sum + row.amount);
+      totalSaleAmount ?? rows.fold<double>(0, (sum, row) => sum + row.amount);
 }
 
 class ItemWiseProfitLossReportData {
@@ -923,10 +924,12 @@ class ReportsService {
   ) async {
     try {
       return switch (kind) {
-        TaxReportKind.gstRegister =>
-          (await _repository.getTaxGstRegister(query)).data,
-        TaxReportKind.gstRateSummary =>
-          await _repository.getTaxGstRateSummary(query),
+        TaxReportKind.gstRegister => (await _repository.getTaxGstRegister(
+          query,
+        )).data,
+        TaxReportKind.gstRateSummary => await _repository.getTaxGstRateSummary(
+          query,
+        ),
         TaxReportKind.form27eq => await _repository.getTaxReportEnvelope(
           ApiEndpoints.reportsTaxForm27eq,
           query,
@@ -1323,8 +1326,7 @@ class ReportsService {
       );
       return _preferLocalItemCategoryWiseProfitLoss(remote, query);
     } on DioException catch (error) {
-      final local =
-          await _localMetrics?.buildItemCategoryWiseProfitLoss(query);
+      final local = await _localMetrics?.buildItemCategoryWiseProfitLoss(query);
       if (local != null) return local;
       throw mapReportsError(error);
     }
@@ -1335,8 +1337,7 @@ class ReportsService {
     ReportQuery query,
   ) async {
     if (remote.rows.isNotEmpty) return remote;
-    final local =
-        await _localMetrics?.buildItemCategoryWiseProfitLoss(query);
+    final local = await _localMetrics?.buildItemCategoryWiseProfitLoss(query);
     if (local == null) return remote;
     return local;
   }
@@ -1426,8 +1427,7 @@ class ReportsService {
     final localFuture = buildConsumptionReportFromJobWork(
       repository: _jobWorkRepository,
       query: query,
-      itemNameById: () async =>
-          await _localMetrics?.activeItemNameById() ?? {},
+      itemNameById: () async => await _localMetrics?.activeItemNameById() ?? {},
     );
     try {
       final response = await _repository.getConsumption(query);

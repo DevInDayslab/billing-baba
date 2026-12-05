@@ -20,8 +20,9 @@ PosSale posSaleFromSalesDocument(
         itemId: line.itemId,
         unit: line.unit,
         unitPrice: double.tryParse(line.unitPrice),
-        additionalInformation:
-            serial != null && serial.isNotEmpty ? serial : null,
+        additionalInformation: serial != null && serial.isNotEmpty
+            ? serial
+            : null,
         cgstAmount: double.tryParse(line.cgstAmount),
         sgstAmount: double.tryParse(line.sgstAmount),
         igstAmount: double.tryParse(line.igstAmount),

@@ -4,7 +4,9 @@ abstract final class ResizableTableColumnLayoutCodec {
     if (widths.isEmpty) return '';
     final entries = widths.entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
-    return entries.map((e) => '${e.key}=${e.value.toStringAsFixed(1)}').join(';');
+    return entries
+        .map((e) => '${e.key}=${e.value.toStringAsFixed(1)}')
+        .join(';');
   }
 
   static Map<String, double> decode(String? raw) {

@@ -9,32 +9,31 @@ Future<bool> showCancelSubscriptionDialog(
   String? expiresOnLabel,
 }) {
   return showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Cancel subscription?'),
-          content: Text(
-            _cancelSubscriptionMessage(
-              remainingDays: remainingDays,
-              expiresOnLabel: expiresOnLabel,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep subscription'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Yes, cancel'),
-            ),
-          ],
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Cancel subscription?'),
+      content: Text(
+        _cancelSubscriptionMessage(
+          remainingDays: remainingDays,
+          expiresOnLabel: expiresOnLabel,
         ),
-      )
-      .then((value) => value ?? false);
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Keep subscription'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.error,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Yes, cancel'),
+        ),
+      ],
+    ),
+  ).then((value) => value ?? false);
 }
 
 String _cancelSubscriptionMessage({

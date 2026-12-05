@@ -231,7 +231,8 @@ class _PartyPhoneMenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final roleColor = entry.isPrimary ? _PartyPhonePickerAnchor._primaryRoleColor
+    final roleColor = entry.isPrimary
+        ? _PartyPhonePickerAnchor._primaryRoleColor
         : _PartyPhonePickerAnchor._secondaryRoleColor;
 
     return Row(

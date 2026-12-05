@@ -2,10 +2,12 @@ import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/features/parties/application/party_error_mapper.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/utilities/models/import_party_preview_row.dart';
+
 Future<ImportPartiesResult?> commitImportPartyRows(
   PartyList partyListNotifier,
-  List<ImportPartyPreviewRow> rows,
-) async {
+  List<ImportPartyPreviewRow> rows, {
+  void Function(int completed, int total)? onProgress,
+}) async {
   final rowsToImport = rows.where((row) => row.canImport).toList();
   if (rowsToImport.isEmpty) return null;
 
@@ -35,6 +37,7 @@ Future<ImportPartiesResult?> commitImportPartyRows(
       failedCount++;
       errors.add('${row.partyName}: ${PartyErrorMapper.messageFor(error)}');
     }
+    onProgress?.call(successCount + failedCount, rowsToImport.length);
   }
 
   return ImportPartiesResult(

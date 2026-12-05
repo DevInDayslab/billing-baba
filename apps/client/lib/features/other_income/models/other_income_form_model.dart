@@ -50,8 +50,9 @@ class OtherIncomeLineItem {
   }) {
     return OtherIncomeLineItem(
       id: id ?? this.id,
-      incomeItemId:
-          clearIncomeItemId ? null : (incomeItemId ?? this.incomeItemId),
+      incomeItemId: clearIncomeItemId
+          ? null
+          : (incomeItemId ?? this.incomeItemId),
       itemName: itemName ?? this.itemName,
       description: description ?? this.description,
       qty: qty ?? this.qty,
@@ -86,8 +87,9 @@ class OtherIncomePaymentEntry {
       type: type ?? this.type,
       amount: amount ?? this.amount,
       referenceNo: referenceNo ?? this.referenceNo,
-      bankAccountId:
-          clearBankAccountId ? null : (bankAccountId ?? this.bankAccountId),
+      bankAccountId: clearBankAccountId
+          ? null
+          : (bankAccountId ?? this.bankAccountId),
     );
   }
 }

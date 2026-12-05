@@ -231,9 +231,12 @@ class UnitMasterRepository {
     final seenShortNames = {
       for (final unit in existing) unit.shortName.toLowerCase(),
     };
+    // The server's built-in units use other short names ("Hr" for HOUR).
+    final seenNames = {for (final unit in existing) unit.name.toLowerCase()};
     final now = DateTime.now().toUtc();
     for (final seed in defaultInventoryUnitSeeds) {
       if (seenIds.contains(seed.id)) continue;
+      if (seenNames.contains(seed.fullName.toLowerCase())) continue;
       if (seenShortNames.contains(seed.shortName.toLowerCase())) continue;
       await _local.upsertRow(
         id: seed.id,

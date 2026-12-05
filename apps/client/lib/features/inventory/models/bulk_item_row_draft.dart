@@ -137,8 +137,9 @@ class BulkItemRowDraft {
       customFields = Map<String, String>.from(existingCustomFields);
       customFields[ItemPricingTaxCodec.purchasePriceTaxModeKey] =
           _taxModeStorage(purchaseTaxMode);
-      customFields[ItemPricingTaxCodec.salePriceTaxModeKey] =
-          _taxModeStorage(saleTaxMode);
+      customFields[ItemPricingTaxCodec.salePriceTaxModeKey] = _taxModeStorage(
+        saleTaxMode,
+      );
     }
 
     CreateItemLocationRequest? locationRequest;
@@ -176,8 +177,7 @@ class BulkItemRowDraft {
       reorderLevel: minStock.trim() != _originalMinStock.trim()
           ? priceOrNull(minStock)
           : null,
-      openingQuantity:
-          _openingTouched && openingQuantity.trim().isNotEmpty
+      openingQuantity: _openingTouched && openingQuantity.trim().isNotEmpty
           ? openingQuantity.trim()
           : null,
       openingCostPerUnit: _openingTouched && atPrice.trim().isNotEmpty

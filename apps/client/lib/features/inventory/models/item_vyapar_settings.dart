@@ -71,7 +71,9 @@ abstract final class ItemFieldCatalog {
     2 => 'Mfg. Date',
     3 => 'Exp. Date',
     4 => 'Size',
-    5 => 'Brand',
+    // Not 'Brand': items already have a dedicated Brand picker, and reusing
+    // the name here showed two Brand fields in Add Item.
+    5 => 'Warranty',
     _ => 'Value',
   };
 
@@ -126,7 +128,10 @@ class ItemCustomFieldSetting {
     );
   }
 
-  factory ItemCustomFieldSetting.fromJson(Map<String, dynamic> json, int index) {
+  factory ItemCustomFieldSetting.fromJson(
+    Map<String, dynamic> json,
+    int index,
+  ) {
     final defaults = ItemFieldCatalog.defaultCustomField(index);
     return ItemCustomFieldSetting(
       enabled: json['enabled'] as bool? ?? defaults.enabled,
@@ -256,8 +261,10 @@ class ItemVyaparExtension {
         ItemVyaparDefaultLabels.serial,
       ),
       batchTrackingEnabled:
-          json['batchTrackingEnabled'] as bool? ?? defaults.batchTrackingEnabled,
-      batchNoEnabled: json['batchNoEnabled'] as bool? ?? defaults.batchNoEnabled,
+          json['batchTrackingEnabled'] as bool? ??
+          defaults.batchTrackingEnabled,
+      batchNoEnabled:
+          json['batchNoEnabled'] as bool? ?? defaults.batchNoEnabled,
       batchNoLabel: ItemVyaparLabelCodec.fromJsonValue(
         json['batchNoLabel'],
         ItemVyaparDefaultLabels.batchNo,

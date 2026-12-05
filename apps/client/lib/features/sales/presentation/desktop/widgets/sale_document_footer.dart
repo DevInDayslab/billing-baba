@@ -134,7 +134,9 @@ class _SaleDocumentFooterState extends ConsumerState<SaleDocumentFooter> {
       context: context,
       ref: ref,
       entityType: _attachmentEntityType.apiValue,
-      entityId: ref.read(saleDocumentFormProvider(widget.documentType)).documentId,
+      entityId: ref
+          .read(saleDocumentFormProvider(widget.documentType))
+          .documentId,
       onAdded: notifier.addImage,
     );
   }
@@ -147,7 +149,9 @@ class _SaleDocumentFooterState extends ConsumerState<SaleDocumentFooter> {
       context: context,
       ref: ref,
       entityType: _attachmentEntityType.apiValue,
-      entityId: ref.read(saleDocumentFormProvider(widget.documentType)).documentId,
+      entityId: ref
+          .read(saleDocumentFormProvider(widget.documentType))
+          .documentId,
       onAdded: notifier.addDocument,
     );
   }

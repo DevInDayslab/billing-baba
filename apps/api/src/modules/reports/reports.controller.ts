@@ -318,10 +318,7 @@ export function createReportsController() {
         service.getBankStatement.bind(service),
       ),
 
-    getBusinessBankStatement: (
-      request: FastifyRequest,
-      reply: FastifyReply,
-    ) =>
+    getBusinessBankStatement: (request: FastifyRequest, reply: FastifyReply) =>
       handleDataReport(
         request,
         reply,

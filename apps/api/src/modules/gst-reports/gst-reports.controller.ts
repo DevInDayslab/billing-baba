@@ -33,16 +33,28 @@ async function handle(
 export function createGstReportsController() {
   return {
     getHsnSummary: (request: FastifyRequest, reply: FastifyReply) =>
-      handle(request, reply, (s, id) => s.getHsnSummary(id, gstReportQuerySchema.parse(request.query))),
+      handle(request, reply, (s, id) =>
+        s.getHsnSummary(id, gstReportQuerySchema.parse(request.query)),
+      ),
     getSacReport: (request: FastifyRequest, reply: FastifyReply) =>
-      handle(request, reply, (s, id) => s.getSacReport(id, gstReportQuerySchema.parse(request.query))),
+      handle(request, reply, (s, id) =>
+        s.getSacReport(id, gstReportQuerySchema.parse(request.query)),
+      ),
     getGstr1: (request: FastifyRequest, reply: FastifyReply) =>
-      handle(request, reply, (s, id) => s.getGstr1(id, gstReportQuerySchema.parse(request.query))),
+      handle(request, reply, (s, id) =>
+        s.getGstr1(id, gstReportQuerySchema.parse(request.query)),
+      ),
     getGstr2: (request: FastifyRequest, reply: FastifyReply) =>
-      handle(request, reply, (s, id) => s.getGstr2(id, gstReportQuerySchema.parse(request.query))),
+      handle(request, reply, (s, id) =>
+        s.getGstr2(id, gstReportQuerySchema.parse(request.query)),
+      ),
     getGstr3b: (request: FastifyRequest, reply: FastifyReply) =>
-      handle(request, reply, (s, id) => s.getGstr3b(id, gstReportQuerySchema.parse(request.query))),
+      handle(request, reply, (s, id) =>
+        s.getGstr3b(id, gstReportQuerySchema.parse(request.query)),
+      ),
     getGstr9: (request: FastifyRequest, reply: FastifyReply) =>
-      handle(request, reply, (s, id) => s.getGstr9(id, gstReportQuerySchema.parse(request.query))),
+      handle(request, reply, (s, id) =>
+        s.getGstr9(id, gstReportQuerySchema.parse(request.query)),
+      ),
   };
 }

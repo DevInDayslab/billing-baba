@@ -54,14 +54,13 @@ class _DeleteBusinessDialog extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           const _DeleteBullet(
-            text:
-                'Open the company before 30 days to cancel deletion.',
+            text: 'To cancel, open the company within 30 days and restore it.',
           ),
           const SizedBox(height: AppSpacing.sm),
           const _DeleteBullet(
             text:
-                'After 30 days with no activity, all business data is '
-                'permanently removed.',
+                'After 30 days, all company data is permanently removed. This '
+                'cannot be undone.',
           ),
         ],
       ),

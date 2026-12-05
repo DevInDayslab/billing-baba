@@ -365,8 +365,24 @@ abstract final class MobileMenuCatalog {
     ],
   );
 
-  static const _accountItems = [
-    MobileMenuItem(
+  static List<MobileMenuItem> get _accountItems => [
+    const MobileMenuItem(
+      id: 'account',
+      title: 'Account',
+      subtitle: 'Profile, log out and delete account',
+      icon: LucideIcons.user,
+      route: AppRoutes.userProfile,
+      section: MobileMenuSection.account,
+    ),
+    const MobileMenuItem(
+      id: 'drive',
+      title: 'Drive',
+      subtitle: 'Bills, certificates and documents in one place',
+      icon: LucideIcons.hardDrive,
+      route: AppRoutes.drive,
+      section: MobileMenuSection.account,
+    ),
+    const MobileMenuItem(
       id: 'plans-pricing',
       title: 'Plans & Pricing',
       subtitle: 'Subscription plans and upgrades',
@@ -374,7 +390,15 @@ abstract final class MobileMenuCatalog {
       route: AppRoutes.plansPricing,
       section: MobileMenuSection.account,
     ),
-    MobileMenuItem(
+    const MobileMenuItem(
+      id: 'refer-and-earn',
+      title: 'Refer & Earn',
+      subtitle: 'Invite friends and get free licence days',
+      icon: LucideIcons.gift,
+      route: AppRoutes.referAndEarn,
+      section: MobileMenuSection.account,
+    ),
+    const MobileMenuItem(
       id: 'sale-screen',
       title: 'Sale Screen',
       subtitle: 'Search products and bill customers quickly',
@@ -382,7 +406,7 @@ abstract final class MobileMenuCatalog {
       route: AppRoutes.saleScreen,
       section: MobileMenuSection.account,
     ),
-    MobileMenuItem(
+    const MobileMenuItem(
       id: 'logout',
       title: 'Logout',
       subtitle: 'Sign out of this device',

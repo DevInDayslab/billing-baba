@@ -93,7 +93,8 @@ class _AddLoanAccountFormState extends ConsumerState<_AddLoanAccountForm> {
     if (account.termMonths != null) {
       _termController.text = account.termMonths.toString();
     }
-    _openingAsOf = DateTime.tryParse(account.openingBalanceAsOf) ?? DateTime.now();
+    _openingAsOf =
+        DateTime.tryParse(account.openingBalanceAsOf) ?? DateTime.now();
     _receivedBankAccountId = account.receivedBankAccountId;
     setState(() => _loadedExisting = true);
   }
@@ -195,7 +196,9 @@ class _AddLoanAccountFormState extends ConsumerState<_AddLoanAccountForm> {
               decoration: const InputDecoration(
                 labelText: 'Opening outstanding',
               ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             ListTile(
@@ -216,7 +219,9 @@ class _AddLoanAccountFormState extends ConsumerState<_AddLoanAccountForm> {
             TextFormField(
               controller: _interestController,
               decoration: const InputDecoration(labelText: 'Interest rate %'),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             TextFormField(

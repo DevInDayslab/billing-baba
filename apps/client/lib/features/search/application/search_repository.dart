@@ -31,8 +31,9 @@ class SearchRepository {
     final general =
         _ref.read(generalSettingsProvider).value ?? GeneralSettings.defaults();
     final hiddenLedgerEnabled = _ref.read(partyHiddenLedgerEnabledProvider);
-    final showCompanySwitcher =
-        _ref.read(accountCompanyAccessProvider).showCompanySwitcher;
+    final showCompanySwitcher = _ref
+        .read(accountCompanyAccessProvider)
+        .showCompanySwitcher;
     final pages = SearchMatcher.filter(
       items: SearchRegistry.visiblePages(
         permissions,

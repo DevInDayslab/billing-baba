@@ -1,5 +1,6 @@
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import { libraryItemSync } from '../../db/schema/inventory/library.table';
 import { AppError } from '../../shared/errors/app-error';
 import type { PricingTier } from '../../shared/pricing/pricing-tier';
 import { InventoryServiceBase } from './inventory.base-service';
@@ -31,6 +32,7 @@ import type {
   ItemTierPriceRecord,
 } from './item.types';
 import { ItemMediaService } from './item-media.service';
+import { scheduleLibrarySync } from './library-sync.service';
 import { normalizeMasterName } from '../../shared/utils/master-name';
 import {
   emitNazdikwalaProductItemUpsert,
@@ -159,6 +161,7 @@ export class ItemService extends InventoryServiceBase {
     accountId: string,
     userId: string | undefined,
     input: CreateItemBody,
+    options: { shareWithLibrary?: boolean } = {},
   ): Promise<ItemDetailRecord> {
     await this.assertBusinessAccess(businessId, accountId);
 
@@ -167,8 +170,7 @@ export class ItemService extends InventoryServiceBase {
     const hasStockTracking =
       input.item_type === 'service' ? false : input.has_stock_tracking;
 
-    await this.assertNameAvailable(businessId, name);
-
+    // Duplicate item names are allowed; the client asks the user to confirm.
     await this.assertBaseUnitValid(businessId, baseUnit);
 
     if (input.category_id) {
@@ -291,8 +293,17 @@ export class ItemService extends InventoryServiceBase {
         });
       }
 
+      // Marked in the same transaction so the sync worker never sees it.
+      if (options.shareWithLibrary === false) {
+        await tx
+          .insert(libraryItemSync)
+          .values({ itemId: item.id, status: 'skipped' });
+      }
+
       return item.id;
     });
+
+    scheduleLibrarySync();
 
     const created = await this.repository.findById(businessId, itemId);
     if (!created) {
@@ -366,11 +377,6 @@ export class ItemService extends InventoryServiceBase {
 
     if (input.barcode) {
       await this.assertBarcodeAvailable(businessId, input.barcode, itemId);
-    }
-
-    if (input.name !== undefined) {
-      const name = normalizeMasterName(input.name);
-      await this.assertNameAvailable(businessId, name, itemId);
     }
 
     const updated = await this.repository.update(businessId, itemId, {
@@ -902,24 +908,6 @@ export class ItemService extends InventoryServiceBase {
     if (!exists) {
       throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400, {
         godown_id: ['Godown not found'],
-      });
-    }
-  }
-
-  private async assertNameAvailable(
-    businessId: string,
-    name: string,
-    excludeItemId?: string,
-  ): Promise<void> {
-    const conflictId = await this.repository.findActiveNameConflict(
-      businessId,
-      name,
-      excludeItemId,
-    );
-
-    if (conflictId) {
-      throw new AppError('VALIDATION_ERROR', 'Invalid request body', 400, {
-        name: ['Item with this name already exists.'],
       });
     }
   }

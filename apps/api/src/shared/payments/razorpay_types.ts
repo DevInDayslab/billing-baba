@@ -14,6 +14,19 @@ export type RazorpayPaymentResult = {
   captured: boolean;
 };
 
+export type RazorpayCreatePaymentLinkInput = {
+  amountPaise: number;
+  currency: string;
+  description: string;
+  /** Our own payment row id: echoed back by Razorpay in the paid webhook. */
+  referenceId: string;
+  customer: { name: string; email: string; contact: string };
+  expiresAt: Date;
+  notes?: Record<string, string>;
+};
+
+export type RazorpayPaymentLinkResult = { id: string; shortUrl: string };
+
 export type RazorpayCreateOrderInput = {
   amountPaise: number;
   currency: string;

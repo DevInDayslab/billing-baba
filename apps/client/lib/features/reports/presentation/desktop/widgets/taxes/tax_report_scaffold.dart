@@ -42,7 +42,8 @@ class _TaxReportScaffoldState extends ConsumerState<TaxReportScaffold> {
 
     return ReportAsyncBody(
       value: reportAsync,
-      onRetry: () => ref.read(taxReportProvider(widget.kind).notifier).refresh(),
+      onRetry: () =>
+          ref.read(taxReportProvider(widget.kind).notifier).refresh(),
       data: (envelope) {
         final sections = envelope.sections.isNotEmpty
             ? envelope.sections
@@ -197,8 +198,9 @@ class _TaxReportScaffoldState extends ConsumerState<TaxReportScaffold> {
   ) {
     if (section.rows.isEmpty) return sectionDef.columns;
     final keys = section.rows.first.keys.toSet();
-    final ordered =
-        sectionDef.columns.where((c) => keys.contains(c.key)).toList();
+    final ordered = sectionDef.columns
+        .where((c) => keys.contains(c.key))
+        .toList();
     if (ordered.isNotEmpty) return ordered;
     return section.rows.first.keys
         .map((k) => GstReportColumnDef(k, k))

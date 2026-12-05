@@ -16,13 +16,15 @@ void openExpenseReportForCategory(
   ref
       .read(expenseColumnFiltersProvider.notifier)
       .setCategoryColumnFilter(SelectColumnFilter(value: categoryName));
-  ref.read(reportsNavIntentProvider.notifier).setIntent(
-    ReportsNavIntent.expense(
-      ExpenseReportSubSection.expense,
-      categoryId: categoryId,
-      categoryName: categoryName,
-    ),
-  );
+  ref
+      .read(reportsNavIntentProvider.notifier)
+      .setIntent(
+        ReportsNavIntent.expense(
+          ExpenseReportSubSection.expense,
+          categoryId: categoryId,
+          categoryName: categoryName,
+        ),
+      );
 }
 
 /// Opens the expense report with search and optional category scope for an item row.
@@ -39,11 +41,13 @@ void openExpenseReportForItem(
         .read(expenseColumnFiltersProvider.notifier)
         .setCategoryColumnFilter(SelectColumnFilter(value: categoryName));
   }
-  ref.read(reportsNavIntentProvider.notifier).setIntent(
-    ReportsNavIntent.expense(
-      ExpenseReportSubSection.expense,
-      categoryId: categoryId,
-      categoryName: categoryName,
-    ),
-  );
+  ref
+      .read(reportsNavIntentProvider.notifier)
+      .setIntent(
+        ReportsNavIntent.expense(
+          ExpenseReportSubSection.expense,
+          categoryId: categoryId,
+          categoryName: categoryName,
+        ),
+      );
 }

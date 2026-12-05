@@ -39,15 +39,19 @@ class TrialBalanceReportBuilder {
     required double netProfit,
     String? searchQuery,
   }) {
-    final receivableDebit =
-        math.max(0, receivableClosing - receivableOpening).toDouble();
-    final receivableCredit =
-        math.max(0, receivableOpening - receivableClosing).toDouble();
+    final receivableDebit = math
+        .max(0, receivableClosing - receivableOpening)
+        .toDouble();
+    final receivableCredit = math
+        .max(0, receivableOpening - receivableClosing)
+        .toDouble();
 
-    final payableDebit =
-        math.max(0, payableOpening - payableClosing).toDouble();
-    final payableCredit =
-        math.max(0, payableClosing - payableOpening).toDouble();
+    final payableDebit = math
+        .max(0, payableOpening - payableClosing)
+        .toDouble();
+    final payableCredit = math
+        .max(0, payableClosing - payableOpening)
+        .toDouble();
 
     final stockOpening = math
         .max(0, stockValue - (purchaseTotal - purchaseReturnTotal))

@@ -9,3 +9,14 @@ bool shouldApplyPullChange({
   if (isDeleted && incomingSyncVersion >= existing) return true;
   return false;
 }
+
+/// Value of a nullable column in a pulled row.
+///
+/// The server sends every column it stores, so a present `null` means another
+/// device cleared the field. [local] is kept only when the key is absent.
+T? pulledValue<T>(
+  Map<String, dynamic>? payload,
+  String key,
+  T? incoming,
+  T? local,
+) => payload != null && payload.containsKey(key) ? incoming : local;

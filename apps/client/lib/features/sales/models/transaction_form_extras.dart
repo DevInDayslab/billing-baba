@@ -242,7 +242,8 @@ class TransactionFormExtras {
         AdditionalChargeSetting.fromJson,
         defaults.additionalCharges,
       ),
-      customPrefixes: (json['customPrefixes'] as List?)
+      customPrefixes:
+          (json['customPrefixes'] as List?)
               ?.map((e) => '$e'.trim())
               .where((e) => e.isNotEmpty)
               .toList() ??
@@ -275,10 +276,30 @@ class TransactionFormExtras {
       isDefault: true,
       locked: true,
     ),
-    PaymentTermSetting(id: 'net_15', name: 'Net 15', days: 15, isDefault: false),
-    PaymentTermSetting(id: 'net_30', name: 'Net 30', days: 30, isDefault: false),
-    PaymentTermSetting(id: 'net_45', name: 'Net 45', days: 45, isDefault: false),
-    PaymentTermSetting(id: 'net_60', name: 'Net 60', days: 60, isDefault: false),
+    PaymentTermSetting(
+      id: 'net_15',
+      name: 'Net 15',
+      days: 15,
+      isDefault: false,
+    ),
+    PaymentTermSetting(
+      id: 'net_30',
+      name: 'Net 30',
+      days: 30,
+      isDefault: false,
+    ),
+    PaymentTermSetting(
+      id: 'net_45',
+      name: 'Net 45',
+      days: 45,
+      isDefault: false,
+    ),
+    PaymentTermSetting(
+      id: 'net_60',
+      name: 'Net 60',
+      days: 60,
+      isDefault: false,
+    ),
   ];
 
   static List<TransportFieldSetting> defaultTransportFields() => const [

@@ -598,6 +598,16 @@ class InventoryRepository {
     return controller.stream;
   }
 
+  /// Active items of any business on this device (not just the open one),
+  /// read from local storage only.
+  Future<List<ItemListDto>> listLocalItemsOfBusiness(String businessId) =>
+      _items.local.listActive(businessId);
+
+  /// Local stock per item id for any business on this device.
+  Future<Map<String, double>> localStockQuantitiesOfBusiness(
+    String businessId,
+  ) => _stockLocal.quantitiesByItem(businessId: businessId);
+
   Future<Map<String, double>> localStockQuantitiesForItems(
     Iterable<String> itemIds,
   ) async {
@@ -613,6 +623,11 @@ class InventoryRepository {
     if (local != null) return local;
     return _remote.getItem(id);
   }
+
+  Future<bool> hasActiveItemNameConflict(
+    String name, {
+    String? excludeItemId,
+  }) => _items.hasActiveNameConflict(name, excludeItemId: excludeItemId);
 
   Future<Map<String, List<String>>> getAlternativesIndex() =>
       _itemAlternatives?.groupedAlternativeItemIds() ??
@@ -941,7 +956,9 @@ class InventoryRepository {
     assertLicensedMutation();
     final businessId = _requireBusinessId();
     final movements = await listLocalMovementsForItem(itemId);
-    final defaultGodownId = await _godowns?.local.getDefaultGodownId(businessId);
+    final defaultGodownId = await _godowns?.local.getDefaultGodownId(
+      businessId,
+    );
 
     final byGodown = <String, double>{};
     for (final movement in movements) {

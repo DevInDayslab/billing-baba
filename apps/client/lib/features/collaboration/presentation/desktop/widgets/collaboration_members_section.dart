@@ -31,7 +31,9 @@ class CollaborationMembersSection extends ConsumerWidget {
 
   void _silentRefresh(WidgetRef ref) {
     unawaited(
-      ref.read(syncShareRefreshProvider.notifier).refresh(
+      ref
+          .read(syncShareRefreshProvider.notifier)
+          .refresh(
             manual: true,
             trigger: SyncShareRefreshTrigger.manual,
           ),

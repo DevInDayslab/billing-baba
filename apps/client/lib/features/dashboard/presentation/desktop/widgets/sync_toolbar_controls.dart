@@ -5,6 +5,7 @@ import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/sync/application/sync_activity_log.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state.dart';
 import 'package:billing_baba/core/sync/application/sync_ui_state_provider.dart';
+import 'package:billing_baba/core/sync/presentation/sync_issues_dialog.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,6 +74,11 @@ class _CloudSyncToolbarButtonState extends ConsumerState<CloudSyncToolbarButton>
   }
 
   void _onCloudPressed() {
+    final hasIssues = ref.read(syncUiStateProvider).issues.isNotEmpty;
+    if (hasIssues && !AppConfig.showSyncDiagnostics) {
+      unawaited(showSyncIssuesDialog(context));
+      return;
+    }
     if (AppConfig.showSyncDiagnostics) {
       _toggleMenu();
       return;
@@ -150,6 +156,10 @@ class _CloudSyncToolbarButtonState extends ConsumerState<CloudSyncToolbarButton>
   }
 
   String _cloudTooltip(SyncUiSnapshot snapshot) {
+    if (snapshot.issues.isNotEmpty &&
+        snapshot.cloudState == SyncCloudVisualState.error) {
+      return 'Some changes have not synced\nTap to review';
+    }
     if (!AppConfig.showSyncDiagnostics) {
       return _productionTooltip(snapshot);
     }
@@ -297,6 +307,19 @@ class SyncStatusDropdownPanel extends ConsumerWidget {
               else
                 ...snapshot.recentActivity.take(6).map(_activityTile),
               const SizedBox(height: AppSpacing.md),
+              if (snapshot.issues.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () {
+                    onClose();
+                    unawaited(
+                      showSyncIssuesDialog(
+                        Navigator.of(context, rootNavigator: true).context,
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.warning_amber_rounded, size: 18),
+                  label: Text('Review ${snapshot.issues.length} not synced'),
+                ),
               Row(
                 children: [
                   Expanded(

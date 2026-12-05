@@ -75,13 +75,12 @@ class _SettingsSectionHostState extends State<SettingsSectionHost> {
 
   Widget _mobileSectionForPath(String path) {
     switch (path) {
+      // Not implemented on mobile: fall back to General settings instead of
+      // showing a placeholder.
       case AppRoutes.settingsServiceReminders:
         return const RemindersSettingsScreen(embedded: true);
       case AppRoutes.settingsMultiCurrency:
-        return const MobileComingSoonPage(
-          title: 'Multi Currency',
-          embedded: true,
-        );
+        return _sections[_indexForPath(AppRoutes.settingsGeneral)];
       case AppRoutes.settingsBackup:
         return const BackupRestorePage(embedded: true);
       case AppRoutes.settingsIntegrationsNazdikwala:

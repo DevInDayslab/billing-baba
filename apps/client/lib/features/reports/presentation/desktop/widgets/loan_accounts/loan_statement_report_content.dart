@@ -24,8 +24,7 @@ class LoanStatementReportContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filters = ref.watch(reportFiltersProvider);
     final selectedId = filters.loanAccount;
-    final loanSelected =
-        selectedId != null && selectedId.isNotEmpty;
+    final loanSelected = selectedId != null && selectedId.isNotEmpty;
     final reportAsync = ref.watch(loanStatementReportProvider);
 
     return ReportAsyncBody(

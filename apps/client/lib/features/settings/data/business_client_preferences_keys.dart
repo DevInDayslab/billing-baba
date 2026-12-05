@@ -12,6 +12,9 @@ abstract final class BusinessClientPreferenceKeys {
   static const transactionMessages = StorageKeys.transactionMessageSettings;
   static const reminders = StorageKeys.reminderSettings;
 
+  /// `{id: standard|commercial|modern, accent?: #rrggbb}`; also set from WhatsApp.
+  static const invoiceTemplate = 'invoice_template';
+
   static const all = <String>[
     general,
     party,
@@ -22,6 +25,7 @@ abstract final class BusinessClientPreferenceKeys {
     print,
     transactionMessages,
     reminders,
+    invoiceTemplate,
   ];
 
   static String storageKeyFor(String preferenceKey, String businessId) {

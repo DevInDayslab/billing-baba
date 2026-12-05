@@ -34,7 +34,11 @@ final NotifierProvider<AddItemForm, AddItemFormState> addItemFormProvider =
 
 class AddItemForm extends Notifier<AddItemFormState> {
   bool get _deriveSalePriceFromMrp =>
-      ref.read(itemSettingsProvider).value?.vyapar.calculateSalePriceFromMrpDisc ??
+      ref
+          .read(itemSettingsProvider)
+          .value
+          ?.vyapar
+          .calculateSalePriceFromMrpDisc ??
       ItemSettings.defaults().vyapar.calculateSalePriceFromMrpDisc;
 
   @override
@@ -593,6 +597,12 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void setSalePriceTaxMode(PriceTaxMode mode) {
     state = state.copyWith(salePriceTaxMode: mode, isDirty: true);
+  }
+
+  /// Loads the sale tax mode of an item being edited without marking the
+  /// form as changed.
+  void hydrateSalePriceTaxMode(PriceTaxMode mode) {
+    state = state.copyWith(salePriceTaxMode: mode);
   }
 
   void setStoredWholesalePrice(double value) {

@@ -122,8 +122,7 @@ class _FormGridRow extends StatelessWidget {
           for (var i = 0; i < cells.length; i++) ...[
             if (i > 0) SizedBox(width: columnGap),
             SizedBox(
-              width:
-                  widthReference * cells[i].span / FormSpacing.columns,
+              width: widthReference * cells[i].span / FormSpacing.columns,
               child: cells[i].child,
             ),
           ],

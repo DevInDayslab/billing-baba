@@ -39,8 +39,8 @@ double? unitPriceFromMrpAndDiscount({
 }) {
   if (!calculateSalePriceFromMrpDisc || mrp <= 0) return null;
 
-  final wholesale = PriceTier.normalizeTierKey(priceTier) ==
-      PriceTier.wholesale;
+  final wholesale =
+      PriceTier.normalizeTierKey(priceTier) == PriceTier.wholesale;
   final discount = wholesale ? mrpWholesaleDiscount : mrpSaleDiscount;
   final kind = wholesale ? mrpWholesaleDiscountKind : mrpSaleDiscountKind;
 

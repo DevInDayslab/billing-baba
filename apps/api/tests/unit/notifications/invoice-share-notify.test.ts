@@ -229,10 +229,7 @@ describe('InvoiceShareService.notifySaleInvoice', () => {
     expect(first.notified).toBe(true);
     expect(first.deduped).toBe(false);
     expect(second.deduped).toBe(true);
-    expect(keys).toEqual([
-      `invoice:${invoiceId}`,
-      `invoice:${invoiceId}`,
-    ]);
+    expect(keys).toEqual([`invoice:${invoiceId}`, `invoice:${invoiceId}`]);
   });
 
   test('resend=true uses a unique idempotency key', async () => {
@@ -274,9 +271,7 @@ describe('InvoiceShareService.notifySaleInvoice', () => {
 
     expect(keys).toHaveLength(1);
     expect(keys[0]).toMatch(
-      new RegExp(
-        `^invoice:${invoiceId.replace(/-/g, '\\-')}:[0-9a-f\\-]{36}$`,
-      ),
+      new RegExp(`^invoice:${invoiceId.replace(/-/g, '\\-')}:[0-9a-f\\-]{36}$`),
     );
     expect(keys[0]).not.toBe(`invoice:${invoiceId}`);
   });

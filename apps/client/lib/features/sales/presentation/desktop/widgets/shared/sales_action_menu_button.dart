@@ -33,8 +33,14 @@ class SalesActionMenuButton extends StatefulWidget {
     this.menuAlignmentOffset = const Offset(0, 4),
     this.menuItemMinHeight = 44,
     this.tooltip = 'Actions',
+    this.dropDownEndAligned = false,
     super.key,
   });
+
+  /// Opens the menu below the trigger with its end (right) edge aligned to the
+  /// trigger's end edge. The menu width is fixed to [menuMinWidth] so the
+  /// offset can be computed exactly. Use for ⋮ buttons in the last table column.
+  final bool dropDownEndAligned;
 
   final List<SalesActionMenuItem> items;
   final BoxConstraints? iconButtonConstraints;
@@ -67,12 +73,17 @@ class _SalesActionMenuButtonState extends State<SalesActionMenuButton> {
 
   @override
   Widget build(BuildContext context) {
+    final endAligned = widget.dropDownEndAligned;
     return MenuAnchor(
       controller: _menuController,
-      useRootOverlay: widget.useRootOverlay,
-      alignmentOffset: widget.menuAlignmentOffset,
+      useRootOverlay: widget.useRootOverlay || endAligned,
+      alignmentOffset: endAligned
+          ? Offset(-widget.menuMinWidth, widget.menuAlignmentOffset.dy)
+          : widget.menuAlignmentOffset,
       style: MenuStyle(
-        alignment: widget.menuAlignment,
+        alignment: endAligned
+            ? AlignmentDirectional.bottomEnd
+            : widget.menuAlignment,
         backgroundColor: const WidgetStatePropertyAll(AppColors.surface),
         elevation: const WidgetStatePropertyAll(4),
         shadowColor: const WidgetStatePropertyAll(Colors.black26),
@@ -93,19 +104,24 @@ class _SalesActionMenuButtonState extends State<SalesActionMenuButton> {
               padding: EdgeInsets.symmetric(vertical: 4),
               child: Divider(height: 1, thickness: 1, color: _menuBorderColor),
             ),
-          MenuItemButton(
-            onPressed: () => _selectItem(item),
-            style: _menuItemStyle(
-              item.isDestructive,
-              widget.menuItemMinHeight,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                item.label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+          SizedBox(
+            // MenuStyle min/max size does not reliably size the panel, so an
+            // end-aligned menu pins its width here to match the anchor offset.
+            width: endAligned ? widget.menuMinWidth : null,
+            child: MenuItemButton(
+              onPressed: () => _selectItem(item),
+              style: _menuItemStyle(
+                item.isDestructive,
+                widget.menuItemMinHeight,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  item.label,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),
@@ -122,14 +138,17 @@ class _SalesActionMenuButtonState extends State<SalesActionMenuButton> {
               widget.iconButtonConstraints ??
               const BoxConstraints(minWidth: 32, minHeight: 32),
           tooltip: widget.tooltip ?? '',
-          style: IconButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: AppColors.textSecondary,
-          ).copyWith(
-            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-            backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-            splashFactory: NoSplash.splashFactory,
-          ),
+          style:
+              IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: AppColors.textSecondary,
+              ).copyWith(
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                backgroundColor: const WidgetStatePropertyAll(
+                  Colors.transparent,
+                ),
+                splashFactory: NoSplash.splashFactory,
+              ),
         );
       },
     );

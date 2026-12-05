@@ -62,7 +62,8 @@ class PosCartState {
   /// Cached original sale documents referenced by [returnQtyBySourceLineId].
   final Map<String, SalesDocumentDto> returnSourceDocumentsById;
 
-  bool get hasReturnSelections => returnQtyBySourceLineId.values.any((q) => q > 0);
+  bool get hasReturnSelections =>
+      returnQtyBySourceLineId.values.any((q) => q > 0);
 
   /// When set, checkout updates this document instead of creating a new one.
   final String? editingDocumentId;
@@ -104,17 +105,14 @@ class PosCartState {
 
   double get taxableAfterBillDiscount => taxableAmount - billDiscountAmount;
 
-  double get igst => usesIgst
-      ? taxableAfterBillDiscount * billGstPercent / 100
-      : 0;
+  double get igst =>
+      usesIgst ? taxableAfterBillDiscount * billGstPercent / 100 : 0;
 
-  double get cgst => usesIgst
-      ? 0
-      : taxableAfterBillDiscount * billGstPercent / 200;
+  double get cgst =>
+      usesIgst ? 0 : taxableAfterBillDiscount * billGstPercent / 200;
 
-  double get sgst => usesIgst
-      ? 0
-      : taxableAfterBillDiscount * billGstPercent / 200;
+  double get sgst =>
+      usesIgst ? 0 : taxableAfterBillDiscount * billGstPercent / 200;
 
   double get totalTax => usesIgst ? igst : cgst + sgst;
 
@@ -184,8 +182,7 @@ class PosCartState {
       documentDate: clearDocumentDate
           ? null
           : (documentDate ?? this.documentDate),
-      invoiceTime:
-          clearInvoiceTime ? null : (invoiceTime ?? this.invoiceTime),
+      invoiceTime: clearInvoiceTime ? null : (invoiceTime ?? this.invoiceTime),
       returnSourceDocumentId: clearReturnSourceDocumentId
           ? null
           : (returnSourceDocumentId ?? this.returnSourceDocumentId),

@@ -28,6 +28,7 @@ export function createPublicInvoiceRoutes(
     app.get('/:token', controller.getPublicByToken);
     app.get('/:token/payment-qr', controller.getPaymentQr);
     app.get('/:token/download', controller.downloadPublicPdf);
+    app.get('/:token/download.pdf', controller.downloadPublicPdfFile);
   };
 }
 

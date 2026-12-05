@@ -77,14 +77,16 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
   }
 
   void _persistUiStateForSession(String sessionKey) {
-    ref.read(saleScreenUiStateProvider.notifier).save(
-      sessionKey,
-      SaleScreenTabUiState(
-        searchText: _searchController.text,
-        categoryId: _categoryId,
-        highlightIndex: _highlightIndex,
-      ),
-    );
+    ref
+        .read(saleScreenUiStateProvider.notifier)
+        .save(
+          sessionKey,
+          SaleScreenTabUiState(
+            searchText: _searchController.text,
+            categoryId: _categoryId,
+            highlightIndex: _highlightIndex,
+          ),
+        );
   }
 
   void _restoreUiStateForSession(String sessionKey) {
@@ -232,10 +234,12 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
     notifier.clearCart();
     notifier.clearReturnContext();
     notifier.setCustomerName(null);
-    ref.read(saleScreenUiStateProvider.notifier).patch(
-      sessionKey,
-      (ui) => ui.copyWith(clearSelectedReturnInvoiceId: true),
-    );
+    ref
+        .read(saleScreenUiStateProvider.notifier)
+        .patch(
+          sessionKey,
+          (ui) => ui.copyWith(clearSelectedReturnInvoiceId: true),
+        );
     _searchFocus.requestFocus();
   }
 
@@ -286,10 +290,11 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
     while (mounted) {
       final cart = ref.read(posCartProvider(sessionKey: sessionKey));
       final inventory = ref.read(inventoryItemListProvider);
-      final missing = SaleScreenGstSellingRateGuard.cartLinesMissingGstSellingRate(
-        cart: cart,
-        inventoryItems: inventory,
-      );
+      final missing =
+          SaleScreenGstSellingRateGuard.cartLinesMissingGstSellingRate(
+            cart: cart,
+            inventoryItems: inventory,
+          );
       if (missing.isEmpty) return true;
 
       final result = await SaleScreenGstSellingRateDialog.show(
@@ -357,17 +362,20 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
         businessId: businessId,
       );
       if (!mounted) return;
-      final cartNotifier =
-          ref.read(posCartProvider(sessionKey: sessionKey).notifier);
+      final cartNotifier = ref.read(
+        posCartProvider(sessionKey: sessionKey).notifier,
+      );
       if (result.posSale != null) {
         ref.read(posSalesListProvider.notifier).addSale(result.posSale!);
       }
       cartNotifier.clearCart();
       cartNotifier.setCustomerName(null);
-      ref.read(saleScreenUiStateProvider.notifier).patch(
-        sessionKey,
-        (ui) => ui.copyWith(clearSelectedReturnInvoiceId: true),
-      );
+      ref
+          .read(saleScreenUiStateProvider.notifier)
+          .patch(
+            sessionKey,
+            (ui) => ui.copyWith(clearSelectedReturnInvoiceId: true),
+          );
       _showMessage(result.successMessage);
     } on SaleScreenCheckoutException catch (error) {
       if (!mounted) return;
@@ -495,7 +503,9 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
                           final contentHeight = constraints.maxHeight;
                           final stackInvoice =
                               contentWidth < PosBreakpoints.tablet;
-                          final cart = ref.watch(posCartProvider(sessionKey: sessionKey));
+                          final cart = ref.watch(
+                            posCartProvider(sessionKey: sessionKey),
+                          );
                           final isReturnMode =
                               cart.orderType == SaleScreenOrderType.saleReturn;
                           final catalog = isReturnMode
@@ -503,28 +513,28 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
                                   cartSessionKey: sessionKey,
                                 )
                               : SaleProductPane(
-                            query: _query,
-                            categoryId: _categoryId,
-                            highlightIndex: _highlightIndex,
-                            searchController: _searchController,
-                            searchFocus: _searchFocus,
-                            cartSessionKey: sessionKey,
-                            onQueryChanged: _onQueryChanged,
-                            onMoveHighlight: _moveHighlight,
-                            onSubmitSearch: _addHighlighted,
-                            onClearQuery: _clearQuery,
-                            onCategoryChanged: (categoryId) {
-                              setState(() {
-                                _categoryId = categoryId;
-                                _highlightIndex = 0;
-                              });
-                              _persistUiStateForSession(sessionKey);
-                            },
-                            onItemSelected: _addItem,
-                            onAddedToCart: _refocusSearchAfterAdd,
-                            onCopyBillItems: _copyBillItemsShortcut,
-                            onPasteBillItems: _pasteBillItemsShortcut,
-                          );
+                                  query: _query,
+                                  categoryId: _categoryId,
+                                  highlightIndex: _highlightIndex,
+                                  searchController: _searchController,
+                                  searchFocus: _searchFocus,
+                                  cartSessionKey: sessionKey,
+                                  onQueryChanged: _onQueryChanged,
+                                  onMoveHighlight: _moveHighlight,
+                                  onSubmitSearch: _addHighlighted,
+                                  onClearQuery: _clearQuery,
+                                  onCategoryChanged: (categoryId) {
+                                    setState(() {
+                                      _categoryId = categoryId;
+                                      _highlightIndex = 0;
+                                    });
+                                    _persistUiStateForSession(sessionKey);
+                                  },
+                                  onItemSelected: _addItem,
+                                  onAddedToCart: _refocusSearchAfterAdd,
+                                  onCopyBillItems: _copyBillItemsShortcut,
+                                  onPasteBillItems: _pasteBillItemsShortcut,
+                                );
                           final invoice = SaleInvoicePanel(
                             cartSessionKey: sessionKey,
                             isCompleting: _isCompleting,

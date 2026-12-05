@@ -7,10 +7,7 @@ import {
 import { lineTaxablePaise } from '../../gst-reports/core/line-taxable';
 import type { GstLineModel } from '../../gst-reports/core/models';
 import type { GstReportSection } from '../../gst-reports/gst-reports.types';
-import {
-  transactionKind,
-  type RegisterDoc,
-} from './gst-register-filters';
+import { transactionKind, type RegisterDoc } from './gst-register-filters';
 
 type RateBucket = {
   rate: string;

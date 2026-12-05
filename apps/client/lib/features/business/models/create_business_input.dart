@@ -21,7 +21,9 @@ class CreateBusinessBankDetails {
       accountNumber.trim().isNotEmpty ||
       ifsc.trim().isNotEmpty;
 
-  Map<String, dynamic>? toCreateBankBody({required String fallbackDisplayName}) {
+  Map<String, dynamic>? toCreateBankBody({
+    required String fallbackDisplayName,
+  }) {
     if (!hasAny) return null;
     final display = displayName.trim().isNotEmpty
         ? displayName.trim()

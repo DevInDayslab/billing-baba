@@ -8,17 +8,27 @@ class SubscriptionServerPricing {
 
   static const _gstRate = 0.18;
 
-  static SubscriptionOrderPricing fromPlanAmount(double amountInclusive) {
-    final subtotal = amountInclusive / (1 + _gstRate);
-    final gstAmount = amountInclusive - subtotal;
+  /// [couponDiscountOnTaxable] is the server-confirmed coupon discount on the
+  /// taxable base; GST and total are recomputed so total = amount - discount
+  /// x 1.18, which is what Razorpay will be asked to charge.
+  static SubscriptionOrderPricing fromPlanAmount(
+    double amountInclusive, {
+    double couponDiscountOnTaxable = 0,
+  }) {
+    final baseTaxable = amountInclusive / (1 + _gstRate);
+    final couponDiscount = couponDiscountOnTaxable
+        .clamp(0, baseTaxable)
+        .toDouble();
+    final subtotal = baseTaxable - couponDiscount;
+    final gstAmount = subtotal * _gstRate;
 
     return SubscriptionOrderPricing(
       planListPrice: amountInclusive,
       planDiscount: 0,
-      couponDiscount: 0,
+      couponDiscount: couponDiscount,
       subtotal: subtotal,
       gstAmount: gstAmount,
-      total: amountInclusive,
+      total: subtotal + gstAmount,
     );
   }
 

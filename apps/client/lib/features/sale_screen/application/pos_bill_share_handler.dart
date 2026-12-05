@@ -89,9 +89,7 @@ class PosBillShareHandler {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                path != null
-                    ? 'PDF saved to $path'
-                    : 'PDF ready to save',
+                path != null ? 'PDF saved to $path' : 'PDF ready to save',
               ),
             ),
           );
@@ -206,7 +204,8 @@ class PosBillShareHandler {
       return;
     }
 
-    final opened = await canLaunchUrl(uri) &&
+    final opened =
+        await canLaunchUrl(uri) &&
         await launchUrl(uri, mode: LaunchMode.externalApplication);
 
     try {
@@ -296,57 +295,58 @@ class PosBillShareHandler {
     final controller = TextEditingController();
     try {
       final result = await showDialog<_WhatsAppRecipientPromptResult>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('WhatsApp number'),
-              content: TextField(
-                controller: controller,
-                keyboardType: TextInputType.phone,
-                maxLength: 10,
-                decoration: const InputDecoration(
-                  labelText: 'Party mobile',
-                  hintText: '10-digit number',
-                  counterText: '',
-                ),
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('WhatsApp number'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            decoration: const InputDecoration(
+              labelText: 'Party mobile',
+              hintText: '10-digit number',
+              counterText: '',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                _WhatsAppRecipientPromptResult.cancelled,
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(
-                    ctx,
-                    _WhatsAppRecipientPromptResult.cancelled,
-                  ),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(
-                    ctx,
-                    const _WhatsAppRecipientPromptResult.chooseInWhatsApp(),
-                  ),
-                  child: const Text('Choose contact in WhatsApp'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final digits = PosBillSharePhoneResolution.waMeDigitsForManualEntry(
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(
+                ctx,
+                const _WhatsAppRecipientPromptResult.chooseInWhatsApp(),
+              ),
+              child: const Text('Choose contact in WhatsApp'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final digits =
+                    PosBillSharePhoneResolution.waMeDigitsForManualEntry(
                       controller.text,
                     );
-                    if (digits == null) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                          content: Text('Enter a valid 10-digit mobile number'),
-                        ),
-                      );
-                      return;
-                    }
-                    Navigator.pop(
-                      ctx,
-                      _WhatsAppRecipientPromptResult.phone(digits),
-                    );
-                  },
-                  child: const Text('Continue'),
-                ),
-              ],
+                if (digits == null) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(
+                      content: Text('Enter a valid 10-digit mobile number'),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(
+                  ctx,
+                  _WhatsAppRecipientPromptResult.phone(digits),
+                );
+              },
+              child: const Text('Continue'),
             ),
-          );
+          ],
+        ),
+      );
       return result ?? const _WhatsAppRecipientPromptResult.cancelled();
     } finally {
       controller.dispose();

@@ -105,7 +105,8 @@ class PartyLocalSource {
     bool isDeleted = false,
     String? deviceId,
   }) {
-    final storedName = isWalkInPartyId(businessId, id) || isWalkInPartyName(name)
+    final storedName =
+        isWalkInPartyId(businessId, id) || isWalkInPartyName(name)
         ? name.trim()
         : Validators.normalizeMasterName(name);
     return _db

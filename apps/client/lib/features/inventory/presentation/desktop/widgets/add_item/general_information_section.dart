@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_brand_picker_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_category_picker_field.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/keyword_chips_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
@@ -180,48 +181,49 @@ class GeneralInformationSection extends StatelessWidget {
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: saleFieldTextStyle,
-            decoration: buildFormControlDecoration(
-              labelText: codeLabel,
-              suffixIcon: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (itemType == ItemType.product && onScanBarcode != null)
-                    IconButton(
-                      onPressed: onScanBarcode,
-                      icon: const Icon(Icons.qr_code_scanner, size: 20),
-                      color: AppColors.textSecondary,
-                      tooltip: 'Scan barcode',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
+            decoration:
+                buildFormControlDecoration(
+                  labelText: codeLabel,
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (itemType == ItemType.product && onScanBarcode != null)
+                        IconButton(
+                          onPressed: onScanBarcode,
+                          icon: const Icon(Icons.qr_code_scanner, size: 20),
+                          color: AppColors.textSecondary,
+                          tooltip: 'Scan barcode',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                        ),
+                      TextButton(
+                        onPressed: onAssignCode,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Assign Code',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
-                  TextButton(
-                    onPressed: onAssignCode,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Assign Code',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ).copyWith(
-              // Wider than default icon slot; keep vertical centering.
-              suffixIconConstraints: const BoxConstraints(
-                minHeight: saleFieldHeight - 2,
-                maxHeight: saleFieldHeight - 2,
-              ),
-            ),
+                ).copyWith(
+                  // Wider than default icon slot; keep vertical centering.
+                  suffixIconConstraints: const BoxConstraints(
+                    minHeight: saleFieldHeight - 2,
+                    maxHeight: saleFieldHeight - 2,
+                  ),
+                ),
             onChanged: onItemCodeChanged,
           ),
         ),
@@ -282,12 +284,9 @@ class GeneralInformationSection extends StatelessWidget {
         span: 3,
         child: _floatingField(
           label: 'Search Keywords',
-          child: TextField(
+          child: KeywordChipsField(
             controller: searchKeywordsController,
-            style: saleFieldTextStyle,
-            decoration: buildFormControlDecoration(
-              labelText: 'Search Keywords',
-            ),
+            labelText: 'Search Keywords',
             onChanged: onSearchKeywordsChanged,
           ),
         ),

@@ -39,6 +39,7 @@ class ItemImageGallerySection extends ConsumerStatefulWidget {
   final String itemId;
   final String label;
   final String? seedPrimaryImageUrl;
+
   /// Label on the empty-state drop zone. Falls back to [label]-derived text.
   final String? emptyAddLabel;
   final bool showEmptyAddAction;
@@ -302,9 +303,9 @@ class _ItemImageGallerySectionState
             content: Text(
               isPendingUpload
                   ? 'This photo has not been saved to the item yet. '
-                      'It will be discarded.'
+                        'It will be discarded.'
                   : 'This image will be removed from the item gallery. '
-                      'You can add it again later if needed.',
+                        'You can add it again later if needed.',
             ),
             actions: [
               TextButton(
@@ -399,8 +400,7 @@ class _ItemImageGallerySectionState
         .toSet();
     final visibleRemote = remote
         .where(
-          (img) =>
-              !replacingIds.contains(img.id) && !isSeedItemImageId(img.id),
+          (img) => !replacingIds.contains(img.id) && !isSeedItemImageId(img.id),
         )
         .toList();
 
@@ -592,7 +592,8 @@ class _RemoteThumbState extends State<_RemoteThumb> {
       onRemove: widget.onRemove,
       child: isVideo
           ? _VideoThumbPlaceholder(
-              onOpen: () => unawaited(_openVideoUrl(widget.image.urlForDetail())),
+              onOpen: () =>
+                  unawaited(_openVideoUrl(widget.image.urlForDetail())),
             )
           : ClipRRect(
               borderRadius: AppRadius.smBorder,
@@ -672,8 +673,8 @@ class _PendingThumbState extends State<_PendingThumb> {
               fit: BoxFit.cover,
               gaplessPlayback: true,
               filterQuality: FilterQuality.low,
-              cacheWidth:
-                  (_thumbSize * MediaQuery.devicePixelRatioOf(context)).round(),
+              cacheWidth: (_thumbSize * MediaQuery.devicePixelRatioOf(context))
+                  .round(),
             ),
     );
   }

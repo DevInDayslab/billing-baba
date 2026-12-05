@@ -229,7 +229,9 @@ class _BillWiseProfitTableColumns {
 
   static List<ResizableDataColumn> build({required WidgetRef ref}) {
     final filters = ref.watch(billWiseProfitColumnFiltersProvider);
-    final filtersNotifier = ref.read(billWiseProfitColumnFiltersProvider.notifier);
+    final filtersNotifier = ref.read(
+      billWiseProfitColumnFiltersProvider.notifier,
+    );
 
     return [
       ResizableDataColumn(

@@ -11,6 +11,10 @@ class BusinessCache {
 
   final StorageService _storage;
 
+  /// Set on rows seeded from the login response, which carries no logo,
+  /// scheduled deletion or dates. `GET /businesses` rows replace them.
+  static const loginSummaryKey = 'login_summary';
+
   Future<void> saveBusinesses(
     List<Map<String, dynamic>> businesses, {
     required String accountId,
@@ -128,6 +132,33 @@ class BusinessCache {
       return {
         ...business,
         'sync_status': syncOn ? 'on' : 'off',
+      };
+    }).toList();
+
+    final accountId = readCachedBusinessesAccountId();
+    if (accountId == null || accountId.isEmpty) {
+      await _storage.write(
+        StorageKeys.cachedBusinesses,
+        jsonEncode(updated),
+      );
+      return;
+    }
+
+    await saveBusinesses(updated, accountId: accountId);
+  }
+
+  Future<void> updateBusinessScheduledDeletion(
+    String businessId,
+    DateTime scheduledDeletionAt,
+  ) async {
+    final businesses = await readBusinesses();
+    if (businesses.isEmpty) return;
+
+    final updated = businesses.map((business) {
+      if (business['id'] != businessId) return business;
+      return {
+        ...business,
+        'scheduled_deletion_at': scheduledDeletionAt.toIso8601String(),
       };
     }).toList();
 

@@ -5,14 +5,14 @@ import 'package:flutter/services.dart';
 /// Mobile numeric keypad for 4-digit app lock PIN.
 class AppLockPinPad extends StatelessWidget {
   const AppLockPinPad({
-    required this.digits,
     required this.onDigit,
     required this.onBackspace,
     super.key,
     this.enabled = true,
   });
 
-  final List<int> digits;
+  static const _digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
   final ValueChanged<int> onDigit;
   final VoidCallback onBackspace;
   final bool enabled;
@@ -27,7 +27,7 @@ class AppLockPinPad extends StatelessWidget {
       crossAxisSpacing: AppSpacing.sm,
       childAspectRatio: 1.35,
       children: [
-        for (final d in digits)
+        for (final d in _digits)
           _KeyButton(
             label: '$d',
             enabled: enabled,

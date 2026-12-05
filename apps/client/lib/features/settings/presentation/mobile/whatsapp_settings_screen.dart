@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/settings/application/whatsapp_settings_provider.dart';
+import 'package:billing_baba/features/settings/presentation/common/whatsapp_linked_numbers_card.dart';
 import 'package:billing_baba/features/settings/presentation/mobile/widgets/mobile_settings_placeholder_body.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_detail_page.dart';
 import 'package:flutter/material.dart';
@@ -65,11 +66,18 @@ class _MobileWhatsAppSettingsScreenState
           saveLabel: 'Save',
           onSave: _save,
           isSaving: _saving,
-          body: MobileSettingsSwitchTile(
-            title: 'Enable WhatsApp Messaging',
-            subtitle: 'Send invoices and payment reminders via WhatsApp',
-            value: _enabled!,
-            onChanged: (value) => setState(() => _enabled = value),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MobileSettingsSwitchTile(
+                title: 'Enable WhatsApp Messaging',
+                subtitle: 'Send invoices and payment reminders via WhatsApp',
+                value: _enabled!,
+                onChanged: (value) => setState(() => _enabled = value),
+              ),
+              const SizedBox(height: 16),
+              const WhatsAppLinkedNumbersCard(),
+            ],
           ),
         );
       },

@@ -110,7 +110,8 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
       oldWidget.columns,
       widget.columns,
     );
-    final widthsLoaded = oldWidget.columnWidthsByKey != widget.columnWidthsByKey &&
+    final widthsLoaded =
+        oldWidget.columnWidthsByKey != widget.columnWidthsByKey &&
         (widget.columnWidthsByKey?.isNotEmpty ?? false);
 
     if (columnsChanged || widthsLoaded) {
@@ -143,8 +144,7 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
   List<double> _resolveColumnWidths(ResizableDataTable table) {
     final saved = table.columnWidthsByKey;
     return [
-      for (final column in table.columns)
-        _widthForColumn(column, saved),
+      for (final column in table.columns) _widthForColumn(column, saved),
     ];
   }
 
@@ -439,7 +439,10 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
             availableWidth.isFinite &&
             availableWidth > 0 &&
             displayWidths.isNotEmpty) {
-          displayWidths = _normalizeWidthsToTarget(displayWidths, availableWidth);
+          displayWidths = _normalizeWidthsToTarget(
+            displayWidths,
+            availableWidth,
+          );
         }
         final displayTableWidth = displayWidths.fold<double>(
           0,
@@ -448,8 +451,8 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
         final layoutWidth = _userManualLayout || !widget.expandToFill
             ? displayTableWidth
             : math.max(displayTableWidth, availableWidth);
-        final needsHorizontalScroll = availableWidth.isFinite &&
-            displayTableWidth > availableWidth + 0.5;
+        final needsHorizontalScroll =
+            availableWidth.isFinite && displayTableWidth > availableWidth + 0.5;
 
         final table = SizedBox(
           width: layoutWidth,

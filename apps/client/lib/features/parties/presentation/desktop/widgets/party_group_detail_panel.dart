@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_header.dart';
+import 'package:billing_baba/features/export/application/adapters/party_export_adapter.dart';
+import 'package:billing_baba/features/export/models/export_request.dart';
+import 'package:billing_baba/features/export/presentation/desktop/widgets/export_actions.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_table_row.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
@@ -10,6 +14,7 @@ import 'package:billing_baba/features/parties/models/party_group_summary.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_group_dialog_actions.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_export_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/party_name_stack.dart';
@@ -17,7 +22,7 @@ import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class PartyGroupDetailPanel extends ConsumerWidget {
+class PartyGroupDetailPanel extends ConsumerStatefulWidget {
   const PartyGroupDetailPanel({
     required this.groupName,
     this.onBack,
@@ -28,7 +33,166 @@ class PartyGroupDetailPanel extends ConsumerWidget {
   final VoidCallback? onBack;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PartyGroupDetailPanel> createState() =>
+      _PartyGroupDetailPanelState();
+}
+
+enum _PartyExportAction { excel, csv, share }
+
+enum _PartyGroupContextAction { changeGroup, edit, delete }
+
+/// Fixed widths shared by the table header and rows so columns line up.
+const _checkboxColumnWidth = 28.0;
+const _amountColumnWidth = 88.0;
+
+class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
+  final Set<String> _checkedIds = {};
+
+  @override
+  void didUpdateWidget(covariant PartyGroupDetailPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.groupName != widget.groupName) _checkedIds.clear();
+  }
+
+  void _setAll(List<PartyModel> parties, {required bool selected}) {
+    setState(() {
+      _checkedIds.clear();
+      if (selected) _checkedIds.addAll(parties.map((p) => p.id));
+    });
+  }
+
+  void _toggleOne(String id, bool selected) {
+    setState(() {
+      if (selected) {
+        _checkedIds.add(id);
+      } else {
+        _checkedIds.remove(id);
+      }
+    });
+  }
+
+  Future<void> _export(
+    _PartyExportAction action,
+    List<PartyModel> toExport,
+    String label,
+  ) async {
+    if (toExport.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No parties to export'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final fields = await showPartyExportDialog(
+      context,
+      actionLabel: switch (action) {
+        _PartyExportAction.excel => 'Export to Excel',
+        _PartyExportAction.csv => 'Export to CSV',
+        _PartyExportAction.share => 'Share',
+      },
+      partyCount: toExport.length,
+    );
+    if (fields == null || fields.isEmpty || !mounted) return;
+    final sheet = buildPartyExportSheet(
+      parties: toExport,
+      registry: ref.read(partyGroupsProvider),
+      fields: fields,
+    );
+    final filenameBase = partyExportFilename(label);
+    switch (action) {
+      case _PartyExportAction.excel:
+        await ExportActions.exportXlsx(
+          context,
+          sheet: sheet,
+          filenameBase: filenameBase,
+        );
+      case _PartyExportAction.csv:
+        await ExportActions.exportCsv(
+          context,
+          sheet: sheet,
+          filenameBase: filenameBase,
+        );
+      case _PartyExportAction.share:
+        await ExportActions.share(
+          context,
+          ExportRequest.xlsxSingle(sheet: sheet, filenameBase: filenameBase),
+        );
+    }
+  }
+
+  Future<void> _showPartyContextMenu(
+    PartyModel party,
+    Offset globalPosition,
+  ) async {
+    // Right-click also selects the party so the detail panel follows.
+    ref.read(selectedPartyIdProvider.notifier).selected = party.id;
+
+    // The desktop shell scales the UI (FittedBox), so convert the screen-space
+    // pointer position into the navigator overlay's own coordinate space.
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final localPosition = overlay.globalToLocal(globalPosition);
+    final action = await showMenu<_PartyGroupContextAction>(
+      context: context,
+      position: RelativeRect.fromRect(
+        localPosition & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      color: AppColors.surface,
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: inventoryCardBorder),
+      ),
+      items: const [
+        PopupMenuItem(
+          value: _PartyGroupContextAction.changeGroup,
+          child: Row(
+            children: [
+              Icon(Icons.folder_open_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('Change group'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: _PartyGroupContextAction.edit,
+          child: Row(
+            children: [
+              Icon(Icons.edit_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('Edit'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: _PartyGroupContextAction.delete,
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+              SizedBox(width: 10),
+              Text('Delete', style: TextStyle(color: AppColors.error)),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case _PartyGroupContextAction.changeGroup:
+        await PartyActions.changeGroup(context, ref, party);
+      case _PartyGroupContextAction.edit:
+        await PartyActions.edit(context, ref, party);
+      case _PartyGroupContextAction.delete:
+        await PartyActions.delete(context, ref, party);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final groupName = widget.groupName;
     final registry = ref.watch(partyGroupsProvider);
     final summary = ref.watch(selectedPartyGroupSummaryProvider);
     final title = formatPartyGroupSelectionLabel(registry, groupName);
@@ -40,29 +204,43 @@ class PartyGroupDetailPanel extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    // Drop selections for parties that left the group.
+    final visibleIds = {for (final p in parties) p.id};
+    _checkedIds.removeWhere((id) => !visibleIds.contains(id));
+
     final entry = partyGroupByName(registry, groupName);
     final isRootGroup = entry?.parentName == null;
+    final checkedCount = _checkedIds.length;
+    final allChecked = parties.isNotEmpty && checkedCount == parties.length;
+    final toExport = checkedCount == 0
+        ? parties
+        : parties.where((p) => _checkedIds.contains(p.id)).toList();
+    final displayTitle = title.isEmpty ? summary.name : title;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PartyGroupDetailHeader(
           summary: summary,
-          title: title.isEmpty ? summary.name : title,
-          onBack: onBack,
+          title: displayTitle,
+          onBack: widget.onBack,
           onAddSubgroup: isRootGroup
               ? () => openDesktopAddSubgroupDialog(context, ref, groupName)
               : null,
+          exportLabel: checkedCount == 0
+              ? 'Export all'
+              : 'Export ($checkedCount)',
+          onExport: parties.isEmpty
+              ? null
+              : (action) => _export(action, toExport, displayTitle),
         ),
         const Divider(height: 1, color: inventoryCardBorder),
-        const InventoryListHeader(
-          height: inventoryListHeaderCompactHeight,
-          showColumnSeparators: false,
-          includeTrailingSpace: false,
-          columns: [
-            InventoryListColumn(label: 'PARTY NAME'),
-            InventoryListColumn(label: 'AMOUNT', fixedWidth: 88),
-          ],
+        _PartyGroupTableHeader(
+          checkedCount: checkedCount,
+          allChecked: allChecked,
+          enabled: parties.isNotEmpty,
+          onToggleAll: () => _setAll(parties, selected: !allChecked),
+          onClear: () => _setAll(parties, selected: false),
         ),
         Expanded(
           child: isLoading
@@ -85,6 +263,8 @@ class PartyGroupDetailPanel extends ConsumerWidget {
                       party: party,
                       index: index,
                       isSelected: party.id == selectedPartyId,
+                      isChecked: _checkedIds.contains(party.id),
+                      onChecked: (value) => _toggleOne(party.id, value),
                       onTap: () async {
                         ref.read(selectedPartyIdProvider.notifier).selected =
                             party.id;
@@ -94,6 +274,9 @@ class PartyGroupDetailPanel extends ConsumerWidget {
                         await service.rememberSelectedParty(party.id);
                       },
                       onDoubleTap: () => PartyActions.edit(context, ref, party),
+                      onSecondaryTapDown: (details) => unawaited(
+                        _showPartyContextMenu(party, details.globalPosition),
+                      ),
                     );
                   },
                 ),
@@ -103,16 +286,140 @@ class PartyGroupDetailPanel extends ConsumerWidget {
   }
 }
 
+class _GroupCheckbox extends StatelessWidget {
+  const _GroupCheckbox({
+    required this.value,
+    required this.onChanged,
+    this.tristate = false,
+  });
+
+  final bool? value;
+  final ValueChanged<bool>? onChanged;
+  final bool tristate;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: _checkboxColumnWidth,
+      child: Checkbox(
+        value: value,
+        tristate: tristate,
+        onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false),
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
+  }
+}
+
+class _PartyGroupTableHeader extends StatelessWidget {
+  const _PartyGroupTableHeader({
+    required this.checkedCount,
+    required this.allChecked,
+    required this.enabled,
+    required this.onToggleAll,
+    required this.onClear,
+  });
+
+  final int checkedCount;
+  final bool allChecked;
+  final bool enabled;
+  final VoidCallback onToggleAll;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSelection = checkedCount > 0;
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      decoration: const BoxDecoration(
+        color: Color(0xFFF5F5F5),
+        border: Border(bottom: BorderSide(color: inventoryCardBorder)),
+      ),
+      child: Row(
+        children: [
+          _GroupCheckbox(
+            value: allChecked ? true : (hasSelection ? null : false),
+            tristate: true,
+            onChanged: enabled ? (_) => onToggleAll() : null,
+          ),
+          Expanded(
+            child: hasSelection
+                ? Row(
+                    children: [
+                      Text(
+                        '$checkedCount selected',
+                        style: InventoryStyles.listHeaderStyle,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      TextButton(
+                        onPressed: onClear,
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 28),
+                        ),
+                        child: const Text('Clear'),
+                      ),
+                    ],
+                  )
+                : const Text(
+                    'PARTY NAME',
+                    style: InventoryStyles.listHeaderStyle,
+                  ),
+          ),
+          const SizedBox(
+            width: _amountColumnWidth,
+            child: Text(
+              'AMOUNT',
+              textAlign: TextAlign.right,
+              style: InventoryStyles.listHeaderStyle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ExportIconButton extends StatelessWidget {
+  const _ExportIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      color: AppColors.textSecondary,
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
 class _PartyGroupDetailHeader extends StatelessWidget {
   const _PartyGroupDetailHeader({
     required this.summary,
     required this.title,
+    required this.exportLabel,
+    this.onExport,
     this.onBack,
     this.onAddSubgroup,
   });
 
   final PartyGroupSummary summary;
   final String title;
+  final String exportLabel;
+  final ValueChanged<_PartyExportAction>? onExport;
   final VoidCallback? onBack;
   final VoidCallback? onAddSubgroup;
 
@@ -152,6 +459,28 @@ class _PartyGroupDetailHeader extends StatelessWidget {
                   ),
                 ),
               ),
+              _ExportIconButton(
+                icon: Icons.table_chart_outlined,
+                tooltip: 'Export to Excel ($exportLabel)',
+                onPressed: onExport == null
+                    ? null
+                    : () => onExport!(_PartyExportAction.excel),
+              ),
+              _ExportIconButton(
+                icon: Icons.description_outlined,
+                tooltip: 'Export to CSV ($exportLabel)',
+                onPressed: onExport == null
+                    ? null
+                    : () => onExport!(_PartyExportAction.csv),
+              ),
+              _ExportIconButton(
+                icon: Icons.share_outlined,
+                tooltip: 'Share Excel file ($exportLabel)',
+                onPressed: onExport == null
+                    ? null
+                    : () => onExport!(_PartyExportAction.share),
+              ),
+              const SizedBox(width: AppSpacing.xs),
               if (onAddSubgroup != null)
                 TextButton.icon(
                   onPressed: onAddSubgroup,
@@ -232,15 +561,21 @@ class _PartyInGroupTile extends StatelessWidget {
     required this.party,
     required this.index,
     required this.isSelected,
+    required this.isChecked,
+    required this.onChecked,
     required this.onTap,
     required this.onDoubleTap,
+    required this.onSecondaryTapDown,
   });
 
   final PartyModel party;
   final int index;
   final bool isSelected;
+  final bool isChecked;
+  final ValueChanged<bool> onChecked;
   final VoidCallback onTap;
   final VoidCallback onDoubleTap;
+  final GestureTapDownCallback onSecondaryTapDown;
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +586,7 @@ class _PartyInGroupTile extends StatelessWidget {
         : AppColors.textSecondary;
     final amountText = PartyModel.displayOutstanding(party.balance);
 
-    return InventoryListTableRow(
+    final row = InventoryListTableRow(
       index: index,
       isSelected: isSelected,
       onTap: onTap,
@@ -260,6 +595,7 @@ class _PartyInGroupTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         child: Row(
           children: [
+            _GroupCheckbox(value: isChecked, onChanged: onChecked),
             PartyAvatar(
               name: party.name,
               seed: party.id,
@@ -282,7 +618,7 @@ class _PartyInGroupTile extends StatelessWidget {
               ),
             ),
             SizedBox(
-              width: 88,
+              width: _amountColumnWidth,
               child: AppEllipsisText(
                 amountText,
                 textAlign: TextAlign.right,
@@ -296,6 +632,12 @@ class _PartyInGroupTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: onSecondaryTapDown,
+      child: row,
     );
   }
 }

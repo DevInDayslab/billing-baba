@@ -31,6 +31,7 @@ const _sectionGap = 16.0;
 const _orderMetaWidth = 200.0;
 const _partyRowFlex = 3;
 const _partyRowTrailingSpacerFlex = 9;
+
 /// Phone sits under party at 60% of the party field width (40% narrower).
 const _phoneWidthFactor = 0.6;
 
@@ -138,8 +139,7 @@ class _AddSaleOrderPageState extends ConsumerState<DesktopAddSaleOrderPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_supportsTabs)
-              SaleOrderTabsBar(onFormClose: _handleClose),
+            if (_supportsTabs) SaleOrderTabsBar(onFormClose: _handleClose),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.md),
@@ -321,11 +321,10 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
         emptyPlaceholder: 'Search Party Name',
         errorMessage: 'Party is required',
         onSelected: notifier.updateParty,
-        onPartySelectedWithId: (partyId, name) =>
-            notifier.updatePartyWithId(
-              partyId: partyId,
-              partyName: name,
-            ),
+        onPartySelectedWithId: (partyId, name) => notifier.updatePartyWithId(
+          partyId: partyId,
+          partyName: name,
+        ),
         onPartyCreated: (party) {
           notifier.updateParty(party.partyName);
           if (party.phone.isNotEmpty) {
@@ -486,9 +485,9 @@ class _OrderDetailsFields extends ConsumerWidget {
         _LabeledField(
           label: 'State of supply',
           child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
+            value: form.stateOfSupply,
+            onSelected: notifier.updateStateOfSupply,
+          ),
         ),
       ],
     );

@@ -17,9 +17,9 @@ class WithholdingTaxSectionSync {
     String? deviceId,
     Map<String, dynamic>? payload,
   }) async {
-    final existing = await (_db.select(_db.withholdingTaxSectionsLocal)
-          ..where((t) => t.id.equals(entityId)))
-        .getSingleOrNull();
+    final existing = await (_db.select(
+      _db.withholdingTaxSectionsLocal,
+    )..where((t) => t.id.equals(entityId))).getSingleOrNull();
 
     if (!shouldApplyPullChange(
       incomingSyncVersion: syncVersion,
@@ -30,7 +30,9 @@ class WithholdingTaxSectionSync {
     }
 
     if (isDeleted) {
-      await _db.into(_db.withholdingTaxSectionsLocal).insertOnConflictUpdate(
+      await _db
+          .into(_db.withholdingTaxSectionsLocal)
+          .insertOnConflictUpdate(
             WithholdingTaxSectionsLocalCompanion.insert(
               id: entityId,
               businessId: businessId,
@@ -39,7 +41,8 @@ class WithholdingTaxSectionSync {
               description:
                   existing?.description ?? _str(payload, 'description') ?? '',
               rate: existing?.rate ?? _str(payload, 'rate') ?? '0',
-              applicableOn: existing?.applicableOn ??
+              applicableOn:
+                  existing?.applicableOn ??
                   _str(payload, 'applicable_on') ??
                   'sale',
               syncVersion: Value(syncVersion),
@@ -53,7 +56,9 @@ class WithholdingTaxSectionSync {
       return;
     }
 
-    await _db.into(_db.withholdingTaxSectionsLocal).insertOnConflictUpdate(
+    await _db
+        .into(_db.withholdingTaxSectionsLocal)
+        .insertOnConflictUpdate(
           WithholdingTaxSectionsLocalCompanion.insert(
             id: entityId,
             businessId: businessId,
@@ -62,7 +67,8 @@ class WithholdingTaxSectionSync {
             description:
                 _str(payload, 'description') ?? existing?.description ?? '',
             rate: _str(payload, 'rate') ?? existing?.rate ?? '0',
-            applicableOn: _str(payload, 'applicable_on') ??
+            applicableOn:
+                _str(payload, 'applicable_on') ??
                 existing?.applicableOn ??
                 'sale',
             isActive: Value(
@@ -97,9 +103,9 @@ class WithholdingTaxEntrySync {
     String? deviceId,
     Map<String, dynamic>? payload,
   }) async {
-    final existing = await (_db.select(_db.withholdingTaxEntriesLocal)
-          ..where((t) => t.id.equals(entityId)))
-        .getSingleOrNull();
+    final existing = await (_db.select(
+      _db.withholdingTaxEntriesLocal,
+    )..where((t) => t.id.equals(entityId))).getSingleOrNull();
 
     if (!shouldApplyPullChange(
       incomingSyncVersion: syncVersion,
@@ -114,18 +120,53 @@ class WithholdingTaxEntrySync {
       businessId: businessId,
       kind: _str(payload, 'kind') ?? existing?.kind ?? 'tds',
       direction: _str(payload, 'direction') ?? existing?.direction ?? 'payable',
-      sectionId: Value(_str(payload, 'section_id') ?? existing?.sectionId),
+      sectionId: Value(
+        pulledValue(
+          payload,
+          'section_id',
+          _str(payload, 'section_id'),
+          existing?.sectionId,
+        ),
+      ),
       sectionCode: _str(payload, 'section_code') ?? existing?.sectionCode ?? '',
       rate: _str(payload, 'rate') ?? existing?.rate ?? '0',
       baseAmount: _str(payload, 'base_amount') ?? existing?.baseAmount ?? '0',
       taxAmount: _str(payload, 'tax_amount') ?? existing?.taxAmount ?? '0',
-      partyId: Value(_str(payload, 'party_id') ?? existing?.partyId),
-      partyPan: Value(_str(payload, 'party_pan') ?? existing?.partyPan),
-      partyName: Value(_str(payload, 'party_name') ?? existing?.partyName),
+      partyId: Value(
+        pulledValue(
+          payload,
+          'party_id',
+          _str(payload, 'party_id'),
+          existing?.partyId,
+        ),
+      ),
+      partyPan: Value(
+        pulledValue(
+          payload,
+          'party_pan',
+          _str(payload, 'party_pan'),
+          existing?.partyPan,
+        ),
+      ),
+      partyName: Value(
+        pulledValue(
+          payload,
+          'party_name',
+          _str(payload, 'party_name'),
+          existing?.partyName,
+        ),
+      ),
       sourceType: _str(payload, 'source_type') ?? existing?.sourceType ?? '',
       sourceId: _str(payload, 'source_id') ?? existing?.sourceId ?? entityId,
       entryDate: _str(payload, 'entry_date') ?? existing?.entryDate ?? '',
-      depositId: Value(_str(payload, 'deposit_id') ?? existing?.depositId),
+      depositId: Value(
+        pulledValue(
+          payload,
+          'deposit_id',
+          _str(payload, 'deposit_id'),
+          existing?.depositId,
+        ),
+      ),
       syncVersion: Value(syncVersion),
       createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
       updatedAt: updatedAt.toUtc(),
@@ -155,9 +196,9 @@ class TaxDepositSync {
     String? deviceId,
     Map<String, dynamic>? payload,
   }) async {
-    final existing = await (_db.select(_db.taxDepositsLocal)
-          ..where((t) => t.id.equals(entityId)))
-        .getSingleOrNull();
+    final existing = await (_db.select(
+      _db.taxDepositsLocal,
+    )..where((t) => t.id.equals(entityId))).getSingleOrNull();
 
     if (!shouldApplyPullChange(
       incomingSyncVersion: syncVersion,
@@ -167,23 +208,36 @@ class TaxDepositSync {
       return;
     }
 
-    await _db.into(_db.taxDepositsLocal).insertOnConflictUpdate(
+    await _db
+        .into(_db.taxDepositsLocal)
+        .insertOnConflictUpdate(
           TaxDepositsLocalCompanion.insert(
             id: entityId,
             businessId: businessId,
             kind: _str(payload, 'kind') ?? existing?.kind ?? 'tds',
             bsrCode: _str(payload, 'bsr_code') ?? existing?.bsrCode ?? '',
             challanSerial:
-                _str(payload, 'challan_serial') ?? existing?.challanSerial ?? '',
+                _str(payload, 'challan_serial') ??
+                existing?.challanSerial ??
+                '',
             depositDate:
                 _str(payload, 'deposit_date') ?? existing?.depositDate ?? '',
             amount: _str(payload, 'amount') ?? existing?.amount ?? '0',
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
             syncVersion: Value(syncVersion),
             createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
             updatedAt: updatedAt.toUtc(),
             isDeleted: Value(isDeleted),
-            deletedAt: Value(isDeleted ? (deletedAt ?? updatedAt).toUtc() : null),
+            deletedAt: Value(
+              isDeleted ? (deletedAt ?? updatedAt).toUtc() : null,
+            ),
             deviceId: Value(deviceId),
           ),
         );

@@ -656,7 +656,9 @@ class _PartyLedgerTransactionsSectionState
 
               return LayoutBuilder(
                 builder: (context, constraints) {
-                  Widget buildTable({required List<ResizableDataRow> tableRows}) {
+                  Widget buildTable({
+                    required List<ResizableDataRow> tableRows,
+                  }) {
                     return SizedBox(
                       width: constraints.maxWidth,
                       height: constraints.maxHeight,

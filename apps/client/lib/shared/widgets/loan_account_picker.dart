@@ -92,8 +92,9 @@ class _PickerBody extends StatelessWidget {
 
     final names = accounts.map((a) => a.name).toList();
     final ids = accounts.map((a) => a.id).toList();
-    final selectedIndex =
-        selectedAccountId == null ? -1 : ids.indexOf(selectedAccountId!);
+    final selectedIndex = selectedAccountId == null
+        ? -1
+        : ids.indexOf(selectedAccountId!);
     final selectedLabel = selectedIndex >= 0 ? names[selectedIndex] : hint;
 
     return SaleFilterDropdown(

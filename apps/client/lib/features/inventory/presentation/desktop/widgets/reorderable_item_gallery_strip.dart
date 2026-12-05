@@ -101,8 +101,7 @@ class _ReorderableGallerySlot extends StatelessWidget {
 
     return DragTarget<int>(
       onWillAcceptWithDetails: (details) => details.data != index,
-      onAcceptWithDetails: (details) =>
-          onReorder(details.data, index),
+      onAcceptWithDetails: (details) => onReorder(details.data, index),
       builder: (context, candidateData, rejectedData) {
         final highlighted = candidateData.isNotEmpty;
         return AnimatedContainer(

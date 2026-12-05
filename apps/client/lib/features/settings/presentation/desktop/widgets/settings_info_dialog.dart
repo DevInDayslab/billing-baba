@@ -320,7 +320,8 @@ class _AnchoredSettingsInfoTooltipState
     final minTop = media.padding.top + 56;
     final maxBottom = media.size.height - media.padding.bottom - 8;
 
-    final placement = _placement ??
+    final placement =
+        _placement ??
         (widget.anchor.top < minTop + 100
             ? _TooltipPlacement.below
             : _TooltipPlacement.above);
@@ -460,7 +461,9 @@ class _SettingsInfoTooltipBubble extends StatelessWidget {
       child: Align(
         alignment: Alignment.centerLeft,
         child: Padding(
-          padding: EdgeInsets.only(left: (arrowCenterX - 7).clamp(0, width - 14)),
+          padding: EdgeInsets.only(
+            left: (arrowCenterX - 7).clamp(0, width - 14),
+          ),
           child: CustomPaint(
             size: const Size(14, 7),
             painter: _TooltipArrowPainter(

@@ -89,8 +89,9 @@ class _PartyStatementTableColumns {
     required List<ReportPartyStatementEntry> rows,
   }) {
     final filters = ref.watch(partyStatementColumnFiltersProvider);
-    final filtersNotifier =
-        ref.read(partyStatementColumnFiltersProvider.notifier);
+    final filtersNotifier = ref.read(
+      partyStatementColumnFiltersProvider.notifier,
+    );
     final typeOptions = reportUniqueSortedValues(
       rows.map((row) => row.type),
     );

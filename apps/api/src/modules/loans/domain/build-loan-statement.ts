@@ -49,7 +49,9 @@ export function computeOpeningOutstanding(
   let balance = Number(openingOutstanding ?? 0);
   const from = rangeFromDateKey;
   const asOf = openingBalanceAsOf;
-  const ordered = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+  const ordered = [...transactions].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
   for (const txn of ordered) {
     if (txn.date < asOf) continue;
     if (txn.date >= from) continue;
@@ -96,9 +98,7 @@ export function buildLoanStatement(input: {
 
     const delta = principalDelta(txn);
     const credit =
-      txn.transactionType === 'increase'
-        ? Number(txn.principalAmount ?? 0)
-        : 0;
+      txn.transactionType === 'increase' ? Number(txn.principalAmount ?? 0) : 0;
     const debit =
       txn.transactionType === 'repayment'
         ? Number(txn.principalAmount ?? 0)

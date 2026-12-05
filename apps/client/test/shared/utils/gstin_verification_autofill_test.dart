@@ -58,25 +58,27 @@ void main() {
       );
     });
 
-    test('gstTypeForVerifiedDetails defaults to Regular when taxpayer type missing',
-        () {
-      const details = GstinDetails(
-        gstin: '27AABCU9603R1ZN',
-        legalName: 'Test Co',
-        tradeName: '',
-        status: 'Active',
-        constitution: '',
-        taxpayerType: '',
-        registrationDate: '',
-        state: 'Maharashtra',
-        pan: '',
-        address: '',
-        natureOfBusiness: [],
-      );
-      expect(
-        GstinVerificationAutofill.gstTypeForVerifiedDetails(details),
-        'Registered Business - Regular',
-      );
-    });
+    test(
+      'gstTypeForVerifiedDetails defaults to Regular when taxpayer type missing',
+      () {
+        const details = GstinDetails(
+          gstin: '27AABCU9603R1ZN',
+          legalName: 'Test Co',
+          tradeName: '',
+          status: 'Active',
+          constitution: '',
+          taxpayerType: '',
+          registrationDate: '',
+          state: 'Maharashtra',
+          pan: '',
+          address: '',
+          natureOfBusiness: [],
+        );
+        expect(
+          GstinVerificationAutofill.gstTypeForVerifiedDetails(details),
+          'Registered Business - Regular',
+        );
+      },
+    );
   });
 }

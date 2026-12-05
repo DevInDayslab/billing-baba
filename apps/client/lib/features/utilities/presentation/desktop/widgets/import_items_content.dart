@@ -3,13 +3,16 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/utilities/application/import_items_excel_provider.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_excel_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_from_business_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_library_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_method_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 
-enum ImportItemsMethod { barcode, excel }
+enum ImportItemsMethod { barcode, library, excel, business }
 
 class ImportItemsContent extends ConsumerStatefulWidget {
   const ImportItemsContent({super.key});
@@ -21,12 +24,26 @@ class ImportItemsContent extends ConsumerStatefulWidget {
 class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
   ImportItemsMethod _selectedMethod = ImportItemsMethod.barcode;
   bool _showExcelFlow = false;
+  bool _showLibraryFlow = false;
+  bool _showBusinessFlow = false;
 
   @override
   Widget build(BuildContext context) {
+    if (_showBusinessFlow) {
+      return ImportItemsFromBusinessContent(
+        onBack: () => setState(() => _showBusinessFlow = false),
+      );
+    }
+
     if (_showExcelFlow) {
       return ImportItemsExcelContent(
         onBack: () => setState(() => _showExcelFlow = false),
+      );
+    }
+
+    if (_showLibraryFlow) {
+      return ImportItemsLibraryContent(
+        onBack: () => setState(() => _showLibraryFlow = false),
       );
     }
 
@@ -36,7 +53,7 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: const BoxConstraints(maxWidth: 1180),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: AppColors.surface,
@@ -96,7 +113,7 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Expanded(
-                                child: _MethodCard(
+                                child: ImportMethodCard(
                                   isSelected:
                                       _selectedMethod ==
                                       ImportItemsMethod.barcode,
@@ -116,7 +133,26 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
                               ),
                               const SizedBox(width: AppSpacing.md),
                               Expanded(
-                                child: _MethodCard(
+                                child: ImportMethodCard(
+                                  isSelected:
+                                      _selectedMethod ==
+                                      ImportItemsMethod.library,
+                                  icon: Icons.local_library_outlined,
+                                  title: 'Import From Billing Baba Library',
+                                  description:
+                                      'Browse the Billing Baba master catalogue '
+                                      'by industry, category and brand, and add '
+                                      'ready-made items with prices to your '
+                                      'inventory in one click.',
+                                  onTap: () => setState(
+                                    () => _selectedMethod =
+                                        ImportItemsMethod.library,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: ImportMethodCard(
                                   isSelected:
                                       _selectedMethod ==
                                       ImportItemsMethod.excel,
@@ -127,6 +163,24 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
                                   onTap: () => setState(
                                     () => _selectedMethod =
                                         ImportItemsMethod.excel,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: ImportMethodCard(
+                                  isSelected:
+                                      _selectedMethod ==
+                                      ImportItemsMethod.business,
+                                  icon: Icons.storefront_outlined,
+                                  title: 'Import From Another Business',
+                                  description:
+                                      'Copy items from one of your other '
+                                      'businesses. Locked businesses ask for '
+                                      'their passcode first.',
+                                  onTap: () => setState(
+                                    () => _selectedMethod =
+                                        ImportItemsMethod.business,
                                   ),
                                 ),
                               ),
@@ -177,166 +231,13 @@ class _ImportItemsContentState extends ConsumerState<ImportItemsContent> {
     switch (_selectedMethod) {
       case ImportItemsMethod.barcode:
         context.push(AppRoutes.utilitiesAddItemsBarcode);
+      case ImportItemsMethod.library:
+        setState(() => _showLibraryFlow = true);
       case ImportItemsMethod.excel:
         ref.read(importItemsExcelProvider.notifier).reset();
         setState(() => _showExcelFlow = true);
+      case ImportItemsMethod.business:
+        setState(() => _showBusinessFlow = true);
     }
-  }
-}
-
-class _MethodCard extends StatelessWidget {
-  const _MethodCard({
-    required this.isSelected,
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.onTap,
-    this.showRecommended = false,
-  });
-
-  final bool isSelected;
-  final bool showRecommended;
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback onTap;
-
-  static const _activeBlue = Color(0xFF1976D2);
-  static const _cardBorder = Color(0xFFE0E0E0);
-  static const _iconBackground = Color(0xFFE3F2FD);
-  static const _recommendedGreen = Color(0xFF2E7D32);
-  static const _recommendedBackground = Color(0xFFE8F5E9);
-  static const _recommendedBadgeHeight = 20.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.mdBorder,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          width: double.infinity,
-          height: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppRadius.mdBorder,
-            border: Border.all(
-              color: isSelected ? _activeBlue : _cardBorder,
-              width: isSelected ? 2 : 1,
-            ),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    height: _recommendedBadgeHeight,
-                    child: showRecommended
-                        ? Align(
-                            alignment: Alignment.centerLeft,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _recommendedBackground,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                'RECOMMENDED',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: _recommendedGreen,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(
-                      color: _iconBackground,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: _activeBlue, size: 26),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    description,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
-              Positioned(
-                top: 0,
-                right: 0,
-                child: _SelectionRadio(isSelected: isSelected),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SelectionRadio extends StatelessWidget {
-  const _SelectionRadio({required this.isSelected});
-
-  final bool isSelected;
-
-  static const _activeBlue = Color(0xFF1976D2);
-  static const _cardBorder = Color(0xFFBDBDBD);
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      width: 20,
-      height: 20,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: isSelected ? _activeBlue : _cardBorder,
-          width: 2,
-        ),
-      ),
-      child: isSelected
-          ? Center(
-              child: Container(
-                width: 10,
-                height: 10,
-                decoration: const BoxDecoration(
-                  color: _activeBlue,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            )
-          : null,
-    );
   }
 }

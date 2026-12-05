@@ -106,7 +106,9 @@ class _CategoryChip extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: AppRadius.mdBorder,
             border: Border.all(
-              color: isSelected ? MobileSettingsCategoryNav._activeBlue : _borderColor,
+              color: isSelected
+                  ? MobileSettingsCategoryNav._activeBlue
+                  : _borderColor,
             ),
           ),
           child: Row(

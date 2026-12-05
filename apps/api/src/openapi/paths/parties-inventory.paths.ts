@@ -46,22 +46,22 @@ const idParam = {
 export function buildPartiesPaths() {
   return {
     ...crudPaths({
-    basePath: '/parties',
-    tag: 'Parties',
-    singular: 'Party',
-    plural: 'Parties',
-    operationKeys: { list: 'Parties', item: 'Party' },
-    querySchema: listPartiesQuerySchema,
-    querySchemaName: Schema.ListPartiesQuery,
-    createBodyRef: Schema.CreatePartyRequest,
-    updateBodyRef: Schema.UpdatePartyRequest,
-    itemRef: Schema.PartyResponse,
-    createExamples: {
-      ...partyExamples.createCustomer,
-      ...partyExamples.createSupplier,
-    },
-    listDescription:
-      'Lists customers and suppliers. Filter by `party_type`, search by name/mobile, sort by name or balance.',
+      basePath: '/parties',
+      tag: 'Parties',
+      singular: 'Party',
+      plural: 'Parties',
+      operationKeys: { list: 'Parties', item: 'Party' },
+      querySchema: listPartiesQuerySchema,
+      querySchemaName: Schema.ListPartiesQuery,
+      createBodyRef: Schema.CreatePartyRequest,
+      updateBodyRef: Schema.UpdatePartyRequest,
+      itemRef: Schema.PartyResponse,
+      createExamples: {
+        ...partyExamples.createCustomer,
+        ...partyExamples.createSupplier,
+      },
+      listDescription:
+        'Lists customers and suppliers. Filter by `party_type`, search by name/mobile, sort by name or balance.',
     }),
   };
 }

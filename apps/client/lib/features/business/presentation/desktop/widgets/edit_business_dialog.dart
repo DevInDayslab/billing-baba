@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/bank_accounts/application/bank_account_providers.dart';
 import 'package:billing_baba/features/bank_accounts/models/bank_account_models.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
@@ -55,10 +56,31 @@ const Map<String, String> _currencyLabels = {
   'AED': 'AED',
 };
 
+/// Edits a company's profile, behind that company's passcode.
 Future<bool?> showEditBusinessModal(
   BuildContext context, {
   required String businessId,
-}) async {
+}) {
+  final name = ProviderScope.containerOf(context, listen: false)
+      .read(businessListProvider)
+      .asData
+      ?.value
+      .where((business) => business.id == businessId)
+      .firstOrNull
+      ?.name;
+  return runProtectedCompanyAction<bool?>(
+    context,
+    businessId: businessId,
+    companyName: name,
+    action: () => _loadAndShowEditForm(context, businessId),
+  );
+}
+
+Future<bool?> _loadAndShowEditForm(
+  BuildContext context,
+  String businessId,
+) async {
+  if (!context.mounted) return null;
   final container = ProviderScope.containerOf(context, listen: false);
   final navigator = Navigator.of(context, rootNavigator: true);
 
@@ -592,12 +614,14 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       });
       patchProfileMedia(newUrl);
       unawaited(
-        ref.read(imageServiceProvider).replaceImage(
-          oldUrl: previousUrl,
-          newUrl: newUrl,
-          oldCacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
-          newCacheKey: buildImageCacheKey(fallbackUrl: newUrl),
-        ),
+        ref
+            .read(imageServiceProvider)
+            .replaceImage(
+              oldUrl: previousUrl,
+              newUrl: newUrl,
+              oldCacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
+              newCacheKey: buildImageCacheKey(fallbackUrl: newUrl),
+            ),
       );
     } on Exception catch (e) {
       if (!mounted || currentGeneration() != generation) return;
@@ -641,10 +665,12 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       if (!mounted || currentGeneration() != generation) return;
       setState(() => setUploading(false));
       unawaited(
-        ref.read(imageServiceProvider).invalidateImage(
-          url: previousUrl,
-          cacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
-        ),
+        ref
+            .read(imageServiceProvider)
+            .invalidateImage(
+              url: previousUrl,
+              cacheKey: buildImageCacheKey(fallbackUrl: previousUrl),
+            ),
       );
     } on Exception catch (e) {
       if (!mounted || currentGeneration() != generation) return;
@@ -946,7 +972,8 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
       ),
       onReplace: _uploadLogo,
       onAdjustCrop: _logoOptimisticBytes != null ? _adjustLogoCrop : null,
-      onRemove: (_logoUrl != null && _logoUrl!.trim().isNotEmpty) ||
+      onRemove:
+          (_logoUrl != null && _logoUrl!.trim().isNotEmpty) ||
               _logoOptimisticBytes != null
           ? _deleteLogo
           : null,
@@ -1019,37 +1046,37 @@ class _EditBusinessSheetState extends ConsumerState<_EditBusinessSheet> {
 
     final shell = widget.isDialog
         ? Material(
-        color: Colors.transparent,
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth: widget.maxWidth,
-            maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-          ),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: AppShadows.elevated,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: SingleChildScrollView(child: content),
-          ),
-        ),
-      )
+            color: Colors.transparent,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: widget.maxWidth,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: AppShadows.elevated,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: SingleChildScrollView(child: content),
+              ),
+            ),
+          )
         : Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.only(
-        left: AppSpacing.lg,
-        right: AppSpacing.lg,
-        top: AppSpacing.lg,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
-      ),
-      child: SingleChildScrollView(child: content),
-    );
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: EdgeInsets.only(
+              left: AppSpacing.lg,
+              right: AppSpacing.lg,
+              top: AppSpacing.lg,
+              bottom: MediaQuery.viewInsetsOf(context).bottom + AppSpacing.lg,
+            ),
+            child: SingleChildScrollView(child: content),
+          );
 
     return PopScope(
       canPop: !formState.isSubmitting && !_isDirty,

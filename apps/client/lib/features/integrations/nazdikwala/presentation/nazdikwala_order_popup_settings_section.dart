@@ -52,8 +52,8 @@ class NazdikwalaOrderPopupSettingsSection extends ConsumerWidget {
                 value: enabled,
                 onChanged: canToggle
                     ? (next) => ref
-                        .read(nazdikwalaIntegrationProvider.notifier)
-                        .setOrderPopupsEnabled(next)
+                          .read(nazdikwalaIntegrationProvider.notifier)
+                          .setOrderPopupsEnabled(next)
                     : null,
               ),
             ],

@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:billing_baba/core/sync/models/sync_state.dart';
 
-const remotePullUiRefreshDebounce = Duration(seconds: 1);
+const remotePullUiRefreshDebounce = Duration(milliseconds: 400);
 
-/// True when a sync pass finished and downloaded at least one row.
+/// True when a sync pass finished and wrote at least one remote row.
 bool shouldRefreshAfterRemotePull({
   required SyncLifecycleState? previousLifecycle,
   required SyncState next,
@@ -14,7 +14,8 @@ bool shouldRefreshAfterRemotePull({
       next.lastDownloadedCount > 0;
 }
 
-/// Coalesces pull-complete UI refreshes so a burst of idle events is one refresh.
+/// Coalesces pull-complete UI refreshes so a burst of idle events is one
+/// refresh covering every changed entity type.
 class RemotePullUiRefreshGate {
   RemotePullUiRefreshGate({
     this.debounce = remotePullUiRefreshDebounce,
@@ -22,24 +23,35 @@ class RemotePullUiRefreshGate {
 
   final Duration debounce;
   Timer? _timer;
+  final _changed = <String>{};
+  int _seenRevision = 0;
 
   void handle({
     required SyncLifecycleState? previousLifecycle,
     required SyncState next,
-    required void Function() refresh,
+    required void Function(Set<String> changedEntities) refresh,
   }) {
-    if (!shouldRefreshAfterRemotePull(
-      previousLifecycle: previousLifecycle,
-      next: next,
-    )) {
+    final newData = next.dataRevision != _seenRevision;
+    if (!newData &&
+        !shouldRefreshAfterRemotePull(
+          previousLifecycle: previousLifecycle,
+          next: next,
+        )) {
       return;
     }
+    _seenRevision = next.dataRevision;
+    _changed.addAll(next.changedEntities);
     _timer?.cancel();
-    _timer = Timer(debounce, refresh);
+    _timer = Timer(debounce, () {
+      final changed = Set<String>.of(_changed);
+      _changed.clear();
+      refresh(changed);
+    });
   }
 
   void dispose() {
     _timer?.cancel();
     _timer = null;
+    _changed.clear();
   }
 }

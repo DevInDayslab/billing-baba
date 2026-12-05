@@ -8,7 +8,9 @@ class OtherIncomeRemoteDataSource {
 
   final Dio _dio;
 
-  Future<PaginatedOtherIncomesDto> listOtherIncomes(OtherIncomeListQuery query) async {
+  Future<PaginatedOtherIncomesDto> listOtherIncomes(
+    OtherIncomeListQuery query,
+  ) async {
     final response = await _dio.get<Map<String, dynamic>>(
       ApiEndpoints.otherIncomes,
       queryParameters: query.toQueryParameters(),
@@ -25,7 +27,9 @@ class OtherIncomeRemoteDataSource {
     );
   }
 
-  Future<OtherIncomeDto> createOtherIncome(CreateOtherIncomeRequest request) async {
+  Future<OtherIncomeDto> createOtherIncome(
+    CreateOtherIncomeRequest request,
+  ) async {
     final response = await _dio.post<Map<String, dynamic>>(
       ApiEndpoints.otherIncomes,
       data: request.toJson(),

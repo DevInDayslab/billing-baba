@@ -96,85 +96,85 @@ class _MobileItemImageEditorScreenState
         unawaited(_requestClose());
       },
       child: Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
         backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(LucideIcons.x),
-          onPressed: _isCropping ? null : () => unawaited(_requestClose()),
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(LucideIcons.x),
+            onPressed: _isCropping ? null : () => unawaited(_requestClose()),
+          ),
+          title: const Text('Edit Photo'),
+          centerTitle: true,
+          actions: [
+            TextButton(
+              onPressed: _isCropping ? null : _applyCrop,
+              child: _isCropping
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Done',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+            ),
+          ],
         ),
-        title: const Text('Edit Photo'),
-        centerTitle: true,
-        actions: [
-          TextButton(
-            onPressed: _isCropping ? null : _applyCrop,
-            child: _isCropping
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text(
-                    'Done',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ItemImageCropSurface(
-              image: _imageBytes,
-              controller: _cropController,
-              aspectRatio: 1,
-              initialRectBuilder: InitialRectBuilder.withSizeAndRatio(
-                size: 0.9,
+        body: Column(
+          children: [
+            Expanded(
+              child: ItemImageCropSurface(
+                image: _imageBytes,
+                controller: _cropController,
                 aspectRatio: 1,
-              ),
-              baseColor: Colors.black,
-              maskColor: Colors.black.withValues(alpha: 0.55),
-              onCropped: _handleCropped,
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.lg,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _EditorActionButton(
-                    icon: LucideIcons.rotateCw,
-                    label: 'Rotate',
-                    onPressed: _isCropping ? null : _rotate,
-                  ),
-                  const SizedBox(width: AppSpacing.xl),
-                  _EditorActionButton(
-                    icon: LucideIcons.crop,
-                    label: 'Crop 1:1',
-                    onPressed: _isCropping ? null : _applyCrop,
-                  ),
-                ],
+                initialRectBuilder: InitialRectBuilder.withSizeAndRatio(
+                  size: 0.9,
+                  aspectRatio: 1,
+                ),
+                baseColor: Colors.black,
+                maskColor: Colors.black.withValues(alpha: 0.55),
+                onCropped: _handleCropped,
               ),
             ),
-          ),
-        ],
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _EditorActionButton(
+                      icon: LucideIcons.rotateCw,
+                      label: 'Rotate',
+                      onPressed: _isCropping ? null : _rotate,
+                    ),
+                    const SizedBox(width: AppSpacing.xl),
+                    _EditorActionButton(
+                      icon: LucideIcons.crop,
+                      label: 'Crop 1:1',
+                      onPressed: _isCropping ? null : _applyCrop,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
 }

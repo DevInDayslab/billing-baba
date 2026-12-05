@@ -21,7 +21,10 @@ export const linkPreviewBodySchema = z
   .object({
     schema_version: z.literal(1),
     link_challenge_id: uuidSchema.optional(),
-    challenge_code: z.string().regex(/^\d{6}$/).optional(),
+    challenge_code: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
   })
   .refine(
     (data) =>
@@ -96,3 +99,57 @@ export const catalogImportBodySchema = z.object({
   idempotency_key: idempotencySchema,
   items: z.array(catalogImportLineSchema).min(1).max(100),
 });
+
+export const onlineOrderParamsSchema = z.object({
+  onlineOrderId: uuidSchema,
+});
+
+export const onlineOrderActionBodySchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('accept') }),
+  z.object({
+    action: z.literal('reject'),
+    reason: z.string().trim().max(500).optional(),
+  }),
+  z.object({
+    action: z.literal('set_status'),
+    to_status: z.enum(['PACKING', 'OUT_FOR_DELIVERY', 'DELIVERED']),
+  }),
+  z.object({ action: z.literal('assign_delivery_partner') }),
+  z.object({
+    action: z.literal('assign_rider'),
+    rider_name: z.string().trim().min(1).max(100),
+    rider_phone: z.string().trim().min(10).max(20),
+  }),
+  z.object({ action: z.literal('confirm_payment') }),
+  z.object({
+    action: z.literal('deny_payment'),
+    reason: z.string().trim().max(500).optional(),
+  }),
+  z.object({ action: z.literal('confirm_refund') }),
+]);
+
+/** 5 MB of image data once base64 encoded. */
+const MAX_CHAT_IMAGE_BASE64 = Math.ceil((5 * 1024 * 1024) / 3) * 4;
+
+export const chatConversationParamsSchema = z.object({
+  conversationId: uuidSchema,
+});
+
+export const chatImageParamsSchema = z.object({
+  conversationId: uuidSchema,
+  assetId: uuidSchema,
+});
+
+export const chatMessageBodySchema = z
+  .object({
+    body: z.string().trim().max(2000).optional(),
+    image: z
+      .object({
+        content_type: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+        content_base64: z.string().min(1).max(MAX_CHAT_IMAGE_BASE64),
+      })
+      .optional(),
+  })
+  .refine((data) => Boolean(data.body) || Boolean(data.image), {
+    message: 'body or image is required',
+  });

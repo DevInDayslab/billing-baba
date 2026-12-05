@@ -48,19 +48,22 @@ export const restoreTransactionHandler: CommandHandler = async (db, input) => {
   if (!parsed.success) {
     return validationError(
       input,
-      parsed.error.issues[0]?.message ??
-        'Invalid restore_transaction payload',
+      parsed.error.issues[0]?.message ?? 'Invalid restore_transaction payload',
     );
   }
 
   const lifecycle = new RecycleBinLifecycleService();
   const accountId = await resolveAccountId(db, input.businessId, input.userId);
 
-  await lifecycle.restoreEntity(parsed.data.entity_type, {
-    businessId: input.businessId,
-    accountId,
-    userId: input.userId,
-  }, parsed.data.entity_id);
+  await lifecycle.restoreEntity(
+    parsed.data.entity_type,
+    {
+      businessId: input.businessId,
+      accountId,
+      userId: input.userId,
+    },
+    parsed.data.entity_id,
+  );
 
   const now = new Date();
   return {

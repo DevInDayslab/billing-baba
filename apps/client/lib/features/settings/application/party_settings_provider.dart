@@ -37,10 +37,7 @@ final partyShippingAddressEnabledProvider = Provider<bool>((ref) {
 });
 
 final partyPrintShippingAddressEnabledProvider = Provider<bool>((ref) {
-  return ref
-          .watch(partySettingsProvider)
-          .value
-          ?.printShippingAddressEnabled ??
+  return ref.watch(partySettingsProvider).value?.printShippingAddressEnabled ??
       true;
 });
 

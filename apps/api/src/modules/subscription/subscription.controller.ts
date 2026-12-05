@@ -1,11 +1,12 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import type { AppConfig } from '../../config/app_config';
+import { authenticate } from '../../middleware/auth.middleware';
 import { AppError } from '../../shared/errors/app-error';
 import { sendData } from '../../shared/http/response';
-import { authenticate } from '../../middleware/auth.middleware';
 import {
   createOrderBodySchema,
+  validateCouponBodySchema,
   verifyPaymentBodySchema,
 } from './subscription.schema';
 import { SubscriptionService } from './subscription.service';
@@ -68,10 +69,7 @@ export function createSubscriptionController(config: AppConfig) {
 
     cancel: async (request: FastifyRequest, reply: FastifyReply) => {
       const accountId = requireAccountId(request);
-      const result = await service.cancelSubscription(
-        accountId,
-        request.role,
-      );
+      const result = await service.cancelSubscription(accountId, request.role);
       return sendData(reply, result);
     },
 
@@ -80,10 +78,33 @@ export function createSubscriptionController(config: AppConfig) {
         const accountId = requireAccountId(request);
         const body = createOrderBodySchema.parse(request.body);
         const result = await service.createOrder(
-          { accountId, planId: body.planId },
+          { accountId, planId: body.planId, couponCode: body.couponCode },
           request.log,
         );
         return sendData(reply, result, 201);
+      } catch (error) {
+        if (error instanceof ZodError) {
+          throw new AppError(
+            'VALIDATION_ERROR',
+            'Invalid request body',
+            400,
+            formatZodError(error),
+          );
+        }
+        throw error;
+      }
+    },
+
+    validateCoupon: async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const accountId = requireAccountId(request);
+        const body = validateCouponBodySchema.parse(request.body);
+        const result = await service.previewCoupon({
+          accountId,
+          planId: body.planId,
+          code: body.code,
+        });
+        return sendData(reply, result);
       } catch (error) {
         if (error instanceof ZodError) {
           throw new AppError(

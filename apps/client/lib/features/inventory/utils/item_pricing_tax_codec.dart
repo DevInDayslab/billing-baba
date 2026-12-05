@@ -26,8 +26,7 @@ abstract final class ItemPricingTaxCodec {
       purchasePriceTaxInclusive: purchase == null
           ? null
           : purchase == PriceTaxMode.withTax,
-      salePriceTaxInclusive:
-          sale == null ? null : sale == PriceTaxMode.withTax,
+      salePriceTaxInclusive: sale == null ? null : sale == PriceTaxMode.withTax,
       gstInclusiveSalePrice: gstInclusiveSalePriceFrom(customFields),
     );
   }
@@ -44,7 +43,9 @@ abstract final class ItemPricingTaxCodec {
     Map<String, String> target,
     AddItemFormState form,
   ) {
-    target[purchasePriceTaxModeKey] = _taxModeStorage(form.purchasePriceTaxMode);
+    target[purchasePriceTaxModeKey] = _taxModeStorage(
+      form.purchasePriceTaxMode,
+    );
     target[salePriceTaxModeKey] = _taxModeStorage(form.salePriceTaxMode);
     if (form.salePriceTaxMode == PriceTaxMode.withTax && form.salePrice > 0) {
       target[gstInclusiveSalePriceKey] = _formatPrice(form.salePrice);

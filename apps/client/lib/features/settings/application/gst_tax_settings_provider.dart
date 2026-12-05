@@ -14,8 +14,14 @@ final gstTaxSettingsRepositoryProvider =
     FutureProvider<GstTaxSettingsRepository>((ref) async {
       final storage = await ref.watch(storageServiceProvider.future);
       final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-      final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
-      return GstTaxSettingsRepository(storage, businessId, cloudSync: cloudSync);
+      final cloudSync = await ref.watch(
+        businessClientPreferencesSyncProvider.future,
+      );
+      return GstTaxSettingsRepository(
+        storage,
+        businessId,
+        cloudSync: cloudSync,
+      );
     });
 
 final gstTaxSettingsProvider =
@@ -36,7 +42,9 @@ final gstAllowsTransactionTaxesProvider = Provider<bool>((ref) {
 });
 
 final gstPlaceOfSupplyEnabledProvider = Provider<bool>((ref) {
-  return ref.watch(effectiveGstTaxSettingsProvider).showPlaceOfSupplyOnTransactions;
+  return ref
+      .watch(effectiveGstTaxSettingsProvider)
+      .showPlaceOfSupplyOnTransactions;
 });
 
 final gstReverseChargeFeatureEnabledProvider = Provider<bool>((ref) {
@@ -86,9 +94,11 @@ class GstTaxSettingsNotifier extends AsyncNotifier<GstTaxSettings> {
           .save(nextItems, silent: true);
     }
 
-    await ref.read(saleInvoiceSettingsProvider.notifier).updateSettings(
-      (sale) => sale.copyWith(reverseCharge: settings.reverseCharge),
-      silent: true,
-    );
+    await ref
+        .read(saleInvoiceSettingsProvider.notifier)
+        .updateSettings(
+          (sale) => sale.copyWith(reverseCharge: settings.reverseCharge),
+          silent: true,
+        );
   }
 }

@@ -12,7 +12,9 @@ class GstReportWarningDto {
       code: json['code'] as String? ?? '',
       message: json['message'] as String? ?? '',
       count: (json['count'] as num?)?.toInt() ?? 0,
-      documentIds: ids is List ? ids.map((e) => e.toString()).toList() : const [],
+      documentIds: ids is List
+          ? ids.map((e) => e.toString()).toList()
+          : const [],
     );
   }
 

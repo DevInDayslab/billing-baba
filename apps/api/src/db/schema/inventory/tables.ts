@@ -328,3 +328,4 @@ export const inventoryMovements = pgTable('inventory_movements', {
   createdAt: timestamptz('created_at').notNull().defaultNow(),
   createdBy: uuid('created_by').references(() => users.id),
 });
+export { libraryItemSync, libraryItems } from './library.table';

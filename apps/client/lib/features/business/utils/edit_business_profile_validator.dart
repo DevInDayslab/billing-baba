@@ -43,8 +43,7 @@ abstract final class EditBusinessProfileValidator {
         booksDate.day,
       );
       if (selected.isAfter(todayOnly)) {
-        errors['account_books_beginning_date'] =
-            'Date cannot be in the future';
+        errors['account_books_beginning_date'] = 'Date cannot be in the future';
       }
     }
 

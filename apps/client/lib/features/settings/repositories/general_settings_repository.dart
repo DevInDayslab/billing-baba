@@ -34,7 +34,9 @@ class GeneralSettingsRepository {
       if (decoded is! Map<String, dynamic>) {
         return GeneralSettings.defaults();
       }
-      final loaded = GeneralSettings.fromJson(decoded).copyWith(appPasscode: '');
+      final loaded = GeneralSettings.fromJson(
+        decoded,
+      ).copyWith(appPasscode: '');
       final legacyPin = decoded['appPasscode'];
       if (legacyPin is String && legacyPin.isNotEmpty) {
         await save(loaded);

@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/cold_start_warm_provider.dart';
 import 'package:billing_baba/core/routing/app_navigator_key.dart';
@@ -30,6 +31,7 @@ import 'package:billing_baba/features/developer/models/developer_sub_route.dart'
 import 'package:billing_baba/features/developer/presentation/developer_components_page.dart';
 import 'package:billing_baba/features/developer/presentation/diagnostics_page.dart';
 import 'package:billing_baba/features/developer/presentation/table_filters_playground_page.dart';
+import 'package:billing_baba/features/drive/presentation/drive_page.dart';
 import 'package:billing_baba/features/inventory/presentation/add_items_barcode_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/brands_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/categories_screen.dart';
@@ -48,7 +50,9 @@ import 'package:billing_baba/features/other_income/presentation/add_other_income
 import 'package:billing_baba/features/other_products/presentation/other_products_accounts_page.dart';
 import 'package:billing_baba/features/other_products/presentation/other_products_page.dart';
 import 'package:billing_baba/features/parties/presentation/parties_page.dart';
+import 'package:billing_baba/features/referral/presentation/refer_and_earn_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
+import 'package:billing_baba/features/plans_pricing/presentation/standalone_plans_frame.dart';
 import 'package:billing_baba/features/purchases/presentation/add_debit_note_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_expense_page.dart';
 import 'package:billing_baba/features/purchases/presentation/add_payment_out_page.dart';
@@ -96,10 +100,12 @@ import 'package:billing_baba/features/settings/application/general_settings_prov
 import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/party_settings_route_guard.dart';
+import 'package:billing_baba/features/settings/application/print_settings_leave_guard.dart';
 import 'package:billing_baba/features/settings/models/accounting_settings.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
 import 'package:billing_baba/features/settings/models/settings_tab.dart';
+import 'package:billing_baba/features/settings/presentation/public_about_page.dart';
 import 'package:billing_baba/features/settings/presentation/settings_desktop_route.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_processing_page.dart';
 import 'package:billing_baba/features/subscription/presentation/mobile/payment_success_page.dart';
@@ -156,6 +162,9 @@ GoRouter createAppRouter({
         return onSplash ? null : AppRoutes.splash;
       }
 
+      // Public: users must be able to update without signing in.
+      if (location == AppRoutes.about) return null;
+
       if (onSplash) {
         // Mobile never keeps the splash route.
         if (!showSplash) {
@@ -193,6 +202,9 @@ GoRouter createAppRouter({
             );
             return AppRoutes.businessList;
           }
+          // Plans belong to the account, and an account without a plan cannot
+          // create a company, so buying one must not require a company.
+          if (AppRoutes.isPlansPricingRoute(location)) return null;
           if (!onBusinessList) {
             SwitchCompanyDebugLog.nav(
               'GoRouter redirect $location → ${AppRoutes.businessList} '
@@ -203,7 +215,8 @@ GoRouter createAppRouter({
         case AuthStatus.authenticated:
           if (onLogin || onOtp) return AppRoutes.home;
           final access = ref.read(accountCompanyAccessProvider);
-          if (onBusinessList && access.shouldBlockBusinessListWhenAuthenticated) {
+          if (onBusinessList &&
+              access.shouldBlockBusinessListWhenAuthenticated) {
             return AppRoutes.home;
           }
           final licenseRedirect = LicenseRouteGuard.redirect(ref, location);
@@ -217,14 +230,18 @@ GoRouter createAppRouter({
           final accounting =
               ref.read(accountingSettingsProvider).value ??
               AccountingSettings.defaults();
-          final accountingRedirect =
-              AccountingRouteGuard.redirect(location, accounting);
+          final accountingRedirect = AccountingRouteGuard.redirect(
+            location,
+            accounting,
+          );
           if (accountingRedirect != null) return accountingRedirect;
           final general =
               ref.read(generalSettingsProvider).value ??
               GeneralSettings.defaults();
-          final generalRedirect =
-              GeneralSettingsRouteGuard.redirect(location, general);
+          final generalRedirect = GeneralSettingsRouteGuard.redirect(
+            location,
+            general,
+          );
           if (generalRedirect != null) return generalRedirect;
           final partySettings =
               ref.read(partySettingsProvider).value ?? PartySettings.defaults();
@@ -246,6 +263,10 @@ GoRouter createAppRouter({
       GoRoute(
         path: AppRoutes.verifyOtp,
         builder: (context, state) => const VerifyOtpPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.about,
+        builder: (context, state) => const PublicAboutPage(),
       ),
       GoRoute(
         path: AppRoutes.businessList,
@@ -270,7 +291,16 @@ GoRouter createAppRouter({
         ),
       ),
       ShellRoute(
-        builder: (context, state, child) => shellBuilder(context, state, child),
+        builder: (context, state, child) {
+          final status = ref.read(authProvider).status;
+          final withoutCompany =
+              status == AuthStatus.needsBusinessSelection ||
+              status == AuthStatus.needsBusinessCreation;
+          if (withoutCompany && AppRoutes.isPlansPricingRoute(state.uri.path)) {
+            return StandalonePlansFrame(child: child);
+          }
+          return shellBuilder(context, state, child);
+        },
         routes: [
           GoRoute(
             path: AppRoutes.home,
@@ -355,6 +385,9 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.itemsStockTransfer,
+            // Not implemented: mobile has no stock-transfer screen.
+            redirect: (_, _) =>
+                AppPlatform.current.isMobile ? AppRoutes.items : null,
             builder: (context, state) =>
                 const ComingSoonPage(title: 'Stock Transfer'),
           ),
@@ -671,8 +704,7 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.legacyAddLoanTransaction,
             redirect: (context, state) {
-              final loanAccountId =
-                  state.uri.queryParameters['loanAccountId'];
+              final loanAccountId = state.uri.queryParameters['loanAccountId'];
               final type = state.uri.queryParameters['type'];
               final query = {
                 'loanAccountId': ?loanAccountId,
@@ -875,24 +907,29 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.developer,
-            redirect: (_, _) => AppRoutes.developerComponents,
+            redirect: (_, _) =>
+                _developerRedirect() ?? AppRoutes.developerComponents,
           ),
           GoRoute(
             path: AppRoutes.developerComponents,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const DeveloperComponentsPage(),
           ),
           GoRoute(
             path: AppRoutes.developerComponentsTableFilters,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const TableFiltersPlaygroundPage(),
           ),
           GoRoute(
             path: AppRoutes.developerDiagnostics,
+            redirect: (_, _) => _developerRedirect(),
             builder: (context, state) => const DiagnosticsPage(),
           ),
           for (final item in DeveloperSubRoutes.items)
             if (item.route != AppRoutes.developerComponentsTableFilters)
               GoRoute(
                 path: item.route,
+                redirect: (_, _) => _developerRedirect(),
                 builder: (context, state) => DeveloperComponentPlaceholderPage(
                   title: item.label,
                 ),
@@ -958,6 +995,8 @@ GoRouter createAppRouter({
               GoRoute(
                 path: AppRoutes.settingsPrint,
                 pageBuilder: _settingsSectionPage,
+                // Ask before leaving with print changes that were not applied.
+                onExit: (context, _) => confirmLeavePrintSettings(context),
               ),
               GoRoute(
                 path: AppRoutes.settingsTransactionMessages,
@@ -1022,6 +1061,14 @@ GoRouter createAppRouter({
             ],
           ),
           GoRoute(
+            path: AppRoutes.referAndEarn,
+            builder: (context, state) => const ReferAndEarnPage(),
+          ),
+          GoRoute(
+            path: AppRoutes.drive,
+            builder: (context, state) => const DrivePage(),
+          ),
+          GoRoute(
             path: AppRoutes.saleScreen,
             builder: (context, state) => const SaleScreenEntryPage(),
           ),
@@ -1038,6 +1085,10 @@ GoRouter createAppRouter({
     ],
   );
 }
+
+/// Developer tooling is hidden from store (mobile release) builds.
+String? _developerRedirect() =>
+    AppConfig.lockedDownRelease ? AppRoutes.home : null;
 
 /// Bridges Riverpod auth and company session changes into a [Listenable].
 class RouterRefreshListenable extends ChangeNotifier {

@@ -3,6 +3,9 @@ abstract final class AppRoutes {
   static const splash = '/';
   static const login = '/login';
   static const verifyOtp = '/verify-otp';
+
+  /// Standalone About screen, reachable without signing in so users can update.
+  static const about = '/about';
   static const home = '/home';
   static const accountant = '/accountant';
   static const journalEntries = '/accountant/journal-entries';
@@ -80,10 +83,12 @@ abstract final class AppRoutes {
   static const editExpense = '/purchase/edit-expense';
   static const editDebitNote = '/purchase/edit-debit-note';
   static const loanAccounts = '$otherProductsAccounts/loan-accounts';
-  static const loanAccountDetail = '$otherProductsAccounts/loan-accounts/detail';
+  static const loanAccountDetail =
+      '$otherProductsAccounts/loan-accounts/detail';
   static const addLoanAccount = '$otherProductsAccounts/add-loan-account';
   static const editLoanAccount = '$otherProductsAccounts/edit-loan-account';
-  static const addLoanTransaction = '$otherProductsAccounts/add-loan-transaction';
+  static const addLoanTransaction =
+      '$otherProductsAccounts/add-loan-transaction';
 
   /// Legacy sale/purchase paths (redirected in [app_route_table]).
   static const legacyOtherIncome = '/sale/other-income';
@@ -163,6 +168,12 @@ abstract final class AppRoutes {
   static String settingsTab(String tabId) => '$settingsPreferences?tab=$tabId';
 
   static const plansPricing = '/plans-pricing';
+  static const referAndEarn = '/refer-and-earn';
+  static const drive = '/drive';
+
+  /// Plans & Pricing and the checkout pages under it.
+  static bool isPlansPricingRoute(String path) =>
+      path == plansPricing || path.startsWith('$plansPricing/');
 
   /// Fast counter billing. Kept off the `/sale` prefix so it does not expand
   /// the Sale document group in the sidebar.

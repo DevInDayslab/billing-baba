@@ -24,9 +24,7 @@ class SyncDeviceIdentity {
 
   Future<String> deviceId() async {
     final existing = _storage.read(StorageKeys.syncDeviceId);
-    if (existing != null &&
-        existing.isNotEmpty &&
-        _looksLikeUuid(existing)) {
+    if (existing != null && existing.isNotEmpty && _looksLikeUuid(existing)) {
       return existing;
     }
     final id = _uuid.v4();

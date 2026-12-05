@@ -38,4 +38,3 @@ class TaxReport extends _$TaxReport {
     return service.fetchTaxReport(reportKind, query);
   }
 }
-

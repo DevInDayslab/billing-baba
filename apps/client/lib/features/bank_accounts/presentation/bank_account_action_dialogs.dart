@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-Future<void> showAccountTransferDialog(BuildContext context, WidgetRef ref) async {
+Future<void> showAccountTransferDialog(
+  BuildContext context,
+  WidgetRef ref,
+) async {
   final accounts = await ref.read(bankAccountsStreamProvider.future);
   if (accounts.length < 2) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -14,7 +17,9 @@ Future<void> showAccountTransferDialog(BuildContext context, WidgetRef ref) asyn
     );
     return;
   }
-  String? fromId = accounts.firstWhere((a) => !a.isCash, orElse: () => accounts.first).id;
+  String? fromId = accounts
+      .firstWhere((a) => !a.isCash, orElse: () => accounts.first)
+      .id;
   String? toId = accounts.firstWhere((a) => a.isCash).id;
   final amountController = TextEditingController();
   final notesController = TextEditingController();
@@ -23,54 +28,64 @@ Future<void> showAccountTransferDialog(BuildContext context, WidgetRef ref) asyn
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-      title: const Text('Transfer between accounts'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BankAccountPicker(
-              hint: 'From account',
-              selectedAccountId: fromId,
-              onChanged: (id) => setState(() => fromId = id),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            BankAccountPicker(
-              hint: 'To account',
-              selectedAccountId: toId,
-              onChanged: (id) => setState(() => toId = id),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextField(
-              controller: amountController,
-              decoration: const InputDecoration(labelText: 'Amount'),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            ),
-            ListTile(
-              title: const Text('Date'),
-              subtitle: Text(DateFormat.yMMMd().format(transferDate)),
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: ctx,
-                  initialDate: transferDate,
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2100),
-                );
-                if (picked != null) setState(() => transferDate = picked);
-              },
-            ),
-            TextField(
-              controller: notesController,
-              decoration: const InputDecoration(labelText: 'Notes (optional)'),
-            ),
-          ],
+        title: const Text('Transfer between accounts'),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BankAccountPicker(
+                hint: 'From account',
+                selectedAccountId: fromId,
+                onChanged: (id) => setState(() => fromId = id),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              BankAccountPicker(
+                hint: 'To account',
+                selectedAccountId: toId,
+                onChanged: (id) => setState(() => toId = id),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: amountController,
+                decoration: const InputDecoration(labelText: 'Amount'),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+              ),
+              ListTile(
+                title: const Text('Date'),
+                subtitle: Text(DateFormat.yMMMd().format(transferDate)),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: ctx,
+                    initialDate: transferDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (picked != null) setState(() => transferDate = picked);
+                },
+              ),
+              TextField(
+                controller: notesController,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                ),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Transfer'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Transfer')),
-      ],
-    ),
     ),
   );
   if (saved != true || fromId == null || toId == null) return;
@@ -82,7 +97,8 @@ Future<void> showAccountTransferDialog(BuildContext context, WidgetRef ref) asyn
     'to_account_id': toId,
     'amount': amount,
     'transfer_date': _dateKey(transferDate),
-    if (notesController.text.trim().isNotEmpty) 'notes': notesController.text.trim(),
+    if (notesController.text.trim().isNotEmpty)
+      'notes': notesController.text.trim(),
   });
   ref.invalidate(bankAccountBalancesProvider);
 }
@@ -125,7 +141,9 @@ Future<void> showAccountAdjustmentDialog(
               TextField(
                 controller: amountController,
                 decoration: const InputDecoration(labelText: 'Amount'),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
               ),
               ListTile(
                 title: const Text('Date'),
@@ -142,14 +160,22 @@ Future<void> showAccountAdjustmentDialog(
               ),
               TextField(
                 controller: notesController,
-                decoration: const InputDecoration(labelText: 'Notes (optional)'),
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                ),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save'),
+          ),
         ],
       ),
     ),
@@ -163,7 +189,8 @@ Future<void> showAccountAdjustmentDialog(
     'kind': kind,
     'amount': amount,
     'adjustment_date': _dateKey(adjustmentDate),
-    if (notesController.text.trim().isNotEmpty) 'notes': notesController.text.trim(),
+    if (notesController.text.trim().isNotEmpty)
+      'notes': notesController.text.trim(),
   });
   ref.invalidate(bankAccountBalancesProvider);
 }

@@ -22,6 +22,12 @@ export function usePlatformTarget(id: PlatformId) {
     }
     return { platform, href: page, internal: true, ready: false, version: null as string | null, page };
   }
+  if (id === 'macos') {
+    if (release.ok && release.release.manifest.mac_installer_url) {
+      return { platform, href: release.release.manifest.mac_installer_url, internal: false, ready: true, version: release.release.manifest.latest_version, page };
+    }
+    return { platform, href: page, internal: true, ready: false, version: null as string | null, page };
+  }
   const link = platformLink(id);
   return {
     platform,

@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/subscription/domain/models/coupon_preview.dart';
 import 'package:billing_baba/core/network/api_endpoints.dart';
 import 'package:billing_baba/features/subscription/data/subscription_api_errors.dart';
 import 'package:billing_baba/features/subscription/domain/models/create_order_result.dart';
@@ -13,6 +14,7 @@ class PlanCatalogItemDto {
     required this.price,
     required this.durationDays,
     required this.isActive,
+    this.appleProductId,
   });
 
   factory PlanCatalogItemDto.fromJson(Map<String, dynamic> json) {
@@ -23,6 +25,7 @@ class PlanCatalogItemDto {
       price: json['price'] as String? ?? '0',
       durationDays: json['durationDays'] as int? ?? 365,
       isActive: json['isActive'] as bool? ?? true,
+      appleProductId: json['appleProductId'] as String?,
     );
   }
 
@@ -32,6 +35,9 @@ class PlanCatalogItemDto {
   final String price;
   final int durationDays;
   final bool isActive;
+
+  /// Apple product id for this plan (null when not sold through Apple).
+  final String? appleProductId;
 }
 
 class CancelSubscriptionResultDto {
@@ -149,13 +155,35 @@ class SubscriptionApi {
     });
   }
 
-  Future<CreateOrderResult> createOrder({required String planId}) async {
+  Future<CreateOrderResult> createOrder({
+    required String planId,
+    String? couponCode,
+  }) async {
     return _run(() async {
       final response = await _dio.post<Map<String, dynamic>>(
         ApiEndpoints.subscriptionCreateOrder,
-        data: {'planId': planId},
+        data: {
+          'planId': planId,
+          if (couponCode != null && couponCode.isNotEmpty)
+            'couponCode': couponCode,
+        },
       );
       return CreateOrderResult.fromJson(_readData(response));
+    });
+  }
+
+  /// Price preview for a coupon. A rejected coupon is a normal answer
+  /// (`valid: false` with a reason), not an error.
+  Future<CouponPreview> validateCoupon({
+    required String planId,
+    required String code,
+  }) async {
+    return _run(() async {
+      final response = await _dio.post<Map<String, dynamic>>(
+        ApiEndpoints.subscriptionValidateCoupon,
+        data: {'planId': planId, 'code': code},
+      );
+      return CouponPreview.fromJson(_readData(response));
     });
   }
 

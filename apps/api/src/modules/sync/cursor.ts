@@ -55,6 +55,31 @@ export function decodeCursor(cursor: string): SyncCursorPayload {
   }
 }
 
+/**
+ * Cursor a client should resume from after a pull page.
+ *
+ * - No changes: stay put. Jumping to server time would skip rows that commit
+ *   late (or while this request was running).
+ * - More pages: continue right after the last delivered row.
+ * - Final page: continue after the last row, but never later than
+ *   `now - safetyLagMs`, and never earlier than the request cursor.
+ */
+export function nextPullCursor(input: {
+  previous: SyncCursorPayload;
+  last: SyncCursorPayload | null;
+  hasMore: boolean;
+  now: Date;
+  safetyLagMs: number;
+}): string {
+  const { previous, last, hasMore, now, safetyLagMs } = input;
+  if (!last) return encodeCursor(previous);
+  if (hasMore) return encodeCursor(last);
+  const horizon = new Date(now.getTime() - safetyLagMs).toISOString();
+  if (last.t <= horizon) return encodeCursor(last);
+  if (previous.t >= horizon) return encodeCursor(previous);
+  return encodeCursor({ t: horizon, i: ZERO_UUID });
+}
+
 /** Watermark cursor for empty pull / bootstrap complete. */
 export function watermarkCursor(serverTime: Date = new Date()): string {
   return encodeCursor({

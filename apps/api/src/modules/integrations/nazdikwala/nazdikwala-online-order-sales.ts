@@ -19,13 +19,19 @@ export async function finalizeOnlineOrderAsSalesDocument(input: {
 }): Promise<{ salesDocumentId: string; documentNumber: string | null }> {
   const db = getDb();
   if (!db) {
-    throw new AppError('DATABASE_NOT_CONFIGURED', 'Database is not configured', 503);
+    throw new AppError(
+      'DATABASE_NOT_CONFIGURED',
+      'Database is not configured',
+      503,
+    );
   }
 
   const partyId = walkInPartyIdForBusiness(input.businessId);
   await ensureWalkInParty(db, input.businessId, partyId);
 
-  const lines = (input.orderPayload.lines ?? []) as Array<Record<string, unknown>>;
+  const lines = (input.orderPayload.lines ?? []) as Array<
+    Record<string, unknown>
+  >;
   if (lines.length === 0) {
     throw new AppError('VALIDATION_ERROR', 'Order has no lines', 422);
   }
@@ -70,16 +76,22 @@ export async function finalizeOnlineOrderAsSalesDocument(input: {
     const unitName = String(line.unit_name ?? item.baseUnit).trim();
     const unit = unitName.length > 0 ? unitName : item.baseUnit;
 
-    await sales.addLine(input.businessId, input.accountId, input.userId, doc.id, {
-      item_id: itemId,
-      quantity,
-      unit,
-      unit_price: unitPrice,
-      discount_amount: '0',
-      tax_type: 'none',
-      tax_rate: '0',
-      sort_order: sortOrder++,
-    });
+    await sales.addLine(
+      input.businessId,
+      input.accountId,
+      input.userId,
+      doc.id,
+      {
+        item_id: itemId,
+        quantity,
+        unit,
+        unit_price: unitPrice,
+        discount_amount: '0',
+        tax_type: 'none',
+        tax_rate: '0',
+        sort_order: sortOrder++,
+      },
+    );
   }
 
   const finalized = await sales.finalizeDocument(

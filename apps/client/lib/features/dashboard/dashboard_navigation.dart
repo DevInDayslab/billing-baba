@@ -37,10 +37,12 @@ abstract final class DashboardNavigation {
     ref.read(partySearchQueryProvider.notifier).query = '';
     ref.read(partyBackendSearchProvider.notifier).query = '';
     ref.read(selectedPartyIdProvider.notifier).selected = null;
-    await ref.read(partyListProvider.notifier).refresh(
-      filter: filter,
-      searchQuery: '',
-    );
+    await ref
+        .read(partyListProvider.notifier)
+        .refresh(
+          filter: filter,
+          searchQuery: '',
+        );
     if (!context.mounted) return;
     context.go(AppRoutes.partyDetails);
   }

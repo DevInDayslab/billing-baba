@@ -373,7 +373,10 @@ export const paymentStatusEnum = pgEnum('payment_status', [
   'refunded',
 ]);
 
-export const bankAccountTypeEnum = pgEnum('bank_account_type', ['cash', 'bank']);
+export const bankAccountTypeEnum = pgEnum('bank_account_type', [
+  'cash',
+  'bank',
+]);
 
 export const accountMovementDirectionEnum = pgEnum(
   'account_movement_direction',

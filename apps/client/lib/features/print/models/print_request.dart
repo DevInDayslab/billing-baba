@@ -11,6 +11,11 @@ sealed class PrintRequest {
       ProformaInvoicePrintRequest;
   const factory PrintRequest.deliveryChallan(String id) =
       DeliveryChallanPrintRequest;
+
+  /// Renders an existing sale invoice laid out as a delivery challan
+  /// (preview only — nothing is converted or saved).
+  const factory PrintRequest.saleInvoiceAsDeliveryChallan(String invoiceId) =
+      DeliveryChallanPrintRequest.fromSaleInvoice;
   const factory PrintRequest.creditNote(String id) = CreditNotePrintRequest;
   const factory PrintRequest.debitNote(String id) = DebitNotePrintRequest;
   const factory PrintRequest.saleOrder(String id) = SaleOrderPrintRequest;
@@ -69,10 +74,17 @@ final class ProformaInvoicePrintRequest extends PrintRequest {
 }
 
 final class DeliveryChallanPrintRequest extends PrintRequest {
-  const DeliveryChallanPrintRequest(this.id);
+  const DeliveryChallanPrintRequest(this.id) : isFromSaleInvoice = false;
+
+  const DeliveryChallanPrintRequest.fromSaleInvoice(this.id)
+    : isFromSaleInvoice = true;
 
   @override
   final String id;
+
+  /// True when [id] refers to a sale invoice being previewed as a challan,
+  /// rather than a stored delivery challan document.
+  final bool isFromSaleInvoice;
 
   @override
   PrintableDocumentKind get kind => PrintableDocumentKind.deliveryChallan;

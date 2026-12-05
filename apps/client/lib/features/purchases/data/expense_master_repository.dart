@@ -56,7 +56,10 @@ class ExpenseMasterRepository {
       if (items.isEmpty) {
         var page = 1;
         while (true) {
-          final response = await _remote.listExpenseItems(page: page, limit: 100);
+          final response = await _remote.listExpenseItems(
+            page: page,
+            limit: 100,
+          );
           for (final dto in response.items) {
             await _local.upsertExpenseItemFromDto(businessId, dto);
           }

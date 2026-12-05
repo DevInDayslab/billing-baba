@@ -114,7 +114,11 @@ export class LoanAccountService extends LoansServiceBase {
     }
 
     if (input.name !== undefined) {
-      await this.assertNameAvailable(businessId, input.name.trim(), loanAccountId);
+      await this.assertNameAvailable(
+        businessId,
+        input.name.trim(),
+        loanAccountId,
+      );
     }
     if (input.received_bank_account_id) {
       await this.assertBankAccountExists(

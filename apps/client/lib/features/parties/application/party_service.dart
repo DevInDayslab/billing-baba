@@ -208,7 +208,6 @@ class PartyService {
       result,
       isActive: isActive,
     );
-    debugPrint('[PartyUpdate] request=${request.toJson()}');
     final extension = PartyLocalExtension.fromAddPartyResult(result);
     final updated = await _updateLocalParty(partyId, request);
     await _cache.upsertLocalExtension(businessId, partyId, extension);
@@ -274,6 +273,19 @@ class PartyService {
       partyId,
       UpdatePartyRequest(isActive: isActive),
     );
+    return _dtoToModel(businessId, updated);
+  }
+
+  /// Moves a party to another group without touching its other fields.
+  Future<PartyModel> updatePartyGroup(String partyId, String partyGroup) async {
+    final existingRow = await _master.local.getById(partyId);
+    final businessId = _resolveBusinessId(existingRow?.businessId);
+    final updated = await _master.update(
+      partyId,
+      UpdatePartyRequest(partyGroup: partyGroup.trim()),
+    );
+    // The API value takes precedence over the local extension's group, so the
+    // extension needs no update here.
     return _dtoToModel(businessId, updated);
   }
 
@@ -366,6 +378,17 @@ class PartyService {
     final businessId = _businessId;
     if (businessId == null || businessId.isEmpty) return [];
     return _loadFromCache(businessId);
+  }
+
+  /// Active parties of [businessId] read from local storage only. Works for
+  /// any business on this device, not just the open one (no session switch).
+  Future<List<PartyModel>> loadCachedPartiesOfBusiness(
+    String businessId,
+  ) async {
+    final id = businessId.trim();
+    if (id.isEmpty) return [];
+    final parties = await _loadFromCache(id);
+    return parties.where((party) => party.isActive).toList();
   }
 
   /// Cached parties for group discovery; fetches unfiltered when cache is empty.
@@ -804,6 +827,15 @@ class PartyList extends _$PartyList {
   Future<PartyModel> updatePartyNotes(String partyId, String? notes) async {
     final service = await ref.read(partyServiceProvider.future);
     final updated = await service.updatePartyNotes(partyId, notes);
+    _upsertInState(updated);
+    ref.read(partyDetailProvider(partyId).notifier).setParty(updated);
+    refreshAfterPartyMutation(ref, refreshList: false, partyId: partyId);
+    return updated;
+  }
+
+  Future<PartyModel> updatePartyGroup(String partyId, String partyGroup) async {
+    final service = await ref.read(partyServiceProvider.future);
+    final updated = await service.updatePartyGroup(partyId, partyGroup);
     _upsertInState(updated);
     ref.read(partyDetailProvider(partyId).notifier).setParty(updated);
     refreshAfterPartyMutation(ref, refreshList: false, partyId: partyId);

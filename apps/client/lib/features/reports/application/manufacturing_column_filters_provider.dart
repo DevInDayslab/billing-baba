@@ -55,7 +55,8 @@ class ManufacturingColumnFiltersState {
   }
 }
 
-class ManufacturingColumnFilters extends Notifier<ManufacturingColumnFiltersState> {
+class ManufacturingColumnFilters
+    extends Notifier<ManufacturingColumnFiltersState> {
   @override
   ManufacturingColumnFiltersState build() =>
       const ManufacturingColumnFiltersState();
@@ -96,6 +97,9 @@ class ManufacturingColumnFilters extends Notifier<ManufacturingColumnFiltersStat
 }
 
 final manufacturingColumnFiltersProvider =
-    NotifierProvider<ManufacturingColumnFilters, ManufacturingColumnFiltersState>(
+    NotifierProvider<
+      ManufacturingColumnFilters,
+      ManufacturingColumnFiltersState
+    >(
       ManufacturingColumnFilters.new,
     );

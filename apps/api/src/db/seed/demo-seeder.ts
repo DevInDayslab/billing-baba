@@ -40,6 +40,7 @@ import {
   DEMO_UNITS,
   type DemoPartySeed,
   type DemoProductSeed,
+  type DemoUnitSeed,
 } from './demo-data';
 import { resetBusinessData } from './reset-business';
 
@@ -422,6 +423,8 @@ async function seedProduct(
       opening_cost_per_unit: isService ? undefined : product.purchasePrice,
       opening_godown_id: isService ? undefined : godownId,
     },
+    // Demo data must not reach the shared master library.
+    { shareWithLibrary: false },
   );
 
   return {
@@ -816,6 +819,48 @@ export async function seedDemoData(db: Database): Promise<SeedContext> {
   return ctx;
 }
 
+const SAMPLE_PRODUCT_CATEGORIES = ['Groceries', 'Beverages', 'Snacks', 'Dairy'];
+const SAMPLE_PRODUCTS_PER_CATEGORY = 2;
+
+/**
+ * Small catalog for a new account's sample business. It runs inside the login
+ * request, so it stays far smaller than the developer demo seed.
+ */
+export async function seedSampleCatalog(
+  ctx: SeedContext,
+  godownId: string,
+): Promise<void> {
+  const products = SAMPLE_PRODUCT_CATEGORIES.flatMap((category) =>
+    DEMO_PRODUCTS.filter((product) => product.category === category).slice(
+      0,
+      SAMPLE_PRODUCTS_PER_CATEGORY,
+    ),
+  );
+
+  const unitNames = new Set(products.map((product) => product.unit));
+  await seedUnitsIfNeeded(
+    ctx,
+    DEMO_UNITS.filter((unit) => unitNames.has(unit.shortName)),
+  );
+  const categoryMap = await seedCategoriesIfNeeded(
+    ctx,
+    SAMPLE_PRODUCT_CATEGORIES,
+  );
+
+  const partyService = new PartyService();
+  for (const party of [
+    ...DEMO_CUSTOMERS.slice(0, 3),
+    ...DEMO_SUPPLIERS.slice(0, 2),
+  ]) {
+    await seedParty(ctx, partyService, party);
+  }
+
+  const itemService = new ItemService();
+  for (const product of products) {
+    await seedProduct(ctx, itemService, product, categoryMap, godownId);
+  }
+}
+
 /**
  * On developer login, populate demo items/parties when the business catalog is empty.
  * Does not reset existing data — only fills masters when item count is zero.
@@ -854,7 +899,10 @@ export async function ensureDemoCatalogIfEmpty(
   console.log('[dev-login] Demo catalog seed complete');
 }
 
-async function seedUnitsIfNeeded(ctx: SeedContext): Promise<void> {
+async function seedUnitsIfNeeded(
+  ctx: SeedContext,
+  units: readonly DemoUnitSeed[] = DEMO_UNITS,
+): Promise<void> {
   const unitService = new UnitService();
   const existing = await unitService.listUnits(ctx.businessId, ctx.accountId, {
     page: 1,
@@ -868,7 +916,7 @@ async function seedUnitsIfNeeded(ctx: SeedContext): Promise<void> {
     existing.data.map((unit) => unit.short_name.toLowerCase()),
   );
 
-  for (const unit of DEMO_UNITS) {
+  for (const unit of units) {
     if (existingShortNames.has(unit.shortName.toLowerCase())) continue;
     await unitService.createUnit(ctx.businessId, ctx.accountId, ctx.userId, {
       name: unit.name,
@@ -883,6 +931,7 @@ async function seedUnitsIfNeeded(ctx: SeedContext): Promise<void> {
 
 async function seedCategoriesIfNeeded(
   ctx: SeedContext,
+  names: readonly string[] = DEMO_CATEGORIES,
 ): Promise<Map<string, string>> {
   const categoryService = new CategoryService();
   const existing = await categoryService.listCategories(
@@ -895,7 +944,7 @@ async function seedCategoriesIfNeeded(
     categoryMap.set(category.name, category.id);
   }
 
-  for (const name of DEMO_CATEGORIES) {
+  for (const name of names) {
     if (categoryMap.has(name)) continue;
     const created = await categoryService.createCategory(
       ctx.businessId,

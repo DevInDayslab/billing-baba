@@ -1,8 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import { resolveStorageProvider } from '../../providers/storage/create-storage-provider';
+import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { AppError } from '../../shared/errors/app-error';
 import { formatDatabaseError } from '../../shared/errors/database-error';
+import type { PurgedStorageObject } from '../auth/account-purge';
 import { AuthService } from '../auth/auth.service';
 import type { AuthSessionResponse } from '../auth/auth.types';
 import { BusinessRepository } from './business.repository';
@@ -19,7 +22,6 @@ import type {
 } from './business.types';
 import { BusinessBrandingService } from './business-branding.service';
 import type { UpdateCommerceSettingsBody } from './business-commerce-settings.schema';
-import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 
 function mapCreateBusinessError(error: unknown): AppError | unknown {
   if (error instanceof AppError) {
@@ -69,6 +71,46 @@ export class BusinessService {
     this.repository = new BusinessRepository(db);
     this.branding = config ? new BusinessBrandingService({ config }) : null;
   }
+
+  /** Erases every company whose deletion grace period has ended. */
+  async purgeDueDeletions(log: FastifyBaseLogger): Promise<number> {
+    const storage = this.config ? resolveStorageProvider(this.config) : null;
+    let purged = 0;
+
+    for (const businessId of await this.repository.findDueDeletionIds()) {
+      let objects: PurgedStorageObject[] | null;
+      try {
+        objects = await this.repository.purgeIfDue(businessId);
+      } catch (error) {
+        // One failing company must not block the others; retried next run.
+        log.error(
+          { err: error, businessId },
+          'company deletion: failed to erase company',
+        );
+        continue;
+      }
+      if (!objects) continue;
+
+      purged += 1;
+      log.info({ businessId }, 'company deletion: company erased');
+
+      // Files are removed after commit; failures are logged for follow-up.
+      for (const { storageKey } of objects) {
+        try {
+          if (!storage) throw new Error('Storage is not configured');
+          await storage.delete(storageKey);
+        } catch (error) {
+          log.error(
+            { err: error, storageKey },
+            'company deletion: failed to delete stored object',
+          );
+        }
+      }
+    }
+
+    return purged;
+  }
+
   async listBusinesses(accountId: string): Promise<BusinessListItem[]> {
     const items = await this.repository.listByAccountId(accountId);
     if (!this.branding) {

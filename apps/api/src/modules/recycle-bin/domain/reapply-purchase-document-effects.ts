@@ -47,7 +47,10 @@ export async function applyPurchaseDocumentStockAndLedger(
   if (!document) return;
 
   const documentType = document.documentType as PurchaseDocumentType;
-  const lines = await repository.listLines(params.businessId, params.documentId);
+  const lines = await repository.listLines(
+    params.businessId,
+    params.documentId,
+  );
   const movementType = movementTypeForDocument(documentType);
 
   if (movementType && STOCK_ON_FINALIZE_TYPES.includes(documentType)) {

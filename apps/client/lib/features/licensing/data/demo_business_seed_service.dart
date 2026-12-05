@@ -9,12 +9,13 @@ class DemoBusinessSeedService {
   final AppDatabase _db;
 
   Future<void> ensureSeeded() async {
-    final existing = await (_db.select(_db.itemsLocal)
-          ..where(
-            (t) => t.businessId.equals(DemoBusinessConstants.businessId),
-          )
-          ..limit(1))
-        .getSingleOrNull();
+    final existing =
+        await (_db.select(_db.itemsLocal)
+              ..where(
+                (t) => t.businessId.equals(DemoBusinessConstants.businessId),
+              )
+              ..limit(1))
+            .getSingleOrNull();
     if (existing != null) {
       return;
     }

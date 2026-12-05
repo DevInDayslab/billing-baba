@@ -136,10 +136,13 @@ class SaleTimeDropdown extends StatefulWidget {
   final bool hasError;
   final bool compact;
   final bool allowTyping;
+
   /// When false, only the surrounding row icon should indicate time (e.g. POS header).
   final bool showTrailingClockIcon;
+
   /// Opens [showSaleDigitalTimePicker] instead of the scrollable hour list.
   final bool useDigitalTimePicker;
+
   /// When set (e.g. POS header), paints the value like the adjacent date label.
   final TextStyle? valueTextStyle;
 

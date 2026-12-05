@@ -48,9 +48,7 @@ String resolveDocumentNumberDisplay({
   final assigned = currentNumber.trim();
   final hasDocument = documentId != null && documentId.trim().isNotEmpty;
   final usePreview =
-      forceAuto ||
-      !hasDocument ||
-      isUnsetDocumentNumber(assigned);
+      forceAuto || !hasDocument || isUnsetDocumentNumber(assigned);
 
   if (!usePreview && assigned.isNotEmpty) {
     return assigned;
@@ -74,7 +72,8 @@ SaleTransactionPrefixType? prefixTypeForDocumentSeries(String documentSeries) {
     PurchaseConstants.purchaseBillSeries => SaleTransactionPrefixType.purchase,
     PurchaseConstants.purchaseOrderSeries =>
       SaleTransactionPrefixType.purchaseOrder,
-    PurchaseConstants.purchaseReturnSeries => SaleTransactionPrefixType.debitNote,
+    PurchaseConstants.purchaseReturnSeries =>
+      SaleTransactionPrefixType.debitNote,
     paymentOutDocumentSeries => SaleTransactionPrefixType.paymentOut,
     expenseDocumentSeries => SaleTransactionPrefixType.expense,
     _ => null,
@@ -93,20 +92,21 @@ String prefixForDocumentSeries(
 }
 
 /// Peeks the next series number for a document series without allocating it.
-final nextDocumentNumberPreviewProvider =
-    FutureProvider.family<String, String>((ref, documentSeries) async {
-      final businessId = ref.watch(currentBusinessProvider)?.id.trim() ?? '';
-      final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
-      final prefix = prefixForDocumentSeries(settings, documentSeries);
-      if (businessId.isEmpty) {
-        return formatDocumentNumberPreview(prefix: prefix, nextNumber: 1);
-      }
+final nextDocumentNumberPreviewProvider = FutureProvider.family<String, String>(
+  (ref, documentSeries) async {
+    final businessId = ref.watch(currentBusinessProvider)?.id.trim() ?? '';
+    final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+    final prefix = prefixForDocumentSeries(settings, documentSeries);
+    if (businessId.isEmpty) {
+      return formatDocumentNumberPreview(prefix: prefix, nextNumber: 1);
+    }
 
-      final next = await ref
-          .watch(localDocumentNumberServiceProvider)
-          .peekNext(businessId: businessId, documentSeries: documentSeries);
-      return formatDocumentNumberPreview(prefix: prefix, nextNumber: next);
-    });
+    final next = await ref
+        .watch(localDocumentNumberServiceProvider)
+        .peekNext(businessId: businessId, documentSeries: documentSeries);
+    return formatDocumentNumberPreview(prefix: prefix, nextNumber: next);
+  },
+);
 
 /// Sync helper for widgets: loading/error fall back safely.
 String watchDocumentNumberPreview(WidgetRef ref, String documentSeries) {

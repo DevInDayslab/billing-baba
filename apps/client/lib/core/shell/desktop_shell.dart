@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
@@ -22,6 +24,7 @@ import 'package:billing_baba/features/dashboard/models/quick_create_action.dart'
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/app_top_bar.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/quick_create_menu.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_order_notification_watcher.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_vendor_notification_watcher.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_overlay.dart';
 import 'package:billing_baba/features/other_products/models/other_product_sub_route.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
@@ -151,6 +154,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   void initState() {
     super.initState();
     _searchDialogNotifier = ref.read(searchDialogProvider.notifier);
+    // Focus-independent Ctrl/Cmd+F so the shortcut works wherever focus is
+    // (sidebar, text fields, nothing focused after a dialog closes, ...).
+    HardwareKeyboard.instance.addHandler(_onGlobalSearchKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _registerSearchDialog();
@@ -164,8 +170,27 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     });
   }
 
+  bool _onGlobalSearchKey(KeyEvent event) {
+    if (!mounted || event is! KeyDownEvent) return false;
+    if (event.logicalKey != LogicalKeyboardKey.keyF) return false;
+    final keyboard = HardwareKeyboard.instance;
+    final useMeta = AppPlatform.current.isMacOS;
+    final modifierDown = useMeta
+        ? keyboard.isMetaPressed
+        : keyboard.isControlPressed;
+    if (!modifierDown || keyboard.isShiftPressed || keyboard.isAltPressed) {
+      return false;
+    }
+    // The barcode screen uses Ctrl+F to focus its own search box.
+    final location = GoRouterState.of(context).uri.path;
+    if (location == AppRoutes.utilitiesAddItemsBarcode) return false;
+    ref.read(searchDialogProvider.notifier).open(context);
+    return true;
+  }
+
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onGlobalSearchKey);
     _searchDialogNotifier?.unregister();
     _shellShortcutFocusNode.dispose();
     super.dispose();
@@ -326,10 +351,22 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         label: 'Settings',
       ),
     const _NavItem(
+      route: AppRoutes.drive,
+      icon: LucideIcons.hardDrive,
+      iconColor: _SidebarTokens.settings,
+      label: 'Drive',
+    ),
+    const _NavItem(
       route: AppRoutes.plansPricing,
       icon: LucideIcons.award,
       iconColor: _SidebarTokens.plans,
       label: 'Plans & Pricing',
+    ),
+    const _NavItem(
+      route: AppRoutes.referAndEarn,
+      icon: LucideIcons.gift,
+      iconColor: _SidebarTokens.plans,
+      label: 'Refer & Earn',
     ),
   ];
 
@@ -484,6 +521,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // again here is redundant and pulled session/auth listen churn into shell
     // rebuilds during company open.
     ref.watch(nazdikwalaOnlineOrderNotificationWatcherProvider);
+    ref.watch(nazdikwalaVendorNotificationWatcherProvider);
     final permissions = ref.watch(permissionServiceProvider);
     final saleScreenWindowMode = ref.watch(saleScreenWindowModeProvider);
     final hideShellChrome = AppRoutes.shouldHideShellChrome(
@@ -511,103 +549,111 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
     return NazdikwalaOrderPopupOverlay(
       child: ShellSystemBackScope(
-      child: _ShellSidebarStateScope(
-        builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final useOverlaySidebar =
-                  constraints.maxWidth < _overlayBreakpoint;
-              _useOverlaySidebar = useOverlaySidebar;
+        child: _ShellSidebarStateScope(
+          builder: (isCollapsed, isDrawerOpen, sidebarNotifier) {
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final useOverlaySidebar =
+                    constraints.maxWidth < _overlayBreakpoint;
+                _useOverlaySidebar = useOverlaySidebar;
 
-              if (_wasOverlaySidebar == true &&
-                  !useOverlaySidebar &&
-                  isDrawerOpen) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  sidebarNotifier.closeDrawer();
-                });
-              }
-              _wasOverlaySidebar = useOverlaySidebar;
+                if (_wasOverlaySidebar == true &&
+                    !useOverlaySidebar &&
+                    isDrawerOpen) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    sidebarNotifier.closeDrawer();
+                  });
+                }
+                _wasOverlaySidebar = useOverlaySidebar;
 
-              const showTopBar = true;
-              final mainContent = _ShellShortcutScope(
-                quickCreateEnabled: showTopBar,
-                shortcutFocusNode: _shellShortcutFocusNode,
-                child: ColoredBox(
+                const showTopBar = true;
+                final mainContent = ColoredBox(
                   color: AppColors.background,
                   child: Column(
                     children: [
                       if (showTopBar)
                         AppTopBar(showMenuButton: useOverlaySidebar),
-                      Expanded(child: _ScaledShellContent(child: widget.child)),
-                    ],
-                  ),
-                ),
-              );
-
-              if (useOverlaySidebar) {
-                return Scaffold(
-                  body: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      mainContent,
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          ignoring: !isDrawerOpen,
-                          child: GestureDetector(
-                            onTap: sidebarNotifier.closeDrawer,
-                            child: AnimatedOpacity(
-                              opacity: isDrawerOpen ? 1 : 0,
-                              duration: const Duration(milliseconds: 200),
-                              child: const ColoredBox(color: Color(0x80000000)),
-                            ),
-                          ),
-                        ),
-                      ),
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 250),
-                        curve: Curves.easeInOut,
-                        left: isDrawerOpen ? 0 : -_sidebarExpandedWidth,
-                        top: 0,
-                        bottom: 0,
-                        width: _sidebarExpandedWidth,
-                        child: Material(
-                          elevation: isDrawerOpen ? 8 : 0,
-                          color: _sidebarColor,
-                          child: _buildSidebarPanel(
-                            currentLocation: currentLocation,
-                            collapsed: false,
-                            showCloseButton: true,
-                            permissions: permissions,
-                            sidebarNotifier: sidebarNotifier,
-                          ),
-                        ),
+                      Expanded(
+                        child: _ScaledShellContent(child: widget.child),
                       ),
                     ],
                   ),
                 );
-              }
 
-              return Scaffold(
-                body: _PersistentSidebarLayout(
-                  sidebarExpandedWidth: _sidebarExpandedWidth,
-                  sidebarCollapsedWidth: _sidebarCollapsedWidth,
-                  isCollapsed: isCollapsed,
-                  sidebarColor: _sidebarColor,
-                  onToggle: sidebarNotifier.toggleCollapsed,
-                  onSidebarTap: isCollapsed ? sidebarNotifier.expand : null,
-                  sidebar: _buildSidebarPanel(
-                    currentLocation: currentLocation,
-                    collapsed: isCollapsed,
-                    permissions: permissions,
-                    sidebarNotifier: sidebarNotifier,
+                if (useOverlaySidebar) {
+                  return Scaffold(
+                    body: _ShellShortcutScope(
+                      quickCreateEnabled: showTopBar,
+                      shortcutFocusNode: _shellShortcutFocusNode,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          mainContent,
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              ignoring: !isDrawerOpen,
+                              child: GestureDetector(
+                                onTap: sidebarNotifier.closeDrawer,
+                                child: AnimatedOpacity(
+                                  opacity: isDrawerOpen ? 1 : 0,
+                                  duration: const Duration(milliseconds: 200),
+                                  child: const ColoredBox(
+                                    color: Color(0x80000000),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          AnimatedPositioned(
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeInOut,
+                            left: isDrawerOpen ? 0 : -_sidebarExpandedWidth,
+                            top: 0,
+                            bottom: 0,
+                            width: _sidebarExpandedWidth,
+                            child: Material(
+                              elevation: isDrawerOpen ? 8 : 0,
+                              color: _sidebarColor,
+                              child: _buildSidebarPanel(
+                                currentLocation: currentLocation,
+                                collapsed: false,
+                                showCloseButton: true,
+                                permissions: permissions,
+                                sidebarNotifier: sidebarNotifier,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                return Scaffold(
+                  body: _ShellShortcutScope(
+                    quickCreateEnabled: showTopBar,
+                    shortcutFocusNode: _shellShortcutFocusNode,
+                    child: _PersistentSidebarLayout(
+                      sidebarExpandedWidth: _sidebarExpandedWidth,
+                      sidebarCollapsedWidth: _sidebarCollapsedWidth,
+                      isCollapsed: isCollapsed,
+                      sidebarColor: _sidebarColor,
+                      onToggle: sidebarNotifier.toggleCollapsed,
+                      onSidebarTap: isCollapsed ? sidebarNotifier.expand : null,
+                      sidebar: _buildSidebarPanel(
+                        currentLocation: currentLocation,
+                        collapsed: isCollapsed,
+                        permissions: permissions,
+                        sidebarNotifier: sidebarNotifier,
+                      ),
+                      mainContent: mainContent,
+                    ),
                   ),
-                  mainContent: mainContent,
-                ),
-              );
-            },
-          );
-        },
-      ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

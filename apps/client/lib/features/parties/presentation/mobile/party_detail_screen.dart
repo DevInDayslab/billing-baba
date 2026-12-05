@@ -553,7 +553,7 @@ class _PartyTransactionsSection extends ConsumerWidget {
   final int filteredCount;
   final bool hasActiveQuery;
   final Future<void> Function(PartyLedgerTransactionModel transaction)
-      onOpenTransaction;
+  onOpenTransaction;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

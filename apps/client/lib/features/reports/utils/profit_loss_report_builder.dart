@@ -59,7 +59,12 @@ class ProfitLossReportBuilder {
       row('Sale Accounts', saleAccountsTotal, isHeader: true, indent: 1),
       row('Sale (Revenue) Account', netSales, indent: 2),
       row('Additional Charges on Sale', 0, indent: 2),
-      row('Other Incomes (Direct)', otherDirectTotal, isHeader: true, indent: 1),
+      row(
+        'Other Incomes (Direct)',
+        otherDirectTotal,
+        isHeader: true,
+        indent: 1,
+      ),
       row('Payment-out Discount', 0, indent: 2),
       row('Other Direct Incomes', otherDirectTotal, indent: 2),
       row(

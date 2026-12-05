@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/features/backup/application/backup_service.dart';
 import 'package:billing_baba/features/backup/data/backup_exporter.dart';
@@ -35,10 +36,22 @@ class AutoUpdateBackupService {
 
   static const maxRetainedBackups = 5;
 
-  Future<File> createPreUpdateBackup() async {
-    final export = _exportBackupFn != null
-        ? await _exportBackupFn()
-        : await (await _ref!.read(backupServiceProvider.future)).exportBackup();
+  /// Returns null when no company is open (signed out, or no company yet), as
+  /// there is nothing to export and the update must still be able to proceed.
+  Future<File?> createPreUpdateBackup() async {
+    final BackupExportResult export;
+    if (_exportBackupFn != null) {
+      export = await _exportBackupFn();
+    } else {
+      final service = await _ref!.read(backupServiceProvider.future);
+      if (!service.hasOpenBusiness) {
+        LoggingService.instance.info(
+          '[UPDATE] No open company; skipping pre-update backup',
+        );
+        return null;
+      }
+      export = await service.exportBackup();
+    }
     final packageInfo =
         _packageInfoOverride ?? await PackageInfo.fromPlatform();
     final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());

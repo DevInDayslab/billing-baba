@@ -57,8 +57,7 @@ class ItemDetailTransactionsTable extends ConsumerWidget {
     );
     final isReloading = reportIsTableReloading(reportAsync, isTableLoading);
 
-    final noItem =
-        selectedItemId == null || selectedItemId!.isEmpty;
+    final noItem = selectedItemId == null || selectedItemId!.isEmpty;
 
     return ReportReloadScope(
       isReloading: isReloading,

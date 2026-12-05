@@ -30,10 +30,9 @@ StockTransferReportBuildResult buildStockTransferReportFromMovements({
   final grouped = <String, List<MovementDto>>{};
 
   for (final movement in movements) {
-    final key =
-        movement.referenceId?.trim().isNotEmpty == true
-            ? movement.referenceId!.trim()
-            : movement.id;
+    final key = movement.referenceId?.trim().isNotEmpty == true
+        ? movement.referenceId!.trim()
+        : movement.id;
     grouped.putIfAbsent(key, () => []).add(movement);
   }
 
@@ -58,10 +57,9 @@ StockTransferReportBuildResult buildStockTransferReportFromMovements({
     final qty = _movementDelta(primary).abs();
     final value = qty * _movementCost(primary);
     final date = DateTime.tryParse(primary.createdAt) ?? DateTime.now();
-    final refNo =
-        primary.referenceNumber?.trim().isNotEmpty == true
-            ? primary.referenceNumber!.trim()
-            : refKey;
+    final refNo = primary.referenceNumber?.trim().isNotEmpty == true
+        ? primary.referenceNumber!.trim()
+        : refKey;
 
     rows.add(
       ReportStockTransferRow(

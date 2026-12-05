@@ -48,7 +48,10 @@ void main() {
           errorCode: 'PREVIEW_GENERATION_FAILED',
         ),
       );
-      expect(preview.kind, SaleInvoiceWhatsAppOutcomeKind.previewGenerationFailed);
+      expect(
+        preview.kind,
+        SaleInvoiceWhatsAppOutcomeKind.previewGenerationFailed,
+      );
 
       final pdf = SaleInvoiceWhatsAppActions.classifyDispatch(
         const NotifyDispatchResult(

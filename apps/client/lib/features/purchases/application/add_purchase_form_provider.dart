@@ -521,7 +521,9 @@ class AddPurchaseForm extends _$AddPurchaseForm {
   }
 
   void updateTransactionDiscountPercent(double value) {
-    if (!ref.read(saleTransactionTotalsSettingsProvider).transactionWiseDiscount) {
+    if (!ref
+        .read(saleTransactionTotalsSettingsProvider)
+        .transactionWiseDiscount) {
       return;
     }
     state = state.copyWith(

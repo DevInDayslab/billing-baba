@@ -55,11 +55,15 @@ export const deleteTransactionHandler: CommandHandler = async (db, input) => {
   const lifecycle = new RecycleBinLifecycleService();
   const accountId = await resolveAccountId(db, input.businessId, input.userId);
 
-  await lifecycle.deleteEntity(parsed.data.entity_type, {
-    businessId: input.businessId,
-    accountId,
-    userId: input.userId,
-  }, parsed.data.entity_id);
+  await lifecycle.deleteEntity(
+    parsed.data.entity_type,
+    {
+      businessId: input.businessId,
+      accountId,
+      userId: input.userId,
+    },
+    parsed.data.entity_id,
+  );
 
   const now = new Date();
   return {

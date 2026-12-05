@@ -13,15 +13,19 @@ abstract final class PartiesNavigation {
     ref.read(partySearchQueryProvider.notifier).query = '';
     ref.read(partyBackendSearchProvider.notifier).query = '';
     unawaited(
-      ref.read(partyListProvider.notifier).refresh(
-        filter: PartyListFilter.all,
-        searchQuery: '',
-      ),
+      ref
+          .read(partyListProvider.notifier)
+          .refresh(
+            filter: PartyListFilter.all,
+            searchQuery: '',
+          ),
     );
     unawaited(
-      ref.read(partyServiceProvider.future).then(
-        (service) => service.rememberListFilter(PartyListFilter.all),
-      ),
+      ref
+          .read(partyServiceProvider.future)
+          .then(
+            (service) => service.rememberListFilter(PartyListFilter.all),
+          ),
     );
   }
 

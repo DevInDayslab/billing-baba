@@ -193,7 +193,7 @@ class _SaleScreenAlternativeReplaceDialogState
                         Text(
                           multi
                               ? 'Item ${_lineIndex + 1} of ${widget.lines.length}: '
-                                  'choose a replacement.'
+                                    'choose a replacement.'
                               : 'Configure alternative items for this product.',
                           style: textTheme.bodyMedium?.copyWith(
                             color: AppColors.textSecondary,
@@ -264,8 +264,9 @@ class _SaleScreenAlternativeReplaceDialogState
                   ],
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed:
-                          _selectedAlternativeId == null ? null : _replaceSelected,
+                      onPressed: _selectedAlternativeId == null
+                          ? null
+                          : _replaceSelected,
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         padding: const EdgeInsets.symmetric(vertical: 14),

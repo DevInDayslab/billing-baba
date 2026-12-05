@@ -87,10 +87,10 @@ class BusinessService {
       }
     }
 
-    if (!forceRefresh) {
+    if (!forceRefresh && !await _cacheHasLoginSummaries()) {
       final cached = await _loadFromCache(selectedId);
       if (cached.isNotEmpty) {
-        unawaited(_refreshInBackground(accountId, selectedId));
+        unawaited(_refreshInBackground(accountId));
         return cached;
       }
     }
@@ -103,7 +103,9 @@ class BusinessService {
         final merged = _mergeCachedBrandingFields(previousCached, remoteJson);
         await _cache.saveBusinesses(merged, accountId: accountId);
         return merged
-            .map((json) => _toModel(BusinessDetailDto.fromJson(json), selectedId))
+            .map(
+              (json) => _toModel(BusinessDetailDto.fromJson(json), selectedId),
+            )
             .toList();
       }
       return remote.map((b) => _toModel(b, selectedId)).toList();
@@ -124,10 +126,14 @@ class BusinessService {
     return id;
   }
 
-  Future<void> _refreshInBackground(
-    String? accountId,
-    String? selectedId,
-  ) async {
+  /// True right after login, before `GET /businesses` has filled the cache.
+  /// Those rows are only an offline fallback.
+  Future<bool> _cacheHasLoginSummaries() async {
+    final cached = await _cache.readBusinesses();
+    return cached.any((row) => row[BusinessCache.loginSummaryKey] == true);
+  }
+
+  Future<void> _refreshInBackground(String? accountId) async {
     try {
       final previousCached = await _cache.readBusinesses();
       final remote = await _repository.listBusinesses();
@@ -140,7 +146,11 @@ class BusinessService {
         unawaited(
           Future.microtask(() {
             if (_ref.mounted) {
-              unawaited(_ref.read(businessListProvider.notifier).refresh());
+              // The list depends on this service, so Ref.read would throw
+              // CircularDependencyError in debug builds.
+              unawaited(
+                _ref.container.read(businessListProvider.notifier).refresh(),
+              );
             }
           }),
         );
@@ -158,8 +168,7 @@ class BusinessService {
     if (previousCached.isEmpty) return remoteJson;
 
     final previousById = {
-      for (final business in previousCached)
-        business['id'] as String: business,
+      for (final business in previousCached) business['id'] as String: business,
     };
 
     return remoteJson.map((remote) {
@@ -169,12 +178,20 @@ class BusinessService {
       if (previous == null) return remote;
 
       var merged = remote;
-      for (final field in ['logo_url', 'owner_name', 'phone', 'email', 'address']) {
+      for (final field in [
+        'logo_url',
+        'owner_name',
+        'phone',
+        'email',
+        'address',
+      ]) {
         final remoteValue = remote[field];
         final cachedValue = previous[field];
-        final remoteEmpty = remoteValue == null ||
+        final remoteEmpty =
+            remoteValue == null ||
             (remoteValue is String && remoteValue.trim().isEmpty);
-        final cachedPresent = cachedValue != null &&
+        final cachedPresent =
+            cachedValue != null &&
             (cachedValue is! String || cachedValue.trim().isNotEmpty);
         if (remoteEmpty && cachedPresent) {
           merged = {...merged, field: cachedValue};
@@ -744,8 +761,16 @@ class BusinessService {
     );
   }
 
-  Future<void> scheduleBusinessDeletion(String businessId) async {
+  Future<void> scheduleBusinessDeletion(
+    String businessId, {
+    required DateTime scheduledDeletionAt,
+  }) async {
     await _repository.scheduleBusinessDeletion(businessId);
+    // The list loads cache-first, so a stale row would undo the pending state.
+    await _cache.updateBusinessScheduledDeletion(
+      businessId,
+      scheduledDeletionAt,
+    );
     final selectedId = _cache.readLastOpenedBusinessId();
     if (selectedId == businessId) {
       final storage = await _ref.read(storageServiceProvider.future);
@@ -998,7 +1023,9 @@ class BusinessList extends _$BusinessList {
         ),
       );
 
-      state = AsyncData(_mergeCreatedBusiness(state.asData?.value ?? [], model));
+      state = AsyncData(
+        _mergeCreatedBusiness(state.asData?.value ?? [], model),
+      );
     } finally {
       SyncPauseGate.instance.resume();
     }
@@ -1094,13 +1121,33 @@ class BusinessList extends _$BusinessList {
     );
   }
 
+  /// Marks the company as pending deletion right away, then confirms with the
+  /// server. The mark is undone and the error rethrown if the request fails.
   Future<void> scheduleBusinessDeletion(String id) async {
     _ensureOpenRefMounted('scheduleBusinessDeletion start');
-    final service = await ref.read(businessServiceProvider.future);
-    final activeId = await service.readActiveBusinessId();
-    final wasActive = activeId == id;
+    final scheduledDeletionAt = DateTime.now().add(const Duration(days: 30));
+    final previous = state.asData?.value
+        .where((business) => business.id == id)
+        .firstOrNull;
+    if (previous != null) {
+      _replaceBusinessInState(
+        previous.copyWith(scheduledDeletionAt: scheduledDeletionAt),
+      );
+    }
 
-    await service.scheduleBusinessDeletion(id);
+    late final BusinessService service;
+    late final bool wasActive;
+    try {
+      service = await ref.read(businessServiceProvider.future);
+      wasActive = await service.readActiveBusinessId() == id;
+      await service.scheduleBusinessDeletion(
+        id,
+        scheduledDeletionAt: scheduledDeletionAt,
+      );
+    } on Object {
+      if (previous != null && ref.mounted) _replaceBusinessInState(previous);
+      rethrow;
+    }
     _ensureOpenRefMounted('scheduleBusinessDeletion after API');
 
     if (wasActive) {
@@ -1109,7 +1156,22 @@ class BusinessList extends _$BusinessList {
     }
 
     await ref.read(authProvider.notifier).refreshBusinesses();
-    await refresh();
+    // Not [refresh]: its loading state would briefly show the old row again.
+    await _refreshBusinessListInBackground(service);
+  }
+
+  void _replaceBusinessInState(BusinessModel replacement) {
+    final businesses = state.asData?.value;
+    if (businesses == null) return;
+
+    state = AsyncData(
+      businesses
+          .map(
+            (business) =>
+                business.id == replacement.id ? replacement : business,
+          )
+          .toList(),
+    );
   }
 
   Future<void> restoreScheduledBusiness(String id) async {

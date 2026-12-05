@@ -27,8 +27,7 @@ class MobileNotificationSettingsScreen extends ConsumerWidget {
         showBusinessHeader: false,
         showNotification: false,
         showSettings: false,
-        onBack: () =>
-            unawaited(navigateBackFromMobileSettingsRoute(context)),
+        onBack: () => unawaited(navigateBackFromMobileSettingsRoute(context)),
       ),
       body: preferencesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),

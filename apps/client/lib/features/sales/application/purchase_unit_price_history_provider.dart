@@ -54,8 +54,7 @@ LIMIT 5
           .get();
 
       return [
-        for (final row in rows)
-          double.tryParse(row.read<String>('price')) ?? 0,
+        for (final row in rows) double.tryParse(row.read<String>('price')) ?? 0,
       ].where((p) => p > 0).toList();
     });
 

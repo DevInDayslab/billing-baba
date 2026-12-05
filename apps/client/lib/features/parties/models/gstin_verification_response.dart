@@ -48,8 +48,7 @@ class GstinDetails {
     final nature = json['nature_of_business'];
     return GstinDetails(
       gstin: json['gstin'] as String? ?? '',
-      legalName:
-          (json['legal_name'] ?? json['legalName']) as String? ?? '',
+      legalName: (json['legal_name'] ?? json['legalName']) as String? ?? '',
       tradeName: json['trade_name'] as String? ?? '',
       status: json['status'] as String? ?? '',
       constitution: json['constitution'] as String? ?? '',

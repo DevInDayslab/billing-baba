@@ -37,9 +37,7 @@ export class TaxDepositService {
     }
 
     return this.db.transaction(async (tx) => {
-      const depositRepo = new TaxDepositRepository(
-        tx as unknown as Database,
-      );
+      const depositRepo = new TaxDepositRepository(tx as unknown as Database);
       const entryRepo = new WithholdingTaxEntryRepository(
         tx as unknown as Database,
       );
@@ -68,11 +66,7 @@ export class TaxDepositService {
       });
 
       if (body.entry_ids?.length) {
-        await entryRepo.markDeposited(
-          businessId,
-          body.entry_ids,
-          deposit.id,
-        );
+        await entryRepo.markDeposited(businessId, body.entry_ids, deposit.id);
       }
 
       await recordTaxDepositMovement(

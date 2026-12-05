@@ -58,9 +58,8 @@ class CartItem {
   }
 
   /// Rate charged after line discount (percent and/or reduced rate).
-  double get effectiveUnitPrice => discountPercent > 0
-      ? unitPrice * (1 - discountPercent / 100)
-      : unitPrice;
+  double get effectiveUnitPrice =>
+      discountPercent > 0 ? unitPrice * (1 - discountPercent / 100) : unitPrice;
 
   double get grossTotal => unitPrice * quantity;
 
@@ -119,8 +118,9 @@ class CartItem {
       unitPriceOverride: clearUnitPriceOverride
           ? null
           : (unitPriceOverride ?? this.unitPriceOverride),
-      serverLineId:
-          clearServerLineId ? null : (serverLineId ?? this.serverLineId),
+      serverLineId: clearServerLineId
+          ? null
+          : (serverLineId ?? this.serverLineId),
       returnSourceLineId: clearReturnSourceLineId
           ? null
           : (returnSourceLineId ?? this.returnSourceLineId),

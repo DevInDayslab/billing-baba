@@ -214,8 +214,7 @@ class _SaleScreenAdditionalInformationDialogState
                   final itemId = line.item.id;
                   return _AdditionalInformationLineRow(
                     line: line,
-                    visibleFieldCount:
-                        _visibleFieldCountByItemId[itemId] ?? 1,
+                    visibleFieldCount: _visibleFieldCountByItemId[itemId] ?? 1,
                     controllers: _controllersByItemId[itemId]!,
                     onAddField: () => _addField(itemId),
                   );
@@ -269,7 +268,8 @@ class _AdditionalInformationLineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final canAddMore = visibleFieldCount < cartLineMaxAdditionalInformationFields;
+    final canAddMore =
+        visibleFieldCount < cartLineMaxAdditionalInformationFields;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),

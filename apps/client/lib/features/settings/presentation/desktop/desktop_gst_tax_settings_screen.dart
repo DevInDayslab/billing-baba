@@ -44,125 +44,123 @@ class _DesktopGstTaxSettingsScreenState
         final settingsColumn = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-                    Text(
-                      'GST Settings',
-                      style: AppTypography.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const Divider(height: AppSpacing.lg),
-                    _GstCheckbox(
-                      label: 'Enable GST',
-                      value: settings.enableGst,
-                      infoKey: GstTaxSettingsInfoKey.enableGst,
-                      onChanged: (v) =>
-                          patch((s) => s.copyWith(enableGst: v ?? false)),
-                    ),
-                    _GstCheckbox(
-                      label: 'Enable HSN/SAC Code',
-                      value: settings.enableHsnSac,
-                      infoKey: GstTaxSettingsInfoKey.hsnSac,
-                      onChanged: settings.enableGst
-                          ? (v) => patch(
-                              (s) => s.copyWith(enableHsnSac: v ?? false),
-                            )
-                          : null,
-                    ),
-                    // TODO: Re-enable when additional cess on item is product-ready.
-                    // _GstCheckbox(
-                    //   label: 'Additional Cess On Item',
-                    //   value: settings.additionalCessOnItem,
-                    //   infoKey: GstTaxSettingsInfoKey.additionalCess,
-                    //   onChanged: settings.enableGst
-                    //       ? (v) => patch(
-                    //           (s) =>
-                    //               s.copyWith(additionalCessOnItem: v ?? false),
-                    //         )
-                    //       : null,
-                    // ),
-                    // TODO: Re-enable when reverse charge billing is product-ready.
-                    // _GstCheckbox(
-                    //   label: 'Reverse Charge',
-                    //   value: settings.reverseCharge,
-                    //   infoKey: GstTaxSettingsInfoKey.reverseCharge,
-                    //   onChanged: settings.enableGst && !settings.compositeScheme
-                    //       ? (v) => patch(
-                    //           (s) => s.copyWith(reverseCharge: v ?? false),
-                    //         )
-                    //       : null,
-                    // ),
-                    _GstCheckbox(
-                      label: 'Enable Place of Supply',
-                      value: settings.enablePlaceOfSupply,
-                      infoKey: GstTaxSettingsInfoKey.placeOfSupply,
-                      onChanged: settings.enableGst
-                          ? (v) => patch(
-                              (s) =>
-                                  s.copyWith(enablePlaceOfSupply: v ?? false),
-                            )
-                          : null,
-                    ),
-                    // TODO: Re-enable when composite scheme is product-ready.
-                    // _GstCheckbox(
-                    //   label: 'Composite Scheme',
-                    //   value: settings.compositeScheme,
-                    //   infoKey: GstTaxSettingsInfoKey.compositeScheme,
-                    //   onChanged: settings.enableGst
-                    //       ? (v) => patch((s) {
-                    //           final enabled = v ?? false;
-                    //           return s.copyWith(
-                    //             compositeScheme: enabled,
-                    //             reverseCharge: enabled
-                    //                 ? false
-                    //                 : s.reverseCharge,
-                    //           );
-                    //         })
-                    //       : null,
-                    // ),
-                    // if (settings.enableGst && settings.compositeScheme)
-                    //   Padding(
-                    //     padding: const EdgeInsets.only(left: 36),
-                    //     child: Column(
-                    //       children: [
-                    //         for (final category
-                    //             in CompositeBusinessCategory.values)
-                    //           RadioListTile<CompositeBusinessCategory>(
-                    //             dense: true,
-                    //             contentPadding: EdgeInsets.zero,
-                    //             title: Text(category.label),
-                    //             value: category,
-                    //             groupValue: settings.compositeCategory,
-                    //             activeColor: AppColors.primary,
-                    //             onChanged: (value) {
-                    //               if (value == null) return;
-                    //               patch(
-                    //                 (s) => s.copyWith(compositeCategory: value),
-                    //               );
-                    //             },
-                    //           ),
-                    //       ],
-                    //     ),
-                    //   ),
-                    // TODO: Re-enable when TCS is product-ready.
-                    // _GstCheckbox(
-                    //   label: 'Enable TCS',
-                    //   value: settings.enableTcs,
-                    //   infoKey: GstTaxSettingsInfoKey.enableTcs,
-                    //   onChanged: settings.enableGst && !settings.compositeScheme
-                    //       ? (v) =>
-                    //             patch((s) => s.copyWith(enableTcs: v ?? false))
-                    //       : null,
-                    // ),
-                    // TODO: Re-enable when TDS is product-ready.
-                    // _GstCheckbox(
-                    //   label: 'Enable TDS',
-                    //   value: settings.enableTds,
-                    //   infoKey: GstTaxSettingsInfoKey.enableTds,
-                    //   onChanged: (v) =>
-                    //       patch((s) => s.copyWith(enableTds: v ?? false)),
-                    // ),
+            Text(
+              'GST Settings',
+              style: AppTypography.inter(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const Divider(height: AppSpacing.lg),
+            _GstCheckbox(
+              label: 'Enable GST',
+              value: settings.enableGst,
+              infoKey: GstTaxSettingsInfoKey.enableGst,
+              onChanged: (v) => patch((s) => s.copyWith(enableGst: v ?? false)),
+            ),
+            _GstCheckbox(
+              label: 'Enable HSN/SAC Code',
+              value: settings.enableHsnSac,
+              infoKey: GstTaxSettingsInfoKey.hsnSac,
+              onChanged: settings.enableGst
+                  ? (v) => patch(
+                      (s) => s.copyWith(enableHsnSac: v ?? false),
+                    )
+                  : null,
+            ),
+            // TODO: Re-enable when additional cess on item is product-ready.
+            // _GstCheckbox(
+            //   label: 'Additional Cess On Item',
+            //   value: settings.additionalCessOnItem,
+            //   infoKey: GstTaxSettingsInfoKey.additionalCess,
+            //   onChanged: settings.enableGst
+            //       ? (v) => patch(
+            //           (s) =>
+            //               s.copyWith(additionalCessOnItem: v ?? false),
+            //         )
+            //       : null,
+            // ),
+            // TODO: Re-enable when reverse charge billing is product-ready.
+            // _GstCheckbox(
+            //   label: 'Reverse Charge',
+            //   value: settings.reverseCharge,
+            //   infoKey: GstTaxSettingsInfoKey.reverseCharge,
+            //   onChanged: settings.enableGst && !settings.compositeScheme
+            //       ? (v) => patch(
+            //           (s) => s.copyWith(reverseCharge: v ?? false),
+            //         )
+            //       : null,
+            // ),
+            _GstCheckbox(
+              label: 'Enable Place of Supply',
+              value: settings.enablePlaceOfSupply,
+              infoKey: GstTaxSettingsInfoKey.placeOfSupply,
+              onChanged: settings.enableGst
+                  ? (v) => patch(
+                      (s) => s.copyWith(enablePlaceOfSupply: v ?? false),
+                    )
+                  : null,
+            ),
+            // TODO: Re-enable when composite scheme is product-ready.
+            // _GstCheckbox(
+            //   label: 'Composite Scheme',
+            //   value: settings.compositeScheme,
+            //   infoKey: GstTaxSettingsInfoKey.compositeScheme,
+            //   onChanged: settings.enableGst
+            //       ? (v) => patch((s) {
+            //           final enabled = v ?? false;
+            //           return s.copyWith(
+            //             compositeScheme: enabled,
+            //             reverseCharge: enabled
+            //                 ? false
+            //                 : s.reverseCharge,
+            //           );
+            //         })
+            //       : null,
+            // ),
+            // if (settings.enableGst && settings.compositeScheme)
+            //   Padding(
+            //     padding: const EdgeInsets.only(left: 36),
+            //     child: Column(
+            //       children: [
+            //         for (final category
+            //             in CompositeBusinessCategory.values)
+            //           RadioListTile<CompositeBusinessCategory>(
+            //             dense: true,
+            //             contentPadding: EdgeInsets.zero,
+            //             title: Text(category.label),
+            //             value: category,
+            //             groupValue: settings.compositeCategory,
+            //             activeColor: AppColors.primary,
+            //             onChanged: (value) {
+            //               if (value == null) return;
+            //               patch(
+            //                 (s) => s.copyWith(compositeCategory: value),
+            //               );
+            //             },
+            //           ),
+            //       ],
+            //     ),
+            //   ),
+            // TODO: Re-enable when TCS is product-ready.
+            // _GstCheckbox(
+            //   label: 'Enable TCS',
+            //   value: settings.enableTcs,
+            //   infoKey: GstTaxSettingsInfoKey.enableTcs,
+            //   onChanged: settings.enableGst && !settings.compositeScheme
+            //       ? (v) =>
+            //             patch((s) => s.copyWith(enableTcs: v ?? false))
+            //       : null,
+            // ),
+            // TODO: Re-enable when TDS is product-ready.
+            // _GstCheckbox(
+            //   label: 'Enable TDS',
+            //   value: settings.enableTds,
+            //   infoKey: GstTaxSettingsInfoKey.enableTds,
+            //   onChanged: (v) =>
+            //       patch((s) => s.copyWith(enableTds: v ?? false)),
+            // ),
             // TODO: Re-enable when tax list editor is product-ready.
             // Align(
             //   alignment: Alignment.centerLeft,
@@ -278,9 +276,8 @@ class _TaxRatesColumn extends ConsumerWidget {
                     double.tryParse(rate.rate) ?? 0,
                   ),
                   onEdit: () => showEditTaxRateDialog(context, ref, rate),
-                  onDelete: () => ref
-                      .read(taxRatesProvider.notifier)
-                      .deleteRate(rate.id),
+                  onDelete: () =>
+                      ref.read(taxRatesProvider.notifier).deleteRate(rate.id),
                 ),
           ],
         );
@@ -312,7 +309,9 @@ class _TaxGroupsColumn extends ConsumerWidget {
             if (groups.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(AppSpacing.md),
-                child: Text('No tax groups yet. Add matching SGST and CGST rates.'),
+                child: Text(
+                  'No tax groups yet. Add matching SGST and CGST rates.',
+                ),
               )
             else
               for (final group in groups)
@@ -468,7 +467,9 @@ class _EditTaxRateDialogState extends ConsumerState<_EditTaxRateDialog> {
   void initState() {
     super.initState();
     final parsed = parseGstTaxRate(widget.rate.name, widget.rate.rate);
-    _kind = parsed.isExempt ? 'Exempt' : (parsed.kind ?? gstComponentKinds.first);
+    _kind = parsed.isExempt
+        ? 'Exempt'
+        : (parsed.kind ?? gstComponentKinds.first);
     _nameController = TextEditingController(text: widget.rate.name);
     _rateController = TextEditingController(
       text: formatTaxPercent(parsed.percent),
@@ -489,10 +490,12 @@ class _EditTaxRateDialogState extends ConsumerState<_EditTaxRateDialog> {
         ? 'Exempt'
         : taxRateName(kind: _kind, percent: percent);
     _nameController.text = name;
-    await ref.read(taxRatesProvider.notifier).updateRate(
-      widget.rate.id,
-      UpdateTaxRateRequest(name: name, rate: formatTaxPercent(percent)),
-    );
+    await ref
+        .read(taxRatesProvider.notifier)
+        .updateRate(
+          widget.rate.id,
+          UpdateTaxRateRequest(name: name, rate: formatTaxPercent(percent)),
+        );
     if (mounted) Navigator.of(context).pop();
   }
 

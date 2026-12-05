@@ -124,6 +124,8 @@ class PurchaseReportColumnFilters
   }
 }
 
-final purchaseReportColumnFiltersProvider = NotifierProvider<
-    PurchaseReportColumnFilters,
-    PurchaseReportColumnFiltersState>(PurchaseReportColumnFilters.new);
+final purchaseReportColumnFiltersProvider =
+    NotifierProvider<
+      PurchaseReportColumnFilters,
+      PurchaseReportColumnFiltersState
+    >(PurchaseReportColumnFilters.new);

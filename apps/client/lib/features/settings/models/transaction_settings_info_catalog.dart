@@ -185,6 +185,8 @@ abstract final class TransactionSettingsInfoCatalog {
       ),
       TransactionSettingsInfoKey.passcodeEditDelete => _sections(
         what: 'Set Passcode or Pin for editing or deleting any transaction.',
+        how:
+            'It applies to this device only and uses the same passcode as app lock. If you forget it, tap "Forgot PIN?" and verify the OTP sent to your registered mobile number.',
         why:
             'This will save you from editing or deleting any transaction by mistake and will not allow anyone else to edit or delete any transaction.',
       ),

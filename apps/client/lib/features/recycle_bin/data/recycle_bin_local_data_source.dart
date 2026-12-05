@@ -15,14 +15,14 @@ class RecycleBinLocalDataSource {
     );
     final items = <RecycleBinItem>[];
 
-    final sales = await (_db.select(_db.salesDocumentsLocal)
-          ..where(
-            (t) =>
-                t.businessId.equals(businessId) &
-                t.isDeleted.equals(true) &
-                t.deletedAt.isBiggerOrEqualValue(cutoff),
-          ))
-        .get();
+    final sales =
+        await (_db.select(_db.salesDocumentsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.isDeleted.equals(true) &
+                  t.deletedAt.isBiggerOrEqualValue(cutoff),
+            ))
+            .get();
     for (final row in sales) {
       if (row.deletedAt == null) continue;
       items.add(
@@ -39,14 +39,14 @@ class RecycleBinLocalDataSource {
       );
     }
 
-    final purchases = await (_db.select(_db.purchaseDocumentsLocal)
-          ..where(
-            (t) =>
-                t.businessId.equals(businessId) &
-                t.isDeleted.equals(true) &
-                t.deletedAt.isBiggerOrEqualValue(cutoff),
-          ))
-        .get();
+    final purchases =
+        await (_db.select(_db.purchaseDocumentsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.isDeleted.equals(true) &
+                  t.deletedAt.isBiggerOrEqualValue(cutoff),
+            ))
+            .get();
     for (final row in purchases) {
       if (row.deletedAt == null) continue;
       items.add(
@@ -62,14 +62,14 @@ class RecycleBinLocalDataSource {
       );
     }
 
-    final expenses = await (_db.select(_db.expensesLocal)
-          ..where(
-            (t) =>
-                t.businessId.equals(businessId) &
-                t.isDeleted.equals(true) &
-                t.deletedAt.isBiggerOrEqualValue(cutoff),
-          ))
-        .get();
+    final expenses =
+        await (_db.select(_db.expensesLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.isDeleted.equals(true) &
+                  t.deletedAt.isBiggerOrEqualValue(cutoff),
+            ))
+            .get();
     for (final row in expenses) {
       if (row.deletedAt == null) continue;
       items.add(

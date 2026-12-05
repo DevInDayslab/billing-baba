@@ -42,7 +42,8 @@ class SaleFormFooterThreeColumnLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < saleFormFooterCompactBreakpoint;
+        final isCompact =
+            constraints.maxWidth < saleFormFooterCompactBreakpoint;
 
         if (isCompact) {
           return Column(

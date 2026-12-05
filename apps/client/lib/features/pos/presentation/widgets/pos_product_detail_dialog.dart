@@ -62,7 +62,8 @@ class PosProductDetailDialog extends ConsumerStatefulWidget {
       _PosProductDetailDialogState();
 }
 
-class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog> {
+class _PosProductDetailDialogState
+    extends ConsumerState<PosProductDetailDialog> {
   final _shareCaptureKey = GlobalKey();
 
   var _selectedImageIndex = 0;
@@ -87,8 +88,9 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
   }
 
   Future<void> _addToCart() async {
-    final notifier =
-        ref.read(posCartProvider(sessionKey: widget.cartSessionKey).notifier);
+    final notifier = ref.read(
+      posCartProvider(sessionKey: widget.cartSessionKey).notifier,
+    );
     final live = notifier.resolveLiveItem(widget.item);
     final current = notifier.cartQuantityFor(live.id);
     final target = current + _quantity;
@@ -130,8 +132,9 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
     if (_sharing) return;
     setState(() => _sharing = true);
     try {
-      final boundary = _shareCaptureKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
+      final boundary =
+          _shareCaptureKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
       if (boundary == null) return;
 
       final pixelRatio = MediaQuery.devicePixelRatioOf(context);
@@ -142,15 +145,16 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
       if (!mounted) return;
 
       final image = await boundary.toImage(pixelRatio: pixelRatio);
-      final byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
 
       final stem = productName
           .trim()
           .replaceAll(RegExp(r'[^\w\s-]+'), '')
           .replaceAll(RegExp(r'\s+'), '_');
-      final filename = stem.isEmpty ? 'product_details.png' : '${stem}_details.png';
+      final filename = stem.isEmpty
+          ? 'product_details.png'
+          : '${stem}_details.png';
 
       await PlatformFileOutput.shareFromTemp(
         filename: filename,
@@ -170,8 +174,7 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
         .read(posCartProvider(sessionKey: widget.cartSessionKey).notifier)
         .resolveLiveItem(widget.item);
     final detailAsync = ref.watch(productDetailProvider(widget.item.id));
-    final contextData =
-        ref.watch(productDetailContextProvider(widget.item.id));
+    final contextData = ref.watch(productDetailContextProvider(widget.item.id));
     final locations =
         ref.watch(itemLocationsProvider(widget.item.id)).value ?? const [];
     final imagesAsync = ref.watch(itemImagesProvider(widget.item.id));
@@ -180,14 +183,11 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
     final displayName = inventoryItem?.name ?? liveItem.name;
     final description = inventoryItem?.description?.trim();
     final hsn = (inventoryItem?.hsnCode ?? liveItem.hsnCode)?.trim();
-    final barcode =
-        (inventoryItem?.barcode ?? liveItem.sku).trim();
-    final unit =
-        inventoryItem?.baseUnitShortName ?? liveItem.unit;
+    final barcode = (inventoryItem?.barcode ?? liveItem.sku).trim();
+    final unit = inventoryItem?.baseUnitShortName ?? liveItem.unit;
     final mrp = inventoryItem?.mrp ?? liveItem.mrp;
     final selling = inventoryItem?.salePrice ?? liveItem.price;
-    final categoryName =
-        contextData.categoryName ?? liveItem.categoryName;
+    final categoryName = contextData.categoryName ?? liveItem.categoryName;
     final brandName = contextData.brandName ?? liveItem.brandName?.trim();
     final inStock = !liveItem.isOutOfStock;
     final maxDialogHeight = MediaQuery.sizeOf(context).height * 0.9;
@@ -216,59 +216,93 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
             maxHeight: maxDialogHeight,
           ),
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Product details',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Product details',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Share',
-                    onPressed: _sharing
-                        ? null
-                        : () => unawaited(_shareProductDetails(displayName)),
-                    icon: _sharing
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(LucideIcons.share2, size: 20),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: _sharing ? null : () => Navigator.of(context).pop(),
-                    icon: const Icon(LucideIcons.x, size: 20),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: 'Share',
+                      onPressed: _sharing
+                          ? null
+                          : () => unawaited(_shareProductDetails(displayName)),
+                      icon: _sharing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(LucideIcons.share2, size: 20),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: _sharing
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      icon: const Icon(LucideIcons.x, size: 20),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: useSideBySide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _GallerySection(
+              const Divider(height: 1),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: useSideBySide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _GallerySection(
+                                item: liveItem,
+                                images: galleryImages,
+                                selectedIndex: safeImageIndex,
+                                onSelectIndex: (index) {
+                                  setState(() => _selectedImageIndex = index);
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.lg),
+                            Expanded(
+                              child: _DetailsSection(
+                                name: displayName,
+                                brandName: brandName,
+                                categoryName: categoryName,
+                                inStock: inStock,
+                                stock: liveItem.stock,
+                                unit: unit,
+                                selling: selling,
+                                mrp: mrp,
+                                barcode: barcode,
+                                hsn: hsn,
+                                description: description,
+                                locations: locations,
+                                detailLoading: detailAsync.isLoading,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _GallerySection(
                               item: liveItem,
                               images: galleryImages,
                               selectedIndex: safeImageIndex,
@@ -276,10 +310,8 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
                                 setState(() => _selectedImageIndex = index);
                               },
                             ),
-                          ),
-                          const SizedBox(width: AppSpacing.lg),
-                          Expanded(
-                            child: _DetailsSection(
+                            const SizedBox(height: AppSpacing.lg),
+                            _DetailsSection(
                               name: displayName,
                               brandName: brandName,
                               categoryName: categoryName,
@@ -294,68 +326,40 @@ class _PosProductDetailDialogState extends ConsumerState<PosProductDetailDialog>
                               locations: locations,
                               detailLoading: detailAsync.isLoading,
                             ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _GallerySection(
-                            item: liveItem,
-                            images: galleryImages,
-                            selectedIndex: safeImageIndex,
-                            onSelectIndex: (index) {
-                              setState(() => _selectedImageIndex = index);
-                            },
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          _DetailsSection(
-                            name: displayName,
-                            brandName: brandName,
-                            categoryName: categoryName,
-                            inStock: inStock,
-                            stock: liveItem.stock,
-                            unit: unit,
-                            selling: selling,
-                            mrp: mrp,
-                            barcode: barcode,
-                            hsn: hsn,
-                            description: description,
-                            locations: locations,
-                            detailLoading: detailAsync.isLoading,
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Row(
-                children: [
-                  _QuantityStepper(
-                    quantity: _quantity,
-                    enabled: inStock,
-                    max: liveItem.stock > 0 ? liveItem.stock : null,
-                    onChanged: (value) => setState(() => _quantity = value),
-                  ),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: inStock ? () => unawaited(_addToCart()) : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      icon: const Icon(LucideIcons.shoppingCart, size: 18),
-                      label: Text(inStock ? 'Add to bill' : 'Out of stock'),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Row(
+                  children: [
+                    _QuantityStepper(
+                      quantity: _quantity,
+                      enabled: inStock,
+                      max: liveItem.stock > 0 ? liveItem.stock : null,
+                      onChanged: (value) => setState(() => _quantity = value),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: inStock
+                            ? () => unawaited(_addToCart())
+                            : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        icon: const Icon(LucideIcons.shoppingCart, size: 18),
+                        label: Text(inStock ? 'Add to bill' : 'Out of stock'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );
@@ -670,8 +674,7 @@ class _QuantityStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canIncrease =
-        enabled && (max == null || quantity < max!);
+    final canIncrease = enabled && (max == null || quantity < max!);
 
     return DecoratedBox(
       decoration: BoxDecoration(

@@ -35,6 +35,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -43,11 +45,13 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Camera access lets you scan barcodes and take photos for items and party profiles.</string>
+	<string>Billing Baba uses the camera to scan product barcodes and to take photos of items, customers and your profile. Photos are only taken when you choose to.</string>
 	<key>NSContactsUsageDescription</key>
-	<string>Contacts access lets you import party details from your phone contacts.</string>
+	<string>Billing Baba reads your contacts only when you choose to import a customer or supplier, so you don't have to type their name and phone number.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Billing Baba can save invoice images and barcode labels to your photo library when you ask it to.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photo library access lets you choose images for your business, parties, profile, and inventory.</string>
+	<string>Billing Baba lets you pick photos from your library for your business logo, profile, items and customers. Only the photos you select are used.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -71,10 +75,6 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>fetch</string>
-	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

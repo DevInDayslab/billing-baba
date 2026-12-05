@@ -279,9 +279,10 @@ class TodoMasterRepository {
   Future<void> _hydrateIfEmpty(String businessId) async {
     if (await _local.countActive(businessId) > 0) return;
     try {
-      final remote = await _remote
-          .listTodos()
-          .timeout(const Duration(seconds: 20), onTimeout: () => const []);
+      final remote = await _remote.listTodos().timeout(
+        const Duration(seconds: 20),
+        onTimeout: () => const [],
+      );
       for (final dto in remote) {
         await _local.upsertRow(
           id: dto.id,

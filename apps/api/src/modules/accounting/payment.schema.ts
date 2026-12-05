@@ -40,6 +40,12 @@ const allocationSchema = z.object({
 
 export const createPaymentBodySchema = z
   .object({
+    /**
+     * Optional client-generated payment id. Offline-first clients send the id
+     * of their local copy so retries are idempotent and the local ledger row
+     * and the server row share one id.
+     */
+    id: z.uuid().optional(),
     party_id: z.uuid(),
     direction: z.enum(paymentDirectionValues),
     amount: moneyString,

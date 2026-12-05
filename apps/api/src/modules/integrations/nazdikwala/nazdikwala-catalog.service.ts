@@ -51,7 +51,9 @@ export async function listNazdikwalaCatalogItems(
     const [cursorRow] = await db
       .select({ updatedAt: items.updatedAt, id: items.id })
       .from(items)
-      .where(and(eq(items.id, query.cursor), eq(items.businessId, query.businessId)))
+      .where(
+        and(eq(items.id, query.cursor), eq(items.businessId, query.businessId)),
+      )
       .limit(1);
     if (cursorRow) {
       filters.push(
@@ -149,7 +151,9 @@ export async function enrichNazdikwalaCatalogItemImages(
       );
       const url = resolved?.trim();
       if (!url) {
-        return fallback ? { ...item, media: [{ id: item.id, url: fallback }] } : item;
+        return fallback
+          ? { ...item, media: [{ id: item.id, url: fallback }] }
+          : item;
       }
       return { ...item, media: [{ id: item.id, url }] };
     }),

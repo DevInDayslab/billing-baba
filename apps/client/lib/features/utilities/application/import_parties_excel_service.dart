@@ -22,8 +22,7 @@ abstract final class ImportPartiesExcelService {
     };
     final existingGstins = {
       for (final party in existingParties)
-        if (party.gstin.trim().isNotEmpty)
-          party.gstin.trim().toUpperCase(),
+        if (party.gstin.trim().isNotEmpty) party.gstin.trim().toUpperCase(),
     };
 
     final seenNames = <String>{};

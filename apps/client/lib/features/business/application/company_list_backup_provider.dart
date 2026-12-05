@@ -16,7 +16,8 @@ class CompanyBackupUiState {
   bool get isSyncing => phase == CompanyBackupPhase.syncing;
 }
 
-class CompanyListBackupNotifier extends Notifier<Map<String, CompanyBackupUiState>> {
+class CompanyListBackupNotifier
+    extends Notifier<Map<String, CompanyBackupUiState>> {
   @override
   Map<String, CompanyBackupUiState> build() => {};
 
@@ -58,6 +59,9 @@ class CompanyListBackupNotifier extends Notifier<Map<String, CompanyBackupUiStat
 }
 
 final companyListBackupProvider =
-    NotifierProvider<CompanyListBackupNotifier, Map<String, CompanyBackupUiState>>(
+    NotifierProvider<
+      CompanyListBackupNotifier,
+      Map<String, CompanyBackupUiState>
+    >(
       CompanyListBackupNotifier.new,
     );

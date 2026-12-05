@@ -26,6 +26,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 const _sectionGap = 16.0;
+
 /// Party field at 40% of prior width (60% reduction).
 const _partyWidthFactor = 0.4;
 

@@ -8,7 +8,13 @@ void main() {
     final repoRoot = Directory.current.path;
     final clientLib = p.join(repoRoot, 'lib', 'features', 'collaboration');
     final files = [
-      p.join(clientLib, 'presentation', 'desktop', 'widgets', 'member_form_dialog.dart'),
+      p.join(
+        clientLib,
+        'presentation',
+        'desktop',
+        'widgets',
+        'member_form_dialog.dart',
+      ),
       p.join(
         clientLib,
         'presentation',

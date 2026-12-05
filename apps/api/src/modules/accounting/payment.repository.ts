@@ -104,6 +104,7 @@ export class PaymentRepository {
     const [row] = await this.db
       .insert(payments)
       .values({
+        ...(values.id ? { id: values.id } : {}),
         businessId: values.businessId,
         partyId: values.partyId,
         direction: values.direction,
@@ -177,10 +178,7 @@ export class PaymentRepository {
       .select()
       .from(payments)
       .where(
-        and(
-          eq(payments.id, paymentId),
-          eq(payments.businessId, businessId),
-        ),
+        and(eq(payments.id, paymentId), eq(payments.businessId, businessId)),
       )
       .limit(1);
 

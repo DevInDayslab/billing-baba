@@ -1,5 +1,6 @@
 {
   "buildCommand": "bun run build",
+  "installCommand": "bun install --frozen-lockfile",
   "outputDirectory": "dist",
   "framework": "vite",
   "trailingSlash": false,
@@ -17,6 +18,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": "https://billing-baba-production-6b5e.up.railway.app/api/v1/:path*"
+    },
     {
       "source": "/(.*)",
       "destination": "/app-shell.html"

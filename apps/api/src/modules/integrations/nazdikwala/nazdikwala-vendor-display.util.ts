@@ -68,8 +68,10 @@ export function settingsPatchFromVendorProfile(
     patch.nazdikwala_public_shop_id = profile.public_shop_id?.trim() || null;
     patch.nazdikwala_vendor_city = profile.vendor_city?.trim() || null;
     patch.nazdikwala_vendor_state = profile.vendor_state?.trim() || null;
-    patch.nazdikwala_vendor_image_url = profile.vendor_image_url?.trim() || null;
-    patch.nazdikwala_business_type = profile.business_type_label?.trim() || null;
+    patch.nazdikwala_vendor_image_url =
+      profile.vendor_image_url?.trim() || null;
+    patch.nazdikwala_business_type =
+      profile.business_type_label?.trim() || null;
     patch.nazdikwala_vendor_verified = profile.vendor_verified === true;
   } else {
     if (profile.vendor_display_name?.trim()) {
@@ -125,8 +127,7 @@ export function mergeVendorDisplay(
       profile.vendor_image_url?.trim() || cached.imageUrl,
     ),
     verified: profile.vendor_verified === true || cached.verified,
-    businessType:
-      profile.business_type_label?.trim() || cached.businessType,
+    businessType: profile.business_type_label?.trim() || cached.businessType,
     connectedAt,
   };
 }

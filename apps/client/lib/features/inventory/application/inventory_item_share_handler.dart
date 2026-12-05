@@ -162,7 +162,8 @@ class InventoryItemShareHandler {
         return;
       }
 
-      final opened = await canLaunchUrl(uri) &&
+      final opened =
+          await canLaunchUrl(uri) &&
           await launchUrl(uri, mode: LaunchMode.externalApplication);
       try {
         await _shareWithImage(message, imageBytes, itemName);
@@ -176,7 +177,8 @@ class InventoryItemShareHandler {
       return;
     }
 
-    final opened = await canLaunchUrl(uri) &&
+    final opened =
+        await canLaunchUrl(uri) &&
         await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!context.mounted) return;
     if (!opened) {
@@ -196,7 +198,8 @@ class InventoryItemShareHandler {
     }
 
     final uri = Uri.parse('sms:?body=${Uri.encodeComponent(message)}');
-    final opened = await canLaunchUrl(uri) &&
+    final opened =
+        await canLaunchUrl(uri) &&
         await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!context.mounted) return;
     if (!opened) {

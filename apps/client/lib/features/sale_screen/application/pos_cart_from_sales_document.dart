@@ -18,7 +18,10 @@ PosCartState hydratePosCartFromSalesDocument({
 }) {
   final orderType = orderTypeForSalesDocument(document);
   if (orderType == null) {
-    throw StateError('Unsupported document type for sale screen edit');
+    throw StateError(
+      'This transaction (${document.documentType}) cannot be edited on the '
+      'sale screen. Open it from its own section instead.',
+    );
   }
 
   final date = DateTimeUtils.parseApiDateTime(document.documentDate);
@@ -44,7 +47,8 @@ PosCartState hydratePosCartFromSalesDocument({
         : 0.0;
 
     final catalogItem = posItemsById[line.itemId];
-    final posItem = catalogItem ??
+    final posItem =
+        catalogItem ??
         PosItem(
           id: line.itemId,
           name: line.itemId,
@@ -54,8 +58,9 @@ PosCartState hydratePosCartFromSalesDocument({
           unit: line.unit.trim().isEmpty ? 'pcs' : line.unit,
         );
 
-    final unitPriceOverride =
-        (unitPrice - posItem.price).abs() > 0.0001 ? unitPrice : null;
+    final unitPriceOverride = (unitPrice - posItem.price).abs() > 0.0001
+        ? unitPrice
+        : null;
 
     items.add(
       CartItem(

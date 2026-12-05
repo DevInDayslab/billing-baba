@@ -1,3 +1,4 @@
+import { lineDetailsColumns } from '../../shared/documents/line-details';
 import { getDb } from '../../db/client';
 import { AppError } from '../../shared/errors/app-error';
 import { SalesServiceBase } from './sales.base-service';
@@ -176,7 +177,8 @@ export class SalesDocumentService extends SalesServiceBase {
         : undefined,
       convertedFromId: input.converted_from_id ?? null,
       originalDocumentId: originalFromSource?.originalDocumentId ?? null,
-      originalDocumentNumber: originalFromSource?.originalDocumentNumber ?? null,
+      originalDocumentNumber:
+        originalFromSource?.originalDocumentNumber ?? null,
       originalDocumentDate: originalFromSource?.originalDocumentDate,
       posSessionId: input.pos_session_id ?? null,
       notes: input.notes ?? null,
@@ -567,8 +569,10 @@ export class SalesDocumentService extends SalesServiceBase {
         documentDate: new Date(),
         convertedFromId: documentId,
         originalDocumentId: sourceRow?.id ?? documentId,
-        originalDocumentNumber: sourceRow?.documentNumber ?? source.document_number,
-        originalDocumentDate: sourceRow?.documentDate ?? new Date(source.document_date),
+        originalDocumentNumber:
+          sourceRow?.documentNumber ?? source.document_number,
+        originalDocumentDate:
+          sourceRow?.documentDate ?? new Date(source.document_date),
         notes: source.notes,
         createdBy: userId ?? null,
         updatedBy: userId ?? null,
@@ -622,6 +626,8 @@ export class SalesDocumentService extends SalesServiceBase {
             sgstAmount,
             igstAmount,
             lineTotal,
+            // Serial, batch, model, dates and size travel with the line.
+            ...lineDetailsColumns(line as unknown as Record<string, unknown>),
             sortOrder: line.sort_order,
             createdBy: userId ?? null,
             updatedBy: userId ?? null,

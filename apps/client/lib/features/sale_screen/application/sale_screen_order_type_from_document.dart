@@ -11,13 +11,12 @@ SaleScreenOrderType? orderTypeForSalesDocument(SalesDocumentDto document) {
     SalesDocumentType.saleOrder => SaleScreenOrderType.saleOrder,
     SalesDocumentType.deliveryChallan => SaleScreenOrderType.deliveryChallan,
     SalesDocumentType.salesReturn => SaleScreenOrderType.saleReturn,
-    SalesDocumentType.estimate when document.documentSeries ==
-            SalesConstants.proformaSeries =>
+    SalesDocumentType.estimate
+        when document.documentSeries == SalesConstants.proformaSeries =>
       SaleScreenOrderType.proforma,
     SalesDocumentType.estimate => SaleScreenOrderType.estimate,
     SalesDocumentType.taxInvoice ||
-    SalesDocumentType.normalInvoice =>
-      SaleScreenOrderType.taxInvoice,
+    SalesDocumentType.normalInvoice => SaleScreenOrderType.taxInvoice,
     null => null,
   };
 }

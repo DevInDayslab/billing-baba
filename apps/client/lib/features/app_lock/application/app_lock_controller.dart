@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/logging/logging_service.dart';
 import 'package:billing_baba/features/app_lock/application/app_lock_providers.dart';
+import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
+import 'package:billing_baba/features/app_lock/data/app_lock_repository.dart';
 import 'package:billing_baba/features/app_lock/domain/app_lock_state.dart';
+import 'package:billing_baba/features/app_lock/domain/device_passcode_settings.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
-import 'package:billing_baba/features/business/application/business_service.dart';
-import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _maxAttempts = 5;
@@ -12,63 +14,146 @@ const _cooldownDuration = Duration(seconds: 30);
 
 /// Shared app lock controller — gates UI only; sync and background work continue.
 class AppLockController extends Notifier<AppLockState> {
+  var _syncGeneration = 0;
+
+  /// Protected company a company-list action may currently use.
+  String? _grantedBusinessId;
+  var _accessTicket = 0;
+  var _hasTemporaryAccess = false;
+
   @override
   AppLockState build() {
-    ref.listen(generalSettingsProvider, (_, __) {
+    ref.listen(devicePasscodeProvider, (_, _) {
       unawaited(syncWithSettings());
     });
-    ref.listen(currentBusinessProvider, (_, __) {
-      unawaited(syncWithSettings());
-    });
-    ref.listen(authProvider, (_, __) {
+    ref.listen(authProvider, (_, _) {
       unawaited(syncWithSettings());
     });
     Future.microtask(syncWithSettings);
-    return const AppLockState(status: AppLockStatus.disabled);
+    final businessId = sessionBusinessId(ref.read(authProvider));
+    return businessId == null
+        ? const AppLockState()
+        : AppLockState(
+            status: AppLockStatus.checking,
+            businessId: businessId,
+          );
   }
 
   Future<void> syncWithSettings() async {
+    final generation = ++_syncGeneration;
     final auth = ref.read(authProvider);
     if (auth.status != AuthStatus.authenticated) {
-      state = const AppLockState(status: AppLockStatus.disabled);
+      state = const AppLockState();
       return;
     }
 
-    final enabled =
-        ref.read(generalSettingsProvider).value?.enablePasscode ?? false;
-    if (!enabled) {
-      state = const AppLockState(status: AppLockStatus.disabled);
-      return;
+    final sessionId = sessionBusinessId(auth);
+    if (sessionId != null) {
+      if (sessionId == _grantedBusinessId) {
+        state = AppLockState(
+          status: AppLockStatus.unlocked,
+          businessId: sessionId,
+        );
+        return;
+      }
+      // Must happen before the first await: the new company's screens must not
+      // show while its setting is being read.
+      if (state.businessId != sessionId) {
+        state = AppLockState(
+          status: AppLockStatus.checking,
+          businessId: sessionId,
+        );
+      }
     }
 
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    final hasHash = await repo.hasPinHash();
-    if (!hasHash) {
-      state = state.copyWith(
-        status: AppLockStatus.needsSetup,
-        clearError: true,
-        clearCooldown: true,
-        failedAttempts: 0,
+    final DevicePasscodeSettings settings;
+    final String businessId;
+    try {
+      if (sessionId != null) {
+        final repo = await ref.read(appLockRepositoryFactoryProvider)(
+          sessionId,
+        );
+        final legacy = ref.read(legacyPasscodeSettingsProvider);
+        settings = await repo.loadSettings(legacy: () => legacy(sessionId));
+        businessId = sessionId;
+      } else {
+        // Prefer the value already loaded: inside a change listener, `.future`
+        // can still hold the previous one.
+        final current = ref.read(devicePasscodeProvider);
+        settings =
+            current is AsyncData<DevicePasscodeSettings> && !current.isLoading
+            ? current.value
+            : await ref.read(devicePasscodeProvider.future);
+        businessId = (await ref.read(
+          appLockRepositoryProvider.future,
+        )).businessId;
+      }
+    } on Object catch (error, stackTrace) {
+      LoggingService.instance.error(
+        'App lock: could not read the passcode setting',
+        error,
+        stackTrace,
       );
+      if (generation == _syncGeneration &&
+          state.status == AppLockStatus.checking) {
+        state = state.copyWith(status: AppLockStatus.locked);
+      }
+      return;
+    }
+    // A newer sync has started; its result wins.
+    if (generation != _syncGeneration) return;
+    // The company is briefly unknown while switching or reloading. Keep the
+    // gate as it is instead of dropping it.
+    if (businessId.isEmpty) return;
+    if (!settings.appLock) {
+      state = AppLockState(businessId: businessId);
       return;
     }
 
-    if (state.status == AppLockStatus.unlocked) {
+    final isSameCompany = state.businessId == businessId;
+    if (state.status == AppLockStatus.unlocked && isSameCompany) {
       return;
     }
 
     state = state.copyWith(
       status: AppLockStatus.locked,
+      businessId: businessId,
       clearError: true,
     );
   }
 
+  /// Starts a company-list action. [verifiedBusinessId] is a protected company
+  /// whose passcode was just entered, so the lock screen must not cover the
+  /// action. Returns null while another action is still running.
+  int? beginTemporaryAccess(String? verifiedBusinessId) {
+    if (_hasTemporaryAccess) return null;
+    _hasTemporaryAccess = true;
+    _grantedBusinessId = verifiedBusinessId;
+    return ++_accessTicket;
+  }
+
+  /// Ends the action. False when a company was opened meanwhile, which then
+  /// owns the session.
+  bool endTemporaryAccess(int ticket) {
+    if (ticket != _accessTicket) return false;
+    _hasTemporaryAccess = false;
+    _grantedBusinessId = null;
+    return true;
+  }
+
+  /// Call when the user opens a company: a running action loses its access and
+  /// the passcode is asked for again.
+  void cancelTemporaryAccess() {
+    final wasGranted = _grantedBusinessId != null;
+    _accessTicket++;
+    _hasTemporaryAccess = false;
+    _grantedBusinessId = null;
+    if (wasGranted) lock();
+  }
+
   void lock() {
-    final enabled =
-        ref.read(generalSettingsProvider).value?.enablePasscode ?? false;
-    if (!enabled) return;
-    if (state.status == AppLockStatus.needsSetup) return;
-    if (state.status == AppLockStatus.disabled) return;
+    _grantedBusinessId = null;
+    if (state.status != AppLockStatus.unlocked) return;
     state = state.copyWith(
       status: AppLockStatus.locked,
       clearError: true,
@@ -88,9 +173,9 @@ class AppLockController extends Notifier<AppLockState> {
       final repo = await ref.read(appLockRepositoryProvider.future);
       final ok = await repo.verifyPin(pin);
       if (ok) {
-        state = const AppLockState(
+        state = AppLockState(
           status: AppLockStatus.unlocked,
-          failedAttempts: 0,
+          businessId: repo.businessId,
         );
         return true;
       }
@@ -99,7 +184,7 @@ class AppLockController extends Notifier<AppLockState> {
       if (attempts >= _maxAttempts) {
         state = AppLockState(
           status: AppLockStatus.locked,
-          failedAttempts: 0,
+          businessId: repo.businessId,
           cooldownUntil: DateTime.now().add(_cooldownDuration),
           errorMessage: 'Too many attempts. Wait 30 seconds.',
         );
@@ -119,18 +204,6 @@ class AppLockController extends Notifier<AppLockState> {
     }
   }
 
-  Future<void> saveLocalPin(String pin) async {
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    await repo.savePin(pin);
-    state = const AppLockState(status: AppLockStatus.unlocked);
-  }
-
-  Future<void> clearLocalPin() async {
-    final repo = await ref.read(appLockRepositoryProvider.future);
-    await repo.clearPin();
-    await syncWithSettings();
-  }
-
   void resetAttemptCounter() {
     state = state.copyWith(
       failedAttempts: 0,
@@ -139,17 +212,17 @@ class AppLockController extends Notifier<AppLockState> {
     );
   }
 
-  Future<void> completeForgotPinReset() async {
-    await clearLocalPin();
-    state = state.copyWith(status: AppLockStatus.needsSetup);
-  }
-
   void markUnlocked() {
-    state = const AppLockState(status: AppLockStatus.unlocked);
+    final repo = ref.read(appLockRepositoryProvider).value;
+    state = AppLockState(
+      status: AppLockStatus.unlocked,
+      businessId: repo?.businessId ?? '',
+    );
   }
 
   /// PIN check for transaction prompts — does not unlock the app shell.
-  Future<bool> submitPin(String pin) async {
+  /// [repository] checks another company's passcode than the current one.
+  Future<bool> submitPin(String pin, {AppLockRepository? repository}) async {
     if (state.isInCooldown) {
       state = state.copyWith(
         errorMessage: _cooldownMessage(state.cooldownSecondsRemaining),
@@ -157,7 +230,8 @@ class AppLockController extends Notifier<AppLockState> {
       return false;
     }
 
-    final repo = await ref.read(appLockRepositoryProvider.future);
+    final AppLockRepository repo =
+        repository ?? await ref.read(appLockRepositoryProvider.future);
     final ok = await repo.verifyPin(pin);
     if (ok) {
       state = state.copyWith(
@@ -173,7 +247,7 @@ class AppLockController extends Notifier<AppLockState> {
     if (attempts >= _maxAttempts) {
       state = AppLockState(
         status: preservedStatus,
-        failedAttempts: 0,
+        businessId: state.businessId,
         cooldownUntil: DateTime.now().add(_cooldownDuration),
         errorMessage:
             'Too many attempts. Wait ${_cooldownDuration.inSeconds} seconds.',
@@ -208,8 +282,9 @@ class AppLockController extends Notifier<AppLockState> {
   }
 }
 
-final appLockProvider =
-    NotifierProvider<AppLockController, AppLockState>(AppLockController.new);
+final appLockProvider = NotifierProvider<AppLockController, AppLockState>(
+  AppLockController.new,
+);
 
 /// Alias used by transaction passcode prompts.
 final appLockControllerProvider = appLockProvider;

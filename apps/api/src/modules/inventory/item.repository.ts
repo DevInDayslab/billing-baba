@@ -1236,10 +1236,9 @@ export class ItemRepository {
         .set({
           primaryImageUrl: primary.image_url,
           updatedAt: new Date(),
+          syncVersion: sql`${items.syncVersion} + 1`,
         })
-        .where(
-          and(eq(items.businessId, businessId), eq(items.id, itemId)),
-        );
+        .where(and(eq(items.businessId, businessId), eq(items.id, itemId)));
     }
 
     return images;

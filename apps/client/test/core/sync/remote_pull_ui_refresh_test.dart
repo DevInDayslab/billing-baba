@@ -51,11 +51,13 @@ void main() {
       gate.handle(
         previousLifecycle: SyncLifecycleState.syncing,
         next: _idleWithPull,
-        refresh: () => calls++,
+        refresh: (_) => calls++,
       );
 
       expect(calls, 0);
-      await tester.pump(const Duration(milliseconds: 999));
+      await tester.pump(
+        remotePullUiRefreshDebounce - const Duration(milliseconds: 1),
+      );
       expect(calls, 0);
       await tester.pump(const Duration(milliseconds: 1));
       expect(calls, 1);
@@ -69,7 +71,7 @@ void main() {
       gate.handle(
         previousLifecycle: SyncLifecycleState.syncing,
         next: SyncState.initial,
-        refresh: () => calls++,
+        refresh: (_) => calls++,
       );
 
       await tester.pump(remotePullUiRefreshDebounce);
@@ -86,16 +88,39 @@ void main() {
       gate.handle(
         previousLifecycle: SyncLifecycleState.syncing,
         next: _idleWithPull,
-        refresh: () => calls++,
+        refresh: (_) => calls++,
       );
       gate.handle(
         previousLifecycle: SyncLifecycleState.syncing,
         next: _idleWithPull,
-        refresh: () => calls++,
+        refresh: (_) => calls++,
       );
 
       await tester.pump(remotePullUiRefreshDebounce);
       expect(calls, 1);
+    });
+  });
+
+  group('RemotePullUiRefreshGate changed entities', () {
+    testWidgets('reports every entity changed during the debounce', (
+      tester,
+    ) async {
+      final calls = <Set<String>>[];
+      final gate = RemotePullUiRefreshGate();
+      addTearDown(gate.dispose);
+
+      for (final (revision, type) in [(1, 'parties'), (2, 'items')]) {
+        gate.handle(
+          previousLifecycle: SyncLifecycleState.syncing,
+          next: SyncState(dataRevision: revision, changedEntities: {type}),
+          refresh: calls.add,
+        );
+      }
+
+      await tester.pump(remotePullUiRefreshDebounce);
+      expect(calls, [
+        {'parties', 'items'},
+      ]);
     });
   });
 
@@ -106,15 +131,11 @@ void main() {
       expect(kDefaultSyncInterval, const Duration(minutes: 5));
     });
 
-    test('live foreground interval is 30 seconds', () {
-      expect(kForegroundSyncInterval, const Duration(seconds: 60));
-      final scheduler = SyncScheduler(
-        periodicInterval: kForegroundSyncInterval,
-      );
-      expect(scheduler.periodicInterval, const Duration(seconds: 30));
+    test('live foreground interval keeps other devices current', () {
+      expect(kForegroundSyncInterval, const Duration(seconds: 15));
     });
 
-    test('live syncSchedulerProvider uses the 30 second interval', () {
+    test('live syncSchedulerProvider uses the foreground interval', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       expect(

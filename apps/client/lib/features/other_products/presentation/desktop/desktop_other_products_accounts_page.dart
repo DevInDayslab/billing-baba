@@ -133,8 +133,7 @@ class _DesktopOtherProductsAccountsPageState
       });
     }
 
-    final targetIndex =
-        tabs.indexWhere((tab) => tab.tabIndex == routeTabIndex);
+    final targetIndex = tabs.indexWhere((tab) => tab.tabIndex == routeTabIndex);
     final initialIndex = targetIndex >= 0 ? targetIndex : 0;
     _ensureTabController(tabs.length, initialIndex: initialIndex);
 
@@ -249,8 +248,9 @@ class _AccountsTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color =
-        isSelected ? _accountsTabActiveColor : AppColors.textSecondary;
+    final color = isSelected
+        ? _accountsTabActiveColor
+        : AppColors.textSecondary;
 
     return Material(
       color: Colors.transparent,
@@ -264,7 +264,9 @@ class _AccountsTabButton extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected ? _accountsTabActiveColor : Colors.transparent,
+                color: isSelected
+                    ? _accountsTabActiveColor
+                    : Colors.transparent,
                 width: 2,
               ),
             ),

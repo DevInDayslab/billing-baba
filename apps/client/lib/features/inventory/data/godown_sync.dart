@@ -61,7 +61,14 @@ class GodownSync {
             name: (name != null && name.isNotEmpty)
                 ? name
                 : (existing?.name ?? ''),
-            address: Value(_str(payload, 'address') ?? existing?.address),
+            address: Value(
+              pulledValue(
+                payload,
+                'address',
+                _str(payload, 'address'),
+                existing?.address,
+              ),
+            ),
             isDefault: Value(
               _bool(payload, 'is_default') ?? existing?.isDefault ?? false,
             ),

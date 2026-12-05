@@ -38,7 +38,9 @@ DateTimeRange dateRangeForDashboardPeriod(
 
 /// Resolves [ReportQuery] to an inclusive calendar-day range.
 DateTimeRange dateRangeForReportQuery(ReportQuery query) {
-  if (query.period == ReportPeriod.custom && query.from != null && query.to != null) {
+  if (query.period == ReportPeriod.custom &&
+      query.from != null &&
+      query.to != null) {
     final start = DateTime(
       query.from!.year,
       query.from!.month,

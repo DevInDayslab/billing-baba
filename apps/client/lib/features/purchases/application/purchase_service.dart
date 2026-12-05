@@ -6,6 +6,7 @@ import 'package:billing_baba/features/command_sync/application/command_sync_prov
 import 'package:billing_baba/features/export/utils/paginated_fetch.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/data/party_payment_ledger_local_sync.dart';
+import 'package:billing_baba/features/parties/data/pending_payment_outbox.dart';
 import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/purchases/application/purchase_error_mapper.dart';
@@ -134,6 +135,7 @@ Future<PurchaseService> purchaseService(Ref ref) async {
     commandRepository: commandRepo,
     returnCommandRepository: returnCommandRepo,
     syncQueue: ref.watch(syncQueueProvider),
+    pendingPayments: await ref.watch(pendingPaymentOutboxProvider.future),
   );
 }
 
@@ -145,7 +147,9 @@ class PurchaseService {
     PurchaseBillCommandRepository? commandRepository,
     PurchaseReturnCommandRepository? returnCommandRepository,
     SyncQueue? syncQueue,
-  }) : _repository = repository,
+    PendingPaymentOutbox? pendingPayments,
+  }) : _pendingPayments = pendingPayments,
+       _repository = repository,
        _partyService = partyService,
        _paymentLedgerSync = paymentLedgerSync,
        _commandRepository = commandRepository,
@@ -158,6 +162,7 @@ class PurchaseService {
   final PurchaseBillCommandRepository? _commandRepository;
   final PurchaseReturnCommandRepository? _returnCommandRepository;
   final SyncQueue? _syncQueue;
+  final PendingPaymentOutbox? _pendingPayments;
 
   Future<Map<String, String>> _partyNameMap() async {
     final parties = await _partyService.fetchParties();
@@ -1068,8 +1073,13 @@ class PurchaseService {
   }
 
   /// Returns false when the list request fails. Existing mirrors stay as-is.
+  ///
+  /// After a complete list, ledger copies of payments the server no longer
+  /// has (e.g. deleted on another device) are removed.
   Future<bool> syncPaidPaymentsForPartyLedger() async {
     try {
+      final listedAt = DateTime.now().toUtc();
+      var serverTotal = 0;
       final collected = await PaginatedFetch.fetchAll<PaymentDto>(
         fetchPage: (page) async {
           final response = await _repository.listPayments(
@@ -1079,6 +1089,7 @@ class PurchaseService {
               direction: 'paid',
             ),
           );
+          serverTotal = response.meta.total;
           final totalPages = response.meta.total == 0
               ? 1
               : (response.meta.total / PaginatedFetch.defaultPageSize).ceil();
@@ -1086,6 +1097,22 @@ class PurchaseService {
         },
       );
       await _mirrorPaymentsForPartyLedger(collected);
+      final businessId = _partyService.activeBusinessId;
+      // Only prune against a complete list (fetchAll caps the page count).
+      if (businessId != null && collected.length >= serverTotal) {
+        final removed = await _paymentLedgerSync.removeStaleMirrors(
+          businessId: businessId,
+          direction: 'paid',
+          serverIds: {for (final payment in collected) payment.id},
+          pendingIds: _pendingPayments?.ids(businessId) ?? const {},
+          listedAt: listedAt,
+        );
+        if (removed > 0) {
+          debugPrint(
+            '[PurchaseService] removed $removed stale paid payment copies',
+          );
+        }
+      }
       return true;
     } on DioException {
       return false;

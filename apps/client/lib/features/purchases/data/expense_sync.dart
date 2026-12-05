@@ -36,7 +36,14 @@ class ExpenseItemSync {
             id: entityId,
             businessId: businessId,
             name: _str(payload, 'name') ?? existing?.name ?? '',
-            hsnSac: Value(_str(payload, 'hsn_sac') ?? existing?.hsnSac),
+            hsnSac: Value(
+              pulledValue(
+                payload,
+                'hsn_sac',
+                _str(payload, 'hsn_sac'),
+                existing?.hsnSac,
+              ),
+            ),
             price: Value(
               _str(payload, 'price') ?? existing?.price ?? '0',
             ),
@@ -185,9 +192,21 @@ class ExpenseSync {
             categoryId:
                 _str(payload, 'category_id') ?? existing?.categoryId ?? '',
             expenseItemId: Value(
-              _str(payload, 'expense_item_id') ?? existing?.expenseItemId,
+              pulledValue(
+                payload,
+                'expense_item_id',
+                _str(payload, 'expense_item_id'),
+                existing?.expenseItemId,
+              ),
             ),
-            partyId: Value(_str(payload, 'party_id') ?? existing?.partyId),
+            partyId: Value(
+              pulledValue(
+                payload,
+                'party_id',
+                _str(payload, 'party_id'),
+                existing?.partyId,
+              ),
+            ),
             amount: _str(payload, 'amount') ?? existing?.amount ?? '0',
             taxAmount: Value(
               _str(payload, 'tax_amount') ?? existing?.taxAmount ?? '0',
@@ -196,21 +215,48 @@ class ExpenseSync {
               _str(payload, 'tax_rate') ?? existing?.taxRate ?? '0',
             ),
             description: Value(
-              _str(payload, 'description') ?? existing?.description,
+              pulledValue(
+                payload,
+                'description',
+                _str(payload, 'description'),
+                existing?.description,
+              ),
             ),
-            notes: Value(_str(payload, 'notes') ?? existing?.notes),
+            notes: Value(
+              pulledValue(
+                payload,
+                'notes',
+                _str(payload, 'notes'),
+                existing?.notes,
+              ),
+            ),
             referenceNumber: Value(
-              _str(payload, 'reference_number') ?? existing?.referenceNumber,
+              pulledValue(
+                payload,
+                'reference_number',
+                _str(payload, 'reference_number'),
+                existing?.referenceNumber,
+              ),
             ),
             expenseDate:
                 _str(payload, 'expense_date') ??
                 existing?.expenseDate ??
                 updatedAt.toUtc().toIso8601String().substring(0, 10),
             paymentMode: Value(
-              _str(payload, 'payment_mode') ?? existing?.paymentMode,
+              pulledValue(
+                payload,
+                'payment_mode',
+                _str(payload, 'payment_mode'),
+                existing?.paymentMode,
+              ),
             ),
             bankAccountId: Value(
-              _str(payload, 'bank_account_id') ?? existing?.bankAccountId,
+              pulledValue(
+                payload,
+                'bank_account_id',
+                _str(payload, 'bank_account_id'),
+                existing?.bankAccountId,
+              ),
             ),
             syncVersion: Value(syncVersion),
             isDeleted: Value(isDeleted),

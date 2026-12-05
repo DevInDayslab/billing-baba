@@ -36,8 +36,9 @@ List<CartItem> buildReturnCartItems({
     final soldQty = (double.tryParse(line.quantity) ?? 0).floor();
     final discountAmount = double.tryParse(line.discountAmount) ?? 0;
     final gross = unitPrice * soldQty;
-    final discountPercent =
-        gross > 0 ? (discountAmount / gross * 100).clamp(0, 100).toDouble() : 0;
+    final discountPercent = gross > 0
+        ? (discountAmount / gross * 100).clamp(0, 100).toDouble()
+        : 0;
 
     cartItems.add(
       CartItem(

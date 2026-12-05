@@ -166,8 +166,7 @@ export async function finalizeSalesDocument(
     shouldSkipStockDeduction(
       document.documentType as SalesDocumentType,
       convertedFromType,
-    ) ||
-    shouldSkipStockForNazdikwalaMarketplaceSeries(document.documentSeries);
+    ) || shouldSkipStockForNazdikwalaMarketplaceSeries(document.documentSeries);
 
   if (params.godownId) {
     const godownValid = await repository.godownExists(
@@ -188,6 +187,23 @@ export async function finalizeSalesDocument(
         params.businessId,
         document.documentSeries,
         document.documentDate,
+        {
+          // Offline drafts may already hold numbers ahead of the sequence.
+          isAvailable: async (candidate) => {
+            const [taken] = await tx
+              .select({ id: salesDocuments.id })
+              .from(salesDocuments)
+              .where(
+                and(
+                  eq(salesDocuments.businessId, params.businessId),
+                  eq(salesDocuments.documentSeries, document.documentSeries),
+                  eq(salesDocuments.documentNumber, candidate),
+                ),
+              )
+              .limit(1);
+            return !taken;
+          },
+        },
       );
     }
 

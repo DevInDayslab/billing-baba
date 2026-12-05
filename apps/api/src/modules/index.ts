@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../config/app_config';
 import { registerLicenseEnforcementHook } from '../plugins/license-enforcement.plugin';
 import { createAccountingModule } from './accounting';
+import { createAdminModule } from './admin';
 import { createAuthModule } from './auth';
 import { businessModule, businessProfileModule } from './business';
 import { createCollaborationModule } from './collaboration';
@@ -34,11 +35,15 @@ import { reportsModule } from './reports';
 import { taxReportingModule } from './tax-reporting';
 import { createSalesModule } from './sales';
 import { settingsModule } from './settings';
+import { createDriveRoutes } from './drive/drive.routes';
 import { createStorageModule } from './storage';
+import { referralRoutes } from './referrals';
 import { createSubscriptionModule } from './subscription';
 import { syncModule } from './sync';
 import { recycleBinModule } from './recycle-bin';
 import { createTodoRoutes } from './todos/todo.routes';
+import { createWhatsAppModule } from './whatsapp';
+import { createWhatsAppLinkRoutes } from './whatsapp/link.routes';
 
 export async function registerModules(
   app: FastifyInstance,
@@ -48,6 +53,7 @@ export async function registerModules(
     async (api) => {
       registerLicenseEnforcementHook(api, config);
       await api.register(createHealthModule(config));
+      await api.register(createAdminModule(config), { prefix: '/admin' });
       await api.register(createAuthModule(config), { prefix: '/auth' });
       await api.register(businessModule(config), { prefix: '/businesses' });
       await api.register(businessProfileModule(config), {
@@ -74,6 +80,7 @@ export async function registerModules(
       await api.register(taxReportingModule, { prefix: '/reports/tax' });
       await api.register(settingsModule, { prefix: '/settings' });
       await api.register(createStorageModule(config), { prefix: '/storage' });
+      await api.register(createDriveRoutes(config), { prefix: '/drive' });
       await api.register(documentAttachmentsModule(config), {
         prefix: '/document-attachments',
       });
@@ -97,6 +104,7 @@ export async function registerModules(
       await api.register(createSubscriptionModule(config), {
         prefix: '/subscription',
       });
+      await api.register(referralRoutes, { prefix: '/referrals' });
       await api.register(createPaymentGatewayModule(config), {
         prefix: '/payments',
       });
@@ -108,6 +116,13 @@ export async function registerModules(
       await api.register(createNazdikwalaWebhooksRoutes(config), {
         prefix: '/webhooks/nazdikwala',
       });
+      const whatsAppModule = createWhatsAppModule(config);
+      if (whatsAppModule) {
+        await api.register(whatsAppModule, { prefix: '/webhooks/whatsapp' });
+        await api.register(createWhatsAppLinkRoutes(config), {
+          prefix: '/whatsapp',
+        });
+      }
     },
     { prefix: config.apiPrefix },
   );

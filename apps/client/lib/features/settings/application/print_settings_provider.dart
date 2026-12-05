@@ -13,7 +13,9 @@ part 'print_settings_provider.g.dart';
 Future<PrintSettingsRepository> printSettingsRepository(Ref ref) async {
   final storage = await ref.watch(storageServiceProvider.future);
   final businessId = ref.watch(currentBusinessProvider)?.id ?? '';
-  final cloudSync = await ref.watch(businessClientPreferencesSyncProvider.future);
+  final cloudSync = await ref.watch(
+    businessClientPreferencesSyncProvider.future,
+  );
   return PrintSettingsRepository(storage, businessId, cloudSync: cloudSync);
 }
 

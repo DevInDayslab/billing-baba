@@ -9,9 +9,9 @@ class BusinessClientPreferencesSync {
     required BusinessSettingsMasterRepository master,
     required BusinessSettingsLocalSource local,
     required String Function() businessIdReader,
-  })  : _master = master,
-        _local = local,
-        _businessIdReader = businessIdReader;
+  }) : _master = master,
+       _local = local,
+       _businessIdReader = businessIdReader;
 
   final BusinessSettingsMasterRepository _master;
   final BusinessSettingsLocalSource _local;

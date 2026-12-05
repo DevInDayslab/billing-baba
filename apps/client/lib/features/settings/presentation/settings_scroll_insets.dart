@@ -13,8 +13,8 @@ class SettingsScrollInsets extends InheritedWidget {
   final double bottom;
 
   static double maybeBottom(BuildContext context) {
-    final widget =
-        context.dependOnInheritedWidgetOfExactType<SettingsScrollInsets>();
+    final widget = context
+        .dependOnInheritedWidgetOfExactType<SettingsScrollInsets>();
     return widget?.bottom ?? 0;
   }
 

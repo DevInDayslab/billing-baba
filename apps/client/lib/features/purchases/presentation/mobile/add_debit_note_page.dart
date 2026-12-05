@@ -149,7 +149,9 @@ class _MobileAddDebitNotePageState
     final confirmed = form.items
         .where((item) => item.itemName.trim().isNotEmpty)
         .toList();
-    final purchaseTableSettings = ref.watch(purchaseLineItemTableSettingsProvider);
+    final purchaseTableSettings = ref.watch(
+      purchaseLineItemTableSettingsProvider,
+    );
     final lineEditFields = mobilePurchaseLineEditFields(ref);
 
     return MobileDocumentFormScaffold(

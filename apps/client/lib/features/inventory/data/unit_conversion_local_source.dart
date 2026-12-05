@@ -49,8 +49,7 @@ class UnitConversionLocalSource {
 
     final result = <UnitConversionDto>[];
     for (final row in rows) {
-      final fromName =
-          await unitNameResolver(row.fromUnitId) ?? row.fromUnitId;
+      final fromName = await unitNameResolver(row.fromUnitId) ?? row.fromUnitId;
       final toName = await unitNameResolver(row.toUnitId) ?? row.toUnitId;
       final factor = double.tryParse(row.conversionFactor) ?? 0;
       result.add(
@@ -84,8 +83,7 @@ class UnitConversionLocalSource {
         await (_db.select(_db.unitConversionsLocal)..where(
               (t) {
                 var clause =
-                    t.businessId.equals(businessId) &
-                    t.isDeleted.equals(false);
+                    t.businessId.equals(businessId) & t.isDeleted.equals(false);
                 if (fromUnitId != null) {
                   clause = clause & t.fromUnitId.equals(fromUnitId);
                 }
@@ -98,8 +96,7 @@ class UnitConversionLocalSource {
             .get();
     final result = <UnitConversionDto>[];
     for (final row in rows) {
-      final fromName =
-          await unitNameResolver(row.fromUnitId) ?? row.fromUnitId;
+      final fromName = await unitNameResolver(row.fromUnitId) ?? row.fromUnitId;
       final toName = await unitNameResolver(row.toUnitId) ?? row.toUnitId;
       final factor = double.tryParse(row.conversionFactor) ?? 0;
       result.add(

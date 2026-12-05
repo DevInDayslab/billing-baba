@@ -9,7 +9,10 @@ export function computeIntegrationHmac(
   rawBody: string,
 ): string {
   const signedPayload = `${timestamp}.${rawBody}`;
-  return crypto.createHmac('sha256', secret).update(signedPayload).digest('hex');
+  return crypto
+    .createHmac('sha256', secret)
+    .update(signedPayload)
+    .digest('hex');
 }
 
 export function verifyHmacSignature(

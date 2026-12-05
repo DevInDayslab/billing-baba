@@ -139,10 +139,10 @@ class StockSection extends StatelessWidget {
 
   static const TextInputFormatter _rackCapacityFormatter =
       IndianDecimalInputFormatter(
-    maxDecimalDigits: 0,
-    maxWholeDigitCount: ItemQuantityLimits.maxWholeDigits,
-    maxAmount: ItemQuantityLimits.maxQuantity,
-  );
+        maxDecimalDigits: 0,
+        maxWholeDigitCount: ItemQuantityLimits.maxWholeDigits,
+        maxAmount: ItemQuantityLimits.maxQuantity,
+      );
 
   Widget _floatingField({
     required String label,
@@ -310,7 +310,9 @@ class StockSection extends StatelessWidget {
                   ],
                 ),
               ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [_qtyFormatter],
               onChanged: (v) => _onDisplayQtyChanged(
                 text: v,
@@ -328,7 +330,9 @@ class StockSection extends StatelessWidget {
               decoration: buildFormControlDecoration(
                 labelText: 'At Purchase Price',
               ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: _priceFormatters,
               onChanged: (v) {
                 final parsed = parseIndianItemPriceInput(v);
@@ -371,7 +375,9 @@ class StockSection extends StatelessWidget {
                   ),
                 ),
               ),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [_qtyFormatter],
               onChanged: (v) => _onDisplayQtyChanged(
                 text: v,

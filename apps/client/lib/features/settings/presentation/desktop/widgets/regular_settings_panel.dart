@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
+import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
+import 'package:billing_baba/features/settings/presentation/common/invoice_template_picker.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/common_invoice_toggles.dart';
 import 'package:billing_baba/features/settings/services/invoice_print_document_service.dart';
 import 'package:flutter/material.dart';
@@ -9,11 +11,15 @@ class RegularSettingsPanel extends StatelessWidget {
   const RegularSettingsPanel({
     required this.settings,
     required this.onUpdate,
+    required this.template,
+    required this.onTemplateChanged,
     super.key,
   });
 
   final PrintSettings settings;
   final ValueChanged<PrintSettingsUpdater> onUpdate;
+  final InvoiceTemplateChoice template;
+  final ValueChanged<InvoiceTemplateChoice> onTemplateChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +38,11 @@ class RegularSettingsPanel extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.md),
         child: ListView(
           children: [
+            InvoiceTemplatePicker(
+              value: template,
+              onChanged: onTemplateChanged,
+            ),
+            const Divider(height: AppSpacing.xl),
             const _SectionLabel('Orientation', isFirst: true),
             _PrintSegmentedButton<RegularOrientation>(
               segments: const [
@@ -62,7 +73,11 @@ class RegularSettingsPanel extends StatelessWidget {
               onChanged: (value) =>
                   onUpdate((s) => s.copyWith(companyTextSize: value)),
             ),
-            CommonInvoiceToggles(settings: settings, onUpdate: onUpdate),
+            CommonInvoiceToggles(
+              settings: settings,
+              onUpdate: onUpdate,
+              showBankDetails: template.id == InvoiceTemplateId.standard,
+            ),
           ],
         ),
       ),

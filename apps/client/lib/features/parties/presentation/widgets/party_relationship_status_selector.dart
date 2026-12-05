@@ -131,8 +131,15 @@ class PartyRelationshipStatusSelectorById extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final party =
-        ref.watch(partyPickerListProvider).value?.where((p) => p.id == partyId).firstOrNull ??
-        ref.watch(partiesListProvider).where((p) => p.id == partyId).firstOrNull;
+        ref
+            .watch(partyPickerListProvider)
+            .value
+            ?.where((p) => p.id == partyId)
+            .firstOrNull ??
+        ref
+            .watch(partiesListProvider)
+            .where((p) => p.id == partyId)
+            .firstOrNull;
     if (party == null) {
       return const SizedBox.shrink();
     }

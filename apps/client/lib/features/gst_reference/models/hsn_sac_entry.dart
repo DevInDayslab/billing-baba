@@ -10,8 +10,9 @@ class HsnSacEntry {
     final type = (json['type'] as String? ?? 'goods').toLowerCase();
     return HsnSacEntry(
       code: (json['code'] as String? ?? '').trim(),
-      description: (json['desc'] as String? ?? json['description'] as String? ?? '')
-          .trim(),
+      description:
+          (json['desc'] as String? ?? json['description'] as String? ?? '')
+              .trim(),
       isService: type == 'services' || type == 'service' || type == 'sac',
     );
   }

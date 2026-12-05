@@ -71,7 +71,8 @@ class SalesLocalDataSource {
         await (_db.select(_db.salesDocumentsLocal)
               ..where(
                 (t) {
-                  var predicate = t.businessId.equals(businessId) &
+                  var predicate =
+                      t.businessId.equals(businessId) &
                       t.status.equals('finalized') &
                       t.isDeleted.equals(false) &
                       t.documentType.isIn(returnSourceDocumentTypes);
@@ -93,7 +94,8 @@ class SalesLocalDataSource {
                       onDate.day,
                     );
                     final dayEnd = dayStart.add(const Duration(days: 1));
-                    predicate &= t.documentDate.isBiggerOrEqualValue(
+                    predicate &=
+                        t.documentDate.isBiggerOrEqualValue(
                           DateTimeUtils.toApiIso(dayStart),
                         ) &
                         t.documentDate.isSmallerThanValue(
@@ -116,17 +118,16 @@ class SalesLocalDataSource {
     required String sourceDocumentId,
   }) async {
     final headers =
-        await (_db.select(_db.salesDocumentsLocal)
-              ..where(
-                (t) =>
-                    t.businessId.equals(businessId) &
-                    t.documentType.equals(
-                      SalesDocumentType.salesReturn.apiValue,
-                    ) &
-                    t.status.equals('finalized') &
-                    t.convertedFromId.equals(sourceDocumentId) &
-                    t.isDeleted.equals(false),
-              ))
+        await (_db.select(_db.salesDocumentsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.documentType.equals(
+                    SalesDocumentType.salesReturn.apiValue,
+                  ) &
+                  t.status.equals('finalized') &
+                  t.convertedFromId.equals(sourceDocumentId) &
+                  t.isDeleted.equals(false),
+            ))
             .get();
 
     return _documentsFromHeaders(headers);
@@ -213,6 +214,25 @@ class SalesLocalDataSource {
       salesDocumentId: dto.id,
       lines: lineRows,
     );
+  }
+
+  /// Ids and creation times of live rows of [documentType] (headers only).
+  Future<List<({String id, DateTime createdAt})>> listLiveIdsByType({
+    required String businessId,
+    required String documentType,
+  }) async {
+    final headers =
+        await (_db.select(_db.salesDocumentsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.documentType.equals(documentType) &
+                  t.isDeleted.equals(false),
+            ))
+            .get();
+    return [
+      for (final header in headers)
+        (id: header.id, createdAt: header.createdAt),
+    ];
   }
 
   Future<List<String>> listFinalizedDocumentIds(String businessId) async {

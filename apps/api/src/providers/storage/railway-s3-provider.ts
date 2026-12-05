@@ -1,4 +1,8 @@
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  UploadPartCommand,
   CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
@@ -18,6 +22,7 @@ import type {
   MoveObjectParams,
   PutObjectParams,
   PutObjectResult,
+  PutStreamParams,
 } from './storage.types';
 import type { StorageProvider } from './storage-provider';
 
@@ -233,6 +238,72 @@ export class RailwayS3Provider implements StorageProvider {
       etag: result.ETag?.replaceAll('"', ''),
       contentLength: body.length,
     };
+  }
+
+  /** Multipart upload in 8 MB parts: memory stays small whatever the file size. */
+  async putStream(params: PutStreamParams): Promise<{ contentLength: number }> {
+    const PART = 8 * 1024 * 1024;
+    const created = await this.client.send(
+      new CreateMultipartUploadCommand({
+        Bucket: this.bucket,
+        Key: params.key,
+        ContentType: params.mimeType,
+      }),
+    );
+    const uploadId = created.UploadId;
+    if (!uploadId) throw new Error('multipart upload could not start');
+    const parts: { ETag: string; PartNumber: number }[] = [];
+    let total = 0;
+    let chunks: Uint8Array[] = [];
+    let buffered = 0;
+    const flush = async () => {
+      if (buffered === 0) return;
+      const body = Buffer.concat(chunks, buffered);
+      chunks = [];
+      buffered = 0;
+      const partNumber = parts.length + 1;
+      const res = await this.client.send(
+        new UploadPartCommand({
+          Bucket: this.bucket,
+          Key: params.key,
+          UploadId: uploadId,
+          PartNumber: partNumber,
+          Body: body,
+          ContentLength: body.length,
+        }),
+      );
+      parts.push({ ETag: res.ETag ?? '', PartNumber: partNumber });
+    };
+    try {
+      for await (const chunk of params.body) {
+        chunks.push(chunk);
+        buffered += chunk.byteLength;
+        total += chunk.byteLength;
+        if (buffered >= PART) await flush();
+      }
+      await flush();
+      if (parts.length === 0) throw new Error('empty upload');
+      await this.client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: this.bucket,
+          Key: params.key,
+          UploadId: uploadId,
+          MultipartUpload: { Parts: parts },
+        }),
+      );
+      return { contentLength: total };
+    } catch (error) {
+      await this.client
+        .send(
+          new AbortMultipartUploadCommand({
+            Bucket: this.bucket,
+            Key: params.key,
+            UploadId: uploadId,
+          }),
+        )
+        .catch(() => {});
+      throw error;
+    }
   }
 }
 

@@ -7,10 +7,14 @@ class CompanyListLocalStats {
   const CompanyListLocalStats({
     this.createdAt,
     this.salesLastWeek = 0,
+    this.lastTransactionAt,
   });
 
   final DateTime? createdAt;
   final double salesLastWeek;
+
+  /// When the most recent (non-draft, non-cancelled) sales transaction was recorded.
+  final DateTime? lastTransactionAt;
 }
 
 /// Offline sales totals and created dates keyed by business id for the company list.
@@ -60,23 +64,39 @@ final companyListLocalStatsProvider =
           )
           .get();
 
-      final createdRows = await db
-          .customSelect(
-            '''
+      final createdRows = await db.customSelect(
+        '''
     SELECT business_id AS business_id, MIN(created_at) AS created_at
     FROM business_settings_local
     WHERE is_deleted = 0
     GROUP BY business_id
     ''',
-          )
-          .get();
+      ).get();
+
+      final lastTxnRows = await db.customSelect(
+        '''
+    SELECT business_id AS business_id, MAX(created_at) AS last_at
+    FROM sales_documents_local
+    WHERE is_deleted = 0
+      AND status NOT IN ('draft', 'cancelled')
+    GROUP BY business_id
+    ''',
+      ).get();
+      final lastTxnById = <String, DateTime>{};
+      for (final row in lastTxnRows) {
+        final at = row.read<DateTime?>('last_at');
+        if (at != null) lastTxnById[row.read<String>('business_id')] = at;
+      }
 
       final stats = <String, CompanyListLocalStats>{};
 
       for (final row in createdRows) {
         final id = row.read<String>('business_id');
         final created = row.read<DateTime?>('created_at');
-        stats[id] = CompanyListLocalStats(createdAt: created);
+        stats[id] = CompanyListLocalStats(
+          createdAt: created,
+          lastTransactionAt: lastTxnById[id],
+        );
       }
 
       for (final row in salesRows) {
@@ -86,6 +106,7 @@ final companyListLocalStatsProvider =
         stats[id] = CompanyListLocalStats(
           createdAt: existing?.createdAt,
           salesLastWeek: total < 0 ? 0 : total,
+          lastTransactionAt: existing?.lastTransactionAt ?? lastTxnById[id],
         );
       }
 

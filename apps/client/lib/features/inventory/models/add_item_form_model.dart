@@ -188,7 +188,7 @@ class AddItemFormState {
     this.salePrice = 0,
     this.salePriceDiscount = 0,
     this.salePriceDiscountKind = PriceDiscountKind.percentage,
-    this.salePriceTaxMode = PriceTaxMode.withoutTax,
+    this.salePriceTaxMode = PriceTaxMode.withTax,
     this.wholesalePrice = 0,
     this.wholesalePriceTaxMode = PriceTaxMode.withoutTax,
     this.wholesaleSectionVisible = false,
@@ -486,7 +486,8 @@ class AddItemFormState {
           : (fieldErrors ?? this.fieldErrors),
       isDirty: isDirty ?? this.isDirty,
       batchTrackingEnabled: batchTrackingEnabled ?? this.batchTrackingEnabled,
-      serialTrackingEnabled: serialTrackingEnabled ?? this.serialTrackingEnabled,
+      serialTrackingEnabled:
+          serialTrackingEnabled ?? this.serialTrackingEnabled,
       openingStockBatches: clearOpeningStockBatches
           ? const []
           : (openingStockBatches ?? this.openingStockBatches),

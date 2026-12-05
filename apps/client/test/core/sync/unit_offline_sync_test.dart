@@ -28,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/sync_test_session.dart';
+
 class _FakeSyncApi extends SyncApi {
   _FakeSyncApi() : super(Dio());
   Map<String, dynamic> Function(Map<String, dynamic> body)? pushHandler;
@@ -121,9 +123,7 @@ void main() {
   late SyncState lastState;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      StorageKeys.lastOpenedBusinessId: 'biz-1',
-    });
+    SharedPreferences.setMockInitialValues(syncTestSession('biz-1'));
     final prefs = await SharedPreferences.getInstance();
     storage = StorageService(preferences: prefs);
     db = AppDatabase(NativeDatabase.memory());
@@ -239,7 +239,45 @@ void main() {
     expect((await units.getById(created.id))!.syncVersion, 5);
   });
 
-  test('CONFLICT keeps local row and marks queue conflict', () async {
+  test(
+    'create of a unit the server already has by the same id completes',
+    () async {
+      final created = await repo.create(
+        const CreateUnitRequest(name: 'SharedUnit', shortName: 'su'),
+      );
+      api.pushHandler = (body) {
+        final mutationId = (body['mutations'] as List).first['mutation_id'];
+        return {
+          'accepted': <Map<String, dynamic>>[],
+          'replayed': <Map<String, dynamic>>[],
+          'conflicts': [
+            {
+              'mutation_id': mutationId,
+              'code': 'CONFLICT',
+              'duplicate_of': created.id,
+              'server_payload': {'name': 'SharedUnit', 'short_name': 'su'},
+              'server_sync_version': 4,
+            },
+          ],
+          'errors': <Map<String, dynamic>>[],
+        };
+      };
+      await syncNow();
+      expect(await queue.pendingCount(), 0);
+      final jobs = await (db.select(
+        db.syncQueue,
+      )..where((t) => t.entityId.equals(created.id))).get();
+      expect(
+        jobs.map((j) => j.status),
+        isNot(contains(SyncQueueStatus.conflict.wire)),
+      );
+      final unit = (await units.getById(created.id))!;
+      expect(unit.syncVersion, 4);
+      expect(unit.isDeleted, isFalse);
+    },
+  );
+
+  test('repeated CONFLICT keeps local row and retries later', () async {
     final created = await repo.create(
       const CreateUnitRequest(name: 'LocalUnit', shortName: 'lu'),
     );
@@ -264,7 +302,8 @@ void main() {
     final jobs = await (db.select(
       db.syncQueue,
     )..where((t) => t.entityId.equals(created.id))).get();
-    expect(jobs.first.status, SyncQueueStatus.conflict.wire);
+    expect(jobs.first.status, SyncQueueStatus.failed.wire);
+    expect(jobs.first.nextRetryAt, isNotNull);
   });
 
   test('pull upserts, soft-deletes, and advances cursor', () async {

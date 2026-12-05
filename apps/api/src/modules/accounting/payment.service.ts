@@ -116,6 +116,29 @@ export class PaymentService {
   ): Promise<PaymentRecord> {
     await this.assertBusinessAccess(businessId, accountId);
 
+    // Idempotent replay: a client retrying a create it already sent (e.g. the
+    // first response was lost offline) gets the existing payment back instead
+    // of a duplicate.
+    if (input.id) {
+      const existing = await this.repository.findByIdIncludingDeleted(
+        businessId,
+        input.id,
+      );
+      if (existing) {
+        const active = await this.repository.findById(
+          businessId,
+          input.id,
+          true,
+        );
+        if (active) return active;
+        throw new AppError(
+          'PAYMENT_DELETED',
+          'This payment was already deleted',
+          409,
+        );
+      }
+    }
+
     const party = await this.repository.findParty(businessId, input.party_id);
     if (!party) {
       throw new AppError('NOT_FOUND', 'Party not found', 404);
@@ -183,6 +206,7 @@ export class PaymentService {
         : new Date();
 
       const payment = await repo.create({
+        id: input.id,
         businessId,
         partyId: input.party_id,
         direction: input.direction,
@@ -235,7 +259,8 @@ export class PaymentService {
 
       const tdsAmount = parseMoney(input.tds_amount ?? '0');
       if (tdsAmount > 0) {
-        const tdsDebit = input.direction === 'paid' ? normalizeMoney(tdsAmount) : '0';
+        const tdsDebit =
+          input.direction === 'paid' ? normalizeMoney(tdsAmount) : '0';
         const tdsCredit =
           input.direction === 'received' ? normalizeMoney(tdsAmount) : '0';
         await repo.createLedgerEntry({
@@ -255,12 +280,13 @@ export class PaymentService {
         });
       }
 
-      await new WithholdingTaxEntryService(tx as unknown as typeof this.db)
-        .syncFromPayment(tx, {
-          businessId,
-          paymentId: payment.id,
-          userId,
-        });
+      await new WithholdingTaxEntryService(
+        tx as unknown as typeof this.db,
+      ).syncFromPayment(tx, {
+        businessId,
+        paymentId: payment.id,
+        userId,
+      });
 
       await recordPaymentMovement(tx as unknown as typeof this.db, {
         businessId,
@@ -277,9 +303,8 @@ export class PaymentService {
       });
 
       if (isHiddenLedgerRoute && shortfallAmount > 0) {
-        const salesDocumentId = resolveHiddenLedgerSalesAllocation(
-          allocations,
-        )?.sales_document_id;
+        const salesDocumentId =
+          resolveHiddenLedgerSalesAllocation(allocations)?.sales_document_id;
 
         if (!salesDocumentId) {
           throw new AppError(
@@ -420,7 +445,10 @@ export class PaymentService {
   ): Promise<void> {
     await this.assertBusinessAccess(businessId, accountId);
 
-    const purged = await this.repository.purgeFromRecycle(businessId, paymentId);
+    const purged = await this.repository.purgeFromRecycle(
+      businessId,
+      paymentId,
+    );
     if (!purged) {
       throw new AppError('NOT_FOUND', 'Deleted payment not found', 404);
     }
@@ -450,7 +478,11 @@ export class PaymentService {
         throw new AppError('NOT_FOUND', 'Payment not found', 404);
       }
 
-      await voidPaymentMovement(tx as unknown as typeof this.db, businessId, paymentId);
+      await voidPaymentMovement(
+        tx as unknown as typeof this.db,
+        businessId,
+        paymentId,
+      );
     });
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:billing_baba/core/config/app_config.dart';
@@ -114,7 +115,9 @@ class AboutSettingsTab extends ConsumerWidget {
                                   .checkManually();
                               final next = ref.read(updateControllerProvider);
                               if (next.status == UpdateStatus.updateAvailable) {
-                                showUpdateDialog(isForced: next.isForced);
+                                unawaited(
+                                  showUpdateDialog(isForced: next.isForced),
+                                );
                               } else if (next.status == UpdateStatus.upToDate) {
                                 if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(

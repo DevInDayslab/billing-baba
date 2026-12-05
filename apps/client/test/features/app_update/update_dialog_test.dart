@@ -31,20 +31,20 @@ class _TrackingUpdateController extends UpdateController {
 void _mockPackageInfo() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('dev.fluttercommunity.plus/package_info'),
-    (call) async {
-      if (call.method == 'getAll') {
-        return {
-          'appName': 'Billing Baba',
-          'packageName': 'com.billingbaba.app',
-          'version': '1.0.0',
-          'buildNumber': '1',
-          'buildSignature': '',
-        };
-      }
-      return null;
-    },
-  );
+        const MethodChannel('dev.fluttercommunity.plus/package_info'),
+        (call) async {
+          if (call.method == 'getAll') {
+            return {
+              'appName': 'Billing Baba',
+              'packageName': 'com.billingbaba.app',
+              'version': '1.0.0',
+              'buildNumber': '1',
+              'buildSignature': '',
+            };
+          }
+          return null;
+        },
+      );
 }
 
 Future<void> _openDialog(
@@ -94,71 +94,77 @@ void main() {
   });
 
   group('UpdateDialog', () {
-    testWidgets('optional update shows Update now and Later; dismisses on barrier and back', (
-      tester,
-    ) async {
-      final container = ProviderContainer();
-      await _openDialog(
+    testWidgets(
+      'optional update shows Update now and Later; dismisses on barrier and back',
+      (
         tester,
-        container,
-        barrierDismissible: true,
-        state: UpdateState(
-          status: UpdateStatus.updateAvailable,
-          updateInfo: sampleUpdateInfo(),
-          isForced: false,
-        ),
-      );
+      ) async {
+        final container = ProviderContainer();
+        await _openDialog(
+          tester,
+          container,
+          barrierDismissible: true,
+          state: UpdateState(
+            status: UpdateStatus.updateAvailable,
+            updateInfo: sampleUpdateInfo(),
+            isForced: false,
+          ),
+        );
 
-      expect(find.text('Update now'), findsOneWidget);
-      expect(find.text('Later'), findsOneWidget);
+        expect(find.text('Update now'), findsOneWidget);
+        expect(find.text('Later'), findsOneWidget);
 
-      await tester.tapAt(const Offset(8, 8));
-      await tester.pumpAndSettle();
-      expect(find.byType(UpdateDialog), findsNothing);
+        await tester.tapAt(const Offset(8, 8));
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdateDialog), findsNothing);
 
-      await _openDialog(
+        await _openDialog(
+          tester,
+          container,
+          barrierDismissible: true,
+          state: UpdateState(
+            status: UpdateStatus.updateAvailable,
+            updateInfo: sampleUpdateInfo(),
+            isForced: false,
+          ),
+        );
+        final scope = tester.element(find.byType(UpdateDialog));
+        Navigator.of(scope).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdateDialog), findsNothing);
+        container.dispose();
+      },
+    );
+
+    testWidgets(
+      'forced update hides Later; barrier, Esc, and back do not dismiss',
+      (
         tester,
-        container,
-        barrierDismissible: true,
-        state: UpdateState(
-          status: UpdateStatus.updateAvailable,
-          updateInfo: sampleUpdateInfo(),
-          isForced: false,
-        ),
-      );
-      final scope = tester.element(find.byType(UpdateDialog));
-      Navigator.of(scope).pop();
-      await tester.pumpAndSettle();
-      expect(find.byType(UpdateDialog), findsNothing);
-      container.dispose();
-    });
+      ) async {
+        final container = ProviderContainer();
+        await _openDialog(
+          tester,
+          container,
+          barrierDismissible: false,
+          state: UpdateState(
+            status: UpdateStatus.updateAvailable,
+            updateInfo: sampleUpdateInfo(forceUpdate: true),
+            isForced: true,
+          ),
+        );
 
-    testWidgets('forced update hides Later; barrier, Esc, and back do not dismiss', (
-      tester,
-    ) async {
-      final container = ProviderContainer();
-      await _openDialog(
-        tester,
-        container,
-        barrierDismissible: false,
-        state: UpdateState(
-          status: UpdateStatus.updateAvailable,
-          updateInfo: sampleUpdateInfo(forceUpdate: true),
-          isForced: true,
-        ),
-      );
+        expect(find.text('Later'), findsNothing);
 
-      expect(find.text('Later'), findsNothing);
+        await tester.tapAt(const Offset(8, 8));
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdateDialog), findsOneWidget);
 
-      await tester.tapAt(const Offset(8, 8));
-      await tester.pumpAndSettle();
-      expect(find.byType(UpdateDialog), findsOneWidget);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byType(UpdateDialog), findsOneWidget);
-      container.dispose();
-    });
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdateDialog), findsOneWidget);
+        container.dispose();
+      },
+    );
 
     testWidgets('release notes are visible and scrollable with long text', (
       tester,
@@ -179,7 +185,10 @@ void main() {
       expect(find.textContaining('Line of release notes'), findsOneWidget);
       expect(find.byType(SingleChildScrollView), findsWidgets);
 
-      await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -400));
+      await tester.drag(
+        find.byType(SingleChildScrollView).first,
+        const Offset(0, -400),
+      );
       await tester.pumpAndSettle();
       container.dispose();
     });
@@ -228,7 +237,9 @@ void main() {
         findsOneWidget,
       );
 
-      container.read(updateControllerProvider.notifier).state = const UpdateState(
+      container
+          .read(updateControllerProvider.notifier)
+          .state = const UpdateState(
         status: UpdateStatus.error,
         errorMessage:
             'Update needs administrator permission. Please try again and click Yes.',
@@ -241,7 +252,9 @@ void main() {
       container.dispose();
     });
 
-    testWidgets('hard safety blocks show reasons without Update now', (tester) async {
+    testWidgets('hard safety blocks show reasons without Update now', (
+      tester,
+    ) async {
       final container = ProviderContainer(
         overrides: [
           updateControllerProvider.overrideWith(
@@ -274,15 +287,18 @@ void main() {
       expect(find.text('Cannot update yet'), findsOneWidget);
       expect(find.textContaining('tab 1'), findsWidgets);
       expect(find.text('Update now'), findsNothing);
-      final tracking = container.read(updateControllerProvider.notifier)
-          as _TrackingUpdateController;
+      final tracking =
+          container.read(updateControllerProvider.notifier)
+              as _TrackingUpdateController;
       expect(tracking.startUpdateCalls, 0);
       container.dispose();
     });
   });
 
   group('AboutSettingsTab', () {
-    testWidgets('shows not configured when manifest URL is empty', (tester) async {
+    testWidgets('shows not configured when manifest URL is empty', (
+      tester,
+    ) async {
       loadUpdateEnv(manifestUrl: '');
       await tester.pumpWidget(
         const ProviderScope(
@@ -294,36 +310,39 @@ void main() {
       expect(find.text('Check for updates'), findsNothing);
     });
 
-    testWidgets('optional update via showUpdateDialog dismisses on barrier tap', (
-      tester,
-    ) async {
-      loadUpdateEnv(manifestUrl: 'https://updates.example.com/version.json');
-      final container = ProviderContainer(
-        overrides: [
-          updateControllerProvider.overrideWith(
-            () => _AboutOptionalUpdateController(),
+    testWidgets(
+      'optional update via showUpdateDialog dismisses on barrier tap',
+      (
+        tester,
+      ) async {
+        loadUpdateEnv(manifestUrl: 'https://updates.example.com/version.json');
+        final container = ProviderContainer(
+          overrides: [
+            updateControllerProvider.overrideWith(
+              () => _AboutOptionalUpdateController(),
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              navigatorKey: rootNavigatorKey,
+              home: const Scaffold(body: AboutSettingsTab()),
+            ),
           ),
-        ],
-      );
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            navigatorKey: rootNavigatorKey,
-            home: const Scaffold(body: AboutSettingsTab()),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Check for updates'));
-      await tester.pumpAndSettle();
-      expect(find.byType(UpdateDialog), findsOneWidget);
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Check for updates'));
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdateDialog), findsOneWidget);
 
-      await tester.tapAt(const Offset(8, 8));
-      await tester.pumpAndSettle();
-      expect(find.byType(UpdateDialog), findsNothing);
-      container.dispose();
-    });
+        await tester.tapAt(const Offset(8, 8));
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdateDialog), findsNothing);
+        container.dispose();
+      },
+    );
 
     testWidgets(
       'forced update via showUpdateDialog does not dismiss on barrier, Esc, or back',

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -5,10 +8,26 @@ import 'package:billing_baba/features/business/models/business_profile_model.dar
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/pos/application/pos_sales_list_provider.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
+import 'package:billing_baba/features/print/models/print_request.dart';
+import 'package:billing_baba/features/print/models/printable_assets.dart';
+import 'package:billing_baba/features/print/models/printable_company.dart';
+import 'package:billing_baba/features/print/models/printable_document.dart';
+import 'package:billing_baba/features/print/models/printable_document_kind.dart';
+import 'package:billing_baba/features/print/models/printable_line_item.dart';
+import 'package:billing_baba/features/print/models/printable_metadata.dart';
+import 'package:billing_baba/features/print/models/printable_tax_summary.dart';
+import 'package:billing_baba/features/print/models/printable_totals.dart';
+import 'package:billing_baba/features/print/templates/a4_commercial_document_template.dart';
+import 'package:billing_baba/features/print/templates/a4_modern_document_template.dart';
+import 'package:billing_baba/features/print/templates/print_template_layout.dart';
+import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
+import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
+import 'package:billing_baba/features/settings/repositories/print_settings_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
 
 class InvoicePreviewItem {
   const InvoicePreviewItem({
@@ -127,10 +146,88 @@ class InvoicePreviewData {
   }
 }
 
+/// Commercial and Modern are previewed with the real PDF template; the
+/// standard layout keeps the quick on-screen preview below.
+bool previewUsesTemplatePdf(
+  PrintSettings settings,
+  InvoiceTemplateChoice template,
+) =>
+    settings.printerType == PrinterType.regular &&
+    template.id != InvoiceTemplateId.standard;
+
+/// A sample tax invoice built from the preview data (business, last sale or
+/// demo lines) for rendering the A4 templates.
+PrintableDocument previewDocumentFor(
+  InvoicePreviewData data, {
+  BusinessProfileModel? profile,
+}) {
+  String money(num v) => v.toStringAsFixed(2);
+  final rate = data.subtotal > 0 ? data.tax / data.subtotal * 100 : 0;
+  final gstin = data.gstin?.trim() ?? '';
+  return PrintableDocument(
+    kind: PrintableDocumentKind.saleInvoice,
+    request: const PrintRequest.saleInvoice('preview'),
+    company: PrintableCompany(
+      profile:
+          profile ??
+          BusinessProfileModel(
+            id: 'preview',
+            name: data.businessName,
+            address: data.address,
+            phone: data.phone,
+            gstin: data.gstin,
+          ),
+    ),
+    lines: [
+      for (final (i, item) in data.items.indexed)
+        PrintableLineItem(
+          line: SalesDocumentLineDto(
+            id: 'preview-$i',
+            // The item id doubles as the printed name (no item record here).
+            itemId: item.name,
+            quantity: '${item.qty}',
+            unit: 'pcs',
+            unitPrice: money(item.rate),
+            discountAmount: '0',
+            taxType: rate > 0 ? 'gst' : 'none',
+            taxRate: rate.round().toString(),
+            cgstAmount: money(item.amount * rate / 200),
+            sgstAmount: money(item.amount * rate / 200),
+            igstAmount: '0',
+            lineTotal: money(item.amount),
+            sortOrder: i,
+          ),
+        ),
+    ],
+    metadata: PrintableMetadata(
+      documentNumber: data.invoiceNumber,
+      documentSeries: null,
+      documentDate: data.date.toIso8601String(),
+      status: 'finalized',
+      isGstFormal: gstin.isNotEmpty,
+    ),
+    totals: PrintableTotals(
+      subtotal: money(data.subtotal),
+      discountTotal: '0',
+      taxAmount: money(data.tax),
+      totalAmount: money(data.total),
+      paidAmount: '0',
+      balanceDue: money(data.total),
+    ),
+    taxSummary: PrintableTaxSummary.zero,
+    assets: const PrintableAssets(),
+  );
+}
+
 class InvoicePreviewWidget extends ConsumerWidget {
-  const InvoicePreviewWidget({required this.settings, super.key});
+  const InvoicePreviewWidget({
+    required this.settings,
+    this.template = const InvoiceTemplateChoice(),
+    super.key,
+  });
 
   final PrintSettings settings;
+  final InvoiceTemplateChoice template;
 
   static const _mmToLogicalPx = 3.78;
 
@@ -176,13 +273,189 @@ class InvoicePreviewWidget extends ConsumerWidget {
             child: ColoredBox(
               color: AppColors.background,
               child: Center(
-                child: settings.printerType == PrinterType.thermal
+                child: previewUsesTemplatePdf(settings, template)
+                    ? _TemplatePdfPreview(
+                        document: previewDocumentFor(data, profile: profile),
+                        settings: settings,
+                        template: template,
+                      )
+                    : settings.printerType == PrinterType.thermal
                     ? _ThermalPreview(settings: settings, data: data)
                     : _RegularPreview(settings: settings, data: data),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Renders the real A4 template PDF and shows its pages fitted into the
+/// preview panel, centred like the standard preview.
+///
+/// The pages are rasterised at a fixed, high resolution and scaled down on
+/// screen, so the text stays sharp at any panel size (printing's PdfPreview
+/// derives its dpi from a max page width, which is ~40 dpi for landscape A4).
+class _TemplatePdfPreview extends StatefulWidget {
+  const _TemplatePdfPreview({
+    required this.document,
+    required this.settings,
+    required this.template,
+  });
+
+  final PrintableDocument document;
+  final PrintSettings settings;
+  final InvoiceTemplateChoice template;
+
+  @override
+  State<_TemplatePdfPreview> createState() => _TemplatePdfPreviewState();
+}
+
+class _TemplatePdfPreviewState extends State<_TemplatePdfPreview> {
+  /// About 2.5k px across a landscape A4 page: sharp on high-DPI screens.
+  static const _rasterDpi = 220.0;
+  static const double _pagePadding = AppSpacing.md;
+
+  List<ui.Image> _pages = const [];
+  String? _renderedSignature;
+  int _generation = 0;
+  Object? _error;
+
+  String get _signature =>
+      '${widget.template.id.name}-${widget.template.accentHex}-'
+      '${PrintSettingsRepository.cloudJsonOf(widget.settings)}-'
+      '${widget.document.metadata.documentNumber}-'
+      '${widget.document.totals.totalAmount}-'
+      '${widget.document.company.profile.name}';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_render());
+  }
+
+  @override
+  void didUpdateWidget(covariant _TemplatePdfPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_signature != _renderedSignature) unawaited(_render());
+  }
+
+  Future<void> _render() async {
+    final generation = ++_generation;
+    final signature = _signature;
+    _renderedSignature = signature;
+    try {
+      final layout = PrintTemplateLayout.fromSettings(widget.settings);
+      final bytes = widget.template.id == InvoiceTemplateId.modern
+          ? await A4ModernDocumentTemplate(
+              accentHex: widget.template.accentHex,
+              layout: layout,
+              previewContrast: true,
+            ).render(widget.document)
+          : await A4CommercialDocumentTemplate(
+              layout: layout,
+            ).render(widget.document);
+      final images = <ui.Image>[];
+      await for (final page in Printing.raster(bytes, dpi: _rasterDpi)) {
+        images.add(await page.toImage());
+      }
+      if (!mounted || generation != _generation) {
+        for (final image in images) {
+          image.dispose();
+        }
+        return;
+      }
+      final previous = _pages;
+      setState(() {
+        _pages = images;
+        _error = null;
+      });
+      for (final image in previous) {
+        image.dispose();
+      }
+    } on Object catch (e) {
+      if (!mounted || generation != _generation) return;
+      setState(() => _error = e);
+    }
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    for (final image in _pages) {
+      image.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_pages.isEmpty) {
+      return _error != null
+          ? Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Text(
+                'Could not render the preview.',
+                style: AppTypography.inter(
+                  fontSize: AppTypography.bodySmallSize,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            )
+          : const CircularProgressIndicator();
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth - _pagePadding * 2;
+        final availableHeight = constraints.maxHeight - _pagePadding * 2;
+        return SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(_pagePadding),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final (i, image) in _pages.indexed) ...[
+                    if (i > 0) const SizedBox(height: _pagePadding),
+                    _fittedPage(image, availableWidth, availableHeight),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// One page, scaled to fit wholly inside the panel (like BoxFit.contain).
+  Widget _fittedPage(ui.Image image, double maxWidth, double maxHeight) {
+    final aspect = image.width / image.height;
+    var width = maxWidth;
+    var height = width / aspect;
+    if (height > maxHeight) {
+      height = maxHeight;
+      width = height * aspect;
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: RawImage(
+        image: image,
+        width: width,
+        height: height,
+        fit: BoxFit.fill,
       ),
     );
   }

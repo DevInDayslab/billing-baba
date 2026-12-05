@@ -19,7 +19,10 @@ void main() {
     );
     ItemInventoryTrackingCodec.applyFormState(map, form);
     expect(map[ItemInventoryTrackingCodec.trackingModeKey], 'batch');
-    expect(map.containsKey(ItemInventoryTrackingCodec.openingBatchesKey), isTrue);
+    expect(
+      map.containsKey(ItemInventoryTrackingCodec.openingBatchesKey),
+      isTrue,
+    );
 
     final batches = ItemInventoryTrackingCodec.openingBatchesFrom(map);
     expect(batches, hasLength(1));
@@ -57,6 +60,9 @@ void main() {
       ),
     );
     expect(map[ItemInventoryTrackingCodec.trackingModeKey], 'serial');
-    expect(map.containsKey(ItemInventoryTrackingCodec.openingBatchesKey), isFalse);
+    expect(
+      map.containsKey(ItemInventoryTrackingCodec.openingBatchesKey),
+      isFalse,
+    );
   });
 }

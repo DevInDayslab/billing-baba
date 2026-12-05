@@ -11,8 +11,7 @@ import 'package:http/http.dart' as http;
 abstract final class GoogleContactsOAuth {
   static const _authEndpoint = 'https://accounts.google.com/o/oauth2/v2/auth';
   static const _tokenEndpoint = 'https://oauth2.googleapis.com/token';
-  static const _scope =
-      'https://www.googleapis.com/auth/contacts.readonly';
+  static const _scope = 'https://www.googleapis.com/auth/contacts.readonly';
 
   /// Loopback redirect — register in Google Cloud OAuth client (Desktop).
   static const redirectUri = 'http://127.0.0.1:8400/';
@@ -59,7 +58,9 @@ abstract final class GoogleContactsOAuth {
 
     final responseUri = Uri.parse(callbackUrl);
     if (responseUri.queryParameters['state'] != state) {
-      throw GoogleContactsImportException('Sign-in failed: invalid OAuth state.');
+      throw GoogleContactsImportException(
+        'Sign-in failed: invalid OAuth state.',
+      );
     }
 
     final error = responseUri.queryParameters['error'];

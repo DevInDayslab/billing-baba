@@ -38,15 +38,13 @@ export const createOtherIncomeBodySchema = z.object({
   category_id: z.uuid('Invalid category ID'),
   income_item_id: z.uuid('Invalid income item ID').optional().nullable(),
   amount: z.string().regex(moneyPattern, 'Invalid amount'),
-  quantity: z.string().regex(moneyPattern, 'Invalid quantity').optional().nullable(),
-  tax_amount: z
+  quantity: z
     .string()
-    .regex(moneyPattern, 'Invalid tax amount')
-    .optional(),
-  tax_rate: z
-    .string()
-    .regex(moneyPattern, 'Invalid tax rate')
-    .optional(),
+    .regex(moneyPattern, 'Invalid quantity')
+    .optional()
+    .nullable(),
+  tax_amount: z.string().regex(moneyPattern, 'Invalid tax amount').optional(),
+  tax_rate: z.string().regex(moneyPattern, 'Invalid tax rate').optional(),
   description: z.string().trim().max(2000).optional().nullable(),
   notes: z.string().trim().max(2000).optional().nullable(),
   reference_number: z.string().trim().max(100).optional().nullable(),

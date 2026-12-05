@@ -22,6 +22,7 @@ const _compactBorderRadius = 4.0;
 const _standardBorderRadius = 6.0;
 const saleFieldFocusColor = Color(0xFF42A5F5);
 const saleFieldErrorColor = Color(0xFFD32F2F);
+
 /// Single-line field text — [height] 1.0 keeps values and hints vertically
 /// centered inside fixed-height controls (1.2 visually sits too high).
 const saleFieldTextStyle = TextStyle(
@@ -101,7 +102,8 @@ class SaleFieldChrome extends StatelessWidget {
   Widget build(BuildContext context) {
     final height = this.height ?? saleFieldControlHeight(compact: compact);
     final radius = borderRadius ?? saleFieldBorderRadius(compact: compact);
-    final resolvedBorderColor = borderColor ??
+    final resolvedBorderColor =
+        borderColor ??
         saleFieldBorderSideColor(
           hasError: hasError,
           compact: compact,
@@ -222,8 +224,7 @@ class _SaleTextFieldState extends State<SaleTextField> {
   Widget build(BuildContext context) {
     final fieldHeight =
         widget.controlHeight ?? saleFieldControlHeight(compact: widget.compact);
-    final fontSize =
-        widget.style?.fontSize ?? (widget.compact ? 12.0 : 14.0);
+    final fontSize = widget.style?.fontSize ?? (widget.compact ? 12.0 : 14.0);
     final fieldTextStyle = (widget.style ?? saleFieldTextStyle).copyWith(
       fontSize: fontSize,
       height: 1,

@@ -33,9 +33,7 @@ void main() {
       final ranked = GstTaxRateSearch.filterAndRank(options, '18');
       expect(ranked.isNotEmpty, isTrue);
       expect(
-        ranked
-            .take(4)
-            .any((o) => o.title.contains('18%') || o.percent == 18),
+        ranked.take(4).any((o) => o.title.contains('18%') || o.percent == 18),
         isTrue,
       );
     });

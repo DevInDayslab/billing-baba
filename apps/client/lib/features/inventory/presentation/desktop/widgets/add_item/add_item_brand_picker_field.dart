@@ -214,8 +214,7 @@ class _AddItemBrandPickerFieldState extends State<AddItemBrandPickerField> {
         (widget.borderless
             ? saleFloatingLabelInputLineHeight
             : saleFieldHeight);
-    final shellHeight =
-        _isOpen ? FormSpacing.inputHeight : closedHeight;
+    final shellHeight = _isOpen ? FormSpacing.inputHeight : closedHeight;
     final display = widget.selectedBrandName ?? '';
 
     return CompositedTransformTarget(

@@ -47,6 +47,43 @@ class PartyPaymentLedgerLocalSync {
     }
   }
 
+  /// Removes ledger copies of payments the server no longer has.
+  ///
+  /// [serverIds] must be the complete list of live server payments for
+  /// [direction]. A local copy is kept when it is still waiting to upload
+  /// ([pendingIds]) or was written after [listedAt] minus [clockSkew] — a
+  /// payment saved while the list was loading is not on that list yet.
+  /// Returns the number of copies removed.
+  Future<int> removeStaleMirrors({
+    required String businessId,
+    required String direction,
+    required Set<String> serverIds,
+    required Set<String> pendingIds,
+    required DateTime listedAt,
+    Duration clockSkew = const Duration(minutes: 10),
+  }) async {
+    final cutoff = listedAt.toUtc().subtract(clockSkew);
+    final mirrors = direction == 'received'
+        ? await _salesLocal.listLiveIdsByType(
+            businessId: businessId,
+            documentType: paymentInDocumentType,
+          )
+        : await _purchaseLocal.listLiveIdsByType(
+            businessId: businessId,
+            documentType: paymentOutDocumentType,
+          );
+
+    var removed = 0;
+    for (final mirror in mirrors) {
+      if (serverIds.contains(mirror.id)) continue;
+      if (pendingIds.contains(mirror.id)) continue;
+      if (!mirror.createdAt.toUtc().isBefore(cutoff)) continue;
+      await softDeletePayment(paymentId: mirror.id, direction: direction);
+      removed += 1;
+    }
+    return removed;
+  }
+
   Future<void> _upsertPaymentIn({
     required String businessId,
     required PaymentDto payment,
@@ -110,10 +147,11 @@ class PartyPaymentLedgerLocalSync {
   String _documentDateFromPayment(String paymentDate) {
     final parsed = DateTime.tryParse(paymentDate);
     if (parsed != null) {
-      return DateTime(parsed.year, parsed.month, parsed.day)
-          .toIso8601String()
-          .split('T')
-          .first;
+      return DateTime(
+        parsed.year,
+        parsed.month,
+        parsed.day,
+      ).toIso8601String().split('T').first;
     }
     final trimmed = paymentDate.trim();
     if (trimmed.length >= 10) return trimmed.substring(0, 10);

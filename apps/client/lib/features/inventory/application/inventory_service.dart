@@ -418,6 +418,15 @@ class InventoryService {
     }
   }
 
+  /// Whether another active item already has this name (duplicates allowed).
+  Future<bool> hasActiveItemNameConflict(
+    String name, {
+    String? excludeItemId,
+  }) => _repository.hasActiveItemNameConflict(
+    name,
+    excludeItemId: excludeItemId,
+  );
+
   Future<void> replaceItemAlternatives(
     String itemId,
     List<String> alternativeItemIds,
@@ -941,8 +950,9 @@ class InventoryService {
 
     final shelf = RackLocationCapacity.toShelf(rackCapacity ?? 0);
     final rackValue = rack?.trim();
-    final rackPayload =
-        rackValue == null || rackValue.isEmpty ? null : rackValue;
+    final rackPayload = rackValue == null || rackValue.isEmpty
+        ? null
+        : rackValue;
 
     try {
       final remote = await _repository.refreshItemLocationsFromRemote(itemId);
@@ -1221,6 +1231,22 @@ class InventoryService {
     }
   }
 
+  /// Active items of [businessId] read from local storage only. Works for any
+  /// business on this device, not just the open one (no session switch).
+  Future<List<InventoryItem>> loadCachedItemsOfBusiness(
+    String businessId,
+  ) async {
+    final id = businessId.trim();
+    if (id.isEmpty) return const [];
+    final dtos = await _repository.listLocalItemsOfBusiness(id);
+    if (dtos.isEmpty) return const [];
+    final stock = await _repository.localStockQuantitiesOfBusiness(id);
+    return [
+      for (final dto in dtos)
+        ItemMapper.fromListDto(dto, quantity: stock[dto.id]),
+    ];
+  }
+
   Future<List<InventoryItem>> _mapItemDtosToInventoryItems(
     List<ItemListDto> itemDtos,
   ) async {
@@ -1343,6 +1369,57 @@ class InventoryService {
       InventoryErrorMapper.mapAndThrow(error);
     } on Object {
       rethrow;
+    }
+  }
+
+  /// Merges imported values into an existing item: fills sale price, purchase
+  /// price and HSN where given, and adds [addQuantity] to stock as an
+  /// adjustment. Other fields on the item are left as they are.
+  Future<void> mergeImportedItem({
+    required InventoryItem item,
+    double salePrice = 0,
+    double purchasePrice = 0,
+    String hsnCode = '',
+    double addQuantity = 0,
+  }) async {
+    final hsn = hsnCode.trim();
+    final hasDetails = salePrice > 0 || purchasePrice > 0 || hsn.isNotEmpty;
+    try {
+      if (hasDetails) {
+        await _repository.updateItem(
+          item.id,
+          UpdateItemRequest(
+            salePrice: salePrice > 0 ? salePrice.toStringAsFixed(2) : null,
+            purchasePrice: purchasePrice > 0
+                ? purchasePrice.toStringAsFixed(2)
+                : null,
+            hsnCode: hsn.isNotEmpty ? hsn : null,
+          ),
+        );
+      }
+      if (addQuantity > 0 && item.type == ItemType.product) {
+        final godown = await getDefaultGodown();
+        if (godown == null) {
+          throw const InventoryException(
+            'No godown found to add the imported stock to.',
+          );
+        }
+        await createMovement(
+          CreateMovementRequest(
+            itemId: item.id,
+            godownId: godown.id,
+            movementType: 'adjustment',
+            quantityDelta: addQuantity.toString(),
+            costPerUnit: purchasePrice > 0
+                ? purchasePrice.toStringAsFixed(2)
+                : null,
+            notes: 'Merged from Excel import',
+            unit: item.baseUnitShortName,
+          ),
+        );
+      }
+    } on DioException catch (error) {
+      InventoryErrorMapper.mapAndThrow(error);
     }
   }
 
@@ -1637,8 +1714,7 @@ class InventoryService {
     final movements = await _repository.listLocalMovementsForItem(itemId);
     return movements.fold<double>(
       0,
-      (sum, movement) =>
-          sum + (double.tryParse(movement.quantityDelta) ?? 0),
+      (sum, movement) => sum + (double.tryParse(movement.quantityDelta) ?? 0),
     );
   }
 

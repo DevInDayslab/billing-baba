@@ -118,6 +118,7 @@ class _BusinessCardState extends State<BusinessCard> {
   static const _currentBadgeColor = Color(0xFFFF9800);
   static const _borderColor = Color(0xFFE8EAED);
   static final _createdDateFormat = DateFormat('d MMM yyyy');
+  static final _lastTxnFormat = DateFormat('d MMM yyyy, h:mm a');
   static final _currencyFormat = NumberFormat.currency(
     locale: 'en_IN',
     symbol: '₹',
@@ -269,6 +270,32 @@ class _BusinessCardState extends State<BusinessCard> {
                       height: 1.35,
                     ),
                   ),
+                  if (entry.lastSaleAt != null) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 13,
+                          color: AppColors.textSecondary.withValues(alpha: 0.8),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Last transaction: '
+                          '${_lastTxnFormat.format(entry.lastSaleAt!.toLocal())}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: AppColors.textSecondary.withValues(
+                                  alpha: 0.85,
+                                ),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (!entry.relationship.isOwner &&
                       (entry.ownerName?.isNotEmpty ?? false)) ...[
                     const SizedBox(height: 2),
@@ -333,7 +360,8 @@ class _BusinessCardState extends State<BusinessCard> {
               syncOn: syncOn,
               backupUi: backupUi,
               onPressed: widget.onSyncToggle,
-              enabled: widget.onSyncToggle != null &&
+              enabled:
+                  widget.onSyncToggle != null &&
                   !(isInvitePending && !isExpired) &&
                   !isExpired,
             ),
@@ -404,7 +432,8 @@ class _CompanySyncCloudButton extends StatelessWidget {
   String get _tooltipMessage {
     final phase = backupUi.phase;
     if (phase == CompanyBackupPhase.syncing) return 'Backing up…';
-    if (phase == CompanyBackupPhase.failed) return 'Backup failed · Tap to turn sync on';
+    if (phase == CompanyBackupPhase.failed)
+      return 'Backup failed · Tap to turn sync on';
     if (phase == CompanyBackupPhase.succeeded && backupUi.completedAt != null) {
       final at = _timeFormat.format(backupUi.completedAt!);
       return 'Backed up · $at';

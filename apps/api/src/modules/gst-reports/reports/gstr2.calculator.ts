@@ -26,10 +26,7 @@ export function buildGstr2Report(dataset: GstDataset): GstReportEnvelope {
     bill_date: doc.documentDate.toISOString(),
     value: doc.totalAmount,
     taxable_value: formatPaise(
-      doc.lines.reduce(
-        (s, l) => addPaise(s, lineTaxablePaise(l)),
-        BigInt(0),
-      ),
+      doc.lines.reduce((s, l) => addPaise(s, lineTaxablePaise(l)), BigInt(0)),
     ),
     original_bill_no: doc.originalDocumentNumber ?? '',
     original_bill_date: doc.originalDocumentDate?.toISOString() ?? '',

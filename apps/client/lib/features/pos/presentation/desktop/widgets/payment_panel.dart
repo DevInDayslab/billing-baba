@@ -63,7 +63,9 @@ class _PaymentPanelState extends ConsumerState<PaymentPanel> {
   }
 
   void _selectCustomer(PosCustomer customer) {
-    ref.read(posCartProvider().notifier).setCustomerName(
+    ref
+        .read(posCartProvider().notifier)
+        .setCustomerName(
           customer.name,
           partyId: customer.id,
         );

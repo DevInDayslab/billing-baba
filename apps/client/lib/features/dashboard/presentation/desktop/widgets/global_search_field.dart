@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/dashboard/application/global_search_navigation.dart';
 import 'package:billing_baba/features/dashboard/application/global_search_provider.dart';
 import 'package:billing_baba/features/dashboard/models/global_search_result.dart';
-import 'package:billing_baba/features/search/application/global_search_rotating_hints.dart';
 import 'package:billing_baba/shared/utils/debouncer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,38 +20,16 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
   final _debouncer = Debouncer();
   OverlayEntry? _overlayEntry;
   var _focused = false;
-  var _hintIndex = 0;
-  Timer? _hintTimer;
 
   @override
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocusChange);
     _controller.addListener(_onTextChange);
-    _hintTimer = Timer.periodic(
-      GlobalSearchRotatingHints.rotationInterval,
-      (_) => _advanceHint(),
-    );
   }
 
   void _onTextChange() {
     if (mounted) setState(() {});
-  }
-
-  void _advanceHint() {
-    if (!mounted || _focusNode.hasFocus || _controller.text.isNotEmpty) {
-      return;
-    }
-    final count = GlobalSearchRotatingHints.hints.length;
-    if (count <= 1) return;
-    setState(() {
-      _hintIndex = (_hintIndex + 1) % count;
-    });
-  }
-
-  String? get _idleHintText {
-    if (_focused || _controller.text.isNotEmpty) return null;
-    return GlobalSearchRotatingHints.hints[_hintIndex];
   }
 
   void _onFocusChange() {
@@ -69,7 +44,6 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
   @override
   void dispose() {
     _removeOverlay();
-    _hintTimer?.cancel();
     _debouncer.dispose();
     _focusNode.removeListener(_onFocusChange);
     _controller.removeListener(_onTextChange);
@@ -156,7 +130,7 @@ class _GlobalSearchFieldState extends ConsumerState<GlobalSearchField> {
         focusNode: _focusNode,
         onChanged: _onQueryChanged,
         decoration: InputDecoration(
-          hintText: _idleHintText,
+          hintText: 'Search anything',
           hintStyle: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 13,

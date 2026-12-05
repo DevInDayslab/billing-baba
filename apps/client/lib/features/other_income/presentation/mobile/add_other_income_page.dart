@@ -30,7 +30,8 @@ class MobileAddOtherIncomePage extends ConsumerStatefulWidget {
       _MobileAddOtherIncomePageState();
 }
 
-class _MobileAddOtherIncomePageState extends ConsumerState<MobileAddOtherIncomePage> {
+class _MobileAddOtherIncomePageState
+    extends ConsumerState<MobileAddOtherIncomePage> {
   final _descriptionController = TextEditingController();
   final _amountController = TextEditingController();
   final _incomeNumberController = TextEditingController();
@@ -123,7 +124,9 @@ class _MobileAddOtherIncomePageState extends ConsumerState<MobileAddOtherIncomeP
 
   @override
   Widget build(BuildContext context) {
-    final form = ref.watch(addOtherIncomeFormProvider(incomeId: widget.incomeId));
+    final form = ref.watch(
+      addOtherIncomeFormProvider(incomeId: widget.incomeId),
+    );
     final notifier = ref.read(
       addOtherIncomeFormProvider(incomeId: widget.incomeId).notifier,
     );

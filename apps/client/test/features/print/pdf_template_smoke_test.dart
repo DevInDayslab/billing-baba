@@ -145,32 +145,35 @@ void main() {
       expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     });
 
-    test('delivery challan without pricing omits commercial pricing layout', () {
-      final invoice = _commercialFixture();
-      final document = PrintableDocument(
-        kind: PrintableDocumentKind.deliveryChallan,
-        request: const PrintRequest.deliveryChallan('dc-1'),
-        company: invoice.company,
-        party: invoice.party,
-        lines: invoice.lines,
-        metadata: const PrintableMetadata(
-          documentNumber: 'DC-001',
-          documentSeries: 'DC',
-          documentDate: '2026-07-05',
-          status: 'finalized',
-        ),
-        totals: invoice.totals,
-        taxSummary: invoice.taxSummary,
-        assets: invoice.assets,
-        deliveryChallanShowPricing: false,
-      );
+    test(
+      'delivery challan without pricing omits commercial pricing layout',
+      () {
+        final invoice = _commercialFixture();
+        final document = PrintableDocument(
+          kind: PrintableDocumentKind.deliveryChallan,
+          request: const PrintRequest.deliveryChallan('dc-1'),
+          company: invoice.company,
+          party: invoice.party,
+          lines: invoice.lines,
+          metadata: const PrintableMetadata(
+            documentNumber: 'DC-001',
+            documentSeries: 'DC',
+            documentDate: '2026-07-05',
+            status: 'finalized',
+          ),
+          totals: invoice.totals,
+          taxSummary: invoice.taxSummary,
+          assets: invoice.assets,
+          deliveryChallanShowPricing: false,
+        );
 
-      final config = CommercialDocumentLayoutConfig.forDocument(document);
+        final config = CommercialDocumentLayoutConfig.forDocument(document);
 
-      expect(config.showLinePricing, isFalse);
-      expect(config.showTaxSummary, isFalse);
-      expect(config.showAmountInWords, isFalse);
-    });
+        expect(config.showLinePricing, isFalse);
+        expect(config.showTaxSummary, isFalse);
+        expect(config.showAmountInWords, isFalse);
+      },
+    );
 
     test('A4CommercialDocumentTemplate paginates 100+ line items', () async {
       final lines = List<PrintableLineItem>.generate(120, (index) {

@@ -231,7 +231,9 @@ class AddOtherIncomeForm extends _$AddOtherIncomeForm {
   void updatePaymentReference(String reference) {
     final payments = [...state.payments];
     if (payments.isEmpty) {
-      payments.add(OtherIncomePaymentEntry(type: 'Cash', referenceNo: reference));
+      payments.add(
+        OtherIncomePaymentEntry(type: 'Cash', referenceNo: reference),
+      );
     } else {
       payments[0] = payments[0].copyWith(referenceNo: reference);
     }

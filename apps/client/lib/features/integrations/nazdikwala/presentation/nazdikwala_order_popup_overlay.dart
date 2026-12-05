@@ -1,9 +1,10 @@
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_order_popup_provider.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_new_order_popup.dart';
+import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_notification_toasts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// App-shell overlay that shows pending Nazdikwala marketplace orders.
+/// App-shell overlay for pending Nazdikwala orders and new notifications.
 class NazdikwalaOrderPopupOverlay extends ConsumerWidget {
   const NazdikwalaOrderPopupOverlay({
     required this.child,
@@ -21,6 +22,11 @@ class NazdikwalaOrderPopupOverlay extends ConsumerWidget {
       fit: StackFit.expand,
       children: [
         child,
+        const Positioned(
+          top: 56,
+          right: 16,
+          child: SafeArea(child: NazdikwalaNotificationToasts()),
+        ),
         if (order != null)
           Positioned(
             right: 24,

@@ -8,7 +8,9 @@ export function zeroPaise(): MoneyPaise {
   return BigInt(0);
 }
 
-export function parseMoneyToPaise(value: string | number | null | undefined): MoneyPaise {
+export function parseMoneyToPaise(
+  value: string | number | null | undefined,
+): MoneyPaise {
   if (value === null || value === undefined || value === '') {
     return zeroPaise();
   }

@@ -6,6 +6,7 @@ import 'package:billing_baba/features/parties/models/delete_status_dto.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/models/party_type_filter.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/add_party_dialog.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_change_group_dialog.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_delete_dialogs.dart';
 import 'package:billing_baba/features/purchases/presentation/desktop/widgets/payment_out_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/payment_in_dialog.dart';
@@ -28,6 +29,64 @@ abstract final class PartyActions {
     PartyModel party,
   ) async {
     await showEditPartyDialog(context, party: party);
+  }
+
+  static Future<void> changeGroup(
+    BuildContext context,
+    WidgetRef ref,
+    PartyModel party,
+  ) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final group = await showChangePartyGroupDialog(context, party: party);
+    if (group == null || group == party.partyGroup.trim()) return;
+
+    try {
+      await ref
+          .read(partyListProvider.notifier)
+          .updatePartyGroup(
+            party.id,
+            group,
+          );
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Moved "${party.name}" to $group.',
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+          backgroundColor: _successSnackBarColor,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } on PartyOfflineException {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Group change saved offline. It will sync when you are back online.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      ref.invalidate(partyListProvider);
+    } on PartyException catch (e) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } on Object catch (_) {
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('Unable to change group.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   static Future<void> delete(

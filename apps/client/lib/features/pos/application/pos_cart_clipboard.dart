@@ -16,11 +16,12 @@ class PosCartPasteResult {
   bool get anyPasted => pastedLineCount > 0;
 }
 
-typedef PosCartQuantityGuard = bool Function(
-  PosItem item,
-  int targetQty, {
-  required bool allowInsufficientStock,
-});
+typedef PosCartQuantityGuard =
+    bool Function(
+      PosItem item,
+      int targetQty, {
+      required bool allowInsufficientStock,
+    });
 
 typedef PosItemResolver = PosItem Function(PosItem item);
 

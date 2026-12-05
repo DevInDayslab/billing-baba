@@ -106,8 +106,9 @@ class ItemOpeningStockLocalApplier {
       );
     }
 
-    final movementType =
-        currentStock == 0 && delta > 0 ? 'opening' : 'adjustment';
+    final movementType = currentStock == 0 && delta > 0
+        ? 'opening'
+        : 'adjustment';
 
     await _stockLocal.recordDocumentMovement(
       movementId: _uuid.v4(),
@@ -192,7 +193,9 @@ class ItemOpeningStockLocalApplier {
     return _godowns.getDefaultGodownId(businessId);
   }
 
-  static Map<String, dynamic> openingFieldsFromCreate(CreateItemRequest request) {
+  static Map<String, dynamic> openingFieldsFromCreate(
+    CreateItemRequest request,
+  ) {
     return {
       if (request.openingQuantity != null)
         'opening_quantity': request.openingQuantity,
@@ -204,7 +207,9 @@ class ItemOpeningStockLocalApplier {
     };
   }
 
-  static Map<String, dynamic> openingFieldsFromUpdate(UpdateItemRequest request) {
+  static Map<String, dynamic> openingFieldsFromUpdate(
+    UpdateItemRequest request,
+  ) {
     return {
       if (request.openingQuantity != null)
         'opening_quantity': request.openingQuantity,

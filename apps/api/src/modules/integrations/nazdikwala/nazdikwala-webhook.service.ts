@@ -7,6 +7,7 @@ import { godowns, items, itemUnits } from '../../../db/schema/inventory/tables';
 import { recordMovementAndUpdateStock } from '../../inventory/inventory-stock.service';
 import { NazdikwalaIntegrationRepository } from './nazdikwala-integration.repository';
 import { emitNazdikwalaAvailability } from './nazdikwala-event-emitter';
+import { applyNazdikwalaOrderSnapshot } from './nazdikwala-online-order-snapshot';
 
 type OrderWebhookBody = {
   schema_version?: number;
@@ -43,7 +44,10 @@ export class NazdikwalaWebhookService {
       throw new AppError('VALIDATION_ERROR', 'external_order_id required', 400);
     }
 
-    const existing = await this.repo.findOnlineOrder(businessId, externalOrderId);
+    const existing = await this.repo.findOnlineOrder(
+      businessId,
+      externalOrderId,
+    );
     if (!isNew && existing) {
       return {
         accepted: true,
@@ -52,20 +56,10 @@ export class NazdikwalaWebhookService {
       };
     }
 
-    const orderPayload = (data.order_payload ?? {}) as Record<string, unknown>;
-    const totals = (orderPayload.totals ?? {}) as Record<string, unknown>;
-    const totalMinor = Number(totals.total_minor ?? 0);
-    const totalAmount = (totalMinor / 100).toFixed(2);
-
-    const bbStatus = String(data.bb_online_order_status ?? 'pending');
-    const status = normalizeBbOrderStatus(bbStatus);
-
-    const row = await this.repo.upsertOnlineOrder({
-      businessId,
-      externalOrderId,
-      status,
-      totalAmount,
-      orderPayload,
+    const row = await applyNazdikwalaOrderSnapshot(this.repo, businessId, {
+      external_order_id: externalOrderId,
+      bb_online_order_status: String(data.bb_online_order_status ?? 'pending'),
+      order_payload: (data.order_payload ?? {}) as Record<string, unknown>,
     });
 
     return {
@@ -86,7 +80,9 @@ export class NazdikwalaWebhookService {
     const isNew = await this.repo.tryInsertInboundEvent({
       integrationId,
       eventId,
-      eventType: String(body.event_type ?? 'sync.inventory.movement_intent_requested'),
+      eventType: String(
+        body.event_type ?? 'sync.inventory.movement_intent_requested',
+      ),
     });
     if (!isNew) {
       return { accepted: true, duplicate: true };
@@ -121,7 +117,13 @@ export class NazdikwalaWebhookService {
       quantity,
     );
     if (baseQty === null) {
-      throw new AppError('UNIT_NOT_MAPPED', 'Unit not mapped for item', 422, null, false);
+      throw new AppError(
+        'UNIT_NOT_MAPPED',
+        'Unit not mapped for item',
+        422,
+        null,
+        false,
+      );
     }
 
     const [godown] = await db
@@ -157,15 +159,6 @@ export class NazdikwalaWebhookService {
 
     return { accepted: true };
   }
-}
-
-function normalizeBbOrderStatus(
-  status: string,
-): 'pending' | 'accepted' | 'rejected' | 'completed' {
-  if (status === 'accepted') return 'accepted';
-  if (status === 'rejected') return 'rejected';
-  if (status === 'completed') return 'completed';
-  return 'pending';
 }
 
 async function resolveQuantityInBaseUnit(

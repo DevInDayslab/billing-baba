@@ -57,7 +57,9 @@ import {
 export class NazdikwalaIntegrationService {
   private readonly repo: NazdikwalaIntegrationRepository;
 
-  private async resolveBusinessLogoUrl(businessId: string): Promise<string | null> {
+  private async resolveBusinessLogoUrl(
+    businessId: string,
+  ): Promise<string | null> {
     const branding = await this.repo.findBusinessBranding(businessId);
     if (!branding) {
       return null;
@@ -69,8 +71,7 @@ export class NazdikwalaIntegrationService {
         const urls = await storage.resolveReadyAssetUrls([
           { businessId, assetId: branding.logoMediaAssetId },
         ]);
-        logoUrl =
-          urls.get(branding.logoMediaAssetId)?.trim() ?? logoUrl;
+        logoUrl = urls.get(branding.logoMediaAssetId)?.trim() ?? logoUrl;
       } catch {
         // ponytail: fall back to stored logo_url when signed URL resolution fails
       }
@@ -119,8 +120,7 @@ export class NazdikwalaIntegrationService {
 
     const existing = await this.repo.findByBusinessId(input.businessId);
     const integration =
-      existing ??
-      (await this.repo.upsertPendingIntegration(input.businessId));
+      existing ?? (await this.repo.upsertPendingIntegration(input.businessId));
     if (integration.status === 'connected') {
       throw IntegrationErrors.alreadyConnected();
     }
@@ -133,7 +133,10 @@ export class NazdikwalaIntegrationService {
       challengeCode,
       integrationCfg,
     );
-    const codeLookupHash = hashChallengeCodeLookup(challengeCode, integrationCfg);
+    const codeLookupHash = hashChallengeCodeLookup(
+      challengeCode,
+      integrationCfg,
+    );
     const expiresAt = new Date(
       Date.now() + integrationCfg.operational.challengeTtlMinutes * 60_000,
     );
@@ -223,9 +226,8 @@ export class NazdikwalaIntegrationService {
       const lookupHash =
         codeLookupHash ??
         hashChallengeCodeLookup(input.challengeCode, this.integrationConfig());
-      const matches = await this.repo.findActiveChallengesByCodeLookupHash(
-        lookupHash,
-      );
+      const matches =
+        await this.repo.findActiveChallengesByCodeLookupHash(lookupHash);
       if (matches.length !== 1) {
         throw IntegrationErrors.challengeInvalid();
       }
@@ -278,8 +280,9 @@ export class NazdikwalaIntegrationService {
     const businessDisplayName =
       (await this.repo.findBusinessDisplayName(challenge.businessId)) ??
       'Billing Baba business';
-    const businessLogoUrl =
-      await this.resolveBusinessLogoUrl(challenge.businessId);
+    const businessLogoUrl = await this.resolveBusinessLogoUrl(
+      challenge.businessId,
+    );
 
     return {
       schema_version: 1 as const,
@@ -391,8 +394,9 @@ export class NazdikwalaIntegrationService {
     const businessDisplayName =
       (await this.repo.findBusinessDisplayName(challenge.businessId)) ??
       'Billing Baba business';
-    const businessLogoUrl =
-      await this.resolveBusinessLogoUrl(challenge.businessId);
+    const businessLogoUrl = await this.resolveBusinessLogoUrl(
+      challenge.businessId,
+    );
 
     const summary = {
       schema_version: 1 as const,
@@ -500,7 +504,10 @@ export class NazdikwalaIntegrationService {
 
     const db = getDb()!;
     const partnerSecret = generatePartnerSecret();
-    const ciphertext = encryptPartnerSecret(this.integrationConfig(), partnerSecret);
+    const ciphertext = encryptPartnerSecret(
+      this.integrationConfig(),
+      partnerSecret,
+    );
 
     await db.transaction(async (tx) => {
       const txRepo = new NazdikwalaIntegrationRepository(tx);
@@ -527,10 +534,7 @@ export class NazdikwalaIntegrationService {
           credentialRole: 'sign_outbound',
         });
       }
-      assertTransition(
-        integration.status as IntegrationStatus,
-        'connected',
-      );
+      assertTransition(integration.status as IntegrationStatus, 'connected');
       const connectedAt = new Date();
       const settingsPatch: Record<string, unknown> = {
         nazdikwala_connected_at: connectedAt.toISOString(),
@@ -561,12 +565,16 @@ export class NazdikwalaIntegrationService {
       }
       settingsPatch.nazdikwala_vendor_verified =
         input.nazdikwalaVendorVerified === true;
-      await txRepo.updateIntegrationStatus(integration.integrationId, 'connected', {
-        nazdikwalaVendorId: input.nazdikwalaVendorId,
-        lastEventAt: connectedAt,
-        lastError: null,
-        settings: settingsPatch,
-      });
+      await txRepo.updateIntegrationStatus(
+        integration.integrationId,
+        'connected',
+        {
+          nazdikwalaVendorId: input.nazdikwalaVendorId,
+          lastEventAt: connectedAt,
+          lastError: null,
+          settings: settingsPatch,
+        },
+      );
     });
 
     const summary = {
@@ -608,17 +616,17 @@ export class NazdikwalaIntegrationService {
   }
 
   async linkedBusinessDisplayForVendor(nazdikwalaVendorId: string) {
-    const integration = await this.repo.findConnectedVendorConflict(
-      nazdikwalaVendorId,
-    );
+    const integration =
+      await this.repo.findConnectedVendorConflict(nazdikwalaVendorId);
     if (!integration) {
       throw IntegrationErrors.integrationNotFound();
     }
     const name =
       (await this.repo.findBusinessDisplayName(integration.businessId)) ??
       'Billing Baba business';
-    const businessLogoUrl =
-      await this.resolveBusinessLogoUrl(integration.businessId);
+    const businessLogoUrl = await this.resolveBusinessLogoUrl(
+      integration.businessId,
+    );
     return {
       schema_version: 1 as const,
       business_display_name: name,
@@ -666,17 +674,21 @@ export class NazdikwalaIntegrationService {
     }
     const connectedAt =
       typeof settings.nazdikwala_connected_at === 'string' &&
-      settings.nazdikwala_connected_at.trim().length > 0 ?
-        undefined
-      : integration.updatedAt;
+      settings.nazdikwala_connected_at.trim().length > 0
+        ? undefined
+        : integration.updatedAt;
     const patch = settingsPatchFromVendorProfile(profile, {
       connectedAt,
       force: options?.force === true,
     });
-    await this.repo.updateIntegrationStatus(integration.integrationId, 'connected', {
-      ...(options?.touchLastEventAt ? { lastEventAt: new Date() } : {}),
-      settings: patch,
-    });
+    await this.repo.updateIntegrationStatus(
+      integration.integrationId,
+      'connected',
+      {
+        ...(options?.touchLastEventAt ? { lastEventAt: new Date() } : {}),
+        settings: patch,
+      },
+    );
     return { settings: { ...settings, ...patch }, profile };
   }
 
@@ -738,9 +750,13 @@ export class NazdikwalaIntegrationService {
     if (input.orderPopupsEnabled !== undefined) {
       settingsPatch.order_popups_enabled = input.orderPopupsEnabled;
     }
-    await this.repo.updateIntegrationStatus(integration.integrationId, 'connected', {
-      settings: settingsPatch,
-    });
+    await this.repo.updateIntegrationStatus(
+      integration.integrationId,
+      'connected',
+      {
+        settings: settingsPatch,
+      },
+    );
     const currentSettings =
       (integration.settings as Record<string, unknown> | undefined) ?? {};
     const merged = { ...currentSettings, ...settingsPatch };
@@ -764,9 +780,8 @@ export class NazdikwalaIntegrationService {
   }
 
   async platformResyncVendorDisplay(nazdikwalaVendorId: string) {
-    const integration = await this.repo.findConnectedVendorConflict(
-      nazdikwalaVendorId,
-    );
+    const integration =
+      await this.repo.findConnectedVendorConflict(nazdikwalaVendorId);
     if (!integration) {
       throw IntegrationErrors.integrationNotFound();
     }
@@ -888,13 +903,11 @@ export class NazdikwalaIntegrationService {
         },
       };
     }
-    if (
-      integration.status === 'connected' &&
-      integration.nazdikwalaVendorId
-    ) {
+    if (integration.status === 'connected' && integration.nazdikwalaVendorId) {
       const reconciled = await this.reconcilePeerDisconnected(integration);
       if (reconciled) {
-        integration = (await this.repo.findByBusinessId(businessId)) ?? integration;
+        integration =
+          (await this.repo.findByBusinessId(businessId)) ?? integration;
       }
     }
     let settings =
@@ -910,8 +923,7 @@ export class NazdikwalaIntegrationService {
           status: integration.status.toUpperCase(),
           integration_id: integration.integrationId,
           nazdikwala_vendor_id: integration.nazdikwalaVendorId,
-          last_event_at:
-            integration.lastEventAt?.toISOString() ?? null,
+          last_event_at: integration.lastEventAt?.toISOString() ?? null,
           last_error: integration.lastError,
           link_health: integration.lastError ? 'error' : 'degraded',
         },
@@ -950,22 +962,18 @@ export class NazdikwalaIntegrationService {
         connected_at: display.connectedAt,
         last_event_at: lastEventAt?.toISOString() ?? null,
         last_error: connected ? null : integration.lastError,
-        link_health:
-          connected ?
-            'ok'
-          : integration.lastError ?
-            'error'
-          : 'degraded',
+        link_health: connected
+          ? 'ok'
+          : integration.lastError
+            ? 'error'
+            : 'degraded',
         sync_status_message: connected ? 'In sync' : null,
         order_popups_enabled: settings.order_popups_enabled === true,
       },
     };
   }
 
-  async disconnect(input: {
-    businessId: string;
-    accountId: string;
-  }) {
+  async disconnect(input: { businessId: string; accountId: string }) {
     const integration = await this.repo.findByBusinessId(input.businessId);
     if (!integration) {
       throw IntegrationErrors.integrationNotFound();
@@ -1039,9 +1047,8 @@ export class NazdikwalaIntegrationService {
   }
 
   async platformDisconnectByVendor(nazdikwalaVendorId: string) {
-    const integration = await this.repo.findConnectedVendorConflict(
-      nazdikwalaVendorId,
-    );
+    const integration =
+      await this.repo.findConnectedVendorConflict(nazdikwalaVendorId);
     if (!integration) {
       return {
         schema_version: 1 as const,
@@ -1119,10 +1126,7 @@ export class NazdikwalaIntegrationService {
         integration.integrationId,
         'DISCONNECTED',
       );
-      assertTransition(
-        integration.status as 'connected',
-        'disconnected',
-      );
+      assertTransition(integration.status as 'connected', 'disconnected');
       await txRepo.updateIntegrationStatus(
         integration.integrationId,
         'disconnected',
@@ -1179,11 +1183,14 @@ export class NazdikwalaIntegrationService {
     }
 
     const partnerSecret = generatePartnerSecret();
-    const ciphertext = encryptPartnerSecret(this.integrationConfig(), partnerSecret);
+    const ciphertext = encryptPartnerSecret(
+      this.integrationConfig(),
+      partnerSecret,
+    );
     const graceExpiresAt = new Date(
       Date.now() +
         this.integrationConfig().operational.credentialRotationGraceHours *
-        3_600_000,
+          3_600_000,
     );
 
     const db = getDb()!;
@@ -1196,7 +1203,9 @@ export class NazdikwalaIntegrationService {
         status: 'active',
       });
       if (!newCred) {
-        throw IntegrationErrors.invalidState('Partner credential insert failed');
+        throw IntegrationErrors.invalidState(
+          'Partner credential insert failed',
+        );
       }
       await txRepo.markOtherCredentialsRotating(
         integration.integrationId,
@@ -1285,7 +1294,10 @@ export class NazdikwalaIntegrationService {
     }
 
     const partnerSecret = generatePartnerSecret();
-    const ciphertext = encryptPartnerSecret(this.integrationConfig(), partnerSecret);
+    const ciphertext = encryptPartnerSecret(
+      this.integrationConfig(),
+      partnerSecret,
+    );
     const db = getDb()!;
 
     await db.transaction(async (tx) => {
@@ -1298,11 +1310,15 @@ export class NazdikwalaIntegrationService {
         status: 'active',
       });
       assertTransition('disconnected', 'connected');
-      await txRepo.updateIntegrationStatus(integration.integrationId, 'connected', {
-        nazdikwalaVendorId: input.nazdikwalaVendorId,
-        lastEventAt: new Date(),
-        lastError: null,
-      });
+      await txRepo.updateIntegrationStatus(
+        integration.integrationId,
+        'connected',
+        {
+          nazdikwalaVendorId: input.nazdikwalaVendorId,
+          lastEventAt: new Date(),
+          lastError: null,
+        },
+      );
     });
 
     const response = {
