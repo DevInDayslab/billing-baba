@@ -19,8 +19,16 @@ class NetworkConnectivityNotifier extends Notifier<bool> {
     ref.onDispose(() => unawaited(_subscription?.cancel()));
 
     _subscription = service.onConnectivityChanged.listen((results) {
-      state = _isConnected(results);
+      if (_isConnected(results)) {
+        _stopChecking();
+        state = true;
+        return;
+      }
+      // The system says "none": believe it only if the API host is also
+      // unreachable, and keep checking so the app comes back on its own.
+      unawaited(_confirmOffline());
     });
+    ref.onDispose(_stopChecking);
 
     unawaited(
       service.isConnected.then((connected) {
@@ -29,6 +37,29 @@ class NetworkConnectivityNotifier extends Notifier<bool> {
     );
 
     return true;
+  }
+
+  Timer? _recheck;
+
+  Future<void> _confirmOffline() async {
+    final reachable = await ConnectivityService.canReachApi();
+    if (!ref.mounted) return;
+    state = reachable;
+    if (reachable) {
+      _stopChecking();
+    } else {
+      _recheck ??= Timer.periodic(const Duration(seconds: 10), (_) async {
+        final back = await ConnectivityService().isConnected;
+        if (!ref.mounted || !back) return;
+        _stopChecking();
+        state = true;
+      });
+    }
+  }
+
+  void _stopChecking() {
+    _recheck?.cancel();
+    _recheck = null;
   }
 
   bool _isConnected(List<ConnectivityResult> results) {
