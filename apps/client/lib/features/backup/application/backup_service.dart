@@ -60,6 +60,14 @@ class BackupService {
     return exporter.export(businessId: businessId);
   }
 
+  /// Reads a backup's details without changing anything. Throws
+  /// [BackupRestoreException] when the file cannot be restored.
+  BillingBabaBackupManifest inspect(Uint8List archiveBytes) => BackupImporter(
+    storage: storage,
+    metadata: metadata,
+    paths: _paths,
+  ).validate(archiveBytes);
+
   /// Checks the backup and parks it; it is put in place on the next app
   /// start (see [PendingRestore]). The app must be restarted to finish.
   Future<BillingBabaBackupManifest> stageRestore(Uint8List archiveBytes) async {
