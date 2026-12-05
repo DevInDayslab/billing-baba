@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/backup/application/auto_backup_service.dart';
 import 'package:billing_baba/features/backup/application/backup_folder_settings.dart';
@@ -145,13 +147,14 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
 
     try {
       final service = await ref.read(backupServiceProvider.future);
-      final result = await service.restoreBackup(bytes);
+      await service.stageRestore(bytes);
       if (!mounted) return;
       setState(() {
+        _busy = false;
         _statusMessage =
-            'Restore complete for business ${result.manifest.businessId} '
-            '(${result.restoredQueueJobs} queue jobs, cursor preserved)';
+            'Backup ready. Restart Billing Baba to finish restoring.';
       });
+      await _showRestartToFinish();
     } on BackupRestoreException catch (error) {
       if (!mounted) return;
       setState(() => _statusMessage = 'Restore failed: $error');
@@ -161,6 +164,38 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _showRestartToFinish() async {
+    final isDesktop = !PlatformFileOutput.isMobile;
+    final quit = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Restart to finish restoring'),
+        content: Text(
+          isDesktop
+              ? 'The backup is ready. Billing Baba will put it in place the '
+                    'next time it starts. Changes made before restarting will '
+                    'be replaced.'
+              : 'The backup is ready. Close Billing Baba fully and open it '
+                    'again to finish. Changes made before then will be '
+                    'replaced.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Later'),
+          ),
+          if (isDesktop)
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Quit now'),
+            ),
+        ],
+      ),
+    );
+    if (quit ?? false) exit(0);
   }
 
   @override
