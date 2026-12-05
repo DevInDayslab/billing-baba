@@ -19,10 +19,6 @@ class DashboardViewState {
   /// The rest of the dashboard keeps the last rendered data.
   final bool isChartLoading;
 
-  /// True when the UI should show the "Working offline" strip — not during
-  /// a normal cache-first load while a background refresh is in flight.
-  bool get showsOfflineBanner => isCachedSnapshot && !isRefreshing;
-
   DashboardViewState copyWith({
     DashboardModel? dashboard,
     bool? isCachedSnapshot,

@@ -4,6 +4,18 @@ import 'package:flutter/foundation.dart';
 /// Why the app is read-only when it cannot confirm the licence online.
 enum ReadOnlyReason { offlineTooLong, planEnded, clockMovedBack, notVerified }
 
+/// User-facing explanation for [reason]: shown in the banner and wherever a
+/// blocked write reports its error.
+String readOnlyReasonMessage(ReadOnlyReason reason) => switch (reason) {
+  ReadOnlyReason.offlineTooLong || ReadOnlyReason.notVerified =>
+    'Read-only: connect to the internet to confirm your plan. '
+        'Your data is safe and you can still view everything.',
+  ReadOnlyReason.planEnded =>
+    'Your plan has ended. Connect to the internet to renew.',
+  ReadOnlyReason.clockMovedBack =>
+    'Your device date looks wrong. Connect to the internet to continue billing.',
+};
+
 /// What the device may do on the strength of its stored signed licence.
 @immutable
 sealed class OfflineLicenceState {
