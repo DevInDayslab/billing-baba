@@ -112,23 +112,14 @@ class AuthService {
       AuthDebugLogger.log(
         'loadStoredSession: access token expired — refreshing',
       );
-      final refreshed = await refreshStoredSession(
+      return refreshStoredSession(
         refreshToken: refreshToken,
         businessId: selectedId,
-      ).timeout(_startupNetworkTimeout, onTimeout: () => null);
-      // The access token always expires while the app is closed for more
-      // than a few minutes. Offline (or server down), keep the user signed in
-      // with the saved tokens; they refresh once the server is reachable.
-      // Tokens are only gone when the server rejected the session.
-      return refreshed ?? await _offlineSessionFromStoredTokens();
+      );
     }
 
     try {
-      final me = await _repository
-          .me(accessToken)
-          .timeout(
-            _startupNetworkTimeout,
-          );
+      final me = await _repository.me(accessToken);
       if (selectedId != null &&
           selectedId.isNotEmpty &&
           me.businesses.length > 1 &&
@@ -159,49 +150,25 @@ class AuthService {
         );
       }
       if (NetworkExceptionClassifier.isConnectivityError(e)) {
-        return _offlineSession(accessToken, refreshToken);
+        final storedPhone = _storage.read(StorageKeys.accountPhone) ?? '';
+        final phone = JwtUtils.phone(accessToken) ?? storedPhone;
+        // API JWTs use account_id / user_id — never `sub`.
+        final userId = JwtUtils.sessionUserId(accessToken) ?? 'offline';
+        return AuthSession(
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+          expiresIn: 0,
+          user: AuthUser(
+            id: userId,
+            phone: phone,
+            role: JwtUtils.role(accessToken),
+          ),
+          businesses: const [],
+        );
       }
       await clearSession();
       return null;
-    } on TimeoutException {
-      // Slow network: open with the saved session rather than signing out.
-      return _offlineSession(accessToken, refreshToken);
     }
-  }
-
-  /// Startup network calls give up after this, before the splash's own
-  /// limit, so a slow connection opens the app offline instead of signing
-  /// the user out.
-  static const _startupNetworkTimeout = Duration(seconds: 6);
-
-  Future<AuthSession?> _offlineSessionFromStoredTokens() async {
-    final access = await _storage.readSecure(StorageKeys.accessToken);
-    final refresh = await _storage.readSecure(StorageKeys.refreshToken);
-    if (access == null ||
-        refresh == null ||
-        access.isEmpty ||
-        refresh.isEmpty) {
-      return null;
-    }
-    AuthDebugLogger.log('loadStoredSession: server unreachable — offline');
-    return _offlineSession(access, refresh);
-  }
-
-  AuthSession _offlineSession(String accessToken, String refreshToken) {
-    final storedPhone = _storage.read(StorageKeys.accountPhone) ?? '';
-    final phone = JwtUtils.phone(accessToken) ?? storedPhone;
-    return AuthSession(
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-      expiresIn: 0,
-      user: AuthUser(
-        // API JWTs use account_id / user_id — never `sub`.
-        id: JwtUtils.sessionUserId(accessToken) ?? 'offline',
-        phone: phone,
-        role: JwtUtils.role(accessToken),
-      ),
-      businesses: const [],
-    );
   }
 
   Future<AuthSession?> refreshStoredSession({

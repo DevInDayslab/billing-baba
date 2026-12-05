@@ -1336,38 +1336,11 @@ class Auth extends _$Auth {
       rethrow;
     } on Object catch (e) {
       if (NetworkExceptionClassifier.isConnectivityError(e)) {
-        // Offline: the saved token always expires while the app is closed,
-        // so reopen the company it was issued for and refresh once online.
-        // Another company needs the server to issue a token for it.
-        if (await _openLastCompanyOffline(businessId)) return;
         BusinessSelectionRetryGuard.recordConnectivityFailure(businessId, e);
       }
       BusinessOpenDebugLog.step('selectBusiness', 'failed ($e)');
       throw BusinessSelectionFailed(_messageFromError(e));
     }
-  }
-
-  Future<bool> _openLastCompanyOffline(String businessId) async {
-    final session = state.session;
-    if (session == null) return false;
-    final storage = await ref.read(storageServiceProvider.future);
-    final token = await storage.readSecure(StorageKeys.accessToken);
-    final role = JwtUtils.role(token);
-    if (JwtUtils.businessId(token) != businessId ||
-        role == null ||
-        role.isEmpty) {
-      return false;
-    }
-    BusinessOpenDebugLog.step('selectBusiness', 'offline — last company');
-    _commitState(
-      state.copyWith(
-        status: AuthStatus.authenticated,
-        session: session.copyWith(user: session.user.copyWith(role: role)),
-        clearError: true,
-      ),
-    );
-    BusinessSelectionRetryGuard.recordSuccess(businessId);
-    return true;
   }
 
   Future<bool> _isJwtScopedToBusiness(String businessId) async {
