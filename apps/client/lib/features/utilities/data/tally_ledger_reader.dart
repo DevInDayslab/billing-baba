@@ -2,7 +2,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:billing_baba/features/utilities/data/vyapar_backup_reader.dart';
-import 'package:justkawal_excel_updated/justkawal_excel_updated.dart';
+import 'package:billing_baba/features/utilities/data/xlsx_rows.dart';
 
 /// Reads the ledger list TallyPrime exports to Excel (Gateway of Tally ›
 /// Display More Reports › List of Accounts › Export, or the "Ledgers"
@@ -19,17 +19,14 @@ abstract final class TallyLedgerReader {
 
   /// Synchronous parse, for tests.
   static VyaparBackup parse(List<int> bytes) {
-    final Excel excel;
+    final Map<String, List<List<String>>> sheets;
     try {
-      excel = Excel.decodeBytes(bytes);
-    } on Object {
+      sheets = XlsxRows.read(bytes);
+    } on FormatException {
       throw const VyaparBackupException(_notTallyMessage);
     }
 
-    for (final sheet in excel.tables.values) {
-      final rows = [
-        for (final row in sheet.rows) [for (final cell in row) _text(cell)],
-      ];
+    for (final rows in sheets.values) {
       final headerIndex = rows.indexWhere(_isHeader);
       if (headerIndex < 0) continue;
       return _readLedgers(rows, headerIndex);
@@ -154,17 +151,6 @@ abstract final class TallyLedgerReader {
 
   static String _key(String header) =>
       header.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
-
-  static String _text(Data? cell) => switch (cell?.value) {
-    null => '',
-    final TextCellValue v => v.value.toString().trim(),
-    final IntCellValue v => v.value.toString(),
-    final DoubleCellValue v =>
-      v.value == v.value.roundToDouble()
-          ? v.value.toInt().toString()
-          : v.value.toString(),
-    final value => value.toString().trim(),
-  };
 }
 
 class _Columns {

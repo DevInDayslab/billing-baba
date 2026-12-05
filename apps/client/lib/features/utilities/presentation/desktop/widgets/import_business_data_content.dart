@@ -16,6 +16,7 @@ import 'package:billing_baba/features/utilities/data/vyapar_history.dart';
 import 'package:billing_baba/features/utilities/models/import_item_preview_row.dart';
 import 'package:billing_baba/features/utilities/models/import_party_preview_row.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_from_vyapar_shell.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_ui_kit.dart';
 import 'package:billing_baba/shared/widgets/desktop_app_toast.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -23,18 +24,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What can be ticked in the checklist, in the order it is imported.
 enum _Part {
-  parties('Parties', 'customers and suppliers, with balances'),
-  items('Items', 'with prices, tax and stock'),
-  sale('Sales invoices', 'with what was paid on each'),
-  purchase('Purchase bills', 'with what was paid on each'),
-  saleReturn('Sale returns', ''),
-  purchaseReturn('Purchase returns', ''),
-  payments('Payments in and out', 'settled against bills, oldest first');
+  parties(
+    'Parties',
+    'Customers and suppliers, with balances',
+    Icons.people_alt_outlined,
+  ),
+  items('Items', 'With prices, tax and stock', Icons.inventory_2_outlined),
+  sale('Sales invoices', 'With what was paid on each', Icons.receipt_long),
+  purchase(
+    'Purchase bills',
+    'With what was paid on each',
+    Icons.shopping_bag_outlined,
+  ),
+  saleReturn('Sale returns', 'Credit notes', Icons.assignment_return_outlined),
+  purchaseReturn(
+    'Purchase returns',
+    'Debit notes',
+    Icons.keyboard_return_rounded,
+  ),
+  payments(
+    'Payments in and out',
+    'Settled against bills, oldest first',
+    Icons.payments_outlined,
+  );
 
-  const _Part(this.label, this.detail);
+  const _Part(this.label, this.detail, this.icon);
 
   final String label;
   final String detail;
+  final IconData icon;
 
   VyaparDocumentKind? get kind => switch (this) {
     sale => VyaparDocumentKind.sale,
@@ -84,18 +102,25 @@ class _ImportBusinessDataContentState
   Future<void> _pickFile() async {
     final picked = await FilePicker.pickFiles();
     if (!mounted || picked.isEmpty) return;
-    final file = picked.first;
+    final source = widget.source;
+    final readAll = source.readAll;
+    final files = readAll != null ? picked : [picked.first];
+    final name = files.length == 1
+        ? files.first.name
+        : '${files.length} files (${files.map((f) => f.name).join(', ')})';
     setState(() {
       _busy = true;
-      _status = 'Reading ${file.name}...';
+      _status = 'Reading $name...';
       _progress = null;
     });
     try {
-      final backup = await widget.source.read(await file.readAsBytes());
+      final backup = readAll != null
+          ? await readAll([for (final f in files) await f.readAsBytes()])
+          : await source.read(await files.first.readAsBytes());
       if (!mounted) return;
       setState(() {
         _backup = backup;
-        _fileName = file.name;
+        _fileName = name;
         _summary = null;
         _selected
           ..clear()
@@ -318,31 +343,25 @@ class _ImportBusinessDataContentState
       child: Align(
         alignment: Alignment.topCenter,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: const EdgeInsets.all(AppSpacing.xxxl),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 780),
+            constraints: const BoxConstraints(maxWidth: 920),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: _busy ? null : widget.onBack,
-                      icon: const Icon(Icons.arrow_back),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      'Import From ${widget.source.name}',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
+                ImportSourceHeader(
+                  source: widget.source,
+                  onBack: _busy ? null : widget.onBack,
                 ),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.xxl),
+                ImportStepper(
+                  current: summary != null
+                      ? 2
+                      : backup == null
+                      ? 0
+                      : 1,
+                ),
+                const SizedBox(height: AppSpacing.xxl),
                 if (_status != null) ...[
                   ImportProgressCard(text: _status!, progress: _progress),
                   const SizedBox(height: AppSpacing.lg),
@@ -405,75 +424,284 @@ class _ChecklistCard extends StatelessWidget {
     final company = backup.companyName.isEmpty
         ? '${source.name} ${source.fileNoun}'
         : backup.companyName;
+    final total = selected.fold<int>(0, (s, p) => s + countOf(p));
     return ImportPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            company,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: importCardBorder),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.description_outlined,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        company,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: busy ? null : onChooseAnother,
+                  icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                  label: const Text('Change'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxl),
+          const Text(
+            'Choose what to bring across',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            fileName,
-            style: const TextStyle(color: AppColors.textSecondary),
+          const SizedBox(height: 2),
+          const Text(
+            'Everything found is ticked. Bills need their parties and items, '
+            'so those stay with them.',
+            style: TextStyle(color: AppColors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.lg),
-          const Text(
-            'Choose what to bring across',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: AppSpacing.sm),
           if (parts.isEmpty)
             Text('Nothing to import in this ${source.fileNoun}.')
           else
-            for (final part in parts)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                dense: true,
-                value: selected.contains(part),
-                onChanged: busy
-                    ? null
-                    : (on) => onToggle(part, on: on ?? false),
-                title: Text(
-                  '${part.label}  ·  ${countOf(part)}',
-                  style: const TextStyle(fontSize: 14),
-                ),
-                subtitle: part.detail.isEmpty ? null : Text(part.detail),
-              ),
+            LayoutBuilder(
+              builder: (context, box) {
+                final wide = box.maxWidth >= 600;
+                final width = wide
+                    ? (box.maxWidth - AppSpacing.md) / 2
+                    : box.maxWidth;
+                return Wrap(
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.md,
+                  children: [
+                    for (final part in parts)
+                      SizedBox(
+                        width: width,
+                        child: _PartTile(
+                          part: part,
+                          count: countOf(part),
+                          selected: selected.contains(part),
+                          onTap: busy
+                              ? null
+                              : () => onToggle(
+                                  part,
+                                  on: !selected.contains(part),
+                                ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           if (selected.any((p) => p.isHistory)) ...[
-            const SizedBox(height: AppSpacing.sm),
-            const Text(
-              'Balances and stock will match what you have today: '
-              'opening figures are set to the day before your first bill.',
-              style: TextStyle(color: AppColors.textSecondary),
+            const SizedBox(height: AppSpacing.lg),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Balances and stock will match what you have today: '
+                      'opening figures are set to the day before your first '
+                      'bill.',
+                      style: TextStyle(height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
           if (backup.skippedItems.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
             ImportSkippedList(skipped: backup.skippedItems),
           ],
           const SizedBox(height: AppSpacing.xl),
+          const Divider(height: 1, color: importCardBorder),
+          const SizedBox(height: AppSpacing.xl),
           Row(
             children: [
+              Expanded(
+                child: Text(
+                  selected.isEmpty
+                      ? 'Tick at least one thing to import'
+                      : '$total records ready to import',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
               ImportPrimaryButton(
-                label: 'Import',
+                label: 'Import now',
                 icon: Icons.download_rounded,
                 onPressed: busy ? null : onImport,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              TextButton(
-                onPressed: busy ? null : onChooseAnother,
-                child: Text('Use another ${source.fileNoun}'),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PartTile extends StatelessWidget {
+  const _PartTile({
+    required this.part,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _Part part;
+  final int count;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.md);
+    return Material(
+      color: selected
+          ? AppColors.primary.withValues(alpha: 0.04)
+          : AppColors.surface,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: selected ? AppColors.primary : importCardBorder,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.primary.withValues(alpha: 0.1)
+                      : AppColors.iconBackground,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  part.icon,
+                  size: 20,
+                  color: selected ? AppColors.primary : AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            part.label,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        ImportChip(
+                          label: '$count',
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                          background: selected
+                              ? AppColors.primary.withValues(alpha: 0.1)
+                              : AppColors.chipBackground,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      part.detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? AppColors.primary : AppColors.surface,
+                  border: Border.all(
+                    color: selected ? AppColors.primary : AppColors.chipBorder,
+                    width: 1.5,
+                  ),
+                ),
+                child: selected
+                    ? const Icon(
+                        Icons.check_rounded,
+                        size: 14,
+                        color: Colors.white,
+                      )
+                    : null,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -515,26 +743,81 @@ class _SummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                color: ok ? AppColors.success : AppColors.warning,
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: ok ? AppColors.successSoft : AppColors.warningSoft,
+                ),
+                child: Icon(
+                  ok ? Icons.check_rounded : Icons.priority_high_rounded,
+                  color: ok ? AppColors.success : AppColors.warning,
+                ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                ok ? 'Import finished' : 'Import finished with problems',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ok ? 'You are all set' : 'Imported, with a few problems',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      ok
+                          ? 'Your data is in this company and syncing.'
+                          : 'Most of it came across. Check the notes below.',
+                      style: const TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xl),
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.md,
+            children: [
+              for (final (label, count) in summary.lines)
+                Container(
+                  width: 150,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: importCardBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$count',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.md),
-          for (final (label, count) in summary.lines)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text('$label: $count added'),
-            ),
           if (summary.skipped > 0)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
@@ -584,10 +867,13 @@ class _SummaryCard extends StatelessWidget {
               Text(e, style: const TextStyle(color: AppColors.textSecondary)),
           ],
           const SizedBox(height: AppSpacing.xl),
-          ImportPrimaryButton(
-            label: 'Done',
-            icon: Icons.check_rounded,
-            onPressed: onDone,
+          Align(
+            alignment: Alignment.centerRight,
+            child: ImportPrimaryButton(
+              label: 'Done',
+              icon: Icons.check_rounded,
+              onPressed: onDone,
+            ),
           ),
         ],
       ),

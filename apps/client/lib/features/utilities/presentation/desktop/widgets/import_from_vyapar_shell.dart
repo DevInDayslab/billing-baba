@@ -1,17 +1,16 @@
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
-import 'package:billing_baba/features/utilities/data/tally_ledger_reader.dart';
+import 'package:billing_baba/features/utilities/data/busy_backup_reader.dart';
+import 'package:billing_baba/features/utilities/data/tally_reader.dart';
 import 'package:billing_baba/features/utilities/data/vyapar_backup_reader.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_from_business_shell.dart'
     show ImportStatusSetter;
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_ui_kit.dart';
 import 'package:billing_baba/shared/widgets/desktop_app_toast.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-
-const _cardBorder = Color(0xFFE0E0E0);
 
 /// Where an import reads from, and how to tell the user to get the file.
 class ImportBackupSource {
@@ -20,7 +19,28 @@ class ImportBackupSource {
     required this.fileNoun,
     required this.steps,
     required this.read,
+    required this.logoAsset,
+    required this.accent,
+    required this.tagline,
+    required this.brings,
+    this.logoZoom = 1,
+    this.readAll,
   });
+
+  /// How far to enlarge the logo, for logos with a wide white margin.
+  final double logoZoom;
+
+  /// The other app's logo, square, shown on its tile and header.
+  final String logoAsset;
+
+  /// The other app's brand colour, used sparingly as a tint.
+  final Color accent;
+
+  /// One line on what the user gives us, for example `Your Vyapar backup`.
+  final String tagline;
+
+  /// What comes across, as short chips.
+  final List<String> brings;
 
   /// The other app's name, for example `Vyapar`.
   final String name;
@@ -29,6 +49,12 @@ class ImportBackupSource {
   final String fileNoun;
   final List<String> steps;
   final Future<VyaparBackup> Function(Uint8List bytes) read;
+
+  /// Set when the app exports in several files that belong together (Tally:
+  /// a ledger list and voucher exports); the picker then takes many.
+  final Future<VyaparBackup> Function(List<Uint8List> files)? readAll;
+
+  bool get allowsManyFiles => readAll != null;
 
   static const vyapar = ImportBackupSource(
     name: 'Vyapar',
@@ -39,17 +65,45 @@ class ImportBackupSource {
       'Choose that backup file here.',
     ],
     read: VyaparBackupReader.read,
+    logoAsset: 'assets/images/vyapaar-logo-512.png',
+    accent: Color(0xFFED1A3B),
+    tagline: 'One backup file from Vyapar on your computer.',
+    brings: ['Parties', 'Items', 'Sales', 'Purchases', 'Returns', 'Payments'],
   );
 
   static const tally = ImportBackupSource(
     name: 'Tally',
-    fileNoun: 'ledger list',
+    fileNoun: 'exports',
     steps: [
-      'Open TallyPrime and go to Display More Reports › List of Accounts.',
-      'Press Export (Alt+E), choose Excel (Spreadsheet) and export.',
-      'Choose that .xlsx file here.',
+      'In TallyPrime, export the list of ledgers to Excel: Display More '
+          'Reports › List of Accounts › Export (Alt+E).',
+      'Export your vouchers to Excel the same way (Day Book or each '
+          'register: Sales, Purchase, Receipt, Payment, notes).',
+      'Choose all those .xlsx files here together.',
     ],
-    read: TallyLedgerReader.read,
+    read: TallyReader.read,
+    readAll: TallyReader.readAll,
+    logoAsset: 'assets/images/tally-logo-512.png',
+    logoZoom: 1.7,
+    accent: Color(0xFFD7262E),
+    tagline: 'Your ledger list and voucher exports from TallyPrime.',
+    brings: ['Parties', 'Items', 'Sales', 'Purchases', 'Returns', 'Payments'],
+  );
+
+  static const busy = ImportBackupSource(
+    name: 'BUSY',
+    fileNoun: 'backup',
+    steps: [
+      'Open the company in BUSY.',
+      'Go to Company › Backup Data and save the backup to this computer.',
+      'Choose that backup file (.zip) here.',
+    ],
+    read: BusyBackupReader.read,
+    logoAsset: 'assets/images/busy-logo-512.png',
+    logoZoom: 1.35,
+    accent: Color(0xFF1E7BF2),
+    tagline: 'The backup BUSY saves for your company.',
+    brings: ['Parties', 'Items', 'Sales', 'Purchases', 'Payments'],
   );
 }
 
@@ -234,11 +288,12 @@ class ImportPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: const EdgeInsets.all(AppSpacing.xxl + 4),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppRadius.lgBorder,
-        border: Border.all(color: _cardBorder),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: importCardBorder),
+        boxShadow: importCardShadow,
       ),
       child: child,
     );
@@ -260,71 +315,207 @@ class ImportChooseFileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final steps = source.steps;
+    final noun = '${source.name} ${source.fileNoun}';
     return ImportPanel(
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Bring your data across from ${source.name}',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Your ${source.name} ${source.fileNoun} is read on this computer. '
-            'Nothing is added until you choose what to import.',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          for (var i = 0; i < steps.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 11,
-                    backgroundColor: inventoryPrimaryOrange.withValues(
-                      alpha: 0.12,
-                    ),
-                    child: Text(
-                      '${i + 1}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: inventoryPrimaryOrange,
-                      ),
-                    ),
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Get your file from ${source.name}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        steps[i],
-                        style: const TextStyle(color: AppColors.textPrimary),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                for (var i = 0; i < steps.length; i++)
+                  _StepLine(
+                    number: i + 1,
+                    text: steps[i],
+                    last: i == steps.length - 1,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xxl),
+          Expanded(
+            flex: 4,
+            child: _DropZone(
+              source: source,
+              busy: busy,
+              label: 'Choose $noun',
+              onChoose: onChoose,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepLine extends StatelessWidget {
+  const _StepLine({
+    required this.number,
+    required this.text,
+    required this.last,
+  });
+
+  final int number;
+  final String text;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                ),
+                child: Text(
+                  '$number',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              if (!last)
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: 4, bottom: last ? 0 : 20),
+              child: Text(
+                text,
+                style: const TextStyle(
+                  height: 1.45,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DropZone extends StatelessWidget {
+  const _DropZone({
+    required this.source,
+    required this.busy,
+    required this.label,
+    required this.onChoose,
+  });
+
+  final ImportBackupSource source;
+  final bool busy;
+  final String label;
+  final VoidCallback onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.primary.withValues(alpha: 0.03),
+      borderRadius: BorderRadius.circular(AppRadius.button),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.button),
+        onTap: busy ? null : onChoose,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl,
+            vertical: AppSpacing.xxxl,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.button),
+            border: Border.all(
+              color: AppColors.primary.withValues(alpha: 0.25),
+              width: 1.5,
+            ),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                ),
+                child: busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      )
+                    : const Icon(
+                        Icons.upload_file_rounded,
+                        color: AppColors.primary,
+                        size: 26,
                       ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              ImportPrimaryButton(
+                label: label,
+                icon: Icons.folder_open_rounded,
+                onPressed: busy ? null : onChoose,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                source.allowsManyFiles
+                    ? 'Select several files at once'
+                    : 'Any ${source.name} ${source.fileNoun} file',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                  SizedBox(width: 4),
+                  Text(
+                    'Read on this computer',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
               ),
-            ),
-          const SizedBox(height: AppSpacing.lg),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ImportPrimaryButton(
-              label: 'Choose ${source.name} ${source.fileNoun}',
-              icon: Icons.upload_file_outlined,
-              onPressed: busy ? null : onChoose,
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -500,11 +691,13 @@ class ImportPrimaryButton extends StatelessWidget {
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
       style: FilledButton.styleFrom(
-        backgroundColor: inventoryPrimaryOrange,
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        disabledBackgroundColor: AppColors.chipBackground,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(12),
         ),
       ),
     );
@@ -525,21 +718,50 @@ class ImportProgressCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final percent = progress == null ? null : (progress! * 100).round();
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppRadius.mdBorder,
-        border: Border.all(color: _cardBorder),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: importCardBorder),
+        boxShadow: importCardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            percent == null ? text : '$text $percent%',
-            style: const TextStyle(fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  text,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (percent != null)
+                Text(
+                  '$percent%',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          LinearProgressIndicator(value: progress),
+          const SizedBox(height: AppSpacing.md),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+            ),
+          ),
         ],
       ),
     );
