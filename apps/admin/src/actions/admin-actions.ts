@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { apiGet, apiSend, errorMessage } from "@/lib/api";
-import type { ContactHistory } from "@/lib/types";
+import type { ContactHistory, ReferralSettings } from "@/lib/types";
 import type { ActionResult } from "./result";
 
 async function run<T = undefined>(
@@ -69,9 +69,6 @@ export async function updateAdminAction(id: string, values: { name?: string; rol
 export async function resetAdminPasswordAction(id: string, password: string) {
   return run(["/admins"], () => apiSend(`/admins/${id}/reset-password`, "POST", { password }));
 }
-export async function resetAdminTwoFactorAction(id: string) {
-  return run(["/admins"], () => apiSend(`/admins/${id}/reset-2fa`, "POST", {}));
-}
 export async function createRoleAction(values: { name: string; description?: string; permissions: string[] }) {
   return run(["/roles", "/admins"], () => apiSend("/roles", "POST", values));
 }
@@ -111,4 +108,16 @@ export async function revokeAdminSessionsAction(id: string) {
 
 export async function deleteRoleAction(id: string) {
   return run(["/roles", "/admins"], () => apiSend(`/roles/${id}`, "DELETE"));
+}
+
+export async function sendRenewalReminderAction(accountId: string) {
+  return run(["/licences", `/accounts/${accountId}`], () =>
+    apiSend(`/accounts/${accountId}/renewal-reminder`, "POST", {}),
+  );
+}
+
+// ---- Referrals -----------------------------------------------------------
+
+export async function updateReferralSettingsAction(values: Partial<ReferralSettings>) {
+  return run(["/referrals"], () => apiSend("/referrals/settings", "PATCH", values));
 }

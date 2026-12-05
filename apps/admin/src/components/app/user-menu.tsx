@@ -51,7 +51,7 @@ export function UserMenu({ admin }: { admin: Admin }) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem render={<Link href="/security" />}>
-              <KeyRound /> Password &amp; 2FA
+              <KeyRound /> Password
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
               {resolvedTheme === "dark" ? <Sun /> : <Moon />}

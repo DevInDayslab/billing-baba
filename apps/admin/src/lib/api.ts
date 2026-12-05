@@ -25,7 +25,7 @@ type Options = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   query?: Record<string, string | number | undefined | null>;
-  /** Override the cookie session (login / 2FA steps use short-lived tokens). */
+  /** Override the cookie session (login passes null). */
   token?: string | null;
 };
 

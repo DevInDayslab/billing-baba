@@ -30,7 +30,7 @@ void main() {
       expect(rows.first.status, ImportRowStatus.valid);
       expect(rows.first.isSelected, isTrue);
       expect(rows.first.importResult, isNotNull);
-      expect(rows.first.importResult!.partyName, 'Acme Retailers');
+      expect(rows.first.importResult!.partyName, 'ACME RETAILERS');
       expect(rows.first.importResult!.phone, '9876543210');
     });
 

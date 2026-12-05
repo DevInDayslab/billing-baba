@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Copy, History, KeyRound, LogOut, Pencil, Plus, ShieldOff, Wand2 } from "lucide-react";
+import { Copy, History, KeyRound, LogOut, Pencil, Plus, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createAdminAction,
   resetAdminPasswordAction,
-  resetAdminTwoFactorAction,
   revokeAdminSessionsAction,
   updateAdminAction,
 } from "@/actions/admin-actions";
@@ -215,19 +214,6 @@ export function AdminRowActions({
       >
         <p className="text-sm text-muted-foreground">Their password and permissions are unchanged.</p>
       </FormDialog>
-      {user.totpEnabled && (
-        <FormDialog
-          trigger={<Button variant="ghost" size="icon-sm" aria-label={`Reset two-factor for ${user.name}`}><ShieldOff /></Button>}
-          title="Reset two-factor"
-          description={`${user.email} will have to enrol a new authenticator at next sign-in. They are signed out now.`}
-          submitLabel="Reset 2FA"
-          destructive
-          successMessage="Two-factor reset"
-          onSubmit={() => resetAdminTwoFactorAction(user.id)}
-        >
-          <p className="text-sm text-muted-foreground">Use this when someone loses their phone.</p>
-        </FormDialog>
-      )}
     </div>
   );
 }

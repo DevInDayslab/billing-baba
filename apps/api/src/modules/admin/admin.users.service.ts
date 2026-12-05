@@ -19,7 +19,6 @@ export function serializeAdminUser(user: AdminUserWithRole) {
     phone: user.phone,
     note: user.note,
     isActive: user.isActive,
-    totpEnabled: user.totpEnabledAt !== null,
     mustChangePassword: user.mustChangePassword,
     lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
@@ -260,33 +259,6 @@ export class AdminUsersService {
         resourceType: 'admin_user',
         resourceId: id,
         summary: `Reset password for ${target.email}`,
-      });
-    });
-  }
-
-  async resetTwoFactor(
-    principal: AdminPrincipal,
-    actor: AdminActor,
-    id: string,
-  ) {
-    await this.db.transaction(async (tx) => {
-      const repo = new AdminRepository(tx as unknown as Database);
-      const target = await repo.findUserById(id);
-      if (!target) throw new AppError('NOT_FOUND', 'Admin not found', 404);
-      if (target.roleKey === SUPER_ADMIN_ROLE_KEY && !this.isSuper(principal)) {
-        throw new AppError('FORBIDDEN', 'Only a super admin can do this.', 403);
-      }
-      await repo.updateUser(id, {
-        totpSecretEnc: null,
-        totpEnabledAt: null,
-        totpLastStep: null,
-        tokenVersion: target.tokenVersion + 1,
-      });
-      await repo.insertAudit(actor, {
-        action: 'admin_user.reset_2fa',
-        resourceType: 'admin_user',
-        resourceId: id,
-        summary: `Reset two-factor for ${target.email}`,
       });
     });
   }

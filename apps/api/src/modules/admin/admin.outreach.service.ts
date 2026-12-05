@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { AppError } from '../../shared/errors/app-error';
 import { CouponRepository } from '../coupons/coupon.repository';
+import type { NotificationService } from '../notifications/notification.service';
+import { PLAN_DISPLAY_NAMES } from '../subscription/subscription.constants';
 import { toCsv } from './admin.csv';
 import { AdminRepository } from './admin.repository';
 import type { AdminActor, AdminPrincipal } from './admin.types';
@@ -371,6 +373,80 @@ export async function logContact(
     });
     return { id: String(row?.id), createdAt: iso(row?.created_at) };
   });
+}
+
+/**
+ * Sends the approved WhatsApp renewal reminder and records it as a contact,
+ * so the expiry list shows who was reminded and when.
+ */
+export async function sendRenewalReminder(
+  db: Database,
+  notifications: NotificationService,
+  principal: AdminPrincipal,
+  actor: AdminActor,
+  accountId: string,
+) {
+  const [account] = rows<Row>(
+    await db.execute(
+      sql`select id, name, phone, current_plan, plan_expires_at from accounts where id = ${accountId}::uuid`,
+    ),
+  );
+  if (!account) throw new AppError('NOT_FOUND', 'Account not found', 404);
+  if (!account.phone) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'This account has no phone number.',
+      400,
+    );
+  }
+  if (!account.plan_expires_at) {
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'This account has no plan expiry to remind about.',
+      400,
+    );
+  }
+
+  const expiry = new Date(account.plan_expires_at as string).toLocaleDateString(
+    'en-IN',
+    {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Kolkata',
+    },
+  );
+  const plan = String(account.current_plan);
+  const result = await notifications.sendRenewalReminder(
+    String(account.phone),
+    {
+      name: (account.name as string | null)?.trim() || 'there',
+      plan: PLAN_DISPLAY_NAMES[plan] ?? plan,
+      expiry,
+    },
+    // One reminder per account per (Indian) day; a double click does not send twice.
+    {
+      idempotencyKey: `renewal:${accountId}:${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}`,
+    },
+  );
+  if (!result.success) {
+    const code = result.error?.code;
+    throw new AppError(
+      code === 'NOT_CONFIGURED' ? 'REMINDER_NOT_CONFIGURED' : 'REMINDER_FAILED',
+      code === 'NOT_CONFIGURED'
+        ? 'WhatsApp renewal reminders are not set up on this server.'
+        : `WhatsApp did not accept the reminder (${result.error?.message ?? 'unknown error'}).`,
+      code === 'NOT_CONFIGURED' ? 503 : 502,
+    );
+  }
+
+  await logContact(db, principal, actor, {
+    accountId,
+    channel: 'whatsapp',
+    outcome: 'other',
+    note: `Renewal reminder sent on WhatsApp (expires ${expiry}).`,
+  });
+  return { sent: true };
 }
 
 /** Active, in-date coupons a rep can offer, without needing coupon permissions. */

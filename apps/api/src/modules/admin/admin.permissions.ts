@@ -20,6 +20,9 @@ export const ADMIN_PERMISSIONS = {
   'outreach.view': 'View renewal outreach history',
   'outreach.log': 'Log customer contacts and follow-ups',
   'outreach.export': 'Export renewal lists as CSV',
+  'outreach.send': 'Send WhatsApp renewal reminders',
+  'referrals.view': 'View referrals and rewards',
+  'referrals.manage': 'Change referral programme settings',
   'ai.view': 'View AI usage and estimated cost',
   'audit.view': 'View the audit log',
 } as const;
@@ -156,7 +159,7 @@ export const ADMIN_PERMISSION_META: Record<
     grants: [
       'Add admins',
       'Change role, disable access',
-      "Reset someone's password or two-factor",
+      "Reset someone's password",
     ],
     limits:
       'Cannot grant permissions you do not have, cannot touch a super admin, cannot change your own role.',
@@ -201,6 +204,36 @@ export const ADMIN_PERMISSION_META: Record<
     limits:
       'Contains customer phone numbers and emails. Every export is recorded in the audit log.',
     requires: ['outreach.view'],
+  },
+  'outreach.send': {
+    group: 'Renewals & outreach',
+    label: 'Send renewal reminders',
+    grants: [
+      'Send the approved WhatsApp renewal reminder to a customer whose plan is expiring or expired',
+    ],
+    limits:
+      'Only the fixed, approved template can be sent. Each send is logged as a contact and in the audit log.',
+    requires: ['outreach.view'],
+  },
+  'referrals.view': {
+    group: 'Referrals',
+    label: 'View referrals',
+    grants: [
+      'See who referred whom, purchase status and reward days',
+      'See referral programme totals and settings',
+    ],
+    limits: 'Read-only.',
+  },
+  'referrals.manage': {
+    group: 'Referrals',
+    label: 'Manage referral settings',
+    grants: [
+      'Turn the referral programme on or off',
+      'Change reward days, the reward cap and the window for entering a code',
+    ],
+    limits:
+      'Changes apply to future rewards only. Every change is recorded in the audit log.',
+    requires: ['referrals.view'],
   },
   'ai.view': {
     group: 'Overview',

@@ -12,11 +12,6 @@ const reason = z
   .max(500);
 
 export const loginBodySchema = z.object({ email, password });
-export const totpCodeSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{6}$/, 'Enter the 6-digit code.');
-export const totpVerifyBodySchema = z.object({ code: totpCodeSchema });
 export const changePasswordBodySchema = z.object({
   currentPassword: password,
   newPassword: password,
@@ -151,4 +146,27 @@ export const auditQuerySchema = z.object({
   to: z.coerce.date().optional(),
   page,
   limit,
+});
+
+export const referralListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(['signed_up', 'purchased']).optional(),
+  page,
+  limit,
+});
+
+export const updateReferralSettingsBodySchema = z
+  .object({
+    enabled: z.boolean(),
+    rewardDays: z.number().int().min(1).max(365),
+    maxTotalRewardDays: z.number().int().min(1).max(3650).nullable(),
+    applyWindowDays: z.number().int().min(1).max(365),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update.');
+
+export const forgotPasswordBodySchema = z.object({ email });
+export const resetPasswordWithTokenBodySchema = z.object({
+  token: z.string().min(20).max(200),
+  password,
 });

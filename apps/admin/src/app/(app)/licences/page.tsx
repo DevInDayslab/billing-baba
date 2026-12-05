@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Pager } from "@/components/app/pagination";
 import { UsageSummary } from "@/components/app/usage-stats";
 import { RenewalContactDialog } from "@/components/app/renewal-contact-dialog";
+import { RenewalReminderButton } from "@/components/app/renewal-reminder-button";
 import { SearchBox } from "@/components/app/search-box";
 import { EmptyRow, LoadError } from "@/components/app/state";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -35,6 +36,7 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
   const outreach = can(admin, "outreach.view");
   const canLog = can(admin, "outreach.log");
   const canExport = can(admin, "outreach.export");
+  const canSend = can(admin, "outreach.send");
 
   const filters = { window, days, q: sp.q, contact };
   const [result, coupons] = await Promise.all([
@@ -160,6 +162,8 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
                       </TableCell>
                     )}
                     <TableCell className="text-right">
+                      <div className="flex justify-end gap-1.5">
+                      {canSend && r.phone && <RenewalReminderButton accountId={r.id} name={r.name ?? r.phone} />}
                       {outreach ? (
                         <RenewalContactDialog
                           lead={r}
@@ -170,6 +174,7 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
                       ) : (
                         <Link href={`/accounts/${r.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Open</Link>
                       )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

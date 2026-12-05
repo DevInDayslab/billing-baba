@@ -4,6 +4,7 @@ import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
 import { AppError } from '../../shared/errors/app-error';
 import { sendData, sendPaginated } from '../../shared/http/response';
+import { getSharedNotificationService } from '../notifications/notification-service.factory';
 import {
   AdminLicenceService,
   getAccountDetail,
@@ -13,6 +14,7 @@ import { getAccountAi, getAiOverview } from './admin.ai.service';
 import { listAuditLogs } from './admin.audit-service';
 import { AdminAuthService, toPublicAdmin } from './admin.auth.service';
 import { AdminCouponService } from './admin.coupons.service';
+import { AdminPasswordResetService } from './admin.password-reset.service';
 import {
   adminActor,
   createAdminGuard,
@@ -24,12 +26,18 @@ import {
   listOfferableCoupons,
   listRenewalLeads,
   logContact,
+  sendRenewalReminder,
 } from './admin.outreach.service';
 import {
   ADMIN_PERMISSION_META,
   ADMIN_PERMISSIONS,
   ALL_ADMIN_PERMISSIONS,
 } from './admin.permissions';
+import {
+  getReferralOverview,
+  listReferrals,
+  updateReferralSettings,
+} from './admin.referrals.service';
 import { AdminRepository } from './admin.repository';
 import * as schema from './admin.schema';
 import { getDashboardSummary } from './admin.stats.service';
@@ -94,36 +102,23 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
       );
     });
 
-    app.post('/auth/2fa/verify', async (request, reply) => {
-      const body = parse(schema.totpVerifyBodySchema, request.body);
-      const challenge = readAdminToken(request, adminConfig(), 'totp');
-      return sendData(
-        reply,
-        await auth().verifyLoginTotp(challenge, body.code, adminActor(request)),
+    app.post('/auth/forgot-password', async (request, reply) => {
+      const body = parse(schema.forgotPasswordBodySchema, request.body);
+      await new AdminPasswordResetService(requireDb(), adminConfig()).request(
+        body.email,
+        adminActor(request),
       );
+      return sendData(reply, { sent: true });
     });
 
-    // Enrolment accepts the post-login setup token or a normal session.
-    const setupToken = (request: FastifyRequest) => {
-      try {
-        return readAdminToken(request, adminConfig(), 'setup');
-      } catch {
-        return readAdminToken(request, adminConfig(), 'session');
-      }
-    };
-    app.post('/auth/2fa/setup', async (request, reply) => {
-      return sendData(reply, await auth().beginTotpSetup(setupToken(request)));
-    });
-    app.post('/auth/2fa/enable', async (request, reply) => {
-      const body = parse(schema.totpVerifyBodySchema, request.body);
-      return sendData(
-        reply,
-        await auth().enableTotp(
-          setupToken(request),
-          body.code,
-          adminActor(request),
-        ),
+    app.post('/auth/reset-password', async (request, reply) => {
+      const body = parse(schema.resetPasswordWithTokenBodySchema, request.body);
+      await new AdminPasswordResetService(requireDb(), adminConfig()).reset(
+        body.token,
+        body.password,
+        adminActor(request),
       );
+      return sendData(reply, { reset: true });
     });
 
     app.post('/auth/refresh', async (request, reply) => {
@@ -302,6 +297,23 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
             { accountId: id, ...body },
           ),
           201,
+        );
+      },
+    );
+    app.post(
+      '/accounts/:id/renewal-reminder',
+      { preHandler: guard({ permissions: ['outreach.send'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        return sendData(
+          reply,
+          await sendRenewalReminder(
+            requireDb(),
+            getSharedNotificationService(config),
+            principalOf(request),
+            adminActor(request),
+            id,
+          ),
         );
       },
     );
@@ -489,19 +501,6 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
         return sendData(reply, { ok: true });
       },
     );
-    app.post(
-      '/admins/:id/reset-2fa',
-      { preHandler: guard({ permissions: ['admins.manage'] }) },
-      async (request, reply) => {
-        const { id } = parse(schema.idParamsSchema, request.params);
-        await new AdminUsersService(requireDb()).resetTwoFactor(
-          principalOf(request),
-          adminActor(request),
-          id,
-        );
-        return sendData(reply, { ok: true });
-      },
-    );
 
     app.post(
       '/admins/:id/revoke-sessions',
@@ -572,6 +571,41 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
             id,
             body,
           ),
+        );
+      },
+    );
+
+    // ---- Referrals ----
+    app.get(
+      '/referrals',
+      { preHandler: guard({ permissions: ['referrals.view'] }) },
+      async (request, reply) => {
+        const query = parse(schema.referralListQuerySchema, request.query);
+        const { rows, total } = await listReferrals(requireDb(), query);
+        return sendPaginated(reply, rows, {
+          page: query.page,
+          limit: query.limit,
+          total,
+        });
+      },
+    );
+    app.get(
+      '/referrals/overview',
+      { preHandler: guard({ permissions: ['referrals.view'] }) },
+      async (_request, reply) =>
+        sendData(reply, await getReferralOverview(requireDb())),
+    );
+    app.patch(
+      '/referrals/settings',
+      { preHandler: guard({ permissions: ['referrals.manage'] }) },
+      async (request, reply) => {
+        const body = parse(
+          schema.updateReferralSettingsBodySchema,
+          request.body,
+        );
+        return sendData(
+          reply,
+          await updateReferralSettings(requireDb(), adminActor(request), body),
         );
       },
     );
