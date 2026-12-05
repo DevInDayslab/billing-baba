@@ -41,6 +41,7 @@ _MeResponse _$MeResponseFromJson(Map<String, dynamic> json) => _MeResponse(
           json['selected_business'] as Map<String, dynamic>,
         ),
   entitlements: _entitlementsFromJson(json['entitlements']),
+  licenceToken: json['licence_token'] as String?,
 );
 
 Map<String, dynamic> _$MeResponseToJson(_MeResponse instance) =>
@@ -50,4 +51,5 @@ Map<String, dynamic> _$MeResponseToJson(_MeResponse instance) =>
       'profile': instance.profile,
       'selected_business': instance.selectedBusiness,
       'entitlements': _entitlementsToJson(instance.entitlements),
+      'licence_token': instance.licenceToken,
     };

@@ -9,6 +9,9 @@ class SessionCacheCleanup {
 
   Future<void> clearAll() async {
     await _storage.remove(StorageKeys.cachedEntitlements);
+    // Signed offline licence is per account. The latest-seen time is kept on
+    // purpose so signing out and in cannot reset the clock check.
+    await _storage.deleteSecure(StorageKeys.signedLicenceToken);
     await clearBusinessListCache();
     await clearActiveBusinessSession();
     await _clearAllBusinessPreferenceKeys();

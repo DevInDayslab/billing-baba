@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  type LicenceSigningConfig,
+  parseLicenceSigningEnv,
+} from '../shared/entitlements/licence-token';
+import {
   type IntegrationConfig,
   loadIntegrationConfig,
 } from './integration.config';
@@ -281,6 +285,8 @@ export type AppConfig = {
   enforceAccountLicense: boolean;
   /** Null when ADMIN_JWT_SECRET is unset: admin routes then answer 503. */
   admin: AdminConfig | null;
+  /** Null when the licence signing key is unset: `/auth/me` then omits licence_token. */
+  licenceSigning: LicenceSigningConfig | null;
   integration: IntegrationConfig | null;
 };
 
@@ -491,6 +497,7 @@ export function loadAppConfig(): AppConfig {
           require2fa: env.ADMIN_REQUIRE_2FA ?? false,
         }
       : null,
+    licenceSigning: parseLicenceSigningEnv(process.env),
     integration: loadIntegrationConfig(process.env),
   };
 }

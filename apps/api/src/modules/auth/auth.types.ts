@@ -72,6 +72,8 @@ export type MeResponse = {
   selected_business: BusinessSummaryResponse | null;
   profile: AccountProfileResponse;
   entitlements: AccountEntitlementsResponse;
+  /** Server-signed licence for offline use (absent when signing is not configured). */
+  licence_token?: string;
 };
 
 export type AccountEntitlementsResponse = {

@@ -1,6 +1,10 @@
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
+import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
+import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
+import 'package:billing_baba/features/licensing/domain/offline_licence_policy.dart';
+import 'package:billing_baba/features/licensing/presentation/offline_licence_banner.dart';
 import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +18,11 @@ Future<bool> presentSubscriptionRequiredForError(
   bool closeHostRouteOnNavigate = false,
 }) async {
   if (!isSubscriptionRequiredApiError(error)) return false;
+  final offlineReason = LicenseMutationGate.instance.offlineReadOnlyReason;
+  if (isLicenseRequiredError(error) && offlineReason != null) {
+    await _presentOfflineReadOnly(context, offlineReason);
+    return true;
+  }
   await showSubscriptionRequiredDialog(
     context,
     ref: ref,
@@ -30,12 +39,34 @@ Future<bool> presentSubscriptionRequiredForMessage(
   bool closeHostRouteOnNavigate = false,
 }) async {
   if (!isSubscriptionRequiredMessage(message)) return false;
+  final offlineReason = LicenseMutationGate.instance.offlineReadOnlyReason;
+  if (offlineReason != null) {
+    await _presentOfflineReadOnly(context, offlineReason);
+    return true;
+  }
   await showSubscriptionRequiredDialog(
     context,
     ref: ref,
     closeHostRouteOnNavigate: closeHostRouteOnNavigate,
   );
   return true;
+}
+
+/// Writes are blocked because the licence could not be confirmed online (not
+/// because there is no plan): explain how to get back to billing instead of
+/// offering "Subscribe".
+Future<void> _presentOfflineReadOnly(
+  BuildContext context,
+  ReadOnlyReason reason,
+) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  return showOfflineReadOnlyDialog(
+    context,
+    reason,
+    onRetry: () async {
+      await container.read(accountEntitlementsProvider.notifier).refresh();
+    },
+  );
 }
 
 bool isSubscriptionRequiredMessage(String? message) {

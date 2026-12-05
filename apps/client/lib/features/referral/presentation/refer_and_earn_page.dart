@@ -4,6 +4,7 @@ import 'package:billing_baba/features/referral/application/referral_providers.da
 import 'package:billing_baba/features/referral/data/referral_api.dart';
 import 'package:billing_baba/features/referral/domain/referral_overview.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
+import 'package:billing_baba/shared/widgets/offline_required_notice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,7 +43,7 @@ class ReferAndEarnPage extends ConsumerWidget {
               showNotification: false,
               showSettings: false,
             ),
-      body: body,
+      body: OfflineRequiredNotice(feature: 'Refer & Earn', child: body),
     );
   }
 }
