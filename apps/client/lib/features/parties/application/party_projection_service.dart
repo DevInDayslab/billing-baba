@@ -331,7 +331,9 @@ class PartyProjectionService {
 
       if (doc.documentType ==
           PartyPaymentLedgerLocalSync.paymentInDocumentType) {
-        final amount = parseTimelineMoney(doc.totalAmount);
+        // Only the part not settled against a bill: the settled part is
+        // already counted through that bill's paid amount.
+        final amount = parseTimelineMoney(doc.paidAmount);
         if (amount <= 0) continue;
         entries.add(
           _LedgerEntryDraft(
@@ -388,7 +390,9 @@ class PartyProjectionService {
 
       if (doc.documentType ==
           PartyPaymentLedgerLocalSync.paymentOutDocumentType) {
-        final amount = parseTimelineMoney(doc.totalAmount);
+        // Only the part not settled against a bill: the settled part is
+        // already counted through that bill's paid amount.
+        final amount = parseTimelineMoney(doc.paidAmount);
         if (amount <= 0) continue;
         entries.add(
           _LedgerEntryDraft(

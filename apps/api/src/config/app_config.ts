@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  type LicenceSigningConfig,
+  parseLicenceSigningEnv,
+} from '../shared/entitlements/licence-token';
+import {
   type IntegrationConfig,
   loadIntegrationConfig,
 } from './integration.config';
@@ -156,6 +160,11 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
+  /** Approved template: {{1}} name, {{2}} plan, {{3}} expiry date. */
+  TWILIO_CONTENT_SID_RENEWAL_REMINDER: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   INVOICE_SHARE_EXPIRY_DAYS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 90;
     return Number(value);
@@ -223,12 +232,12 @@ const envSchema = z.object({
       .min(32, 'ADMIN_JWT_SECRET must be at least 32 characters')
       .optional(),
   ),
-  /** Off by default for now; set true to require authenticator-app 2FA at sign-in. */
-  ADMIN_REQUIRE_2FA: z.preprocess((value) => {
-    if (value === '' || value === undefined) return undefined;
-    if (typeof value === 'string') return value.toLowerCase() === 'true';
-    return Boolean(value);
-  }, z.boolean().optional()),
+  /** Resend (https://resend.com) for admin password-reset emails. */
+  RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  /** e.g. "Billing Baba <no-reply@example.com>"; the domain must be verified in Resend. */
+  EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().min(3).optional()),
+  /** Public URL of the admin panel, used in reset links. */
+  ADMIN_PANEL_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
   ENFORCE_ACCOUNT_LICENSE: z.preprocess((value) => {
     if (value === '' || value === undefined) return undefined;
     if (typeof value === 'string') {
@@ -273,6 +282,7 @@ export type AppConfig = {
   twilioContentSidTransactionNotification?: string;
   twilioContentSidBusinessInvitation?: string;
   twilioContentSidPaymentLink?: string;
+  twilioContentSidRenewalReminder?: string;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
   whatsappAssistantMode: 'off' | 'log' | 'echo' | 'assistant';
@@ -294,12 +304,15 @@ export type AppConfig = {
   enforceAccountLicense: boolean;
   /** Null when ADMIN_JWT_SECRET is unset: admin routes then answer 503. */
   admin: AdminConfig | null;
+  /** Null when the licence signing key is unset: `/auth/me` then omits licence_token. */
+  licenceSigning: LicenceSigningConfig | null;
   integration: IntegrationConfig | null;
 };
 
 export type AdminConfig = {
   jwtSecret: string;
-  require2fa: boolean;
+  /** Set only when Resend, the sender address and the panel URL are all configured. */
+  email: { resendApiKey: string; from: string; panelUrl: string } | null;
 };
 
 export type AppleConfig = {
@@ -482,6 +495,7 @@ export function loadAppConfig(): AppConfig {
     twilioContentSidBusinessInvitation:
       env.TWILIO_CONTENT_SID_BUSINESS_INVITATION,
     twilioContentSidPaymentLink: env.TWILIO_CONTENT_SID_PAYMENT_LINK,
+    twilioContentSidRenewalReminder: env.TWILIO_CONTENT_SID_RENEWAL_REMINDER,
     invoiceShareExpiryDays: env.INVOICE_SHARE_EXPIRY_DAYS,
     notificationIdempotencyTtlHours: env.NOTIFICATION_IDEMPOTENCY_TTL_HOURS,
     whatsappAssistantMode: env.WHATSAPP_ASSISTANT_MODE ?? 'off',
@@ -502,9 +516,17 @@ export function loadAppConfig(): AppConfig {
     admin: env.ADMIN_JWT_SECRET
       ? {
           jwtSecret: env.ADMIN_JWT_SECRET,
-          require2fa: env.ADMIN_REQUIRE_2FA ?? false,
+          email:
+            env.RESEND_API_KEY && env.EMAIL_FROM && env.ADMIN_PANEL_URL
+              ? {
+                  resendApiKey: env.RESEND_API_KEY,
+                  from: env.EMAIL_FROM,
+                  panelUrl: env.ADMIN_PANEL_URL.replace(/\/$/, ''),
+                }
+              : null,
         }
       : null,
+    licenceSigning: parseLicenceSigningEnv(process.env),
     integration: loadIntegrationConfig(process.env),
   };
 }

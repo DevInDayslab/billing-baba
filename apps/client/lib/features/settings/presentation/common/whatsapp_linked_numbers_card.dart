@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/features/settings/application/whatsapp_numbers_provider.dart';
 import 'package:billing_baba/features/settings/data/whatsapp_numbers_remote_data_source.dart';
+import 'package:billing_baba/shared/widgets/offline_required_notice.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,8 +42,9 @@ class _WhatsAppLinkedNumbersCardState
       );
     } on Object catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(_errorText(error))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_errorText(error))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -77,8 +79,9 @@ class _WhatsAppLinkedNumbersCardState
       ref.invalidate(linkedWhatsAppNumbersProvider);
     } on Object catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(_errorText(error))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_errorText(error))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -88,6 +91,16 @@ class _WhatsAppLinkedNumbersCardState
   Widget build(BuildContext context) {
     final numbersAsync = ref.watch(linkedWhatsAppNumbersProvider);
 
+    return OfflineRequiredNotice(
+      feature: 'Linking a WhatsApp number',
+      child: _card(context, numbersAsync),
+    );
+  }
+
+  Widget _card(
+    BuildContext context,
+    AsyncValue<LinkedWhatsAppNumbers> numbersAsync,
+  ) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -195,8 +208,10 @@ class _LinkCodeDialog extends StatelessWidget {
           Center(
             child: SelectableText(
               message,
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 1.5),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.5,
+              ),
             ),
           ),
           if (sender != null) ...[

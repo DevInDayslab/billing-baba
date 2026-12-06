@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/config/app_config.dart';
+import 'package:billing_baba/core/providers/connectivity_provider.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/subscription/application/apple/apple_iap_providers.dart';
@@ -24,16 +25,27 @@ class EntitlementLifecycle extends ConsumerStatefulWidget {
 class _EntitlementLifecycleState extends ConsumerState<EntitlementLifecycle>
     with WidgetsBindingObserver {
   static const _minRefreshGap = Duration(seconds: 20);
+
+  /// How often the offline licence is re-checked against the clock while the
+  /// app is open (plan end time, days offline, clock moved back).
+  static const _licenceCheckInterval = Duration(minutes: 1);
   DateTime? _lastRefresh;
+  Timer? _licenceTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _licenceTimer = Timer.periodic(_licenceCheckInterval, (_) {
+      if (!mounted) return;
+      if (ref.read(authProvider).session == null) return;
+      unawaited(ref.read(accountEntitlementsProvider.notifier).reevaluate());
+    });
   }
 
   @override
   void dispose() {
+    _licenceTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -57,6 +69,18 @@ class _EntitlementLifecycleState extends ConsumerState<EntitlementLifecycle>
 
   @override
   Widget build(BuildContext context) {
+    // Back online: confirm the licence at once (lifts offline read-only).
+    // Connection lost: stop relying on the last server answer.
+    ref.listen<bool>(networkConnectivityProvider, (previous, connected) {
+      if (ref.read(authProvider).session == null) return;
+      final entitlements = ref.read(accountEntitlementsProvider.notifier);
+      if (previous == false && connected) {
+        unawaited(entitlements.refresh());
+      } else if (previous == true && !connected) {
+        entitlements.connectivityLost();
+        unawaited(entitlements.reevaluate());
+      }
+    });
     if (ref.watch(authProvider.select((s) => s.session != null))) {
       ref.watch(appleIapBootstrapProvider);
     }

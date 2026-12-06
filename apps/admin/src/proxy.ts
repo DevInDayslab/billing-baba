@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const SESSION_COOKIE = "bb_admin";
 const REFRESH_WITHIN_SECONDS = 10 * 60;
+const PUBLIC_PATHS = new Set(["/login", "/forgot-password", "/reset-password"]);
 
 function tokenExpiry(token: string): number | null {
   try {
@@ -21,7 +22,7 @@ function tokenExpiry(token: string): number | null {
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname === "/login") return NextResponse.next();
+  if (PUBLIC_PATHS.has(pathname)) return NextResponse.next();
 
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const exp = token ? tokenExpiry(token) : null;
@@ -70,5 +71,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico)$).*)"],
 };

@@ -9,6 +9,7 @@ import 'package:billing_baba/features/drive/domain/drive_models.dart';
 import 'package:billing_baba/features/drive/presentation/drive_access_sheet.dart';
 import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
+import 'package:billing_baba/shared/widgets/offline_required_notice.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -78,7 +79,7 @@ class DrivePage extends ConsumerWidget {
               showNotification: false,
               showSettings: false,
             ),
-      body: body,
+      body: OfflineRequiredNotice(feature: 'Drive', child: body),
     );
   }
 }

@@ -9,7 +9,6 @@ export type AdminPrincipal = {
   roleName: string;
   permissions: Set<AdminPermission>;
   mustChangePassword: boolean;
-  totpEnabled: boolean;
   /** Epoch seconds of the interactive login behind this session token. */
   authAt: number;
 };

@@ -8,6 +8,7 @@ import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
+import 'package:billing_baba/features/licensing/presentation/license_required_ui.dart';
 import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
@@ -1812,7 +1813,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
   bool _validate() {
     final partyNameError = Validators.partyName(_partyNameController.text);
-    final phoneError = Validators.requiredPhone(_phoneController.text);
+    // Optional: walk-in and cash parties often have no number.
+    final phoneError = Validators.phone(_phoneController.text.trim());
     final emailError = Validators.email(_emailController.text);
     final gstinError = _validateGstinField();
     final partyGroupingEnabled = ref.read(partyGroupingEnabledProvider);
@@ -2115,9 +2117,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         message: 'Business not selected. Please select a business first.',
         isError: true,
       );
-    } on LicenseRequiredException {
+    } on LicenseRequiredException catch (error) {
       if (!mounted) return;
-      await showSubscriptionRequiredDialog(context, ref: ref);
+      await presentSubscriptionRequiredForError(context, error, ref: ref);
     } on Object catch (error, stackTrace) {
       debugPrint('[PartyUpdate] dialog catch: $error\n$stackTrace');
       if (!mounted) return;
@@ -2212,9 +2214,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         message: 'Business not selected. Please select a business first.',
         isError: true,
       );
-    } on LicenseRequiredException {
+    } on LicenseRequiredException catch (error) {
       if (!mounted) return;
-      await showSubscriptionRequiredDialog(context, ref: ref);
+      await presentSubscriptionRequiredForError(context, error, ref: ref);
     } on Object catch (_) {
       if (!mounted) return;
       _showSaveFeedback(
@@ -2782,7 +2784,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       builder: (context, _, __) {
         return _buildInlineTextField(
           controller: _phoneController,
-          hint: 'Mobile Number *',
+          hint: 'Mobile Number',
           keyboardType: TextInputType.number,
           maxLength: 10,
           prefix: AppPlatform.current.isMobile

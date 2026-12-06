@@ -27,7 +27,7 @@ class ParsedImportPartyExcelRow {
 abstract final class ImportPartiesExcelParser {
   static const templateHeaders = [
     'Party Name*',
-    'Mobile*',
+    'Mobile',
     'Type (customer/supplier/both)',
     'Email',
     'GSTIN',

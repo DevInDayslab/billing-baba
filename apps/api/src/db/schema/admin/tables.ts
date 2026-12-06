@@ -55,11 +55,6 @@ export const adminUsers = pgTable(
     mustChangePassword: boolean('must_change_password')
       .notNull()
       .default(false),
-    /** AES-256-GCM sealed TOTP secret (never stored in clear). */
-    totpSecretEnc: text('totp_secret_enc'),
-    totpEnabledAt: timestamptz('totp_enabled_at'),
-    /** Last accepted TOTP time-step, blocks replay of a used code. */
-    totpLastStep: integer('totp_last_step'),
     failedLoginCount: integer('failed_login_count').notNull().default(0),
     lockedUntil: timestamptz('locked_until'),
     lastLoginAt: timestamptz('last_login_at'),
@@ -122,6 +117,28 @@ export const adminAuditLogs = pgTable(
     index('idx_admin_audit_logs_resource').on(
       table.resourceType,
       table.resourceId,
+    ),
+  ],
+);
+
+/** One-time "forgot password" links. Only the SHA-256 of the token is kept. */
+export const adminPasswordResets = pgTable(
+  'admin_password_resets',
+  {
+    id: uuidPrimaryKey(),
+    adminUserId: uuid('admin_user_id')
+      .notNull()
+      .references(() => adminUsers.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    usedAt: timestamptz('used_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_admin_password_resets_token').on(table.tokenHash),
+    index('idx_admin_password_resets_user').on(
+      table.adminUserId,
+      table.createdAt,
     ),
   ],
 );

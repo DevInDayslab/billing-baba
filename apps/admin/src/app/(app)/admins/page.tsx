@@ -45,7 +45,6 @@ export default async function AdminsPage({
                 <TableHead>Admin</TableHead>
                 <TableHead>Contact / assigned to</TableHead>
                 <TableHead>Role</TableHead>
-                <TableHead>2FA</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Last sign-in</TableHead>
                 <TableHead className="w-32" />
@@ -63,7 +62,6 @@ export default async function AdminsPage({
                     <div className="truncate text-xs text-muted-foreground">{u.note ?? ""}</div>
                   </TableCell>
                   <TableCell><Pill tone="brand">{u.role.name}</Pill></TableCell>
-                  <TableCell>{u.totpEnabled ? <Pill tone="success">On</Pill> : <Pill tone="warning">Not set up</Pill>}</TableCell>
                   <TableCell>
                     {!u.isActive ? <Pill tone="danger">Disabled</Pill> : u.mustChangePassword ? <Pill tone="warning">Password change pending</Pill> : <Pill tone="success">Active</Pill>}
                   </TableCell>

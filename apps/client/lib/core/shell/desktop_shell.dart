@@ -26,6 +26,7 @@ import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/qui
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_online_order_notification_watcher.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/application/nazdikwala_vendor_notification_watcher.dart';
 import 'package:billing_baba/features/integrations/nazdikwala/presentation/nazdikwala_order_popup_overlay.dart';
+import 'package:billing_baba/features/licensing/presentation/offline_licence_banner.dart';
 import 'package:billing_baba/features/other_products/models/other_product_sub_route.dart';
 import 'package:billing_baba/features/parties/parties_navigation.dart';
 import 'package:billing_baba/features/purchases/models/purchase_sub_route.dart';
@@ -573,6 +574,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                     children: [
                       if (showTopBar)
                         AppTopBar(showMenuButton: useOverlaySidebar),
+                      const OfflineLicenceBanner(),
                       Expanded(
                         child: _ScaledShellContent(child: widget.child),
                       ),

@@ -15,16 +15,12 @@ class UtilitiesSubRoute {
 abstract final class UtilitiesSubRoutes {
   static const items = [
     UtilitiesSubRoute(
-      route: AppRoutes.utilitiesImportItems,
-      label: 'Import Items',
+      route: AppRoutes.utilitiesImportData,
+      label: 'Import',
     ),
     UtilitiesSubRoute(
       route: AppRoutes.utilitiesExportItems,
       label: 'Export Items',
-    ),
-    UtilitiesSubRoute(
-      route: AppRoutes.utilitiesImportParties,
-      label: 'Import Parties',
     ),
     UtilitiesSubRoute(
       route: AppRoutes.utilitiesBulkUpdateItems,

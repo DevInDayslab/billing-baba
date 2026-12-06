@@ -62,6 +62,11 @@ typedef BusinessProfileAuthScope = (
   String? userRole,
 );
 
+/// How long app start-up waits for the stored session to be restored online
+/// before continuing offline with the stored tokens.
+@visibleForTesting
+Duration sessionRestoreTimeout = const Duration(seconds: 8);
+
 BusinessProfileAuthScope businessProfileAuthScope(AuthState auth) {
   final session = auth.session;
   return (auth.status, session?.user.id, session?.user.role);
@@ -608,18 +613,34 @@ class Auth extends _$Auth {
     final splashWait = Future<void>.delayed(kStartupSplashMinDuration);
 
     try {
-      final sessionFuture = _service()
-          .timeout(const Duration(seconds: 8))
-          .then(
-            (service) => service.loadStoredSession().timeout(
-              const Duration(seconds: 8),
-            ),
-          );
-      final results = await Future.wait<Object?>([
-        splashWait,
-        sessionFuture,
-      ]);
-      final session = results[1] as AuthSession?;
+      AuthSession? session;
+      // The restore keeps running after a timeout and may still renew (or
+      // lose) the tokens; its result is followed up below.
+      Future<AuthSession?>? lateRestore;
+      try {
+        final sessionFuture = _service()
+            .timeout(sessionRestoreTimeout)
+            .then((service) {
+              final restore = service.loadStoredSession();
+              return restore.timeout(
+                sessionRestoreTimeout,
+                onTimeout: () {
+                  lateRestore = restore;
+                  throw TimeoutException('session restore');
+                },
+              );
+            });
+        final results = await Future.wait<Object?>([
+          splashWait,
+          sessionFuture,
+        ]);
+        session = results[1] as AuthSession?;
+      } on TimeoutException {
+        // Slow or no network: stay signed in with the stored tokens instead
+        // of signing the user out.
+        await splashWait;
+        session = await _offlineSessionFromStorage();
+      }
       if (session == null) {
         _setAuthStatus(AuthStatus.unauthenticated);
         state = state.copyWith(
@@ -630,6 +651,15 @@ class Auth extends _$Auth {
         return;
       }
 
+      // Apply the stored signed licence before the first screen so the app
+      // never flashes "unlicensed" while the server check runs.
+      final accountId = JwtUtils.accountId(session.accessToken);
+      if (accountId != null && !AuthService.isOfflineDevSession(session)) {
+        await ref
+            .read(accountEntitlementsProvider.notifier)
+            .restoreFromDevice(accountId: accountId);
+      }
+
       final nextStatus = _statusForSession(session);
       state = state.copyWith(
         session: session,
@@ -637,6 +667,15 @@ class Auth extends _$Auth {
         otpPhase: OtpPhase.idle,
         backendLoginCompleted: true,
       );
+      final pendingRestore = lateRestore;
+      if (pendingRestore != null) {
+        unawaited(
+          _followLateRestore(
+            pendingRestore,
+            fallbackAccessToken: session.accessToken,
+          ),
+        );
+      }
 
       // Second desktop window shares tokens/DB but should pick a company explicitly.
       if (AppPlatform.current.isDesktop &&
@@ -680,6 +719,72 @@ class Auth extends _$Auth {
         backendLoginCompleted: false,
         error: _messageFromError(e),
       );
+    }
+  }
+
+  /// A start-up restore that finished after the timeout: take its renewed
+  /// tokens, or sign out if it found the login was removed. Ignored once the
+  /// session has changed for any other reason.
+  Future<void> _followLateRestore(
+    Future<AuthSession?> restore, {
+    required String fallbackAccessToken,
+  }) async {
+    AuthSession? restored;
+    try {
+      restored = await restore;
+    } on Object {
+      return;
+    }
+    if (!ref.mounted) return;
+    final current = state.session;
+    if (current == null || current.accessToken != fallbackAccessToken) return;
+    if (restored != null) {
+      if (restored.accessToken == current.accessToken &&
+          restored.refreshToken == current.refreshToken) {
+        return;
+      }
+      state = state.copyWith(
+        session: current.copyWith(
+          accessToken: restored.accessToken,
+          refreshToken: restored.refreshToken,
+        ),
+      );
+      return;
+    }
+    final String? storedRefresh;
+    try {
+      final storage = await ref.read(storageServiceProvider.future);
+      storedRefresh = await storage.readSecure(StorageKeys.refreshToken);
+    } on Object {
+      return;
+    }
+    if (!ref.mounted || state.session?.accessToken != fallbackAccessToken) {
+      return;
+    }
+    if (storedRefresh == null || storedRefresh.isEmpty) {
+      await _transitionToUnauthenticatedAfterCredentialLoss();
+    }
+  }
+
+  /// Session from the stored tokens, without any network call.
+  Future<AuthSession?> _offlineSessionFromStorage() async {
+    try {
+      final storage = await ref.read(storageServiceProvider.future);
+      final access = await storage.readSecure(StorageKeys.accessToken);
+      final refresh = await storage.readSecure(StorageKeys.refreshToken);
+      if (access == null ||
+          access.isEmpty ||
+          refresh == null ||
+          refresh.isEmpty) {
+        return null;
+      }
+      final service = await _service().timeout(const Duration(seconds: 2));
+      return service.offlineSessionFromStoredTokens(
+        accessToken: access,
+        refreshToken: refresh,
+      );
+    } on Object {
+      return null;
     }
   }
 
@@ -1336,11 +1441,39 @@ class Auth extends _$Auth {
       rethrow;
     } on Object catch (e) {
       if (NetworkExceptionClassifier.isConnectivityError(e)) {
+        // Offline: the saved token always expires while the app is closed,
+        // so reopen the company it was issued for and refresh once online.
+        // Another company needs the server to issue a token for it. What
+        // may be edited is still decided by the signed offline licence.
+        if (await _openLastCompanyOffline(businessId)) return;
         BusinessSelectionRetryGuard.recordConnectivityFailure(businessId, e);
       }
       BusinessOpenDebugLog.step('selectBusiness', 'failed ($e)');
       throw BusinessSelectionFailed(_messageFromError(e));
     }
+  }
+
+  Future<bool> _openLastCompanyOffline(String businessId) async {
+    final session = state.session;
+    if (session == null) return false;
+    final storage = await ref.read(storageServiceProvider.future);
+    final token = await storage.readSecure(StorageKeys.accessToken);
+    final role = JwtUtils.role(token);
+    if (JwtUtils.businessId(token) != businessId ||
+        role == null ||
+        role.isEmpty) {
+      return false;
+    }
+    BusinessOpenDebugLog.step('selectBusiness', 'offline — last company');
+    _commitState(
+      state.copyWith(
+        status: AuthStatus.authenticated,
+        session: session.copyWith(user: session.user.copyWith(role: role)),
+        clearError: true,
+      ),
+    );
+    BusinessSelectionRetryGuard.recordSuccess(businessId);
+    return true;
   }
 
   Future<bool> _isJwtScopedToBusiness(String businessId) async {

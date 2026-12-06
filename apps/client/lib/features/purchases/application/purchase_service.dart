@@ -1179,12 +1179,24 @@ class PurchaseService {
       ),
     );
 
+    // fetchBillsPage merges in locally saved bills of every party, so the
+    // party filter has to be applied here too.
+    final bills =
+        page.items
+            .where(
+              (bill) =>
+                  bill.partyId == partyId &&
+                  !bill.isDraft &&
+                  bill.balanceDue > 0,
+            )
+            .toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
+
     var remaining = amount;
     final allocations = <PaymentAllocationRequest>[];
 
-    for (final bill in page.items) {
+    for (final bill in bills) {
       if (remaining <= 0) break;
-      if (bill.balanceDue <= 0) continue;
 
       final allocate = remaining < bill.balanceDue
           ? remaining

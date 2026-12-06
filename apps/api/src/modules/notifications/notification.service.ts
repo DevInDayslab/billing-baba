@@ -57,6 +57,7 @@ export class NotificationService {
       | 'twilioContentSidPaymentReminder'
       | 'twilioContentSidTodoReminder'
       | 'twilioContentSidBusinessInvitation'
+      | 'twilioContentSidRenewalReminder'
     >,
     private readonly sendLog: NotificationSendLogRepository | null,
   ) {}
@@ -442,6 +443,32 @@ export class NotificationService {
       timestamp: new Date().toISOString(),
     });
     return result;
+  }
+
+  /** Admin-triggered renewal reminder; always the approved template. */
+  async sendRenewalReminder(
+    to: string,
+    input: { name: string; plan: string; expiry: string },
+    options: NotifyOptions,
+  ): Promise<NotificationSendResult> {
+    const templateId = this.config.twilioContentSidRenewalReminder;
+    if (!templateId) {
+      return {
+        success: false,
+        error: {
+          code: 'NOT_CONFIGURED',
+          message: 'Renewal reminder template is not configured',
+          retryable: false,
+        },
+      };
+    }
+    return this.sendTemplateFallback(
+      to,
+      templateId,
+      { '1': input.name, '2': input.plan, '3': input.expiry },
+      'renewal_reminder',
+      options,
+    );
   }
 
   /** Connectivity check — fixed copy, no business templates. */

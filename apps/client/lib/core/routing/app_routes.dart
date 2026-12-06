@@ -115,6 +115,7 @@ abstract final class AppRoutes {
   static const utilitiesImportItems = '/utilities/import-items';
   static const utilitiesExportItems = '/utilities/export-items';
   static const utilitiesImportParties = '/utilities/import-parties';
+  static const utilitiesImportData = '/utilities/import-data';
   static const utilitiesAddItemsBarcode = '/utilities/import-items/barcode';
   static const utilitiesBulkUpdateItems = '/utilities/bulk-update-items';
   static const utilitiesBarcodeGenerator = '/utilities/barcode-generator';

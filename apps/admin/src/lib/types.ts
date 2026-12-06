@@ -10,7 +10,6 @@ export type Admin = {
   role: { id: string; key: string; name: string };
   permissions: string[];
   mustChangePassword: boolean;
-  totpEnabled: boolean;
 };
 
 export type DashboardData = {
@@ -222,7 +221,6 @@ export type AdminUser = {
   phone: string | null;
   note: string | null;
   isActive: boolean;
-  totpEnabled: boolean;
   mustChangePassword: boolean;
   lastLoginAt: string | null;
   createdAt: string;
@@ -319,4 +317,31 @@ export type AccountAi = {
   planMonthlyInr: number | null;
   costShareOfPlan30d: number | null;
   series: { date: string; turns: number; costInr: number }[];
+};
+
+export type ReferralSettings = {
+  enabled: boolean;
+  rewardDays: number;
+  maxTotalRewardDays: number | null;
+  applyWindowDays: number;
+};
+
+export type ReferralOverview = {
+  settings: ReferralSettings;
+  totals: { referrals: number; purchased: number; referrers: number; daysApplied: number; daysBanked: number };
+};
+
+type ReferralParty = { id: string; name: string | null; phone: string | null };
+
+export type ReferralRow = {
+  id: string;
+  code: string;
+  status: "signed_up" | "purchased";
+  rewardDays: number;
+  rewardState: "none" | "applied" | "banked" | "capped";
+  signedUpAt: string | null;
+  purchasedAt: string | null;
+  rewardedAt: string | null;
+  referrer: ReferralParty;
+  referee: ReferralParty;
 };

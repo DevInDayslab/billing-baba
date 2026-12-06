@@ -17,7 +17,6 @@ if (TEST_DB) {
   process.env.LOG_LEVEL ??= 'silent';
   process.env.JWT_SECRET ??= 'unit-test-customer-secret';
   process.env.ADMIN_JWT_SECRET = 'admin-secret-for-tests-0123456789abcdef';
-  process.env.ADMIN_REQUIRE_2FA = 'true';
 }
 
 import { eq, sql } from 'drizzle-orm';
@@ -29,15 +28,10 @@ import {
   adminRoles,
   adminUsers,
 } from '../../src/db/schema';
-import {
-  hashPassword,
-  openSecret,
-  totpAt,
-} from '../../src/modules/admin/admin.security';
+import { hashPassword } from '../../src/modules/admin/admin.security';
 import { createTestApp, uniqueIndianMobile } from '../helpers/app';
 import { ensureAccount } from '../helpers/auth-session';
 
-const ADMIN_SECRET = 'admin-secret-for-tests-0123456789abcdef';
 const PASSWORD = 'Test-Admin-Pass-42';
 const db = () => {
   const handle = getDb();
@@ -63,7 +57,7 @@ async function call(
   return { status: res.statusCode, body: res.json() as any };
 }
 
-async function createAdmin(roleKey: string, withTotp = true) {
+async function createAdmin(roleKey: string) {
   const [role] = await db()
     .select()
     .from(adminRoles)
@@ -78,48 +72,18 @@ async function createAdmin(roleKey: string, withTotp = true) {
       passwordHash: await hashPassword(PASSWORD),
     })
     .returning();
-  return { email, id: user!.id, withTotp };
+  return { email, id: user!.id };
 }
 
-/** Full login: password then TOTP (enrolling on first use, as the UI does). */
+/** Password sign-in; returns the session token. */
 async function signIn(email: string): Promise<string> {
-  const first = await call('POST', '/auth/login', undefined, {
+  const res = await call('POST', '/auth/login', undefined, {
     email,
     password: PASSWORD,
   });
-  expect(first.status).toBe(200);
-  if (first.body.data.status === 'totp_setup_required') {
-    const setup = await call(
-      'POST',
-      '/auth/2fa/setup',
-      first.body.data.setupToken,
-    );
-    const code = totpAt(setup.body.data.secret, Math.floor(Date.now() / 30000));
-    const enabled = await call(
-      'POST',
-      '/auth/2fa/enable',
-      first.body.data.setupToken,
-      { code },
-    );
-    expect(enabled.status).toBe(200);
-    return enabled.body.data.token;
-  }
-  expect(first.body.data.status).toBe('totp_required');
-  const [row] = await db()
-    .select()
-    .from(adminUsers)
-    .where(eq(adminUsers.email, email));
-  const secret = openSecret(ADMIN_SECRET, row!.totpSecretEnc!);
-  // The enrolment consumed the current step; use the next one (±1 drift allowed).
-  const code = totpAt(secret, Math.floor(Date.now() / 30000) + 1);
-  const verified = await call(
-    'POST',
-    '/auth/2fa/verify',
-    first.body.data.challengeToken,
-    { code },
-  );
-  expect(verified.status).toBe(200);
-  return verified.body.data.token;
+  expect(res.status).toBe(200);
+  expect(res.body.data.status).toBe('authenticated');
+  return res.body.data.token;
 }
 
 async function clearMustChange(id: string) {
@@ -159,7 +123,7 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
     expect((await call('GET', '/accounts', customer)).status).toBe(401);
   });
 
-  test('login: bad password, lockout, then 2FA gating', async () => {
+  test('login: bad password, then lockout', async () => {
     const admin = await createAdmin('support');
     const bad = await call('POST', '/auth/login', undefined, {
       email: admin.email,
@@ -177,13 +141,8 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
       email: admin.email,
       password: PASSWORD,
     });
-    expect(ok.body.data.status).toBe('totp_setup_required');
-    expect(ok.body.data.token).toBeUndefined(); // no session until 2FA
-
-    // Setup token is not a session.
-    expect(
-      (await call('GET', '/dashboard', ok.body.data.setupToken)).status,
-    ).toBe(401);
+    expect(ok.body.data.status).toBe('authenticated');
+    expect(typeof ok.body.data.token).toBe('string');
 
     for (let i = 0; i < 5; i++) {
       await call('POST', '/auth/login', undefined, {
@@ -196,23 +155,6 @@ describe.skipIf(!TEST_DB)('Admin API (integration)', () => {
       password: PASSWORD,
     });
     expect(locked.status).toBe(423);
-  });
-
-  test('TOTP code cannot be replayed and wrong code is rejected', async () => {
-    const admin = await createAdmin('support');
-    await signIn(admin.email); // enrols
-    const login = await call('POST', '/auth/login', undefined, {
-      email: admin.email,
-      password: PASSWORD,
-    });
-    expect(login.body.data.status).toBe('totp_required');
-    const wrong = await call(
-      'POST',
-      '/auth/2fa/verify',
-      login.body.data.challengeToken,
-      { code: '000000' },
-    );
-    expect(wrong.status).toBe(401);
   });
 
   test('permissions are enforced server-side per role', async () => {
