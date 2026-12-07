@@ -23175,6 +23175,17 @@ class $SalesDocumentLinesLocalTable extends SalesDocumentLinesLocal
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _batchAllocationsMeta = const VerificationMeta(
+    'batchAllocations',
+  );
+  @override
+  late final GeneratedColumn<String> batchAllocations = GeneratedColumn<String>(
+    'batch_allocations',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _sortOrderMeta = const VerificationMeta(
     'sortOrder',
   );
@@ -23285,6 +23296,7 @@ class $SalesDocumentLinesLocalTable extends SalesDocumentLinesLocal
     size,
     freeQuantity,
     packetCount,
+    batchAllocations,
     sortOrder,
     syncVersion,
     isDeleted,
@@ -23483,6 +23495,15 @@ class $SalesDocumentLinesLocalTable extends SalesDocumentLinesLocal
         ),
       );
     }
+    if (data.containsKey('batch_allocations')) {
+      context.handle(
+        _batchAllocationsMeta,
+        batchAllocations.isAcceptableOrUnknown(
+          data['batch_allocations']!,
+          _batchAllocationsMeta,
+        ),
+      );
+    }
     if (data.containsKey('sort_order')) {
       context.handle(
         _sortOrderMeta,
@@ -23644,6 +23665,10 @@ class $SalesDocumentLinesLocalTable extends SalesDocumentLinesLocal
         DriftSqlType.string,
         data['${effectivePrefix}packet_count'],
       ),
+      batchAllocations: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}batch_allocations'],
+      ),
       sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
@@ -23708,6 +23733,9 @@ class SalesDocumentLineLocalData extends DataClass
   final String? size;
   final String? freeQuantity;
   final String? packetCount;
+
+  /// JSON list of batch slices this line consumed (see BatchAllocation).
+  final String? batchAllocations;
   final int sortOrder;
   final int syncVersion;
   final bool isDeleted;
@@ -23741,6 +23769,7 @@ class SalesDocumentLineLocalData extends DataClass
     this.size,
     this.freeQuantity,
     this.packetCount,
+    this.batchAllocations,
     required this.sortOrder,
     required this.syncVersion,
     required this.isDeleted,
@@ -23794,6 +23823,9 @@ class SalesDocumentLineLocalData extends DataClass
     }
     if (!nullToAbsent || packetCount != null) {
       map['packet_count'] = Variable<String>(packetCount);
+    }
+    if (!nullToAbsent || batchAllocations != null) {
+      map['batch_allocations'] = Variable<String>(batchAllocations);
     }
     map['sort_order'] = Variable<int>(sortOrder);
     map['sync_version'] = Variable<int>(syncVersion);
@@ -23852,6 +23884,9 @@ class SalesDocumentLineLocalData extends DataClass
       packetCount: packetCount == null && nullToAbsent
           ? const Value.absent()
           : Value(packetCount),
+      batchAllocations: batchAllocations == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchAllocations),
       sortOrder: Value(sortOrder),
       syncVersion: Value(syncVersion),
       isDeleted: Value(isDeleted),
@@ -23897,6 +23932,7 @@ class SalesDocumentLineLocalData extends DataClass
       size: serializer.fromJson<String?>(json['size']),
       freeQuantity: serializer.fromJson<String?>(json['freeQuantity']),
       packetCount: serializer.fromJson<String?>(json['packetCount']),
+      batchAllocations: serializer.fromJson<String?>(json['batchAllocations']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       syncVersion: serializer.fromJson<int>(json['syncVersion']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
@@ -23935,6 +23971,7 @@ class SalesDocumentLineLocalData extends DataClass
       'size': serializer.toJson<String?>(size),
       'freeQuantity': serializer.toJson<String?>(freeQuantity),
       'packetCount': serializer.toJson<String?>(packetCount),
+      'batchAllocations': serializer.toJson<String?>(batchAllocations),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'syncVersion': serializer.toJson<int>(syncVersion),
       'isDeleted': serializer.toJson<bool>(isDeleted),
@@ -23971,6 +24008,7 @@ class SalesDocumentLineLocalData extends DataClass
     Value<String?> size = const Value.absent(),
     Value<String?> freeQuantity = const Value.absent(),
     Value<String?> packetCount = const Value.absent(),
+    Value<String?> batchAllocations = const Value.absent(),
     int? sortOrder,
     int? syncVersion,
     bool? isDeleted,
@@ -24004,6 +24042,9 @@ class SalesDocumentLineLocalData extends DataClass
     size: size.present ? size.value : this.size,
     freeQuantity: freeQuantity.present ? freeQuantity.value : this.freeQuantity,
     packetCount: packetCount.present ? packetCount.value : this.packetCount,
+    batchAllocations: batchAllocations.present
+        ? batchAllocations.value
+        : this.batchAllocations,
     sortOrder: sortOrder ?? this.sortOrder,
     syncVersion: syncVersion ?? this.syncVersion,
     isDeleted: isDeleted ?? this.isDeleted,
@@ -24061,6 +24102,9 @@ class SalesDocumentLineLocalData extends DataClass
       packetCount: data.packetCount.present
           ? data.packetCount.value
           : this.packetCount,
+      batchAllocations: data.batchAllocations.present
+          ? data.batchAllocations.value
+          : this.batchAllocations,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       syncVersion: data.syncVersion.present
           ? data.syncVersion.value
@@ -24101,6 +24145,7 @@ class SalesDocumentLineLocalData extends DataClass
           ..write('size: $size, ')
           ..write('freeQuantity: $freeQuantity, ')
           ..write('packetCount: $packetCount, ')
+          ..write('batchAllocations: $batchAllocations, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
@@ -24139,6 +24184,7 @@ class SalesDocumentLineLocalData extends DataClass
     size,
     freeQuantity,
     packetCount,
+    batchAllocations,
     sortOrder,
     syncVersion,
     isDeleted,
@@ -24176,6 +24222,7 @@ class SalesDocumentLineLocalData extends DataClass
           other.size == this.size &&
           other.freeQuantity == this.freeQuantity &&
           other.packetCount == this.packetCount &&
+          other.batchAllocations == this.batchAllocations &&
           other.sortOrder == this.sortOrder &&
           other.syncVersion == this.syncVersion &&
           other.isDeleted == this.isDeleted &&
@@ -24212,6 +24259,7 @@ class SalesDocumentLinesLocalCompanion
   final Value<String?> size;
   final Value<String?> freeQuantity;
   final Value<String?> packetCount;
+  final Value<String?> batchAllocations;
   final Value<int> sortOrder;
   final Value<int> syncVersion;
   final Value<bool> isDeleted;
@@ -24246,6 +24294,7 @@ class SalesDocumentLinesLocalCompanion
     this.size = const Value.absent(),
     this.freeQuantity = const Value.absent(),
     this.packetCount = const Value.absent(),
+    this.batchAllocations = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -24281,6 +24330,7 @@ class SalesDocumentLinesLocalCompanion
     this.size = const Value.absent(),
     this.freeQuantity = const Value.absent(),
     this.packetCount = const Value.absent(),
+    this.batchAllocations = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -24325,6 +24375,7 @@ class SalesDocumentLinesLocalCompanion
     Expression<String>? size,
     Expression<String>? freeQuantity,
     Expression<String>? packetCount,
+    Expression<String>? batchAllocations,
     Expression<int>? sortOrder,
     Expression<int>? syncVersion,
     Expression<bool>? isDeleted,
@@ -24360,6 +24411,7 @@ class SalesDocumentLinesLocalCompanion
       if (size != null) 'size': size,
       if (freeQuantity != null) 'free_quantity': freeQuantity,
       if (packetCount != null) 'packet_count': packetCount,
+      if (batchAllocations != null) 'batch_allocations': batchAllocations,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (syncVersion != null) 'sync_version': syncVersion,
       if (isDeleted != null) 'is_deleted': isDeleted,
@@ -24397,6 +24449,7 @@ class SalesDocumentLinesLocalCompanion
     Value<String?>? size,
     Value<String?>? freeQuantity,
     Value<String?>? packetCount,
+    Value<String?>? batchAllocations,
     Value<int>? sortOrder,
     Value<int>? syncVersion,
     Value<bool>? isDeleted,
@@ -24432,6 +24485,7 @@ class SalesDocumentLinesLocalCompanion
       size: size ?? this.size,
       freeQuantity: freeQuantity ?? this.freeQuantity,
       packetCount: packetCount ?? this.packetCount,
+      batchAllocations: batchAllocations ?? this.batchAllocations,
       sortOrder: sortOrder ?? this.sortOrder,
       syncVersion: syncVersion ?? this.syncVersion,
       isDeleted: isDeleted ?? this.isDeleted,
@@ -24521,6 +24575,9 @@ class SalesDocumentLinesLocalCompanion
     if (packetCount.present) {
       map['packet_count'] = Variable<String>(packetCount.value);
     }
+    if (batchAllocations.present) {
+      map['batch_allocations'] = Variable<String>(batchAllocations.value);
+    }
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
@@ -24576,6 +24633,7 @@ class SalesDocumentLinesLocalCompanion
           ..write('size: $size, ')
           ..write('freeQuantity: $freeQuantity, ')
           ..write('packetCount: $packetCount, ')
+          ..write('batchAllocations: $batchAllocations, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
@@ -26690,6 +26748,39 @@ class $PurchaseDocumentLinesLocalTable extends PurchaseDocumentLinesLocal
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _batchNoMeta = const VerificationMeta(
+    'batchNo',
+  );
+  @override
+  late final GeneratedColumn<String> batchNo = GeneratedColumn<String>(
+    'batch_no',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expDateMeta = const VerificationMeta(
+    'expDate',
+  );
+  @override
+  late final GeneratedColumn<String> expDate = GeneratedColumn<String>(
+    'exp_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mfgDateMeta = const VerificationMeta(
+    'mfgDate',
+  );
+  @override
+  late final GeneratedColumn<String> mfgDate = GeneratedColumn<String>(
+    'mfg_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _sortOrderMeta = const VerificationMeta(
     'sortOrder',
   );
@@ -26793,6 +26884,9 @@ class $PurchaseDocumentLinesLocalTable extends PurchaseDocumentLinesLocal
     lineTotal,
     freeQuantity,
     packetCount,
+    batchNo,
+    expDate,
+    mfgDate,
     sortOrder,
     syncVersion,
     isDeleted,
@@ -26946,6 +27040,24 @@ class $PurchaseDocumentLinesLocalTable extends PurchaseDocumentLinesLocal
         ),
       );
     }
+    if (data.containsKey('batch_no')) {
+      context.handle(
+        _batchNoMeta,
+        batchNo.isAcceptableOrUnknown(data['batch_no']!, _batchNoMeta),
+      );
+    }
+    if (data.containsKey('exp_date')) {
+      context.handle(
+        _expDateMeta,
+        expDate.isAcceptableOrUnknown(data['exp_date']!, _expDateMeta),
+      );
+    }
+    if (data.containsKey('mfg_date')) {
+      context.handle(
+        _mfgDateMeta,
+        mfgDate.isAcceptableOrUnknown(data['mfg_date']!, _mfgDateMeta),
+      );
+    }
     if (data.containsKey('sort_order')) {
       context.handle(
         _sortOrderMeta,
@@ -27079,6 +27191,18 @@ class $PurchaseDocumentLinesLocalTable extends PurchaseDocumentLinesLocal
         DriftSqlType.string,
         data['${effectivePrefix}packet_count'],
       ),
+      batchNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}batch_no'],
+      ),
+      expDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exp_date'],
+      ),
+      mfgDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mfg_date'],
+      ),
       sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
@@ -27136,6 +27260,9 @@ class PurchaseDocumentLineLocalData extends DataClass
   final String lineTotal;
   final String? freeQuantity;
   final String? packetCount;
+  final String? batchNo;
+  final String? expDate;
+  final String? mfgDate;
   final int sortOrder;
   final int syncVersion;
   final bool isDeleted;
@@ -27162,6 +27289,9 @@ class PurchaseDocumentLineLocalData extends DataClass
     required this.lineTotal,
     this.freeQuantity,
     this.packetCount,
+    this.batchNo,
+    this.expDate,
+    this.mfgDate,
     required this.sortOrder,
     required this.syncVersion,
     required this.isDeleted,
@@ -27194,6 +27324,15 @@ class PurchaseDocumentLineLocalData extends DataClass
     }
     if (!nullToAbsent || packetCount != null) {
       map['packet_count'] = Variable<String>(packetCount);
+    }
+    if (!nullToAbsent || batchNo != null) {
+      map['batch_no'] = Variable<String>(batchNo);
+    }
+    if (!nullToAbsent || expDate != null) {
+      map['exp_date'] = Variable<String>(expDate);
+    }
+    if (!nullToAbsent || mfgDate != null) {
+      map['mfg_date'] = Variable<String>(mfgDate);
     }
     map['sort_order'] = Variable<int>(sortOrder);
     map['sync_version'] = Variable<int>(syncVersion);
@@ -27233,6 +27372,15 @@ class PurchaseDocumentLineLocalData extends DataClass
       packetCount: packetCount == null && nullToAbsent
           ? const Value.absent()
           : Value(packetCount),
+      batchNo: batchNo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchNo),
+      expDate: expDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expDate),
+      mfgDate: mfgDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(mfgDate),
       sortOrder: Value(sortOrder),
       syncVersion: Value(syncVersion),
       isDeleted: Value(isDeleted),
@@ -27273,6 +27421,9 @@ class PurchaseDocumentLineLocalData extends DataClass
       lineTotal: serializer.fromJson<String>(json['lineTotal']),
       freeQuantity: serializer.fromJson<String?>(json['freeQuantity']),
       packetCount: serializer.fromJson<String?>(json['packetCount']),
+      batchNo: serializer.fromJson<String?>(json['batchNo']),
+      expDate: serializer.fromJson<String?>(json['expDate']),
+      mfgDate: serializer.fromJson<String?>(json['mfgDate']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       syncVersion: serializer.fromJson<int>(json['syncVersion']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
@@ -27304,6 +27455,9 @@ class PurchaseDocumentLineLocalData extends DataClass
       'lineTotal': serializer.toJson<String>(lineTotal),
       'freeQuantity': serializer.toJson<String?>(freeQuantity),
       'packetCount': serializer.toJson<String?>(packetCount),
+      'batchNo': serializer.toJson<String?>(batchNo),
+      'expDate': serializer.toJson<String?>(expDate),
+      'mfgDate': serializer.toJson<String?>(mfgDate),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'syncVersion': serializer.toJson<int>(syncVersion),
       'isDeleted': serializer.toJson<bool>(isDeleted),
@@ -27333,6 +27487,9 @@ class PurchaseDocumentLineLocalData extends DataClass
     String? lineTotal,
     Value<String?> freeQuantity = const Value.absent(),
     Value<String?> packetCount = const Value.absent(),
+    Value<String?> batchNo = const Value.absent(),
+    Value<String?> expDate = const Value.absent(),
+    Value<String?> mfgDate = const Value.absent(),
     int? sortOrder,
     int? syncVersion,
     bool? isDeleted,
@@ -27359,6 +27516,9 @@ class PurchaseDocumentLineLocalData extends DataClass
     lineTotal: lineTotal ?? this.lineTotal,
     freeQuantity: freeQuantity.present ? freeQuantity.value : this.freeQuantity,
     packetCount: packetCount.present ? packetCount.value : this.packetCount,
+    batchNo: batchNo.present ? batchNo.value : this.batchNo,
+    expDate: expDate.present ? expDate.value : this.expDate,
+    mfgDate: mfgDate.present ? mfgDate.value : this.mfgDate,
     sortOrder: sortOrder ?? this.sortOrder,
     syncVersion: syncVersion ?? this.syncVersion,
     isDeleted: isDeleted ?? this.isDeleted,
@@ -27407,6 +27567,9 @@ class PurchaseDocumentLineLocalData extends DataClass
       packetCount: data.packetCount.present
           ? data.packetCount.value
           : this.packetCount,
+      batchNo: data.batchNo.present ? data.batchNo.value : this.batchNo,
+      expDate: data.expDate.present ? data.expDate.value : this.expDate,
+      mfgDate: data.mfgDate.present ? data.mfgDate.value : this.mfgDate,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       syncVersion: data.syncVersion.present
           ? data.syncVersion.value
@@ -27440,6 +27603,9 @@ class PurchaseDocumentLineLocalData extends DataClass
           ..write('lineTotal: $lineTotal, ')
           ..write('freeQuantity: $freeQuantity, ')
           ..write('packetCount: $packetCount, ')
+          ..write('batchNo: $batchNo, ')
+          ..write('expDate: $expDate, ')
+          ..write('mfgDate: $mfgDate, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
@@ -27471,6 +27637,9 @@ class PurchaseDocumentLineLocalData extends DataClass
     lineTotal,
     freeQuantity,
     packetCount,
+    batchNo,
+    expDate,
+    mfgDate,
     sortOrder,
     syncVersion,
     isDeleted,
@@ -27501,6 +27670,9 @@ class PurchaseDocumentLineLocalData extends DataClass
           other.lineTotal == this.lineTotal &&
           other.freeQuantity == this.freeQuantity &&
           other.packetCount == this.packetCount &&
+          other.batchNo == this.batchNo &&
+          other.expDate == this.expDate &&
+          other.mfgDate == this.mfgDate &&
           other.sortOrder == this.sortOrder &&
           other.syncVersion == this.syncVersion &&
           other.isDeleted == this.isDeleted &&
@@ -27530,6 +27702,9 @@ class PurchaseDocumentLinesLocalCompanion
   final Value<String> lineTotal;
   final Value<String?> freeQuantity;
   final Value<String?> packetCount;
+  final Value<String?> batchNo;
+  final Value<String?> expDate;
+  final Value<String?> mfgDate;
   final Value<int> sortOrder;
   final Value<int> syncVersion;
   final Value<bool> isDeleted;
@@ -27557,6 +27732,9 @@ class PurchaseDocumentLinesLocalCompanion
     this.lineTotal = const Value.absent(),
     this.freeQuantity = const Value.absent(),
     this.packetCount = const Value.absent(),
+    this.batchNo = const Value.absent(),
+    this.expDate = const Value.absent(),
+    this.mfgDate = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -27585,6 +27763,9 @@ class PurchaseDocumentLinesLocalCompanion
     required String lineTotal,
     this.freeQuantity = const Value.absent(),
     this.packetCount = const Value.absent(),
+    this.batchNo = const Value.absent(),
+    this.expDate = const Value.absent(),
+    this.mfgDate = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
@@ -27622,6 +27803,9 @@ class PurchaseDocumentLinesLocalCompanion
     Expression<String>? lineTotal,
     Expression<String>? freeQuantity,
     Expression<String>? packetCount,
+    Expression<String>? batchNo,
+    Expression<String>? expDate,
+    Expression<String>? mfgDate,
     Expression<int>? sortOrder,
     Expression<int>? syncVersion,
     Expression<bool>? isDeleted,
@@ -27651,6 +27835,9 @@ class PurchaseDocumentLinesLocalCompanion
       if (lineTotal != null) 'line_total': lineTotal,
       if (freeQuantity != null) 'free_quantity': freeQuantity,
       if (packetCount != null) 'packet_count': packetCount,
+      if (batchNo != null) 'batch_no': batchNo,
+      if (expDate != null) 'exp_date': expDate,
+      if (mfgDate != null) 'mfg_date': mfgDate,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (syncVersion != null) 'sync_version': syncVersion,
       if (isDeleted != null) 'is_deleted': isDeleted,
@@ -27681,6 +27868,9 @@ class PurchaseDocumentLinesLocalCompanion
     Value<String>? lineTotal,
     Value<String?>? freeQuantity,
     Value<String?>? packetCount,
+    Value<String?>? batchNo,
+    Value<String?>? expDate,
+    Value<String?>? mfgDate,
     Value<int>? sortOrder,
     Value<int>? syncVersion,
     Value<bool>? isDeleted,
@@ -27709,6 +27899,9 @@ class PurchaseDocumentLinesLocalCompanion
       lineTotal: lineTotal ?? this.lineTotal,
       freeQuantity: freeQuantity ?? this.freeQuantity,
       packetCount: packetCount ?? this.packetCount,
+      batchNo: batchNo ?? this.batchNo,
+      expDate: expDate ?? this.expDate,
+      mfgDate: mfgDate ?? this.mfgDate,
       sortOrder: sortOrder ?? this.sortOrder,
       syncVersion: syncVersion ?? this.syncVersion,
       isDeleted: isDeleted ?? this.isDeleted,
@@ -27777,6 +27970,15 @@ class PurchaseDocumentLinesLocalCompanion
     if (packetCount.present) {
       map['packet_count'] = Variable<String>(packetCount.value);
     }
+    if (batchNo.present) {
+      map['batch_no'] = Variable<String>(batchNo.value);
+    }
+    if (expDate.present) {
+      map['exp_date'] = Variable<String>(expDate.value);
+    }
+    if (mfgDate.present) {
+      map['mfg_date'] = Variable<String>(mfgDate.value);
+    }
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
@@ -27825,6 +28027,9 @@ class PurchaseDocumentLinesLocalCompanion
           ..write('lineTotal: $lineTotal, ')
           ..write('freeQuantity: $freeQuantity, ')
           ..write('packetCount: $packetCount, ')
+          ..write('batchNo: $batchNo, ')
+          ..write('expDate: $expDate, ')
+          ..write('mfgDate: $mfgDate, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
@@ -54056,6 +54261,7 @@ typedef $$SalesDocumentLinesLocalTableCreateCompanionBuilder =
       Value<String?> size,
       Value<String?> freeQuantity,
       Value<String?> packetCount,
+      Value<String?> batchAllocations,
       Value<int> sortOrder,
       Value<int> syncVersion,
       Value<bool> isDeleted,
@@ -54092,6 +54298,7 @@ typedef $$SalesDocumentLinesLocalTableUpdateCompanionBuilder =
       Value<String?> size,
       Value<String?> freeQuantity,
       Value<String?> packetCount,
+      Value<String?> batchAllocations,
       Value<int> sortOrder,
       Value<int> syncVersion,
       Value<bool> isDeleted,
@@ -54233,6 +54440,11 @@ class $$SalesDocumentLinesLocalTableFilterComposer
 
   ColumnFilters<String> get packetCount => $composableBuilder(
     column: $table.packetCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get batchAllocations => $composableBuilder(
+    column: $table.batchAllocations,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -54406,6 +54618,11 @@ class $$SalesDocumentLinesLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get batchAllocations => $composableBuilder(
+    column: $table.batchAllocations,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
@@ -54546,6 +54763,11 @@ class $$SalesDocumentLinesLocalTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get batchAllocations => $composableBuilder(
+    column: $table.batchAllocations,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
@@ -54641,6 +54863,7 @@ class $$SalesDocumentLinesLocalTableTableManager
                 Value<String?> size = const Value.absent(),
                 Value<String?> freeQuantity = const Value.absent(),
                 Value<String?> packetCount = const Value.absent(),
+                Value<String?> batchAllocations = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -54675,6 +54898,7 @@ class $$SalesDocumentLinesLocalTableTableManager
                 size: size,
                 freeQuantity: freeQuantity,
                 packetCount: packetCount,
+                batchAllocations: batchAllocations,
                 sortOrder: sortOrder,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
@@ -54711,6 +54935,7 @@ class $$SalesDocumentLinesLocalTableTableManager
                 Value<String?> size = const Value.absent(),
                 Value<String?> freeQuantity = const Value.absent(),
                 Value<String?> packetCount = const Value.absent(),
+                Value<String?> batchAllocations = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -54745,6 +54970,7 @@ class $$SalesDocumentLinesLocalTableTableManager
                 size: size,
                 freeQuantity: freeQuantity,
                 packetCount: packetCount,
+                batchAllocations: batchAllocations,
                 sortOrder: sortOrder,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
@@ -55611,6 +55837,9 @@ typedef $$PurchaseDocumentLinesLocalTableCreateCompanionBuilder =
       required String lineTotal,
       Value<String?> freeQuantity,
       Value<String?> packetCount,
+      Value<String?> batchNo,
+      Value<String?> expDate,
+      Value<String?> mfgDate,
       Value<int> sortOrder,
       Value<int> syncVersion,
       Value<bool> isDeleted,
@@ -55640,6 +55869,9 @@ typedef $$PurchaseDocumentLinesLocalTableUpdateCompanionBuilder =
       Value<String> lineTotal,
       Value<String?> freeQuantity,
       Value<String?> packetCount,
+      Value<String?> batchNo,
+      Value<String?> expDate,
+      Value<String?> mfgDate,
       Value<int> sortOrder,
       Value<int> syncVersion,
       Value<bool> isDeleted,
@@ -55746,6 +55978,21 @@ class $$PurchaseDocumentLinesLocalTableFilterComposer
 
   ColumnFilters<String> get packetCount => $composableBuilder(
     column: $table.packetCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get batchNo => $composableBuilder(
+    column: $table.batchNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get expDate => $composableBuilder(
+    column: $table.expDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mfgDate => $composableBuilder(
+    column: $table.mfgDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -55884,6 +56131,21 @@ class $$PurchaseDocumentLinesLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get batchNo => $composableBuilder(
+    column: $table.batchNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expDate => $composableBuilder(
+    column: $table.expDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mfgDate => $composableBuilder(
+    column: $table.mfgDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
@@ -56001,6 +56263,15 @@ class $$PurchaseDocumentLinesLocalTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get batchNo =>
+      $composableBuilder(column: $table.batchNo, builder: (column) => column);
+
+  GeneratedColumn<String> get expDate =>
+      $composableBuilder(column: $table.expDate, builder: (column) => column);
+
+  GeneratedColumn<String> get mfgDate =>
+      $composableBuilder(column: $table.mfgDate, builder: (column) => column);
+
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
@@ -56089,6 +56360,9 @@ class $$PurchaseDocumentLinesLocalTableTableManager
                 Value<String> lineTotal = const Value.absent(),
                 Value<String?> freeQuantity = const Value.absent(),
                 Value<String?> packetCount = const Value.absent(),
+                Value<String?> batchNo = const Value.absent(),
+                Value<String?> expDate = const Value.absent(),
+                Value<String?> mfgDate = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -56116,6 +56390,9 @@ class $$PurchaseDocumentLinesLocalTableTableManager
                 lineTotal: lineTotal,
                 freeQuantity: freeQuantity,
                 packetCount: packetCount,
+                batchNo: batchNo,
+                expDate: expDate,
+                mfgDate: mfgDate,
                 sortOrder: sortOrder,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
@@ -56145,6 +56422,9 @@ class $$PurchaseDocumentLinesLocalTableTableManager
                 required String lineTotal,
                 Value<String?> freeQuantity = const Value.absent(),
                 Value<String?> packetCount = const Value.absent(),
+                Value<String?> batchNo = const Value.absent(),
+                Value<String?> expDate = const Value.absent(),
+                Value<String?> mfgDate = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
@@ -56172,6 +56452,9 @@ class $$PurchaseDocumentLinesLocalTableTableManager
                 lineTotal: lineTotal,
                 freeQuantity: freeQuantity,
                 packetCount: packetCount,
+                batchNo: batchNo,
+                expDate: expDate,
+                mfgDate: mfgDate,
                 sortOrder: sortOrder,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,

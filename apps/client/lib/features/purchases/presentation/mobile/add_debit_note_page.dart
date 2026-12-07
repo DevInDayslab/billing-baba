@@ -306,6 +306,8 @@ class _MobileAddDebitNotePageState
                   taxPercent: item.taxPercent,
                   description: item.description,
                   freeQty: item.freeQty,
+                  batchNo: item.batchNo,
+                  expDate: item.expDate,
                 ),
               );
               if (draft == null || !mounted) return;
@@ -318,6 +320,9 @@ class _MobileAddDebitNotePageState
                   taxPercent: draft.taxPercent,
                   description: draft.description,
                   freeQty: draft.freeQty,
+                  batchNo: draft.batchNo,
+                  expDate: draft.expDate,
+                  clearExpDate: draft.expDate == null,
                 ),
               );
             },

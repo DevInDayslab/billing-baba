@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/application/item_settings_provid
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/item_settings_info_catalog.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/expiry_tracking_settings_rows.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_additional_fields_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_custom_fields_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_desktop_dialogs.dart';
@@ -322,6 +323,7 @@ class _ItemSettingsInventoryTab extends StatelessWidget {
                 )
               : null,
         ),
+        const ExpiryTrackingSettingsRows(),
       ],
     );
   }

@@ -2,6 +2,7 @@ import { DownloadSimple } from '@phosphor-icons/react';
 import { PLATFORMS, platformLink, type PlatformId } from '../data';
 import { usePlatform } from '../lib/os';
 import { useWindowsRelease } from '../lib/release';
+import { DownloadButton } from './DownloadModal';
 import { Btn } from './ui';
 
 /** Resolves the right place to send someone who wants a given platform. */
@@ -39,6 +40,10 @@ export function usePlatformTarget(id: PlatformId) {
   };
 }
 
+/** Windows/macOS installers are direct files: they get the progress modal. Store links open normally. */
+export const isDirectFile = (id: PlatformId, t: { ready: boolean; internal: boolean }) =>
+  t.ready && !t.internal && (id === 'windows' || id === 'macos');
+
 /** The headline download button: detects the visitor's OS and goes straight to the right build. */
 export function PrimaryDownload({
   variant = 'violet',
@@ -59,6 +64,13 @@ export function PrimaryDownload({
   const t = usePlatformTarget(id);
   const label = short ? 'Download' : t.platform.id === 'ios' ? 'Download for iPhone' : `Download for ${t.platform.name}`;
   const icon = <DownloadSimple weight="bold" className="size-5" />;
+  if (isDirectFile(id, t)) {
+    return (
+      <DownloadButton href={t.href} name={`Billing Baba for ${t.platform.name}`} variant={variant} size={size} icon={icon} className={className}>
+        {label}
+      </DownloadButton>
+    );
+  }
   return t.internal ? (
     <Btn to={t.href} variant={variant} size={size} icon={icon} arrow={false} className={className}>
       {label}

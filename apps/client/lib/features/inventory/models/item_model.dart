@@ -146,3 +146,18 @@ class InventoryItem {
     );
   }
 }
+
+/// Tax-mode labels for displaying an item's stored prices.
+extension InventoryItemTaxLabels on InventoryItem {
+  /// `' (incl)'` / `' (excl)'` for the sale price; empty when unknown.
+  String get salePriceTaxSuffix => _taxSuffix(salePriceTaxInclusive);
+
+  /// `' (incl)'` / `' (excl)'` for the purchase price; empty when unknown.
+  String get purchasePriceTaxSuffix => _taxSuffix(purchasePriceTaxInclusive);
+}
+
+String _taxSuffix(bool? inclusive) => switch (inclusive) {
+  true => ' (incl)',
+  false => ' (excl)',
+  null => '',
+};

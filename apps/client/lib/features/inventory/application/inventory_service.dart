@@ -743,6 +743,7 @@ class InventoryService {
     required String mimeType,
     bool isPrimary = false,
     String? replacesImageId,
+    void Function(double progress)? onProgress,
   }) async {
     final media = _media;
     if (media == null) {
@@ -756,6 +757,7 @@ class InventoryService {
         mimeType: mimeType,
         isPrimary: isPrimary,
         replacesImageId: replacesImageId,
+        onProgress: onProgress,
       );
       return ItemImageMapper.fromUploadResult(result);
     } on DioException catch (error) {

@@ -1,9 +1,10 @@
 import 'package:billing_baba/features/dashboard/application/local_business_metrics_service.dart';
-import 'package:flutter/foundation.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_model.dart';
 import 'package:billing_baba/features/dashboard/models/requests/dashboard_requests.dart';
 import 'package:billing_baba/features/dashboard/utils/dashboard_trend_series.dart';
+import 'package:billing_baba/features/inventory/domain/expiring_stock.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:flutter/foundation.dart';
 
 /// Merges API dashboard payloads with local Drift metrics when the server is empty.
 abstract final class DashboardModelMerger {
@@ -16,6 +17,7 @@ abstract final class DashboardModelMerger {
     required DashboardQuery query,
     required List<DashboardTrendPointModel> localSalesTrend,
     required List<DashboardTrendPointModel> localPurchasesTrend,
+    List<ExpiringStockRow> expiringItems = const [],
   }) {
     final lowStockCount = metrics.countLowStockItems(inventoryItems);
     final lowStockItems = metrics.lowStockPreview(inventoryItems);
@@ -41,7 +43,7 @@ abstract final class DashboardModelMerger {
         remote.inventory,
         lowStockCount: lowStockCount,
         lowStockItems: lowStockItems,
-      ),
+      ).withExpiring(expiringItems),
       recentTransactions: remote.recentTransactions,
       quickReports: remote.quickReports,
     );

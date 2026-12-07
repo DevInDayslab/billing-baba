@@ -562,7 +562,7 @@ class _BatchDateFieldRowState extends State<_BatchDateFieldRow> {
                               in ItemFieldCatalog.batchDateFormatOptions)
                             o.label,
                         ],
-                        hintText: 'mm/yy',
+                        hintText: 'dd/mm/yyyy',
                         compact: true,
                         borderless: true,
                         onSelected: (label) {

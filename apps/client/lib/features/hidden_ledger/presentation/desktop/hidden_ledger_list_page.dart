@@ -106,6 +106,8 @@ class _HiddenLedgerListPageState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (listAsync.hasValue)
+            _TotalLeftOverBanner(total: listAsync.requireValue.totalRemaining),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: _buildFilterBar(filters),
@@ -346,6 +348,47 @@ class _HiddenLedgerListPageState
           ],
         ),
       ],
+    );
+  }
+}
+
+class _TotalLeftOverBanner extends StatelessWidget {
+  const _TotalLeftOverBanner({required this.total});
+
+  final double total;
+
+  static final _currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: const Color(0xFFFFF8E1),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm + 2,
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.visibility_off_outlined, size: 20),
+            const SizedBox(width: AppSpacing.sm),
+            const Expanded(
+              child: Text(
+                'Total left over',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            Text(
+              _currency.format(total),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

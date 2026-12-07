@@ -131,6 +131,14 @@ class ProductsTabContent extends ConsumerWidget {
                       editItem: item,
                     ),
                   );
+                case 'Clone':
+                  unawaited(
+                    showAddItemDialog(
+                      context,
+                      initialType: item.type,
+                      cloneFrom: item,
+                    ),
+                  );
                 case 'Delete':
                   unawaited(_confirmDelete(context, ref, item));
               }

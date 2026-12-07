@@ -321,6 +321,17 @@ class StockSection extends StatelessWidget {
               ),
             ),
           ),
+          if (showOpeningBatchButton && onOpeningBatchTap != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: onOpeningBatchTap,
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add batch details (batch no., expiry)'),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           _floatingField(
             label: 'At Purchase Price',

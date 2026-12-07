@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/item_vyapar_settings.dart';
 import 'package:billing_baba/features/inventory/utils/item_vyapar_label_codec.dart';
 
@@ -138,3 +139,17 @@ String formatItemBatchDate(DateTime? date, String? formatId) =>
 
 DateTime? parseItemBatchDate(String raw, String? formatId) =>
     ItemFieldCatalog.parseBatchDate(raw, formatId);
+
+extension ItemSettingsExpiryTracking on ItemSettings {
+  /// With business expiry tracking on, the item form offers Batch No. and
+  /// Exp. date for opening stock without a separate batch-field setup.
+  /// Serial-tracking businesses are left alone (batch and serial are exclusive).
+  ItemSettings withExpiryTracking({required bool enabled}) {
+    if (!enabled || vyapar.serialTrackingEnabled) return this;
+    return copyWithVyapar(
+      (v) => v
+          .copyWith(batchNoEnabled: true, batchExpDateEnabled: true)
+          .withSyncedBatchTrackingEnabled(),
+    );
+  }
+}

@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/inventory/domain/expiry_batch_ledger.dart';
 import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/batch_date_cell.dart';
 import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/models/item_vyapar_settings.dart';
@@ -64,6 +66,8 @@ class AddOpeningStockBatchesDialog extends StatefulWidget {
 class _AddOpeningStockBatchesDialogState
     extends State<AddOpeningStockBatchesDialog> {
   late List<OpeningStockBatchRow> _rows;
+  final Set<String> _invalidDateCells = {};
+  bool _showSaveError = false;
 
   List<ItemBatchTrackingColumn> get _columns =>
       widget.vyapar.openingStockBatchColumns();
@@ -84,8 +88,22 @@ class _AddOpeningStockBatchesDialogState
     setState(() => _rows[index] = row);
   }
 
+  void _setDateValidity(String cellKey, {required bool invalid}) {
+    setState(() {
+      if (invalid) {
+        _invalidDateCells.add(cellKey);
+      } else {
+        _invalidDateCells.remove(cellKey);
+        if (_invalidDateCells.isEmpty) _showSaveError = false;
+      }
+    });
+  }
+
   void _removeRow(int index) {
     setState(() {
+      final id = _rows[index].id;
+      _invalidDateCells.removeWhere((k) => k.startsWith('$id-'));
+      if (_invalidDateCells.isEmpty) _showSaveError = false;
       _rows.removeAt(index);
       if (_rows.isEmpty) _rows.add(_emptyRow());
     });
@@ -105,8 +123,11 @@ class _AddOpeningStockBatchesDialogState
     final monthYearOnly = ItemFieldCatalog.batchDateFormatIsMonthYear(formatId);
     final picked = await showDatePicker(
       context: context,
-      initialDate: initial ?? DateTime.now(),
-      firstDate: DateTime(2000),
+      // An expiry can't be in the past; a manufacture date can.
+      initialDate: (initial != null && (isMfg || !isPastExpiry(initial)))
+          ? initial
+          : DateTime.now(),
+      firstDate: isMfg ? DateTime(2000) : DateUtils.dateOnly(DateTime.now()),
       lastDate: DateTime(2100),
       initialDatePickerMode: monthYearOnly
           ? DatePickerMode.year
@@ -114,8 +135,11 @@ class _AddOpeningStockBatchesDialogState
       helpText: ItemFieldCatalog.resolveBatchDateFormatId(formatId),
     );
     if (picked == null) return;
+    // A month/year expiry means the last day of that month; mfg the first.
     final stored = monthYearOnly
-        ? DateTime(picked.year, picked.month)
+        ? (isMfg
+              ? DateTime(picked.year, picked.month)
+              : DateTime(picked.year, picked.month + 1, 0))
         : DateTime(picked.year, picked.month, picked.day);
     _updateRow(
       rowIndex,
@@ -126,7 +150,7 @@ class _AddOpeningStockBatchesDialogState
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final maxWidth = math.min(media.size.width * 0.92, 960.0);
+    final maxWidth = math.min(media.size.width * 0.96, 1320.0);
     final maxHeight = media.size.height * 0.85;
 
     return ConstrainedBox(
@@ -186,9 +210,43 @@ class _AddOpeningStockBatchesDialogState
                   onChanged: _updateRow,
                   onRemove: _removeRow,
                   onPickDate: _pickDate,
+                  onDateValidity: _setDateValidity,
                 ),
               ),
             ),
+            if (_showSaveError && _invalidDateCells.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFDECEA),
+                  border: Border.all(color: const Color(0xFFD32F2F)),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 18,
+                      color: Color(0xFFD32F2F),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Fix the highlighted dates before saving.',
+                        style: TextStyle(
+                          color: Color(0xFFD32F2F),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: Row(
@@ -208,6 +266,10 @@ class _AddOpeningStockBatchesDialogState
                   const SizedBox(width: 16),
                   FilledButton(
                     onPressed: () {
+                      if (_invalidDateCells.isNotEmpty) {
+                        setState(() => _showSaveError = true);
+                        return;
+                      }
                       final cleaned = _rows
                           .where((r) => _rowHasData(r))
                           .toList();
@@ -269,8 +331,10 @@ class _BatchTable extends StatelessWidget {
     required this.onChanged,
     required this.onRemove,
     required this.onPickDate,
+    required this.onDateValidity,
   });
 
+  final void Function(String cellKey, {required bool invalid}) onDateValidity;
   final List<ItemBatchTrackingColumn> columns;
   final List<OpeningStockBatchRow> rows;
   final int quantityDecimalPlaces;
@@ -367,17 +431,39 @@ class _BatchTable extends StatelessWidget {
         value: row.size,
         onChanged: (v) => onChanged(rowIndex, row.copyWith(size: v)),
       ),
-      ItemBatchTrackingField.mfgDate => _dateCell(
-        value: formatItemBatchDate(row.mfgDate, column.dateFormatId),
-        onTap: () => onPickDate(
+      ItemBatchTrackingField.mfgDate => BatchDateCell(
+        key: ValueKey('${row.id}-mfg'),
+        value: row.mfgDate,
+        formatId: column.dateFormatId,
+        isExpiry: false,
+        onValidityChanged: (v) =>
+            onDateValidity('${row.id}-mfg', invalid: v),
+        onChanged: (d) => onChanged(
+          rowIndex,
+          d == null
+              ? row.copyWith(clearMfgDate: true)
+              : row.copyWith(mfgDate: d),
+        ),
+        onPickTap: () => onPickDate(
           rowIndex: rowIndex,
           isMfg: true,
           formatId: column.dateFormatId,
         ),
       ),
-      ItemBatchTrackingField.expDate => _dateCell(
-        value: formatItemBatchDate(row.expDate, column.dateFormatId),
-        onTap: () => onPickDate(
+      ItemBatchTrackingField.expDate => BatchDateCell(
+        key: ValueKey('${row.id}-exp'),
+        value: row.expDate,
+        formatId: column.dateFormatId,
+        isExpiry: true,
+        onValidityChanged: (v) =>
+            onDateValidity('${row.id}-exp', invalid: v),
+        onChanged: (d) => onChanged(
+          rowIndex,
+          d == null
+              ? row.copyWith(clearExpDate: true)
+              : row.copyWith(expDate: d),
+        ),
+        onPickTap: () => onPickDate(
           rowIndex: rowIndex,
           isMfg: false,
           formatId: column.dateFormatId,
@@ -428,21 +514,6 @@ class _BatchTable extends StatelessWidget {
           ItemQuantityInput.roundToPlaces(parsed, quantityDecimalPlaces),
         );
       },
-    );
-  }
-
-  Widget _dateCell({required String value, required VoidCallback onTap}) {
-    return InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        decoration: buildFormControlDecoration(
-          suffixIcon: const Icon(Icons.calendar_today, size: 16),
-        ),
-        child: Text(
-          value.isEmpty ? ' ' : value,
-          style: saleFieldTextStyle,
-        ),
-      ),
     );
   }
 }

@@ -9,23 +9,23 @@ import {
   ne,
   or,
   sql,
-} from 'drizzle-orm';
-import type { Database } from '../../db/client';
-import { payments } from '../../db/schema/accounting/tables';
-import { parties, partyPhones } from '../../db/schema/crm/tables';
-import { users } from '../../db/schema/identity/tables';
-import { purchaseDocuments } from '../../db/schema/purchases/tables';
-import { salesDocuments } from '../../db/schema/sales/tables';
-import type { PricingTier } from '../../shared/pricing/pricing-tier';
-import { OutstandingRepository } from '../accounting/outstanding.repository';
+} from "drizzle-orm";
+import type { Database } from "../../db/client";
+import { payments } from "../../db/schema/accounting/tables";
+import { parties, partyPhones } from "../../db/schema/crm/tables";
+import { users } from "../../db/schema/identity/tables";
+import { purchaseDocuments } from "../../db/schema/purchases/tables";
+import { salesDocuments } from "../../db/schema/sales/tables";
+import type { PricingTier } from "../../shared/pricing/pricing-tier";
+import { OutstandingRepository } from "../accounting/outstanding.repository";
 import type {
   ListPartiesParams,
   PartyDeleteReferences,
   PartyInsertValues,
   PartyRecord,
   PartyUpdateValues,
-} from './party.types';
-import { resolveStateName } from './party.utils';
+} from "./party.types";
+import { resolveStateName } from "./party.utils";
 
 type PartyRow = {
   id: string;
@@ -34,15 +34,10 @@ type PartyRow = {
   alias: string | null;
   mobile: string | null;
   email: string | null;
-  partyType: 'customer' | 'supplier' | 'both';
+  partyType: "customer" | "supplier" | "both";
   partyCategory:
-    | 'customer'
-    | 'retailer'
-    | 'wholesaler'
-    | 'manufacturer'
-    | 'custom'
-    | null;
-  partyStatus: 'good' | 'risky' | 'regular';
+    "customer" | "retailer" | "wholesaler" | "manufacturer" | "custom" | null;
+  partyStatus: "good" | "risky" | "regular";
   partyGroup: string | null;
   areaCode: string | null;
   pricingTier: PricingTier;
@@ -258,14 +253,14 @@ export class PartyRepository {
     const total = Number(countResult[0]?.total ?? 0);
 
     const sortColumn =
-      params.sort === 'created_at'
+      params.sort === "created_at"
         ? parties.createdAt
-        : params.sort === 'opening_balance'
+        : params.sort === "opening_balance"
           ? parties.openingBalance
           : parties.name;
 
     const orderBy =
-      params.order === 'desc' ? desc(sortColumn) : asc(sortColumn);
+      params.order === "desc" ? desc(sortColumn) : asc(sortColumn);
 
     const offset = (params.page - 1) * params.limit;
 
@@ -339,7 +334,7 @@ export class PartyRepository {
         email: values.email,
         partyType: values.partyType,
         partyCategory: values.partyCategory ?? null,
-        partyStatus: values.partyStatus ?? 'regular',
+        partyStatus: values.partyStatus ?? "regular",
         partyGroup: values.partyGroup ?? null,
         areaCode: values.areaCode ?? null,
         pricingTier: values.pricingTier,
@@ -356,7 +351,7 @@ export class PartyRepository {
       .returning(partySelectColumns);
 
     if (!row) {
-      throw new Error('Failed to create party');
+      throw new Error("Failed to create party");
     }
 
     return this.toRecord(row, values.openingBalance, {
@@ -486,35 +481,45 @@ export class PartyRepository {
       eq(purchaseDocuments.isDeleted, false),
     );
 
-    const [salesRow, purchaseRow, paymentRow] = await Promise.all([
-      this.db
-        .select({
-          sales: sql<number>`count(*) filter (where ${salesDocuments.documentType} != 'sales_return')::int`,
-          salesReturns: sql<number>`count(*) filter (where ${salesDocuments.documentType} = 'sales_return')::int`,
-        })
-        .from(salesDocuments)
-        .where(salesFilter)
-        .then((rows) => rows[0]),
-      this.db
-        .select({
-          purchases: sql<number>`count(*) filter (where ${purchaseDocuments.documentType} != 'purchase_return')::int`,
-          purchaseReturns: sql<number>`count(*) filter (where ${purchaseDocuments.documentType} = 'purchase_return')::int`,
-        })
-        .from(purchaseDocuments)
-        .where(purchaseFilter)
-        .then((rows) => rows[0]),
-      this.db
-        .select({ total: count() })
-        .from(payments)
-        .where(
-          and(
-            eq(payments.businessId, businessId),
-            eq(payments.partyId, partyId),
-            eq(payments.isDeleted, false),
-          ),
-        )
-        .then((rows) => rows[0]),
-    ]);
+    const [salesRow, purchaseRow, paymentRow, partyRow, ledgerBalance] =
+      await Promise.all([
+        this.db
+          .select({
+            sales: sql<number>`count(*) filter (where ${salesDocuments.documentType} != 'sales_return')::int`,
+            salesReturns: sql<number>`count(*) filter (where ${salesDocuments.documentType} = 'sales_return')::int`,
+          })
+          .from(salesDocuments)
+          .where(salesFilter)
+          .then((rows) => rows[0]),
+        this.db
+          .select({
+            purchases: sql<number>`count(*) filter (where ${purchaseDocuments.documentType} != 'purchase_return')::int`,
+            purchaseReturns: sql<number>`count(*) filter (where ${purchaseDocuments.documentType} = 'purchase_return')::int`,
+          })
+          .from(purchaseDocuments)
+          .where(purchaseFilter)
+          .then((rows) => rows[0]),
+        this.db
+          .select({ total: count() })
+          .from(payments)
+          .where(
+            and(
+              eq(payments.businessId, businessId),
+              eq(payments.partyId, partyId),
+              eq(payments.isDeleted, false),
+            ),
+          )
+          .then((rows) => rows[0]),
+        this.db
+          .select({ openingBalance: parties.openingBalance })
+          .from(parties)
+          .where(
+            and(eq(parties.id, partyId), eq(parties.businessId, businessId)),
+          )
+          .limit(1)
+          .then((rows) => rows[0]),
+        this.outstandingRepository.getPartyBalance(businessId, partyId),
+      ]);
 
     return {
       sales: Number(salesRow?.sales ?? 0),
@@ -522,6 +527,8 @@ export class PartyRepository {
       payments: Number(paymentRow?.total ?? 0),
       salesReturns: Number(salesRow?.salesReturns ?? 0),
       purchaseReturns: Number(purchaseRow?.purchaseReturns ?? 0),
+      openingBalance: Number(partyRow?.openingBalance ?? 0) !== 0 ? 1 : 0,
+      outstandingBalance: Number(ledgerBalance ?? 0) !== 0 ? 1 : 0,
     };
   }
 
@@ -689,7 +696,7 @@ export class PartyRepository {
       additionalPhones?: string[];
     },
   ): PartyRecord {
-    const openingBalance = row.openingBalance ?? '0';
+    const openingBalance = row.openingBalance ?? "0";
     const ledgerBalance = balance ?? openingBalance;
 
     const record: PartyRecord = {

@@ -1,5 +1,7 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/export/application/adapters/party_export_adapter.dart';
+import 'package:billing_baba/features/parties/models/party_model.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_export_picker.dart';
 import 'package:flutter/material.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
@@ -18,6 +20,8 @@ enum PartyExportFormat {
 typedef PartyExportChoice = ({
   Set<PartyExportField> fields,
   PartyExportFormat format,
+  // Ids of the chosen parties; null when the dialog had no party picker.
+  Set<String>? partyIds,
 });
 
 /// Asks which party fields to export in a fixed [format]. Returns null when
@@ -39,19 +43,25 @@ Future<Set<PartyExportField>?> showPartyExportDialog(
 Future<PartyExportChoice?> showPartyExportFormatDialog(
   BuildContext context, {
   required int partyCount,
-}) => _show(context, partyCount: partyCount);
+  List<PartyModel>? parties,
+}) => _show(context, partyCount: partyCount, parties: parties);
 
 Future<PartyExportChoice?> _show(
   BuildContext context, {
   required int partyCount,
   String? label,
+  List<PartyModel>? parties,
 }) {
   return showDialog<PartyExportChoice>(
     context: context,
     builder: (context) => Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      child: _PartyExportDialog(actionLabel: label, partyCount: partyCount),
+      child: _PartyExportDialog(
+        actionLabel: label,
+        partyCount: partyCount,
+        parties: parties,
+      ),
     ),
   );
 }
@@ -60,11 +70,15 @@ class _PartyExportDialog extends StatefulWidget {
   const _PartyExportDialog({
     required this.actionLabel,
     required this.partyCount,
+    this.parties,
   });
 
   /// When null the user picks the format in the dialog.
   final String? actionLabel;
   final int partyCount;
+
+  /// When set, the user can narrow which parties are exported.
+  final List<PartyModel>? parties;
 
   @override
   State<_PartyExportDialog> createState() => _PartyExportDialogState();
@@ -74,6 +88,20 @@ class _PartyExportDialogState extends State<_PartyExportDialog> {
   // Common fields are selected by default.
   late final Set<PartyExportField> _selected = PartyExportField.defaults;
   PartyExportFormat _format = PartyExportFormat.excel;
+  late Set<String>? _partyIds = widget.parties == null
+      ? null
+      : {for (final p in widget.parties!) p.id};
+
+  int get _partyCount => _partyIds?.length ?? widget.partyCount;
+
+  Future<void> _pickParties() async {
+    final result = await showPartyExportPicker(
+      context,
+      parties: widget.parties!,
+      selected: _partyIds!,
+    );
+    if (result != null) setState(() => _partyIds = result);
+  }
 
   String get _actionLabel => widget.actionLabel ?? _format.actionLabel;
 
@@ -156,8 +184,8 @@ class _PartyExportDialogState extends State<_PartyExportDialog> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${widget.partyCount} '
-                      '${widget.partyCount == 1 ? 'party' : 'parties'} '
+                      '$_partyCount '
+                      '${_partyCount == 1 ? 'party' : 'parties'} '
                       'will be exported',
                       style: const TextStyle(
                         fontSize: 13,
@@ -165,6 +193,15 @@ class _PartyExportDialogState extends State<_PartyExportDialog> {
                       ),
                     ),
                   ),
+                  if (widget.parties != null)
+                    OutlinedButton.icon(
+                      onPressed: _pickParties,
+                      icon: const Icon(Icons.people_alt_outlined, size: 18),
+                      label: Text(
+                        'Choose parties ($_partyCount of '
+                        '${widget.parties!.length})',
+                      ),
+                    ),
                   TextButton(
                     onPressed: _toggleAll,
                     child: Text(_allSelected ? 'Deselect all' : 'Select all'),
@@ -278,6 +315,7 @@ class _PartyExportDialogState extends State<_PartyExportDialog> {
                         ? () => Navigator.of(context).pop<PartyExportChoice>((
                             fields: Set<PartyExportField>.of(_selected),
                             format: _format,
+                            partyIds: _partyIds,
                           ))
                         : null,
                     style: FilledButton.styleFrom(

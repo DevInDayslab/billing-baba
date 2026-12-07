@@ -579,6 +579,7 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'expDate',
       'mfgDate',
       'size',
+      'batchAllocations',
     ],
   }),
   purchase_documents: {
@@ -631,6 +632,9 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
       'cessRate',
       'cessAmount',
       'lineTotal',
+      'batchNo',
+      'expDate',
+      'mfgDate',
       'sortOrder',
     ],
   }),

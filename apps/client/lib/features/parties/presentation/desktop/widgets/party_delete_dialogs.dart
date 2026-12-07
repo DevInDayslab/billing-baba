@@ -62,7 +62,11 @@ Future<bool?> showPartyInactiveDialog(
               ...lines.map(
                 (line) => Padding(
                   padding: const EdgeInsets.only(bottom: 2),
-                  child: Text('• ${line.count} ${line.label}'),
+                  child: Text(
+                    line.label.endsWith('balance')
+                        ? '• ${line.label}'
+                        : '• ${line.count} ${line.label}',
+                  ),
                 ),
               ),
             ],

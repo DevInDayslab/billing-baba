@@ -1,13 +1,18 @@
 import 'dart:async';
 
+import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/providers/async_provider_guard.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/dashboard/application/dashboard_service.dart';
 import 'package:billing_baba/features/dashboard/application/local_business_metrics_provider.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_model_merger.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_view_state.dart';
 import 'package:billing_baba/features/dashboard/models/requests/dashboard_requests.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/data/expiring_stock_loader.dart';
+import 'package:billing_baba/features/inventory/domain/expiring_stock.dart';
+import 'package:billing_baba/features/settings/application/expiry_tracking_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'dashboard_provider.g.dart';
@@ -27,6 +32,14 @@ class Dashboard extends _$Dashboard {
     // Read, don't watch. Period changes go through [setPeriod] so the rest of
     // the dashboard stays on screen while only the chart reloads.
     final period = ref.read(dashboardPeriodFilterProvider);
+    // The Expiring Soon rows depend on the setting, so reload when it changes.
+    ref.listen(expiryTrackingValueProvider, (previous, next) {
+      if (previous == null) return;
+      if (previous.enabled != next.enabled ||
+          previous.warnDays != next.warnDays) {
+        unawaited(refresh());
+      }
+    });
     return _load(period);
   }
 
@@ -191,6 +204,15 @@ class Dashboard extends _$Dashboard {
     final localPurchasesTrend = await metricsService.loadPurchasesTrend(query);
     if (!ref.mounted) throw const AsyncProviderStaleBuild();
     final inventoryItems = ref.read(inventoryItemListProvider);
+    final expiry = ref.read(expiryTrackingValueProvider);
+    final businessId = ref.read(currentBusinessProvider)?.id;
+    var expiring = const <ExpiringStockRow>[];
+    if (expiry.enabled && businessId != null) {
+      expiring = await ExpiringStockLoader(
+        ref.read(appDatabaseProvider),
+      ).load(businessId: businessId, warnDays: expiry.warnDays);
+      if (!ref.mounted) throw const AsyncProviderStaleBuild();
+    }
     return viewState.copyWith(
       dashboard: DashboardModelMerger.merge(
         remote: viewState.dashboard,
@@ -201,6 +223,7 @@ class Dashboard extends _$Dashboard {
         query: query,
         localSalesTrend: localSalesTrend,
         localPurchasesTrend: localPurchasesTrend,
+        expiringItems: expiring,
       ),
     );
   }

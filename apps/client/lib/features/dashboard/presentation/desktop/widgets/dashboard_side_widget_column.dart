@@ -8,6 +8,7 @@ import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/das
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_widget_picker.dart';
 import 'package:billing_baba/features/dashboard/presentation/widgets/dashboard_accountant_module_entry.dart';
+import 'package:billing_baba/features/settings/application/expiry_tracking_provider.dart';
 import 'package:billing_baba/shared/layout/dashboard_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,8 +26,12 @@ class DashboardSideWidgetColumn extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final metrics = DashboardLayoutScope.of(context);
+    final expiryOn = ref.watch(expiryTrackingEnabledProvider);
     final visible = DashboardSideWidget.pinLowStockFirst(
-      ref.watch(dashboardWidgetPreferencesProvider),
+      ref
+          .watch(dashboardWidgetPreferencesProvider)
+          .where((w) => w != DashboardSideWidget.expiringSoon || expiryOn)
+          .toList(),
     );
     const tileGap = DashboardLayout.sideWidgetTileGap;
 
@@ -48,7 +53,7 @@ class DashboardSideWidgetColumn extends ConsumerWidget {
                     for (var i = 0; i < visible.length; i++) ...[
                       _TappableSideWidget(
                         widget: visible[i],
-                        child: _buildWidget(visible[i]),
+                        child: _buildWidget(context, ref, visible[i]),
                       ),
                       if (i < visible.length - 1)
                         const SizedBox(height: tileGap),
@@ -64,7 +69,11 @@ class DashboardSideWidgetColumn extends ConsumerWidget {
     );
   }
 
-  Widget _buildWidget(DashboardSideWidget widget) {
+  Widget _buildWidget(
+    BuildContext context,
+    WidgetRef ref,
+    DashboardSideWidget widget,
+  ) {
     return switch (widget) {
       DashboardSideWidget.purchases => DashboardPurchasesSideWidget(
         purchases: dashboard.purchases,
@@ -76,6 +85,11 @@ class DashboardSideWidgetColumn extends ConsumerWidget {
       ),
       DashboardSideWidget.lowStock => DashboardLowStockSideWidget(
         inventory: dashboard.inventory,
+      ),
+      DashboardSideWidget.expiringSoon => DashboardExpiringSoonSideWidget(
+        inventory: dashboard.inventory,
+        onSeeMore: () =>
+            DashboardNavigation.openExpiringStockReport(context, ref),
       ),
       DashboardSideWidget.stockValue => DashboardStockValueSideWidget(
         stockValue: dashboard.inventory.totalStockValue,

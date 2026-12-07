@@ -149,7 +149,7 @@ class _MobileAddPurchaseOrderPageState
     final purchaseTableSettings = ref.watch(
       purchaseLineItemTableSettingsProvider,
     );
-    final lineEditFields = mobilePurchaseLineEditFields(ref);
+    final lineEditFields = mobilePurchaseLineEditFields(ref, expiry: false);
 
     return MobileDocumentFormScaffold(
       title: widget.orderId != null ? 'Edit Purchase Order' : 'Purchase Order',

@@ -103,6 +103,14 @@ class ServicesTabContent extends ConsumerWidget {
                 editItem: item,
               ),
             );
+          case 'Clone':
+            unawaited(
+              showAddItemDialog(
+                context,
+                initialType: ItemType.service,
+                cloneFrom: item,
+              ),
+            );
           case 'Delete':
             unawaited(_confirmDelete(context, ref, item));
         }

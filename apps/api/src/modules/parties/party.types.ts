@@ -101,6 +101,10 @@ export type PartyDeleteReferences = {
   payments: number;
   salesReturns: number;
   purchaseReturns: number;
+  /** 1 when the party has a non-zero opening balance, else 0. */
+  openingBalance: number;
+  /** 1 when the party has a non-zero outstanding ledger balance, else 0. */
+  outstandingBalance: number;
 };
 
 export type PartyDeleteStatus =

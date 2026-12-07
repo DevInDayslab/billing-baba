@@ -64,6 +64,26 @@ abstract final class ItemPricingDiscount {
     return roundDiscount(raw.clamp(0, 100));
   }
 
+  /// Discount implied by [mrp] and [price], expressed in the chosen [kind]
+  /// (₹ amount or %). Returns 0 when the price is cleared so clearing the
+  /// price also clears the discount instead of showing a 100% discount.
+  static double discountFromMrp({
+    required double mrp,
+    required double price,
+    required PriceDiscountKind kind,
+  }) {
+    if (mrp <= 0 || price <= 0) return 0;
+    return switch (kind) {
+      PriceDiscountKind.percentage => percentFromMrp(
+        mrp: mrp,
+        salePrice: price,
+      ),
+      PriceDiscountKind.amount => roundDiscount(
+        (mrp - price).clamp(0, double.infinity).toDouble(),
+      ),
+    };
+  }
+
   static String labelForKind(PriceDiscountKind kind) => switch (kind) {
     PriceDiscountKind.percentage => 'Percentage',
     PriceDiscountKind.amount => 'Amount',

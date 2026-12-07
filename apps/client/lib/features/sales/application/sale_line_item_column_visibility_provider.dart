@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/settings/application/expiry_tracking_provider.dart';
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -50,6 +51,7 @@ final saleLineItemEffectiveColumnVisibilityProvider =
         allowsTransactionTaxes: allowsTaxes,
         serialTrackingEnabled: settings.vyapar.serialTrackingEnabled,
         batchTrackingEnabled: settings.vyapar.hasBatchTrackingFieldsConfigured,
+        expiryTrackingEnabled: ref.watch(expiryTrackingEnabledProvider),
       );
     });
 

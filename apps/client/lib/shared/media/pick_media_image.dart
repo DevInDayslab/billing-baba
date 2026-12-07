@@ -83,14 +83,26 @@ Future<({Uint8List bytes, String mimeType})?> _pickFromFilePicker({
   required Set<String> allowedMimes,
   required int maxBytes,
 }) async {
-  final picked = await FilePicker.pickFiles(
+  final file = await FilePicker.pickFile(
     type: FileType.custom,
     allowedExtensions: _extensionsForMimes(allowedMimes),
   );
+  if (file == null || !context.mounted) return null;
 
-  if (picked.isEmpty) return null;
-  final file = picked.single;
+  return _validatePlatformFile(
+    context: context,
+    file: file,
+    allowedMimes: allowedMimes,
+    maxBytes: maxBytes,
+  );
+}
 
+Future<({Uint8List bytes, String mimeType})?> _validatePlatformFile({
+  required BuildContext context,
+  required PlatformFile file,
+  required Set<String> allowedMimes,
+  required int maxBytes,
+}) async {
   final bytes = await file.readAsBytes();
   if (bytes.isEmpty) return null;
 
@@ -109,7 +121,7 @@ Future<({Uint8List bytes, String mimeType})?> _pickFromFilePicker({
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'File is too large (max ${(maxBytes / (1024 * 1024)).toStringAsFixed(0)} MB)',
+            '${file.name} is too large (max ${(maxBytes / (1024 * 1024)).toStringAsFixed(0)} MB)',
           ),
         ),
       );
@@ -118,6 +130,52 @@ Future<({Uint8List bytes, String mimeType})?> _pickFromFilePicker({
   }
 
   return (bytes: bytes, mimeType: mime);
+}
+
+/// Pick several images at once (desktop file dialog multi-select).
+/// Invalid files are skipped with a message; at most [maxCount] are returned.
+/// On mobile this falls back to a single gallery pick.
+Future<List<Uint8List>> pickMediaImagesBytes({
+  required BuildContext context,
+  required int maxCount,
+  Set<String> allowedMimes = kDefaultMediaImageMimes,
+  int maxBytes = kDefaultMediaImageMaxBytes,
+}) async {
+  if (maxCount <= 0) return const [];
+
+  if (AppPlatform.current.isMobile) {
+    final single = await pickMediaImageBytes(
+      context: context,
+      allowedMimes: allowedMimes,
+      maxBytes: maxBytes,
+    );
+    return single == null ? const [] : [single.bytes];
+  }
+
+  final files = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: _extensionsForMimes(allowedMimes),
+  );
+  if (files.isEmpty) return const [];
+
+  final results = <Uint8List>[];
+  for (final file in files) {
+    if (!context.mounted) break;
+    if (results.length >= maxCount) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Only $maxCount more image(s) can be added')),
+      );
+      break;
+    }
+    final valid = await _validatePlatformFile(
+      context: context,
+      file: file,
+      allowedMimes: allowedMimes,
+      maxBytes: maxBytes,
+    );
+    if (valid != null) results.add(valid.bytes);
+  }
+  return results;
 }
 
 String _mimeForPickedImage(String name, String path) {

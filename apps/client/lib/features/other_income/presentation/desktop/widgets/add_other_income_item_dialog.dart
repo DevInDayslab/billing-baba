@@ -33,7 +33,7 @@ class _AddExpenseItemDialogState extends ConsumerState<AddExpenseItemDialog> {
   final _nameController = TextEditingController();
   final _hsnController = TextEditingController();
   final _priceController = TextEditingController();
-  var _priceIsTaxInclusive = false;
+  var _priceIsTaxInclusive = true;
   var _taxRate = 0.0;
   var _saving = false;
   var _showNameError = false;

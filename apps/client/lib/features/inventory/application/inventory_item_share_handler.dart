@@ -40,8 +40,8 @@ class InventoryItemShareHandler {
       'Item details',
       '',
       'Name: ${item.name.trim()}',
-      'Sale Price: ${_formatMoney(item.salePrice)} (excl)',
-      'Purchase Price: ${_formatMoney(item.purchasePrice)} (excl)',
+      'Sale Price: ${_formatMoney(item.salePrice)}${item.salePriceTaxSuffix}',
+      'Purchase Price: ${_formatMoney(item.purchasePrice)}${item.purchasePriceTaxSuffix}',
     ];
 
     if (mode == InventoryDetailHeaderMode.product) {

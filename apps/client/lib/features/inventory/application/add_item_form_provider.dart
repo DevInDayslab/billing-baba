@@ -422,6 +422,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
           snapshot.minWholesaleQtyUnitId ?? state.minWholesaleQtyUnitId,
       wholesalePriceTaxMode:
           snapshot.wholesalePriceTaxMode ?? state.wholesalePriceTaxMode,
+      onlineStorePrice: snapshot.onlineStorePrice ?? state.onlineStorePrice,
+      onlineStoreVariableTier: snapshot.onlineStoreVariableTier,
+      onlineStoreWholesalePrice:
+          snapshot.onlineStoreWholesalePrice ?? state.onlineStoreWholesalePrice,
       wholesaleSectionVisible:
           state.wholesaleSectionVisible ||
           (snapshot.minWholesaleQty ?? 0) > 0 ||
@@ -463,9 +467,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   void updateSalePrice(double value) {
     final salePrice = ItemPriceLimits.clamp(value);
     final mrpDiscount = state.mrp > 0
-        ? ItemPricingDiscount.percentFromMrp(
+        ? ItemPricingDiscount.discountFromMrp(
             mrp: state.mrp,
-            salePrice: salePrice,
+            price: salePrice,
+            kind: state.mrpSaleDiscountKind,
           )
         : state.mrpSaleDiscount;
     state = state.copyWith(
@@ -489,9 +494,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   void syncMrpSaleDiscountFromPrices() {
     if (state.mrp <= 0 || state.salePrice <= 0) return;
     state = state.copyWith(
-      mrpSaleDiscount: ItemPricingDiscount.percentFromMrp(
+      mrpSaleDiscount: ItemPricingDiscount.discountFromMrp(
         mrp: state.mrp,
-        salePrice: state.salePrice,
+        price: state.salePrice,
+        kind: state.mrpSaleDiscountKind,
       ),
       isDirty: true,
     );
@@ -547,9 +553,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   void syncMrpWholesaleDiscountFromPrices() {
     if (state.mrp <= 0 || state.wholesalePrice <= 0) return;
     state = state.copyWith(
-      mrpWholesaleDiscount: ItemPricingDiscount.percentFromMrp(
+      mrpWholesaleDiscount: ItemPricingDiscount.discountFromMrp(
         mrp: state.mrp,
-        salePrice: state.wholesalePrice,
+        price: state.wholesalePrice,
+        kind: state.mrpWholesaleDiscountKind,
       ),
       isDirty: true,
     );
@@ -618,12 +625,24 @@ class AddItemForm extends Notifier<AddItemFormState> {
     );
   }
 
+  void updateOnlineStoreWholesalePrice(double value) {
+    state = state.copyWith(
+      onlineStoreWholesalePrice: ItemPriceLimits.clamp(value),
+      isDirty: true,
+    );
+  }
+
+  void setOnlineStoreVariableTier(bool value) {
+    state = state.copyWith(onlineStoreVariableTier: value, isDirty: true);
+  }
+
   void updateWholesalePrice(double value) {
     final price = ItemPriceLimits.clamp(value);
     final mrpDiscount = state.mrp > 0
-        ? ItemPricingDiscount.percentFromMrp(
+        ? ItemPricingDiscount.discountFromMrp(
             mrp: state.mrp,
-            salePrice: price,
+            price: price,
+            kind: state.mrpWholesaleDiscountKind,
           )
         : state.mrpWholesaleDiscount;
     state = state.copyWith(
@@ -994,7 +1013,7 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void ensureAllTierRows() {
     final used = state.tierPrices.map((row) => row.tierKey).toSet();
-    final missing = PriceTier.all
+    final missing = PriceTier.selectable
         .where((tier) => !used.contains(tier))
         .toList();
     if (missing.isEmpty) return;

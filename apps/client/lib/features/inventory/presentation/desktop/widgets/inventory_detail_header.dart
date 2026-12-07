@@ -192,18 +192,20 @@ class InventoryDetailHeader extends StatelessWidget {
     );
   }
 
+  String? _suffixOrNull(String suffix) => suffix.isEmpty ? null : suffix;
+
   List<_MetaData> _leftLines() {
     return [
       _MetaData(
         label: 'Sale Price',
         value: _formatMoney(item.salePrice),
-        valueSuffix: ' (excl)',
+        valueSuffix: _suffixOrNull(item.salePriceTaxSuffix),
         valueColor: _moneyValueColor,
       ),
       _MetaData(
         label: 'Purchase Price',
         value: _formatMoney(item.purchasePrice),
-        valueSuffix: ' (excl)',
+        valueSuffix: _suffixOrNull(item.purchasePriceTaxSuffix),
         valueColor: _moneyValueColor,
       ),
     ];

@@ -45,13 +45,48 @@ enum _PartyGroupContextAction { changeGroup, edit, delete }
 const _checkboxColumnWidth = 28.0;
 const _amountColumnWidth = 88.0;
 
+enum _PartySortColumn { name, amount }
+
+enum _PartySortDirection { none, ascending, descending }
+
 class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
   final Set<String> _checkedIds = {};
+  _PartySortColumn _sortColumn = _PartySortColumn.name;
+  _PartySortDirection _sortDirection = _PartySortDirection.none;
 
   @override
   void didUpdateWidget(covariant PartyGroupDetailPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.groupName != widget.groupName) _checkedIds.clear();
+  }
+
+  void _toggleSort(_PartySortColumn column) {
+    setState(() {
+      if (_sortColumn == column) {
+        _sortDirection = switch (_sortDirection) {
+          _PartySortDirection.none => _PartySortDirection.ascending,
+          _PartySortDirection.ascending => _PartySortDirection.descending,
+          _PartySortDirection.descending => _PartySortDirection.none,
+        };
+      } else {
+        _sortColumn = column;
+        _sortDirection = _PartySortDirection.ascending;
+      }
+    });
+  }
+
+  List<PartyModel> _sortedParties(List<PartyModel> parties) {
+    if (_sortDirection == _PartySortDirection.none) return parties;
+    final ascending = _sortDirection == _PartySortDirection.ascending;
+    return List<PartyModel>.from(parties)..sort((a, b) {
+      final result = switch (_sortColumn) {
+        _PartySortColumn.name => a.name.toLowerCase().compareTo(
+          b.name.toLowerCase(),
+        ),
+        _PartySortColumn.amount => a.balance.abs().compareTo(b.balance.abs()),
+      };
+      return ascending ? result : -result;
+    });
   }
 
   void _setAll(List<PartyModel> parties, {required bool selected}) {
@@ -196,7 +231,7 @@ class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
     final registry = ref.watch(partyGroupsProvider);
     final summary = ref.watch(selectedPartyGroupSummaryProvider);
     final title = formatPartyGroupSelectionLabel(registry, groupName);
-    final parties = ref.watch(partiesInSelectedGroupProvider);
+    final parties = _sortedParties(ref.watch(partiesInSelectedGroupProvider));
     final isLoading = ref.watch(partyGroupMembersLoadingProvider);
     final selectedPartyId = ref.watch(selectedPartyIdProvider);
 
@@ -239,6 +274,9 @@ class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
           checkedCount: checkedCount,
           allChecked: allChecked,
           enabled: parties.isNotEmpty,
+          sortColumn: _sortColumn,
+          sortDirection: _sortDirection,
+          onSort: _toggleSort,
           onToggleAll: () => _setAll(parties, selected: !allChecked),
           onClear: () => _setAll(parties, selected: false),
         ),
@@ -317,9 +355,16 @@ class _PartyGroupTableHeader extends StatelessWidget {
     required this.checkedCount,
     required this.allChecked,
     required this.enabled,
+    required this.sortColumn,
+    required this.sortDirection,
+    required this.onSort,
     required this.onToggleAll,
     required this.onClear,
   });
+
+  final _PartySortColumn sortColumn;
+  final _PartySortDirection sortDirection;
+  final ValueChanged<_PartySortColumn> onSort;
 
   final int checkedCount;
   final bool allChecked;
@@ -364,19 +409,71 @@ class _PartyGroupTableHeader extends StatelessWidget {
                       ),
                     ],
                   )
-                : const Text(
-                    'PARTY NAME',
-                    style: InventoryStyles.listHeaderStyle,
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: _SortableHeaderLabel(
+                      label: 'PARTY NAME',
+                      active:
+                          sortColumn == _PartySortColumn.name &&
+                          sortDirection != _PartySortDirection.none,
+                      ascending:
+                          sortColumn == _PartySortColumn.name &&
+                          sortDirection == _PartySortDirection.ascending,
+                      onTap: () => onSort(_PartySortColumn.name),
+                    ),
                   ),
           ),
-          const SizedBox(
+          SizedBox(
             width: _amountColumnWidth,
-            child: Text(
-              'AMOUNT',
-              textAlign: TextAlign.right,
-              style: InventoryStyles.listHeaderStyle,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _SortableHeaderLabel(
+                label: 'AMOUNT',
+                active:
+                    sortColumn == _PartySortColumn.amount &&
+                    sortDirection != _PartySortDirection.none,
+                ascending:
+                    sortColumn == _PartySortColumn.amount &&
+                    sortDirection == _PartySortDirection.ascending,
+                onTap: () => onSort(_PartySortColumn.amount),
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SortableHeaderLabel extends StatelessWidget {
+  const _SortableHeaderLabel({
+    required this.label,
+    required this.active,
+    required this.ascending,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final bool ascending;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: InventoryStyles.listHeaderStyle),
+          if (active) ...[
+            const SizedBox(width: 4),
+            Icon(
+              ascending ? Icons.arrow_upward : Icons.arrow_downward,
+              size: 14,
+              color: AppColors.textSecondary,
+            ),
+          ],
         ],
       ),
     );

@@ -12,10 +12,13 @@ class PurchaseLineItem {
     this.qty = 0,
     this.unit = 'NONE',
     this.pricePerUnit = 0,
-    this.priceIsTaxInclusive = false,
+    this.priceIsTaxInclusive = true,
     this.taxPercent = 0,
     this.freeQty = 0,
     this.packetCount = 0,
+    this.batchNo = '',
+    this.expDate,
+    this.mfgDate,
   });
 
   factory PurchaseLineItem.empty({required String id}) =>
@@ -33,6 +36,9 @@ class PurchaseLineItem {
   final double taxPercent;
   final double freeQty;
   final double packetCount;
+  final String batchNo;
+  final DateTime? expDate;
+  final DateTime? mfgDate;
 
   double get lineSubtotal {
     if (priceIsTaxInclusive && taxPercent > 0) {
@@ -59,6 +65,11 @@ class PurchaseLineItem {
     double? taxPercent,
     double? freeQty,
     double? packetCount,
+    String? batchNo,
+    DateTime? expDate,
+    DateTime? mfgDate,
+    bool clearExpDate = false,
+    bool clearMfgDate = false,
   }) {
     return PurchaseLineItem(
       id: id ?? this.id,
@@ -73,6 +84,9 @@ class PurchaseLineItem {
       taxPercent: taxPercent ?? this.taxPercent,
       freeQty: freeQty ?? this.freeQty,
       packetCount: packetCount ?? this.packetCount,
+      batchNo: batchNo ?? this.batchNo,
+      expDate: clearExpDate ? null : (expDate ?? this.expDate),
+      mfgDate: clearMfgDate ? null : (mfgDate ?? this.mfgDate),
     );
   }
 }

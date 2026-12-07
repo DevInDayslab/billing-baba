@@ -190,7 +190,9 @@ class AddItemFormState {
     this.salePriceDiscountKind = PriceDiscountKind.percentage,
     this.salePriceTaxMode = PriceTaxMode.withTax,
     this.wholesalePrice = 0,
-    this.wholesalePriceTaxMode = PriceTaxMode.withoutTax,
+    this.wholesalePriceTaxMode = PriceTaxMode.withTax,
+    this.onlineStoreVariableTier = false,
+    this.onlineStoreWholesalePrice = 0,
     this.wholesaleSectionVisible = false,
     this.minWholesaleQty = 0,
     this.minWholesaleQtyUnitId,
@@ -199,7 +201,7 @@ class AddItemFormState {
     this.rackCapacityUnitId,
     this.openingQty = 0,
     this.atPrice = 0,
-    this.purchasePriceTaxMode = PriceTaxMode.withoutTax,
+    this.purchasePriceTaxMode = PriceTaxMode.withTax,
     this.taxRate = 'None',
     this.asOfDate,
     this.minStock = 0,
@@ -261,6 +263,10 @@ class AddItemFormState {
   final PriceTaxMode salePriceTaxMode;
   final double wholesalePrice;
   final PriceTaxMode wholesalePriceTaxMode;
+
+  /// When true the online store price differs by the party's price tier.
+  final bool onlineStoreVariableTier;
+  final double onlineStoreWholesalePrice;
   final bool wholesaleSectionVisible;
   final double minWholesaleQty;
 
@@ -372,6 +378,8 @@ class AddItemFormState {
     PriceTaxMode? salePriceTaxMode,
     double? wholesalePrice,
     PriceTaxMode? wholesalePriceTaxMode,
+    bool? onlineStoreVariableTier,
+    double? onlineStoreWholesalePrice,
     bool? wholesaleSectionVisible,
     double? minWholesaleQty,
     String? minWholesaleQtyUnitId,
@@ -444,6 +452,10 @@ class AddItemFormState {
       wholesalePrice: wholesalePrice ?? this.wholesalePrice,
       wholesalePriceTaxMode:
           wholesalePriceTaxMode ?? this.wholesalePriceTaxMode,
+      onlineStoreVariableTier:
+          onlineStoreVariableTier ?? this.onlineStoreVariableTier,
+      onlineStoreWholesalePrice:
+          onlineStoreWholesalePrice ?? this.onlineStoreWholesalePrice,
       wholesaleSectionVisible:
           wholesaleSectionVisible ?? this.wholesaleSectionVisible,
       minWholesaleQty: minWholesaleQty ?? this.minWholesaleQty,
