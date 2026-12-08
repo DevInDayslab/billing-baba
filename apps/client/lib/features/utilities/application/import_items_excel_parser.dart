@@ -59,7 +59,26 @@ abstract final class ImportItemsExcelParser {
     ],
   ];
 
-  static List<ParsedImportExcelRow> parse(List<int> bytes) {
+  static const serviceTemplateHeaders = [
+    'Service Name*',
+    'Sale Price',
+    'Purchase Price',
+    'Tax Rate (%)',
+    'Unit',
+    'HSN/SAC Code',
+  ];
+
+  static const serviceSampleRows = [
+    ['Web Design Service', '5000', '0', '18', 'NOS', '998314'],
+    ['Consultation', '1000', '0', '18', 'HRS', '998311'],
+  ];
+
+  /// Parses an item sheet. With [servicesOnly] the sheet uses the services
+  /// layout (no Type or Opening Quantity columns) and every row is a service.
+  static List<ParsedImportExcelRow> parse(
+    List<int> bytes, {
+    bool servicesOnly = false,
+  }) {
     final excel = Excel.decodeBytes(bytes);
     if (excel.tables.isEmpty) return const [];
 
@@ -70,6 +89,23 @@ abstract final class ImportItemsExcelParser {
       final name = _cellText(sheet, 0, rowIndex);
       if (name.trim().isEmpty) continue;
       if (_isHeaderRow(sheet, rowIndex, name)) continue;
+
+      if (servicesOnly) {
+        rows.add(
+          ParsedImportExcelRow(
+            sheetRowNumber: rowIndex + 1,
+            itemName: name.trim(),
+            type: 'service',
+            salePrice: _cellText(sheet, 1, rowIndex),
+            purchasePrice: _cellText(sheet, 2, rowIndex),
+            taxRate: _cellText(sheet, 3, rowIndex),
+            unit: _cellText(sheet, 4, rowIndex),
+            hsnSac: _cellText(sheet, 5, rowIndex),
+            openingQty: '',
+          ),
+        );
+        continue;
+      }
 
       rows.add(
         ParsedImportExcelRow(
@@ -94,8 +130,8 @@ abstract final class ImportItemsExcelParser {
         .toLowerCase()
         .replaceAll('*', '')
         .trim();
-    if (normalizedName == 'item name' ||
-        normalizedName.startsWith('item name')) {
+    if (normalizedName.startsWith('item name') ||
+        normalizedName.startsWith('service name')) {
       return true;
     }
 

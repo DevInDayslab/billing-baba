@@ -159,6 +159,16 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
           ),
         ),
         PopupMenuItem(
+          value: 'Clone',
+          child: Row(
+            children: [
+              Icon(Icons.copy_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('Clone'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
           value: 'Delete',
           child: Row(
             children: [
@@ -275,6 +285,7 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: InventoryListRowMenu(
+                        items: const ['Edit', 'Clone', 'Delete'],
                         onSelected: widget.onMenuSelected,
                       ),
                     ),

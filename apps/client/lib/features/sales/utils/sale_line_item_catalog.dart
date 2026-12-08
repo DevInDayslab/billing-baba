@@ -17,6 +17,7 @@ SaleLineItem applyCatalogItemToLine(
   bool invoiceWholesaleToggle = false,
   bool calculateSalePriceFromMrpDisc = false,
   bool useMrpForBatchTracking = false,
+  bool lineTaxEnabled = true,
 }) {
   final qty = resetQtyWhenEmpty && line.qty <= 0 ? 1.0 : line.qty;
   final batchNo = line.batchNo;
@@ -50,9 +51,11 @@ SaleLineItem applyCatalogItemToLine(
     batchNo: batchNo,
     useMrpForBatchTracking: useMrpForBatchTracking,
   );
-  final taxPercent = item.defaultTaxPercent > 0
-      ? item.defaultTaxPercent
-      : (fallbackTaxPercent ?? line.taxPercent);
+  final taxPercent = !lineTaxEnabled
+      ? 0.0
+      : (item.defaultTaxPercent > 0
+            ? item.defaultTaxPercent
+            : (fallbackTaxPercent ?? line.taxPercent));
   final double unitCost = item.purchasePrice > 0
       ? item.purchasePrice
       : (item.mfgCost > 0 ? item.mfgCost : 0.0);

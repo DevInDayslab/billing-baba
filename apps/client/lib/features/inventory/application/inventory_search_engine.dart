@@ -13,6 +13,7 @@ class InventorySearchableFields {
     this.categoryName,
     this.unitName,
     this.brandName,
+    this.description,
     this.aliases = const [],
   });
 
@@ -32,6 +33,7 @@ class InventorySearchableFields {
       categoryName: categoryName,
       unitName: unitName ?? item.baseUnitShortName,
       brandName: brandName,
+      description: item.description,
       aliases: aliases,
     );
   }
@@ -44,6 +46,10 @@ class InventorySearchableFields {
   final String? categoryName;
   final String? unitName;
   final String? brandName;
+
+  /// Free-text description (e.g. colour, size, material). Searchable, but
+  /// ranked below name matches.
+  final String? description;
   final List<String> aliases;
 }
 
@@ -58,6 +64,7 @@ class InventorySearchIndexEntry {
     required this.searchableText,
     required this.nameTokens,
     required this.allTokens,
+    this.descriptionTokens = const {},
   });
 
   final String itemId;
@@ -67,6 +74,7 @@ class InventorySearchIndexEntry {
   final String searchableText;
   final Set<String> nameTokens;
   final Set<String> allTokens;
+  final Set<String> descriptionTokens;
 }
 
 /// Character range in display text to highlight.
@@ -246,6 +254,7 @@ class InventorySearchEngine {
       ?fields.categoryName,
       ?fields.unitName,
       ?fields.brandName,
+      ?fields.description,
       ...fields.aliases,
     ];
 
@@ -254,6 +263,7 @@ class InventorySearchEngine {
     final searchableText = normalize(fieldValues.join(' '));
     final nameTokens = tokenize(normalizedName).toSet();
     final allTokens = tokenize(searchableText).toSet();
+    final descriptionTokens = tokenize(normalize(fields.description ?? '')).toSet();
 
     return InventorySearchIndexEntry(
       itemId: fields.id,
@@ -263,6 +273,7 @@ class InventorySearchEngine {
       searchableText: searchableText,
       nameTokens: nameTokens,
       allTokens: allTokens,
+      descriptionTokens: descriptionTokens,
     );
   }
 
@@ -369,6 +380,21 @@ class InventorySearchEngine {
       }
       if (match == _TokenMatchType.partial) {
         best = _TokenMatchType.partial;
+      }
+    }
+
+    // Description words (colour, size, material...) also satisfy the token, so
+    // "iphone burgundy" finds an item named "iPhone 18 Pro" described as
+    // "Color: Burgundy". Barcode/SKU/HSN stay excluded from this path.
+    if (best != _TokenMatchType.partial) {
+      for (final descToken in entry.descriptionTokens) {
+        final match = _tokenMatchType(queryToken, descToken);
+        if (match == _TokenMatchType.exactOther) {
+          return _TokenMatchType.exactOther;
+        }
+        if (match == _TokenMatchType.partial) {
+          best = _TokenMatchType.partial;
+        }
       }
     }
 

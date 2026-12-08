@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_split_layout.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
 import 'package:collection/collection.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_toolbar_add_item_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,8 @@ class InventoryItemWorkspace extends ConsumerStatefulWidget {
     required this.onRefresh,
     required this.onAddPressed,
     required this.onImportItems,
+    this.importLabel = 'Import Items',
+    this.importOptions,
     required this.itemType,
     required this.onMenuSelected,
     this.onItemDoubleTap,
@@ -72,6 +75,8 @@ class InventoryItemWorkspace extends ConsumerStatefulWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onAddPressed;
   final VoidCallback onImportItems;
+  final String importLabel;
+  final List<InventoryImportOption>? importOptions;
   final ItemType itemType;
   final void Function(String value, InventoryItem item) onMenuSelected;
   final ValueChanged<InventoryItem>? onItemDoubleTap;
@@ -224,6 +229,8 @@ class _InventoryItemWorkspaceState
           onItemDoubleTap: widget.onItemDoubleTap,
           onAddPressed: widget.onAddPressed,
           onImportItems: widget.onImportItems,
+          importLabel: widget.importLabel,
+          importOptions: widget.importOptions,
           itemType: widget.itemType,
           onMenuSelected: widget.onMenuSelected,
           toolbarMenuItems: widget.toolbarMenuItems,

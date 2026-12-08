@@ -41,11 +41,12 @@ import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
-import 'package:billing_baba/features/pricing/presentation/desktop/widgets/edit_pricing_tier_labels_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/parties/utils/party_group_preference.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_searchable_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/constants/item_price_limits.dart';
 import 'package:billing_baba/shared/utils/clear_zero_decimal_on_focus.dart';
@@ -547,6 +548,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
   String _partyGroupParent = '';
   String _partyGroupSubgroup = '';
+  String _pinnedGroup = '';
+  String _pinnedSubgroup = '';
   String _billingCountry = 'India';
   String _shippingCountry = 'India';
   bool _showShippingAddress = false;
@@ -793,6 +796,66 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         _applyStoredPartyGroup(generalGroup, groups);
       }
     });
+    unawaited(_applyPinnedPartyGroup());
+  }
+
+  String? get _businessId => ref.read(currentBusinessProvider)?.id;
+
+  /// Loads the pinned default group/subgroup; applies it to a new party when
+  /// [apply] is true and the pinned entries still exist.
+  Future<void> _applyPinnedPartyGroup({bool apply = true}) async {
+    final businessId = _businessId;
+    if (businessId == null) return;
+    final pinned = await PartyGroupPreference.read(businessId);
+    if (!mounted) return;
+    final entries = ref.read(partyGroupsProvider);
+    bool exists(String name) =>
+        name.isNotEmpty &&
+        entries.any((e) => e.name.toLowerCase() == name.toLowerCase());
+    final group = exists(pinned.group) ? pinned.group : '';
+    final subgroup = group.isNotEmpty && exists(pinned.subgroup)
+        ? pinned.subgroup
+        : '';
+    setState(() {
+      _pinnedGroup = group;
+      _pinnedSubgroup = subgroup;
+      if (apply && group.isNotEmpty) {
+        _applyStoredPartyGroup(subgroup.isNotEmpty ? subgroup : group, entries);
+      }
+    });
+  }
+
+  Future<void> _togglePinGroup() async {
+    final businessId = _businessId;
+    final group = _partyGroupParent.trim();
+    if (businessId == null || group.isEmpty) return;
+    if (_pinnedGroup == group) {
+      await PartyGroupPreference.clearGroup(businessId);
+    } else {
+      await PartyGroupPreference.writeGroup(
+        businessId,
+        group,
+        keepSubgroup: false,
+      );
+    }
+    await _applyPinnedPartyGroup(apply: false);
+  }
+
+  Future<void> _togglePinSubgroup() async {
+    final businessId = _businessId;
+    final group = _partyGroupParent.trim();
+    final subgroup = _partyGroupSubgroup.trim();
+    if (businessId == null || group.isEmpty || subgroup.isEmpty) return;
+    if (_pinnedSubgroup == subgroup) {
+      await PartyGroupPreference.clearSubgroup(businessId);
+    } else {
+      await PartyGroupPreference.writeSubgroup(
+        businessId,
+        group: group,
+        subgroup: subgroup,
+      );
+    }
+    await _applyPinnedPartyGroup(apply: false);
   }
 
   String get _storedPartyGroup {
@@ -2737,7 +2800,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
     final partyNameField = _buildInlineTextField(
       controller: _partyNameController,
-      hint: 'Party Name *',
+      hint: 'Trade Name *',
       hasError: _partyNameError != null,
       errorText: _partyNameError,
       autofocus: !_isEditMode,
@@ -2915,7 +2978,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 valueListenable: _partyNameController,
                 builder: (context, value, _) {
                   final name = value.text.trim();
-                  final label = name.isEmpty ? '<Party Name>' : "'$name'";
+                  final label = name.isEmpty ? '<Trade Name>' : "'$name'";
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -2984,7 +3047,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 valueListenable: _partyNameController,
                 builder: (context, value, _) {
                   final name = value.text.trim();
-                  final label = name.isEmpty ? '<Party Name>' : "'$name'";
+                  final label = name.isEmpty ? '<Trade Name>' : "'$name'";
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -3220,8 +3283,6 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       hintText: 'Default Price Tier',
       compact: density.useCompactFields,
       triggerHeight: density.controlHeight,
-      footerActionLabel: 'Customize tier names',
-      onFooterAction: _showCustomizeTierNamesDialog,
       onSelected: (label) => setState(
         () => _defaultPriceTier = PriceTier.keyFromLabel(
           label,
@@ -3229,11 +3290,6 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         ),
       ),
     );
-  }
-
-  Future<void> _showCustomizeTierNamesDialog() async {
-    await showEditPricingTierLabelsDialog(context);
-    if (mounted) setState(() {});
   }
 
   Widget _buildPartyGroupControls() {
@@ -3254,10 +3310,15 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: SaleGenericSelectDropdown(
+              child: SaleSearchableSelectDropdown(
                 value: parent,
                 options: rootNames,
                 hintText: 'Party Group *',
+                searchHint: 'Search group',
+                isPinned: parent.isNotEmpty && parent == _pinnedGroup,
+                onTogglePin: _togglePinGroup,
+                pinTooltip: 'Pin as default group',
+                unpinTooltip: 'Unpin default group',
                 hasError: _partyGroupError != null,
                 compact: density.useCompactFields,
                 triggerHeight: density.controlHeight,
@@ -3273,19 +3334,24 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
             ...[
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: SaleGenericSelectDropdown(
+                child: SaleSearchableSelectDropdown(
                   value: _partyGroupSubgroup,
                   options: [
                     if (_partyGroupSubgroup.isNotEmpty) _partyGroupSubgroupNone,
                     ...subgroupNames,
                   ],
                   hintText: 'Select subgroup',
+                  searchHint: 'Search subgroup',
+                  isPinned:
+                      _partyGroupSubgroup.isNotEmpty &&
+                      _partyGroupSubgroup == _pinnedSubgroup,
+                  onTogglePin: _togglePinSubgroup,
+                  pinTooltip: 'Pin as default subgroup',
+                  unpinTooltip: 'Unpin default subgroup',
                   compact: density.useCompactFields,
                   triggerHeight: density.controlHeight,
-                  footerActionLabel: parent.isEmpty ? null : 'Add subgroup',
-                  onFooterAction: parent.isEmpty
-                      ? null
-                      : () => _showAddPartySubgroupDialog(parent),
+                  footerActionLabel: 'Add subgroup',
+                  onFooterAction: () => _showAddPartySubgroupDialog(parent),
                   onSelected: (value) => setState(() {
                     _partyGroupSubgroup = value == _partyGroupSubgroupNone
                         ? ''
@@ -3321,13 +3387,19 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     final created = await createPartyGroupFromDialog(
       context,
       ref,
-      initialParentName: parentName,
+      initialParentName: parentName.isEmpty ? null : parentName,
       initialAsSubgroup: true,
     );
     if (created == null || !mounted) return;
+    // The dialog lets the user change the parent, so resolve it from the registry.
+    final resolvedParent = parentPartyGroupName(
+      ref.read(partyGroupsProvider),
+      created,
+    );
     setState(() {
-      _partyGroupParent = parentName;
+      _partyGroupParent = resolvedParent ?? parentName;
       _partyGroupSubgroup = created;
+      _partyGroupError = null;
     });
   }
 

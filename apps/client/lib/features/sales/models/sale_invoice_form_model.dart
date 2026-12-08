@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/domain/expiry_batch_ledger.dart';
 import 'package:billing_baba/features/inventory/utils/gst_tax_slabs.dart';
 import 'package:billing_baba/features/sales/models/sale_form_attachment.dart';
 import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
@@ -28,13 +29,14 @@ class SaleLineItem {
     this.packetCount = 0,
     this.unit = 'NONE',
     this.pricePerUnit = 0,
-    this.priceIsTaxInclusive = false,
+    this.priceIsTaxInclusive = true,
     this.discountPercent = 0,
     this.taxPercent = 0,
     this.isConfirmed = false,
     this.priceManuallyOverridden = false,
     this.catalogUnitPrice = 0,
     this.unitCost = 0,
+    this.batchAllocations = const [],
   });
 
   factory SaleLineItem.empty({required String id}) => SaleLineItem(id: id);
@@ -63,6 +65,9 @@ class SaleLineItem {
   final bool priceManuallyOverridden;
   final double catalogUnitPrice;
   final double unitCost;
+
+  /// Batch slices this line consumed, set when the sale is finalized.
+  final List<BatchAllocation> batchAllocations;
 
   double get lineCost => unitCost > 0 ? unitCost * qty : 0;
 
@@ -110,6 +115,7 @@ class SaleLineItem {
     bool? priceManuallyOverridden,
     double? catalogUnitPrice,
     double? unitCost,
+    List<BatchAllocation>? batchAllocations,
     bool clearExpDate = false,
     bool clearMfgDate = false,
   }) {
@@ -139,6 +145,7 @@ class SaleLineItem {
           priceManuallyOverridden ?? this.priceManuallyOverridden,
       catalogUnitPrice: catalogUnitPrice ?? this.catalogUnitPrice,
       unitCost: unitCost ?? this.unitCost,
+      batchAllocations: batchAllocations ?? this.batchAllocations,
     );
   }
 }

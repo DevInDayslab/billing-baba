@@ -18,6 +18,7 @@ import 'package:billing_baba/features/reports/presentation/desktop/widgets/expen
 import 'package:billing_baba/features/reports/models/gst_report_type.dart';
 import 'package:billing_baba/features/reports/presentation/desktop/widgets/gst/gst_report_scaffold.dart';
 import 'package:billing_baba/features/reports/presentation/desktop/widgets/item_stock/consumption_report_content.dart';
+import 'package:billing_baba/features/reports/presentation/desktop/widgets/item_stock/expiring_stock_report_content.dart';
 import 'package:billing_baba/features/reports/presentation/desktop/widgets/item_stock/item_category_wise_profit_loss_report_content.dart';
 import 'package:billing_baba/features/reports/presentation/desktop/widgets/item_stock/item_detail_report_content.dart';
 import 'package:billing_baba/features/reports/presentation/desktop/widgets/item_stock/item_report_by_party_report_content.dart';
@@ -139,6 +140,8 @@ class ReportContentPanel extends StatelessWidget {
             const ItemWiseProfitLossReportContent(),
           ItemStockReportSubSection.lowStockSummary =>
             const LowStockSummaryReportContent(),
+          ItemStockReportSubSection.expiringStock =>
+            const ExpiringStockReportContent(),
           ItemStockReportSubSection.stockDetail =>
             const StockDetailReportContent(),
           ItemStockReportSubSection.itemDetail =>

@@ -38,6 +38,7 @@ class CategorySync {
               id: entityId,
               businessId: businessId,
               name: existing?.name ?? '',
+              parentCategoryId: Value(existing?.parentCategoryId),
               syncVersion: Value(syncVersion),
               createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
               updatedAt: updatedAt.toUtc(),
@@ -58,6 +59,14 @@ class CategorySync {
             id: entityId,
             businessId: businessId,
             name: name.isNotEmpty ? name : (existing?.name ?? ''),
+            parentCategoryId: Value(
+              pulledValue(
+                payload,
+                'parent_category_id',
+                payload?['parent_category_id']?.toString(),
+                existing?.parentCategoryId,
+              ),
+            ),
             syncVersion: Value(syncVersion),
             createdAt: (existing?.createdAt ?? updatedAt).toUtc(),
             updatedAt: updatedAt.toUtc(),

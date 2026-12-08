@@ -16,49 +16,43 @@ abstract final class PriceTier {
     distributor: 'Distributor',
   };
 
-  static const dropdownOptions = [
-    'Retail',
-    'Wholesale',
-    'Dealer',
-    'Distributor',
-  ];
+  /// Tiers offered when assigning prices or a party's default tier.
+  /// [dealer] and [distributor] stay in [all] only so older saved data
+  /// still resolves; they are no longer offered for selection.
+  static const List<String> selectable = [retail, wholesale];
 
+  /// Who each selectable tier is meant for, shown in brackets after the name.
+  static const Map<String, String> hints = {
+    retail: 'One-time customer',
+    wholesale: 'Shopkeeper',
+  };
+
+  static const dropdownOptions = ['Retail (One-time customer)', 'Wholesale (Shopkeeper)'];
+
+  /// Display name, e.g. `Wholesale (Shopkeeper)`.
+  ///
+  /// Tier names are fixed, so [apiTierLabels] (per-business custom names) is
+  /// ignored. The parameter stays so existing call sites keep compiling.
   static String labelFor(
     String tierKey, {
     Map<String, String>? apiTierLabels,
   }) {
-    final apiLabel = _apiLabelForTierKey(tierKey, apiTierLabels);
-    if (apiLabel != null) return apiLabel;
-    return labels[tierKey] ?? labels[retail]!;
-  }
-
-  static String? _apiLabelForTierKey(
-    String tierKey,
-    Map<String, String>? apiTierLabels,
-  ) {
-    if (apiTierLabels == null || apiTierLabels.isEmpty) return null;
-    final apiTier = toApiTier(tierKey);
-    return apiTierLabels[apiTier];
+    final name = labels[tierKey] ?? labels[retail]!;
+    final hint = hints[tierKey];
+    return hint == null ? name : '$name ($hint)';
   }
 
   static List<String> dropdownOptionsFor({
     Map<String, String>? apiTierLabels,
-  }) =>
-      all.map((tier) => labelFor(tier, apiTierLabels: apiTierLabels)).toList();
+  }) => selectable.map(labelFor).toList();
 
   static String keyFromLabel(
     String label, {
     Map<String, String>? apiTierLabels,
   }) {
-    if (apiTierLabels != null) {
-      for (final entry in apiTierLabels.entries) {
-        if (entry.value == label) {
-          return fromApiTier(entry.key);
-        }
-      }
-    }
-    for (final entry in labels.entries) {
-      if (entry.value == label) return entry.key;
+    final trimmed = label.trim();
+    for (final tier in all) {
+      if (labelFor(tier) == trimmed || labels[tier] == trimmed) return tier;
     }
     return retail;
   }
@@ -104,7 +98,7 @@ abstract final class PriceTier {
   };
 
   static List<String> availableTiersExcept(Set<String> used) =>
-      all.where((tier) => !used.contains(tier)).toList();
+      selectable.where((tier) => !used.contains(tier)).toList();
 }
 
 /// Resolves the unit price for a party tier, falling back to the sale price.

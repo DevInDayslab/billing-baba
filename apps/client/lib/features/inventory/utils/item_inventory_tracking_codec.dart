@@ -8,38 +8,64 @@ abstract final class ItemInventoryTrackingCodec {
   static const trackingModeKey = '_bb_inventory_tracking_mode';
   static const openingBatchesKey = '_bb_opening_stock_batches';
 
+  /// Opening serial numbers for a serial-only item. When the item is batch
+  /// tracked too, serials live on each opening batch row instead.
+  static const openingSerialsKey = '_bb_opening_serials';
+
   static const modeBatch = 'batch';
   static const modeSerial = 'serial';
 
+  /// The mode value holds every active mode, comma separated (`batch`,
+  /// `serial` or `batch,serial`). Older single-value rows read unchanged.
   static void applyFormState(
     Map<String, String> target,
     AddItemFormState form,
   ) {
-    if (form.batchTrackingEnabled) {
-      target[trackingModeKey] = modeBatch;
-      if (form.openingStockBatches.isNotEmpty) {
-        target[openingBatchesKey] = jsonEncode(
-          form.openingStockBatches.map(_encodeBatchRow).toList(),
-        );
-      } else {
-        target.remove(openingBatchesKey);
-      }
-      return;
-    }
-    if (form.serialTrackingEnabled) {
-      target[trackingModeKey] = modeSerial;
+    final modes = <String>[
+      if (form.batchTrackingEnabled) modeBatch,
+      if (form.serialTrackingEnabled) modeSerial,
+    ];
+    if (modes.isEmpty) {
+      target.remove(trackingModeKey);
       target.remove(openingBatchesKey);
+      target.remove(openingSerialsKey);
       return;
     }
-    target.remove(trackingModeKey);
-    target.remove(openingBatchesKey);
+    target[trackingModeKey] = modes.join(',');
+
+    if (form.batchTrackingEnabled && form.openingStockBatches.isNotEmpty) {
+      target[openingBatchesKey] = jsonEncode(
+        form.openingStockBatches
+            .map(
+              (r) =>
+                  _encodeBatchRow(r, withSerials: form.serialTrackingEnabled),
+            )
+            .toList(),
+      );
+    } else {
+      target.remove(openingBatchesKey);
+    }
+
+    final serials = _cleanSerials(form.openingSerialNos);
+    if (form.serialTrackingEnabled &&
+        !form.batchTrackingEnabled &&
+        serials.isNotEmpty) {
+      target[openingSerialsKey] = jsonEncode(serials);
+    } else {
+      target.remove(openingSerialsKey);
+    }
   }
 
   static bool batchModeFrom(Object? customFields) =>
-      _modeFrom(customFields) == modeBatch;
+      _modesFrom(customFields).contains(modeBatch);
 
   static bool serialModeFrom(Object? customFields) =>
-      _modeFrom(customFields) == modeSerial;
+      _modesFrom(customFields).contains(modeSerial);
+
+  static List<String> openingSerialsFrom(Object? customFields) {
+    final raw = _asStringMap(customFields)?[openingSerialsKey]?.toString();
+    return _decodeSerials(raw);
+  }
 
   static List<OpeningStockBatchRow> openingBatchesFrom(Object? customFields) {
     final map = _asStringMap(customFields);
@@ -68,6 +94,7 @@ abstract final class ItemInventoryTrackingCodec {
             openingQty:
                 double.tryParse(m['opening_qty']?.toString() ?? '') ?? 0,
             mrp: double.tryParse(m['mrp']?.toString() ?? '') ?? 0,
+            serialNos: _serialsFromJson(m['serial_nos']),
           ),
         );
       }
@@ -77,23 +104,62 @@ abstract final class ItemInventoryTrackingCodec {
     }
   }
 
-  static String? _modeFrom(Object? customFields) {
+  static Set<String> _modesFrom(Object? customFields) {
     final map = _asStringMap(customFields);
     final raw = map?[trackingModeKey]?.toString().trim().toLowerCase();
-    if (raw == modeBatch || raw == modeSerial) return raw;
-    return null;
+    if (raw == null || raw.isEmpty) return const {};
+    return raw
+        .split(',')
+        .map((m) => m.trim())
+        .where((m) => m == modeBatch || m == modeSerial)
+        .toSet();
   }
 
-  static Map<String, dynamic> _encodeBatchRow(OpeningStockBatchRow row) => {
-    'id': row.id,
-    if (row.batchNo.isNotEmpty) 'batch_no': row.batchNo,
-    if (row.modelNo.isNotEmpty) 'model_no': row.modelNo,
-    if (row.size.isNotEmpty) 'size': row.size,
-    if (row.mfgDate != null) 'mfg_date': _formatDate(row.mfgDate!),
-    if (row.expDate != null) 'exp_date': _formatDate(row.expDate!),
-    if (row.openingQty > 0) 'opening_qty': row.openingQty.toString(),
-    if (row.mrp > 0) 'mrp': row.mrp.toString(),
-  };
+  static Map<String, dynamic> _encodeBatchRow(
+    OpeningStockBatchRow row, {
+    required bool withSerials,
+  }) {
+    final serials = withSerials
+        ? _cleanSerials(row.serialNos)
+        : const <String>[];
+    return {
+      'id': row.id,
+      if (row.batchNo.isNotEmpty) 'batch_no': row.batchNo,
+      if (row.modelNo.isNotEmpty) 'model_no': row.modelNo,
+      if (row.size.isNotEmpty) 'size': row.size,
+      if (row.mfgDate != null) 'mfg_date': _formatDate(row.mfgDate!),
+      if (row.expDate != null) 'exp_date': _formatDate(row.expDate!),
+      if (row.openingQty > 0) 'opening_qty': row.openingQty.toString(),
+      if (row.mrp > 0) 'mrp': row.mrp.toString(),
+      if (serials.isNotEmpty) 'serial_nos': serials,
+    };
+  }
+
+  /// Trims, drops blanks and case-insensitive duplicates, keeps entry order.
+  static List<String> _cleanSerials(Iterable<String> serials) {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final s in serials) {
+      final t = s.trim();
+      if (t.isEmpty || !seen.add(t.toLowerCase())) continue;
+      out.add(t);
+    }
+    return out;
+  }
+
+  static List<String> _serialsFromJson(Object? raw) {
+    if (raw is List) return _cleanSerials(raw.map((e) => e.toString()));
+    return const [];
+  }
+
+  static List<String> _decodeSerials(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      return _serialsFromJson(jsonDecode(raw));
+    } on Object {
+      return const [];
+    }
+  }
 
   static String _formatDate(DateTime date) {
     final y = date.year.toString().padLeft(4, '0');

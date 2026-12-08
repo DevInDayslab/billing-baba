@@ -2,8 +2,6 @@ import 'package:billing_baba/core/database/app_database_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
-import 'package:billing_baba/features/sales/application/purchase_unit_price_history_provider.dart';
-import 'package:billing_baba/features/sales/application/sale_unit_price_history_provider.dart';
 import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,8 +27,7 @@ Future<double?> readPartyWiseLastSaleUnitPrice(
   final businessId = ref.read(currentBusinessProvider)?.id;
   if (businessId == null || businessId.isEmpty) return null;
 
-  ref.watch(saleUnitPriceHistoryRefreshProvider);
-
+  
   final db = ref.read(appDatabaseProvider);
   final saleTypes = SalesConstants.saleUnitPriceHistoryDocumentTypes
       .map((t) => "'$t'")
@@ -87,8 +84,7 @@ Future<Map<String, double>> readPartyWiseLastSaleUnitPricesForItems(
   final businessId = ref.read(currentBusinessProvider)?.id;
   if (businessId == null || businessId.isEmpty) return const {};
 
-  ref.watch(saleUnitPriceHistoryRefreshProvider);
-
+  
   final db = ref.read(appDatabaseProvider);
   final saleTypes = SalesConstants.saleUnitPriceHistoryDocumentTypes
       .map((t) => "'$t'")
@@ -151,8 +147,7 @@ Future<double?> readPartyWiseLastPurchaseUnitPrice(
   final businessId = ref.read(currentBusinessProvider)?.id;
   if (businessId == null || businessId.isEmpty) return null;
 
-  ref.watch(purchaseUnitPriceHistoryRefreshProvider);
-
+  
   final db = ref.read(appDatabaseProvider);
   final rows = await db
       .customSelect(
@@ -165,6 +160,8 @@ WHERE l.business_id = ?1
   AND d.party_id = ?3
   AND l.is_deleted = 0
   AND d.is_deleted = 0
+  AND d.status = 'finalized'
+  AND d.document_type = 'purchase_bill'
 ORDER BY d.document_date DESC, l.created_at DESC
 LIMIT 1
 ''',

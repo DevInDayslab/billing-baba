@@ -45,9 +45,8 @@ class ImportItemsExcelState {
   int get selectedCount => rows.where((row) => row.canImport).length;
 
   /// Selected rows whose name matches an existing item or another row.
-  int get selectedNameConflictCount => rows
-      .where((row) => row.canImport && row.hasNameConflict)
-      .length;
+  int get selectedNameConflictCount =>
+      rows.where((row) => row.canImport && row.hasNameConflict).length;
 
   bool get canImport => selectedCount > 0 && !isImporting && !isParsing;
 
@@ -103,7 +102,7 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
     );
   }
 
-  Future<void> parseBytes(List<int> bytes) async {
+  Future<void> parseBytes(List<int> bytes, {bool servicesOnly = false}) async {
     if (!state.isParsing) {
       state = state.copyWith(isParsing: true, clearParseError: true);
     }
@@ -112,7 +111,10 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
       // Yield so the loading overlay can paint before heavy parse work.
       await Future<void>.delayed(Duration.zero);
 
-      final parsed = ImportItemsExcelParser.parse(bytes);
+      final parsed = ImportItemsExcelParser.parse(
+        bytes,
+        servicesOnly: servicesOnly,
+      );
       await ref.read(inventoryItemsProvider.future);
       final existingItems = ref.read(inventoryItemListProvider);
       final units = await _loadUnitsForImport();
@@ -137,7 +139,9 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
       if (rows.isEmpty) {
         state = state.copyWith(
           isParsing: false,
-          parseError: 'No items found in the uploaded file.',
+          parseError: servicesOnly
+              ? 'No services found in the uploaded file.'
+              : 'No items found in the uploaded file.',
         );
         return;
       }
@@ -285,9 +289,7 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
         final label = group.rows.first.itemName;
         try {
           final existingId = group.existingItemId;
-          final existing = existingId == null
-              ? null
-              : existingById[existingId];
+          final existing = existingId == null ? null : existingById[existingId];
           if (existingId != null && existing == null) {
             throw const InventoryException(
               'The matching item could not be found.',

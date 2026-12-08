@@ -15,12 +15,84 @@ import 'package:shimmer/shimmer.dart';
 
 const _groupListAmountHeaderWidth = 88.0;
 
-class PartyGroupListPanel extends ConsumerWidget {
+enum _GroupSortColumn { name, amount }
+
+enum _GroupSortDirection { none, ascending, descending }
+
+class PartyGroupListPanel extends ConsumerStatefulWidget {
   const PartyGroupListPanel({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final summaries = ref.watch(partyGroupSummariesProvider);
+  ConsumerState<PartyGroupListPanel> createState() =>
+      _PartyGroupListPanelState();
+}
+
+class _PartyGroupListPanelState extends ConsumerState<PartyGroupListPanel> {
+  _GroupSortColumn _sortColumn = _GroupSortColumn.name;
+  _GroupSortDirection _sortDirection = _GroupSortDirection.none;
+
+  void _toggleSort(_GroupSortColumn column) {
+    setState(() {
+      if (_sortColumn == column) {
+        _sortDirection = switch (_sortDirection) {
+          _GroupSortDirection.none => _GroupSortDirection.ascending,
+          _GroupSortDirection.ascending => _GroupSortDirection.descending,
+          _GroupSortDirection.descending => _GroupSortDirection.none,
+        };
+      } else {
+        _sortColumn = column;
+        _sortDirection = _GroupSortDirection.ascending;
+      }
+    });
+  }
+
+  bool _isSorted(_GroupSortColumn column) =>
+      _sortColumn == column && _sortDirection != _GroupSortDirection.none;
+
+  bool _isAscending(_GroupSortColumn column) =>
+      _sortColumn == column && _sortDirection == _GroupSortDirection.ascending;
+
+  /// Sorts top-level groups; subgroups stay under their parent and are sorted
+  /// among themselves.
+  List<PartyGroupSummary> _sorted(List<PartyGroupSummary> summaries) {
+    if (_sortDirection == _GroupSortDirection.none) return summaries;
+    final ascending = _sortDirection == _GroupSortDirection.ascending;
+
+    int compare(PartyGroupSummary a, PartyGroupSummary b) {
+      final result = switch (_sortColumn) {
+        _GroupSortColumn.name => a.name.toLowerCase().compareTo(
+          b.name.toLowerCase(),
+        ),
+        _GroupSortColumn.amount => a.netBalance.abs().compareTo(
+          b.netBalance.abs(),
+        ),
+      };
+      return ascending ? result : -result;
+    }
+
+    final blocks = <List<PartyGroupSummary>>[];
+    for (final summary in summaries) {
+      if (summary.listDepth == 0 || blocks.isEmpty) {
+        blocks.add([summary]);
+      } else {
+        blocks.last.add(summary);
+      }
+    }
+    for (final block in blocks) {
+      if (block.length > 2) {
+        final children = block.sublist(1)..sort(compare);
+        block
+          ..removeRange(1, block.length)
+          ..addAll(children);
+      }
+    }
+    blocks.sort((a, b) => compare(a.first, b.first));
+    return [for (final block in blocks) ...block];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final summaries = _sorted(ref.watch(partyGroupSummariesProvider));
     final selectedGroup = ref.watch(selectedPartyGroupProvider);
     final searchQuery = ref.watch(partyGroupSearchQueryProvider);
     final isLoading = ref.watch(partyGroupsPageLoadingProvider);
@@ -48,15 +120,26 @@ class PartyGroupListPanel extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
-        const InventoryListHeader(
+        InventoryListHeader(
           height: inventoryListHeaderCompactHeight,
           showColumnSeparators: false,
           includeTrailingSpace: false,
           columns: [
-            InventoryListColumn(label: 'GROUP NAME'),
+            InventoryListColumn(
+              label: 'GROUP NAME',
+              sortable: true,
+              isSorted: _isSorted(_GroupSortColumn.name),
+              sortAscending: _isAscending(_GroupSortColumn.name),
+              onSort: () => _toggleSort(_GroupSortColumn.name),
+            ),
             InventoryListColumn(
               label: 'AMOUNT',
               fixedWidth: _groupListAmountHeaderWidth,
+              alignEnd: true,
+              sortable: true,
+              isSorted: _isSorted(_GroupSortColumn.amount),
+              sortAscending: _isAscending(_GroupSortColumn.amount),
+              onSort: () => _toggleSort(_GroupSortColumn.amount),
             ),
           ],
         ),

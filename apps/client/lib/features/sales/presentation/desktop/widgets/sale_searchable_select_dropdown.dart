@@ -15,6 +15,14 @@ class SaleSearchableSelectDropdown extends StatefulWidget {
     this.triggerHeight,
     this.searchHint = 'Search',
     this.hasError = false,
+    this.hintText,
+    this.compact = false,
+    this.footerActionLabel,
+    this.onFooterAction,
+    this.isPinned = false,
+    this.onTogglePin,
+    this.pinTooltip = 'Pin as default',
+    this.unpinTooltip = 'Unpin default',
     super.key,
   });
 
@@ -26,6 +34,21 @@ class SaleSearchableSelectDropdown extends StatefulWidget {
   final String searchHint;
   final bool hasError;
 
+  /// Placeholder shown in the closed trigger while [value] is empty.
+  final String? hintText;
+  final bool compact;
+
+  /// Optional pinned action at the bottom of the menu (e.g. "Add new group").
+  final String? footerActionLabel;
+  final VoidCallback? onFooterAction;
+
+  /// When [onTogglePin] is set, a pin button appears on hover (or while pinned)
+  /// for the selected value, like the GST tax rate picker.
+  final bool isPinned;
+  final VoidCallback? onTogglePin;
+  final String pinTooltip;
+  final String unpinTooltip;
+
   @override
   State<SaleSearchableSelectDropdown> createState() =>
       _SaleSearchableSelectDropdownState();
@@ -36,6 +59,7 @@ class _SaleSearchableSelectDropdownState
   final MenuController _menuController = MenuController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
+  bool _triggerHovered = false;
 
   @override
   void dispose() {
@@ -168,14 +192,42 @@ class _SaleSearchableSelectDropdownState
               children: [
                 Expanded(
                   child: AppEllipsisText(
-                    widget.value.isEmpty ? ' ' : widget.value,
+                    widget.value.isEmpty
+                        ? (widget.hintText ?? ' ')
+                        : widget.value,
                     style: saleFieldTextStyle.copyWith(
                       color: widget.value.isEmpty
-                          ? Colors.transparent
+                          ? (widget.hintText == null
+                                ? Colors.transparent
+                                : Colors.grey.shade400)
                           : AppColors.textPrimary,
                     ),
                   ),
                 ),
+                if (widget.onTogglePin != null &&
+                    widget.value.isNotEmpty &&
+                    (_triggerHovered || widget.isPinned))
+                  IconButton(
+                    tooltip: widget.isPinned
+                        ? widget.unpinTooltip
+                        : widget.pinTooltip,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    onPressed: widget.onTogglePin,
+                    icon: Icon(
+                      widget.isPinned
+                          ? Icons.push_pin
+                          : Icons.push_pin_outlined,
+                      size: 16,
+                      color: widget.isPinned
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                    ),
+                  ),
                 GestureDetector(
                   onTap: () => _openMenu(controller),
                   child: const Icon(
@@ -187,14 +239,20 @@ class _SaleSearchableSelectDropdownState
               ],
             );
 
-            return SizedBox(
-              height: height,
-              width: double.infinity,
-              child: SaleFieldTrigger(
-                onTap: () => _openMenu(controller),
-                borderless: widget.borderless,
-                hasError: widget.hasError,
-                child: row,
+            return MouseRegion(
+              onEnter: (_) => setState(() => _triggerHovered = true),
+              onExit: (_) => setState(() => _triggerHovered = false),
+              child: SizedBox(
+                height: height,
+                width: double.infinity,
+                child: SaleFieldTrigger(
+                  onTap: () => _openMenu(controller),
+                  borderless: widget.borderless,
+                  hasError: widget.hasError,
+                  compact: widget.compact,
+                  height: height,
+                  child: row,
+                ),
               ),
             );
           },
@@ -205,51 +263,91 @@ class _SaleSearchableSelectDropdownState
 
   List<Widget> _buildMenuChildren() {
     final filtered = _filteredOptions();
+    final children = <Widget>[];
     if (filtered.isEmpty) {
-      return [
+      children.add(
         MenuItemButton(
           child: Text(
             'No matches',
             style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
           ),
         ),
-      ];
+      );
     }
 
-    return filtered.map((option) {
-      final isSelected = option == widget.value;
-      return MenuItemButton(
-        onPressed: () {
-          widget.onSelected(option);
-          _closeMenu(_menuController);
-          setState(() {});
-        },
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size.fromHeight(40)),
-          padding: WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    children.addAll(
+      filtered.map((option) {
+        final isSelected = option == widget.value;
+        return MenuItemButton(
+          onPressed: () {
+            widget.onSelected(option);
+            _closeMenu(_menuController);
+            setState(() {});
+          },
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll(Size.fromHeight(40)),
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  option,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                    color: isSelected
+                        ? AppColors.primary
+                        : AppColors.textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (isSelected) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.check, size: 16, color: AppColors.primary),
+              ],
+            ],
+          ),
+        );
+      }),
+    );
+
+    if (widget.footerActionLabel != null && widget.onFooterAction != null) {
+      children.add(const Divider(height: 1));
+      children.add(
+        MenuItemButton(
+          onPressed: () {
+            _closeMenu(_menuController);
+            widget.onFooterAction!();
+          },
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll(Size.fromHeight(40)),
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.add, size: 16, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Text(
+                widget.footerActionLabel!,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
           ),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                option,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                  color: isSelected ? AppColors.primary : AppColors.textPrimary,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (isSelected) ...[
-              const SizedBox(width: 8),
-              const Icon(Icons.check, size: 16, color: AppColors.primary),
-            ],
-          ],
-        ),
       );
-    }).toList();
+    }
+    return children;
   }
 }

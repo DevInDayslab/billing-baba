@@ -328,6 +328,30 @@ class PurchaseDocumentSync {
             ),
             lineTotal:
                 _str(payload, 'line_total') ?? existing?.lineTotal ?? '0',
+            batchNo: Value(
+              pulledValue(
+                payload,
+                'batch_no',
+                _str(payload, 'batch_no'),
+                existing?.batchNo,
+              ),
+            ),
+            expDate: Value(
+              pulledValue(
+                payload,
+                'exp_date',
+                _str(payload, 'exp_date'),
+                existing?.expDate,
+              ),
+            ),
+            mfgDate: Value(
+              pulledValue(
+                payload,
+                'mfg_date',
+                _str(payload, 'mfg_date'),
+                existing?.mfgDate,
+              ),
+            ),
             sortOrder: Value(
               (payload?['sort_order'] as num?)?.toInt() ??
                   existing?.sortOrder ??

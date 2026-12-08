@@ -12,6 +12,7 @@ class InventoryItem {
     this.salePrice,
     this.stockValue,
     this.categoryId,
+    this.subcategoryId,
     this.availableForSale,
     this.reservedQuantity,
     this.description,
@@ -44,6 +45,7 @@ class InventoryItem {
   final double? salePrice;
   final double? stockValue;
   final String? categoryId;
+  final String? subcategoryId;
   final double? availableForSale;
   final double? reservedQuantity;
   final String? description;
@@ -85,6 +87,7 @@ class InventoryItem {
     double? salePrice,
     double? stockValue,
     String? categoryId,
+    String? subcategoryId,
     double? availableForSale,
     double? reservedQuantity,
     String? description,
@@ -117,6 +120,7 @@ class InventoryItem {
       salePrice: salePrice ?? this.salePrice,
       stockValue: stockValue ?? this.stockValue,
       categoryId: categoryId ?? this.categoryId,
+      subcategoryId: subcategoryId ?? this.subcategoryId,
       availableForSale: availableForSale ?? this.availableForSale,
       reservedQuantity: reservedQuantity ?? this.reservedQuantity,
       description: description ?? this.description,
@@ -146,3 +150,18 @@ class InventoryItem {
     );
   }
 }
+
+/// Tax-mode labels for displaying an item's stored prices.
+extension InventoryItemTaxLabels on InventoryItem {
+  /// `' (incl)'` / `' (excl)'` for the sale price; empty when unknown.
+  String get salePriceTaxSuffix => _taxSuffix(salePriceTaxInclusive);
+
+  /// `' (incl)'` / `' (excl)'` for the purchase price; empty when unknown.
+  String get purchasePriceTaxSuffix => _taxSuffix(purchasePriceTaxInclusive);
+}
+
+String _taxSuffix(bool? inclusive) => switch (inclusive) {
+  true => ' (incl)',
+  false => ' (excl)',
+  null => '',
+};

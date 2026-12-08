@@ -12,18 +12,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 Future<InventoryCategory?> showAddCategoryDialog(
   BuildContext context, {
   InventoryCategory? editCategory,
+  InventoryCategory? parentCategory,
 }) {
   return showFormDialog<InventoryCategory?>(
     context: context,
     size: FormDialogSize.compact,
-    child: AddCategoryDialog(editCategory: editCategory),
+    child: AddCategoryDialog(
+      editCategory: editCategory,
+      parentCategory: parentCategory,
+    ),
   );
 }
 
 class AddCategoryDialog extends ConsumerStatefulWidget {
-  const AddCategoryDialog({this.editCategory, super.key});
+  const AddCategoryDialog({
+    this.editCategory,
+    this.parentCategory,
+    super.key,
+  });
 
   final InventoryCategory? editCategory;
+
+  /// When set, the dialog creates a subcategory under this category.
+  final InventoryCategory? parentCategory;
 
   @override
   ConsumerState<AddCategoryDialog> createState() => _AddCategoryDialogState();
@@ -36,6 +47,9 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
   bool _isLoading = false;
 
   bool get _isEditing => widget.editCategory != null;
+  bool get _isSub =>
+      widget.parentCategory != null || widget.editCategory?.parentId != null;
+  String get _noun => _isSub ? 'Subcategory' : 'Category';
 
   @override
   void initState() {
@@ -64,7 +78,10 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
             widget.editCategory!.id,
             _nameController.text,
           )
-        : await notifier.addCategory(_nameController.text);
+        : await notifier.addCategory(
+            _nameController.text,
+            parentCategoryId: widget.parentCategory?.id,
+          );
 
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -75,7 +92,7 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
     }
 
     final category = result.category;
-    if (!_isEditing && category != null) {
+    if (!_isEditing && category != null && !_isSub) {
       ref.read(selectedCategoryIdProvider.notifier).selected = category.id;
     }
 
@@ -100,7 +117,7 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
               children: [
                 Expanded(
                   child: Text(
-                    _isEditing ? 'Edit Category' : 'Add Category',
+                    _isEditing ? 'Edit $_noun' : 'Add $_noun',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
@@ -120,8 +137,8 @@ class _AddCategoryDialogState extends ConsumerState<AddCategoryDialog> {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            const Text(
-              'Enter Category Name',
+            Text(
+              'Enter $_noun Name',
               style: saleFieldLabelStyle,
             ),
             const SizedBox(height: AppSpacing.sm),

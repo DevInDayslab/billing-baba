@@ -1,3 +1,5 @@
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_batch_cell.dart';
+import 'package:billing_baba/features/settings/application/expiry_tracking_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
@@ -519,6 +521,7 @@ class _LineItemRow extends ConsumerWidget {
     );
     final showBarcodeScan = isBarcodeScanningEnabled(ref);
     final lineTaxOptions = ref.watch(saleLineTaxOptionsProvider);
+    final expiryOn = ref.watch(expiryTrackingEnabledProvider);
 
     void focusBarcodeScanner() {
       DocumentBarcodeKeyboardScope.maybeOf(context)?.requestScannerFocus();
@@ -706,15 +709,30 @@ class _LineItemRow extends ConsumerWidget {
                   column: SaleLineItemColumn.batch,
                   visibility: visibility,
                   width: widths.batch,
-                  child: _CompactTextField(
-                    initialValue: item.batchNo,
-                    hintText: 'Batch',
-                    borderless: _gridBorderless,
-                    onChanged: (value) => notifier.updateLineItem(
-                      index,
-                      item.copyWith(batchNo: value),
-                    ),
-                  ),
+                  child: expiryOn
+                      ? SaleBatchCell(
+                          item: item,
+                          onChanged: (next) =>
+                              notifier.updateLineItem(index, next),
+                          fallback: _CompactTextField(
+                            initialValue: item.batchNo,
+                            hintText: 'Batch',
+                            borderless: _gridBorderless,
+                            onChanged: (value) => notifier.updateLineItem(
+                              index,
+                              item.copyWith(batchNo: value),
+                            ),
+                          ),
+                        )
+                      : _CompactTextField(
+                          initialValue: item.batchNo,
+                          hintText: 'Batch',
+                          borderless: _gridBorderless,
+                          onChanged: (value) => notifier.updateLineItem(
+                            index,
+                            item.copyWith(batchNo: value),
+                          ),
+                        ),
                 ),
                 SaleLineItemOptionalCell(
                   column: SaleLineItemColumn.model,

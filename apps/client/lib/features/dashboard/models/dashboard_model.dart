@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/dashboard/models/requests/dashboard_requests.dart';
+import 'package:billing_baba/features/inventory/domain/expiring_stock.dart';
 
 class DashboardOverviewModel {
   const DashboardOverviewModel({
@@ -78,12 +79,27 @@ class DashboardInventoryModel {
     required this.lowStockCount,
     required this.negativeStockCount,
     required this.lowStockItems,
+    this.expiringItems = const [],
   });
 
   final double totalStockValue;
   final int lowStockCount;
   final int negativeStockCount;
   final List<DashboardLowStockItemModel> lowStockItems;
+
+  /// Expired or soon-to-expire batches; empty unless expiry tracking is on.
+  final List<ExpiringStockRow> expiringItems;
+
+  int get expiringCount => expiringItems.length;
+
+  DashboardInventoryModel withExpiring(List<ExpiringStockRow> rows) =>
+      DashboardInventoryModel(
+        totalStockValue: totalStockValue,
+        lowStockCount: lowStockCount,
+        negativeStockCount: negativeStockCount,
+        lowStockItems: lowStockItems,
+        expiringItems: rows,
+      );
 }
 
 class DashboardTrendPointModel {

@@ -98,6 +98,14 @@ class _MobileItemDetailsScreenState
     ref.invalidate(productTransactionsProvider(widget.itemId));
   }
 
+  Future<void> _cloneItem(InventoryItem item) async {
+    await showAddItemDialog(
+      context,
+      initialType: item.type,
+      cloneFrom: item,
+    );
+  }
+
   Future<void> _deleteItem(InventoryItem item) async {
     final deleted = await confirmAndDeleteInventoryItem(context, ref, item);
     if (!mounted || !deleted) return;
@@ -180,6 +188,12 @@ class _MobileItemDetailsScreenState
               icon: LucideIcons.pencil,
               tooltip: 'Edit item',
               onPressed: () => unawaited(_editItem(displayItem)),
+            ),
+          if (permissions.canCreate(PermissionModule.item))
+            MobileIconActionButton(
+              icon: LucideIcons.copy,
+              tooltip: 'Clone item',
+              onPressed: () => unawaited(_cloneItem(displayItem)),
             ),
           if (canDelete)
             MobileIconActionButton(

@@ -72,7 +72,7 @@ final class PartyListProvider
   PartyList create() => PartyList();
 }
 
-String _$partyListHash() => r'2aebb4380f4fff1b4b10fb6d206eb0affa6a8d0c';
+String _$partyListHash() => r'ac1cbc470aadca376891d3e329843c49316ecb24';
 
 abstract class _$PartyList extends $AsyncNotifier<List<PartyModel>> {
   FutureOr<List<PartyModel>> build();

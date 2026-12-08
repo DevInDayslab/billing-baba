@@ -30,8 +30,7 @@ class ImportPartiesFromBusinessContent extends ConsumerWidget {
         PartyException() => error.message,
         _ => null,
       },
-      run: (context, entry, setStatus) =>
-          _run(context, ref, entry, setStatus),
+      run: (context, entry, setStatus) => _run(context, ref, entry, setStatus),
     );
   }
 

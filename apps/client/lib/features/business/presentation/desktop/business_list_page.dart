@@ -61,6 +61,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   static const _headerColor = Color(0xFF1A1A2E);
   static const _maxContentWidth = 1040.0;
   static const _supportEmail = 'support@billingbaba.com';
+  static const _supportPhone = '9584558455';
 
   _CompanyScopeFilter _scopeFilter = _CompanyScopeFilter.all;
   final _searchController = TextEditingController();
@@ -443,7 +444,6 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   Widget build(BuildContext context) {
     final directoryAsync = ref.watch(companyDirectoryProvider);
     final businesses = ref.watch(businessListProvider).asData?.value;
-    final phoneNumber = ref.watch(loggedInPhoneProvider);
     final localStats = ref.watch(companyListLocalStatsProvider).value ?? {};
     final syncOverrides =
         ref.watch(companyListSyncOverridesProvider).value ?? {};
@@ -480,7 +480,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
                   ),
                 ),
                 _BottomBar(
-                  phoneNumber: phoneNumber,
+                  supportPhone: _supportPhone,
                   supportEmail: _supportEmail,
                 ),
               ],
@@ -539,7 +539,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
                 ),
               ),
               _BottomBar(
-                phoneNumber: phoneNumber,
+                supportPhone: _supportPhone,
                 supportEmail: _supportEmail,
               ),
             ],
@@ -1020,11 +1020,11 @@ void _prefetchBusinessLogos(WidgetRef ref, List<CompanyListEntry> entries) {
 
 class _BottomBar extends ConsumerWidget {
   const _BottomBar({
-    required this.phoneNumber,
+    required this.supportPhone,
     required this.supportEmail,
   });
 
-  final String phoneNumber;
+  final String supportPhone;
   final String supportEmail;
 
   @override
@@ -1067,7 +1067,7 @@ class _BottomBar extends ConsumerWidget {
                     children: [
                       _FooterContactItem(
                         icon: Icons.phone_outlined,
-                        label: phoneNumber,
+                        label: supportPhone,
                         style: captionStyle,
                       ),
                       _FooterContactItem(

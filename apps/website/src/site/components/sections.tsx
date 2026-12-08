@@ -14,7 +14,8 @@ import {
 } from '../data';
 import { DesktopWindow, FloatChip, PhoneFrame } from '../mocks';
 import { DashboardScreen, MobileInvoice } from '../mocks/Screens';
-import { PrimaryDownload, usePlatformTarget } from './DownloadCta';
+import { PrimaryDownload, isDirectFile, usePlatformTarget } from './DownloadCta';
+import { DownloadButton } from './DownloadModal';
 import { PlatformIcon } from './icons';
 import { Btn, Reveal, Tile } from './ui';
 
@@ -40,7 +41,11 @@ function PlatformCard({ id, index }: { id: (typeof PLATFORMS)[number]['id']; ind
           <p className="mt-2 text-[0.95rem] leading-relaxed text-bb-mute max-sm:hidden">{p.requirement}</p>
         </div>
         <div className="mt-auto flex flex-col gap-2">
-          {t.internal ? (
+          {isDirectFile(id, t) ? (
+            <DownloadButton href={t.href} name={`Billing Baba for ${p.name}`} className="w-full">
+              Download
+            </DownloadButton>
+          ) : t.internal ? (
             <Btn to={t.href} variant={t.ready ? 'violet' : 'ink'} arrow={false} className="w-full">
               {t.ready ? 'Download' : 'Get details'}
             </Btn>

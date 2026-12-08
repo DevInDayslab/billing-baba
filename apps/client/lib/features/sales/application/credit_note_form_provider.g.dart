@@ -58,7 +58,7 @@ final class CreditNoteFormProvider
   }
 }
 
-String _$creditNoteFormHash() => r'd26123d7d8a327cc663fec10fbd7914f7bbf70ef';
+String _$creditNoteFormHash() => r'd956b5675ea53e245293dc0ab7bba597888ec161';
 
 final class CreditNoteFormFamily extends $Family
     with

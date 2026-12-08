@@ -36,7 +36,9 @@ List<ImportItemPreviewRow> buildBusinessItemImportRows({
         taxRate: _amount(source.items[i].defaultTaxRate),
         unit: source.items[i].baseUnitShortName ?? '',
         hsnSac: source.items[i].hsnCode ?? '',
-        openingQty: includeStock ? _amount(_positive(source.items[i].quantity)) : '',
+        openingQty: includeStock
+            ? _amount(_positive(source.items[i].quantity))
+            : '',
       ),
   ];
 

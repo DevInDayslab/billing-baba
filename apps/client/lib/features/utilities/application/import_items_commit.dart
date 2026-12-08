@@ -29,7 +29,9 @@ Future<ImportItemsResult?> commitImportItemRows(
       successCount++;
     } on ApiValidationException catch (error) {
       failedCount++;
-      errors.add('${row.itemName}: ${error.fieldErrors['name'] ?? error.message}');
+      errors.add(
+        '${row.itemName}: ${error.fieldErrors['name'] ?? error.message}',
+      );
     } on InventoryException catch (error) {
       failedCount++;
       errors.add('${row.itemName}: ${error.message}');

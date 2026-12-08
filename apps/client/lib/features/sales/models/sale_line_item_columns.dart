@@ -89,6 +89,7 @@ class SaleLineItemColumnVisibility {
     required bool allowsTransactionTaxes,
     required bool serialTrackingEnabled,
     required bool batchTrackingEnabled,
+    bool expiryTrackingEnabled = false,
   }) {
     final next = Set<SaleLineItemColumn>.from(_visible);
     if (itemWiseTax && allowsTransactionTaxes) {
@@ -107,11 +108,18 @@ class SaleLineItemColumnVisibility {
       next.remove(SaleLineItemColumn.serialNo);
     }
     if (!batchTrackingEnabled) {
-      next.remove(SaleLineItemColumn.batch);
       next.remove(SaleLineItemColumn.model);
-      next.remove(SaleLineItemColumn.expDate);
       next.remove(SaleLineItemColumn.mfgDate);
       next.remove(SaleLineItemColumn.size);
+      if (!expiryTrackingEnabled) {
+        next.remove(SaleLineItemColumn.batch);
+        next.remove(SaleLineItemColumn.expDate);
+      }
+    }
+    // Business-wide expiry tracking always asks for batch and expiry.
+    if (expiryTrackingEnabled) {
+      next.add(SaleLineItemColumn.batch);
+      next.add(SaleLineItemColumn.expDate);
     }
     return SaleLineItemColumnVisibility(next);
   }

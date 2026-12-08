@@ -9,6 +9,9 @@ class CategoriesLocal extends Table {
   TextColumn get id => text()();
   TextColumn get businessId => text()();
   TextColumn get name => text()();
+
+  /// Set for subcategories; null for top-level categories.
+  TextColumn get parentCategoryId => text().nullable()();
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();

@@ -67,7 +67,8 @@ class _ImportDuplicateNamesDialog extends StatelessWidget {
               const SizedBox(height: 8),
               const _OptionNote(
                 title: 'Import as new',
-                body: 'Every row is added as a separate item, even if the '
+                body:
+                    'Every row is added as a separate item, even if the '
                     'name is the same.',
               ),
               const SizedBox(height: 18),

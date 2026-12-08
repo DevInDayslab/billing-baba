@@ -337,7 +337,8 @@ abstract final class PartyLedgerTransactionTableActions {
     if (!context.mounted) return;
 
     final message =
-        error ?? (label == 'this payment' ? 'Payment deleted' : '$label deleted');
+        error ??
+        (label == 'this payment' ? 'Payment deleted' : '$label deleted');
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );

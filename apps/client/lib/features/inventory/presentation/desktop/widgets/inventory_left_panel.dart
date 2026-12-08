@@ -16,6 +16,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/sales_action_menu_button.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_toolbar_add_item_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,6 +47,8 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
     required this.onItemSelected,
     required this.onAddPressed,
     required this.onImportItems,
+    this.importLabel = 'Import Items',
+    this.importOptions,
     required this.itemType,
     required this.onMenuSelected,
     this.onItemDoubleTap,
@@ -88,6 +91,8 @@ class InventoryLeftPanel extends ConsumerStatefulWidget {
   final ValueChanged<InventoryItem>? onItemDoubleTap;
   final VoidCallback onAddPressed;
   final VoidCallback onImportItems;
+  final String importLabel;
+  final List<InventoryImportOption>? importOptions;
   final void Function(String value, InventoryItem item) onMenuSelected;
   final List<SalesActionMenuItem> toolbarMenuItems;
   final IconData leadingIcon;
@@ -172,6 +177,8 @@ class _InventoryLeftPanelState extends ConsumerState<InventoryLeftPanel> {
             onEnter: widget.onEnter,
             onAddPressed: widget.onAddPressed,
             onImportItems: widget.onImportItems,
+            importLabel: widget.importLabel,
+            importOptions: widget.importOptions,
             toolbarMenuItems: widget.toolbarMenuItems,
           ),
         ),

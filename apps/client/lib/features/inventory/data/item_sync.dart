@@ -47,6 +47,7 @@ class ItemSync {
               itemType: Value(existing?.itemType ?? 'product'),
               hasStockTracking: Value(existing?.hasStockTracking ?? true),
               categoryId: Value(existing?.categoryId),
+              subcategoryId: Value(existing?.subcategoryId),
               brandId: Value(existing?.brandId),
               hsnCode: Value(existing?.hsnCode),
               barcode: Value(existing?.barcode),
@@ -122,6 +123,14 @@ class ItemSync {
                 'category_id',
                 _str(payload, 'category_id'),
                 existing?.categoryId,
+              ),
+            ),
+            subcategoryId: Value(
+              pulledValue(
+                payload,
+                'subcategory_id',
+                _str(payload, 'subcategory_id'),
+                existing?.subcategoryId,
               ),
             ),
             brandId: Value(

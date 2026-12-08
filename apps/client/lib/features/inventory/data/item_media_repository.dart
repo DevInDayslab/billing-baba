@@ -16,7 +16,9 @@ class ItemMediaRepository {
     required String mimeType,
     bool isPrimary = false,
     String? replacesImageId,
+    void Function(double progress)? onProgress,
   }) => _uploadClient.upload(
+    onProgress: onProgress,
     endpoint: ApiEndpoints.inventoryItemImages(itemId),
     bytes: bytes,
     mimeType: mimeType,

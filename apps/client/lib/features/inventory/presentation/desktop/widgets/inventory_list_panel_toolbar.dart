@@ -19,6 +19,8 @@ class InventoryListPanelToolbar extends StatefulWidget {
     required this.onSearchDebounced,
     required this.onAddPressed,
     required this.onImportItems,
+    this.importLabel = 'Import Items',
+    this.importOptions,
     this.initialSearchQuery = '',
     this.onSearchEscape,
     this.onArrowDown,
@@ -38,6 +40,8 @@ class InventoryListPanelToolbar extends StatefulWidget {
   final ValueChanged<String> onSearchDebounced;
   final VoidCallback onAddPressed;
   final VoidCallback onImportItems;
+  final String importLabel;
+  final List<InventoryImportOption>? importOptions;
   final VoidCallback? onSearchEscape;
   final VoidCallback? onArrowDown;
   final VoidCallback? onArrowUp;
@@ -274,6 +278,8 @@ class _InventoryListPanelToolbarState extends State<InventoryListPanelToolbar> {
       iconOnly: iconOnly,
       onAddPressed: widget.onAddPressed,
       onImportItems: widget.onImportItems,
+      importLabel: widget.importLabel,
+      importOptions: widget.importOptions,
     );
   }
 

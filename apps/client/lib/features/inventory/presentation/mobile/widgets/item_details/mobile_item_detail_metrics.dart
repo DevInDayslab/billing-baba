@@ -64,11 +64,17 @@ class _MobileItemDetailMetricsState extends State<MobileItemDetailMetrics> {
         ? [
             _MetricTile(
               label: 'Sale Price',
-              value: _formatMoney(item.salePrice, suffix: ' (incl)'),
+              value: _formatMoney(
+                item.salePrice,
+                suffix: item.salePriceTaxSuffix,
+              ),
             ),
             _MetricTile(
               label: 'Purchase Price',
-              value: _formatMoney(item.purchasePrice, suffix: ' (excl)'),
+              value: _formatMoney(
+                item.purchasePrice,
+                suffix: item.purchasePriceTaxSuffix,
+              ),
             ),
             _MetricTile(
               label: 'Available for Sale',
@@ -86,11 +92,17 @@ class _MobileItemDetailMetricsState extends State<MobileItemDetailMetrics> {
         : [
             _MetricTile(
               label: 'Sale Price',
-              value: _formatMoney(item.salePrice, suffix: ' (incl)'),
+              value: _formatMoney(
+                item.salePrice,
+                suffix: item.salePriceTaxSuffix,
+              ),
             ),
             _MetricTile(
               label: 'Purchase Price',
-              value: _formatMoney(item.purchasePrice, suffix: ' (excl)'),
+              value: _formatMoney(
+                item.purchasePrice,
+                suffix: item.purchasePriceTaxSuffix,
+              ),
             ),
             _MetricTile(
               label: 'HSN',

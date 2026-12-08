@@ -37,6 +37,33 @@ void main() {
     });
   });
 
+  group('description search', () {
+    const phone = InventorySearchableFields(
+      id: 'phone',
+      name: 'iPhone 18 Pro',
+      description: 'Color: Burgundy, Size: 256GB, Material: Titanium',
+    );
+    const other = InventorySearchableFields(id: 'other', name: 'iPhone 18');
+    final descEngine = InventorySearchEngine.build(items: [phone, other]);
+
+    for (final q in [
+      'burgundy',
+      'titanium',
+      '256gb',
+      'iphone burgundy',
+      'iphone 18 pro burgundy',
+      'burgundy titanium',
+    ]) {
+      test('matches "$q" via description', () {
+        expect(descEngine.searchIds(q), ['phone']);
+      });
+    }
+
+    test('unrelated word does not match', () {
+      expect(descEngine.searchIds('iphone green'), isEmpty);
+    });
+  });
+
   group('search', () {
     const queries = [
       'amul',
