@@ -71,10 +71,12 @@ Set repository **Secrets**:
 
 ### macOS DMG (build-demo.yml)
 
-`build-demo.yml` builds the macOS app, signs it with a Developer ID Application
-certificate, notarizes and staples it, and publishes
-`BillingBaba-macOS-v<version>.dmg` next to the Windows installer. The manifest
-step then adds `mac_installer_url` / `mac_sha256` to `version.json`.
+`build-demo.yml` builds the macOS app in parallel with Windows, signs it with a
+Developer ID Application certificate, then notarizes and staples it. Windows
+publishes without waiting for Apple. When the DMG is ready, the `publish-macos`
+job uploads `BillingBaba-macOS-v<version>.dmg` and adds `mac_installer_url` /
+`mac_sha256` to the live `version.json` (it changes nothing else), then
+redeploys the website. It skips the update if a newer release is already live.
 
 Add these repository **Secrets** to enable it:
 

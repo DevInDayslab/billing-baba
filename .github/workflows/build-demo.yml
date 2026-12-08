@@ -2,7 +2,9 @@
 #
 # Outputs (all under dist/):
 #   BillingBaba-macOS-v<version>.dmg — Developer ID signed, notarized, stapled disk image
-#                                      (needs the MACOS_*/APPLE_* secrets, see README)
+#                                      (needs the MACOS_*/APPLE_* secrets, see README).
+#                                      Built in parallel and added to version.json by the
+#                                      publish-macos job once Windows has published.
 #   BillingBabaSetup-v<version>.exe  — Inno Setup installer with VC++ runtime
 #   BillingBaba-Windows-v<version>.zip — portable Release folder
 #   SHA256SUMS.txt                     — checksums for the above
@@ -57,10 +59,12 @@ jobs:
     name: macOS Release (signed + notarized DMG)
     runs-on: macos-latest
     timeout-minutes: 60
+    outputs:
+      dmg_ready: ${{ steps.upload_dmg.outputs.artifact-id != '' }}
     env:
       API_BASE_URL: ${{ vars.API_BASE_URL }}
       # Signing is optional: without these secrets the job only warns, and the
-      # manifest step keeps the previously published Mac download.
+      # Mac download that is already published stays as it is.
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && secrets.MACOS_CERTIFICATE_PASSWORD != '' && secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' }}
 
     steps:
@@ -168,6 +172,7 @@ jobs:
         run: security delete-keychain "$SIGNING_KEYCHAIN" || true
 
       - name: Upload macOS DMG
+        id: upload_dmg
         if: env.HAS_SIGNING == 'true'
         uses: actions/upload-artifact@v4
         with:
@@ -179,9 +184,6 @@ jobs:
 
   build-windows:
     name: Windows Release
-    needs: build-macos
-    # Windows must still publish when the optional macOS build fails or is skipped.
-    if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -413,14 +415,6 @@ jobs:
           Write-Host "Generated checksums:"
           Get-Content $checksumFile | ForEach-Object { Write-Host $_ }
 
-      - name: Download notarized macOS DMG
-        if: needs.build-macos.result == 'success'
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: BillingBaba-macOS-dmg
-          path: ${{ env.DIST_DIR }}
-
       - name: Generate update manifest
         shell: pwsh
         working-directory: .
@@ -521,3 +515,68 @@ jobs:
           path: ${{ env.DIST_DIR }}/
           retention-days: 7
           overwrite: true
+
+  # Runs after both builds: adds the notarized DMG to the live version.json once the
+  # Windows release has published, so Windows never waits for Apple's notarization.
+  publish-macos:
+    name: Publish macOS DMG
+    needs: [build-windows, build-macos]
+    if: ${{ !cancelled() && needs.build-windows.result == 'success' && needs.build-macos.outputs.dmg_ready == 'true' && vars.UPDATE_DOWNLOAD_BASE_URL != '' && vars.UPDATE_MANIFEST_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Read version from pubspec.yaml
+        id: version
+        run: |
+          set -euo pipefail
+          raw=$(grep -E '^version:' apps/client/pubspec.yaml | head -1 | sed -E 's/version:[[:space:]]*//')
+          echo "version=${raw%%+*}" >> "$GITHUB_OUTPUT"
+
+      - name: Download notarized macOS DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: BillingBaba-macOS-dmg
+          path: ${{ env.DIST_DIR }}
+
+      - name: Upload DMG and add it to version.json
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          UPDATE_MANIFEST_URL: ${{ vars.UPDATE_MANIFEST_URL }}
+          UPDATE_S3_BUCKET: ${{ secrets.UPDATE_S3_BUCKET }}
+          UPDATE_S3_ACCESS_KEY_ID: ${{ secrets.UPDATE_S3_ACCESS_KEY_ID }}
+          UPDATE_S3_SECRET_ACCESS_KEY: ${{ secrets.UPDATE_S3_SECRET_ACCESS_KEY }}
+          UPDATE_S3_ENDPOINT: ${{ secrets.UPDATE_S3_ENDPOINT }}
+          UPDATE_S3_PATH_PREFIX: ${{ vars.UPDATE_S3_PATH_PREFIX }}
+          UPDATE_DOWNLOAD_BASE_URL: ${{ vars.UPDATE_DOWNLOAD_BASE_URL }}
+        run: ./.github/scripts/publish-macos-update.ps1
+
+      - name: Trigger website redeploy
+        shell: pwsh
+        env:
+          WEBSITE_DEPLOY_HOOK_URL: ${{ secrets.WEBSITE_DEPLOY_HOOK_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WEBSITE_DEPLOY_HOOK_URL)) {
+            Write-Host "WEBSITE_DEPLOY_HOOK_URL not set — skipping website redeploy hook"
+            exit 0
+          }
+          try {
+            Invoke-WebRequest -Method POST -Uri $env:WEBSITE_DEPLOY_HOOK_URL -UseBasicParsing | Out-Null
+            Write-Host "Website deploy hook invoked."
+          } catch {
+            $msg = $_.Exception.Message
+            if ($msg.Length -gt 200) { $msg = $msg.Substring(0, 200) }
+            Write-Warning "::warning::Website deploy hook skipped: $msg"
+          }
+
+      - name: Attach DMG to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          overwrite_files: true
+          files: ${{ env.DIST_DIR }}/BillingBaba-macOS-v*.dmg
