@@ -1,6 +1,10 @@
-# Windows desktop release pipeline for Billing Baba.
+# Desktop release pipeline for Billing Baba (Windows + macOS).
 #
 # Outputs (all under dist/):
+#   BillingBaba-macOS-v<version>.dmg — Developer ID signed, notarized, stapled disk image
+#                                      (needs the MACOS_*/APPLE_* secrets, see README).
+#                                      Built in parallel and added to version.json by the
+#                                      publish-macos job once Windows has published.
 #   BillingBabaSetup-v<version>.exe  — Inno Setup installer with VC++ runtime
 #   BillingBaba-Windows-v<version>.zip — portable Release folder
 #   SHA256SUMS.txt                     — checksums for the above
@@ -51,6 +55,133 @@ env:
   VC_REDIST_CACHE_KEY: vc-redist-x64-v17
 
 jobs:
+  build-macos:
+    name: macOS Release (signed + notarized DMG)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    outputs:
+      dmg_ready: ${{ steps.upload_dmg.outputs.artifact-id != '' }}
+    env:
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      # Signing is optional: without these secrets the job only warns, and the
+      # Mac download that is already published stays as it is.
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && secrets.MACOS_CERTIFICATE_PASSWORD != '' && secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' }}
+
+    steps:
+      - name: Warn when signing secrets are missing
+        if: env.HAS_SIGNING != 'true'
+        run: |
+          echo "::warning::macOS signing secrets are not set (MACOS_CERTIFICATE_P12, MACOS_CERTIFICATE_PASSWORD, APPLE_ID, APPLE_TEAM_ID, APPLE_APP_SPECIFIC_PASSWORD). Skipping the macOS build; the previous Mac download stays published."
+
+      - name: Checkout
+        if: env.HAS_SIGNING == 'true'
+        uses: actions/checkout@v5
+
+      - name: Generate Flutter .env
+        if: env.HAS_SIGNING == 'true'
+        env:
+          FLUTTER_ENV_DIR: apps/client
+          APP_ENV: ${{ vars.APP_ENV }}
+          DEBUG: ${{ vars.DEBUG }}
+          ENABLE_DEV_LOGIN: ${{ vars.ENABLE_DEV_LOGIN }}
+          DEV_OTP: ${{ vars.DEV_OTP }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          WEBSITE_URL: https://billingbaba.com
+          UPDATE_MANIFEST_URL: ${{ (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/demo' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && vars.UPDATE_MANIFEST_URL || '' }}
+          MSG91_WIDGET_ID: ${{ secrets.MSG91_WIDGET_ID }}
+          MSG91_WIDGET_AUTH_TOKEN: ${{ secrets.MSG91_WIDGET_AUTH_TOKEN }}
+        run: bash .github/scripts/setup-flutter-env.sh
+
+      - name: Set up Flutter (pinned version, with SDK + pub cache)
+        if: env.HAS_SIGNING == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          # Pinned: see "Flutter version" in .github/workflows/README.md.
+          flutter-version: "3.44.8"
+          channel: stable
+          cache: true
+
+      - name: Build macOS release
+        if: env.HAS_SIGNING == 'true'
+        working-directory: ${{ env.FLUTTER_WORKING_DIRECTORY }}
+        run: |
+          flutter pub get
+          DEFINES=(
+            "--dart-define=API_BASE_URL=$API_BASE_URL"
+            "--dart-define=WEBSITE_URL=https://billingbaba.com"
+            "--dart-define=GIT_COMMIT=${{ github.sha }}"
+          )
+          case "${{ github.ref }}" in
+            refs/tags/v*|refs/heads/demo|refs/heads/develop|refs/heads/main)
+              if [ -n "${{ vars.UPDATE_MANIFEST_URL }}" ]; then
+                DEFINES+=("--dart-define=UPDATE_MANIFEST_URL=${{ vars.UPDATE_MANIFEST_URL }}")
+              fi
+              ;;
+          esac
+          flutter build macos --release "${DEFINES[@]}"
+
+      - name: Import Developer ID certificate and notary credentials
+        if: env.HAS_SIGNING == 'true'
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | grep 'Developer ID Application' | head -1 | sed -E 's/.*"(.+)"/\1/')"
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No 'Developer ID Application' identity in MACOS_CERTIFICATE_P12"
+            exit 1
+          fi
+
+          xcrun notarytool store-credentials ci-notary \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" --keychain "$KEYCHAIN"
+
+          {
+            echo "MACOS_SIGN_IDENTITY=$IDENTITY"
+            echo "MACOS_NOTARY_PROFILE=ci-notary"
+            echo "MACOS_NOTARY_KEYCHAIN=$KEYCHAIN"
+            echo "SIGNING_KEYCHAIN=$KEYCHAIN"
+          } >> "$GITHUB_ENV"
+
+      - name: Sign, notarize and package DMG
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ env.DIST_DIR }}"
+          bash scripts/package-macos-dmg.sh \
+            "${{ env.FLUTTER_WORKING_DIRECTORY }}/build/macos/Build/Products/Release/billingbaba.app"
+          ls -l "${{ env.DIST_DIR }}"
+
+      - name: Remove signing keychain
+        if: always() && env.SIGNING_KEYCHAIN != ''
+        run: security delete-keychain "$SIGNING_KEYCHAIN" || true
+
+      - name: Upload macOS DMG
+        id: upload_dmg
+        if: env.HAS_SIGNING == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BillingBaba-macOS-dmg
+          path: ${{ env.DIST_DIR }}/BillingBaba-macOS-v*.dmg
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
   build-windows:
     name: Windows Release
     runs-on: windows-latest
@@ -289,6 +420,7 @@ jobs:
         working-directory: .
         env:
           UPDATE_DOWNLOAD_BASE_URL: ${{ vars.UPDATE_DOWNLOAD_BASE_URL }}
+          UPDATE_MANIFEST_URL: ${{ vars.UPDATE_MANIFEST_URL }}
           FORCE_UPDATE: ${{ github.event.inputs.force_update == true && 'true' || 'false' }}
           MIN_SUPPORTED_BUILD: ${{ github.event.inputs.min_supported_build || 1 }}
         run: |
@@ -383,3 +515,68 @@ jobs:
           path: ${{ env.DIST_DIR }}/
           retention-days: 7
           overwrite: true
+
+  # Runs after both builds: adds the notarized DMG to the live version.json once the
+  # Windows release has published, so Windows never waits for Apple's notarization.
+  publish-macos:
+    name: Publish macOS DMG
+    needs: [build-windows, build-macos]
+    if: ${{ !cancelled() && needs.build-windows.result == 'success' && needs.build-macos.outputs.dmg_ready == 'true' && vars.UPDATE_DOWNLOAD_BASE_URL != '' && vars.UPDATE_MANIFEST_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Read version from pubspec.yaml
+        id: version
+        run: |
+          set -euo pipefail
+          raw=$(grep -E '^version:' apps/client/pubspec.yaml | head -1 | sed -E 's/version:[[:space:]]*//')
+          echo "version=${raw%%+*}" >> "$GITHUB_OUTPUT"
+
+      - name: Download notarized macOS DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: BillingBaba-macOS-dmg
+          path: ${{ env.DIST_DIR }}
+
+      - name: Upload DMG and add it to version.json
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          UPDATE_MANIFEST_URL: ${{ vars.UPDATE_MANIFEST_URL }}
+          UPDATE_S3_BUCKET: ${{ secrets.UPDATE_S3_BUCKET }}
+          UPDATE_S3_ACCESS_KEY_ID: ${{ secrets.UPDATE_S3_ACCESS_KEY_ID }}
+          UPDATE_S3_SECRET_ACCESS_KEY: ${{ secrets.UPDATE_S3_SECRET_ACCESS_KEY }}
+          UPDATE_S3_ENDPOINT: ${{ secrets.UPDATE_S3_ENDPOINT }}
+          UPDATE_S3_PATH_PREFIX: ${{ vars.UPDATE_S3_PATH_PREFIX }}
+          UPDATE_DOWNLOAD_BASE_URL: ${{ vars.UPDATE_DOWNLOAD_BASE_URL }}
+        run: ./.github/scripts/publish-macos-update.ps1
+
+      - name: Trigger website redeploy
+        shell: pwsh
+        env:
+          WEBSITE_DEPLOY_HOOK_URL: ${{ secrets.WEBSITE_DEPLOY_HOOK_URL }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WEBSITE_DEPLOY_HOOK_URL)) {
+            Write-Host "WEBSITE_DEPLOY_HOOK_URL not set — skipping website redeploy hook"
+            exit 0
+          }
+          try {
+            Invoke-WebRequest -Method POST -Uri $env:WEBSITE_DEPLOY_HOOK_URL -UseBasicParsing | Out-Null
+            Write-Host "Website deploy hook invoked."
+          } catch {
+            $msg = $_.Exception.Message
+            if ($msg.Length -gt 200) { $msg = $msg.Substring(0, 200) }
+            Write-Warning "::warning::Website deploy hook skipped: $msg"
+          }
+
+      - name: Attach DMG to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          overwrite_files: true
+          files: ${{ env.DIST_DIR }}/BillingBaba-macOS-v*.dmg

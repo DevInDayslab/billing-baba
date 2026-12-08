@@ -7,6 +7,7 @@
 # Optional, required for a public download that passes Gatekeeper:
 #   MACOS_SIGN_IDENTITY   "Developer ID Application: <name> (<team id>)"
 #   MACOS_NOTARY_PROFILE  keychain profile from `xcrun notarytool store-credentials`
+#   MACOS_NOTARY_KEYCHAIN keychain holding that profile (default: the login keychain)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,6 +18,10 @@ VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/
 OUT="${2:-$ROOT/dist/BillingBaba-macOS-v$VERSION.dmg}"
 IDENTITY="${MACOS_SIGN_IDENTITY:-}"
 PROFILE="${MACOS_NOTARY_PROFILE:-}"
+NOTARY_KEYCHAIN_ARGS=()
+if [[ -n "${MACOS_NOTARY_KEYCHAIN:-}" ]]; then
+  NOTARY_KEYCHAIN_ARGS=(--keychain "$MACOS_NOTARY_KEYCHAIN")
+fi
 
 if [[ -n "$PROFILE" && -z "$IDENTITY" ]]; then
   echo "MACOS_NOTARY_PROFILE needs MACOS_SIGN_IDENTITY" >&2
@@ -50,7 +55,7 @@ if [[ -n "$IDENTITY" ]]; then
   codesign --force --timestamp --sign "$IDENTITY" "$OUT"
 fi
 if [[ -n "$PROFILE" ]]; then
-  xcrun notarytool submit "$OUT" --keychain-profile "$PROFILE" --wait
+  xcrun notarytool submit "$OUT" --keychain-profile "$PROFILE" ${NOTARY_KEYCHAIN_ARGS[@]+"${NOTARY_KEYCHAIN_ARGS[@]}"} --wait
   xcrun stapler staple "$OUT"
   xcrun stapler validate "$OUT"
 fi
