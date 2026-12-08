@@ -20,10 +20,9 @@ class ItemBatchTrackingSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Radio<bool>(
-          value: true,
-          groupValue: enabled,
-          onChanged: (_) => onEnabledChanged(true),
+        Checkbox(
+          value: enabled,
+          onChanged: (v) => onEnabledChanged(v ?? false),
           activeColor: AppColors.primary,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.compact,

@@ -5,7 +5,14 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:flutter/material.dart';
 
 const _toolbarControlHeight = 36.0;
-const _importItemsMenuValue = 'import_items';
+
+/// One entry of the add-button dropdown (e.g. "Import Services").
+class InventoryImportOption {
+  const InventoryImportOption({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+}
 
 /// Compact split [Add Item] control for the inventory list toolbar.
 class InventoryToolbarAddItemButton extends StatelessWidget {
@@ -13,6 +20,8 @@ class InventoryToolbarAddItemButton extends StatelessWidget {
     required this.label,
     required this.onAddPressed,
     required this.onImportItems,
+    this.importLabel = 'Import Items',
+    this.importOptions,
     this.iconOnly = false,
     super.key,
   });
@@ -20,6 +29,10 @@ class InventoryToolbarAddItemButton extends StatelessWidget {
   final String label;
   final VoidCallback onAddPressed;
   final VoidCallback onImportItems;
+  final String importLabel;
+
+  /// When set, replaces the single [importLabel] entry.
+  final List<InventoryImportOption>? importOptions;
   final bool iconOnly;
 
   static final ButtonStyle _mainStyle = FilledButton.styleFrom(
@@ -49,10 +62,14 @@ class InventoryToolbarAddItemButton extends StatelessWidget {
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
   );
 
+  List<InventoryImportOption> get _options =>
+      importOptions ??
+      [InventoryImportOption(label: importLabel, onTap: onImportItems)];
+
   void _onMenuSelected(String value) {
-    if (value == _importItemsMenuValue) {
-      onImportItems();
-    }
+    final index = int.tryParse(value);
+    if (index == null || index < 0 || index >= _options.length) return;
+    _options[index].onTap();
   }
 
   @override
@@ -119,21 +136,22 @@ class InventoryToolbarAddItemButton extends StatelessWidget {
                         InventoryPopupMenuButton<String>(
                           tooltip: 'More add options',
                           onSelected: _onMenuSelected,
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: _importItemsMenuValue,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.description_outlined,
-                                    size: 18,
-                                    color: inventoryTabActiveColor,
-                                  ),
-                                  SizedBox(width: 8),
-                                  Text('Import Items'),
-                                ],
+                          itemBuilder: (context) => [
+                            for (var i = 0; i < _options.length; i++)
+                              PopupMenuItem(
+                                value: '$i',
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.description_outlined,
+                                      size: 18,
+                                      color: inventoryTabActiveColor,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(_options[i].label),
+                                  ],
+                                ),
                               ),
-                            ),
                           ],
                           child: const SizedBox(
                             width: inventoryDropdownWidth,

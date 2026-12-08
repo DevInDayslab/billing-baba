@@ -38,6 +38,7 @@ abstract final class ItemMapper {
       salePrice: _parseMoney(dto.salePrice),
       stockValue: stockValue,
       categoryId: CategoryMapper.fromApiCategoryId(dto.categoryId),
+      subcategoryId: dto.subcategoryId,
       availableForSale:
           parsedAvailable ??
           (parsedQuantity != null && parsedReserved != null
@@ -84,6 +85,7 @@ abstract final class ItemMapper {
         itemType: dto.itemType,
         hasStockTracking: dto.hasStockTracking,
         categoryId: dto.categoryId,
+        subcategoryId: dto.subcategoryId,
         category: dto.category,
         brandId: dto.brandId,
         brand: dto.brand,

@@ -15,6 +15,7 @@ import 'package:billing_baba/features/parties/application/parties_providers.dart
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
 import 'package:billing_baba/features/sales/application/invoice_tax_fallback_provider.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
@@ -696,6 +697,7 @@ class AddSaleForm extends _$AddSaleForm {
         invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
         calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
         useMrpForBatchTracking: _useMrpForBatchTracking,
+        lineTaxEnabled: ref.read(lineTaxFromItemsEnabledProvider),
       );
     }).toList();
 
@@ -1025,6 +1027,7 @@ class AddSaleForm extends _$AddSaleForm {
       invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
       calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
       useMrpForBatchTracking: _useMrpForBatchTracking,
+      lineTaxEnabled: ref.read(lineTaxFromItemsEnabledProvider),
     );
     if (applied.taxPercent > 0) {
       unawaited(rememberInvoiceLineTax(ref, applied.taxPercent));

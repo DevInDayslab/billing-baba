@@ -54,6 +54,16 @@ Uint8List? buildImportItemsSampleTemplateBytes() {
   );
 }
 
+/// Builds the sample Excel template bytes for service import.
+Uint8List? buildImportServicesSampleTemplateBytes() {
+  return buildImportSampleTemplateBytes(
+    sheetName: 'Services',
+    headers: ImportItemsExcelParser.serviceTemplateHeaders,
+    sampleRows: ImportItemsExcelParser.serviceSampleRows,
+    numericColumnStartIndex: 1,
+  );
+}
+
 /// Builds the sample Excel template bytes for party import.
 Uint8List? buildImportPartiesSampleTemplateBytes() {
   return buildImportSampleTemplateBytes(

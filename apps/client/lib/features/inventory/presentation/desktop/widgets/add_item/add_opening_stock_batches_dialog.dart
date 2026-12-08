@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/inventory/models/item_vyapar_settings.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_item_serial_no_dialog.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +23,7 @@ Future<List<OpeningStockBatchRow>?> showAddOpeningStockBatchesDialog(
   required ItemVyaparExtension vyapar,
   required List<OpeningStockBatchRow> initialRows,
   required int quantityDecimalPlaces,
+  bool collectSerials = false,
 }) {
   return showDialog<List<OpeningStockBatchRow>>(
     context: context,
@@ -37,6 +39,7 @@ Future<List<OpeningStockBatchRow>?> showAddOpeningStockBatchesDialog(
         vyapar: vyapar,
         initialRows: initialRows,
         quantityDecimalPlaces: quantityDecimalPlaces,
+        collectSerials: collectSerials,
       ),
     ),
   );
@@ -49,8 +52,12 @@ class AddOpeningStockBatchesDialog extends StatefulWidget {
     required this.vyapar,
     required this.initialRows,
     required this.quantityDecimalPlaces,
+    this.collectSerials = false,
     super.key,
   });
+
+  /// Item is serial tracked too: each batch row also takes serial numbers.
+  final bool collectSerials;
 
   final String itemName;
   final String categoryLabel;
@@ -69,8 +76,42 @@ class _AddOpeningStockBatchesDialogState
   final Set<String> _invalidDateCells = {};
   bool _showSaveError = false;
 
-  List<ItemBatchTrackingColumn> get _columns =>
-      widget.vyapar.openingStockBatchColumns();
+  List<ItemBatchTrackingColumn> get _columns {
+    final columns = widget.vyapar.openingStockBatchColumns();
+    if (!widget.collectSerials) return columns;
+    final qtyAt = columns.indexWhere(
+      (c) => c.field == ItemBatchTrackingField.openingQty,
+    );
+    return [
+      ...columns.sublist(0, qtyAt),
+      const ItemBatchTrackingColumn(
+        field: ItemBatchTrackingField.serialNos,
+        label: 'SERIAL NO.',
+      ),
+      ...columns.sublist(qtyAt),
+    ];
+  }
+
+  Future<void> _editSerials(int index) async {
+    final row = _rows[index];
+    final result = await showSaleItemSerialNoDialog(
+      context,
+      initialSerials: joinSaleItemSerialNos(row.serialNos),
+      requiredQty: row.openingQty,
+    );
+    if (result == null || !mounted) return;
+    final serials = parseSaleItemSerialNos(result);
+    // Each serial is one unit, so the batch quantity follows the count.
+    _updateRow(
+      index,
+      row.copyWith(
+        serialNos: serials,
+        openingQty: serials.isEmpty
+            ? row.openingQty
+            : serials.length.toDouble(),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -211,6 +252,7 @@ class _AddOpeningStockBatchesDialogState
                   onRemove: _removeRow,
                   onPickDate: _pickDate,
                   onDateValidity: _setDateValidity,
+                  onEditSerials: _editSerials,
                 ),
               ),
             ),
@@ -292,6 +334,7 @@ class _AddOpeningStockBatchesDialogState
     if (row.modelNo.trim().isNotEmpty) return true;
     if (row.size.trim().isNotEmpty) return true;
     if (row.mfgDate != null || row.expDate != null) return true;
+    if (row.serialNos.isNotEmpty) return true;
     return false;
   }
 
@@ -332,9 +375,11 @@ class _BatchTable extends StatelessWidget {
     required this.onRemove,
     required this.onPickDate,
     required this.onDateValidity,
+    required this.onEditSerials,
   });
 
   final void Function(String cellKey, {required bool invalid}) onDateValidity;
+  final void Function(int index) onEditSerials;
   final List<ItemBatchTrackingColumn> columns;
   final List<OpeningStockBatchRow> rows;
   final int quantityDecimalPlaces;
@@ -436,8 +481,7 @@ class _BatchTable extends StatelessWidget {
         value: row.mfgDate,
         formatId: column.dateFormatId,
         isExpiry: false,
-        onValidityChanged: (v) =>
-            onDateValidity('${row.id}-mfg', invalid: v),
+        onValidityChanged: (v) => onDateValidity('${row.id}-mfg', invalid: v),
         onChanged: (d) => onChanged(
           rowIndex,
           d == null
@@ -455,8 +499,7 @@ class _BatchTable extends StatelessWidget {
         value: row.expDate,
         formatId: column.dateFormatId,
         isExpiry: true,
-        onValidityChanged: (v) =>
-            onDateValidity('${row.id}-exp', invalid: v),
+        onValidityChanged: (v) => onDateValidity('${row.id}-exp', invalid: v),
         onChanged: (d) => onChanged(
           rowIndex,
           d == null
@@ -469,8 +512,21 @@ class _BatchTable extends StatelessWidget {
           formatId: column.dateFormatId,
         ),
       ),
+      ItemBatchTrackingField.serialNos => Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton(
+          onPressed: () => onEditSerials(rowIndex),
+          child: Text(
+            row.serialNos.isEmpty
+                ? 'Add serials'
+                : '${row.serialNos.length} serial'
+                      '${row.serialNos.length == 1 ? '' : 's'}',
+          ),
+        ),
+      ),
       ItemBatchTrackingField.openingQty => _qtyCell(
-        fieldKey: '${row.id}-qty',
+        // Re-key on serial count so the qty cell follows the serial list.
+        fieldKey: '${row.id}-qty-${row.serialNos.length}',
         value: row.openingQty,
         onChanged: (v) => onChanged(rowIndex, row.copyWith(openingQty: v)),
       ),

@@ -101,7 +101,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Drift schema version — keep in sync with [schemaVersion].
-  static const currentSchemaVersion = 40;
+  static const currentSchemaVersion = 41;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -437,6 +437,18 @@ class AppDatabase extends _$AppDatabase {
         await m.database.customStatement(
           'CREATE INDEX IF NOT EXISTS idx_item_locations_local_business_item '
           'ON item_locations_local (business_id, item_id)',
+        );
+      }
+      if (from < 41) {
+        await _addColumnIfMissing(
+          m,
+          categoriesLocal,
+          categoriesLocal.parentCategoryId,
+        );
+        await _addColumnIfMissing(
+          m,
+          itemsLocal,
+          itemsLocal.subcategoryId,
         );
       }
       if (from < 40) {

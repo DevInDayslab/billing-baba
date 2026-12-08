@@ -17,6 +17,7 @@ class ItemsLocal extends Table {
   BoolColumn get hasStockTracking =>
       boolean().withDefault(const Constant(true))();
   TextColumn get categoryId => text().nullable()();
+  TextColumn get subcategoryId => text().nullable()();
   TextColumn get brandId => text().nullable()();
   TextColumn get hsnCode => text().nullable()();
   TextColumn get barcode => text().nullable()();

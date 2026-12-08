@@ -60,7 +60,7 @@ final class SaleDocumentFormNotifierProvider
 }
 
 String _$saleDocumentFormNotifierHash() =>
-    r'39c27899836b2cd7ad1a0b5dd550666e50701cfe';
+    r'613cc42b29c3be7070199eaa73a34249211f9f6a';
 
 final class SaleDocumentFormNotifierFamily extends $Family
     with

@@ -7312,6 +7312,17 @@ class $CategoriesLocalTable extends CategoriesLocal
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _parentCategoryIdMeta = const VerificationMeta(
+    'parentCategoryId',
+  );
+  @override
+  late final GeneratedColumn<String> parentCategoryId = GeneratedColumn<String>(
+    'parent_category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _syncVersionMeta = const VerificationMeta(
     'syncVersion',
   );
@@ -7400,6 +7411,7 @@ class $CategoriesLocalTable extends CategoriesLocal
     id,
     businessId,
     name,
+    parentCategoryId,
     syncVersion,
     isDeleted,
     createdAt,
@@ -7440,6 +7452,15 @@ class $CategoriesLocalTable extends CategoriesLocal
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('parent_category_id')) {
+      context.handle(
+        _parentCategoryIdMeta,
+        parentCategoryId.isAcceptableOrUnknown(
+          data['parent_category_id']!,
+          _parentCategoryIdMeta,
+        ),
+      );
     }
     if (data.containsKey('sync_version')) {
       context.handle(
@@ -7511,6 +7532,10 @@ class $CategoriesLocalTable extends CategoriesLocal
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      parentCategoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_category_id'],
+      ),
       syncVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sync_version'],
@@ -7553,6 +7578,9 @@ class CategoryTableData extends DataClass
   final String id;
   final String businessId;
   final String name;
+
+  /// Set for subcategories; null for top-level categories.
+  final String? parentCategoryId;
   final int syncVersion;
   final bool isDeleted;
   final DateTime createdAt;
@@ -7566,6 +7594,7 @@ class CategoryTableData extends DataClass
     required this.id,
     required this.businessId,
     required this.name,
+    this.parentCategoryId,
     required this.syncVersion,
     required this.isDeleted,
     required this.createdAt,
@@ -7580,6 +7609,9 @@ class CategoryTableData extends DataClass
     map['id'] = Variable<String>(id);
     map['business_id'] = Variable<String>(businessId);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || parentCategoryId != null) {
+      map['parent_category_id'] = Variable<String>(parentCategoryId);
+    }
     map['sync_version'] = Variable<int>(syncVersion);
     map['is_deleted'] = Variable<bool>(isDeleted);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -7599,6 +7631,9 @@ class CategoryTableData extends DataClass
       id: Value(id),
       businessId: Value(businessId),
       name: Value(name),
+      parentCategoryId: parentCategoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentCategoryId),
       syncVersion: Value(syncVersion),
       isDeleted: Value(isDeleted),
       createdAt: Value(createdAt),
@@ -7622,6 +7657,7 @@ class CategoryTableData extends DataClass
       id: serializer.fromJson<String>(json['id']),
       businessId: serializer.fromJson<String>(json['businessId']),
       name: serializer.fromJson<String>(json['name']),
+      parentCategoryId: serializer.fromJson<String?>(json['parentCategoryId']),
       syncVersion: serializer.fromJson<int>(json['syncVersion']),
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -7638,6 +7674,7 @@ class CategoryTableData extends DataClass
       'id': serializer.toJson<String>(id),
       'businessId': serializer.toJson<String>(businessId),
       'name': serializer.toJson<String>(name),
+      'parentCategoryId': serializer.toJson<String?>(parentCategoryId),
       'syncVersion': serializer.toJson<int>(syncVersion),
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -7652,6 +7689,7 @@ class CategoryTableData extends DataClass
     String? id,
     String? businessId,
     String? name,
+    Value<String?> parentCategoryId = const Value.absent(),
     int? syncVersion,
     bool? isDeleted,
     DateTime? createdAt,
@@ -7663,6 +7701,9 @@ class CategoryTableData extends DataClass
     id: id ?? this.id,
     businessId: businessId ?? this.businessId,
     name: name ?? this.name,
+    parentCategoryId: parentCategoryId.present
+        ? parentCategoryId.value
+        : this.parentCategoryId,
     syncVersion: syncVersion ?? this.syncVersion,
     isDeleted: isDeleted ?? this.isDeleted,
     createdAt: createdAt ?? this.createdAt,
@@ -7678,6 +7719,9 @@ class CategoryTableData extends DataClass
           ? data.businessId.value
           : this.businessId,
       name: data.name.present ? data.name.value : this.name,
+      parentCategoryId: data.parentCategoryId.present
+          ? data.parentCategoryId.value
+          : this.parentCategoryId,
       syncVersion: data.syncVersion.present
           ? data.syncVersion.value
           : this.syncVersion,
@@ -7696,6 +7740,7 @@ class CategoryTableData extends DataClass
           ..write('id: $id, ')
           ..write('businessId: $businessId, ')
           ..write('name: $name, ')
+          ..write('parentCategoryId: $parentCategoryId, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
@@ -7712,6 +7757,7 @@ class CategoryTableData extends DataClass
     id,
     businessId,
     name,
+    parentCategoryId,
     syncVersion,
     isDeleted,
     createdAt,
@@ -7727,6 +7773,7 @@ class CategoryTableData extends DataClass
           other.id == this.id &&
           other.businessId == this.businessId &&
           other.name == this.name &&
+          other.parentCategoryId == this.parentCategoryId &&
           other.syncVersion == this.syncVersion &&
           other.isDeleted == this.isDeleted &&
           other.createdAt == this.createdAt &&
@@ -7740,6 +7787,7 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
   final Value<String> id;
   final Value<String> businessId;
   final Value<String> name;
+  final Value<String?> parentCategoryId;
   final Value<int> syncVersion;
   final Value<bool> isDeleted;
   final Value<DateTime> createdAt;
@@ -7752,6 +7800,7 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
     this.id = const Value.absent(),
     this.businessId = const Value.absent(),
     this.name = const Value.absent(),
+    this.parentCategoryId = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -7765,6 +7814,7 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
     required String id,
     required String businessId,
     required String name,
+    this.parentCategoryId = const Value.absent(),
     this.syncVersion = const Value.absent(),
     this.isDeleted = const Value.absent(),
     required DateTime createdAt,
@@ -7782,6 +7832,7 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
     Expression<String>? id,
     Expression<String>? businessId,
     Expression<String>? name,
+    Expression<String>? parentCategoryId,
     Expression<int>? syncVersion,
     Expression<bool>? isDeleted,
     Expression<DateTime>? createdAt,
@@ -7795,6 +7846,7 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
       if (id != null) 'id': id,
       if (businessId != null) 'business_id': businessId,
       if (name != null) 'name': name,
+      if (parentCategoryId != null) 'parent_category_id': parentCategoryId,
       if (syncVersion != null) 'sync_version': syncVersion,
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (createdAt != null) 'created_at': createdAt,
@@ -7810,6 +7862,7 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
     Value<String>? id,
     Value<String>? businessId,
     Value<String>? name,
+    Value<String?>? parentCategoryId,
     Value<int>? syncVersion,
     Value<bool>? isDeleted,
     Value<DateTime>? createdAt,
@@ -7823,6 +7876,7 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
       id: id ?? this.id,
       businessId: businessId ?? this.businessId,
       name: name ?? this.name,
+      parentCategoryId: parentCategoryId ?? this.parentCategoryId,
       syncVersion: syncVersion ?? this.syncVersion,
       isDeleted: isDeleted ?? this.isDeleted,
       createdAt: createdAt ?? this.createdAt,
@@ -7845,6 +7899,9 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (parentCategoryId.present) {
+      map['parent_category_id'] = Variable<String>(parentCategoryId.value);
     }
     if (syncVersion.present) {
       map['sync_version'] = Variable<int>(syncVersion.value);
@@ -7879,6 +7936,7 @@ class CategoriesLocalCompanion extends UpdateCompanion<CategoryTableData> {
           ..write('id: $id, ')
           ..write('businessId: $businessId, ')
           ..write('name: $name, ')
+          ..write('parentCategoryId: $parentCategoryId, ')
           ..write('syncVersion: $syncVersion, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('createdAt: $createdAt, ')
@@ -10294,6 +10352,17 @@ class $ItemsLocalTable extends ItemsLocal
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _subcategoryIdMeta = const VerificationMeta(
+    'subcategoryId',
+  );
+  @override
+  late final GeneratedColumn<String> subcategoryId = GeneratedColumn<String>(
+    'subcategory_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _brandIdMeta = const VerificationMeta(
     'brandId',
   );
@@ -10525,6 +10594,7 @@ class $ItemsLocalTable extends ItemsLocal
     itemType,
     hasStockTracking,
     categoryId,
+    subcategoryId,
     brandId,
     hsnCode,
     barcode,
@@ -10627,6 +10697,15 @@ class $ItemsLocalTable extends ItemsLocal
       context.handle(
         _categoryIdMeta,
         categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('subcategory_id')) {
+      context.handle(
+        _subcategoryIdMeta,
+        subcategoryId.isAcceptableOrUnknown(
+          data['subcategory_id']!,
+          _subcategoryIdMeta,
+        ),
       );
     }
     if (data.containsKey('brand_id')) {
@@ -10817,6 +10896,10 @@ class $ItemsLocalTable extends ItemsLocal
         DriftSqlType.string,
         data['${effectivePrefix}category_id'],
       ),
+      subcategoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subcategory_id'],
+      ),
       brandId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}brand_id'],
@@ -10913,6 +10996,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
   final String itemType;
   final bool hasStockTracking;
   final String? categoryId;
+  final String? subcategoryId;
   final String? brandId;
   final String? hsnCode;
   final String? barcode;
@@ -10943,6 +11027,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     required this.itemType,
     required this.hasStockTracking,
     this.categoryId,
+    this.subcategoryId,
     this.brandId,
     this.hsnCode,
     this.barcode,
@@ -10985,6 +11070,9 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     map['has_stock_tracking'] = Variable<bool>(hasStockTracking);
     if (!nullToAbsent || categoryId != null) {
       map['category_id'] = Variable<String>(categoryId);
+    }
+    if (!nullToAbsent || subcategoryId != null) {
+      map['subcategory_id'] = Variable<String>(subcategoryId);
     }
     if (!nullToAbsent || brandId != null) {
       map['brand_id'] = Variable<String>(brandId);
@@ -11052,6 +11140,9 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       categoryId: categoryId == null && nullToAbsent
           ? const Value.absent()
           : Value(categoryId),
+      subcategoryId: subcategoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subcategoryId),
       brandId: brandId == null && nullToAbsent
           ? const Value.absent()
           : Value(brandId),
@@ -11110,6 +11201,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       itemType: serializer.fromJson<String>(json['itemType']),
       hasStockTracking: serializer.fromJson<bool>(json['hasStockTracking']),
       categoryId: serializer.fromJson<String?>(json['categoryId']),
+      subcategoryId: serializer.fromJson<String?>(json['subcategoryId']),
       brandId: serializer.fromJson<String?>(json['brandId']),
       hsnCode: serializer.fromJson<String?>(json['hsnCode']),
       barcode: serializer.fromJson<String?>(json['barcode']),
@@ -11145,6 +11237,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       'itemType': serializer.toJson<String>(itemType),
       'hasStockTracking': serializer.toJson<bool>(hasStockTracking),
       'categoryId': serializer.toJson<String?>(categoryId),
+      'subcategoryId': serializer.toJson<String?>(subcategoryId),
       'brandId': serializer.toJson<String?>(brandId),
       'hsnCode': serializer.toJson<String?>(hsnCode),
       'barcode': serializer.toJson<String?>(barcode),
@@ -11178,6 +11271,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     String? itemType,
     bool? hasStockTracking,
     Value<String?> categoryId = const Value.absent(),
+    Value<String?> subcategoryId = const Value.absent(),
     Value<String?> brandId = const Value.absent(),
     Value<String?> hsnCode = const Value.absent(),
     Value<String?> barcode = const Value.absent(),
@@ -11210,6 +11304,9 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     itemType: itemType ?? this.itemType,
     hasStockTracking: hasStockTracking ?? this.hasStockTracking,
     categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    subcategoryId: subcategoryId.present
+        ? subcategoryId.value
+        : this.subcategoryId,
     brandId: brandId.present ? brandId.value : this.brandId,
     hsnCode: hsnCode.present ? hsnCode.value : this.hsnCode,
     barcode: barcode.present ? barcode.value : this.barcode,
@@ -11256,6 +11353,9 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
+      subcategoryId: data.subcategoryId.present
+          ? data.subcategoryId.value
+          : this.subcategoryId,
       brandId: data.brandId.present ? data.brandId.value : this.brandId,
       hsnCode: data.hsnCode.present ? data.hsnCode.value : this.hsnCode,
       barcode: data.barcode.present ? data.barcode.value : this.barcode,
@@ -11305,6 +11405,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
           ..write('itemType: $itemType, ')
           ..write('hasStockTracking: $hasStockTracking, ')
           ..write('categoryId: $categoryId, ')
+          ..write('subcategoryId: $subcategoryId, ')
           ..write('brandId: $brandId, ')
           ..write('hsnCode: $hsnCode, ')
           ..write('barcode: $barcode, ')
@@ -11340,6 +11441,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
     itemType,
     hasStockTracking,
     categoryId,
+    subcategoryId,
     brandId,
     hsnCode,
     barcode,
@@ -11374,6 +11476,7 @@ class ItemTableData extends DataClass implements Insertable<ItemTableData> {
           other.itemType == this.itemType &&
           other.hasStockTracking == this.hasStockTracking &&
           other.categoryId == this.categoryId &&
+          other.subcategoryId == this.subcategoryId &&
           other.brandId == this.brandId &&
           other.hsnCode == this.hsnCode &&
           other.barcode == this.barcode &&
@@ -11406,6 +11509,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
   final Value<String> itemType;
   final Value<bool> hasStockTracking;
   final Value<String?> categoryId;
+  final Value<String?> subcategoryId;
   final Value<String?> brandId;
   final Value<String?> hsnCode;
   final Value<String?> barcode;
@@ -11437,6 +11541,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     this.itemType = const Value.absent(),
     this.hasStockTracking = const Value.absent(),
     this.categoryId = const Value.absent(),
+    this.subcategoryId = const Value.absent(),
     this.brandId = const Value.absent(),
     this.hsnCode = const Value.absent(),
     this.barcode = const Value.absent(),
@@ -11469,6 +11574,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     this.itemType = const Value.absent(),
     this.hasStockTracking = const Value.absent(),
     this.categoryId = const Value.absent(),
+    this.subcategoryId = const Value.absent(),
     this.brandId = const Value.absent(),
     this.hsnCode = const Value.absent(),
     this.barcode = const Value.absent(),
@@ -11505,6 +11611,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     Expression<String>? itemType,
     Expression<bool>? hasStockTracking,
     Expression<String>? categoryId,
+    Expression<String>? subcategoryId,
     Expression<String>? brandId,
     Expression<String>? hsnCode,
     Expression<String>? barcode,
@@ -11537,6 +11644,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
       if (itemType != null) 'item_type': itemType,
       if (hasStockTracking != null) 'has_stock_tracking': hasStockTracking,
       if (categoryId != null) 'category_id': categoryId,
+      if (subcategoryId != null) 'subcategory_id': subcategoryId,
       if (brandId != null) 'brand_id': brandId,
       if (hsnCode != null) 'hsn_code': hsnCode,
       if (barcode != null) 'barcode': barcode,
@@ -11571,6 +11679,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     Value<String>? itemType,
     Value<bool>? hasStockTracking,
     Value<String?>? categoryId,
+    Value<String?>? subcategoryId,
     Value<String?>? brandId,
     Value<String?>? hsnCode,
     Value<String?>? barcode,
@@ -11603,6 +11712,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
       itemType: itemType ?? this.itemType,
       hasStockTracking: hasStockTracking ?? this.hasStockTracking,
       categoryId: categoryId ?? this.categoryId,
+      subcategoryId: subcategoryId ?? this.subcategoryId,
       brandId: brandId ?? this.brandId,
       hsnCode: hsnCode ?? this.hsnCode,
       barcode: barcode ?? this.barcode,
@@ -11658,6 +11768,9 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
     }
     if (categoryId.present) {
       map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (subcategoryId.present) {
+      map['subcategory_id'] = Variable<String>(subcategoryId.value);
     }
     if (brandId.present) {
       map['brand_id'] = Variable<String>(brandId.value);
@@ -11735,6 +11848,7 @@ class ItemsLocalCompanion extends UpdateCompanion<ItemTableData> {
           ..write('itemType: $itemType, ')
           ..write('hasStockTracking: $hasStockTracking, ')
           ..write('categoryId: $categoryId, ')
+          ..write('subcategoryId: $subcategoryId, ')
           ..write('brandId: $brandId, ')
           ..write('hsnCode: $hsnCode, ')
           ..write('barcode: $barcode, ')
@@ -46959,6 +47073,7 @@ typedef $$CategoriesLocalTableCreateCompanionBuilder =
       required String id,
       required String businessId,
       required String name,
+      Value<String?> parentCategoryId,
       Value<int> syncVersion,
       Value<bool> isDeleted,
       required DateTime createdAt,
@@ -46973,6 +47088,7 @@ typedef $$CategoriesLocalTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> businessId,
       Value<String> name,
+      Value<String?> parentCategoryId,
       Value<int> syncVersion,
       Value<bool> isDeleted,
       Value<DateTime> createdAt,
@@ -47004,6 +47120,11 @@ class $$CategoriesLocalTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentCategoryId => $composableBuilder(
+    column: $table.parentCategoryId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -47067,6 +47188,11 @@ class $$CategoriesLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get parentCategoryId => $composableBuilder(
+    column: $table.parentCategoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get syncVersion => $composableBuilder(
     column: $table.syncVersion,
     builder: (column) => ColumnOrderings(column),
@@ -47122,6 +47248,11 @@ class $$CategoriesLocalTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get parentCategoryId => $composableBuilder(
+    column: $table.parentCategoryId,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get syncVersion => $composableBuilder(
     column: $table.syncVersion,
@@ -47187,6 +47318,7 @@ class $$CategoriesLocalTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> businessId = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String?> parentCategoryId = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -47199,6 +47331,7 @@ class $$CategoriesLocalTableTableManager
                 id: id,
                 businessId: businessId,
                 name: name,
+                parentCategoryId: parentCategoryId,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
                 createdAt: createdAt,
@@ -47213,6 +47346,7 @@ class $$CategoriesLocalTableTableManager
                 required String id,
                 required String businessId,
                 required String name,
+                Value<String?> parentCategoryId = const Value.absent(),
                 Value<int> syncVersion = const Value.absent(),
                 Value<bool> isDeleted = const Value.absent(),
                 required DateTime createdAt,
@@ -47225,6 +47359,7 @@ class $$CategoriesLocalTableTableManager
                 id: id,
                 businessId: businessId,
                 name: name,
+                parentCategoryId: parentCategoryId,
                 syncVersion: syncVersion,
                 isDeleted: isDeleted,
                 createdAt: createdAt,
@@ -48288,6 +48423,7 @@ typedef $$ItemsLocalTableCreateCompanionBuilder =
       Value<String> itemType,
       Value<bool> hasStockTracking,
       Value<String?> categoryId,
+      Value<String?> subcategoryId,
       Value<String?> brandId,
       Value<String?> hsnCode,
       Value<String?> barcode,
@@ -48321,6 +48457,7 @@ typedef $$ItemsLocalTableUpdateCompanionBuilder =
       Value<String> itemType,
       Value<bool> hasStockTracking,
       Value<String?> categoryId,
+      Value<String?> subcategoryId,
       Value<String?> brandId,
       Value<String?> hsnCode,
       Value<String?> barcode,
@@ -48399,6 +48536,11 @@ class $$ItemsLocalTableFilterComposer
 
   ColumnFilters<String> get categoryId => $composableBuilder(
     column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subcategoryId => $composableBuilder(
+    column: $table.subcategoryId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -48557,6 +48699,11 @@ class $$ItemsLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get subcategoryId => $composableBuilder(
+    column: $table.subcategoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get brandId => $composableBuilder(
     column: $table.brandId,
     builder: (column) => ColumnOrderings(column),
@@ -48702,6 +48849,11 @@ class $$ItemsLocalTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get subcategoryId => $composableBuilder(
+    column: $table.subcategoryId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get brandId =>
       $composableBuilder(column: $table.brandId, builder: (column) => column);
 
@@ -48815,6 +48967,7 @@ class $$ItemsLocalTableTableManager
                 Value<String> itemType = const Value.absent(),
                 Value<bool> hasStockTracking = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
+                Value<String?> subcategoryId = const Value.absent(),
                 Value<String?> brandId = const Value.absent(),
                 Value<String?> hsnCode = const Value.absent(),
                 Value<String?> barcode = const Value.absent(),
@@ -48846,6 +48999,7 @@ class $$ItemsLocalTableTableManager
                 itemType: itemType,
                 hasStockTracking: hasStockTracking,
                 categoryId: categoryId,
+                subcategoryId: subcategoryId,
                 brandId: brandId,
                 hsnCode: hsnCode,
                 barcode: barcode,
@@ -48879,6 +49033,7 @@ class $$ItemsLocalTableTableManager
                 Value<String> itemType = const Value.absent(),
                 Value<bool> hasStockTracking = const Value.absent(),
                 Value<String?> categoryId = const Value.absent(),
+                Value<String?> subcategoryId = const Value.absent(),
                 Value<String?> brandId = const Value.absent(),
                 Value<String?> hsnCode = const Value.absent(),
                 Value<String?> barcode = const Value.absent(),
@@ -48910,6 +49065,7 @@ class $$ItemsLocalTableTableManager
                 itemType: itemType,
                 hasStockTracking: hasStockTracking,
                 categoryId: categoryId,
+                subcategoryId: subcategoryId,
                 brandId: brandId,
                 hsnCode: hsnCode,
                 barcode: barcode,

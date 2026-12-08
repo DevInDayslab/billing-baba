@@ -345,9 +345,7 @@ class _DesktopAddItemImageEditorDialogState
                   ),
                 ),
                 child: InkWell(
-                  onTap: _isCropping
-                      ? null
-                      : () => unawaited(_addImages()),
+                  onTap: _isCropping ? null : () => unawaited(_addImages()),
                   borderRadius: BorderRadius.circular(6),
                   child: SizedBox(
                     width: _thumbSize,

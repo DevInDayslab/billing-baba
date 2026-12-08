@@ -24,10 +24,9 @@ class ItemSerialTrackingSelector extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Radio<bool>(
-            value: true,
-            groupValue: enabled,
-            onChanged: (_) => onEnabledChanged(true),
+          Checkbox(
+            value: enabled,
+            onChanged: (v) => onEnabledChanged(v ?? false),
             activeColor: AppColors.primary,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             visualDensity: VisualDensity.compact,

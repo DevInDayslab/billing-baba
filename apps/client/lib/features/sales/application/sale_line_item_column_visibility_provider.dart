@@ -25,6 +25,22 @@ final itemWiseTaxOnLineItemsProvider = Provider<bool>((ref) {
   return true;
 });
 
+/// Whether a catalog item's saved tax rate (and the business fallback rate)
+/// may be copied onto a transaction line. Off when Item wise Tax is disabled
+/// and there is no bill-level tax either, so no hidden tax is ever charged.
+final lineTaxFromItemsEnabledProvider = Provider<bool>((ref) {
+  final settings =
+      ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
+  if (settings.itemWiseTax) return true;
+  return ref.watch(saleTransactionTotalsSettingsProvider).transactionWiseTax;
+});
+
+/// Tax % to put on a new line for a catalog item with [itemRate].
+double lineTaxPercentForItem({
+  required bool lineTaxEnabled,
+  required double? itemRate,
+}) => lineTaxEnabled ? (itemRate ?? 0) : 0;
+
 /// Item-wise discount column on transaction line grids.
 final itemWiseDiscountOnLineItemsProvider = Provider<bool>((ref) {
   final settings =

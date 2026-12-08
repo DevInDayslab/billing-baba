@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
 import 'package:billing_baba/features/inventory/application/party_wise_item_rate.dart';
+import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/utils/invoice_tax_preference.dart';
@@ -98,6 +99,7 @@ Future<SaleLineItem> applyCatalogItemWithInvoiceTaxFallback(
     invoiceWholesaleToggle: invoiceWholesaleToggle,
     calculateSalePriceFromMrpDisc: calculateSalePriceFromMrpDisc,
     useMrpForBatchTracking: useMrpForBatchTracking,
+    lineTaxEnabled: ref.read(lineTaxFromItemsEnabledProvider),
   );
   if (applied.taxPercent > 0) {
     unawaited(rememberInvoiceLineTax(ref, applied.taxPercent));

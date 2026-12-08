@@ -144,6 +144,6 @@ void main() {
       await _columns(db, 'sales_document_lines_local'),
       contains('batch_allocations'),
     );
-    expect(AppDatabase.currentSchemaVersion, 40);
+    expect(AppDatabase.currentSchemaVersion, greaterThanOrEqualTo(40));
   });
 }

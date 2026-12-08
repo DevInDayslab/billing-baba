@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 
 /// Local optimistic thumbnail while an item-image upload is in flight.

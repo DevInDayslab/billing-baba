@@ -11,6 +11,7 @@ class MobileAddItemHeader extends StatelessWidget {
     required this.onBack,
     required this.onProductServiceChanged,
     this.onSettings,
+    this.showTypeToggle = true,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class MobileAddItemHeader extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback? onSettings;
   final ValueChanged<bool> onProductServiceChanged;
+  final bool showTypeToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -63,10 +65,11 @@ class MobileAddItemHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          _ProductServiceToggle(
-            isProduct: isProduct,
-            onChanged: onProductServiceChanged,
-          ),
+          if (showTypeToggle)
+            _ProductServiceToggle(
+              isProduct: isProduct,
+              onChanged: onProductServiceChanged,
+            ),
           const SizedBox(height: 8),
         ],
       ),

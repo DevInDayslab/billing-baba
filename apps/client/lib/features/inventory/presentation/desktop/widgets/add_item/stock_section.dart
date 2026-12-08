@@ -64,6 +64,10 @@ class StockSection extends StatelessWidget {
     required this.quantityDecimalPlaces,
     this.showOpeningBatchButton = false,
     this.onOpeningBatchTap,
+    this.showOpeningSerialButton = false,
+    this.openingBatchIncludesSerial = false,
+    this.onOpeningSerialTap,
+    this.openingSerialCount = 0,
     super.key,
   });
 
@@ -115,6 +119,15 @@ class StockSection extends StatelessWidget {
   final int quantityDecimalPlaces;
   final bool showOpeningBatchButton;
   final VoidCallback? onOpeningBatchTap;
+
+  /// Serial-only items (no batch tracking) enter opening serials here; with
+  /// batch tracking on, serials are entered per batch in the batch dialog.
+  final bool showOpeningSerialButton;
+
+  /// Batch dialog also collects serials (item has both trackings on).
+  final bool openingBatchIncludesSerial;
+  final VoidCallback? onOpeningSerialTap;
+  final int openingSerialCount;
 
   static const EdgeInsets _cardPadding = EdgeInsets.all(12);
 
@@ -294,6 +307,19 @@ class StockSection extends StatelessWidget {
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
+                    if (showOpeningSerialButton && onOpeningSerialTap != null)
+                      TextButton(
+                        onPressed: onOpeningSerialTap,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Serial No.',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     ItemQtyUnitSuffix(
                       unitOptions: stockQtyUnitOptions,
                       selectedUnitId: openingQtyUnitId,
@@ -328,7 +354,28 @@ class StockSection extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: onOpeningBatchTap,
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add batch details (batch no., expiry)'),
+                label: Text(
+                  openingBatchIncludesSerial
+                      ? 'Add batch & serial details'
+                      : 'Add batch details (batch no., expiry)',
+                ),
+              ),
+            ),
+          ],
+          if (showOpeningSerialButton &&
+              onOpeningSerialTap != null &&
+              !(showOpeningBatchButton && onOpeningBatchTap != null)) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: onOpeningSerialTap,
+                icon: const Icon(Icons.add, size: 16),
+                label: Text(
+                  openingSerialCount > 0
+                      ? 'Serial numbers ($openingSerialCount)'
+                      : 'Add serial numbers',
+                ),
               ),
             ),
           ],

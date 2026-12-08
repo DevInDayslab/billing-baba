@@ -46,7 +46,7 @@ final class DeliveryChallanFormNotifierProvider
 }
 
 String _$deliveryChallanFormNotifierHash() =>
-    r'2d4b26317681f7c15024a6ae7eb39991e3aa598d';
+    r'cc0832458a69132cfa9bdd0e32c6be4ba3bda6e4';
 
 abstract class _$DeliveryChallanFormNotifier
     extends $Notifier<DeliveryChallanFormState> {

@@ -138,7 +138,7 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
   categories: defineEntity({
     entityType: 'categories',
     table: categories,
-    allowedColumns: ['name'],
+    allowedColumns: ['name', 'parentCategoryId'],
   }),
   parties: withNormalizedMasterName(
     defineEntity({
@@ -184,6 +184,7 @@ export const ROW_ENTITIES: Record<string, RowEntityDef> = {
         'itemType',
         'hasStockTracking',
         'categoryId',
+        'subcategoryId',
         'brandId',
         'hsnCode',
         'barcode',

@@ -17,8 +17,19 @@ import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 final _itemCodeRandom = Random();
+
+/// Short numeric item code (10000–99999), shared by the Add Item form and
+/// Bulk Assign Code so both produce the same format.
+String generateItemCode({Set<String> exclude = const {}}) {
+  for (var i = 0; i < 50; i++) {
+    final code = (_itemCodeRandom.nextInt(90000) + 10000).toString();
+    if (!exclude.contains(code)) return code;
+  }
+  return (_itemCodeRandom.nextInt(90000) + 10000).toString();
+}
 
 int _rowCounter = 0;
 
@@ -254,8 +265,7 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void assignCode() {
-    // 5-digit numeric code (10000–99999) for item barcode / item code.
-    final code = (_itemCodeRandom.nextInt(90000) + 10000).toString();
+    final code = generateItemCode();
     state = state.copyWith(itemCode: code, isDirty: true);
   }
 
@@ -316,9 +326,20 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void setCategory(String? categoryId) {
+    final changed = categoryId != state.categoryId;
     state = state.copyWith(
       categoryId: categoryId,
       clearCategory: categoryId == null,
+      // A subcategory only makes sense under its own category.
+      clearSubcategory: changed,
+      isDirty: true,
+    );
+  }
+
+  void setSubcategory(String? subcategoryId) {
+    state = state.copyWith(
+      subcategoryId: subcategoryId,
+      clearSubcategory: subcategoryId == null,
       isDirty: true,
     );
   }
@@ -729,19 +750,46 @@ class AddItemForm extends Notifier<AddItemFormState> {
     );
   }
 
+  /// Batch and serial tracking are independent: an item can have either, both
+  /// or neither. Switching one never silently drops the other's data: serials
+  /// move between the flat list and batch rows instead.
   void setBatchTrackingEnabled(bool enabled) {
     if (!enabled) {
+      // Serials entered per batch fall back to the flat list.
+      final keptSerials = state.serialTrackingEnabled
+          ? [
+              ...state.openingSerialNos,
+              for (final row in state.openingStockBatches) ...row.serialNos,
+            ]
+          : const <String>[];
       state = state.copyWith(
         batchTrackingEnabled: false,
         clearOpeningStockBatches: true,
-        openingQty: 0,
+        openingSerialNos: keptSerials,
+        openingQty: keptSerials.length.toDouble(),
         isDirty: true,
       );
       return;
     }
+    // Existing flat serials become one batch row (batch no. left to fill in).
+    final flat = state.openingSerialNos;
     state = state.copyWith(
       batchTrackingEnabled: true,
-      serialTrackingEnabled: false,
+      openingSerialNos: const [],
+      openingStockBatches: flat.isEmpty
+          ? null
+          : [
+              ...state.openingStockBatches,
+              OpeningStockBatchRow(
+                id: const Uuid().v4(),
+                openingQty: flat.length.toDouble(),
+                serialNos: flat,
+              ),
+            ],
+      openingQty: flat.isEmpty
+          ? state.openingQty
+          : OpeningStockBatchRow.totalQty(state.openingStockBatches) +
+                flat.length,
       isDirty: true,
     );
   }
@@ -749,33 +797,51 @@ class AddItemForm extends Notifier<AddItemFormState> {
   void clearBatchTracking() => setBatchTrackingEnabled(false);
 
   void setSerialTrackingEnabled(bool enabled) {
-    if (!enabled) {
-      state = state.copyWith(serialTrackingEnabled: false, isDirty: true);
+    if (enabled) {
+      state = state.copyWith(serialTrackingEnabled: true, isDirty: true);
       return;
     }
+    final hadFlatSerials = state.openingSerialNos.isNotEmpty;
     state = state.copyWith(
-      serialTrackingEnabled: true,
-      batchTrackingEnabled: false,
-      clearOpeningStockBatches: true,
-      openingQty: 0,
+      serialTrackingEnabled: false,
+      openingSerialNos: const [],
+      openingQty: hadFlatSerials ? 0 : state.openingQty,
+      openingStockBatches: [
+        for (final row in state.openingStockBatches)
+          row.serialNos.isEmpty ? row : row.copyWith(serialNos: const []),
+      ],
       isDirty: true,
     );
   }
 
   void clearSerialTracking() => setSerialTrackingEnabled(false);
 
+  /// Opening serials of a serial-only item; opening quantity follows the count.
+  void setOpeningSerialNos(List<String> serials) {
+    state = state.copyWith(
+      openingSerialNos: serials,
+      openingQty: serials.length.toDouble(),
+      serialTrackingEnabled: true,
+      isDirty: true,
+    );
+  }
+
   void hydrateInventoryTracking({
     required bool batchTrackingEnabled,
     required bool serialTrackingEnabled,
     required List<OpeningStockBatchRow> openingStockBatches,
+    List<String> openingSerialNos = const [],
   }) {
     state = state.copyWith(
       batchTrackingEnabled: batchTrackingEnabled,
       serialTrackingEnabled: serialTrackingEnabled,
       openingStockBatches: openingStockBatches,
+      openingSerialNos: openingSerialNos,
       openingQty: openingStockBatches.isNotEmpty
           ? OpeningStockBatchRow.totalQty(openingStockBatches)
-          : state.openingQty,
+          : (openingSerialNos.isNotEmpty
+                ? openingSerialNos.length.toDouble()
+                : state.openingQty),
       isDirty: false,
     );
   }

@@ -47,7 +47,7 @@ abstract final class ItemSettingsInfoCatalog {
       ),
       ItemSettingsInfoKey.stockMaintenance => _sections(
         what:
-            'Vyapar will maintain stock quantity and stock value on enabling this setting. You will be able to check Stock inventory reports and track the quantity of each item in your inventory.',
+            'Billing Baba will maintain stock quantity and stock value on enabling this setting. You will be able to check Stock inventory reports and track the quantity of each item in your inventory.',
         why:
             'It helps you to track how many units of that item you are currently having in your stock.\n\nTransactions like Sale or Purchase will adjust the stock quantities and inventory value automatically.',
       ),
@@ -59,16 +59,16 @@ abstract final class ItemSettingsInfoCatalog {
       ),
       ItemSettingsInfoKey.showLowStockDialog => _sections(
         what:
-            'Vyapar will show confirm window for low stock while making transaction',
+            'Billing Baba will show confirm window for low stock while making transaction',
         why:
-            'Vyapar Users can use this setting to ensure that they are warned about the stock quantity of an item becoming less than the specified Minimum Quantity.',
+            'Billing Baba users can use this setting to ensure that they are warned about the stock quantity of an item becoming less than the specified Minimum Quantity.',
       ),
       ItemSettingsInfoKey.itemsUnit => _whatOnly(
         'Define units for Stock items like KG, Litre, Pieces, Units, Bags, Bottles etc. Note: You can also define 2 units for an item Primary and Secondary. E.g. If 1 Bag contains 10 Bottles then your primary unit is Bag and Secondary unit is Bottles.',
       ),
       ItemSettingsInfoKey.defaultUnit => _sections(
         what:
-            'Vyapar allows users to set a default primary and secondary unit that would be used for all new items. Users can change the unit, for items they don’t want to use the default unit. Existing item units don’t get affected by enabling this setting.',
+            'Billing Baba allows users to set a default primary and secondary unit that would be used for all new items. Users can change the unit, for items they don’t want to use the default unit. Existing item units don’t get affected by enabling this setting.',
         why:
             'If you deal in items that majorly have the same unit, enable this so that you don’t have to add the item unit again.',
       ),
@@ -80,15 +80,15 @@ abstract final class ItemSettingsInfoCatalog {
       ),
       ItemSettingsInfoKey.partyWiseItemRate => _sections(
         what:
-            'Vyapar can remember different sale and purchase prices of same item for different parties. This setting will show you last sale/purchase price of any item to selected party in transaction forms.',
+            'Billing Baba can remember different sale and purchase prices of same item for different parties. This setting will show you last sale/purchase price of any item to selected party in transaction forms.',
         why:
-            'If you want to sell items at different prices to different parties, you can turn this on. Vyapar will show you the last Sale/Purchase price of item to the party selected in transaction forms.',
+            'If you want to sell items at different prices to different parties, you can turn this on. Billing Baba will show you the last Sale/Purchase price of item to the party selected in transaction forms.',
       ),
       ItemSettingsInfoKey.itemWiseTax => _sections(
         what:
             'Enables you to apply tax separately for each item in your sale and purchase transactions.',
         why:
-            'In case you are charging different tax on each item, you can enable this.',
+            'In case you are charging different tax on each item, you can enable this. When it is off, items no longer carry their own tax into bills; use Transaction wise Tax (Settings → Transaction) to charge one tax on the whole bill.',
       ),
       ItemSettingsInfoKey.itemWiseDiscount => _sections(
         what:

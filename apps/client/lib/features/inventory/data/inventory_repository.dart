@@ -146,6 +146,7 @@ class InventoryRepository {
       id: id,
       businessId: businessId,
       name: name,
+      parentCategoryId: request.parentCategoryId,
       syncVersion: 0,
       createdAt: now,
       updatedAt: now,
@@ -157,12 +158,17 @@ class InventoryRepository {
       entityType: _categoriesEntity,
       entityId: id,
       operation: SyncQueueOperation.create,
-      payload: {'name': name},
+      payload: {
+        'name': name,
+        if (request.parentCategoryId != null)
+          'parent_category_id': request.parentCategoryId,
+      },
       clientUpdatedAt: now,
     );
     return CategoryDto(
       id: id,
       name: name,
+      parentCategoryId: request.parentCategoryId,
       itemCount: 0,
       createdAt: now.toIso8601String(),
       updatedAt: now.toIso8601String(),
@@ -186,6 +192,7 @@ class InventoryRepository {
       id: id,
       businessId: businessId,
       name: name,
+      parentCategoryId: existing.parentCategoryId,
       syncVersion: baseVersion,
       createdAt: existing.createdAt,
       updatedAt: now,
@@ -205,6 +212,7 @@ class InventoryRepository {
     return CategoryDto(
       id: id,
       name: name,
+      parentCategoryId: existing.parentCategoryId,
       itemCount: existing.itemCount,
       createdAt: existing.createdAt.toUtc().toIso8601String(),
       updatedAt: now.toIso8601String(),

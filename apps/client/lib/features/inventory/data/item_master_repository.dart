@@ -250,6 +250,7 @@ class ItemMasterRepository {
       itemType: row.itemType,
       hasStockTracking: row.hasStockTracking,
       categoryId: row.categoryId,
+      subcategoryId: row.subcategoryId,
       brandId: row.brandId,
       hsnCode: row.hsnCode,
       barcode: row.barcode,
@@ -322,6 +323,7 @@ class ItemMasterRepository {
       itemType: merged.itemType,
       hasStockTracking: merged.hasStockTracking,
       categoryId: merged.categoryId,
+      subcategoryId: merged.subcategoryId,
       brandId: merged.brandId,
       hsnCode: merged.hsnCode,
       barcode: merged.barcode,
@@ -497,6 +499,7 @@ class ItemMasterRepository {
           defaultTaxRate: listDto.defaultTaxRate,
           description: listDto.description,
           categoryId: listDto.categoryId,
+          subcategoryId: listDto.subcategoryId,
           brandId: listDto.brandId,
           hsnCode: listDto.hsnCode,
           barcode: listDto.barcode,
@@ -523,6 +526,7 @@ class ItemMasterRepository {
       itemType: request.itemType,
       hasStockTracking: request.hasStockTracking,
       categoryId: request.categoryId,
+      subcategoryId: request.subcategoryId,
       brandId: request.brandId,
       hsnCode: _emptyToNull(request.hsnCode),
       barcode: _emptyToNull(request.barcode),
@@ -561,6 +565,9 @@ class ItemMasterRepository {
       categoryId: request.clearCategory
           ? null
           : (request.categoryId ?? existing.categoryId),
+      subcategoryId: request.clearSubcategory
+          ? null
+          : (request.subcategoryId ?? existing.subcategoryId),
       brandId: request.clearBrand
           ? null
           : (request.brandId ?? existing.brandId),
@@ -598,6 +605,7 @@ class ItemMasterRepository {
       'item_type': row.itemType,
       'has_stock_tracking': row.hasStockTracking,
       'category_id': row.categoryId,
+      'subcategory_id': row.subcategoryId,
       'brand_id': row.brandId,
       'hsn_code': row.hsnCode,
       'barcode': row.barcode,
@@ -635,6 +643,7 @@ class _ItemFields {
     this.searchKeywords,
     this.description,
     this.categoryId,
+    this.subcategoryId,
     this.brandId,
     this.hsnCode,
     this.barcode,
@@ -655,6 +664,7 @@ class _ItemFields {
   final String itemType;
   final bool hasStockTracking;
   final String? categoryId;
+  final String? subcategoryId;
   final String? brandId;
   final String? hsnCode;
   final String? barcode;

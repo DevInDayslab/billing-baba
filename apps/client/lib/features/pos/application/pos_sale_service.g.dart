@@ -46,4 +46,4 @@ final class PosSaleServiceProvider
   }
 }
 
-String _$posSaleServiceHash() => r'af01e1becd96877e277a77c106705ee597bba531';
+String _$posSaleServiceHash() => r'588910fb2239ac0cddeb44c63a92ec33e829cd5f';

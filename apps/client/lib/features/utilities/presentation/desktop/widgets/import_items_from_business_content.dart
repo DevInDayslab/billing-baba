@@ -30,8 +30,7 @@ class ImportItemsFromBusinessContent extends ConsumerWidget {
         InventoryException() => error.message,
         _ => null,
       },
-      run: (context, entry, setStatus) =>
-          _run(context, ref, entry, setStatus),
+      run: (context, entry, setStatus) => _run(context, ref, entry, setStatus),
     );
   }
 
@@ -107,7 +106,8 @@ class ImportItemsFromBusinessContent extends ConsumerWidget {
   ImportSelectEntry<ImportItemPreviewRow> _entryFor(ImportItemPreviewRow row) {
     final valid = row.status == ImportRowStatus.valid;
     final quantity = double.tryParse(row.openingQty) ?? 0;
-    final details = '${row.typeLabel} • Sale ${row.salePrice} • '
+    final details =
+        '${row.typeLabel} • Sale ${row.salePrice} • '
         'Unit ${row.unit}';
     return ImportSelectEntry(
       key: row.sheetRowNumber,

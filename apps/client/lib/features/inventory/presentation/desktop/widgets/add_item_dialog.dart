@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_item_serial_no_dialog.dart';
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
@@ -401,9 +402,20 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       } else if (widget.cloneFrom != null) {
         unawaited(_hydrateEditItem(widget.cloneFrom!, clone: true));
       } else {
-        ref
-            .read(addItemFormProvider.notifier)
-            .setInitialType(widget.initialType);
+        final scope =
+            ref.read(itemSettingsProvider).value?.itemTypeScope ??
+            ItemTypeScope.productsAndServices;
+        final type = !scope.allowsProducts
+            ? ItemType.service
+            : !scope.allowsServices
+            ? ItemType.product
+            : widget.initialType;
+        ref.read(addItemFormProvider.notifier).setInitialType(type);
+        if (type != widget.initialType) {
+          ref.read(inventoryItemsTabIndexProvider.notifier).selectForItemType(
+            type,
+          );
+        }
         _ensureDefaultBaseUnit();
         _applyDefaultRackEmployeeIfEmpty();
         unawaited(_applyDefaultItemTaxRate());
@@ -512,6 +524,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _syncMrpSaleDiscountController();
     _syncSalePriceDiscountController();
     if (item.categoryId != null) notifier.setCategory(item.categoryId);
+    if (item.subcategoryId != null) notifier.setSubcategory(item.subcategoryId);
     if (item.brandId != null) notifier.setBrand(item.brandId);
     if (!clone && item.primaryImageUrl != null) {
       notifier.updatePrimaryImageUrl(item.primaryImageUrl!);
@@ -690,15 +703,25 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       final openingBatches = ItemInventoryTrackingCodec.openingBatchesFrom(
         detailDto.customFields,
       );
-      if (batchMode || serialMode || openingBatches.isNotEmpty) {
+      final openingSerials = ItemInventoryTrackingCodec.openingSerialsFrom(
+        detailDto.customFields,
+      );
+      if (batchMode ||
+          serialMode ||
+          openingBatches.isNotEmpty ||
+          openingSerials.isNotEmpty) {
         notifier.hydrateInventoryTracking(
           batchTrackingEnabled: batchMode,
           serialTrackingEnabled: serialMode,
           openingStockBatches: clone ? const [] : openingBatches,
+          openingSerialNos: clone ? const [] : openingSerials,
         );
-        if (!clone && openingBatches.isNotEmpty) {
+        if (!clone &&
+            (openingBatches.isNotEmpty || openingSerials.isNotEmpty)) {
           _syncOpeningQtyController(
-            OpeningStockBatchRow.totalQty(openingBatches),
+            openingBatches.isNotEmpty
+                ? OpeningStockBatchRow.totalQty(openingBatches)
+                : openingSerials.length.toDouble(),
             ref.read(unitsProvider),
             quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
           );
@@ -1955,6 +1978,14 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     ItemSettings itemSettings,
   ) {
     _ensureTabController(itemSettings, form.itemType);
+    final subcategories = ref
+        .watch(subcategoriesProvider)
+        .where((c) => c.parentId == form.categoryId)
+        .toList();
+    final selectedSubcategory = subcategories
+        .where((c) => c.id == form.subcategoryId)
+        .map((c) => c.name)
+        .firstOrNull;
     final visibility = itemSettings.addItemVisibility;
     final showBarcodeScan =
         form.itemType == ItemType.product &&
@@ -2016,6 +2047,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                     selectedCategory: selectedCategory,
                     categories: categories,
                     onCategorySelected: notifier.setCategory,
+                    selectedSubcategoryId: form.subcategoryId,
+                    selectedSubcategory: selectedSubcategory,
+                    subcategories: subcategories,
+                    onSubcategorySelected: notifier.setSubcategory,
                     selectedBrandId: form.brandId,
                     selectedBrand: selectedBrand,
                     brands: brands,
@@ -2038,34 +2073,49 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (form.itemType == ItemType.product &&
-                                  visibility.showBatchTrackingSelector &&
-                                  !form.serialTrackingEnabled) ...[
+                                  (visibility.showBatchTrackingSelector ||
+                                      visibility
+                                          .showSerialTrackingSelector)) ...[
                                 const SizedBox(height: FormSpacing.section),
-                                ItemBatchTrackingSelector(
-                                  enabled: form.batchTrackingEnabled,
-                                  onEnabledChanged:
-                                      notifier.setBatchTrackingEnabled,
-                                  onClearTracking: () {
-                                    notifier.clearBatchTracking();
-                                    _syncOpeningQtyController(
-                                      0,
-                                      ref.read(unitsProvider),
-                                      quantityDecimalPlaces:
-                                          itemSettings.quantityDecimalPlaces,
-                                    );
-                                  },
-                                ),
-                              ],
-                              if (form.itemType == ItemType.product &&
-                                  visibility.showSerialTrackingSelector &&
-                                  !form.batchTrackingEnabled) ...[
-                                const SizedBox(height: FormSpacing.section),
-                                ItemSerialTrackingSelector(
-                                  enabled: form.serialTrackingEnabled,
-                                  label: visibility.serialFieldLabel,
-                                  onEnabledChanged:
-                                      notifier.setSerialTrackingEnabled,
-                                  onClearTracking: notifier.clearSerialTracking,
+                                Wrap(
+                                  spacing: 24,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (visibility.showBatchTrackingSelector)
+                                      ItemBatchTrackingSelector(
+                                        enabled: form.batchTrackingEnabled,
+                                        onEnabledChanged: (on) => unawaited(
+                                          _setBatchTracking(
+                                            on,
+                                            itemSettings.quantityDecimalPlaces,
+                                          ),
+                                        ),
+                                        onClearTracking: () => unawaited(
+                                          _setBatchTracking(
+                                            false,
+                                            itemSettings.quantityDecimalPlaces,
+                                          ),
+                                        ),
+                                      ),
+                                    if (visibility.showSerialTrackingSelector)
+                                      ItemSerialTrackingSelector(
+                                        enabled: form.serialTrackingEnabled,
+                                        label: visibility.serialFieldLabel,
+                                        onEnabledChanged: (on) => unawaited(
+                                          _setSerialTracking(
+                                            on,
+                                            itemSettings.quantityDecimalPlaces,
+                                          ),
+                                        ),
+                                        onClearTracking: () => unawaited(
+                                          _setSerialTracking(
+                                            false,
+                                            itemSettings.quantityDecimalPlaces,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ],
                               ItemCustomFieldsSection(
@@ -2576,6 +2626,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       fontWeight: FontWeight.w600,
       color: AppColors.textPrimary,
     );
+    final scope =
+        ref.watch(itemSettingsProvider).value?.itemTypeScope ??
+        ItemTypeScope.productsAndServices;
+    final showToggle = scope.allowsBoth;
     final toggle = _ProductServiceToggle(
       isProduct: form.itemType == ItemType.product,
       onChanged: (isProduct) => _handleItemTypeChange(
@@ -2589,6 +2643,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         isProduct: form.itemType == ItemType.product,
         onBack: _requestClose,
         onSettings: () => unawaited(showMobileAddItemSettingsSheet(context)),
+        showTypeToggle: showToggle,
         onProductServiceChanged: (isProduct) => _handleItemTypeChange(
           isProduct ? ItemType.product : ItemType.service,
         ),
@@ -2612,8 +2667,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  toggle,
+                  if (showToggle) ...[const SizedBox(width: 8), toggle],
                 ],
               ),
             ),
@@ -3069,6 +3123,87 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
+  Future<bool> _confirmTrackingLoss({
+    required String title,
+    required String message,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep tracking'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Turn off'),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
+  /// Turning batch tracking off drops batch no./dates/MRP; serials entered
+  /// per batch are kept, so only batch details need a warning.
+  Future<void> _setBatchTracking(bool on, int decimals) async {
+    final notifier = ref.read(addItemFormProvider.notifier);
+    final form = ref.read(addItemFormProvider);
+    if (!on && form.hasOpeningBatchData) {
+      final confirmed = await _confirmTrackingLoss(
+        title: 'Turn off batch tracking?',
+        message:
+            'The opening batch details (batch no., dates, MRP) entered for '
+            'this item will be removed.'
+            '${form.serialTrackingEnabled && form.hasOpeningSerials ? ' Serial numbers are kept.' : ''}',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    notifier.setBatchTrackingEnabled(on);
+    _syncOpeningQtyController(
+      ref.read(addItemFormProvider).openingQty,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: decimals,
+    );
+  }
+
+  Future<void> _setSerialTracking(bool on, int decimals) async {
+    final notifier = ref.read(addItemFormProvider.notifier);
+    final form = ref.read(addItemFormProvider);
+    if (!on && form.hasOpeningSerials) {
+      final confirmed = await _confirmTrackingLoss(
+        title: 'Turn off serial tracking?',
+        message:
+            'The opening serial numbers entered for this item will be removed.',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    notifier.setSerialTrackingEnabled(on);
+    _syncOpeningQtyController(
+      ref.read(addItemFormProvider).openingQty,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: decimals,
+    );
+  }
+
+  Future<void> _openOpeningSerialsDialog(AddItemForm notifier) async {
+    final form = ref.read(addItemFormProvider);
+    final result = await showSaleItemSerialNoDialog(
+      context,
+      initialSerials: joinSaleItemSerialNos(form.openingSerialNos),
+    );
+    if (result == null || !mounted) return;
+    notifier.setOpeningSerialNos(parseSaleItemSerialNos(result));
+    _syncOpeningQtyController(
+      ref.read(addItemFormProvider).openingQty,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
+    );
+  }
+
   Future<void> _openOpeningStockBatchesDialog({
     required AddItemFormState form,
     required AddItemForm notifier,
@@ -3086,6 +3221,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       vyapar: itemSettings.vyapar,
       initialRows: form.openingStockBatches,
       quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+      collectSerials: syncedForm.serialTrackingEnabled,
     );
     if (result == null || !mounted) return;
     notifier.setOpeningStockBatches(result);
@@ -3195,6 +3331,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           categoryName: categoryName,
         ),
       ),
+      openingBatchIncludesSerial: form.serialTrackingEnabled,
+      showOpeningSerialButton:
+          form.serialTrackingEnabled && !form.batchTrackingEnabled,
+      openingSerialCount: form.openingSerialNos.length,
+      onOpeningSerialTap: () => unawaited(_openOpeningSerialsDialog(notifier)),
     );
 
     return stockSection;

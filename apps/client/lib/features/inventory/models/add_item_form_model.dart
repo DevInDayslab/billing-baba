@@ -175,6 +175,7 @@ class AddItemFormState {
     this.baseUnitId,
     this.secondaryUnitId,
     this.categoryId,
+    this.subcategoryId,
     this.brandId,
     this.godownId,
     this.primaryImageUrl = '',
@@ -223,6 +224,7 @@ class AddItemFormState {
     this.batchTrackingEnabled = false,
     this.serialTrackingEnabled = false,
     this.openingStockBatches = const [],
+    this.openingSerialNos = const [],
     this.additionalCess = 0,
     this.customFieldValues = AddItemFormState.defaultCustomFieldValues,
   });
@@ -247,6 +249,7 @@ class AddItemFormState {
   final String? baseUnitId;
   final String? secondaryUnitId;
   final String? categoryId;
+  final String? subcategoryId;
   final String? brandId;
   final String? godownId;
   final String primaryImageUrl;
@@ -310,10 +313,22 @@ class AddItemFormState {
   final bool batchTrackingEnabled;
   final bool serialTrackingEnabled;
   final List<OpeningStockBatchRow> openingStockBatches;
+
+  /// Opening serial numbers for a serial-only item (batch-tracked items keep
+  /// them on each [OpeningStockBatchRow] instead).
+  final List<String> openingSerialNos;
   final double additionalCess;
   final List<String> customFieldValues;
 
   String? errorFor(String field) => fieldErrors[field];
+
+  /// Any opening serial number is entered, flat or inside a batch row.
+  bool get hasOpeningSerials =>
+      openingSerialNos.isNotEmpty ||
+      openingStockBatches.any((r) => r.serialNos.isNotEmpty);
+
+  /// Any opening batch row has data that switching batch tracking off drops.
+  bool get hasOpeningBatchData => openingStockBatches.isNotEmpty;
 
   bool get usesOpeningStockBatches =>
       batchTrackingEnabled && openingStockBatches.isNotEmpty;
@@ -360,6 +375,8 @@ class AddItemFormState {
     bool clearSecondaryUnit = false,
     String? categoryId,
     bool clearCategory = false,
+    String? subcategoryId,
+    bool clearSubcategory = false,
     String? brandId,
     bool clearBrand = false,
     String? godownId,
@@ -417,6 +434,7 @@ class AddItemFormState {
     bool? serialTrackingEnabled,
     List<OpeningStockBatchRow>? openingStockBatches,
     bool clearOpeningStockBatches = false,
+    List<String>? openingSerialNos,
     double? additionalCess,
     List<String>? customFieldValues,
   }) {
@@ -433,6 +451,9 @@ class AddItemFormState {
           ? null
           : (secondaryUnitId ?? this.secondaryUnitId),
       categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
+      subcategoryId: clearSubcategory
+          ? null
+          : (subcategoryId ?? this.subcategoryId),
       brandId: clearBrand ? null : (brandId ?? this.brandId),
       godownId: clearGodown ? null : (godownId ?? this.godownId),
       primaryImageUrl: primaryImageUrl ?? this.primaryImageUrl,
@@ -503,6 +524,7 @@ class AddItemFormState {
       openingStockBatches: clearOpeningStockBatches
           ? const []
           : (openingStockBatches ?? this.openingStockBatches),
+      openingSerialNos: openingSerialNos ?? this.openingSerialNos,
       additionalCess: additionalCess ?? this.additionalCess,
       customFieldValues: customFieldValues ?? this.customFieldValues,
     );

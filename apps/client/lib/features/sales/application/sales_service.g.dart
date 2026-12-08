@@ -46,4 +46,4 @@ final class SalesServiceProvider
   }
 }
 
-String _$salesServiceHash() => r'dd1fef63164da297c1392a6516e84c1ce3ec1f91';
+String _$salesServiceHash() => r'5275e72727865aa9365a0f67f44e67afdfed9997';

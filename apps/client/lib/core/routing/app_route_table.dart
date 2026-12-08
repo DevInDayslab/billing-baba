@@ -114,6 +114,7 @@ import 'package:billing_baba/features/utilities/presentation/barcode_generator_p
 import 'package:billing_baba/features/utilities/presentation/bulk_update_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/export_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_items_page.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_catalog_excel_content.dart' show ImportCatalogKind;
 import 'package:billing_baba/features/utilities/presentation/import_data_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_parties_page.dart';
 import 'package:flutter/material.dart';
@@ -881,6 +882,34 @@ GoRouter createAppRouter({
           GoRoute(
             path: AppRoutes.utilitiesImportItems,
             builder: (context, state) => const ImportItemsPage(),
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportServices,
+            builder: (context, state) => const ImportDataPage(
+              focus: ImportFocus.services,
+              autoOpen: ImportCatalogKind.services,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportCategories,
+            builder: (context, state) => const ImportDataPage(
+              focus: ImportFocus.services,
+              autoOpen: ImportCatalogKind.categories,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportBrands,
+            builder: (context, state) => const ImportDataPage(
+              focus: ImportFocus.services,
+              autoOpen: ImportCatalogKind.brands,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportUnits,
+            builder: (context, state) => const ImportDataPage(
+              focus: ImportFocus.services,
+              autoOpen: ImportCatalogKind.units,
+            ),
           ),
           GoRoute(
             path: AppRoutes.utilitiesExportItems,

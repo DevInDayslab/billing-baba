@@ -106,7 +106,8 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
           storedLabel: v.serialFieldLabel,
           defaultHint: ItemVyaparDefaultLabels.serial,
           onEnabled: (e) => onPatch(
-            (s) => s.copyWithVyapar((vy) => vy.withSerialTrackingExclusive(e)),
+            (s) =>
+                s.copyWithVyapar((vy) => vy.copyWith(serialTrackingEnabled: e)),
           ),
           onLabel: (t) => onPatch(
             (s) => s.copyWithVyapar(
@@ -149,7 +150,6 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
               (vy) => vy
                   .copyWith(
                     batchNoEnabled: e,
-                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
                   )
                   .withSyncedBatchTrackingEnabled(),
             ),
@@ -177,7 +177,6 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
               (vy) => vy
                   .copyWith(
                     batchExpDateEnabled: e,
-                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
                   )
                   .withSyncedBatchTrackingEnabled(),
             ),
@@ -209,7 +208,6 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
               (vy) => vy
                   .copyWith(
                     batchMfgDateEnabled: e,
-                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
                   )
                   .withSyncedBatchTrackingEnabled(),
             ),
@@ -240,7 +238,6 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
               (vy) => vy
                   .copyWith(
                     batchModelNoEnabled: e,
-                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
                   )
                   .withSyncedBatchTrackingEnabled(),
             ),
@@ -267,7 +264,6 @@ class ItemSettingsAdditionalFieldsSection extends StatelessWidget {
               (vy) => vy
                   .copyWith(
                     batchSizeEnabled: e,
-                    serialTrackingEnabled: e ? false : vy.serialTrackingEnabled,
                   )
                   .withSyncedBatchTrackingEnabled(),
             ),
