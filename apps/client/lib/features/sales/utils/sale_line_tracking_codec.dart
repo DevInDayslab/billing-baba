@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/domain/expiry_batch_ledger.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 
@@ -8,6 +9,7 @@ abstract final class SaleLineTrackingCodec {
     final batch = item.batchNo.trim();
     final model = item.modelNo.trim();
     final size = item.size.trim();
+    final allocations = BatchAllocation.listToJson(item.batchAllocations);
     return {
       if (serial.isNotEmpty) 'serial_no': serial,
       if (batch.isNotEmpty) 'batch_no': batch,
@@ -15,6 +17,7 @@ abstract final class SaleLineTrackingCodec {
       if (item.expDate != null) 'exp_date': _formatDate(item.expDate!),
       if (item.mfgDate != null) 'mfg_date': _formatDate(item.mfgDate!),
       if (size.isNotEmpty) 'size': size,
+      if (allocations != null) 'batch_allocations': allocations,
     };
   }
 
@@ -31,6 +34,7 @@ abstract final class SaleLineTrackingCodec {
       mfgDate: _parseDate(dto.mfgDate),
       freeQty: _parseAmount(dto.freeQuantity),
       packetCount: _parseAmount(dto.packetCount),
+      batchAllocations: BatchAllocation.listFromJson(dto.batchAllocations),
     );
   }
 
@@ -64,6 +68,7 @@ abstract final class SaleLineTrackingCodec {
     String? expDate,
     String? mfgDate,
     String? size,
+    String? batchAllocations,
   })
   localStorageFields(SaleLineItem item) {
     final payload = toPayload(item);
@@ -74,6 +79,7 @@ abstract final class SaleLineTrackingCodec {
       expDate: payload['exp_date'] as String?,
       mfgDate: payload['mfg_date'] as String?,
       size: payload['size'] as String?,
+      batchAllocations: payload['batch_allocations'] as String?,
     );
   }
 

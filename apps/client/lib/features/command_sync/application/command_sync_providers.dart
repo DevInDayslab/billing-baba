@@ -7,6 +7,9 @@ import 'package:billing_baba/features/command_sync/application/command_aware_syn
 import 'package:billing_baba/features/command_sync/application/command_sync_runner.dart';
 import 'package:billing_baba/features/documents/data/local_document_number_service.dart';
 import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
+import 'package:billing_baba/features/inventory/data/stock_batch_local_data_source.dart';
+import 'package:billing_baba/features/sales/data/sale_batch_allocator.dart';
+import 'package:billing_baba/features/settings/application/expiry_tracking_provider.dart';
 import 'package:billing_baba/features/inventory/data/inventory_document_stock_applier.dart';
 import 'package:billing_baba/features/inventory/data/inventory_stock_local_data_source.dart';
 import 'package:billing_baba/features/purchases/data/purchase_bill_command_repository.dart';
@@ -51,6 +54,16 @@ InventoryDocumentStockApplier _stockApplier(Ref ref) {
   );
 }
 
+SaleBatchAllocator _batchAllocator(Ref ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return SaleBatchAllocator(
+    batches: StockBatchLocalDataSource(db),
+    sales: SalesLocalDataSource(db),
+    godowns: GodownLocalSource(db),
+    enabled: () async => (await ref.read(expiryTrackingProvider.future)).enabled,
+  );
+}
+
 final salesInvoiceCommandRepositoryProvider =
     FutureProvider<SalesInvoiceCommandRepository>((ref) async {
       final storage = await ref.watch(storageServiceProvider.future);
@@ -67,6 +80,7 @@ final salesInvoiceCommandRepositoryProvider =
         ),
         deviceIdReader: () => storage.read(StorageKeys.syncDeviceId),
         stockApplier: _stockApplier(ref),
+        batchAllocator: _batchAllocator(ref),
       );
     });
 
@@ -105,6 +119,7 @@ final salesReturnCommandRepositoryProvider =
         ),
         deviceIdReader: () => storage.read(StorageKeys.syncDeviceId),
         stockApplier: _stockApplier(ref),
+        batchAllocator: _batchAllocator(ref),
       );
     });
 

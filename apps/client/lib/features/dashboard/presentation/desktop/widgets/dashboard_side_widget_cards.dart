@@ -5,6 +5,8 @@ import 'package:billing_baba/features/dashboard/models/requests/dashboard_reques
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_empty_state.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_metric_card.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
+import 'package:billing_baba/features/inventory/domain/expiring_stock.dart';
+import 'package:billing_baba/features/inventory/domain/expiry_batch_ledger.dart';
 import 'package:billing_baba/shared/layout/dashboard_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -302,6 +304,125 @@ class DashboardSideWidgetsEmptyState extends StatelessWidget {
         subtitle:
             'Add one of our widgets to get started and view your business operations.',
       ),
+    );
+  }
+}
+
+
+/// Right-column card listing the batches that expired or are about to.
+class DashboardExpiringSoonSideWidget extends StatelessWidget {
+  const DashboardExpiringSoonSideWidget({
+    required this.inventory,
+    this.onSeeMore,
+    super.key,
+  });
+
+  final DashboardInventoryModel inventory;
+  final VoidCallback? onSeeMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = inventory.expiringItems.take(3).toList();
+
+    return DashboardSideWidgetTile(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Expiring Soon',
+                  style: DashboardTypography.sideWidgetTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: onSeeMore,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('See More', style: DashboardTypography.link),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (rows.isEmpty)
+            const Row(
+              children: [
+                Icon(
+                  Icons.check_circle_outline,
+                  size: AppIconSize.sm,
+                  color: DashboardColors.incoming,
+                ),
+                SizedBox(width: AppSpacing.xs + 2),
+                Expanded(
+                  child: Text(
+                    'Nothing expiring soon',
+                    style: DashboardTypography.metadata,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            )
+          else
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0)
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: DashboardColors.divider,
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: _ExpiringRow(row: rows[i]),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ExpiringRow extends StatelessWidget {
+  const _ExpiringRow({required this.row});
+
+  final ExpiringStockRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final urgent =
+        row.status == ExpiryStatus.expired ||
+        row.status == ExpiryStatus.critical;
+    final color = urgent ? DashboardColors.outgoing : const Color(0xFFB45309);
+    final label = row.daysLeft < 0 ? 'Expired' : '${row.daysLeft}d';
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            row.itemName,
+            style: DashboardTypography.supportingLabel.copyWith(
+              color: AppColors.textPrimary,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        Text(
+          label,
+          style: DashboardTypography.supportingLabel.copyWith(
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,8 +1,10 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/price_amount_in_words_hint.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/widgets/forms/forms.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -18,8 +20,6 @@ class TierPricingSection extends StatelessWidget {
     required this.onRemoveTierPrice,
     required this.onAddTierPrice,
     this.apiTierLabels,
-    this.onCustomizeTierNames,
-    this.decimalInputFormatter,
     super.key,
   });
 
@@ -31,15 +31,10 @@ class TierPricingSection extends StatelessWidget {
   final ValueChanged<String> onRemoveTierPrice;
   final VoidCallback onAddTierPrice;
   final Map<String, String>? apiTierLabels;
-  final VoidCallback? onCustomizeTierNames;
-  final TextInputFormatter? decimalInputFormatter;
 
-  static final _defaultDecimalFormatter = FilteringTextInputFormatter.allow(
-    RegExp(r'^\d*\.?\d*'),
-  );
-
-  List<TextInputFormatter> get _formatters => [
-    decimalInputFormatter ?? _defaultDecimalFormatter,
+  /// Same amount format as the item price fields (Indian grouping).
+  static const List<TextInputFormatter> _formatters = [
+    indianItemPriceInputFormatter,
   ];
 
   List<String> _tierOptionsFor(ItemTierPriceRow row) {
@@ -48,7 +43,11 @@ class TierPricingSection extends StatelessWidget {
         .map((entry) => entry.tierKey)
         .toSet();
     final options = PriceTier.all
-        .where((tier) => tier == row.tierKey || !used.contains(tier))
+        .where(
+          (tier) =>
+              tier == row.tierKey ||
+              (PriceTier.selectable.contains(tier) && !used.contains(tier)),
+        )
         .map(
           (tier) => PriceTier.labelFor(tier, apiTierLabels: apiTierLabels),
         )
@@ -57,25 +56,22 @@ class TierPricingSection extends StatelessWidget {
   }
 
   String get _emptyStateMessage {
-    final extraTiers = PriceTier.all
-        .where((tier) => tier != PriceTier.retail)
-        .map((tier) => PriceTier.labelFor(tier, apiTierLabels: apiTierLabels))
-        .join(', ');
-    return 'No tier prices added. Use "+ Add Tier" to set $extraTiers prices.';
+    final tiers = PriceTier.selectable.map(PriceTier.labelFor).join(' or ');
+    return 'No tier prices added. Use "+ Add Tier" to set $tiers prices.';
   }
 
   @override
   Widget build(BuildContext context) {
-    final canAddMore = tierPrices.length < PriceTier.all.length;
+    final canAddMore = tierPrices.length < PriceTier.selectable.length;
 
     return FormSection(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          const Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Tier Pricing',
                   style: TextStyle(
@@ -85,20 +81,6 @@ class TierPricingSection extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onCustomizeTierNames != null)
-                TextButton(
-                  onPressed: onCustomizeTierNames,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text(
-                    'Customize names',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: FormSpacing.row),
@@ -126,7 +108,7 @@ class TierPricingSection extends StatelessWidget {
                       apiTierLabels: apiTierLabels,
                       priceController: priceControllerFor(
                         row.id,
-                        row.price == 0 ? '' : row.price.toString(),
+                        formatIndianItemPriceField(row.price),
                       ),
                       formatters: _formatters,
                       onTierChanged: (label) => onUpdateTierPrice(
@@ -138,7 +120,7 @@ class TierPricingSection extends StatelessWidget {
                       ),
                       onPriceChanged: (value) => onUpdateTierPrice(
                         row.id,
-                        price: double.tryParse(value) ?? 0,
+                        price: parseIndianItemPriceInput(value),
                       ),
                       onRemove: () => onRemoveTierPrice(row.id),
                     ),
@@ -190,6 +172,14 @@ class _TierPricingHeader extends StatelessWidget {
             flex: 4,
             child: Text(
               'Price',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+          SizedBox(width: 8),
+          Expanded(
+            flex: 5,
+            child: Text(
+              'Amount in words',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
@@ -246,12 +236,26 @@ class _TierPricingRow extends StatelessWidget {
             flex: 4,
             child: SaleTextField(
               controller: priceController,
-              hint: '0.00',
+              hint: '0',
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
               inputFormatters: formatters,
               onChanged: onPriceChanged,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 5,
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: priceController,
+              builder: (context, value, _) => Align(
+                alignment: Alignment.centerLeft,
+                child: PriceAmountInWordsHint(
+                  amount: parseIndianItemPriceInput(value.text),
+                  enabled: true,
+                ),
+              ),
             ),
           ),
           IconButton(

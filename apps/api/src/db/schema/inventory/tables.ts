@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   index,
   integer,
@@ -38,6 +39,9 @@ export const categories = pgTable(
     ...syncedBusinessColumns,
     businessId: businessId(),
     name: text('name').notNull(),
+    parentCategoryId: uuid('parent_category_id').references(
+      (): AnyPgColumn => categories.id,
+    ),
   },
   (table) => [
     syncPullIndex(
@@ -128,6 +132,7 @@ export const items = pgTable(
     itemType: itemTypeEnum('item_type').notNull().default('product'),
     hasStockTracking: boolean('has_stock_tracking').notNull().default(true),
     categoryId: uuid('category_id').references(() => categories.id),
+    subcategoryId: uuid('subcategory_id').references(() => categories.id),
     brandId: uuid('brand_id').references(() => brands.id),
     hsnCode: text('hsn_code'),
     barcode: text('barcode'),

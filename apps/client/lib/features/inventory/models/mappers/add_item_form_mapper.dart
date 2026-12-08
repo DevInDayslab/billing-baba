@@ -56,6 +56,7 @@ abstract final class AddItemFormMapper {
       hsnCode: form.hsn.trim().isEmpty ? null : form.hsn.trim(),
       barcode: form.itemCode.trim().isEmpty ? null : form.itemCode.trim(),
       categoryId: CategoryMapper.toApiCategoryId(form.categoryId),
+      subcategoryId: form.subcategoryId,
       brandId: form.brandId,
       baseUnit: baseUnitShortName,
       salePrice: _formatMoney(form.salePrice),
@@ -131,6 +132,8 @@ abstract final class AddItemFormMapper {
       categoryId: CategoryMapper.toApiCategoryId(form.categoryId),
       clearCategory:
           form.categoryId == null || form.categoryId == uncategorizedCategoryId,
+      subcategoryId: form.subcategoryId,
+      clearSubcategory: form.subcategoryId == null,
       brandId: form.brandId,
       clearBrand: form.brandId == null,
       baseUnit: baseUnitShortName,

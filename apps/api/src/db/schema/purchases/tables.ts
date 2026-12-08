@@ -149,6 +149,9 @@ export const purchaseDocumentLines = pgTable(
     cessRate: money('cess_rate').notNull().default('0'),
     cessAmount: money('cess_amount').notNull().default('0'),
     lineTotal: money('line_total').notNull(),
+    batchNo: text('batch_no'),
+    expDate: text('exp_date'),
+    mfgDate: text('mfg_date'),
     sortOrder: integer('sort_order').notNull().default(0),
   },
   (table) => [

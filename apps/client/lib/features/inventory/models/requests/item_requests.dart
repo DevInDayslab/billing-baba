@@ -103,6 +103,7 @@ class CreateItemRequest {
     this.hsnCode,
     this.barcode,
     this.categoryId,
+    this.subcategoryId,
     this.brandId,
     this.shortName,
     this.alias,
@@ -130,6 +131,7 @@ class CreateItemRequest {
   final String? hsnCode;
   final String? barcode;
   final String? categoryId;
+  final String? subcategoryId;
   final String? brandId;
   final String? shortName;
   final String? alias;
@@ -160,6 +162,7 @@ class CreateItemRequest {
       if (hsnCode != null && hsnCode!.isNotEmpty) 'hsn_code': hsnCode,
       if (barcode != null && barcode!.isNotEmpty) 'barcode': barcode,
       if (categoryId != null) 'category_id': categoryId,
+      if (subcategoryId != null) 'subcategory_id': subcategoryId,
       if (brandId != null) 'brand_id': brandId,
       if (shortName != null && shortName!.isNotEmpty) 'short_name': shortName,
       if (alias != null && alias!.isNotEmpty) 'alias': alias,
@@ -197,6 +200,8 @@ class UpdateItemRequest {
     this.barcode,
     this.categoryId,
     this.clearCategory = false,
+    this.subcategoryId,
+    this.clearSubcategory = false,
     this.brandId,
     this.clearBrand = false,
     this.shortName,
@@ -230,6 +235,8 @@ class UpdateItemRequest {
   final String? barcode;
   final String? categoryId;
   final bool clearCategory;
+  final String? subcategoryId;
+  final bool clearSubcategory;
   final String? brandId;
   final bool clearBrand;
   final String? shortName;
@@ -266,6 +273,11 @@ class UpdateItemRequest {
       json['category_id'] = null;
     } else if (categoryId != null) {
       json['category_id'] = categoryId;
+    }
+    if (clearSubcategory) {
+      json['subcategory_id'] = null;
+    } else if (subcategoryId != null) {
+      json['subcategory_id'] = subcategoryId;
     }
     if (clearBrand) {
       json['brand_id'] = null;

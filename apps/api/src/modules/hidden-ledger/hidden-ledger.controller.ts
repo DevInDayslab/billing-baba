@@ -1,7 +1,11 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import { AppError } from '../../shared/errors/app-error';
-import { sendData, sendPaginated } from '../../shared/http/response';
+import {
+  sendData,
+  sendPaginated,
+  toPaginatedResult,
+} from '../../shared/http/response';
 import {
   formatZodError,
   requireAuthContext,
@@ -29,7 +33,14 @@ export function createHiddenLedgerController() {
           request.role,
           query,
         );
-        return sendPaginated(reply, result.data, result.meta);
+        const paginated = toPaginatedResult(result.data, result.meta);
+        return reply.status(200).send({
+          data: paginated.data,
+          meta: {
+            ...paginated.meta,
+            total_remaining: result.meta.total_remaining,
+          },
+        });
       } catch (error) {
         if (error instanceof ZodError) {
           throw new AppError(

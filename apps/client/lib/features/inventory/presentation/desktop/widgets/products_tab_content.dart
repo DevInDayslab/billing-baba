@@ -14,6 +14,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_item_workspace.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -131,6 +132,14 @@ class ProductsTabContent extends ConsumerWidget {
                       editItem: item,
                     ),
                   );
+                case 'Clone':
+                  unawaited(
+                    showAddItemDialog(
+                      context,
+                      initialType: item.type,
+                      cloneFrom: item,
+                    ),
+                  );
                 case 'Delete':
                   unawaited(_confirmDelete(context, ref, item));
               }
@@ -147,25 +156,13 @@ Future<void> _confirmDelete(
   WidgetRef ref,
   InventoryItem item,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete item?'),
-      content: Text('Delete "${item.name}"?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  final confirmed = await showConfirmDeleteDialog(
+    context,
+    title: 'Delete item?',
+    message: 'Delete "${item.name}"?',
   );
 
-  if (confirmed != true || !context.mounted) return;
+  if (!confirmed || !context.mounted) return;
 
   final error = await ref
       .read(inventoryItemsProvider.notifier)

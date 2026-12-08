@@ -6,6 +6,7 @@ import 'package:billing_baba/features/documents/data/local_document_number_servi
 import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/inventory/data/inventory_document_stock_applier.dart';
 import 'package:billing_baba/features/sales/data/sales_document_payload_builder.dart';
+import 'package:billing_baba/features/sales/data/sale_batch_allocator.dart';
 import 'package:billing_baba/features/sales/data/sales_local_data_source.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sales_document_draft_input.dart';
@@ -47,6 +48,7 @@ class SalesInvoiceCommandRepository {
     this._settingsReader,
     this._deviceIdReader,
     this._stockApplier,
+    this._batchAllocator,
   });
 
   final SalesLocalDataSource _local;
@@ -56,6 +58,7 @@ class SalesInvoiceCommandRepository {
   final String Function() _businessIdReader;
   final String? Function()? _deviceIdReader;
   final InventoryDocumentStockApplier? _stockApplier;
+  final SaleBatchAllocator? _batchAllocator;
 
   String _requireBusinessId() {
     final id = _businessIdReader().trim();
@@ -149,6 +152,7 @@ class SalesInvoiceCommandRepository {
           size: tracking.size,
           freeQuantity: SaleLineTrackingCodec.freeQuantityStorage(item),
           packetCount: SaleLineTrackingCodec.packetCountStorage(item),
+          batchAllocations: tracking.batchAllocations,
           sortOrder: sortOrder++,
           syncVersion: 0,
           isDeleted: false,
@@ -301,6 +305,20 @@ class SalesInvoiceCommandRepository {
       payments: payments,
     );
 
+    // Pin the godown and the batches this document takes stock from.
+    final documentGodown = await _batchAllocator?.resolveGodown(
+      businessId: businessId,
+      documentId: documentId,
+      godownId: godownId,
+    );
+    final allocationChanges =
+        await _batchAllocator?.allocate(
+          businessId: businessId,
+          document: document,
+          godownId: godownId,
+        ) ??
+        const <String, String?>{};
+
     await _local.upsertDocument(
       id: documentId,
       businessId: businessId,
@@ -317,6 +335,9 @@ class SalesInvoiceCommandRepository {
       documentDate: document.documentDate,
       convertedFromId: document.convertedFromId,
       notes: document.notes,
+      godownId: documentGodown != null && documentGodown.isNotEmpty
+          ? documentGodown
+          : await _local.getDocumentGodownId(documentId),
       paidAmount: paidAmount,
       paymentMode: paymentMode,
       syncVersion: await _local.getHeaderSyncVersion(documentId) ?? 0,
@@ -324,6 +345,19 @@ class SalesInvoiceCommandRepository {
       updatedAt: now,
       deviceId: _deviceIdReader?.call(),
     );
+
+    for (final change in allocationChanges.entries) {
+      await _syncQueue.enqueueRowMutation(
+        businessId: businessId,
+        entityType: _salesDocumentLinesEntity,
+        entityId: change.key,
+        operation: SyncQueueOperation.update,
+        payload: {'batch_allocations': change.value},
+        deviceId: _deviceIdReader?.call(),
+        priority: SyncQueuePriority.high,
+        clientUpdatedAt: now,
+      );
+    }
 
     final commandPayload = <String, dynamic>{
       'document_id': documentId,

@@ -1,6 +1,8 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
 import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/brands_tab_content.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/categories_tab_content.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/products_tab_content.dart';
@@ -54,13 +56,53 @@ class _ItemsPageState extends ConsumerState<DesktopItemsPage>
     super.dispose();
   }
 
+  /// Tab indices allowed by the "What do you sell?" item setting.
+  List<int> _visibleTabIndices(ItemTypeScope scope) => [
+    for (var i = 0; i < _itemsTabs.length; i++)
+      if (!(i == inventoryProductsTabIndex && !scope.allowsProducts) &&
+          !(i == inventoryServicesTabIndex && !scope.allowsServices))
+        i,
+  ];
+
+  /// Moves to the first visible tab when the active one was hidden.
+  void _ensureTabVisible(ItemTypeScope scope, int index) {
+    final visible = _visibleTabIndices(scope);
+    if (visible.contains(index)) return;
+    ref.read(inventoryItemsTabIndexProvider.notifier).tabIndex = visible.first;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final scope =
+        ref.watch(itemSettingsProvider).value?.itemTypeScope ??
+        ItemTypeScope.productsAndServices;
+    final visibleTabs = _visibleTabIndices(scope);
+
+    ref.listen<ItemTypeScope>(
+      itemSettingsProvider.select(
+        (a) => a.value?.itemTypeScope ?? ItemTypeScope.productsAndServices,
+      ),
+      (previous, next) {
+        _ensureTabVisible(next, ref.read(inventoryItemsTabIndexProvider));
+      },
+    );
+
     ref.listen<int>(inventoryItemsTabIndexProvider, (previous, next) {
+      if (!visibleTabs.contains(next)) {
+        _ensureTabVisible(scope, next);
+        return;
+      }
       if (_tabController.index != next && mounted) {
         _tabController.animateTo(next);
       }
     });
+
+    // Cover the initial build, where the stored tab may already be hidden.
+    if (!visibleTabs.contains(_tabController.index)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ensureTabVisible(scope, _tabController.index);
+      });
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -79,7 +121,7 @@ class _ItemsPageState extends ConsumerState<DesktopItemsPage>
                 builder: (context, _) {
                   return Row(
                     children: [
-                      for (var i = 0; i < _itemsTabs.length; i++)
+                      for (final i in visibleTabs)
                         Expanded(
                           child: _ItemsTabButton(
                             spec: _itemsTabs[i],

@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
@@ -42,11 +41,11 @@ import 'package:billing_baba/features/inventory/data/unit_conversion_master_repo
 import 'package:billing_baba/features/inventory/data/unit_local_source.dart';
 import 'package:billing_baba/features/inventory/data/unit_master_repository.dart';
 import 'package:billing_baba/features/inventory/inventory_constants.dart';
+import 'package:billing_baba/features/inventory/application/add_item_form_provider.dart' show generateItemCode;
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/brand_model.dart';
 import 'package:billing_baba/features/inventory/models/bulk_item_row_draft.dart';
-import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/dto/category_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
@@ -262,10 +261,16 @@ class InventoryService {
     }
   }
 
-  Future<InventoryCategory> createCategory(String name) async {
+  Future<InventoryCategory> createCategory(
+    String name, {
+    String? parentCategoryId,
+  }) async {
     try {
       final dto = await _repository.createCategory(
-        CreateCategoryRequest(name: name.trim()),
+        CreateCategoryRequest(
+          name: name.trim(),
+          parentCategoryId: parentCategoryId,
+        ),
       );
       return CategoryMapper.fromDto(dto);
     } on DioException catch (error) {
@@ -743,6 +748,7 @@ class InventoryService {
     required String mimeType,
     bool isPrimary = false,
     String? replacesImageId,
+    void Function(double progress)? onProgress,
   }) async {
     final media = _media;
     if (media == null) {
@@ -756,6 +762,7 @@ class InventoryService {
         mimeType: mimeType,
         isPrimary: isPrimary,
         replacesImageId: replacesImageId,
+        onProgress: onProgress,
       );
       return ItemImageMapper.fromUploadResult(result);
     } on DioException catch (error) {
@@ -1542,14 +1549,20 @@ class InventoryService {
     bool onlyWithoutBarcode = true,
   }) async {
     try {
+      final used = <String>{
+        for (final item in items)
+          if ((item.barcode?.trim() ?? '').isNotEmpty) item.barcode!.trim(),
+      };
       for (final item in items) {
         final existing = item.barcode?.trim();
         if (onlyWithoutBarcode && existing != null && existing.isNotEmpty) {
           continue;
         }
+        final code = generateItemCode(exclude: used);
+        used.add(code);
         await _repository.updateItem(
           item.id,
-          UpdateItemRequest(barcode: _generateItemBarcode()),
+          UpdateItemRequest(barcode: code),
         );
       }
     } on DioException catch (error) {
@@ -1573,46 +1586,28 @@ class InventoryService {
     }
   }
 
-  Future<void> bulkUpdateItems({
-    required List<InventoryItem> items,
-    required BulkItemUpdatePayload payload,
-  }) async {
-    if (!payload.hasChanges) return;
-
-    try {
-      for (final item in items) {
-        final apiCategoryId = payload.categoryId == null
-            ? null
-            : CategoryMapper.toApiCategoryId(payload.categoryId);
-        await _repository.updateItem(
-          item.id,
-          UpdateItemRequest(
-            salePrice: payload.salePrice,
-            purchasePrice: payload.purchasePrice,
-            mrp: payload.mrp,
-            categoryId: apiCategoryId,
-            clearCategory: payload.clearCategory,
-            hsnCode: payload.hsnCode,
-          ),
-        );
-      }
-    } on DioException catch (error) {
-      InventoryErrorMapper.mapAndThrow(error);
-    }
-  }
-
-  Future<void> bulkUpdateItemRows({
+  /// Saves each draft on its own so one bad row does not block the rest.
+  Future<BulkRowUpdateOutcome> bulkUpdateItemRows({
     required List<BulkItemRowDraft> drafts,
   }) async {
-    if (drafts.isEmpty) return;
+    final updatedIds = <String>[];
+    final failures = <String>[];
+    if (drafts.isEmpty) return BulkRowUpdateOutcome(updatedIds, failures);
 
-    final defaultGodown = await getDefaultGodown();
-    final defaultGodownId = defaultGodown?.id;
+    final defaultGodownId = (await getDefaultGodown())?.id;
 
-    try {
-      for (final draft in drafts) {
-        if (!draft.hasAnyChanges) continue;
+    for (final draft in drafts) {
+      if (!draft.hasAnyChanges) continue;
+      final label = draft.name.trim().isEmpty ? 'Item' : draft.name.trim();
 
+      if (draft.needsGodown && defaultGodownId == null) {
+        failures.add(
+          '$label: no default godown, so opening stock / location cannot be saved.',
+        );
+        continue;
+      }
+
+      try {
         Map<String, String>? existingCustomFields;
         if (draft.pricingTaxModesChanged) {
           final detail = await fetchItemDetailDto(draft.itemId);
@@ -1621,27 +1616,20 @@ class InventoryService {
           );
         }
 
-        final apiCategoryId = draft.categoryId == null
-            ? null
-            : CategoryMapper.toApiCategoryId(draft.categoryId);
-
         final request = draft.buildUpdateRequest(
-          apiCategoryId: apiCategoryId,
           defaultGodownId: defaultGodownId,
           existingCustomFields: existingCustomFields,
         );
         if (request == null) continue;
         await _repository.updateItem(draft.itemId, request);
+        updatedIds.add(draft.itemId);
+      } on DioException catch (error) {
+        failures.add('$label: ${InventoryErrorMapper.messageFor(error)}');
+      } catch (error) {
+        failures.add('$label: ${InventoryErrorMapper.messageFor(error)}');
       }
-    } on DioException catch (error) {
-      InventoryErrorMapper.mapAndThrow(error);
     }
-  }
-
-  String _generateItemBarcode() {
-    final timestamp = DateTime.now().microsecondsSinceEpoch;
-    final suffix = Random().nextInt(9000) + 1000;
-    return '$timestamp$suffix';
+    return BulkRowUpdateOutcome(updatedIds, failures);
   }
 
   Future<void> moveItemsToBrand({
@@ -1764,4 +1752,12 @@ class InventoryService {
 
     return all;
   }
+}
+
+/// Result of a bulk grid save: which rows saved and why the others did not.
+class BulkRowUpdateOutcome {
+  const BulkRowUpdateOutcome(this.updatedIds, this.failures);
+
+  final List<String> updatedIds;
+  final List<String> failures;
 }

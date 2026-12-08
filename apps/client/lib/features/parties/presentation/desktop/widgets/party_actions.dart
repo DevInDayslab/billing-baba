@@ -115,9 +115,10 @@ abstract final class PartyActions {
 
         if (confirmed != true || !context.mounted) return;
 
-        final action = await ref
-            .read(partyListProvider.notifier)
-            .deleteParty(party.id);
+        // Parties with transactions or any balance must never be deleted.
+        final action = status.canDelete
+            ? await ref.read(partyListProvider.notifier).deleteParty(party.id)
+            : await _deactivate(ref, party.id);
 
         if (!context.mounted) return;
         onSuccess?.call();
@@ -171,6 +172,14 @@ abstract final class PartyActions {
         return;
       }
     }
+  }
+
+  static Future<PartyDeleteAction> _deactivate(
+    WidgetRef ref,
+    String partyId,
+  ) async {
+    await ref.read(partyListProvider.notifier).deactivateParty(partyId);
+    return PartyDeleteAction.deactivated;
   }
 
   static Future<void> restore(

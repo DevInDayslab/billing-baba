@@ -5,6 +5,7 @@ import 'package:billing_baba/features/utilities/application/import_parties_excel
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_business_data_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_from_vyapar_shell.dart'
     show ImportBackupSource;
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_catalog_excel_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_excel_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_from_business_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_items_library_content.dart';
@@ -16,14 +17,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// Which section of the import hub to show first.
-enum ImportFocus { everything, parties, items }
+enum ImportFocus { everything, parties, items, services }
 
 /// The one place to bring data in: switch from another app, or add parties
 /// or items from Excel, another business, barcodes or the library.
 class ImportDataPage extends ConsumerStatefulWidget {
-  const ImportDataPage({this.focus = ImportFocus.everything, super.key});
+  const ImportDataPage({
+    this.focus = ImportFocus.everything,
+    this.autoOpen,
+    super.key,
+  });
 
   final ImportFocus focus;
+
+  /// Opens this catalog import flow straight away.
+  final ImportCatalogKind? autoOpen;
 
   @override
   ConsumerState<ImportDataPage> createState() => _ImportDataPageState();
@@ -40,6 +48,27 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
     ImportBackupSource.tally,
     ImportBackupSource.busy,
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    final kind = widget.autoOpen;
+    if (kind != null) _flow = _catalogFlow(kind);
+  }
+
+  _FlowBuilder _catalogFlow(ImportCatalogKind kind) {
+    if (kind == ImportCatalogKind.services) {
+      return (back) => ImportItemsExcelContent(onBack: back, servicesOnly: true);
+    }
+    return (back) => ImportCatalogExcelContent(kind: kind, onBack: back);
+  }
+
+  void _openCatalog(ImportCatalogKind kind) {
+    if (kind == ImportCatalogKind.services) {
+      ref.read(importItemsExcelProvider.notifier).reset();
+    }
+    _open(_catalogFlow(kind));
+  }
 
   void _open(_FlowBuilder flow) => setState(() => _flow = flow);
   void _back() => setState(() => _flow = null);
@@ -103,6 +132,37 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
     ),
   ];
 
+  List<_Option> get _catalogOptions => [
+    _Option(
+      icon: Icons.handyman_outlined,
+      color: const Color(0xFF16A34A),
+      title: 'Services',
+      text: 'Upload a sheet of services with prices and tax.',
+      onTap: () => _openCatalog(ImportCatalogKind.services),
+    ),
+    _Option(
+      icon: Icons.grid_view_rounded,
+      color: const Color(0xFF0EA5E9),
+      title: 'Categories',
+      text: 'Upload a sheet of category names.',
+      onTap: () => _openCatalog(ImportCatalogKind.categories),
+    ),
+    _Option(
+      icon: Icons.sell_outlined,
+      color: const Color(0xFFD97706),
+      title: 'Brands',
+      text: 'Upload a sheet of brand names.',
+      onTap: () => _openCatalog(ImportCatalogKind.brands),
+    ),
+    _Option(
+      icon: Icons.straighten_rounded,
+      color: const Color(0xFF7C3AED),
+      title: 'Units',
+      text: 'Upload a sheet of units and short names.',
+      onTap: () => _openCatalog(ImportCatalogKind.units),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final flow = _flow;
@@ -142,10 +202,19 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
         children: [for (final o in _itemOptions) _OptionTile(option: o)],
       ),
     );
+    final services = _Section(
+      title: 'Add services, categories, brands & units',
+      subtitle: 'Set up your catalog from Excel sheets.',
+      child: _Grid(
+        minTileWidth: 200,
+        children: [for (final o in _catalogOptions) _OptionTile(option: o)],
+      ),
+    );
     final sections = switch (widget.focus) {
-      ImportFocus.everything => [apps, parties, items],
-      ImportFocus.parties => [parties, apps, items],
-      ImportFocus.items => [items, apps, parties],
+      ImportFocus.everything => [apps, parties, items, services],
+      ImportFocus.parties => [parties, apps, items, services],
+      ImportFocus.items => [items, services, apps, parties],
+      ImportFocus.services => [services, items, apps, parties],
     };
 
     return ColoredBox(

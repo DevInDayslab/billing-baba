@@ -1,30 +1,16 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/parties/models/delete_status_response.dart';
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:flutter/material.dart';
 
 Future<bool?> showPartyDeleteDialog(
   BuildContext context, {
   required String partyName,
 }) {
-  return showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete Party'),
-      content: Text(
-        'Delete "$partyName"?\n\nThis action cannot be undone.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.error),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  return showConfirmDeleteDialog(
+    context,
+    title: 'Delete party?',
+    message: 'Delete "$partyName"?\n\nThis action cannot be undone.',
   );
 }
 
@@ -62,7 +48,11 @@ Future<bool?> showPartyInactiveDialog(
               ...lines.map(
                 (line) => Padding(
                   padding: const EdgeInsets.only(bottom: 2),
-                  child: Text('• ${line.count} ${line.label}'),
+                  child: Text(
+                    line.label.endsWith('balance')
+                        ? '• ${line.label}'
+                        : '• ${line.count} ${line.label}',
+                  ),
                 ),
               ),
             ],

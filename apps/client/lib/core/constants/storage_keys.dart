@@ -60,6 +60,7 @@ abstract final class StorageKeys {
       'sale_invoice_table_column_visibility';
   static const transactionTableColumnWidths = 'transaction_table_column_widths';
   static const itemSettings = 'item_settings';
+  static const expiryTrackingSettings = 'expiry_tracking_settings';
   static const generalSettings = 'general_settings';
   static const partySettings = 'party_settings';
   static const accountingSettings = 'accounting_settings';

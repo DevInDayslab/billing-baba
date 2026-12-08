@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/presentation/mobile/widgets/item_settings/expiry_tracking_mobile_tiles.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_list_section.dart';
@@ -199,6 +200,8 @@ class _ItemSettingsMobilePanelState
                   onChanged: (value) =>
                       _update((s) => s.copyWith(manufacturing: value)),
                 ),
+                const ItemSettingsMobileDivider(),
+                const ExpiryTrackingMobileTiles(),
               ],
             ),
           ],

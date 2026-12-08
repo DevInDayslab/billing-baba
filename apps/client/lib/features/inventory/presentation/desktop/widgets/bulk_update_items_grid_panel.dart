@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/models/add_item_form_model.dart'
 import 'package:billing_baba/features/inventory/models/bulk_item_row_draft.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/models/mappers/category_mapper.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_search_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:flutter/material.dart';
@@ -70,8 +71,14 @@ class _BulkUpdateItemsGridPanelState
   BulkUpdateItemsTab _tab = BulkUpdateItemsTab.pricing;
   final _selectedIds = <String>{};
   final _drafts = <String, BulkItemRowDraft>{};
+
+  /// Bumped per row whenever its draft is discarded so the text fields rebuild.
+  final _generation = <String, int>{};
   var _searchQuery = '';
   var _isSaving = false;
+  var _selectedOnly = false;
+  var _modifiedOnly = false;
+  String? _categoryFilter;
 
   List<InventoryItem> _eligibleItems(List<InventoryItem> all) {
     return all.where((item) => item.type == widget.itemType).toList()
@@ -84,57 +91,134 @@ class _BulkUpdateItemsGridPanelState
     }
   }
 
-  int get _pricingUpdates => _drafts.values.fold(
+  void _discardDraft(String id) {
+    _drafts.remove(id);
+    _generation[id] = (_generation[id] ?? 0) + 1;
+  }
+
+  void _clearAll() {
+    for (final id in _drafts.keys.toList()) {
+      _discardDraft(id);
+    }
+    _selectedIds.clear();
+  }
+
+  Iterable<BulkItemRowDraft> get _selectedDrafts =>
+      _drafts.values.where((draft) => _selectedIds.contains(draft.itemId));
+
+  int get _pricingUpdates => _selectedDrafts.fold(
     0,
     (sum, draft) => sum + draft.pricingChangeCount,
   );
 
   int get _stockUpdates =>
-      _drafts.values.fold(0, (sum, draft) => sum + draft.stockChangeCount);
+      _selectedDrafts.fold(0, (sum, draft) => sum + draft.stockChangeCount);
 
-  int get _infoUpdates => _drafts.values.fold(
+  int get _infoUpdates => _selectedDrafts.fold(
     0,
     (sum, draft) => sum + draft.itemInformationChangeCount,
   );
 
-  bool get _canUpdate {
-    if (_selectedIds.isEmpty) return false;
-    return _drafts.values.any(
-      (draft) => _selectedIds.contains(draft.itemId) && draft.hasAnyChanges,
+  bool get _canUpdate => _selectedDrafts.any((draft) => draft.hasAnyChanges);
+
+  bool get _filtersActive =>
+      _selectedOnly || _modifiedOnly || _categoryFilter != null;
+
+  void _onFilterPicked(String value) {
+    setState(() {
+      switch (value) {
+        case 'selected':
+          _selectedOnly = !_selectedOnly;
+        case 'modified':
+          _modifiedOnly = !_modifiedOnly;
+        case 'reset':
+          _selectedOnly = false;
+          _modifiedOnly = false;
+          _categoryFilter = null;
+        case 'cat:all':
+          _categoryFilter = null;
+        default:
+          if (value.startsWith('cat:')) {
+            _categoryFilter = value.substring(4);
+          }
+      }
+    });
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<bool> _confirm(int count) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm update'),
+        content: Text(
+          'Update $count ${count == 1 ? 'item' : 'items'}? '
+          'Only the cells you changed will be saved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Update Items'),
+          ),
+        ],
+      ),
     );
+    return result == true;
   }
 
   Future<void> _apply() async {
     if (!_canUpdate || _isSaving) return;
-    final drafts = _drafts.values
-        .where(
-          (draft) => _selectedIds.contains(draft.itemId) && draft.hasAnyChanges,
-        )
-        .toList();
+    final drafts = _selectedDrafts.where((d) => d.hasAnyChanges).toList();
     if (drafts.isEmpty) return;
 
+    for (final draft in drafts) {
+      final problem = draft.validate();
+      if (problem != null) {
+        final name = draft.name.trim().isEmpty ? 'An item' : draft.name.trim();
+        _showSnack('$name: $problem');
+        return;
+      }
+    }
+
+    if (!await _confirm(drafts.length) || !mounted) return;
+
     setState(() => _isSaving = true);
-    final error = await ref
+    final outcome = await ref
         .read(inventoryItemsProvider.notifier)
         .bulkUpdateItemRows(drafts: drafts);
     if (!mounted) return;
-    setState(() => _isSaving = false);
-    if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error)),
-      );
+    setState(() {
+      _isSaving = false;
+      for (final id in outcome.updatedIds) {
+        _discardDraft(id);
+        _selectedIds.remove(id);
+      }
+    });
+
+    final saved = outcome.updatedIds.length;
+    if (outcome.failures.isEmpty) {
+      if (!widget.embedded) Navigator.of(context).pop();
+      _showSnack('Updated $saved item(s).');
       return;
     }
-    if (!widget.embedded) {
-      Navigator.of(context).pop();
-    } else {
-      setState(() {
-        _selectedIds.clear();
-        _drafts.clear();
-      });
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Updated ${drafts.length} item(s).')),
+    final shown = outcome.failures.take(2).join(' | ');
+    final more = outcome.failures.length > 2
+        ? ' (+${outcome.failures.length - 2} more)'
+        : '';
+    _showSnack(
+      saved > 0
+          ? 'Updated $saved item(s). Failed ${outcome.failures.length}: $shown$more'
+          : 'Update failed: $shown$more',
     );
   }
 
@@ -151,7 +235,22 @@ class _BulkUpdateItemsGridPanelState
       engine,
       eligible,
       query: _searchQuery,
-    ).toList();
+    ).where((item) {
+      if (_selectedOnly && !_selectedIds.contains(item.id)) return false;
+      if (_modifiedOnly && !(_drafts[item.id]?.hasAnyChanges ?? false)) {
+        return false;
+      }
+      final filter = _categoryFilter;
+      if (filter != null) {
+        final categoryId = CategoryMapper.toApiCategoryId(item.categoryId);
+        if (filter == uncategorizedCategoryId
+            ? categoryId != null
+            : categoryId != filter) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
 
     final allSelected =
         visible.isNotEmpty &&
@@ -190,7 +289,14 @@ class _BulkUpdateItemsGridPanelState
                   ),
                 ),
                 const SizedBox(width: 12),
-                _BulkUpdateFilterButton(onPressed: () {}),
+                _BulkUpdateFilterButton(
+                  active: _filtersActive,
+                  selectedOnly: _selectedOnly,
+                  modifiedOnly: _modifiedOnly,
+                  categoryFilter: _categoryFilter,
+                  categories: categories,
+                  onPicked: _onFilterPicked,
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -206,7 +312,9 @@ class _BulkUpdateItemsGridPanelState
                   child: visible.isEmpty
                       ? Center(
                           child: Text(
-                            'No items available',
+                            eligible.isEmpty
+                                ? 'No items available'
+                                : 'No matching items',
                             style: InventoryStyles.emptyStateStyle.copyWith(
                               fontWeight: FontWeight.w400,
                             ),
@@ -220,6 +328,7 @@ class _BulkUpdateItemsGridPanelState
                           selectedIds: _selectedIds,
                           allSelected: allSelected,
                           showStockColumns: widget.itemType == ItemType.product,
+                          generationOf: (id) => _generation[id] ?? 0,
                           onToggleAll: () {
                             setState(() {
                               if (allSelected) {
@@ -236,7 +345,10 @@ class _BulkUpdateItemsGridPanelState
                               _selectedIds.remove(id);
                             }
                           }),
-                          onDraftChanged: () => setState(() {}),
+                          onDraftChanged: (id) => setState(() {
+                            // Editing a row selects it so it is actually saved.
+                            _selectedIds.add(id);
+                          }),
                         ),
                 ),
               ),
@@ -260,10 +372,7 @@ class _BulkUpdateItemsGridPanelState
                       ? null
                       : () {
                           if (widget.embedded) {
-                            setState(() {
-                              _selectedIds.clear();
-                              _drafts.clear();
-                            });
+                            setState(_clearAll);
                           } else {
                             Navigator.of(context).pop();
                           }
@@ -404,29 +513,78 @@ class _BulkUpdateHeader extends StatelessWidget {
 }
 
 class _BulkUpdateFilterButton extends StatelessWidget {
-  const _BulkUpdateFilterButton({required this.onPressed});
+  const _BulkUpdateFilterButton({
+    required this.active,
+    required this.selectedOnly,
+    required this.modifiedOnly,
+    required this.categoryFilter,
+    required this.categories,
+    required this.onPicked,
+  });
 
-  final VoidCallback onPressed;
+  final bool active;
+  final bool selectedOnly;
+  final bool modifiedOnly;
+  final String? categoryFilter;
+  final List<InventoryCategory> categories;
+  final ValueChanged<String> onPicked;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: _bulkUpdateBorder),
-      ),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(10),
-        child: const SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(
-            LucideIcons.listFilter,
-            size: 18,
-            color: AppColors.textSecondary,
+    final sorted = categories.where((c) => !c.isUncategorized).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return PopupMenuButton<String>(
+      tooltip: 'Filter',
+      onSelected: onPicked,
+      itemBuilder: (context) => [
+        CheckedPopupMenuItem(
+          value: 'selected',
+          checked: selectedOnly,
+          child: const Text('Selected rows only'),
+        ),
+        CheckedPopupMenuItem(
+          value: 'modified',
+          checked: modifiedOnly,
+          child: const Text('Modified rows only'),
+        ),
+        const PopupMenuDivider(),
+        CheckedPopupMenuItem(
+          value: 'cat:all',
+          checked: categoryFilter == null,
+          child: const Text('All categories'),
+        ),
+        CheckedPopupMenuItem(
+          value: 'cat:$uncategorizedCategoryId',
+          checked: categoryFilter == uncategorizedCategoryId,
+          child: const Text('Uncategorized'),
+        ),
+        for (final category in sorted)
+          CheckedPopupMenuItem(
+            value: 'cat:${category.id}',
+            checked: categoryFilter == category.id,
+            child: Text(category.name),
           ),
+        if (active) ...[
+          const PopupMenuDivider(),
+          const PopupMenuItem(value: 'reset', child: Text('Reset filters')),
+        ],
+      ],
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.primary.withValues(alpha: 0.08)
+              : AppColors.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active ? AppColors.primary : _bulkUpdateBorder,
+          ),
+        ),
+        child: Icon(
+          LucideIcons.listFilter,
+          size: 18,
+          color: active ? AppColors.primary : AppColors.textSecondary,
         ),
       ),
     );
@@ -538,6 +696,7 @@ class _BulkUpdateGrid extends StatelessWidget {
     required this.selectedIds,
     required this.allSelected,
     required this.showStockColumns,
+    required this.generationOf,
     required this.onToggleAll,
     required this.onToggleItem,
     required this.onDraftChanged,
@@ -550,12 +709,44 @@ class _BulkUpdateGrid extends StatelessWidget {
   final Set<String> selectedIds;
   final bool allSelected;
   final bool showStockColumns;
+  final int Function(String id) generationOf;
   final VoidCallback onToggleAll;
   final ValueChanged<String> onToggleItem;
-  final VoidCallback onDraftChanged;
+  final ValueChanged<String> onDraftChanged;
+
+  static const _minGridWidth = 1100.0;
 
   @override
   Widget build(BuildContext context) {
+    if (tab == BulkUpdateItemsTab.stock && !showStockColumns) {
+      return Center(
+        child: Text(
+          'Services do not track stock.',
+          style: InventoryStyles.emptyStateStyle.copyWith(
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= _minGridWidth) {
+          return _buildGrid(context);
+        }
+        // Narrow screens (mobile): scroll the wide grid sideways.
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: _minGridWidth,
+            height: constraints.maxHeight,
+            child: _buildGrid(context),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildGrid(BuildContext context) {
     final columns = _columnsForTab(tab, showStockColumns);
     return Column(
       children: [
@@ -608,7 +799,9 @@ class _BulkUpdateGrid extends StatelessWidget {
               final rowColor = isSelected
                   ? _bulkUpdateSelectedRow
                   : (index.isOdd ? _bulkUpdateRowStripe : AppColors.surface);
+              final onChanged = () => onDraftChanged(item.id);
               return ColoredBox(
+                key: ValueKey('${item.id}#${generationOf(item.id)}#${tab.name}'),
                 color: rowColor,
                 child: SizedBox(
                   height: _rowHeight,
@@ -646,7 +839,7 @@ class _BulkUpdateGrid extends StatelessWidget {
                             context,
                             draft,
                             categories,
-                            onDraftChanged,
+                            onChanged,
                           ),
                         ),
                     ],
@@ -789,12 +982,9 @@ class _BulkUpdateGrid extends StatelessWidget {
         _BulkUpdateColumn(
           label: 'CURRENT QTY',
           flex: 3,
-          build: (context, draft, categories, onChanged) => Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              draft.currentQuantity,
-              style: _bulkUpdateFieldTextStyle,
-            ),
+          build: (context, draft, categories, onChanged) => Text(
+            draft.currentQuantity,
+            style: _bulkUpdateFieldTextStyle,
           ),
         ),
         _BulkUpdateColumn(
@@ -817,17 +1007,7 @@ class _BulkUpdateGrid extends StatelessWidget {
               }),
         ),
       ],
-      BulkUpdateItemsTab.stock => [
-        _BulkUpdateColumn(
-          label: 'ITEM NAME *',
-          flex: 1,
-          build: (context, draft, categories, onChanged) =>
-              _textField(draft.name, (v) {
-                draft.name = v;
-                onChanged();
-              }),
-        ),
-      ],
+      BulkUpdateItemsTab.stock => const [],
       BulkUpdateItemsTab.itemInformation => [
         _BulkUpdateColumn(
           label: 'ITEM NAME *',
@@ -953,9 +1133,12 @@ class _BulkUpdateGrid extends StatelessWidget {
     final items = uniqueCategories.values.toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-    var selectedId = draft.categoryId ?? uncategorizedCategoryId;
+    final selectedId = draft.categoryId ?? uncategorizedCategoryId;
+    // Keep a category that is no longer in the list so the value stays valid.
     if (!items.any((category) => category.id == selectedId)) {
-      selectedId = uncategorizedCategoryId;
+      items.add(
+        InventoryCategory(id: selectedId, name: 'Unknown category'),
+      );
     }
 
     return DropdownButtonFormField<String>(
@@ -969,7 +1152,7 @@ class _BulkUpdateGrid extends StatelessWidget {
           DropdownMenuItem(value: category.id, child: Text(category.name)),
       ],
       onChanged: (value) {
-        draft.categoryId = value;
+        draft.categoryId = CategoryMapper.toApiCategoryId(value);
         onChanged();
       },
     );
@@ -1005,11 +1188,10 @@ class _BulkUpdateGrid extends StatelessWidget {
     BulkItemRowDraft draft,
     VoidCallback onChanged,
   ) {
-    const rates = ['', '0', '5', '12', '18', '28'];
-    var selected = draft.taxRate.trim();
-    if (!rates.contains(selected)) {
-      selected = '';
-    }
+    final selected = draft.taxRate.trim();
+    final rates = ['', '0', '5', '12', '18', '28'];
+    // Keep an existing non-standard rate (e.g. 3 or 0.25) selectable.
+    if (!rates.contains(selected)) rates.add(selected);
     return DropdownButtonFormField<String>(
       value: selected,
       isExpanded: true,

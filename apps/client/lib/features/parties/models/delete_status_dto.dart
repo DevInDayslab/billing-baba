@@ -26,6 +26,8 @@ class PartyDeleteReferencesDto {
     required this.payments,
     required this.salesReturns,
     required this.purchaseReturns,
+    this.openingBalance = 0,
+    this.outstandingBalance = 0,
   });
 
   factory PartyDeleteReferencesDto.fromJson(Map<String, dynamic> json) {
@@ -35,6 +37,8 @@ class PartyDeleteReferencesDto {
       payments: _readCount(json['payments']),
       salesReturns: _readCount(json['salesReturns']),
       purchaseReturns: _readCount(json['purchaseReturns']),
+      openingBalance: _readCount(json['openingBalance']),
+      outstandingBalance: _readCount(json['outstandingBalance']),
     );
   }
 
@@ -43,6 +47,8 @@ class PartyDeleteReferencesDto {
   final int payments;
   final int salesReturns;
   final int purchaseReturns;
+  final int openingBalance;
+  final int outstandingBalance;
 
   static int _readCount(Object? value) {
     if (value is int) return value;

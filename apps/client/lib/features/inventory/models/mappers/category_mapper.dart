@@ -9,6 +9,7 @@ abstract final class CategoryMapper {
       id: dto.id,
       name: dto.name,
       itemCount: dto.itemCount,
+      parentId: dto.parentCategoryId,
     );
   }
 
@@ -41,6 +42,7 @@ abstract final class CategoryMapper {
           id: category.id,
           name: category.name,
           itemCount: countsByCategory[category.id] ?? 0,
+          parentId: category.parentId,
         ),
     ];
   }

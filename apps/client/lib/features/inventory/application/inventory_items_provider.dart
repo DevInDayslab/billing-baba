@@ -12,7 +12,6 @@ import 'package:billing_baba/features/inventory/application/item_settings_provid
 import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/bulk_item_row_draft.dart';
-import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/paginated_inventory_items.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
@@ -570,42 +569,25 @@ class InventoryItems extends _$InventoryItems {
     }
   }
 
-  Future<String?> bulkUpdateItems({
-    required List<InventoryItem> items,
-    required BulkItemUpdatePayload payload,
-  }) async {
-    try {
-      final service = await ref.read(inventoryServiceProvider.future);
-      await service.bulkUpdateItems(items: items, payload: payload);
-      await refresh();
-      invalidateDashboard(ref);
-      for (final item in items) {
-        invalidateItemCaches(ref, item.id);
-      }
-      return null;
-    } on InventoryException catch (error) {
-      return error.message;
-    } catch (error) {
-      return InventoryErrorMapper.messageFor(error);
-    }
-  }
-
-  Future<String?> bulkUpdateItemRows({
+  Future<BulkRowUpdateOutcome> bulkUpdateItemRows({
     required List<BulkItemRowDraft> drafts,
   }) async {
     try {
       final service = await ref.read(inventoryServiceProvider.future);
-      await service.bulkUpdateItemRows(drafts: drafts);
-      await refresh();
-      invalidateDashboard(ref);
-      for (final draft in drafts) {
-        invalidateItemCaches(ref, draft.itemId);
+      final outcome = await service.bulkUpdateItemRows(drafts: drafts);
+      if (outcome.updatedIds.isNotEmpty) {
+        await refresh();
+        invalidateDashboard(ref);
+        for (final id in outcome.updatedIds) {
+          invalidateItemCaches(ref, id);
+        }
       }
-      return null;
-    } on InventoryException catch (error) {
-      return error.message;
+      return outcome;
     } catch (error) {
-      return InventoryErrorMapper.messageFor(error);
+      return BulkRowUpdateOutcome(
+        const [],
+        [InventoryErrorMapper.messageFor(error)],
+      );
     }
   }
 
@@ -693,6 +675,7 @@ InventoryItem _itemFromForm(
     quantity: form.openingQty,
     stockValue: form.openingQty * form.atPrice,
     categoryId: form.categoryId,
+    subcategoryId: form.subcategoryId,
     hsnCode: form.hsn.isEmpty ? null : form.hsn,
     barcode: form.itemCode.isEmpty ? null : form.itemCode,
     baseUnitShortName: unit?.shortName ?? 'Pcs',

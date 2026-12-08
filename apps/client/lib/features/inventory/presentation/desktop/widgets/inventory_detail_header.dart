@@ -2,6 +2,7 @@ import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
 import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_item_list_thumbnail.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
@@ -44,6 +45,8 @@ class InventoryDetailHeader extends StatelessWidget {
     decimalDigits: 2,
   );
 
+  static const double _thumbSize = 84;
+
   static const Color _moneyValueColor = inventoryPositiveColor;
   static const Color _outOfStockQuantityColor = Color(0xFFE57373);
 
@@ -52,158 +55,154 @@ class InventoryDetailHeader extends StatelessWidget {
     final left = _leftLines();
     final right = _rightLines();
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.sm,
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border.all(color: inventoryCardBorder),
-          borderRadius: BorderRadius.circular(6),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0D000000),
-              blurRadius: 6,
-              offset: Offset(0, 1),
-            ),
-          ],
+    return ColoredBox(
+      color: AppColors.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm + 2,
+          AppSpacing.md,
+          AppSpacing.sm + 4,
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm + 2,
-            AppSpacing.md,
-            AppSpacing.sm + 4,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InventoryItemListThumbnail(
+              item: item,
+              size: _thumbSize,
+              borderRadius: 8,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: AppEllipsisText(
-                            item.name.toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ),
-                        if (onShareChannelSelected != null) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          Tooltip(
-                            message: 'Share item',
-                            child: ShareMenuButton(
-                              overlayOffset: const Offset(-24, 32),
-                              onChannelSelected: onShareChannelSelected,
-                              child: Transform.flip(
-                                flipX: true,
-                                child: const Icon(
-                                  Icons.reply_outlined,
-                                  size: 18,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: AppEllipsisText(
+                                item.name.toUpperCase(),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.textPrimary,
+                                  letterSpacing: 0.3,
                                 ),
                               ),
                             ),
-                          ),
-                        ] else if (onShare != null) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          IconButton(
-                            onPressed: onShare,
-                            icon: Transform.flip(
-                              flipX: true,
-                              child: const Icon(
-                                Icons.reply_outlined,
-                                size: 18,
-                                color: AppColors.textPrimary,
+                            if (onShareChannelSelected != null) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              Tooltip(
+                                message: 'Share item',
+                                child: ShareMenuButton(
+                                  overlayOffset: const Offset(-24, 32),
+                                  onChannelSelected: onShareChannelSelected,
+                                  child: Transform.flip(
+                                    flipX: true,
+                                    child: const Icon(
+                                      Icons.reply_outlined,
+                                      size: 18,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                            tooltip: 'Share item',
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.all(4),
-                            constraints: const BoxConstraints(
-                              minWidth: 28,
-                              minHeight: 28,
-                            ),
-                          ),
-                        ],
+                            ] else if (onShare != null) ...[
+                              const SizedBox(width: AppSpacing.sm),
+                              IconButton(
+                                onPressed: onShare,
+                                icon: Transform.flip(
+                                  flipX: true,
+                                  child: const Icon(
+                                    Icons.reply_outlined,
+                                    size: 18,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                tooltip: 'Share item',
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.all(4),
+                                constraints: const BoxConstraints(
+                                  minWidth: 28,
+                                  minHeight: 28,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (actionLabel != null && onAction != null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        _InventoryDetailAdjustButton(
+                          label: actionLabel!,
+                          onPressed: onAction,
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                  if (actionLabel != null && onAction != null) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    _InventoryDetailAdjustButton(
-                      label: actionLabel!,
-                      onPressed: onAction,
-                    ),
-                  ],
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final line in left)
+                              InventoryDetailMetaLine(
+                                label: line.label,
+                                value: line.value,
+                                valueColor: line.valueColor,
+                                valueSuffix: line.valueSuffix,
+                                leading: line.leading,
+                              ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            for (final line in right)
+                              InventoryDetailMetaLine(
+                                label: line.label,
+                                value: line.value,
+                                valueColor: line.valueColor,
+                                valueSuffix: line.valueSuffix,
+                                leading: line.leading,
+                                alignEnd: true,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final line in left)
-                          InventoryDetailMetaLine(
-                            label: line.label,
-                            value: line.value,
-                            valueColor: line.valueColor,
-                            valueSuffix: line.valueSuffix,
-                            leading: line.leading,
-                          ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (final line in right)
-                          InventoryDetailMetaLine(
-                            label: line.label,
-                            value: line.value,
-                            valueColor: line.valueColor,
-                            valueSuffix: line.valueSuffix,
-                            leading: line.leading,
-                            alignEnd: true,
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  String? _suffixOrNull(String suffix) => suffix.isEmpty ? null : suffix;
 
   List<_MetaData> _leftLines() {
     return [
       _MetaData(
         label: 'Sale Price',
         value: _formatMoney(item.salePrice),
-        valueSuffix: ' (excl)',
+        valueSuffix: _suffixOrNull(item.salePriceTaxSuffix),
         valueColor: _moneyValueColor,
       ),
       _MetaData(
         label: 'Purchase Price',
         value: _formatMoney(item.purchasePrice),
-        valueSuffix: ' (excl)',
+        valueSuffix: _suffixOrNull(item.purchasePriceTaxSuffix),
         valueColor: _moneyValueColor,
       ),
     ];

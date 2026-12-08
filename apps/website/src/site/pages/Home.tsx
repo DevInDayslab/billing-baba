@@ -105,7 +105,7 @@ function Hero() {
     { icon: 'users', t: 'Know who owes you', d: 'A live ledger for every customer, with a WhatsApp reminder one tap away.' },
   ];
   return (
-    <section className="px-3 pt-[5.5rem] sm:px-5 sm:pt-[6.5rem]">
+    <section className="px-3 pt-[5.5rem] sm:px-5 sm:pt-[1.3rem]">
       <div className="relative mx-auto max-w-[88rem] overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_70px_-50px_rgb(50_26_143/35%)] max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:shadow-none sm:rounded-[2.75rem]">
         <div
           aria-hidden

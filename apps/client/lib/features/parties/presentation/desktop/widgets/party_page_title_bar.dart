@@ -19,7 +19,6 @@ class PartyPageTitleBar extends ConsumerWidget {
     this.onAddParty,
     this.onAddGroup,
     this.onSettingsTap,
-    this.onMoreSelected,
     super.key,
   });
 
@@ -27,8 +26,6 @@ class PartyPageTitleBar extends ConsumerWidget {
   final VoidCallback? onAddParty;
   final VoidCallback? onAddGroup;
   final VoidCallback? onSettingsTap;
-  final ValueChanged<String>? onMoreSelected;
-
   static const _addPartyRed = Color(0xFFE53935);
 
   /// Slightly shorter than [DashboardSpacing.topBarHeight]; control sizes unchanged.
@@ -103,13 +100,6 @@ class PartyPageTitleBar extends ConsumerWidget {
                 ),
               ),
             ),
-          if (!_isHiddenLedgerView)
-            SizedBox(
-              height: _controlHeight,
-              child: Center(
-                child: _MoreMenu(onMoreSelected: onMoreSelected),
-              ),
-            ),
         ],
       ),
     );
@@ -157,10 +147,9 @@ class _AddPartyButton extends StatelessWidget {
   }
 }
 
-class _MoreMenu extends ConsumerWidget {
-  const _MoreMenu({this.onMoreSelected});
-
-  final ValueChanged<String>? onMoreSelected;
+/// Import / export actions for parties, shown beside the party list search.
+class PartyMoreMenu extends ConsumerWidget {
+  const PartyMoreMenu({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -175,25 +164,20 @@ class _MoreMenu extends ConsumerWidget {
       ),
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       iconSize: 18,
-      onSelected:
-          onMoreSelected ??
-          (value) {
-            if (value == 'Import Parties') {
-              context.push(AppRoutes.utilitiesImportParties);
-              return;
-            }
-            if (value == 'Export Parties') {
-              unawaited(startPartiesExport(context, ref));
-              return;
-            }
-            if (value == 'Import from phone') {
-              unawaited(startDesktopPartyContactImport(context, ref));
-              return;
-            }
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('$value coming soon')),
-            );
-          },
+      onSelected: (value) {
+        if (value == 'Import Parties') {
+          unawaited(context.push(AppRoutes.utilitiesImportParties));
+          return;
+        }
+        if (value == 'Export Parties') {
+          unawaited(startPartiesExport(context, ref));
+          return;
+        }
+        if (value == 'Import from phone') {
+          unawaited(startDesktopPartyContactImport(context, ref));
+          return;
+        }
+      },
       itemBuilder: (context) => const [
         PopupMenuItem(
           value: 'Import Parties',

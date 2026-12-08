@@ -35,7 +35,7 @@ final class InventoryCategoriesProvider
 }
 
 String _$inventoryCategoriesHash() =>
-    r'e82f5a0d21610eeb612a40bd5477c1777acec5b7';
+    r'52e10e4bed60224c0b3ac81b7b6e1dd2eecc477d';
 
 abstract class _$InventoryCategories
     extends $AsyncNotifier<List<InventoryCategory>> {

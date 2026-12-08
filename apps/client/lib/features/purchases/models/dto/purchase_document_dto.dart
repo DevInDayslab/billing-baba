@@ -20,6 +20,9 @@ class PurchaseDocumentLineDto {
     required this.sortOrder,
     this.freeQuantity,
     this.packetCount,
+    this.batchNo,
+    this.expDate,
+    this.mfgDate,
   });
 
   factory PurchaseDocumentLineDto.fromJson(Map<String, dynamic> json) {
@@ -39,6 +42,9 @@ class PurchaseDocumentLineDto {
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
       freeQuantity: json['free_quantity'] as String?,
       packetCount: json['packet_count'] as String?,
+      batchNo: json['batch_no'] as String?,
+      expDate: json['exp_date'] as String?,
+      mfgDate: json['mfg_date'] as String?,
     );
   }
 
@@ -57,6 +63,9 @@ class PurchaseDocumentLineDto {
   final int sortOrder;
   final String? freeQuantity;
   final String? packetCount;
+  final String? batchNo;
+  final String? expDate;
+  final String? mfgDate;
 }
 
 class PurchaseDocumentDto {

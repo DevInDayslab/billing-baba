@@ -31,14 +31,14 @@ final class ItemImageEditorRemoved extends ItemImageEditorDialogResult {
 /// Vyapar-style crop dialog — thumbnail rail, free crop, rotate/zoom, backend-ready output.
 Future<ItemImageEditorDialogResult?> showDesktopAddItemImageEditorDialog(
   BuildContext context, {
-  required Uint8List initialBytes,
+  required List<Uint8List> initialImages,
   required int maxNewImages,
 }) {
   return showDialog<ItemImageEditorDialogResult>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => DesktopAddItemImageEditorDialog(
-      initialBytes: initialBytes,
+      initialImages: initialImages,
       maxNewImages: maxNewImages,
     ),
   );
@@ -46,12 +46,12 @@ Future<ItemImageEditorDialogResult?> showDesktopAddItemImageEditorDialog(
 
 class DesktopAddItemImageEditorDialog extends StatefulWidget {
   const DesktopAddItemImageEditorDialog({
-    required this.initialBytes,
+    required this.initialImages,
     required this.maxNewImages,
     super.key,
   });
 
-  final Uint8List initialBytes;
+  final List<Uint8List> initialImages;
   final int maxNewImages;
 
   @override
@@ -62,8 +62,8 @@ class DesktopAddItemImageEditorDialog extends StatefulWidget {
 class _DesktopAddItemImageEditorDialogState
     extends State<DesktopAddItemImageEditorDialog> {
   final _cropController = CropController();
-  final _completed = <Uint8List>[];
-  late Uint8List _currentBytes;
+  final _items = <_EditorItem>[];
+  var _selected = 0;
   var _isCropping = false;
   Completer<Uint8List?>? _pendingCropCompleter;
   var _cropKey = 0;
@@ -71,12 +71,15 @@ class _DesktopAddItemImageEditorDialogState
   @override
   void initState() {
     super.initState();
-    _currentBytes = widget.initialBytes;
+    final limit = widget.maxNewImages < 1 ? 1 : widget.maxNewImages;
+    _items.addAll(widget.initialImages.take(limit).map(_EditorItem.new));
   }
 
-  int get _totalQueued => _completed.length + 1;
+  _EditorItem get _current => _items[_selected];
 
-  bool get _canAddMore => _totalQueued < widget.maxNewImages;
+  Uint8List get _currentBytes => _current.source;
+
+  bool get _canAddMore => _items.length < widget.maxNewImages;
 
   Future<Uint8List?> _cropCurrent() async {
     if (_isCropping) return null;
@@ -110,12 +113,37 @@ class _DesktopAddItemImageEditorDialogState
     }
   }
 
+  /// Replaces the current item's working image and rebuilds the crop surface.
+  /// The new [Crop] (fresh key) loads the bytes itself; the controller is
+  /// re-bound by that widget, so it is not touched here.
   void _reloadCropSurface(Uint8List bytes) {
     setState(() {
-      _currentBytes = bytes;
+      _current.source = bytes;
+      _current.result = null;
       _cropKey++;
     });
-    _cropController.image = bytes;
+  }
+
+  /// Crops the visible image into its slot, then shows image [index].
+  Future<void> _selectItem(int index) async {
+    if (_isCropping || index == _selected) return;
+    final cropped = await _cropCurrent();
+    if (!mounted) return;
+    if (cropped == null) {
+      _showCropError();
+      return;
+    }
+    setState(() {
+      _current.result = cropped;
+      _selected = index;
+      _cropKey++;
+    });
+  }
+
+  void _showCropError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not crop image. Try again.')),
+    );
   }
 
   void _rotateLeft() {
@@ -138,27 +166,24 @@ class _DesktopAddItemImageEditorDialogState
     if (_isCropping) return;
     final picked = await pickMediaImageBytes(context: context);
     if (picked == null || !mounted) return;
+    setState(() => _current.original = picked.bytes);
     _reloadCropSurface(picked.bytes);
   }
 
-  Future<void> _addAnotherImage() async {
+  /// Multi-select picker. Nothing changes if the user cancels or every file
+  /// is rejected; the current image is left exactly as it was.
+  Future<void> _addImages() async {
     if (!_canAddMore || _isCropping) return;
 
-    final cropped = await _cropCurrent();
-    if (!mounted) return;
-    if (cropped == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not crop image. Try again.')),
-      );
-      return;
-    }
+    final picked = await pickMediaImagesBytes(
+      context: context,
+      maxCount: widget.maxNewImages - _items.length,
+    );
+    if (!mounted || picked.isEmpty) return;
 
-    setState(() => _completed.add(cropped));
-
-    final picked = await pickMediaImageBytes(context: context);
-    if (!mounted) return;
-    if (picked == null) return;
-    _reloadCropSurface(picked.bytes);
+    final firstNew = _items.length;
+    setState(() => _items.addAll(picked.map(_EditorItem.new)));
+    await _selectItem(firstNew);
   }
 
   Future<void> _saveAndClose() async {
@@ -167,13 +192,13 @@ class _DesktopAddItemImageEditorDialogState
     final cropped = await _cropCurrent();
     if (!mounted) return;
     if (cropped == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not crop image. Try again.')),
-      );
+      _showCropError();
       return;
     }
+    _current.result = cropped;
 
-    final results = [..._completed, cropped];
+    // Images the user never opened keep their full, uncropped content.
+    final results = [for (final item in _items) item.result ?? item.source];
     Navigator.of(context).pop(ItemImageEditorSaved(results));
   }
 
@@ -210,14 +235,16 @@ class _DesktopAddItemImageEditorDialogState
     );
     if (confirmed != true || !mounted) return;
 
-    if (_completed.isEmpty) {
+    if (_items.length == 1) {
       Navigator.of(context).pop(const ItemImageEditorRemoved());
       return;
     }
 
-    Navigator.of(
-      context,
-    ).pop(ItemImageEditorSaved(List<Uint8List>.from(_completed)));
+    setState(() {
+      _items.removeAt(_selected);
+      if (_selected >= _items.length) _selected = _items.length - 1;
+      _cropKey++;
+    });
   }
 
   @override
@@ -296,12 +323,17 @@ class _DesktopAddItemImageEditorDialogState
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
           children: [
-            for (var i = 0; i < _completed.length; i++)
+            for (var i = 0; i < _items.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _SidebarThumb(bytes: _completed[i], selected: false),
+                child: _SidebarThumb(
+                  bytes: i == _selected
+                      ? _items[i].source
+                      : (_items[i].result ?? _items[i].source),
+                  selected: i == _selected,
+                  onTap: _isCropping ? null : () => unawaited(_selectItem(i)),
+                ),
               ),
-            _SidebarThumb(bytes: _currentBytes, selected: true),
             if (_canAddMore) ...[
               const SizedBox(height: 6),
               Material(
@@ -313,9 +345,7 @@ class _DesktopAddItemImageEditorDialogState
                   ),
                 ),
                 child: InkWell(
-                  onTap: _isCropping
-                      ? null
-                      : () => unawaited(_addAnotherImage()),
+                  onTap: _isCropping ? null : () => unawaited(_addImages()),
                   borderRadius: BorderRadius.circular(6),
                   child: SizedBox(
                     width: _thumbSize,
@@ -450,32 +480,49 @@ class _DesktopAddItemImageEditorDialogState
   }
 }
 
+/// One image in the editor. [original] is what was picked; [source] is what the
+/// crop surface shows (changes with rotate/zoom); [result] is the last crop.
+class _EditorItem {
+  _EditorItem(Uint8List bytes) : original = bytes, source = bytes;
+
+  Uint8List original;
+  Uint8List source;
+  Uint8List? result;
+}
+
 class _SidebarThumb extends StatelessWidget {
   const _SidebarThumb({
     required this.bytes,
     required this.selected,
+    required this.onTap,
   });
 
   final Uint8List bytes;
   final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: selected ? AppColors.primary : const Color(0xFFE0E0E0),
-          width: selected ? 2 : 1,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: selected ? AppColors.primary : const Color(0xFFE0E0E0),
+            width: selected ? 2 : 1,
+          ),
         ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
-        child: Image.memory(
-          bytes,
-          width: _thumbSize,
-          height: _thumbSize,
-          fit: BoxFit.cover,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: Image.memory(
+            bytes,
+            width: _thumbSize,
+            height: _thumbSize,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
         ),
       ),
     );

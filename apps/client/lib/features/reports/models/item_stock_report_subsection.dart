@@ -3,6 +3,7 @@ enum ItemStockReportSubSection {
   itemReportByParty('Item Report By Party'),
   itemWiseProfitLoss('Item Wise Profit And Loss'),
   lowStockSummary('Low Stock Summary'),
+  expiringStock('Expiring Stock'),
   stockDetail('Stock Detail Report'),
   itemDetail('Item Detail'),
   salePurchaseReportByItemCategory('Sale/Purchase Report By Item Category'),

@@ -7,6 +7,7 @@ abstract final class BusinessClientPreferenceKeys {
   static const accounting = StorageKeys.accountingSettings;
   static const gstTax = StorageKeys.gstTaxSettings;
   static const item = StorageKeys.itemSettings;
+  static const expiryTracking = StorageKeys.expiryTrackingSettings;
   static const saleInvoice = StorageKeys.saleInvoiceSettings;
   static const print = StorageKeys.printSettings;
   static const transactionMessages = StorageKeys.transactionMessageSettings;
@@ -21,6 +22,7 @@ abstract final class BusinessClientPreferenceKeys {
     accounting,
     gstTax,
     item,
+    expiryTracking,
     saleInvoice,
     print,
     transactionMessages,

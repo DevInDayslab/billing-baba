@@ -409,6 +409,14 @@ class SalesDocumentSync {
                 existing?.size,
               ),
             ),
+            batchAllocations: Value(
+              pulledValue(
+                payload,
+                'batch_allocations',
+                _str(payload, 'batch_allocations'),
+                existing?.batchAllocations,
+              ),
+            ),
             sortOrder: Value(
               (payload?['sort_order'] as num?)?.toInt() ??
                   existing?.sortOrder ??

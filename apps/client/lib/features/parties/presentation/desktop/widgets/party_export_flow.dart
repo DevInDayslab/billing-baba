@@ -23,10 +23,17 @@ Future<void> startPartiesExport(BuildContext context, WidgetRef ref) async {
   final choice = await showPartyExportFormatDialog(
     context,
     partyCount: parties.length,
+    parties: parties,
   );
   if (choice == null || !context.mounted) return;
+  final ids = choice.partyIds;
   final sheet = buildPartyExportSheet(
-    parties: parties,
+    parties: ids == null
+        ? parties
+        : [
+            for (final p in parties)
+              if (ids.contains(p.id)) p,
+          ],
     registry: ref.read(partyGroupsProvider),
     fields: choice.fields,
   );

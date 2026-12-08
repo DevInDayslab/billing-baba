@@ -1,4 +1,6 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/inventory/domain/expiry_batch_ledger.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/expiry_date_input.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/mobile/widgets/mobile_sale_form_widgets.dart';
@@ -23,6 +25,8 @@ class MobileDocumentLineEditFields {
     this.showFreeQty = false,
     this.showCountReadOnly = false,
     this.countLabel = 'Count',
+    this.showExpiry = false,
+    this.expiryFormatId,
   });
 
   /// Sale / credit note / sale order / challan / estimate-proforma.
@@ -86,11 +90,16 @@ class MobileDocumentLineEditFields {
     required PurchaseLineItemTableSettings table,
     required bool itemWiseTax,
     required bool transactionWiseTax,
+    bool showExpiry = false,
+    String? expiryFormatId,
   }) {
     final merged = purchaseFromTableSettings(table);
     return MobileDocumentLineEditFields(
       showFreeQty: merged.showFreeQty,
       showTaxPercent: itemWiseTax && !transactionWiseTax,
+      showBatch: showExpiry,
+      showExpiry: showExpiry,
+      expiryFormatId: expiryFormatId,
     );
   }
 
@@ -105,6 +114,12 @@ class MobileDocumentLineEditFields {
   final bool showFreeQty;
   final bool showCountReadOnly;
   final String countLabel;
+
+  /// Ask for an expiry date (business-wide expiry tracking).
+  final bool showExpiry;
+
+  /// Item-settings expiry date format (null = dd/mm/yyyy).
+  final String? expiryFormatId;
 
   MobileDocumentLineEditFields copyWithTableSettings(
     SaleLineItemTableSettings table,
@@ -123,6 +138,8 @@ class MobileDocumentLineEditFields {
       countLabel: table.countColumnLabel.isEmpty
           ? 'Count'
           : table.countColumnLabel,
+      showExpiry: showExpiry,
+      expiryFormatId: expiryFormatId,
     );
   }
 }
@@ -139,9 +156,10 @@ class MobileDocumentLineEditDraft {
     this.batchNo = '',
     this.mrp = 0,
     this.description = '',
-    this.priceIsTaxInclusive = false,
+    this.priceIsTaxInclusive = true,
     this.freeQty = 0,
     this.packetCount = 0,
+    this.expDate,
   });
 
   final double qty;
@@ -156,6 +174,7 @@ class MobileDocumentLineEditDraft {
   final bool priceIsTaxInclusive;
   final double freeQty;
   final double packetCount;
+  final DateTime? expDate;
 }
 
 /// Opens a bottom sheet to edit line fields; returns updated draft or null.
@@ -202,6 +221,7 @@ class _MobileDocumentLineEditBodyState
   late final TextEditingController _descriptionController;
   late final TextEditingController _freeQtyController;
   late final TextEditingController _countDisplayController;
+  late final TextEditingController _expiryController;
   late String _unit;
   late bool _priceIsTaxInclusive;
   late final double _packetCount;
@@ -230,6 +250,9 @@ class _MobileDocumentLineEditBodyState
     _countDisplayController = TextEditingController(
       text: _formatNum(initial.packetCount),
     );
+    _expiryController = TextEditingController(
+      text: displayExpiry(initial.expDate, widget.fields.expiryFormatId),
+    );
     _unit = initial.unit.isEmpty ? 'NONE' : initial.unit;
     _priceIsTaxInclusive = initial.priceIsTaxInclusive;
     _packetCount = initial.packetCount;
@@ -247,6 +270,7 @@ class _MobileDocumentLineEditBodyState
     _descriptionController.dispose();
     _freeQtyController.dispose();
     _countDisplayController.dispose();
+    _expiryController.dispose();
     super.dispose();
   }
 
@@ -275,8 +299,20 @@ class _MobileDocumentLineEditBodyState
         priceIsTaxInclusive: _priceIsTaxInclusive,
         freeQty: widget.fields.showFreeQty ? _parse(_freeQtyController) : 0,
         packetCount: _packetCount,
+        expDate: _resolveExpiry(),
       ),
     );
+  }
+
+  /// Blank clears the date; an unparseable or past entry keeps the previous one.
+  DateTime? _resolveExpiry() {
+    if (!widget.fields.showExpiry) return widget.initial.expDate;
+    final text = _expiryController.text.trim();
+    if (text.isEmpty) return null;
+    final parsed = parseTypedExpiry(text, isExpiry: true);
+    // Unparseable or past entries are ignored; the previous date is kept.
+    if (parsed == null || isPastExpiry(parsed)) return widget.initial.expDate;
+    return parsed;
   }
 
   @override
@@ -396,6 +432,15 @@ class _MobileDocumentLineEditBodyState
           MobileSaleFormField(
             label: 'Batch No',
             controller: _batchController,
+          ),
+        ],
+        if (fields.showExpiry) ...[
+          const SizedBox(height: AppSpacing.md),
+          MobileSaleFormField(
+            label: 'Expiry date (${expiryHint(fields.expiryFormatId)})',
+            controller: _expiryController,
+            keyboardType: TextInputType.number,
+            inputFormatters: [ExpiryDateMaskFormatter(fields.expiryFormatId)],
           ),
         ],
         if (fields.showMrp) ...[

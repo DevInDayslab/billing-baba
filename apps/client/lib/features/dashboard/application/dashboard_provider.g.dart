@@ -86,7 +86,7 @@ final class DashboardProvider
   Dashboard create() => Dashboard();
 }
 
-String _$dashboardHash() => r'01ab06049434a4a2bcbbef08f59f12e219a50c49';
+String _$dashboardHash() => r'15b149679bd919cfc4b2af06f6a52a922a549a68';
 
 abstract class _$Dashboard extends $AsyncNotifier<DashboardViewState> {
   FutureOr<DashboardViewState> build();

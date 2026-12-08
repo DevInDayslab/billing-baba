@@ -16,6 +16,7 @@ import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_contact_import_flow.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_page_title_bar.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/party_name_stack.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:billing_baba/shared/widgets/table_filters/column_filter_trigger.dart';
@@ -296,12 +297,20 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
             AppSpacing.md,
             0,
           ),
-          child: InventorySearchField(
-            hint: 'Search Party Name',
-            initialValue: searchQuery,
-            debounceDuration: const Duration(milliseconds: 300),
-            onChanged: _onSearchChanged,
-            onDebouncedChanged: _onSearchChanged,
+          child: Row(
+            children: [
+              Expanded(
+                child: InventorySearchField(
+                  hint: 'Search Party Name',
+                  initialValue: searchQuery,
+                  debounceDuration: const Duration(milliseconds: 300),
+                  onChanged: _onSearchChanged,
+                  onDebouncedChanged: _onSearchChanged,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              const PartyMoreMenu(),
+            ],
           ),
         ),
         if (AppPlatform.current.isDesktop &&

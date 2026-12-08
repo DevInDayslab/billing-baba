@@ -6,6 +6,7 @@ import 'package:billing_baba/features/dashboard/application/dashboard_widget_pre
 import 'package:billing_baba/features/dashboard/models/dashboard_model.dart';
 import 'package:billing_baba/features/dashboard/models/dashboard_side_widget.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
+import 'package:billing_baba/features/settings/application/expiry_tracking_provider.dart';
 import 'package:billing_baba/shared/layout/dashboard_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -185,6 +186,7 @@ class _PickerOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(dashboardWidgetPreferencesProvider);
+    final expiryOn = ref.watch(expiryTrackingEnabledProvider);
     final triggerBox =
         triggerKey.currentContext?.findRenderObject() as RenderBox?;
     final triggerSize = triggerBox?.size ?? const Size(280, 40);
@@ -232,6 +234,7 @@ class _PickerOverlay extends ConsumerWidget {
                     child: _PickerList(
                       dashboard: dashboard,
                       enabled: enabled,
+                      showExpiring: expiryOn,
                       horizontalPadding: horizontalPadding,
                       onToggle: onToggle,
                     ),
@@ -259,12 +262,14 @@ class _PickerList extends StatefulWidget {
   const _PickerList({
     required this.dashboard,
     required this.enabled,
+    required this.showExpiring,
     required this.horizontalPadding,
     required this.onToggle,
   });
 
   final DashboardModel dashboard;
   final List<DashboardSideWidget> enabled;
+  final bool showExpiring;
   final double horizontalPadding;
   final ValueChanged<DashboardSideWidget> onToggle;
 
@@ -283,7 +288,10 @@ class _PickerListState extends State<_PickerList> {
 
   @override
   Widget build(BuildContext context) {
-    const widgets = DashboardSideWidget.values;
+    final widgets = [
+      for (final w in DashboardSideWidget.values)
+        if (w != DashboardSideWidget.expiringSoon || widget.showExpiring) w,
+    ];
 
     return AppScrollbar(
       controller: _scrollController,
@@ -431,6 +439,7 @@ String _pickerSubtitle(DashboardSideWidget widget, DashboardModel dashboard) {
     ),
     DashboardSideWidget.bankBalance => '—',
     DashboardSideWidget.lowStock => 'View Items Low on Stock',
+    DashboardSideWidget.expiringSoon => 'View Expiring Stock',
   };
 }
 

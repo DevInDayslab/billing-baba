@@ -27,6 +27,8 @@ class PartyDeleteReferences {
     required this.payments,
     required this.salesReturns,
     required this.purchaseReturns,
+    this.openingBalance = 0,
+    this.outstandingBalance = 0,
   });
 
   factory PartyDeleteReferences.fromDto(PartyDeleteReferencesDto dto) {
@@ -36,6 +38,8 @@ class PartyDeleteReferences {
       payments: dto.payments,
       salesReturns: dto.salesReturns,
       purchaseReturns: dto.purchaseReturns,
+      openingBalance: dto.openingBalance,
+      outstandingBalance: dto.outstandingBalance,
     );
   }
 
@@ -44,6 +48,8 @@ class PartyDeleteReferences {
   final int payments;
   final int salesReturns;
   final int purchaseReturns;
+  final int openingBalance;
+  final int outstandingBalance;
 
   /// Linked record lines to show in the inactive dialog (counts > 0 only).
   List<PartyDeleteReferenceLine> get visibleLines {
@@ -60,6 +66,10 @@ class PartyDeleteReferences {
           label: 'Purchase Returns',
           count: purchaseReturns,
         ),
+      if (openingBalance > 0)
+        const PartyDeleteReferenceLine(label: 'Opening balance', count: 1),
+      if (outstandingBalance > 0)
+        const PartyDeleteReferenceLine(label: 'Outstanding balance', count: 1),
     ];
     return lines;
   }

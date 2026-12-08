@@ -20,12 +20,15 @@ Future<List<Uint8List>> pickItemImagesForUpload(
   if (remaining <= 0) return const [];
 
   if (AppPlatform.current.isDesktop) {
-    final picked = await pickMediaImageBytes(context: context);
-    if (picked == null || !context.mounted) return const [];
+    final picked = await pickMediaImagesBytes(
+      context: context,
+      maxCount: remaining,
+    );
+    if (picked.isEmpty || !context.mounted) return const [];
 
     final result = await showDesktopAddItemImageEditorDialog(
       context,
-      initialBytes: picked.bytes,
+      initialImages: picked,
       maxNewImages: remaining,
     );
     if (result is ItemImageEditorSaved) return result.images;
@@ -78,7 +81,7 @@ Future<ItemImageBytesCropResult?> cropItemImageBytes(
 
   final result = await showDesktopAddItemImageEditorDialog(
     context,
-    initialBytes: imageBytes,
+    initialImages: [imageBytes],
     maxNewImages: 1,
   );
   return switch (result) {

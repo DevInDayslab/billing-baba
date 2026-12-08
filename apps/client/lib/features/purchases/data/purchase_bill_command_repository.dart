@@ -155,6 +155,9 @@ class PurchaseBillCommandRepository {
           packetCount: SaleLineTrackingCodec.packetCountFromValues(
             item.packetCount,
           ),
+          batchNo: purchaseLineBatchPayload(item)['batch_no'],
+          expDate: purchaseLineBatchPayload(item)['exp_date'],
+          mfgDate: purchaseLineBatchPayload(item)['mfg_date'],
           sortOrder: sortOrder++,
           syncVersion: 0,
           isDeleted: false,

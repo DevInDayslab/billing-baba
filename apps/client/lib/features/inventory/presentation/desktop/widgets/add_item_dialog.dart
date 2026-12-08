@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_item_serial_no_dialog.dart';
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
@@ -9,6 +10,7 @@ import 'package:billing_baba/features/business/application/commerce_settings_pro
 import 'package:billing_baba/shared/utils/desktop_global_text_selection_fix.dart';
 import 'package:billing_baba/features/gst_reference/models/hsn_sac_entry.dart';
 import 'package:billing_baba/features/gst_reference/presentation/select_hsn_sac_dialog.dart';
+import 'package:billing_baba/features/settings/application/expiry_tracking_provider.dart';
 import 'package:billing_baba/features/inventory/application/add_item_form_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_brands_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
@@ -97,7 +99,6 @@ import 'package:billing_baba/features/inventory/utils/rack_location_capacity.dar
 import 'package:billing_baba/features/inventory/utils/min_wholesale_qty_units.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
-import 'package:billing_baba/features/pricing/presentation/desktop/widgets/edit_pricing_tier_labels_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/media/prepare_media_upload_bytes.dart';
@@ -135,6 +136,7 @@ Future<InventoryItem?> showAddItemDialog(
   BuildContext context, {
   ItemType initialType = ItemType.product,
   InventoryItem? editItem,
+  InventoryItem? cloneFrom,
 }) {
   if (AppPlatform.current.isMobile) {
     return Navigator.of(context).push<InventoryItem>(
@@ -142,6 +144,7 @@ Future<InventoryItem?> showAddItemDialog(
         builder: (context) => AddItemDialog(
           initialType: initialType,
           editItem: editItem,
+          cloneFrom: cloneFrom,
           fullPage: true,
         ),
       ),
@@ -152,7 +155,11 @@ Future<InventoryItem?> showAddItemDialog(
     context: context,
     maxWidth: _addItemDialogMaxWidth,
     maxHeightFactor: _addItemDialogMaxHeightFactor,
-    child: AddItemDialog(initialType: initialType, editItem: editItem),
+    child: AddItemDialog(
+      initialType: initialType,
+      editItem: editItem,
+      cloneFrom: cloneFrom,
+    ),
   );
 }
 
@@ -160,12 +167,17 @@ class AddItemDialog extends ConsumerStatefulWidget {
   const AddItemDialog({
     this.initialType = ItemType.product,
     this.editItem,
+    this.cloneFrom,
     this.fullPage = false,
     super.key,
   });
 
   final ItemType initialType;
   final InventoryItem? editItem;
+
+  /// Prefills the form from this item but saves as a brand-new item
+  /// (no barcode, opening stock, serials or location carried over).
+  final InventoryItem? cloneFrom;
   final bool fullPage;
 
   @override
@@ -189,6 +201,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   final _mrpWholesaleDiscountController = TextEditingController();
   final _salePriceDiscountController = TextEditingController();
   final _wholesalePriceController = TextEditingController();
+  final _onlineStoreWholesalePriceController = TextEditingController();
   final _minWholesaleQtyController = TextEditingController();
   final _openingQtyController = TextEditingController();
   final _atPriceController = TextEditingController();
@@ -386,10 +399,23 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.editItem != null) {
         unawaited(_hydrateEditItem(widget.editItem!));
+      } else if (widget.cloneFrom != null) {
+        unawaited(_hydrateEditItem(widget.cloneFrom!, clone: true));
       } else {
-        ref
-            .read(addItemFormProvider.notifier)
-            .setInitialType(widget.initialType);
+        final scope =
+            ref.read(itemSettingsProvider).value?.itemTypeScope ??
+            ItemTypeScope.productsAndServices;
+        final type = !scope.allowsProducts
+            ? ItemType.service
+            : !scope.allowsServices
+            ? ItemType.product
+            : widget.initialType;
+        ref.read(addItemFormProvider.notifier).setInitialType(type);
+        if (type != widget.initialType) {
+          ref.read(inventoryItemsTabIndexProvider.notifier).selectForItemType(
+            type,
+          );
+        }
         _ensureDefaultBaseUnit();
         _applyDefaultRackEmployeeIfEmpty();
         unawaited(_applyDefaultItemTaxRate());
@@ -434,10 +460,13 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     ref.read(addItemFormProvider.notifier).setUnits(baseUnitId: defaultUnit.id);
   }
 
-  Future<void> _hydrateEditItem(InventoryItem item) async {
+  Future<void> _hydrateEditItem(
+    InventoryItem item, {
+    bool clone = false,
+  }) async {
     // Warm gallery + list primary URL before the section mounts.
-    unawaited(ref.read(itemImagesProvider(item.id).future));
-    if (item.primaryImageUrl?.trim().isNotEmpty ?? false) {
+    if (!clone) unawaited(ref.read(itemImagesProvider(item.id).future));
+    if (!clone && (item.primaryImageUrl?.trim().isNotEmpty ?? false)) {
       ref.read(itemImagesProvider(item.id).notifier).seed([
         seedItemImageFromUrl(item.id, item.primaryImageUrl!),
       ]);
@@ -466,7 +495,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       notifier.updateHsn(item.hsnCode!);
       _hsnController.text = item.hsnCode!;
     }
-    if (item.barcode != null) {
+    if (!clone && item.barcode != null) {
       notifier.updateItemCode(item.barcode!);
       _itemCodeController.text = item.barcode!;
     }
@@ -495,8 +524,9 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _syncMrpSaleDiscountController();
     _syncSalePriceDiscountController();
     if (item.categoryId != null) notifier.setCategory(item.categoryId);
+    if (item.subcategoryId != null) notifier.setSubcategory(item.subcategoryId);
     if (item.brandId != null) notifier.setBrand(item.brandId);
-    if (item.primaryImageUrl != null) {
+    if (!clone && item.primaryImageUrl != null) {
       notifier.updatePrimaryImageUrl(item.primaryImageUrl!);
       _primaryImageUrlController.text = item.primaryImageUrl!;
     }
@@ -512,12 +542,14 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           ? prefetchLocationId
           : null;
 
-      final locationsFuture = service.fetchItemLocations(item.id);
-      final historyFuture = rackPrefetchLocationId != null
+      final locationsFuture = clone
+          ? Future.value(const <ItemLocationModel>[])
+          : service.fetchItemLocations(item.id);
+      final historyFuture = !clone && rackPrefetchLocationId != null
           ? service.fetchItemLocationHistory(rackPrefetchLocationId)
           : null;
 
-      if (detailLocation != null && mounted) {
+      if (!clone && detailLocation != null && mounted) {
         _applyRackShellFromDetailLocation(detailLocation, notifier);
       }
       if (historyFuture != null) {
@@ -532,6 +564,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       notifier.applyPricingFormSnapshot(pricingSnapshot);
       _syncPricingDiscountControllers();
       _syncMinWholesaleQtyController();
+      _syncOnlineStoreControllers();
 
       if (detailDto.purchasePrice.isNotEmpty) {
         final purchasePrice = double.tryParse(detailDto.purchasePrice);
@@ -670,15 +703,25 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       final openingBatches = ItemInventoryTrackingCodec.openingBatchesFrom(
         detailDto.customFields,
       );
-      if (batchMode || serialMode || openingBatches.isNotEmpty) {
+      final openingSerials = ItemInventoryTrackingCodec.openingSerialsFrom(
+        detailDto.customFields,
+      );
+      if (batchMode ||
+          serialMode ||
+          openingBatches.isNotEmpty ||
+          openingSerials.isNotEmpty) {
         notifier.hydrateInventoryTracking(
           batchTrackingEnabled: batchMode,
           serialTrackingEnabled: serialMode,
-          openingStockBatches: openingBatches,
+          openingStockBatches: clone ? const [] : openingBatches,
+          openingSerialNos: clone ? const [] : openingSerials,
         );
-        if (openingBatches.isNotEmpty) {
+        if (!clone &&
+            (openingBatches.isNotEmpty || openingSerials.isNotEmpty)) {
           _syncOpeningQtyController(
-            OpeningStockBatchRow.totalQty(openingBatches),
+            openingBatches.isNotEmpty
+                ? OpeningStockBatchRow.totalQty(openingBatches)
+                : openingSerials.length.toDouble(),
             ref.read(unitsProvider),
             quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
           );
@@ -690,8 +733,8 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       // other inventory movements exist.
       final openingQty =
           double.tryParse(detailDto.openingStock?.totalQuantity ?? '') ?? 0;
-      _initialOpeningQty = openingQty;
-      if (openingQty > 0) {
+      _initialOpeningQty = clone ? 0 : openingQty;
+      if (!clone && openingQty > 0) {
         notifier.updateOpeningQty(openingQty);
         _syncOpeningQtyController(
           openingQty,
@@ -874,6 +917,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _mrpWholesaleDiscountController.dispose();
     _salePriceDiscountController.dispose();
     _wholesalePriceController.dispose();
+    _onlineStoreWholesalePriceController.dispose();
     _minWholesaleQtyController.dispose();
     _openingQtyController.dispose();
     _atPriceController.dispose();
@@ -1528,7 +1572,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
       final result = await showDesktopAddItemImageEditorDialog(
         context,
-        initialBytes: picked.bytes,
+        initialImages: [picked.bytes],
         maxNewImages: 20 - _totalItemPhotoCount(),
       );
       if (result is ItemImageEditorSaved) {
@@ -1650,6 +1694,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _mrpWholesaleDiscountController.clear();
     _salePriceDiscountController.clear();
     _wholesalePriceController.clear();
+    _onlineStoreWholesalePriceController.clear();
     _minWholesaleQtyController.clear();
     _openingQtyController.clear();
     _atPriceController.clear();
@@ -1785,12 +1830,17 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         .where((brand) => brand.id == form.brandId)
         .map((brand) => brand.name)
         .firstOrNull;
+    final expiryOn = ref.watch(expiryTrackingEnabledProvider);
     final itemSettings =
-        ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
+        (ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults())
+            .withExpiryTracking(enabled: expiryOn);
 
     ref.listen(itemSettingsProvider, (previous, next) {
-      final settings = next.value;
-      if (settings == null) return;
+      final raw = next.value;
+      if (raw == null) return;
+      final settings = raw.withExpiryTracking(
+        enabled: ref.read(expiryTrackingEnabledProvider),
+      );
       final currentType = ref.read(addItemFormProvider).itemType;
       _ensureTabController(settings, currentType);
       if (!settings.vyapar.hasBatchTrackingFieldsConfigured &&
@@ -1928,6 +1978,14 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     ItemSettings itemSettings,
   ) {
     _ensureTabController(itemSettings, form.itemType);
+    final subcategories = ref
+        .watch(subcategoriesProvider)
+        .where((c) => c.parentId == form.categoryId)
+        .toList();
+    final selectedSubcategory = subcategories
+        .where((c) => c.id == form.subcategoryId)
+        .map((c) => c.name)
+        .firstOrNull;
     final visibility = itemSettings.addItemVisibility;
     final showBarcodeScan =
         form.itemType == ItemType.product &&
@@ -1989,6 +2047,10 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                     selectedCategory: selectedCategory,
                     categories: categories,
                     onCategorySelected: notifier.setCategory,
+                    selectedSubcategoryId: form.subcategoryId,
+                    selectedSubcategory: selectedSubcategory,
+                    subcategories: subcategories,
+                    onSubcategorySelected: notifier.setSubcategory,
                     selectedBrandId: form.brandId,
                     selectedBrand: selectedBrand,
                     brands: brands,
@@ -2011,34 +2073,49 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (form.itemType == ItemType.product &&
-                                  visibility.showBatchTrackingSelector &&
-                                  !form.serialTrackingEnabled) ...[
+                                  (visibility.showBatchTrackingSelector ||
+                                      visibility
+                                          .showSerialTrackingSelector)) ...[
                                 const SizedBox(height: FormSpacing.section),
-                                ItemBatchTrackingSelector(
-                                  enabled: form.batchTrackingEnabled,
-                                  onEnabledChanged:
-                                      notifier.setBatchTrackingEnabled,
-                                  onClearTracking: () {
-                                    notifier.clearBatchTracking();
-                                    _syncOpeningQtyController(
-                                      0,
-                                      ref.read(unitsProvider),
-                                      quantityDecimalPlaces:
-                                          itemSettings.quantityDecimalPlaces,
-                                    );
-                                  },
-                                ),
-                              ],
-                              if (form.itemType == ItemType.product &&
-                                  visibility.showSerialTrackingSelector &&
-                                  !form.batchTrackingEnabled) ...[
-                                const SizedBox(height: FormSpacing.section),
-                                ItemSerialTrackingSelector(
-                                  enabled: form.serialTrackingEnabled,
-                                  label: visibility.serialFieldLabel,
-                                  onEnabledChanged:
-                                      notifier.setSerialTrackingEnabled,
-                                  onClearTracking: notifier.clearSerialTracking,
+                                Wrap(
+                                  spacing: 24,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (visibility.showBatchTrackingSelector)
+                                      ItemBatchTrackingSelector(
+                                        enabled: form.batchTrackingEnabled,
+                                        onEnabledChanged: (on) => unawaited(
+                                          _setBatchTracking(
+                                            on,
+                                            itemSettings.quantityDecimalPlaces,
+                                          ),
+                                        ),
+                                        onClearTracking: () => unawaited(
+                                          _setBatchTracking(
+                                            false,
+                                            itemSettings.quantityDecimalPlaces,
+                                          ),
+                                        ),
+                                      ),
+                                    if (visibility.showSerialTrackingSelector)
+                                      ItemSerialTrackingSelector(
+                                        enabled: form.serialTrackingEnabled,
+                                        label: visibility.serialFieldLabel,
+                                        onEnabledChanged: (on) => unawaited(
+                                          _setSerialTracking(
+                                            on,
+                                            itemSettings.quantityDecimalPlaces,
+                                          ),
+                                        ),
+                                        onClearTracking: () => unawaited(
+                                          _setSerialTracking(
+                                            false,
+                                            itemSettings.quantityDecimalPlaces,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ],
                               ItemCustomFieldsSection(
@@ -2116,17 +2193,18 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           curve: _upperSectionCollapseCurve,
           child: const Icon(
             Icons.expand_more,
-            color: AppColors.primary,
-            size: 22,
+            color: Colors.white,
+            size: 24,
           ),
         ),
         tooltip: _formDetailsExpanded
             ? 'Collapse item details'
             : 'Expand item details',
         style: IconButton.styleFrom(
-          backgroundColor: AppColors.tabActiveTint,
-          hoverColor: AppColors.primary.withValues(alpha: 0.12),
-          side: BorderSide(color: AppColors.primary.withValues(alpha: 0.45)),
+          backgroundColor: AppColors.primary,
+          hoverColor: AppColors.primary.withValues(alpha: 0.85),
+          elevation: 2,
+          shadowColor: AppColors.primary.withValues(alpha: 0.5),
           shape: const StadiumBorder(),
         ),
         visualDensity: VisualDensity.compact,
@@ -2260,6 +2338,16 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     final discount = ref.read(addItemFormProvider).salePriceDiscount;
     _salePriceDiscountController.text =
         ItemPricingDiscount.formatDiscountForField(discount);
+  }
+
+  void _syncOnlineStoreControllers() {
+    final form = ref.read(addItemFormProvider);
+    _onlineStorePriceController.text = formatIndianItemPriceField(
+      form.onlineStorePrice,
+    );
+    _onlineStoreWholesalePriceController.text = formatIndianItemPriceField(
+      form.onlineStoreWholesalePrice,
+    );
   }
 
   void _syncPricingDiscountControllers() {
@@ -2528,12 +2616,20 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
   }
 
   Widget _buildHeader(AddItemFormState form) {
-    final title = widget.editItem != null ? 'Edit Item' : 'Add Item';
+    final title = widget.editItem != null
+        ? 'Edit Item'
+        : widget.cloneFrom != null
+        ? 'Clone Item'
+        : 'Add Item';
     const titleStyle = TextStyle(
       fontSize: 18,
       fontWeight: FontWeight.w600,
       color: AppColors.textPrimary,
     );
+    final scope =
+        ref.watch(itemSettingsProvider).value?.itemTypeScope ??
+        ItemTypeScope.productsAndServices;
+    final showToggle = scope.allowsBoth;
     final toggle = _ProductServiceToggle(
       isProduct: form.itemType == ItemType.product,
       onChanged: (isProduct) => _handleItemTypeChange(
@@ -2547,6 +2643,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         isProduct: form.itemType == ItemType.product,
         onBack: _requestClose,
         onSettings: () => unawaited(showMobileAddItemSettingsSheet(context)),
+        showTypeToggle: showToggle,
         onProductServiceChanged: (isProduct) => _handleItemTypeChange(
           isProduct ? ItemType.product : ItemType.service,
         ),
@@ -2570,8 +2667,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  toggle,
+                  if (showToggle) ...[const SizedBox(width: 8), toggle],
                 ],
               ),
             ),
@@ -2768,10 +2864,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return TierPricingSection(
       tierPrices: form.tierPrices,
       apiTierLabels: ref.watch(pricingTierLabelsProvider),
-      onCustomizeTierNames: () async {
-        await showEditPricingTierLabelsDialog(context);
-        if (mounted) setState(() {});
-      },
       priceControllerFor: _tierPriceController,
       onUpdateTierPrice: notifier.updateTierPriceRow,
       onRemoveTierPrice: (id) {
@@ -2779,9 +2871,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier.removeTierPriceRow(id);
       },
       onAddTierPrice: notifier.addTierPriceRow,
-      decimalInputFormatter: ItemQuantityInput.formatter(
-        itemSettings.quantityDecimalPlaces,
-      ),
     );
   }
 
@@ -3034,6 +3123,87 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
+  Future<bool> _confirmTrackingLoss({
+    required String title,
+    required String message,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep tracking'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Turn off'),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
+  /// Turning batch tracking off drops batch no./dates/MRP; serials entered
+  /// per batch are kept, so only batch details need a warning.
+  Future<void> _setBatchTracking(bool on, int decimals) async {
+    final notifier = ref.read(addItemFormProvider.notifier);
+    final form = ref.read(addItemFormProvider);
+    if (!on && form.hasOpeningBatchData) {
+      final confirmed = await _confirmTrackingLoss(
+        title: 'Turn off batch tracking?',
+        message:
+            'The opening batch details (batch no., dates, MRP) entered for '
+            'this item will be removed.'
+            '${form.serialTrackingEnabled && form.hasOpeningSerials ? ' Serial numbers are kept.' : ''}',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    notifier.setBatchTrackingEnabled(on);
+    _syncOpeningQtyController(
+      ref.read(addItemFormProvider).openingQty,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: decimals,
+    );
+  }
+
+  Future<void> _setSerialTracking(bool on, int decimals) async {
+    final notifier = ref.read(addItemFormProvider.notifier);
+    final form = ref.read(addItemFormProvider);
+    if (!on && form.hasOpeningSerials) {
+      final confirmed = await _confirmTrackingLoss(
+        title: 'Turn off serial tracking?',
+        message:
+            'The opening serial numbers entered for this item will be removed.',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    notifier.setSerialTrackingEnabled(on);
+    _syncOpeningQtyController(
+      ref.read(addItemFormProvider).openingQty,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: decimals,
+    );
+  }
+
+  Future<void> _openOpeningSerialsDialog(AddItemForm notifier) async {
+    final form = ref.read(addItemFormProvider);
+    final result = await showSaleItemSerialNoDialog(
+      context,
+      initialSerials: joinSaleItemSerialNos(form.openingSerialNos),
+    );
+    if (result == null || !mounted) return;
+    notifier.setOpeningSerialNos(parseSaleItemSerialNos(result));
+    _syncOpeningQtyController(
+      ref.read(addItemFormProvider).openingQty,
+      ref.read(unitsProvider),
+      quantityDecimalPlaces: ref.read(itemQuantityDecimalPlacesProvider),
+    );
+  }
+
   Future<void> _openOpeningStockBatchesDialog({
     required AddItemFormState form,
     required AddItemForm notifier,
@@ -3051,6 +3221,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       vyapar: itemSettings.vyapar,
       initialRows: form.openingStockBatches,
       quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
+      collectSerials: syncedForm.serialTrackingEnabled,
     );
     if (result == null || !mounted) return;
     notifier.setOpeningStockBatches(result);
@@ -3160,6 +3331,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           categoryName: categoryName,
         ),
       ),
+      openingBatchIncludesSerial: form.serialTrackingEnabled,
+      showOpeningSerialButton:
+          form.serialTrackingEnabled && !form.batchTrackingEnabled,
+      openingSerialCount: form.openingSerialNos.length,
+      onOpeningSerialTap: () => unawaited(_openOpeningSerialsDialog(notifier)),
     );
 
     return stockSection;
@@ -3211,6 +3387,15 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         setState(() => _onlineSameAsSale = checked);
         if (checked) _syncOnlinePriceFromSale(notifier);
       },
+      showSameAsSalePrice: form.salePrice > 0,
+      variableTierPricing: form.onlineStoreVariableTier,
+      onVariableTierPricingChanged: form.itemType == ItemType.product
+          ? notifier.setOnlineStoreVariableTier
+          : null,
+      priceAmount: form.onlineStorePrice,
+      wholesalePriceController: _onlineStoreWholesalePriceController,
+      onWholesalePriceChanged: notifier.updateOnlineStoreWholesalePrice,
+      wholesalePriceAmount: form.onlineStoreWholesalePrice,
       descriptionController: form.itemType == ItemType.service
           ? _onlineStoreDescriptionController
           : null,
@@ -3304,11 +3489,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         'add-item-tab-bar-${form.itemType.name}-${tabs.map((t) => t.name).join('-')}',
       ),
       controller: _tabController,
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
+      // Fixed (not scrollable) so the tabs spread equally across the width.
+      isScrollable: false,
       dividerHeight: 0,
       dividerColor: Colors.transparent,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
       labelColor: _tabActiveColor,
       unselectedLabelColor: AppColors.textSecondary,
       indicatorColor: _tabActiveColor,

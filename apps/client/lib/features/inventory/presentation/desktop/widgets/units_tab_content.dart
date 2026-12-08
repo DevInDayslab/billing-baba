@@ -7,6 +7,8 @@ import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_conversion_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_unit_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_async_list.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_import_options.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_panel_toolbar.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_header.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_primary_button.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_search_field.dart';
@@ -163,19 +165,15 @@ class _UnitsListPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            children: [
-              InventorySearchField(
-                hint: 'Search',
-                onChanged: onSearchChanged,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              InventoryPrimaryButton(
-                label: 'Add Units',
-                onPressed: onAddUnit,
-              ),
-            ],
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: InventoryListPanelToolbar(
+            searchHint: 'Search',
+            addButtonLabel: 'Add Units',
+            onSearchChanged: (_) {},
+            onSearchDebounced: onSearchChanged,
+            onAddPressed: onAddUnit,
+            onImportItems: () {},
+            importOptions: buildCatalogImportOptions(context, CatalogImportKind.units),
           ),
         ),
         const InventoryListHeader(

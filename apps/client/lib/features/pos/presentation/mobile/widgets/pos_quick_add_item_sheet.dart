@@ -65,7 +65,7 @@ class _QuickAddItemSheetState extends ConsumerState<_QuickAddItemSheet> {
   final List<PosCategoryOption> _extraCategories = [];
 
   String? _selectedCategoryId;
-  bool _withTax = false;
+  bool _withTax = true;
   String _selectedTaxRate = 'None';
   bool _isSaving = false;
 

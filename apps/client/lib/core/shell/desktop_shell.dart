@@ -149,6 +149,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   bool _useOverlaySidebar = false;
   String? _lastRecordedSearchRoute;
   final _shellShortcutFocusNode = FocusNode(debugLabel: 'shellShortcuts');
+  bool _quickCreateBlocked = false;
   SearchDialogNotifier? _searchDialogNotifier;
 
   @override
@@ -158,6 +159,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // Focus-independent Ctrl/Cmd+F so the shortcut works wherever focus is
     // (sidebar, text fields, nothing focused after a dialog closes, ...).
     HardwareKeyboard.instance.addHandler(_onGlobalSearchKey);
+    HardwareKeyboard.instance.addHandler(_onGlobalQuickCreateKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _registerSearchDialog();
@@ -189,9 +191,47 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return true;
   }
 
+  /// Focus-independent quick-create shortcuts (Alt+key, Ctrl/Cmd+Enter).
+  /// Routing them through the focus tree made them silently fail whenever
+  /// focus was not under the shell (after clicking, opening the menu, ...).
+  bool _onGlobalQuickCreateKey(KeyEvent event) {
+    if (!mounted || event is! KeyDownEvent || _quickCreateBlocked) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false; // dialog on top
+    final keyboard = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+
+    final useMeta = AppPlatform.current.isMacOS;
+    final modifierDown = useMeta
+        ? keyboard.isMetaPressed
+        : keyboard.isControlPressed;
+    if (key == LogicalKeyboardKey.enter &&
+        modifierDown &&
+        !keyboard.isAltPressed &&
+        !keyboard.isShiftPressed) {
+      if (shouldSuppressQuickCreateShortcuts()) return false;
+      ref.read(quickCreateMenuProvider).toggle();
+      return true;
+    }
+
+    if (!keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isShiftPressed) {
+      return false;
+    }
+    final action = QuickCreateActions.byShortcut(key);
+    if (action == null || shouldSuppressQuickCreateShortcuts()) return false;
+    final menu = ref.read(quickCreateMenuProvider);
+    if (menu.isOpen) menu.close();
+    executeQuickCreate(context, ref, action);
+    return true;
+  }
+
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onGlobalSearchKey);
+    HardwareKeyboard.instance.removeHandler(_onGlobalQuickCreateKey);
     _searchDialogNotifier?.unregister();
     _shellShortcutFocusNode.dispose();
     super.dispose();
@@ -531,6 +571,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           saleScreenWindowMode == SaleScreenWindowMode.fullScreen,
     );
 
+    _quickCreateBlocked = hideShellChrome;
     if (hideShellChrome) {
       return NazdikwalaOrderPopupOverlay(
         child: ShellSystemBackScope(
@@ -1895,7 +1936,8 @@ class _ShellShortcutScope extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Shortcuts(
       shortcuts: {
-        ...buildQuickCreateShortcuts(),
+        const SingleActivator(LogicalKeyboardKey.escape):
+            const DismissQuickCreateIntent(),
         ...buildSearchShortcuts(),
         ...buildTaskCompletionUndoRedoShortcuts(),
       },
