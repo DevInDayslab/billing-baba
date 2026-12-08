@@ -10,7 +10,7 @@ CI/CD for Billing Baba. See [07-git-workflow.md](../../docs/07-git-workflow.md) 
 | [website-ci.yml](./website-ci.yml) | PR / push → `develop` / `main` (`apps/website`) | Site typecheck, test, build; deploy hook on `main` |
 | [flutter-ci.yml](./flutter-ci.yml) | PR / push → `develop` | Dart format, analyze, and unit/widget tests |
 | [release.yml](./release.yml) | push → `main` | Desktop + API production artifacts and GitHub Release |
-| [build-demo.yml](./build-demo.yml) | push → `demo`, manual | Internal unsigned Windows demo builds |
+| [build-demo.yml](./build-demo.yml) | push → `demo` / `develop` / `main`, `v*` tags, manual | Windows installer and notarized macOS DMG, published to the update host and website |
 
 ## Branch strategy
 
@@ -69,4 +69,29 @@ Set repository **Secrets**:
 | `MSG91_WIDGET_ID` | Flutter CI, Release |
 | `MSG91_WIDGET_AUTH_TOKEN` | Flutter CI, Release |
 
-macOS DMG signing/notarization can replace the ZIP packaging step in `release.yml` when certificates are configured.
+### macOS DMG (build-demo.yml)
+
+`build-demo.yml` builds the macOS app, signs it with a Developer ID Application
+certificate, notarizes and staples it, and publishes
+`BillingBaba-macOS-v<version>.dmg` next to the Windows installer. The manifest
+step then adds `mac_installer_url` / `mac_sha256` to `version.json`.
+
+Add these repository **Secrets** to enable it:
+
+| Secret | Value |
+|--------|-------|
+| `MACOS_CERTIFICATE_P12` | Developer ID Application certificate and private key, exported as `.p12` from Keychain Access, then base64-encoded (`base64 -i cert.p12 \| pbcopy`) |
+| `MACOS_CERTIFICATE_PASSWORD` | Password chosen when exporting the `.p12` |
+| `APPLE_ID` | Apple ID email of the developer team |
+| `APPLE_TEAM_ID` | Team ID (the 10-character code) |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password from account.apple.com |
+
+Without them the macOS job only warns and the Windows release still publishes.
+If a release has no new DMG, the manifest step keeps the Mac download already
+published, so the website's Mac button keeps working (it then points at the
+older version).
+
+Build a DMG by hand with `scripts/package-macos-dmg.sh`. Never zip an `.app`
+and rename it to `.dmg`: macOS reports that as a corrupted disk image.
+
+`release.yml` still attaches a plain macOS ZIP to the GitHub Release.

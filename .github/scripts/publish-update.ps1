@@ -219,7 +219,8 @@ function Invoke-UploadArtifacts {
       Write-Host "[DryRun] Would upload artifact to s3://$Bucket/$artifactKey"
     } else {
       Write-Host "Uploading artifact to s3://$Bucket/$artifactKey"
-      Invoke-AwsCli s3 cp $artifactPath "s3://$Bucket/$artifactKey" @s3Args --cache-control "public, max-age=31536000, immutable" --content-type "application/octet-stream"
+      $artifactType = if ($artifactPath -like "*.dmg") { "application/x-apple-diskimage" } else { "application/octet-stream" }
+      Invoke-AwsCli s3 cp $artifactPath "s3://$Bucket/$artifactKey" @s3Args --cache-control "public, max-age=31536000, immutable" --content-type $artifactType
     }
   }
 

@@ -2,7 +2,7 @@
 param(
   [string]$PubspecPath = "apps/client/pubspec.yaml",
   [string]$DistDir = "dist",
-  [string]$MacInstallerPath = (Join-Path $DistDir "BillingBaba-macOS-v$($env:APP_VERSION).dmg"),
+  [string]$MacInstallerPath = "",
   [string]$DownloadBaseUrl = $env:UPDATE_DOWNLOAD_BASE_URL,
   [bool]$ForceUpdate = ($env:FORCE_UPDATE -eq 'true' -or $env:FORCE_UPDATE -eq 'True'),
   [int]$MinSupportedBuild = $(if ($env:MIN_SUPPORTED_BUILD) { [int]$env:MIN_SUPPORTED_BUILD } else { 1 })
@@ -32,6 +32,10 @@ $raw = ($line.Line -replace 'version:\s*', '').Trim()
 $parts = $raw.Split('+')
 $version = $parts[0]
 $build = if ($parts.Length -gt 1) { [int]$parts[1] } else { 1 }
+
+if (-not $MacInstallerPath) {
+  $MacInstallerPath = Join-Path $DistDir "BillingBaba-macOS-v$version.dmg"
+}
 
 $base = $DownloadBaseUrl.TrimEnd('/')
 $installerName = "BillingBabaSetup-v$version.exe"
@@ -80,6 +84,21 @@ if (Test-Path $MacInstallerPath) {
   $macName = Split-Path $MacInstallerPath -Leaf
   $manifest.mac_installer_url = "$base/$macName"
   $manifest.mac_sha256 = (Get-FileHash -Path $MacInstallerPath -Algorithm SHA256).Hash.ToLower()
+} else {
+  # No Mac build for this release. Keep the Mac download the live manifest already
+  # offers, so a Windows-only publish does not remove the website's Mac link.
+  if ($manifestUrlEnv) {
+    try {
+      $prev = Invoke-RestMethod -Uri $manifestUrlEnv -TimeoutSec 15
+      if ($prev.mac_installer_url -and $prev.mac_sha256) {
+        $manifest.mac_installer_url = [string]$prev.mac_installer_url
+        $manifest.mac_sha256 = [string]$prev.mac_sha256
+        Write-Warning "::warning::No macOS DMG for v$version; kept previous Mac download $($prev.mac_installer_url)"
+      }
+    } catch {
+      Write-Warning "::warning::No macOS DMG for v$version and previous manifest unavailable: $($_.Exception.Message)"
+    }
+  }
 }
 
 $outPath = Join-Path $DistDir "version.json"
