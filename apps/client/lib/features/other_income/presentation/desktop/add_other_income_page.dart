@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/documents/application/document_number_preview.dart';
@@ -465,24 +466,12 @@ class _BottomActionBar extends ConsumerWidget {
   Future<void> _handleDelete(BuildContext context, WidgetRef ref) async {
     if (incomeId == null) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete expense?'),
-        content: const Text(
-          'This expense will be permanently removed. This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete other income?',
+      message:
+          'This income entry will be permanently removed and the income and '
+          'cash/bank reports will be updated. This action cannot be undone.',
     );
     if (confirmed != true || !context.mounted) return;
 

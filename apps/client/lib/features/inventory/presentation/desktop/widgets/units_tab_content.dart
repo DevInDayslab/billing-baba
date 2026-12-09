@@ -173,7 +173,10 @@ class _UnitsListPanel extends StatelessWidget {
             onSearchDebounced: onSearchChanged,
             onAddPressed: onAddUnit,
             onImportItems: () {},
-            importOptions: buildCatalogImportOptions(context, CatalogImportKind.units),
+            importOptions: buildCatalogImportOptions(
+              context,
+              CatalogImportKind.units,
+            ),
           ),
         ),
         const InventoryListHeader(

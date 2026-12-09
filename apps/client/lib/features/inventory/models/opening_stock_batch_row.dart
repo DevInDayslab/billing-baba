@@ -9,7 +9,6 @@ class OpeningStockBatchRow {
     this.expDate,
     this.openingQty = 0,
     this.mrp = 0,
-    this.serialNos = const [],
   });
 
   final String id;
@@ -21,10 +20,6 @@ class OpeningStockBatchRow {
   final double openingQty;
   final double mrp;
 
-  /// Serial numbers of the units in this batch (only when the item is
-  /// serial-tracked as well as batch-tracked).
-  final List<String> serialNos;
-
   OpeningStockBatchRow copyWith({
     String? batchNo,
     String? modelNo,
@@ -35,7 +30,6 @@ class OpeningStockBatchRow {
     bool clearExpDate = false,
     double? openingQty,
     double? mrp,
-    List<String>? serialNos,
   }) {
     return OpeningStockBatchRow(
       id: id,
@@ -46,7 +40,6 @@ class OpeningStockBatchRow {
       expDate: clearExpDate ? null : (expDate ?? this.expDate),
       openingQty: openingQty ?? this.openingQty,
       mrp: mrp ?? this.mrp,
-      serialNos: serialNos ?? this.serialNos,
     );
   }
 

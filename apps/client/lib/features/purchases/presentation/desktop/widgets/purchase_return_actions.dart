@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
@@ -111,26 +112,14 @@ Future<void> _confirmDelete(
   WidgetRef ref,
   PurchaseReturnModel item,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(item.isDraft ? 'Delete draft?' : 'Cancel debit note?'),
-      content: Text(
-        item.isDraft
-            ? 'Delete draft ${item.debitNoteNo}? This cannot be undone.'
-            : 'Cancel debit note ${item.debitNoteNo}? This will mark it as cancelled.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(item.isDraft ? 'Delete' : 'Cancel debit note'),
-        ),
-      ],
-    ),
+  final confirmed = await showConfirmDeleteDialog(
+    context,
+    title: item.isDraft ? 'Delete draft?' : 'Cancel debit note?',
+    message: item.isDraft
+        ? 'Delete draft ${item.debitNoteNo}? This cannot be undone.'
+        : 'Cancel debit note ${item.debitNoteNo}? It will be kept as cancelled and its '
+              'stock and party balance effects will be reversed.',
+    confirmLabel: item.isDraft ? 'Delete' : 'Cancel debit note',
   );
 
   if (confirmed != true || !context.mounted) return;

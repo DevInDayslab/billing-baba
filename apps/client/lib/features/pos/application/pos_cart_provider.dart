@@ -684,17 +684,22 @@ class PosCart extends _$PosCart {
   void setCustomerName(String? name, {String? partyId}) {
     final walkIn = name == null || isWalkInCartCustomerName(name);
     final partyChanged = partyId != null && partyId != state.partyId;
+    // Return lines are bound to the previous party's source invoice, so they
+    // must be reset. For normal documents only the party should change.
+    final resetReturn =
+        (partyChanged || walkIn) &&
+        state.orderType == SaleScreenOrderType.saleReturn;
     state = state.copyWith(
       customerName: walkIn ? null : name,
       clearCustomerName: walkIn,
       partyId: walkIn ? null : partyId,
       clearPartyId: walkIn || partyId == null,
-      clearReturnSourceDocumentId: partyChanged || walkIn,
-      clearReturnQtyBySourceLineId: partyChanged || walkIn,
-      items: partyChanged || walkIn ? const [] : null,
-      payments: partyChanged || walkIn ? const [] : null,
+      clearReturnSourceDocumentId: resetReturn,
+      clearReturnQtyBySourceLineId: resetReturn,
+      items: resetReturn ? const [] : null,
+      payments: resetReturn ? const [] : null,
     );
-    if (partyChanged || walkIn) {
+    if (resetReturn) {
       _syncSinglePaymentAmount();
     }
   }

@@ -674,7 +674,7 @@ class AddSaleForm extends _$AddSaleForm {
             partyId: partyId,
             itemIds: state.items.map((l) => l.itemId).whereType<String>(),
           )
-        : const <String, double>{};
+        : const <String, PartyWiseRate>{};
 
     final items = state.items.map((line) {
       if (line.priceManuallyOverridden || line.itemId == null) return line;
@@ -692,7 +692,8 @@ class AddSaleForm extends _$AddSaleForm {
         partyPriceTier: state.partyPriceTier,
         resetQtyWhenEmpty: false,
         fallbackTaxPercent: fallback,
-        partyWiseUnitPrice: partyWiseByItem[line.itemId],
+        partyWiseUnitPrice: partyWiseByItem[line.itemId]?.price,
+        partyWiseTaxInclusive: partyWiseByItem[line.itemId]?.taxInclusive,
         itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
         invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
         calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,
@@ -1022,7 +1023,8 @@ class AddSaleForm extends _$AddSaleForm {
       catalogItem,
       partyPriceTier: state.partyPriceTier,
       fallbackTaxPercent: fallback,
-      partyWiseUnitPrice: partyWisePrice,
+      partyWiseUnitPrice: partyWisePrice?.price,
+      partyWiseTaxInclusive: partyWisePrice?.taxInclusive,
       itemWholesaleSettingEnabled: _itemWholesaleSettingEnabled,
       invoiceWholesaleToggle: state.useWholesalePriceOnInvoice,
       calculateSalePriceFromMrpDisc: _calculateSalePriceFromMrpDisc,

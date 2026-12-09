@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/models/item_location_model.dart'
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/mappers/category_mapper.dart';
 import 'package:billing_baba/features/inventory/models/tier_price_model.dart';
+import 'package:billing_baba/features/inventory/utils/item_custom_fields_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_inventory_tracking_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_form_codec.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
@@ -66,6 +67,9 @@ abstract final class ItemMapper {
       minWholesaleQty: pricingForm.minWholesaleQty,
       pricingForm: pricingForm,
       openingStockBatches: openingStockBatches,
+      customFieldValues: ItemCustomFieldsCodec.decode(
+        dto.customFields,
+      ).where((v) => v.isNotEmpty).toList(growable: false),
     );
   }
 

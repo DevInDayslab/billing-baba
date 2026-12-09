@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/voucher_print_actions.dart';
 import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
 import 'package:billing_baba/features/sales/models/payment_in_model.dart';
@@ -123,22 +124,13 @@ class PaymentInTableActions {
     PaymentInModel record,
     PaymentInRecords notifier,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete payment?'),
-        content: Text('Delete payment ${record.receiptNo}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete payment?',
+      message:
+          'Delete payment ${record.receiptNo}? The amount will be removed '
+          'from the party ledger, so the party balance and any invoice it '
+          'was settling will show as unpaid again. This cannot be undone.',
     );
     if (confirmed != true || !context.mounted) return;
 

@@ -1,24 +1,23 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/export/application/adapters/party_export_adapter.dart';
-import 'package:billing_baba/features/export/models/export_request.dart';
-import 'package:billing_baba/features/export/presentation/desktop/widgets/export_actions.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_table_row.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
 import 'package:billing_baba/features/parties/application/party_group_providers.dart';
 import 'package:billing_baba/features/parties/application/party_groups_provider.dart';
 import 'package:billing_baba/features/parties/utils/party_group_registry.dart';
+import 'package:billing_baba/features/parties/utils/party_search_match.dart';
 import 'package:billing_baba/features/parties/models/party_group_summary.dart';
 import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_group_dialog_actions.dart';
-import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_export_dialog.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_export_runner.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/party_name_stack.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
+import 'package:billing_baba/shared/widgets/table_filters/table_filters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,13 +36,11 @@ class PartyGroupDetailPanel extends ConsumerStatefulWidget {
       _PartyGroupDetailPanelState();
 }
 
-enum _PartyExportAction { excel, csv, share }
-
 enum _PartyGroupContextAction { changeGroup, edit, delete }
 
 /// Fixed widths shared by the table header and rows so columns line up.
 const _checkboxColumnWidth = 28.0;
-const _amountColumnWidth = 88.0;
+const _amountColumnWidth = 112.0;
 
 enum _PartySortColumn { name, amount }
 
@@ -53,11 +50,66 @@ class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
   final Set<String> _checkedIds = {};
   _PartySortColumn _sortColumn = _PartySortColumn.name;
   _PartySortDirection _sortDirection = _PartySortDirection.none;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+  TextColumnFilter? _nameFilter;
+  NumberColumnFilter? _amountFilter;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant PartyGroupDetailPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.groupName != widget.groupName) _checkedIds.clear();
+    if (oldWidget.groupName != widget.groupName) {
+      _checkedIds.clear();
+      _searchController.clear();
+      _searchQuery = '';
+      _nameFilter = null;
+      _amountFilter = null;
+    }
+  }
+
+  bool get _hasColumnFilters =>
+      (_nameFilter?.isActive ?? false) || _amountFilter != null;
+
+  List<PartyModel> _columnFiltered(List<PartyModel> parties) {
+    final name = _nameFilter;
+    final amount = _amountFilter;
+    if (!_hasColumnFilters) return parties;
+    return parties
+        .where(
+          (party) =>
+              (name == null || name.matches(party.name)) &&
+              (amount == null || amount.matches(party.balance.abs())),
+        )
+        .toList();
+  }
+
+  void _onSearchChanged(String value) => setState(() => _searchQuery = value);
+
+  List<PartyModel> _searchedParties(List<PartyModel> parties) {
+    final query = _searchQuery.trim();
+    if (query.isEmpty) return parties;
+    final words = PartySearchMatch.queryWords(query);
+    return parties
+        .where(
+          (party) => PartySearchMatch.matchesFields(
+            queryWords: words,
+            fields: [
+              party.name,
+              party.legalName,
+              party.alias,
+              party.phone,
+              party.gstin,
+              party.email,
+            ],
+          ),
+        )
+        .toList();
   }
 
   void _toggleSort(_PartySortColumn column) {
@@ -107,55 +159,16 @@ class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
   }
 
   Future<void> _export(
-    _PartyExportAction action,
+    PartyExportAction action,
     List<PartyModel> toExport,
     String label,
-  ) async {
-    if (toExport.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No parties to export'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-    final fields = await showPartyExportDialog(
-      context,
-      actionLabel: switch (action) {
-        _PartyExportAction.excel => 'Export to Excel',
-        _PartyExportAction.csv => 'Export to CSV',
-        _PartyExportAction.share => 'Share',
-      },
-      partyCount: toExport.length,
-    );
-    if (fields == null || fields.isEmpty || !mounted) return;
-    final sheet = buildPartyExportSheet(
-      parties: toExport,
-      registry: ref.read(partyGroupsProvider),
-      fields: fields,
-    );
-    final filenameBase = partyExportFilename(label);
-    switch (action) {
-      case _PartyExportAction.excel:
-        await ExportActions.exportXlsx(
-          context,
-          sheet: sheet,
-          filenameBase: filenameBase,
-        );
-      case _PartyExportAction.csv:
-        await ExportActions.exportCsv(
-          context,
-          sheet: sheet,
-          filenameBase: filenameBase,
-        );
-      case _PartyExportAction.share:
-        await ExportActions.share(
-          context,
-          ExportRequest.xlsxSingle(sheet: sheet, filenameBase: filenameBase),
-        );
-    }
-  }
+  ) => runPartyExport(
+    context,
+    ref,
+    action: action,
+    parties: toExport,
+    label: label,
+  );
 
   Future<void> _showPartyContextMenu(
     PartyModel party,
@@ -231,7 +244,11 @@ class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
     final registry = ref.watch(partyGroupsProvider);
     final summary = ref.watch(selectedPartyGroupSummaryProvider);
     final title = formatPartyGroupSelectionLabel(registry, groupName);
-    final parties = _sortedParties(ref.watch(partiesInSelectedGroupProvider));
+    final parties = _sortedParties(
+      _columnFiltered(
+        _searchedParties(ref.watch(partiesInSelectedGroupProvider)),
+      ),
+    );
     final isLoading = ref.watch(partyGroupMembersLoadingProvider);
     final selectedPartyId = ref.watch(selectedPartyIdProvider);
 
@@ -259,6 +276,8 @@ class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
           summary: summary,
           title: displayTitle,
           onBack: widget.onBack,
+          searchController: _searchController,
+          onSearchChanged: _onSearchChanged,
           onAddSubgroup: isRootGroup
               ? () => openDesktopAddSubgroupDialog(context, ref, groupName)
               : null,
@@ -277,6 +296,10 @@ class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
           sortColumn: _sortColumn,
           sortDirection: _sortDirection,
           onSort: _toggleSort,
+          nameFilter: _nameFilter,
+          amountFilter: _amountFilter,
+          onNameFilter: (value) => setState(() => _nameFilter = value),
+          onAmountFilter: (value) => setState(() => _amountFilter = value),
           onToggleAll: () => _setAll(parties, selected: !allChecked),
           onClear: () => _setAll(parties, selected: false),
         ),
@@ -284,10 +307,14 @@ class _PartyGroupDetailPanelState extends ConsumerState<PartyGroupDetailPanel> {
           child: isLoading
               ? const Center(child: CircularProgressIndicator())
               : parties.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'No parties in this group yet.',
-                    style: TextStyle(
+                    _searchQuery.trim().isEmpty && !_hasColumnFilters
+                        ? 'No parties in this group yet.'
+                        : _searchQuery.trim().isEmpty
+                        ? 'No parties match the applied filters.'
+                        : 'No parties match "${_searchQuery.trim()}".',
+                    style: const TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 14,
                     ),
@@ -358,9 +385,18 @@ class _PartyGroupTableHeader extends StatelessWidget {
     required this.sortColumn,
     required this.sortDirection,
     required this.onSort,
+    required this.nameFilter,
+    required this.amountFilter,
+    required this.onNameFilter,
+    required this.onAmountFilter,
     required this.onToggleAll,
     required this.onClear,
   });
+
+  final TextColumnFilter? nameFilter;
+  final NumberColumnFilter? amountFilter;
+  final ValueChanged<TextColumnFilter?> onNameFilter;
+  final ValueChanged<NumberColumnFilter?> onAmountFilter;
 
   final _PartySortColumn sortColumn;
   final _PartySortDirection sortDirection;
@@ -411,15 +447,34 @@ class _PartyGroupTableHeader extends StatelessWidget {
                   )
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: _SortableHeaderLabel(
-                      label: 'PARTY NAME',
-                      active:
-                          sortColumn == _PartySortColumn.name &&
-                          sortDirection != _PartySortDirection.none,
-                      ascending:
-                          sortColumn == _PartySortColumn.name &&
-                          sortDirection == _PartySortDirection.ascending,
-                      onTap: () => onSort(_PartySortColumn.name),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _SortableHeaderLabel(
+                          label: 'PARTY NAME',
+                          active:
+                              sortColumn == _PartySortColumn.name &&
+                              sortDirection != _PartySortDirection.none,
+                          ascending:
+                              sortColumn == _PartySortColumn.name &&
+                              sortDirection == _PartySortDirection.ascending,
+                          onTap: () => onSort(_PartySortColumn.name),
+                        ),
+                        const SizedBox(width: 4),
+                        TableColumnFilterTrigger(
+                          config: const ColumnFilter(
+                            id: 'group_party_name',
+                            title: 'Party Name',
+                            type: FilterType.text,
+                            hintText: 'Party name',
+                          ),
+                          iconOnly: true,
+                          initialValue: nameFilter,
+                          onApply: (result) => onNameFilter(
+                            FilterUtils.fromResult(result) as TextColumnFilter?,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
           ),
@@ -427,15 +482,34 @@ class _PartyGroupTableHeader extends StatelessWidget {
             width: _amountColumnWidth,
             child: Align(
               alignment: Alignment.centerRight,
-              child: _SortableHeaderLabel(
-                label: 'AMOUNT',
-                active:
-                    sortColumn == _PartySortColumn.amount &&
-                    sortDirection != _PartySortDirection.none,
-                ascending:
-                    sortColumn == _PartySortColumn.amount &&
-                    sortDirection == _PartySortDirection.ascending,
-                onTap: () => onSort(_PartySortColumn.amount),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TableColumnFilterTrigger(
+                    config: const ColumnFilter(
+                      id: 'group_party_amount',
+                      title: 'Amount',
+                      type: FilterType.number,
+                      hintText: 'Enter amount',
+                    ),
+                    iconOnly: true,
+                    initialValue: amountFilter,
+                    onApply: (result) => onAmountFilter(
+                      FilterUtils.fromResult(result) as NumberColumnFilter?,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  _SortableHeaderLabel(
+                    label: 'AMOUNT',
+                    active:
+                        sortColumn == _PartySortColumn.amount &&
+                        sortDirection != _PartySortDirection.none,
+                    ascending:
+                        sortColumn == _PartySortColumn.amount &&
+                        sortDirection == _PartySortDirection.ascending,
+                    onTap: () => onSort(_PartySortColumn.amount),
+                  ),
+                ],
               ),
             ),
           ),
@@ -508,6 +582,8 @@ class _PartyGroupDetailHeader extends StatelessWidget {
     required this.summary,
     required this.title,
     required this.exportLabel,
+    required this.searchController,
+    required this.onSearchChanged,
     this.onExport,
     this.onBack,
     this.onAddSubgroup,
@@ -516,44 +592,57 @@ class _PartyGroupDetailHeader extends StatelessWidget {
   final PartyGroupSummary summary;
   final String title;
   final String exportLabel;
-  final ValueChanged<_PartyExportAction>? onExport;
+  final TextEditingController searchController;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<PartyExportAction>? onExport;
   final VoidCallback? onBack;
   final VoidCallback? onAddSubgroup;
 
   @override
   Widget build(BuildContext context) {
+    final count = summary.partyCount;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.md,
+        AppSpacing.sm,
         AppSpacing.md,
         AppSpacing.sm,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (onBack != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: IconButton(
-                onPressed: onBack,
-                icon: const Icon(Icons.arrow_back),
-                tooltip: 'Back',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-            ),
           Row(
             children: [
+              if (onBack != null)
+                IconButton(
+                  onPressed: onBack,
+                  icon: const Icon(Icons.arrow_back, size: 20),
+                  tooltip: 'Back',
+                  visualDensity: VisualDensity.compact,
+                ),
               Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      '$count ${count == 1 ? 'party' : 'parties'}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               _ExportIconButton(
@@ -561,49 +650,89 @@ class _PartyGroupDetailHeader extends StatelessWidget {
                 tooltip: 'Export to Excel ($exportLabel)',
                 onPressed: onExport == null
                     ? null
-                    : () => onExport!(_PartyExportAction.excel),
+                    : () => onExport!(PartyExportAction.excel),
               ),
               _ExportIconButton(
                 icon: Icons.description_outlined,
                 tooltip: 'Export to CSV ($exportLabel)',
                 onPressed: onExport == null
                     ? null
-                    : () => onExport!(_PartyExportAction.csv),
+                    : () => onExport!(PartyExportAction.csv),
               ),
               _ExportIconButton(
                 icon: Icons.share_outlined,
                 tooltip: 'Share Excel file ($exportLabel)',
                 onPressed: onExport == null
                     ? null
-                    : () => onExport!(_PartyExportAction.share),
+                    : () => onExport!(PartyExportAction.share),
               ),
-              const SizedBox(width: AppSpacing.xs),
-              if (onAddSubgroup != null)
+              if (onAddSubgroup != null) ...[
+                const SizedBox(width: AppSpacing.xs),
                 TextButton.icon(
                   onPressed: onAddSubgroup,
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Add subgroup'),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            '${summary.partyCount} ${summary.partyCount == 1 ? 'party' : 'parties'}',
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.lg,
-            runSpacing: AppSpacing.xs,
+          Row(
             children: [
+              Expanded(
+                child: SizedBox(
+                  height: 36,
+                  child: TextField(
+                    controller: searchController,
+                    onChanged: onSearchChanged,
+                    style: const TextStyle(fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'Search parties in this group',
+                      hintStyle: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search,
+                        color: AppColors.textSecondary,
+                        size: 18,
+                      ),
+                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: searchController,
+                        builder: (context, value, _) => value.text.isEmpty
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                onPressed: () {
+                                  searchController.clear();
+                                  onSearchChanged('');
+                                },
+                                icon: const Icon(Icons.close, size: 16),
+                                color: AppColors.textSecondary,
+                                tooltip: 'Clear',
+                                visualDensity: VisualDensity.compact,
+                              ),
+                      ),
+                      filled: true,
+                      fillColor: AppColors.background,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: AppRadius.smBorder,
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
               _SummaryChip(
                 label: 'To Receive',
                 value: PartyModel.displayOutstanding(summary.totalReceivable),
                 color: inventoryPositiveColor,
               ),
+              const SizedBox(width: AppSpacing.sm),
               _SummaryChip(
                 label: 'To Pay',
                 value: PartyModel.displayOutstanding(-summary.totalPayable),
@@ -630,25 +759,37 @@ class _SummaryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '$label: ',
-          style: const TextStyle(
-            fontSize: 13,
-            color: AppColors.textSecondary,
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: AppRadius.smBorder,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs + 2,
         ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$label: ',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

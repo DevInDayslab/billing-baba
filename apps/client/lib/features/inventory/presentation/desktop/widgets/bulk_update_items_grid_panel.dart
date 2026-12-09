@@ -231,26 +231,27 @@ class _BulkUpdateItemsGridPanelState
     _ensureDrafts(eligible);
 
     final engine = ref.watch(inventorySearchEngineProvider);
-    final visible = searchInventoryItems(
-      engine,
-      eligible,
-      query: _searchQuery,
-    ).where((item) {
-      if (_selectedOnly && !_selectedIds.contains(item.id)) return false;
-      if (_modifiedOnly && !(_drafts[item.id]?.hasAnyChanges ?? false)) {
-        return false;
-      }
-      final filter = _categoryFilter;
-      if (filter != null) {
-        final categoryId = CategoryMapper.toApiCategoryId(item.categoryId);
-        if (filter == uncategorizedCategoryId
-            ? categoryId != null
-            : categoryId != filter) {
-          return false;
-        }
-      }
-      return true;
-    }).toList();
+    final visible =
+        searchInventoryItems(
+          engine,
+          eligible,
+          query: _searchQuery,
+        ).where((item) {
+          if (_selectedOnly && !_selectedIds.contains(item.id)) return false;
+          if (_modifiedOnly && !(_drafts[item.id]?.hasAnyChanges ?? false)) {
+            return false;
+          }
+          final filter = _categoryFilter;
+          if (filter != null) {
+            final categoryId = CategoryMapper.toApiCategoryId(item.categoryId);
+            if (filter == uncategorizedCategoryId
+                ? categoryId != null
+                : categoryId != filter) {
+              return false;
+            }
+          }
+          return true;
+        }).toList();
 
     final allSelected =
         visible.isNotEmpty &&
@@ -801,7 +802,9 @@ class _BulkUpdateGrid extends StatelessWidget {
                   : (index.isOdd ? _bulkUpdateRowStripe : AppColors.surface);
               final onChanged = () => onDraftChanged(item.id);
               return ColoredBox(
-                key: ValueKey('${item.id}#${generationOf(item.id)}#${tab.name}'),
+                key: ValueKey(
+                  '${item.id}#${generationOf(item.id)}#${tab.name}',
+                ),
                 color: rowColor,
                 child: SizedBox(
                   height: _rowHeight,

@@ -33,7 +33,13 @@ class InventorySearchableFields {
       categoryName: categoryName,
       unitName: unitName ?? item.baseUnitShortName,
       brandName: brandName,
-      description: item.description,
+      // Custom field values (colour, material, ...) are searched like
+      // description words, so "black" and "iphone black" both match.
+      description: [
+        if (item.description != null && item.description!.trim().isNotEmpty)
+          item.description!.trim(),
+        ...item.customFieldValues,
+      ].join(' '),
       aliases: aliases,
     );
   }
@@ -263,7 +269,9 @@ class InventorySearchEngine {
     final searchableText = normalize(fieldValues.join(' '));
     final nameTokens = tokenize(normalizedName).toSet();
     final allTokens = tokenize(searchableText).toSet();
-    final descriptionTokens = tokenize(normalize(fields.description ?? '')).toSet();
+    final descriptionTokens = tokenize(
+      normalize(fields.description ?? ''),
+    ).toSet();
 
     return InventorySearchIndexEntry(
       itemId: fields.id,
@@ -447,7 +455,8 @@ class InventorySearchEngine {
     }
 
     if (itemToken.contains(queryToken)) {
-      if (_isWeakNumericSubstringMatch(queryToken, itemToken)) {
+      // Only guard barcode/SKU/HSN tokens; item names must match "12" → "125".
+      if (!isNameToken && _isWeakNumericSubstringMatch(queryToken, itemToken)) {
         return _TokenMatchType.none;
       }
       return _TokenMatchType.partial;

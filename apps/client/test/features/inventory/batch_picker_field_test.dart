@@ -63,7 +63,11 @@ void main() {
   });
 
   testWidgets('choosing auto reports null', (tester) async {
-    final picked = await pump(tester, batchNo: 'NEW', expDate: DateTime(2027, 6, 30));
+    final picked = await pump(
+      tester,
+      batchNo: 'NEW',
+      expDate: DateTime(2027, 6, 30),
+    );
     await tester.tap(find.byType(BatchPickerField));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Auto (earliest expiry)').last);

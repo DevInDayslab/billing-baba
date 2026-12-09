@@ -13,8 +13,12 @@ class MobileTierPricingSection extends StatelessWidget {
     required this.apiTierLabels,
     required this.priceControllerFor,
     required this.onUpdateTierPrice,
+    this.taxMode,
     super.key,
   });
+
+  /// Tier prices follow the item's sale price tax mode.
+  final PriceTaxMode? taxMode;
 
   final List<ItemTierPriceRow> tierPrices;
   final Map<String, String> apiTierLabels;
@@ -50,13 +54,11 @@ class MobileTierPricingSection extends StatelessWidget {
                       row.id,
                       _initialPrice(row),
                     ),
-                    label: PriceTier.labelFor(
-                      tierKey,
-                      apiTierLabels: apiTierLabels,
+                    label: _withTax(
+                      PriceTier.labelFor(tierKey, apiTierLabels: apiTierLabels),
                     ),
-                    hint: PriceTier.labelFor(
-                      tierKey,
-                      apiTierLabels: apiTierLabels,
+                    hint: _withTax(
+                      PriceTier.labelFor(tierKey, apiTierLabels: apiTierLabels),
                     ),
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -90,6 +92,9 @@ class MobileTierPricingSection extends StatelessWidget {
       ],
     );
   }
+
+  String _withTax(String label) =>
+      taxMode == null ? label : taxMode!.appendTo(label);
 
   String _initialPrice(ItemTierPriceRow? row) {
     if (row == null) return '';

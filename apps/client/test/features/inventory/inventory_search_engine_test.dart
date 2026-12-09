@@ -208,6 +208,19 @@ void main() {
       expect(rankedEngine.searchIds('1'), ['test-1']);
       expect(rankedEngine.searchIds('2'), ['test-2']);
     });
+
+    test('partial numeric query matches a numeric item name', () {
+      final engine = InventorySearchEngine.build(
+        items: const [
+          InventorySearchableFields(id: 'a', name: '125'),
+          InventorySearchableFields(id: 'b', name: 'Other', barcode: '9912345'),
+        ],
+      );
+
+      expect(engine.searchIds('12'), ['a']);
+      expect(engine.searchIds('1'), ['a']);
+      expect(engine.searchIds('125'), ['a']);
+    });
   });
 
   group('highlightRanges', () {

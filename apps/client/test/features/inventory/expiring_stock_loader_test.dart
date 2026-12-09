@@ -9,8 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 const _biz = 'b1';
 final _now = DateTime.utc(2026, 12, 7);
 
-Future<void> _item(AppDatabase db, String id, String name) =>
-    db.into(db.itemsLocal).insert(
+Future<void> _item(AppDatabase db, String id, String name) => db
+    .into(db.itemsLocal)
+    .insert(
       ItemsLocalCompanion.insert(
         id: id,
         businessId: _biz,
@@ -85,25 +86,28 @@ void main() {
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() => db.close());
 
-  test('lists named expiring batches inside the window, soonest first', () async {
-    await _item(db, 'i1', 'Syrup');
-    await _item(db, 'i2', 'Tablet');
-    await _bill(db, 'p1', item: 'i1', batch: 'S1', exp: '2026-12-20');
-    await _bill(db, 'p2', item: 'i2', batch: 'T1', exp: '2026-12-01');
-    await _bill(db, 'p3', item: 'i1', batch: 'S2', exp: '2027-09-01');
+  test(
+    'lists named expiring batches inside the window, soonest first',
+    () async {
+      await _item(db, 'i1', 'Syrup');
+      await _item(db, 'i2', 'Tablet');
+      await _bill(db, 'p1', item: 'i1', batch: 'S1', exp: '2026-12-20');
+      await _bill(db, 'p2', item: 'i2', batch: 'T1', exp: '2026-12-01');
+      await _bill(db, 'p3', item: 'i1', batch: 'S2', exp: '2027-09-01');
 
-    final rows = await ExpiringStockLoader(db).load(
-      businessId: _biz,
-      warnDays: 30,
-      today: DateTime(2026, 12, 7),
-    );
-    expect(rows.map((r) => '${r.itemName}/${r.batchNo}'), [
-      'Tablet/T1',
-      'Syrup/S1',
-    ]);
-    expect(rows.first.status, ExpiryStatus.expired);
-    expect(rows.last.qty, 4);
-  });
+      final rows = await ExpiringStockLoader(db).load(
+        businessId: _biz,
+        warnDays: 30,
+        today: DateTime(2026, 12, 7),
+      );
+      expect(rows.map((r) => '${r.itemName}/${r.batchNo}'), [
+        'Tablet/T1',
+        'Syrup/S1',
+      ]);
+      expect(rows.first.status, ExpiryStatus.expired);
+      expect(rows.last.qty, 4);
+    },
+  );
 
   test('a deleted item still shows by placeholder, not a crash', () async {
     await _bill(db, 'p1', item: 'ghost', batch: 'G', exp: '2026-12-10');

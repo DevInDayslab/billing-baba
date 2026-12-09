@@ -20,9 +20,12 @@ class TierPricingSection extends StatelessWidget {
     required this.onRemoveTierPrice,
     required this.onAddTierPrice,
     this.apiTierLabels,
+    this.taxMode,
     super.key,
   });
 
+  /// Tier prices follow the item's sale price tax mode.
+  final PriceTaxMode? taxMode;
   final List<ItemTierPriceRow> tierPrices;
   final TextEditingController Function(String id, String initial)
   priceControllerFor;
@@ -100,7 +103,7 @@ class TierPricingSection extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  const _TierPricingHeader(),
+                  _TierPricingHeader(taxMode: taxMode),
                   for (final row in tierPrices)
                     _TierPricingRow(
                       row: row,
@@ -149,7 +152,9 @@ class TierPricingSection extends StatelessWidget {
 }
 
 class _TierPricingHeader extends StatelessWidget {
-  const _TierPricingHeader();
+  const _TierPricingHeader({required this.taxMode});
+
+  final PriceTaxMode? taxMode;
 
   @override
   Widget build(BuildContext context) {
@@ -159,9 +164,9 @@ class _TierPricingHeader extends StatelessWidget {
         color: Color(0xFFF5F5F5),
         border: Border(bottom: BorderSide(color: _cardBorder)),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Expanded(
+          const Expanded(
             flex: 4,
             child: Text(
               'Tier',
@@ -171,19 +176,22 @@ class _TierPricingHeader extends StatelessWidget {
           Expanded(
             flex: 4,
             child: Text(
-              'Price',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              taxMode == null ? 'Price' : taxMode!.appendTo('Price'),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          SizedBox(width: 8),
-          Expanded(
+          const SizedBox(width: 8),
+          const Expanded(
             flex: 5,
             child: Text(
               'Amount in words',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
-          SizedBox(width: 36),
+          const SizedBox(width: 36),
         ],
       ),
     );

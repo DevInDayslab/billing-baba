@@ -80,6 +80,7 @@ class MobileAddItemPricingSection extends StatelessWidget {
     this.mrpLabel = 'MRP',
     this.showSalePriceDiscount = true,
     this.showTaxRate = true,
+    this.showTaxMode = true,
     this.showAdditionalCess = false,
     this.additionalCessController,
     this.onAdditionalCessChanged,
@@ -97,6 +98,7 @@ class MobileAddItemPricingSection extends StatelessWidget {
   final String mrpLabel;
   final bool showSalePriceDiscount;
   final bool showTaxRate;
+  final bool showTaxMode;
   final bool showAdditionalCess;
   final TextEditingController? additionalCessController;
   final ValueChanged<double>? onAdditionalCessChanged;
@@ -285,10 +287,12 @@ class MobileAddItemPricingSection extends StatelessWidget {
                   inputFormatters: _priceFormatters,
                   onChanged: (v) =>
                       onSalePriceChanged(parseIndianItemPriceInput(v)),
-                  suffix: _TaxModeChip(
-                    mode: salePriceTaxMode,
-                    onChanged: onSalePriceTaxModeChanged,
-                  ),
+                  suffix: showTaxMode
+                    ? _TaxModeChip(
+                        mode: salePriceTaxMode,
+                        onChanged: onSalePriceTaxModeChanged,
+                      )
+                    : null,
                 ),
                 PriceAmountInWordsHint(
                   amount: salePriceAmount,
@@ -334,10 +338,12 @@ class MobileAddItemPricingSection extends StatelessWidget {
                     onChanged: (v) => onWholesalePriceChanged(
                       parseIndianItemPriceInput(v),
                     ),
-                    suffix: _TaxModeChip(
-                      mode: wholesalePriceTaxMode,
-                      onChanged: onWholesalePriceTaxModeChanged,
-                    ),
+                    suffix: showTaxMode
+                      ? _TaxModeChip(
+                          mode: wholesalePriceTaxMode,
+                          onChanged: onWholesalePriceTaxModeChanged,
+                        )
+                      : null,
                   ),
                   PriceAmountInWordsHint(
                     amount: wholesalePriceAmount,
@@ -406,10 +412,12 @@ class MobileAddItemPricingSection extends StatelessWidget {
                     inputFormatters: _priceFormatters,
                     onChanged: (v) =>
                         onPurchasePriceChanged(parseIndianItemPriceInput(v)),
-                    suffix: _TaxModeChip(
-                      mode: purchasePriceTaxMode,
-                      onChanged: onPurchasePriceTaxModeChanged,
-                    ),
+                    suffix: showTaxMode
+                      ? _TaxModeChip(
+                          mode: purchasePriceTaxMode,
+                          onChanged: onPurchasePriceTaxModeChanged,
+                        )
+                      : null,
                   ),
                   PriceAmountInWordsHint(
                     amount: purchasePriceAmount,
@@ -467,6 +475,7 @@ class MobileAddItemPricingSection extends StatelessWidget {
               apiTierLabels: apiTierLabels,
               priceControllerFor: priceControllerFor!,
               onUpdateTierPrice: onUpdateTierPrice!,
+              taxMode: showTaxMode ? salePriceTaxMode : null,
             ),
         ],
       ),

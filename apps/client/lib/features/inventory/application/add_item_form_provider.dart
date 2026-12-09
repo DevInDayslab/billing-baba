@@ -17,7 +17,6 @@ import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/item_name_autocomplete_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
 final _itemCodeRandom = Random();
 
@@ -750,66 +749,44 @@ class AddItemForm extends Notifier<AddItemFormState> {
     );
   }
 
-  /// Batch and serial tracking are independent: an item can have either, both
-  /// or neither. Switching one never silently drops the other's data: serials
-  /// move between the flat list and batch rows instead.
+  /// Batch and serial tracking are mutually exclusive: turning batch on drops
+  /// any serial setup, and turning it off drops the opening batch rows.
   void setBatchTrackingEnabled(bool enabled) {
     if (!enabled) {
-      // Serials entered per batch fall back to the flat list.
-      final keptSerials = state.serialTrackingEnabled
-          ? [
-              ...state.openingSerialNos,
-              for (final row in state.openingStockBatches) ...row.serialNos,
-            ]
-          : const <String>[];
       state = state.copyWith(
         batchTrackingEnabled: false,
         clearOpeningStockBatches: true,
-        openingSerialNos: keptSerials,
-        openingQty: keptSerials.length.toDouble(),
+        openingQty: 0,
         isDirty: true,
       );
       return;
     }
-    // Existing flat serials become one batch row (batch no. left to fill in).
-    final flat = state.openingSerialNos;
     state = state.copyWith(
       batchTrackingEnabled: true,
+      serialTrackingEnabled: false,
       openingSerialNos: const [],
-      openingStockBatches: flat.isEmpty
-          ? null
-          : [
-              ...state.openingStockBatches,
-              OpeningStockBatchRow(
-                id: const Uuid().v4(),
-                openingQty: flat.length.toDouble(),
-                serialNos: flat,
-              ),
-            ],
-      openingQty: flat.isEmpty
-          ? state.openingQty
-          : OpeningStockBatchRow.totalQty(state.openingStockBatches) +
-                flat.length,
       isDirty: true,
     );
   }
 
   void clearBatchTracking() => setBatchTrackingEnabled(false);
 
+  /// Turning serial on drops any batch setup; turning it off drops the serials.
   void setSerialTrackingEnabled(bool enabled) {
     if (enabled) {
-      state = state.copyWith(serialTrackingEnabled: true, isDirty: true);
+      state = state.copyWith(
+        serialTrackingEnabled: true,
+        batchTrackingEnabled: false,
+        clearOpeningStockBatches: true,
+        isDirty: true,
+      );
       return;
     }
-    final hadFlatSerials = state.openingSerialNos.isNotEmpty;
+    final hadSerials = state.openingSerialNos.isNotEmpty;
     state = state.copyWith(
       serialTrackingEnabled: false,
       openingSerialNos: const [],
-      openingQty: hadFlatSerials ? 0 : state.openingQty,
-      openingStockBatches: [
-        for (final row in state.openingStockBatches)
-          row.serialNos.isEmpty ? row : row.copyWith(serialNos: const []),
-      ],
+      openingQty: hadSerials ? 0 : state.openingQty,
       isDirty: true,
     );
   }

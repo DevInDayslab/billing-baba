@@ -254,14 +254,14 @@ class SalesLocalDataSource {
     required String? allocationsJson,
     required DateTime updatedAt,
   }) {
-    return (_db.update(_db.salesDocumentLinesLocal)
-          ..where((t) => t.id.equals(lineId)))
-        .write(
-          SalesDocumentLinesLocalCompanion(
-            batchAllocations: Value(allocationsJson),
-            updatedAt: Value(updatedAt.toUtc()),
-          ),
-        );
+    return (_db.update(
+      _db.salesDocumentLinesLocal,
+    )..where((t) => t.id.equals(lineId))).write(
+      SalesDocumentLinesLocalCompanion(
+        batchAllocations: Value(allocationsJson),
+        updatedAt: Value(updatedAt.toUtc()),
+      ),
+    );
   }
 
   Future<String?> getDocumentGodownId(String documentId) async {

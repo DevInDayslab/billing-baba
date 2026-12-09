@@ -13,6 +13,7 @@ SaleLineItem applyCatalogItemToLine(
   bool resetQtyWhenEmpty = true,
   double? fallbackTaxPercent,
   double? partyWiseUnitPrice,
+  bool? partyWiseTaxInclusive,
   bool itemWholesaleSettingEnabled = false,
   bool invoiceWholesaleToggle = false,
   bool calculateSalePriceFromMrpDisc = false,
@@ -31,6 +32,8 @@ SaleLineItem applyCatalogItemToLine(
     partyPriceTier: partyPriceTier,
     qty: qty,
   );
+  var priceIsTaxInclusive =
+      item.salePriceTaxInclusive ?? line.priceIsTaxInclusive;
   if (partyWiseUnitPrice != null && partyWiseUnitPrice > 0) {
     final effectiveTier = resolveSaleLinePriceTier(
       itemWholesaleSettingEnabled: itemWholesaleSettingEnabled,
@@ -44,6 +47,7 @@ SaleLineItem applyCatalogItemToLine(
         effectiveTier == PriceTier.wholesale || calculateSalePriceFromMrpDisc;
     if (!useTierPrice) {
       price = partyWiseUnitPrice;
+      priceIsTaxInclusive = partyWiseTaxInclusive ?? priceIsTaxInclusive;
     }
   }
   final lineMrp = resolveLineEffectiveMrp(
@@ -71,7 +75,7 @@ SaleLineItem applyCatalogItemToLine(
     taxPercent: taxPercent,
     unitCost: unitCost,
     mrp: lineMrp > 0 ? lineMrp : (item.mrp > 0 ? item.mrp : line.mrp),
-    priceIsTaxInclusive: item.salePriceTaxInclusive ?? line.priceIsTaxInclusive,
+    priceIsTaxInclusive: priceIsTaxInclusive,
   );
 }
 

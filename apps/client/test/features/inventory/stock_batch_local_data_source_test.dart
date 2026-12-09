@@ -19,16 +19,18 @@ late StockBatchLocalDataSource batches;
 
 Future<void> _godowns() async {
   for (final g in [('g1', true), ('g2', false)]) {
-    await db.into(db.godownsLocal).insert(
-      GodownsLocalCompanion.insert(
-        id: g.$1,
-        businessId: _biz,
-        name: g.$1,
-        isDefault: Value(g.$2),
-        createdAt: _now,
-        updatedAt: _now,
-      ),
-    );
+    await db
+        .into(db.godownsLocal)
+        .insert(
+          GodownsLocalCompanion.insert(
+            id: g.$1,
+            businessId: _biz,
+            name: g.$1,
+            isDefault: Value(g.$2),
+            createdAt: _now,
+            updatedAt: _now,
+          ),
+        );
   }
 }
 
@@ -141,7 +143,9 @@ Future<void> _sale(
         cessRate: '0',
         cessAmount: '0',
         lineTotal: '0',
-        batchAllocations: alloc == null ? null : BatchAllocation.listToJson(alloc),
+        batchAllocations: alloc == null
+            ? null
+            : BatchAllocation.listToJson(alloc),
         sortOrder: 0,
         syncVersion: 0,
         isDeleted: false,
@@ -171,17 +175,33 @@ void main() {
   tearDown(() => db.close());
 
   test('purchase minus sale allocation leaves the remainder', () async {
-    await _purchase('p1', type: 'purchase_bill', qty: '10', batch: 'A', exp: '2027-01-31');
-    await _sale('s1', qty: '4', alloc: [
-      BatchAllocation(batchNo: 'A', qty: 4, expDate: DateTime(2027, 1, 31)),
-    ]);
+    await _purchase(
+      'p1',
+      type: 'purchase_bill',
+      qty: '10',
+      batch: 'A',
+      exp: '2027-01-31',
+    );
+    await _sale(
+      's1',
+      qty: '4',
+      alloc: [
+        BatchAllocation(batchNo: 'A', qty: 4, expDate: DateTime(2027, 1, 31)),
+      ],
+    );
     expect(await _remaining(), 6);
     final b = (await batches.loadBatches(businessId: _biz)).single;
     expect(b.identity.expDate, DateTime(2027, 1, 31));
   });
 
   test('draft or deleted sale no longer consumes the batch', () async {
-    await _purchase('p1', type: 'purchase_bill', qty: '10', batch: 'A', exp: '2027-01-31');
+    await _purchase(
+      'p1',
+      type: 'purchase_bill',
+      qty: '10',
+      batch: 'A',
+      exp: '2027-01-31',
+    );
     final alloc = [
       BatchAllocation(batchNo: 'A', qty: 4, expDate: DateTime(2027, 1, 31)),
     ];
@@ -199,27 +219,66 @@ void main() {
   });
 
   test('sales return restores and purchase return deducts', () async {
-    await _purchase('p1', type: 'purchase_bill', qty: '10', batch: 'A', exp: '2027-01-31');
-    final a2 = [BatchAllocation(batchNo: 'A', qty: 2, expDate: DateTime(2027, 1, 31))];
-    await _sale('s1', qty: '4', alloc: [
-      BatchAllocation(batchNo: 'A', qty: 4, expDate: DateTime(2027, 1, 31)),
-    ]);
+    await _purchase(
+      'p1',
+      type: 'purchase_bill',
+      qty: '10',
+      batch: 'A',
+      exp: '2027-01-31',
+    );
+    final a2 = [
+      BatchAllocation(batchNo: 'A', qty: 2, expDate: DateTime(2027, 1, 31)),
+    ];
+    await _sale(
+      's1',
+      qty: '4',
+      alloc: [
+        BatchAllocation(batchNo: 'A', qty: 4, expDate: DateTime(2027, 1, 31)),
+      ],
+    );
     await _sale('r1', type: 'sales_return', qty: '2', alloc: a2);
     expect(await _remaining(), 8);
-    await _purchase('pr1', type: 'purchase_return', qty: '3', batch: 'A', exp: '2027-01-31');
+    await _purchase(
+      'pr1',
+      type: 'purchase_return',
+      qty: '3',
+      batch: 'A',
+      exp: '2027-01-31',
+    );
     expect(await _remaining(), 5);
   });
 
   test('draft purchases and lines without batch data are ignored', () async {
-    await _purchase('p1', type: 'purchase_bill', status: 'draft', qty: '10', batch: 'A', exp: '2027-01-31');
+    await _purchase(
+      'p1',
+      type: 'purchase_bill',
+      status: 'draft',
+      qty: '10',
+      batch: 'A',
+      exp: '2027-01-31',
+    );
     await _purchase('p2', type: 'purchase_bill', qty: '10');
     await _sale('s1', qty: '4');
     expect(await batches.loadBatches(businessId: _biz), isEmpty);
   });
 
   test('same batch number in two godowns stays separate', () async {
-    await _purchase('p1', type: 'purchase_bill', qty: '3', batch: 'A', exp: '2027-01-31', godown: 'g1');
-    await _purchase('p2', type: 'purchase_bill', qty: '7', batch: 'A', exp: '2027-01-31', godown: 'g2');
+    await _purchase(
+      'p1',
+      type: 'purchase_bill',
+      qty: '3',
+      batch: 'A',
+      exp: '2027-01-31',
+      godown: 'g1',
+    );
+    await _purchase(
+      'p2',
+      type: 'purchase_bill',
+      qty: '7',
+      batch: 'A',
+      exp: '2027-01-31',
+      godown: 'g2',
+    );
     expect(await _remaining(godown: 'g1'), 3);
     expect(await _remaining(godown: 'g2'), 7);
     final g2Only = await batches.loadBatches(businessId: _biz, godownId: 'g2');
@@ -227,29 +286,43 @@ void main() {
   });
 
   test('missing document godown falls back to the default godown', () async {
-    await _purchase('p1', type: 'purchase_bill', qty: '5', batch: 'A', exp: '2027-01-31', godown: null);
+    await _purchase(
+      'p1',
+      type: 'purchase_bill',
+      qty: '5',
+      batch: 'A',
+      exp: '2027-01-31',
+      godown: null,
+    );
     expect(await _remaining(godown: 'g1'), 5);
   });
 
   test('opening batches on the item count once', () async {
-    await db.into(db.itemsLocal).insert(
-      ItemsLocalCompanion.insert(
-        id: 'i9',
-        businessId: _biz,
-        name: 'Opening',
-        customFields: Value(
-          jsonEncode({
-            '_bb_inventory_tracking_mode': 'batch',
-            '_bb_opening_stock_batches': jsonEncode([
-              {'id': 'x', 'batch_no': 'A', 'exp_date': '2027-02-28', 'opening_qty': '12'},
-              {'id': 'y', 'batch_no': 'Z', 'opening_qty': '0'},
-            ]),
-          }),
-        ),
-        createdAt: _now,
-        updatedAt: _now,
-      ),
-    );
+    await db
+        .into(db.itemsLocal)
+        .insert(
+          ItemsLocalCompanion.insert(
+            id: 'i9',
+            businessId: _biz,
+            name: 'Opening',
+            customFields: Value(
+              jsonEncode({
+                '_bb_inventory_tracking_mode': 'batch',
+                '_bb_opening_stock_batches': jsonEncode([
+                  {
+                    'id': 'x',
+                    'batch_no': 'A',
+                    'exp_date': '2027-02-28',
+                    'opening_qty': '12',
+                  },
+                  {'id': 'y', 'batch_no': 'Z', 'opening_qty': '0'},
+                ]),
+              }),
+            ),
+            createdAt: _now,
+            updatedAt: _now,
+          ),
+        );
     final all = await batches.loadBatches(businessId: _biz, itemId: 'i9');
     expect(all, hasLength(1));
     expect(all.single.qtyRemaining, 12);
@@ -257,8 +330,22 @@ void main() {
   });
 
   test('item filter limits the result', () async {
-    await _purchase('p1', type: 'purchase_bill', qty: '3', batch: 'A', exp: '2027-01-31', item: 'i1');
-    await _purchase('p2', type: 'purchase_bill', qty: '4', batch: 'B', exp: '2027-01-31', item: 'i2');
+    await _purchase(
+      'p1',
+      type: 'purchase_bill',
+      qty: '3',
+      batch: 'A',
+      exp: '2027-01-31',
+      item: 'i1',
+    );
+    await _purchase(
+      'p2',
+      type: 'purchase_bill',
+      qty: '4',
+      batch: 'B',
+      exp: '2027-01-31',
+      item: 'i2',
+    );
     final only = await batches.loadBatches(businessId: _biz, itemId: 'i2');
     expect(only.single.identity.batchNo, 'B');
   });

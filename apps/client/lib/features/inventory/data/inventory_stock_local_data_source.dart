@@ -520,6 +520,63 @@ class InventoryStockLocalDataSource {
     return true;
   }
 
+  /// Reverses the stock effect of a deleted sales/purchase document: soft-deletes
+  /// its movements and adds their quantity back to each affected (item, godown)
+  /// level, so quantity and the item's transaction list match the deleted state.
+  Future<void> reverseDocumentMovements({
+    required String businessId,
+    required String documentId,
+  }) async {
+    final movements =
+        await (_db.select(_db.inventoryMovementsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.documentId.equals(documentId) &
+                  t.isDeleted.equals(false),
+            ))
+            .get();
+    if (movements.isEmpty) return;
+
+    final now = DateTime.now().toUtc();
+    await (_db.update(_db.inventoryMovementsLocal)..where(
+          (t) =>
+              t.businessId.equals(businessId) & t.documentId.equals(documentId),
+        ))
+        .write(
+          InventoryMovementsLocalCompanion(
+            isDeleted: const Value(true),
+            updatedAt: Value(now),
+          ),
+        );
+
+    // Add back each reversed movement's delta to the current level instead of
+    // recomputing from the remaining movement rows: the rows may not fully
+    // explain the stored quantity (legacy/imported stock, partial sync).
+    final deltaByKey = <(String, String), double>{};
+    for (final m in movements) {
+      final key = (m.itemId, m.godownId);
+      deltaByKey[key] = (deltaByKey[key] ?? 0) - _parseQty(m.quantity);
+    }
+
+    for (final entry in deltaByKey.entries) {
+      final (itemId, godownId) = entry.key;
+      final existing = await _findByTriple(
+        businessId: businessId,
+        itemId: itemId,
+        godownId: godownId,
+      );
+      if (existing == null) continue;
+      await _upsertStockLevel(
+        businessId: businessId,
+        itemId: itemId,
+        godownId: godownId,
+        quantity: _parseQty(existing.currentQuantity) + entry.value,
+        averageCost: 0,
+        updatedAt: now,
+      );
+    }
+  }
+
   Future<void> upsertMovementFromDto({
     required String businessId,
     required MovementDto dto,

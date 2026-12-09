@@ -1003,6 +1003,18 @@ class SalesService {
   }
 
   Future<void> deleteDraft(String documentId) async {
+    // Credit notes live in their own local repository; without this they fell
+    // through to the server and failed with "Sales document not found".
+    if (_returnCommandRepository != null) {
+      final localReturn = await _returnCommandRepository.getDocument(
+        documentId,
+      );
+      if (localReturn != null) {
+        await _returnCommandRepository.deleteDraft(documentId);
+        return;
+      }
+    }
+
     if (_commandRepository != null) {
       final local = await _commandRepository.getDocument(documentId);
       if (local != null &&

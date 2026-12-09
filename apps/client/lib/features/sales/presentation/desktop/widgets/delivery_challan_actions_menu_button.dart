@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
@@ -280,22 +281,12 @@ class DeliveryChallanTableActions {
     SaleInvoiceModel challan,
     DeliveryChallans notifier,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete delivery challan?'),
-        content: Text('Delete challan ${challan.invoiceNo}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete delivery challan?',
+      message:
+          'Delete challan ${challan.invoiceNo}? It will be removed from the '
+          'challan list and party ledger. This cannot be undone.',
     );
     if (confirmed != true || !context.mounted) return;
 

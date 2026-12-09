@@ -209,7 +209,8 @@ class AddPurchaseOrderForm extends _$AddPurchaseOrderForm {
     final applied = applyCatalogItemToPurchaseLine(
       line,
       catalogItem,
-      partyWiseUnitPrice: partyWisePrice,
+      partyWiseUnitPrice: partyWisePrice?.price,
+      partyWiseTaxInclusive: partyWisePrice?.taxInclusive,
     );
     final items = selectCatalogItemOnPurchaseLines(
       items: state.items,
