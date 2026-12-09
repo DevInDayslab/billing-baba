@@ -81,3 +81,12 @@ export const referralSettings = pgTable('referral_settings', {
   applyWindowDays: integer('apply_window_days').notNull().default(14),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),
 });
+
+/** Single-row settings (id = 'default') for automatic renewal reminders; edited in the admin panel. */
+export const renewalReminderSettings = pgTable('renewal_reminder_settings', {
+  id: text('id').primaryKey().default('default'),
+  enabled: boolean('enabled').notNull().default(false),
+  daysBefore: integer('days_before').array().notNull().default(sql`'{7,3,1}'`),
+  sendFromHour: integer('send_from_hour').notNull().default(10),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});

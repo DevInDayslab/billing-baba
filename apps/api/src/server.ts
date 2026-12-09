@@ -6,6 +6,7 @@ import { startBusinessDeletionScheduler } from './modules/business/business-dele
 import { scheduleLibrarySync } from './modules/inventory/library-sync.service';
 import { startPaymentReconciliationWorker } from './modules/payment-gateway/payment-reconciliation.worker';
 import { resolveGeminiModel } from './modules/purchases/purchase-document-gemini.parser';
+import { startRenewalReminderScheduler } from './modules/admin/renewal-reminder.scheduler';
 import { startSubscriptionScheduler } from './modules/subscription/subscription.scheduler';
 import { startWhatsAppWorker } from './modules/whatsapp';
 import {
@@ -31,6 +32,7 @@ async function startServer(): Promise<void> {
   startWhatsAppWorker(app, config);
   if (config.databaseUrl) {
     startBusinessDeletionScheduler(app, config);
+    startRenewalReminderScheduler(app, config);
     // Resume master library sync work left over from before a restart or sleep.
     scheduleLibrarySync();
   }

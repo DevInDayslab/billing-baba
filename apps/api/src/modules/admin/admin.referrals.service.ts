@@ -1,9 +1,13 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
+import { AppError } from '../../shared/errors/app-error';
 import {
   loadReferralSettings,
+  REFERRAL_HISTORY_EVENT,
+  ReferralService,
   type ReferralSettings,
 } from '../referrals/referral.service';
+import { SubscriptionRepository } from '../subscription/subscription.repository';
 import { AdminRepository } from './admin.repository';
 import type { AdminActor } from './admin.types';
 
@@ -126,5 +130,114 @@ export async function updateReferralSettings(
       after: { ...next },
     });
     return next;
+  });
+}
+
+/**
+ * Manually set the reward for one referral. Days > 0 grant that many days:
+ * added to the referrer's licence now when they have an active self-managed
+ * licence, otherwise banked for their next purchase. 0 cancels the reward.
+ * Rewards already added to a licence cannot be changed here; use the
+ * account's licence extend / revoke instead.
+ */
+export async function adjustReferralReward(
+  db: Database,
+  actor: AdminActor,
+  input: { referralId: string; days: number; reason: string },
+) {
+  return db.transaction(async (tx) => {
+    const t = tx as unknown as Database;
+    const [ref] = rows<Row>(
+      await t.execute(sql`
+        select id, referrer_account_id, reward_days, reward_state from referrals
+        where id = ${input.referralId}::uuid for update`),
+    );
+    if (!ref) throw new AppError('NOT_FOUND', 'Referral not found', 404);
+    if (ref.reward_state === 'applied') {
+      throw new AppError(
+        'REWARD_ALREADY_APPLIED',
+        "This reward is already on the referrer's licence. Use Extend or Revoke on their account instead.",
+        409,
+      );
+    }
+    const referrerId = String(ref.referrer_account_id);
+    const before = {
+      rewardDays: Number(ref.reward_days),
+      rewardState: String(ref.reward_state),
+    };
+
+    let state: 'banked' | 'capped' | 'applied' = 'capped';
+    let expiresAt: string | null = null;
+    if (input.days === 0) {
+      await t.execute(sql`
+        update referrals set reward_days = 0, reward_state = 'capped', rewarded_at = now()
+        where id = ${input.referralId}::uuid`);
+    } else {
+      await t.execute(sql`
+        update referrals set reward_days = ${input.days}, reward_state = 'banked', rewarded_at = now()
+        where id = ${input.referralId}::uuid`);
+      state = 'banked';
+
+      const [acc] = rows<Row>(
+        await t.execute(sql`
+          select current_plan, plan_status, plan_expires_at from accounts
+          where id = ${referrerId}::uuid for update`),
+      );
+      const current = acc?.plan_expires_at
+        ? new Date(acc.plan_expires_at as string)
+        : null;
+      const licensed =
+        acc &&
+        acc.current_plan !== 'no_plan' &&
+        acc.plan_status === 'active' &&
+        current !== null &&
+        current > new Date();
+      const repo = new SubscriptionRepository(t);
+      const active = licensed
+        ? await repo.getActiveSubscriptionForAccount(referrerId)
+        : null;
+      if (licensed && current && active && active.provider !== 'apple') {
+        const days = await ReferralService.consumeBanked(t, referrerId);
+        const next = new Date(current.getTime() + days * 86_400_000);
+        await repo.setSubscriptionExpiry(active.id, next);
+        const plan = {
+          currentPlan: acc.current_plan as 'pro' | 'gold' | 'platinum',
+          planStatus: 'active' as const,
+          planExpiresAt: next,
+        };
+        await repo.updateAccountPlan({ accountId: referrerId, ...plan });
+        await repo.syncOwnedBusinessPlansFromAccount({
+          accountId: referrerId,
+          ...plan,
+        });
+        await repo.insertHistory({
+          accountId: referrerId,
+          oldPlan: plan.currentPlan,
+          newPlan: plan.currentPlan,
+          event: REFERRAL_HISTORY_EVENT,
+          metadata: {
+            days,
+            referralId: input.referralId,
+            adminId: actor.id,
+            reason: input.reason,
+          },
+        });
+        state = 'applied';
+        expiresAt = next.toISOString();
+      }
+    }
+
+    await new AdminRepository(t).insertAudit(actor, {
+      action: 'referral.reward_adjust',
+      resourceType: 'referral',
+      resourceId: input.referralId,
+      summary:
+        input.days === 0
+          ? 'Cancelled referral reward'
+          : `Set referral reward to ${input.days} days (${state})`,
+      before,
+      after: { rewardDays: input.days, rewardState: state, reason: input.reason },
+    });
+    return { rewardDays: input.days, rewardState: state, expiresAt };
   });
 }

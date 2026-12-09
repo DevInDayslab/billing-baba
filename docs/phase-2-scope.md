@@ -23,32 +23,35 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 | 1 | Coupon codes at checkout | Subscriptions / Payments | New | ✅ Done |
 | 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
 | 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
-| 4 | Refer & Earn | Growth | New | ✅ Core done (server, app and WhatsApp sign-up); admin screens and share link pending |
-| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done and live on the production API (reminder sending, referral screens and web hosting pending) |
-| 6 | Improved offline capability | Client / Auth / Licensing | Improvement | 🟡 Built, not yet tested on devices; needs the signing key before release |
-| 7 | Backup to computer | Client / Backup | Improvement | 🟡 Mostly in place; chosen folder for automatic backups missing |
-| 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ⬜ Not started (scope proposed) |
+| 4 | Refer & Earn | Growth | New | ✅ Done (share link page and manual adjustment added 2026-12-10) |
+| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (automatic reminders added 2026-12-10, switched on in the admin panel; web hosting to confirm) |
+| 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ✅ Done; tested on macOS, Windows testing in progress |
+| 7 | Backup to computer | Client / Backup | Improvement | ✅ Done; tested on macOS, Windows testing in progress |
+| 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ✅ Done; tested on macOS, Windows testing in progress |
 
 Legend: ✅ done · 🟡 partly done or not yet verified · ⬜ not started.
-Status as of 2026-12-05, checked against the code on `develop` (commit `cfd92751`). "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
+Status as of 2026-12-10, checked against the code on `develop` (commit `96009710`). "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
 
 ### What is left
 
-Build work:
-1. **Offline licence policy (3.6):** built on branch `feat/offline-licence-policy` (not yet merged). Left: generate the signing key, set it on the API, add the public key to the app, release the API before the app, and run the device test guide ([offline-licence.md](./offline-licence.md)).
-2. **Import from Tally, Vyapar and Busy (3.8):** not started; the open questions need answers first.
-3. **Refer & Earn (3.4):** admin screens (referral list, reward settings, manual adjustment) and a share link that opens the app or website.
-4. **Admin panel (3.5):** automatic renewal reminders to customers, self-service email password reset, turning 2FA on, and hosting the admin web app (a `vercel.json` exists; it is not deployed).
-5. **Backup to computer (3.7):** let the user choose the folder for automatic backups (they go to a fixed app folder today).
-6. **WhatsApp (3.3):** sending purchase bills to a supplier outside WhatsApp's 24-hour window (needs an approved template).
-7. **Not committed:** in-app AI chat (3.2); asking for a coupon inside the WhatsApp chat after sign-up (3.1).
+Build work (small):
+1. **Admin panel (3.5):** hosting the admin web app (a `vercel.json` exists; deployment not confirmed).
+2. **WhatsApp (3.3):** sending purchase bills to a supplier outside WhatsApp's 24-hour window (needs an approved template).
+3. **Not committed:** in-app AI chat (3.2); asking for a coupon inside the WhatsApp chat after sign-up (3.1).
+
+Production configuration to confirm (not visible in code):
+- `LICENCE_SIGNING_PRIVATE_KEY` / `LICENCE_SIGNING_KEY_ID` set on the API, matching the app's public key `lk-20261205`.
+- `TWILIO_CONTENT_SID_RENEWAL_REMINDER` set and the template approved; then turn on automatic reminders in the admin panel (Licence expiry > Automatic WhatsApp reminders). Migration 0111 must run first.
+- `WEBSITE_URL` set on the API (used for referral share links) and the website redeployed with the `/r/:code` page.
+- `RESEND_API_KEY`, `EMAIL_FROM` and `ADMIN_PANEL_URL` set for admin password-reset emails.
 
 Verification work (built, not yet signed off):
+- Offline, backup and import on Windows (macOS done).
 - A real Razorpay payment with a coupon and with a referral; a full WhatsApp sign-up with a real payment.
 - End-to-end AI assistant sign-off with real owners on the live number; integration tests for the AI and WhatsApp modules (only unit tests exist).
 - Drive, media and the Flutter coupon and Refer & Earn screens on real devices.
 
-Decisions still open: see section 7 (import details, referral cap, success metrics).
+Decisions still open: see section 7 (referral cap, success metrics).
 
 ---
 
@@ -164,9 +167,10 @@ Not verified: a full WhatsApp sign-up with a real payment; Drive and media flows
 - ✅ Tracking: referred user, status (joined, bought a licence), timestamps; reward history shown to the user
 - ✅ Reward: 30 extra licence days to the referrer on the referred user's first paid purchase (Razorpay and Apple), added immediately, or banked and added at the next purchase if the referrer has no self-managed active licence
 - ✅ Fraud controls: no self-referral, one referral per account, no circular referrals, one reward per payment (replay safe), optional per-referrer cap (off until decided)
-- ⬜ Admin screens: referral list, reward settings, manual adjustment
+- ✅ Admin screens: referral totals, referral list and editable programme settings
+- ✅ Manual reward adjustment: per referral, an admin grants, changes or cancels the reward (with a reason, audited). Days go on the referrer's active self-managed licence at once, otherwise they are banked for the next purchase. Rewards already on a licence are changed through the licence actions instead.
 - ✅ Capture through WhatsApp onboarding (optional code step after the plan is chosen)
-- ⬜ Share link that opens the app or website
+- ✅ Share link: the app's share text now carries `<website>/r/<code>`, a page that shows the code with a copy button and the download button (not indexed). The app has no deep-link handling, so the user still types the code in the app.
 Not verified: a real payment end to end, and the mobile layout on a device (covered by widget tests only).
 
 ### 3.5 Admin panel
@@ -191,10 +195,11 @@ Not verified: a real payment end to end, and the mobile layout on a device (cove
 - ✅ Account search and detail; licence activate, extend and revoke; expiring and recently expired list
 - ✅ Renewal outreach: contact log, coupon offer message, follow-ups, CSV export, usage counts
 - ✅ Coupon management and reporting (3.1)
-- 🟡 Email + password sign-in works; **2FA built but switched off for now** (`ADMIN_REQUIRE_2FA`); no self-service email password reset (another admin can reset a password)
-- ⬜ **Automatic renewal reminders** to customers (the list exists; sending does not)
-- ⬜ Referral reward screens (depends on 3.4)
-Deployment: production database migrated (through 0105) and the first super admin created; all admin API endpoints, including outreach, usage, AI cost and richer roles, are live on production. The admin web app is not hosted yet (it runs locally against the production API).
+- ✅ Email + password sign-in with show/hide toggles; self-service "forgot password" by email (one-time 30-minute links, 3 per hour, audited; needs `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_PANEL_URL`)
+- Changed decision: **2FA removed** (migration 0107, `ADMIN_REQUIRE_2FA` dropped)
+- ✅ Renewal reminders: a WhatsApp reminder button on the expiry list (approved template `TWILIO_CONTENT_SID_RENEWAL_REMINDER`, at most one per customer per day, logged as a contact), and automatic reminders set in the admin panel (Licence expiry page): on/off, which days before expiry (default 7, 3, 1) and the earliest India hour (default 10:00). Checked hourly; skips Apple plans and anyone already reminded that day; logged as "Automatic"; every change audited. Off by default (table `renewal_reminder_settings`, migration 0111; needs `outreach.send`).
+- ✅ Referral screens (3.4)
+Deployment: production database migrated (through 0105 when last checked; 0107 and 0108 are newer) and the first super admin created; all admin API endpoints, including outreach, usage, AI cost and richer roles, are live on production. The admin web app is not hosted yet (it runs locally against the production API).
 
 ### 3.6 Improved offline capability
 
@@ -210,15 +215,16 @@ Deployment: production database migrated (through 0105) and the first super admi
 
 **Today:** local-first sync with cached entitlements exists; access tokens last 15 minutes and refresh tokens 30 days. Remaining gaps are to be confirmed in the technical review (e.g. gate defaults on cold start, behaviour of server-dependent screens).
 
-**Status: 🟡 Built, not yet tested on devices** (2026-12-05; design in [superpowers/specs/2026-12-05-offline-licence-policy-design.md](./superpowers/specs/2026-12-05-offline-licence-policy-design.md), setup and test guide in [offline-licence.md](./offline-licence.md)).
+**Status: ✅ Done; tested on macOS, Windows testing in progress** (merged to `develop`; design design in [superpowers/specs/2026-12-05-offline-licence-policy-design.md](./superpowers/specs/2026-12-05-offline-licence-policy-design.md), setup and test guide in [offline-licence.md](./offline-licence.md)).
 - ✅ Stays signed in when opened offline with an expired access token; only a server rejection signs out.
 - ✅ Server-signed licence (Ed25519, `licence_token` on `/auth/me`); the app detects any change to it. The old unsigned saved plan is no longer trusted.
 - ✅ Rules for every account: full use for 14 days after the last online check, "connect soon" warning on days 15–17, read-only from day 18. Read-only the moment the plan end date passes (online or offline, no grace). Read-only if the device clock is moved back.
 - ✅ The stored licence is applied before the first screen, so there is no "unlicensed" flash on cold start. Re-checked every minute while open, and the licence is checked again as soon as the network returns.
 - ✅ Banners, a "Can't save right now" dialog with Retry, and "You're offline" messages on Drive, Plans & Pricing, Refer & Earn and WhatsApp number linking. Offline read-only never shows the demo business or "Subscribe".
-- ⬜ Before release: generate the key pair, set `LICENCE_SIGNING_PRIVATE_KEY` / `LICENCE_SIGNING_KEY_ID` on the API, and add the public key to the app. Release the API first.
+- ✅ Key pair generated; the app carries public key `lk-20261205`. Confirm `LICENCE_SIGNING_PRIVATE_KEY` / `LICENCE_SIGNING_KEY_ID` are set on the production API (release the API first).
+- ✅ When opened offline, the app reopens the last company.
 - Changed decision (product owner, 2026-12-05): no grace after the plan end date. The 3 days apply only to being offline too long. Applies to all accounts, old and new.
-Not verified: the manual device matrix in the guide. Automated: API and app unit/widget tests only. When opened offline, the user lands on the existing company step, not straight into the last company.
+Not verified: the device matrix on Windows.
 
 ### 3.7 Backup to computer
 
@@ -232,18 +238,19 @@ Not verified: the manual device matrix in the guide. Automated: API and app unit
 
 **Today:** a `.biba` export/import, restore UI and auto-backup service already exist (`features/backup`). Scope here is exposing local-folder destination and scheduling/retention, not building backup from scratch.
 
-**Status: 🟡 Mostly in place** (checked 2026-12-05).
+**Status: ✅ Done; tested on macOS, Windows testing in progress.**
 - ✅ Manual backup on desktop opens a save dialog, so the user picks where the `.biba` file goes.
 - ✅ Automatic backup: daily, or after 50 changes, with a retry after 15 minutes; keeps the last 5 files.
 - ✅ Restore from a chosen `.biba` file, validated against its manifest before the database is replaced.
-- ⬜ Automatic backups always go to the app's own folder (`%LOCALAPPDATA%\…\auto_backups` on Windows); the user cannot choose the folder or the number of files kept.
+- ✅ Automatic backups go to a folder the user chooses on desktop (with macOS folder permission kept); redesigned Backup & Restore page in desktop settings.
+- ✅ Restore is applied on the next app start instead of swapping the live database.
 Not verified: auth tokens are excluded from the backup file.
 
 ### 3.8 Import from Tally, Vyapar and Busy
 
 **Goal:** a business owner who has used another billing or accounting package can bring their existing data into Billing Baba and start working without re-typing anything. This removes the biggest barrier for switchers and supports WhatsApp and in-app onboarding.
 
-**Status: ⬜ Not started. This section is a proposal for review; items marked "to confirm" are open.**
+**Status: ✅ Done; tested on macOS, Windows testing in progress.** One Import hub for other apps, parties and items: Vyapar backup (parties, items and history, with party balances and state), Tally and BUSY imports. The proposal below is kept for reference.
 
 **In scope (proposed)**
 - **Import sources:** Tally (Tally Prime / ERP 9 exports), Vyapar and Busy. Each source gets its own reader that turns the export file into one common Billing Baba import format; the rest of the pipeline is shared.
@@ -302,7 +309,7 @@ Not verified: auth tokens are excluded from the backup file.
 **Decided**
 - Coupons: Razorpay only; created and managed from the admin panel.
 - Storage Drive: the team defines quotas and scope in a separate spike.
-- Admin panel: new web app hosted on Vercel; admins log in with **email + password + 2FA** (own credential store, so password hashing, reset flow, 2FA enrolment and lockout are part of the build). Admins see **aggregates and account/licence information only**, not customers' invoices or parties.
+- Admin panel: new web app hosted on Vercel; admins log in with **email + password** (own credential store with email reset and lockout; 2FA was removed on 2026-12-06). Admins see **aggregates and account/licence information only**, not customers' invoices or parties.
 - Offline licence policy: a device may stay offline up to **14 days** before it must re-verify its licence, plus a **3-day warning period**; from day 18 the app is read-only until it reconnects. When the plan end date passes the app is read-only at once, online or offline (no grace; updated 2026-12-05). Applies to all accounts. The licence is signed by the server so it cannot be edited on the device.
 - WhatsApp: **stay on Twilio** for Phase 2 (no migration to Meta Cloud API now). The provider interface stays abstract so a later move remains possible. Twilio-specific work: inbound webhook, media fetch, interactive replies via the Content API, delivery-status callbacks instead of the current blocking poll.
 - Backup to computer: **desktop only, no encryption**. Mobile keeps its existing manual export.
@@ -317,7 +324,6 @@ Not verified: auth tokens are excluded from the backup file.
 - AI assistant: owner only.
 
 **Still open**
-0. **Import (3.8):** file formats per product, how much history to import, whether import is also offered via WhatsApp, and duplicate handling defaults (see 3.8).
 1. **Referral cap:** maximum total reward days per referrer, and behaviour when the referrer has no active licence.
 2. **Success metrics** for each feature (e.g. WhatsApp-onboarded signups, referral conversion, plan purchases through WhatsApp, AI task success rate).
 

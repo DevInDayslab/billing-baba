@@ -407,27 +407,53 @@ export async function sendRenewalReminder(
     );
   }
 
-  const expiry = new Date(account.plan_expires_at as string).toLocaleDateString(
-    'en-IN',
-    {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'Asia/Kolkata',
-    },
-  );
-  const plan = String(account.current_plan);
+  const { expiry } = await deliverRenewalReminder(notifications, {
+    accountId,
+    phone: String(account.phone),
+    name: account.name as string | null,
+    plan: String(account.current_plan),
+    expiresAt: new Date(account.plan_expires_at as string),
+  });
+
+  await logContact(db, principal, actor, {
+    accountId,
+    channel: 'whatsapp',
+    outcome: 'other',
+    note: `Renewal reminder sent on WhatsApp (expires ${expiry}).`,
+  });
+  return { sent: true };
+}
+
+/** India calendar day, used to send at most one reminder per account per day. */
+export const indiaDay = (d = new Date()) =>
+  d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+/** Sends the approved template; throws AppError when WhatsApp refuses it. */
+export async function deliverRenewalReminder(
+  notifications: NotificationService,
+  input: {
+    accountId: string;
+    phone: string;
+    name: string | null;
+    plan: string;
+    expiresAt: Date;
+  },
+): Promise<{ expiry: string }> {
+  const expiry = input.expiresAt.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
   const result = await notifications.sendRenewalReminder(
-    String(account.phone),
+    input.phone,
     {
-      name: (account.name as string | null)?.trim() || 'there',
-      plan: PLAN_DISPLAY_NAMES[plan] ?? plan,
+      name: input.name?.trim() || 'there',
+      plan: PLAN_DISPLAY_NAMES[input.plan] ?? input.plan,
       expiry,
     },
-    // One reminder per account per (Indian) day; a double click does not send twice.
-    {
-      idempotencyKey: `renewal:${accountId}:${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })}`,
-    },
+    // One reminder per account per (Indian) day; a double click or a second job run does not send twice.
+    { idempotencyKey: `renewal:${input.accountId}:${indiaDay()}` },
   );
   if (!result.success) {
     const code = result.error?.code;
@@ -439,14 +465,7 @@ export async function sendRenewalReminder(
       code === 'NOT_CONFIGURED' ? 503 : 502,
     );
   }
-
-  await logContact(db, principal, actor, {
-    accountId,
-    channel: 'whatsapp',
-    outcome: 'other',
-    note: `Renewal reminder sent on WhatsApp (expires ${expiry}).`,
-  });
-  return { sent: true };
+  return { expiry };
 }
 
 /** Active, in-date coupons a rep can offer, without needing coupon permissions. */

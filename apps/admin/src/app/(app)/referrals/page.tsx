@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Pill } from "@/components/app/badges";
 import { PageHeader } from "@/components/app/page-header";
 import { Pager } from "@/components/app/pagination";
+import { ReferralRewardDialog } from "@/components/app/referral-reward-dialog";
 import { ReferralSettingsForm } from "@/components/app/referral-settings-form";
 import { SearchBox } from "@/components/app/search-box";
 import { StatCard } from "@/components/app/stat-card";
@@ -21,7 +22,7 @@ const REWARD: Record<ReferralRow["rewardState"], { label: string; tone: "success
   none: { label: "Waiting for purchase", tone: "neutral" },
   applied: { label: "Applied", tone: "success" },
   banked: { label: "Banked for next purchase", tone: "warning" },
-  capped: { label: "Capped", tone: "neutral" },
+  capped: { label: "No reward", tone: "neutral" },
 };
 
 function Party({ p }: { p: ReferralRow["referrer"] }) {
@@ -40,6 +41,7 @@ export default async function ReferralsPage({
 }) {
   const sp = await searchParams;
   const admin = await requireAdmin();
+  const canManage = can(admin, "referrals.manage");
   const pageNo = Math.max(1, Number(sp.page) || 1);
   const [overview, list] = await Promise.all([
     load(() => apiGet<ReferralOverview>("/referrals/overview")),
@@ -89,6 +91,7 @@ export default async function ReferralsPage({
                   <TableHead>Signed up</TableHead>
                   <TableHead>Bought</TableHead>
                   <TableHead>Reward</TableHead>
+                  {canManage && <TableHead className="w-0" />}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -105,6 +108,11 @@ export default async function ReferralsPage({
                         {REWARD[r.rewardState]?.label ?? r.rewardState}
                       </Pill>
                     </TableCell>
+                    {canManage && (
+                      <TableCell>
+                        {r.rewardState !== "applied" && <ReferralRewardDialog referralId={r.id} days={r.rewardDays} />}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

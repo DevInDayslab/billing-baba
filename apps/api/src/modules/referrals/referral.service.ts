@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import { loadAppConfig } from '../../config/app_config';
 import type { Database } from '../../db/client';
 import { AppError } from '../../shared/errors/app-error';
 import { SubscriptionRepository } from '../subscription/subscription.repository';
@@ -125,7 +126,8 @@ export class ReferralService {
       enabled: settings.enabled,
       canEnterCode,
       joinedWithCode: Boolean(facts?.already_referred),
-      shareText: `Billing Baba makes GST billing simple. Use my referral code ${code} when you sign up. Download: https://billingbaba.com`,
+      shareLink: referralLink(code),
+      shareText: `Billing Baba makes GST billing simple. Use my referral code ${code} when you buy your plan: ${referralLink(code)}`,
       stats: {
         referred: Number(totals?.total ?? 0),
         purchased: Number(totals?.purchased ?? 0),
@@ -334,6 +336,12 @@ export class ReferralService {
     );
     return list.reduce((n, r) => n + Number(r.reward_days), 0);
   }
+}
+
+/** Public page that shows the code and how to use it. */
+export function referralLink(code: string): string {
+  const base = loadAppConfig().websiteUrl.replace(/\/+$/, '');
+  return `${base}/r/${encodeURIComponent(code)}`;
 }
 
 function maskPerson(name: string | null, phone: string): string {

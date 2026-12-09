@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { apiGet, apiSend, errorMessage } from "@/lib/api";
-import type { ContactHistory, ReferralSettings } from "@/lib/types";
+import type { ContactHistory, ReferralSettings, RenewalReminderSettings } from "@/lib/types";
 import type { ActionResult } from "./result";
 
 async function run<T = undefined>(
@@ -120,4 +120,11 @@ export async function sendRenewalReminderAction(accountId: string) {
 
 export async function updateReferralSettingsAction(values: Partial<ReferralSettings>) {
   return run(["/referrals"], () => apiSend("/referrals/settings", "PATCH", values));
+}
+export async function adjustReferralRewardAction(referralId: string, days: number, reason: string) {
+  return run(["/referrals"], () => apiSend(`/referrals/${referralId}/reward`, "POST", { days, reason }));
+}
+
+export async function updateRenewalReminderSettingsAction(values: Partial<RenewalReminderSettings>) {
+  return run(["/licences"], () => apiSend("/outreach/reminder-settings", "PATCH", values));
 }

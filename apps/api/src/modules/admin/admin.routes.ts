@@ -37,8 +37,13 @@ import {
   getReferralOverview,
   listReferrals,
   updateReferralSettings,
+  adjustReferralReward,
 } from './admin.referrals.service';
 import { AdminRepository } from './admin.repository';
+import {
+  loadRenewalReminderSettings,
+  updateRenewalReminderSettings,
+} from './renewal-reminder.scheduler';
 import * as schema from './admin.schema';
 import { getDashboardSummary } from './admin.stats.service';
 import { AdminUsersService } from './admin.users.service';
@@ -313,6 +318,30 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
             principalOf(request),
             adminActor(request),
             id,
+          ),
+        );
+      },
+    );
+    app.get(
+      '/outreach/reminder-settings',
+      { preHandler: guard({ permissions: ['outreach.view'] }) },
+      async (_request, reply) =>
+        sendData(reply, await loadRenewalReminderSettings(requireDb())),
+    );
+    app.patch(
+      '/outreach/reminder-settings',
+      { preHandler: guard({ permissions: ['outreach.send'] }) },
+      async (request, reply) => {
+        const body = parse(
+          schema.updateRenewalReminderSettingsBodySchema,
+          request.body,
+        );
+        return sendData(
+          reply,
+          await updateRenewalReminderSettings(
+            requireDb(),
+            adminActor(request),
+            body,
           ),
         );
       },
@@ -606,6 +635,22 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
         return sendData(
           reply,
           await updateReferralSettings(requireDb(), adminActor(request), body),
+        );
+      },
+    );
+
+    app.post(
+      '/referrals/:id/reward',
+      { preHandler: guard({ permissions: ['referrals.manage'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        const body = parse(schema.adjustReferralRewardBodySchema, request.body);
+        return sendData(
+          reply,
+          await adjustReferralReward(requireDb(), adminActor(request), {
+            referralId: id,
+            ...body,
+          }),
         );
       },
     );
