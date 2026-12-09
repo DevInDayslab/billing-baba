@@ -40,6 +40,13 @@ MSG91_WIDGET_AUTH_TOKEN=${MSG91_WIDGET_AUTH_TOKEN}
 USE_FAKE_COLLABORATION=false
 EOF
 
+# Optional — Google Contacts import (desktop OAuth). Omitted when unset.
+for key in GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET; do
+  if [[ -n "${!key:-}" ]]; then
+    printf '%s=%s\n' "${key}" "${!key}" >> "${ENV_FILE}"
+  fi
+done
+
 if [[ -n "${UPDATE_MANIFEST_URL:-}" ]]; then
   printf 'UPDATE_MANIFEST_URL=%s\n' "${UPDATE_MANIFEST_URL}" >> "${ENV_FILE}"
 fi

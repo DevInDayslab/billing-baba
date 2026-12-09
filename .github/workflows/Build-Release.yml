@@ -90,6 +90,8 @@ jobs:
           UPDATE_MANIFEST_URL: ${{ (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/demo' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && vars.UPDATE_MANIFEST_URL || '' }}
           MSG91_WIDGET_ID: ${{ secrets.MSG91_WIDGET_ID }}
           MSG91_WIDGET_AUTH_TOKEN: ${{ secrets.MSG91_WIDGET_AUTH_TOKEN }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: bash .github/scripts/setup-flutter-env.sh
 
       - name: Set up Flutter (pinned version, with SDK + pub cache)
@@ -232,6 +234,8 @@ jobs:
           UPDATE_MANIFEST_URL: ${{ (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/demo' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && vars.UPDATE_MANIFEST_URL || '' }}
           MSG91_WIDGET_ID: ${{ secrets.MSG91_WIDGET_ID }}
           MSG91_WIDGET_AUTH_TOKEN: ${{ secrets.MSG91_WIDGET_AUTH_TOKEN }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: bash .github/scripts/setup-flutter-env.sh
 
       # ── Flutter build ─────────────────────────────────────────────────────────
