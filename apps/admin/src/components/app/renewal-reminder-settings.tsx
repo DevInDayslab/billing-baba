@@ -3,69 +3,149 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { updateRenewalReminderSettingsAction } from "@/actions/admin-actions";
-import { Field } from "@/components/app/form-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
 import type { RenewalReminderSettings } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-function parseDays(raw: string): number[] | null {
-  const parts = raw.split(/[\s,]+/).filter(Boolean);
-  const days = parts.map(Number);
-  if (days.length === 0 || days.length > 6 || days.some((d) => !Number.isInteger(d) || d < 0 || d > 60)) return null;
-  return [...new Set(days)].sort((a, b) => b - a);
+/** Day choices shown as chips; any saved value outside this list is kept and shown too. */
+const DAY_CHOICES = [30, 15, 7, 3, 1, 0];
+
+const dayLabel = (d: number) => (d === 0 ? "On expiry day" : d === 1 ? "1 day before" : `${d} days before`);
+
+function hourLabel(h: number) {
+  const suffix = h < 12 ? "AM" : "PM";
+  const twelve = h % 12 === 0 ? 12 : h % 12;
+  return `${twelve}:00 ${suffix}`;
 }
 
-const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
+function summary(days: number[], hour: number) {
+  const before = days.filter((d) => d > 0);
+  const join = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]);
+  const parts: string[] = [];
+  if (before.length) parts.push(`${join(before.map(String))} ${before.length === 1 && before[0] === 1 ? "day" : "days"} before their plan ends`);
+  if (days.includes(0)) parts.push("on the day it ends");
+  return `Customers get a WhatsApp reminder ${parts.join(" and ")}, sent after ${hourLabel(hour)} India time.`;
+}
 
 /** Automatic WhatsApp renewal reminders: on/off, which days, earliest hour (India time). */
 export function RenewalReminderSettingsForm({ settings, canManage }: { settings: RenewalReminderSettings; canManage: boolean }) {
+  const [saved, setSaved] = useState(settings);
   const [enabled, setEnabled] = useState(settings.enabled);
+  const [days, setDays] = useState<number[]>(settings.daysBefore);
+  const [hour, setHour] = useState(settings.sendFromHour);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  function submit(form: FormData) {
+  const choices = [...new Set([...DAY_CHOICES, ...saved.daysBefore])].sort((a, b) => b - a);
+  const sorted = [...days].sort((a, b) => b - a);
+  const dirty =
+    enabled !== saved.enabled || hour !== saved.sendFromHour || sorted.join() !== [...saved.daysBefore].sort((a, b) => b - a).join();
+
+  function toggleDay(d: number) {
+    setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
+  }
+
+  function save(next: { enabled: boolean; daysBefore: number[]; sendFromHour: number }) {
     setError(null);
-    const daysBefore = parseDays(String(form.get("daysBefore") ?? ""));
-    if (!daysBefore) return setError("Enter up to 6 whole numbers between 0 and 60, separated by commas.");
+    if (next.daysBefore.length === 0) return setError("Pick at least one day.");
     start(async () => {
-      const res = await updateRenewalReminderSettingsAction({
-        enabled,
-        daysBefore,
-        sendFromHour: Number(form.get("sendFromHour")),
-      });
+      const res = await updateRenewalReminderSettingsAction(next);
       if (!res.ok) return setError(res.error);
-      toast.success(enabled ? "Automatic reminders saved" : "Automatic reminders turned off");
+      setSaved(next);
+      toast.success(next.enabled ? "Automatic reminders are on" : "Automatic reminders are off");
     });
   }
 
   return (
-    <form action={submit} className="flex flex-wrap items-end gap-x-6 gap-y-4">
+    <div className="grid gap-5">
       {error && (
-        <Alert variant="destructive" role="alert" className="w-full">
+        <Alert variant="destructive" role="alert">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <div className="flex w-full items-center gap-2">
-        <Checkbox id="reminders-on" checked={enabled} onCheckedChange={(v) => setEnabled(Boolean(v))} disabled={!canManage} />
-        <Label htmlFor="reminders-on">Send automatically</Label>
+
+      <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
+        <div className="grid gap-1">
+          <Label htmlFor="reminders-on" className="text-base">
+            {enabled ? "Automatic reminders are on" : "Automatic reminders are off"}
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            {enabled ? summary(sorted, hour) : "Turn on to remind customers on WhatsApp before their plan ends."}
+          </p>
+        </div>
+        <Switch
+          id="reminders-on"
+          checked={enabled}
+          disabled={!canManage || pending}
+          onCheckedChange={(v) => setEnabled(Boolean(v))}
+          aria-label="Send automatic reminders"
+        />
       </div>
-      <div className="w-full max-w-xs"><Field label="Days before expiry" htmlFor="daysBefore" hint="Comma separated, e.g. 7, 3, 1. 0 = on the expiry day.">
-        <Input id="daysBefore" name="daysBefore" defaultValue={settings.daysBefore.join(", ")} required disabled={!canManage} />
-      </Field></div>
-      <Field label="Send from (India time)" htmlFor="sendFromHour">
-        <NativeSelect id="sendFromHour" name="sendFromHour" defaultValue={String(settings.sendFromHour)} disabled={!canManage}>
-          {Array.from({ length: 23 }, (_, h) => (
-            <option key={h} value={h}>{hourLabel(h)}</option>
-          ))}
-        </NativeSelect>
-      </Field>
-      {canManage && (
-        <div className="w-full"><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</Button></div>
+
+      <div className={cn("grid gap-5", !enabled && "opacity-50")}>
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">When to remind</span>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Days before the plan ends">
+            {choices.map((d) => {
+              const on = days.includes(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={!canManage || !enabled}
+                  onClick={() => toggleDay(d)}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed",
+                    on ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {dayLabel(d)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid max-w-56 gap-2">
+          <Label htmlFor="sendFromHour">Send after</Label>
+          <NativeSelect
+            id="sendFromHour"
+            value={String(hour)}
+            onChange={(e) => setHour(Number(e.target.value))}
+            disabled={!canManage || !enabled}
+          >
+            {[...new Set([...Array.from({ length: 15 }, (_, i) => i + 7), saved.sendFromHour])].sort((a, b) => a - b).map((h) => (
+              <option key={h} value={h}>{hourLabel(h)} (India time)</option>
+            ))}
+          </NativeSelect>
+        </div>
+      </div>
+
+      {canManage && dirty && (
+        <div className="flex gap-2">
+          <Button onClick={() => save({ enabled, daysBefore: sorted, sendFromHour: hour })} disabled={pending}>
+            {pending ? "Saving…" : "Save changes"}
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={pending}
+            onClick={() => {
+              setEnabled(saved.enabled);
+              setDays(saved.daysBefore);
+              setHour(saved.sendFromHour);
+              setError(null);
+            }}
+          >
+            Cancel
+          </Button>
+        </div>
       )}
-    </form>
+      {!canManage && <p className="text-xs text-muted-foreground">You can view these settings but not change them.</p>}
+    </div>
   );
 }

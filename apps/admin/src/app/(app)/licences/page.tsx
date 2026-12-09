@@ -69,10 +69,7 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
         <Card className="mb-6">
           <CardHeader>
             <CardTitle>Automatic WhatsApp reminders</CardTitle>
-            <CardDescription>
-              Sends the approved renewal template to customers whose plan ends on the chosen days. At most one reminder per
-              customer per day (manual sends count); Apple plans are skipped. Checked every hour.
-            </CardDescription>
+            <CardDescription>Never more than one message per customer a day. Apple subscriptions renew on their own and are skipped.</CardDescription>
           </CardHeader>
           <CardContent>
             <RenewalReminderSettingsForm settings={reminders.data} canManage={canSend} />
