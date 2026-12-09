@@ -24,7 +24,7 @@
 #
 # Auto-update: public manifest + installer via publish-update.ps1 when UPDATE_* vars are set.
 
-name: Build Demo
+name: Build Release
 
 on:
   workflow_dispatch:
