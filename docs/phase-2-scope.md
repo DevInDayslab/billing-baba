@@ -24,26 +24,26 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 | 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
 | 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
 | 4 | Refer & Earn | Growth | New | ✅ Done (share link page and manual adjustment added 2026-12-10) |
-| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (automatic reminders added 2026-12-10, switched on in the admin panel; web hosting to confirm) |
+| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done and live (admin-billingbaba.vercel.app) |
 | 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ✅ Done; tested on macOS, Windows testing in progress |
 | 7 | Backup to computer | Client / Backup | Improvement | ✅ Done; tested on macOS, Windows testing in progress |
 | 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ✅ Done; tested on macOS, Windows testing in progress |
 
 Legend: ✅ done · 🟡 partly done or not yet verified · ⬜ not started.
-Status as of 2026-12-10, checked against the code on `develop` (commit `96009710`). "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
+Status as of 2026-12-10, checked against the code on `develop` (commit `9532933f`) and production. "Done" means built, tested locally and merged or committed; see each section for what was and was not verified.
 
 ### What is left
 
-Build work (small):
-1. **Admin panel (3.5):** hosting the admin web app (a `vercel.json` exists; deployment not confirmed).
-2. **WhatsApp (3.3):** sending purchase bills to a supplier outside WhatsApp's 24-hour window (needs an approved template).
-3. **Not committed:** in-app AI chat (3.2); asking for a coupon inside the WhatsApp chat after sign-up (3.1).
+Build work:
+1. **WhatsApp (3.3):** sending purchase bills to a supplier outside WhatsApp's 24-hour window (needs a second approved Twilio template and a small code change).
+2. **Not committed:** in-app AI chat (3.2); asking for a coupon inside the WhatsApp chat after sign-up (3.1).
 
-Production configuration to confirm (not visible in code):
-- `LICENCE_SIGNING_PRIVATE_KEY` / `LICENCE_SIGNING_KEY_ID` set on the API, matching the app's public key `lk-20261205`.
-- `TWILIO_CONTENT_SID_RENEWAL_REMINDER` set and the template approved; then turn on automatic reminders in the admin panel (Licence expiry > Automatic WhatsApp reminders). Migration 0111 must run first.
-- `WEBSITE_URL` set on the API (used for referral share links) and the website redeployed with the `/r/:code` page.
-- `RESEND_API_KEY`, `EMAIL_FROM` and `ADMIN_PANEL_URL` set for admin password-reset emails.
+Setup:
+- Turn on automatic renewal reminders in the admin panel (Licence expiry > Automatic WhatsApp reminders).
+- Admin reset emails: `EMAIL_FROM` is `onboarding@resend.dev`, which only delivers to the Resend account owner. Verify a domain in Resend and change it.
+- Vercel: GitHub-triggered deploys fail on the Hobby plan with a private organisation repository; deploy with the Vercel CLI (`vercel deploy --prod`) or upgrade.
+
+Done on 2026-12-10: licence signing key on Railway (matches the app's `lk-20261205`) and in the local `.env`; renewal reminder template approved and set; migration 0111 run; `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_PANEL_URL` on Railway; API redeployed; admin panel live at admin-billingbaba.vercel.app; website with the `/r/:code` page live.
 
 Verification work (built, not yet signed off):
 - Offline, backup and import on Windows (macOS done).
@@ -157,7 +157,7 @@ Not verified: a full WhatsApp sign-up with a real payment; Drive and media flows
 
 **Also decided:** the **referred user gets no benefit**. The referrer's 30 days are granted only after the referred user's **first paid purchase** succeeds (not on signup).
 
-**Still to confirm:** cap on total reward days per referrer; what happens for a referrer with no active licence (days apply from purchase/renewal).
+**Still to confirm:** cap on total reward days per referrer. (A referrer with no active licence gets the days banked for the next purchase; built.)
 
 **Today:** nothing existed before Phase 2.
 
@@ -199,7 +199,7 @@ Not verified: a real payment end to end, and the mobile layout on a device (cove
 - Changed decision: **2FA removed** (migration 0107, `ADMIN_REQUIRE_2FA` dropped)
 - ✅ Renewal reminders: a WhatsApp reminder button on the expiry list (approved template `TWILIO_CONTENT_SID_RENEWAL_REMINDER`, at most one per customer per day, logged as a contact), and automatic reminders set in the admin panel (Licence expiry page): on/off, which days before expiry (default 7, 3, 1) and the earliest India hour (default 10:00). Checked hourly; skips Apple plans and anyone already reminded that day; logged as "Automatic"; every change audited. Off by default (table `renewal_reminder_settings`, migration 0111; needs `outreach.send`).
 - ✅ Referral screens (3.4)
-Deployment: production database migrated (through 0105 when last checked; 0107 and 0108 are newer) and the first super admin created; all admin API endpoints, including outreach, usage, AI cost and richer roles, are live on production. The admin web app is not hosted yet (it runs locally against the production API).
+Deployment: production database migrated (through 0105 when last checked; 0107 and 0108 are newer) and the first super admin created; all admin API endpoints, including outreach, usage, AI cost and richer roles, are live on production. The admin web app is live on Vercel at admin-billingbaba.vercel.app (deployed with the Vercel CLI), and migrations through 0111 have run.
 
 ### 3.6 Improved offline capability
 
@@ -221,7 +221,7 @@ Deployment: production database migrated (through 0105 when last checked; 0107 a
 - ✅ Rules for every account: full use for 14 days after the last online check, "connect soon" warning on days 15–17, read-only from day 18. Read-only the moment the plan end date passes (online or offline, no grace). Read-only if the device clock is moved back.
 - ✅ The stored licence is applied before the first screen, so there is no "unlicensed" flash on cold start. Re-checked every minute while open, and the licence is checked again as soon as the network returns.
 - ✅ Banners, a "Can't save right now" dialog with Retry, and "You're offline" messages on Drive, Plans & Pricing, Refer & Earn and WhatsApp number linking. Offline read-only never shows the demo business or "Subscribe".
-- ✅ Key pair generated; the app carries public key `lk-20261205`. Confirm `LICENCE_SIGNING_PRIVATE_KEY` / `LICENCE_SIGNING_KEY_ID` are set on the production API (release the API first).
+- ✅ Key pair generated; the app carries public key `lk-20261205`, and the matching private key is set on the production API (checked 2026-12-10).
 - ✅ When opened offline, the app reopens the last company.
 - Changed decision (product owner, 2026-12-05): no grace after the plan end date. The 3 days apply only to being offline too long. Applies to all accounts, old and new.
 Not verified: the device matrix on Windows.
@@ -324,7 +324,7 @@ Not verified: auth tokens are excluded from the backup file.
 - AI assistant: owner only.
 
 **Still open**
-1. **Referral cap:** maximum total reward days per referrer, and behaviour when the referrer has no active licence.
+1. **Referral cap:** maximum total reward days per referrer (setting exists in the admin panel, off). A referrer with no active licence already gets the days banked for their next purchase.
 2. **Success metrics** for each feature (e.g. WhatsApp-onboarded signups, referral conversion, plan purchases through WhatsApp, AI task success rate).
 
 ## 8. Next step
