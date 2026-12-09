@@ -203,6 +203,16 @@ abstract final class AppConfig {
     return null;
   }
 
+  /// Google OAuth client secret for the Desktop client. Google requires it at
+  /// the token step even with PKCE; for installed apps it is not confidential.
+  static String? get googleOAuthClientSecret {
+    const fromDefine = String.fromEnvironment('GOOGLE_OAUTH_CLIENT_SECRET');
+    if (fromDefine.isNotEmpty) return fromDefine;
+    final fromEnv = dotenv.env['GOOGLE_OAUTH_CLIENT_SECRET']?.trim();
+    if (fromEnv != null && fromEnv.isNotEmpty) return fromEnv;
+    return null;
+  }
+
   /// Mobile notifications center.
   static const showMobileNotifications = true;
 

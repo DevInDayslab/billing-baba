@@ -58,4 +58,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -f "$TAG"
           git push origin "$TAG" --force
-          echo "Pushed $TAG — Build Demo workflow should start for the tag."
+          echo "Pushed $TAG — Build Release workflow should start for the tag."

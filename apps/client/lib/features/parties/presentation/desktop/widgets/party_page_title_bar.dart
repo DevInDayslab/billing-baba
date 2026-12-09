@@ -173,7 +173,7 @@ class PartyMoreMenu extends ConsumerWidget {
           unawaited(startPartiesExport(context, ref));
           return;
         }
-        if (value == 'Import from phone') {
+        if (value == 'Import Contacts') {
           unawaited(startDesktopPartyContactImport(context, ref));
           return;
         }
@@ -184,8 +184,8 @@ class PartyMoreMenu extends ConsumerWidget {
           child: Text('Import Parties'),
         ),
         PopupMenuItem(
-          value: 'Import from phone',
-          child: Text('Import from phone'),
+          value: 'Import Contacts',
+          child: Text('Import Contacts'),
         ),
         PopupMenuItem(
           value: 'Export Parties',
