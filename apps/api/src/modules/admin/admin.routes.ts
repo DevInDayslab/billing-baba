@@ -37,6 +37,7 @@ import {
   getReferralOverview,
   listReferrals,
   updateReferralSettings,
+  adjustReferralReward,
 } from './admin.referrals.service';
 import { AdminRepository } from './admin.repository';
 import * as schema from './admin.schema';
@@ -606,6 +607,22 @@ export const createAdminRoutes = (config: AppConfig): FastifyPluginAsync => {
         return sendData(
           reply,
           await updateReferralSettings(requireDb(), adminActor(request), body),
+        );
+      },
+    );
+
+    app.post(
+      '/referrals/:id/reward',
+      { preHandler: guard({ permissions: ['referrals.manage'] }) },
+      async (request, reply) => {
+        const { id } = parse(schema.idParamsSchema, request.params);
+        const body = parse(schema.adjustReferralRewardBodySchema, request.body);
+        return sendData(
+          reply,
+          await adjustReferralReward(requireDb(), adminActor(request), {
+            referralId: id,
+            ...body,
+          }),
         );
       },
     );

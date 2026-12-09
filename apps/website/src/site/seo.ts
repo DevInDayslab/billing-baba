@@ -329,7 +329,7 @@ export const NOT_FOUND: SeoRoute = {
 };
 
 /** Pages that exist but must never be indexed (tokens, per-user content). */
-const NOINDEX_PREFIXES = ['/invite/', '/invoice/'];
+const NOINDEX_PREFIXES = ['/invite/', '/invoice/', '/r/'];
 
 export function routeFor(pathname: string): SeoRoute {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;

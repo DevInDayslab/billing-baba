@@ -165,6 +165,11 @@ export const updateReferralSettingsBodySchema = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update.');
 
+export const adjustReferralRewardBodySchema = z.object({
+  days: z.number().int().min(0).max(365),
+  reason: z.string().trim().min(5).max(500),
+});
+
 export const forgotPasswordBodySchema = z.object({ email });
 export const resetPasswordWithTokenBodySchema = z.object({
   token: z.string().min(20).max(200),

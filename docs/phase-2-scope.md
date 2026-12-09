@@ -23,8 +23,8 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 | 1 | Coupon codes at checkout | Subscriptions / Payments | New | ✅ Done |
 | 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
 | 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
-| 4 | Refer & Earn | Growth | New | ✅ Core and admin screens done; share link and manual adjustment pending |
-| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done and live on the production API (automatic reminders and web hosting pending) |
+| 4 | Refer & Earn | Growth | New | ✅ Done (share link page and manual adjustment added 2026-12-10) |
+| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (automatic reminders added 2026-12-10, off until enabled; web hosting to confirm) |
 | 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ✅ Done; tested on macOS, Windows testing in progress |
 | 7 | Backup to computer | Client / Backup | Improvement | ✅ Done; tested on macOS, Windows testing in progress |
 | 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ✅ Done; tested on macOS, Windows testing in progress |
@@ -35,14 +35,14 @@ Status as of 2026-12-10, checked against the code on `develop` (commit `96009710
 ### What is left
 
 Build work (small):
-1. **Refer & Earn (3.4):** a share link that opens the app or website with the referral code; manual reward adjustment by an admin.
-2. **Admin panel (3.5):** automatic (scheduled) renewal reminders (only a manual per-customer button exists); hosting the admin web app (a `vercel.json` exists; deployment not confirmed).
-3. **WhatsApp (3.3):** sending purchase bills to a supplier outside WhatsApp's 24-hour window (needs an approved template).
-4. **Not committed:** in-app AI chat (3.2); asking for a coupon inside the WhatsApp chat after sign-up (3.1).
+1. **Admin panel (3.5):** hosting the admin web app (a `vercel.json` exists; deployment not confirmed).
+2. **WhatsApp (3.3):** sending purchase bills to a supplier outside WhatsApp's 24-hour window (needs an approved template).
+3. **Not committed:** in-app AI chat (3.2); asking for a coupon inside the WhatsApp chat after sign-up (3.1).
 
 Production configuration to confirm (not visible in code):
 - `LICENCE_SIGNING_PRIVATE_KEY` / `LICENCE_SIGNING_KEY_ID` set on the API, matching the app's public key `lk-20261205`.
-- `TWILIO_CONTENT_SID_RENEWAL_REMINDER` set and the template approved.
+- `TWILIO_CONTENT_SID_RENEWAL_REMINDER` set and the template approved; then `RENEWAL_REMINDERS_AUTO=true` to turn on automatic reminders.
+- `WEBSITE_URL` set on the API (used for referral share links) and the website redeployed with the `/r/:code` page.
 - `RESEND_API_KEY`, `EMAIL_FROM` and `ADMIN_PANEL_URL` set for admin password-reset emails.
 
 Verification work (built, not yet signed off):
@@ -168,9 +168,9 @@ Not verified: a full WhatsApp sign-up with a real payment; Drive and media flows
 - ✅ Reward: 30 extra licence days to the referrer on the referred user's first paid purchase (Razorpay and Apple), added immediately, or banked and added at the next purchase if the referrer has no self-managed active licence
 - ✅ Fraud controls: no self-referral, one referral per account, no circular referrals, one reward per payment (replay safe), optional per-referrer cap (off until decided)
 - ✅ Admin screens: referral totals, referral list and editable programme settings
-- ⬜ Manual reward adjustment by an admin
+- ✅ Manual reward adjustment: per referral, an admin grants, changes or cancels the reward (with a reason, audited). Days go on the referrer's active self-managed licence at once, otherwise they are banked for the next purchase. Rewards already on a licence are changed through the licence actions instead.
 - ✅ Capture through WhatsApp onboarding (optional code step after the plan is chosen)
-- ⬜ Share link that opens the app or website
+- ✅ Share link: the app's share text now carries `<website>/r/<code>`, a page that shows the code with a copy button and the download button (not indexed). The app has no deep-link handling, so the user still types the code in the app.
 Not verified: a real payment end to end, and the mobile layout on a device (covered by widget tests only).
 
 ### 3.5 Admin panel
@@ -197,7 +197,7 @@ Not verified: a real payment end to end, and the mobile layout on a device (cove
 - ✅ Coupon management and reporting (3.1)
 - ✅ Email + password sign-in with show/hide toggles; self-service "forgot password" by email (one-time 30-minute links, 3 per hour, audited; needs `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_PANEL_URL`)
 - Changed decision: **2FA removed** (migration 0107, `ADMIN_REQUIRE_2FA` dropped)
-- 🟡 Renewal reminders: a WhatsApp reminder button on the expiry list (approved template `TWILIO_CONTENT_SID_RENEWAL_REMINDER`, at most one per customer per day, logged as a contact). ⬜ Automatic scheduled sending
+- ✅ Renewal reminders: a WhatsApp reminder button on the expiry list (approved template `TWILIO_CONTENT_SID_RENEWAL_REMINDER`, at most one per customer per day, logged as a contact), and automatic reminders 7, 3 and 1 days before expiry (hourly check from 10:00 IST; skips Apple plans and anyone already reminded that day; logged as "Automatic"). Off until `RENEWAL_REMINDERS_AUTO=true`.
 - ✅ Referral screens (3.4)
 Deployment: production database migrated (through 0105 when last checked; 0107 and 0108 are newer) and the first super admin created; all admin API endpoints, including outreach, usage, AI cost and richer roles, are live on production. The admin web app is not hosted yet (it runs locally against the production API).
 

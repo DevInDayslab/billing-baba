@@ -153,6 +153,11 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
+  /** Send renewal reminders automatically 7, 3 and 1 days before expiry. */
+  RENEWAL_REMINDERS_AUTO: z.preprocess(
+    emptyToUndefined,
+    z.enum(['true', 'false']).optional(),
+  ),
   INVOICE_SHARE_EXPIRY_DAYS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 90;
     return Number(value);
@@ -270,6 +275,7 @@ export type AppConfig = {
   twilioContentSidBusinessInvitation?: string;
   twilioContentSidPaymentLink?: string;
   twilioContentSidRenewalReminder?: string;
+  renewalRemindersAuto: boolean;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
   whatsappAssistantMode: 'off' | 'log' | 'echo' | 'assistant';
@@ -482,6 +488,7 @@ export function loadAppConfig(): AppConfig {
       env.TWILIO_CONTENT_SID_BUSINESS_INVITATION,
     twilioContentSidPaymentLink: env.TWILIO_CONTENT_SID_PAYMENT_LINK,
     twilioContentSidRenewalReminder: env.TWILIO_CONTENT_SID_RENEWAL_REMINDER,
+    renewalRemindersAuto: env.RENEWAL_REMINDERS_AUTO === 'true',
     invoiceShareExpiryDays: env.INVOICE_SHARE_EXPIRY_DAYS,
     notificationIdempotencyTtlHours: env.NOTIFICATION_IDEMPOTENCY_TTL_HOURS,
     whatsappAssistantMode: env.WHATSAPP_ASSISTANT_MODE ?? 'off',

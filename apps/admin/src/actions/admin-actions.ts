@@ -121,3 +121,6 @@ export async function sendRenewalReminderAction(accountId: string) {
 export async function updateReferralSettingsAction(values: Partial<ReferralSettings>) {
   return run(["/referrals"], () => apiSend("/referrals/settings", "PATCH", values));
 }
+export async function adjustReferralRewardAction(referralId: string, days: number, reason: string) {
+  return run(["/referrals"], () => apiSend(`/referrals/${referralId}/reward`, "POST", { days, reason }));
+}

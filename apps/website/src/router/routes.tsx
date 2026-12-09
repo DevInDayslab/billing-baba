@@ -25,6 +25,7 @@ const download = () => import('../site/pages/Download');
 const DownloadHubPage = lazyNamed(download, 'DownloadHubPage');
 const PlatformPage = lazyNamed(download, 'PlatformPage');
 const PricingPage = lazyNamed(() => import('../site/pages/Pricing'), 'PricingPage');
+const ReferralPage = lazyNamed(() => import('../site/pages/Referral'), 'ReferralPage');
 const legal = () => import('../site/pages/Legal');
 const LegalHubPage = lazy(() => legal().then((m) => ({ default: m.LegalHubPage })));
 const LegalDocPage = lazy(() => legal().then((m) => ({ default: m.LegalDocPage })));
@@ -66,6 +67,7 @@ function RoutesInner() {
         <Route path="/acceptable-use" element={<LegalDocPage slug="acceptable-use" />} />
         <Route path="/dpa" element={<LegalDocPage slug="dpa" />} />
         <Route path="/grievance" element={<LegalDocPage slug="grievance" />} />
+        <Route path="/r/:code" element={<ReferralPage />} />
         <Route path="/reset-password" element={<SupportPage />} />
         <Route path="/verify-email" element={<SupportPage />} />
       </Route>
