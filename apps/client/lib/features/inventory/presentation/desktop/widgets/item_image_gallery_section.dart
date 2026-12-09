@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
@@ -18,6 +17,7 @@ import 'package:billing_baba/shared/image/image_urls.dart';
 import 'package:billing_baba/shared/media/image_display_context.dart';
 import 'package:billing_baba/shared/media/prepare_media_upload_bytes.dart';
 import 'package:billing_baba/shared/widgets/app_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -218,6 +218,7 @@ class _ItemImageGallerySectionState
         replacesImageId: replacesImageId,
         isPrimary: shouldBePrimary,
         remote: remote,
+        progress: pending.progress,
       ),
     );
     return true;
@@ -230,6 +231,7 @@ class _ItemImageGallerySectionState
     required String pickedMime,
     required bool isPrimary,
     required List<ItemImageModel> remote,
+    required ValueNotifier<double> progress,
     String? replacesImageId,
   }) async {
     try {
@@ -256,7 +258,13 @@ class _ItemImageGallerySectionState
         mimeType: prepared.mimeType,
         isPrimary: isPrimary,
         replacesImageId: serverReplacesImageId,
+        onProgress: (value) {
+          // Keep the last 2% for the server "complete" step so the label
+          // never reads 100% while we are still finishing.
+          progress.value = value * 0.98;
+        },
       );
+      progress.value = 1;
 
       if (replacesImageId != null) {
         final oldImage = remote
@@ -543,6 +551,7 @@ class _ItemImageGallerySectionState
                   bytes: pending.bytes,
                   mimeType: pending.mimeType,
                   isPrimary: pending.isPrimary,
+                  progress: pending.progress,
                   onRemove: () => _discardPending(pending),
                 ),
               if (remote.length + _pending.length < _maxGalleryImages)
@@ -638,6 +647,7 @@ class _PendingThumb extends StatefulWidget {
     required this.bytes,
     required this.mimeType,
     required this.isPrimary,
+    required this.progress,
     required this.onRemove,
     super.key,
   });
@@ -645,6 +655,7 @@ class _PendingThumb extends StatefulWidget {
   final Uint8List bytes;
   final String mimeType;
   final bool isPrimary;
+  final ValueListenable<double> progress;
   final Future<void> Function() onRemove;
 
   @override
@@ -664,9 +675,13 @@ class _PendingThumbState extends State<_PendingThumb> {
       isVideo: isVideo,
       onHoverChanged: (hovered) => setState(() => _hovered = hovered),
       onRemove: widget.onRemove,
-      child: isVideo
-          ? const _VideoThumbPlaceholder()
-          : Image.memory(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (isVideo)
+            const _VideoThumbPlaceholder()
+          else
+            Image.memory(
               widget.bytes,
               width: _thumbSize,
               height: _thumbSize,
@@ -676,6 +691,52 @@ class _PendingThumbState extends State<_PendingThumb> {
               cacheWidth: (_thumbSize * MediaQuery.devicePixelRatioOf(context))
                   .round(),
             ),
+          _UploadProgressOverlay(progress: widget.progress),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dimmed scrim with a ring and a clear "42%" label over a thumbnail.
+class _UploadProgressOverlay extends StatelessWidget {
+  const _UploadProgressOverlay({required this.progress});
+
+  final ValueListenable<double> progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: progress,
+      builder: (context, value, _) {
+        final percent = (value * 100).floor().clamp(0, 100);
+        return ColoredBox(
+          color: Colors.black.withValues(alpha: 0.55),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox(
+                width: _thumbSize - 12,
+                height: _thumbSize - 12,
+                child: CircularProgressIndicator(
+                  value: value <= 0 ? null : value,
+                  strokeWidth: 3,
+                  color: Colors.white,
+                  backgroundColor: Colors.white24,
+                ),
+              ),
+              Text(
+                '$percent%',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

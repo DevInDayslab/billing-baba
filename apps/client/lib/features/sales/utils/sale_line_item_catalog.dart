@@ -13,10 +13,12 @@ SaleLineItem applyCatalogItemToLine(
   bool resetQtyWhenEmpty = true,
   double? fallbackTaxPercent,
   double? partyWiseUnitPrice,
+  bool? partyWiseTaxInclusive,
   bool itemWholesaleSettingEnabled = false,
   bool invoiceWholesaleToggle = false,
   bool calculateSalePriceFromMrpDisc = false,
   bool useMrpForBatchTracking = false,
+  bool lineTaxEnabled = true,
 }) {
   final qty = resetQtyWhenEmpty && line.qty <= 0 ? 1.0 : line.qty;
   final batchNo = line.batchNo;
@@ -30,6 +32,8 @@ SaleLineItem applyCatalogItemToLine(
     partyPriceTier: partyPriceTier,
     qty: qty,
   );
+  var priceIsTaxInclusive =
+      item.salePriceTaxInclusive ?? line.priceIsTaxInclusive;
   if (partyWiseUnitPrice != null && partyWiseUnitPrice > 0) {
     final effectiveTier = resolveSaleLinePriceTier(
       itemWholesaleSettingEnabled: itemWholesaleSettingEnabled,
@@ -43,6 +47,7 @@ SaleLineItem applyCatalogItemToLine(
         effectiveTier == PriceTier.wholesale || calculateSalePriceFromMrpDisc;
     if (!useTierPrice) {
       price = partyWiseUnitPrice;
+      priceIsTaxInclusive = partyWiseTaxInclusive ?? priceIsTaxInclusive;
     }
   }
   final lineMrp = resolveLineEffectiveMrp(
@@ -50,9 +55,11 @@ SaleLineItem applyCatalogItemToLine(
     batchNo: batchNo,
     useMrpForBatchTracking: useMrpForBatchTracking,
   );
-  final taxPercent = item.defaultTaxPercent > 0
-      ? item.defaultTaxPercent
-      : (fallbackTaxPercent ?? line.taxPercent);
+  final taxPercent = !lineTaxEnabled
+      ? 0.0
+      : (item.defaultTaxPercent > 0
+            ? item.defaultTaxPercent
+            : (fallbackTaxPercent ?? line.taxPercent));
   final double unitCost = item.purchasePrice > 0
       ? item.purchasePrice
       : (item.mfgCost > 0 ? item.mfgCost : 0.0);
@@ -68,7 +75,7 @@ SaleLineItem applyCatalogItemToLine(
     taxPercent: taxPercent,
     unitCost: unitCost,
     mrp: lineMrp > 0 ? lineMrp : (item.mrp > 0 ? item.mrp : line.mrp),
-    priceIsTaxInclusive: item.salePriceTaxInclusive ?? line.priceIsTaxInclusive,
+    priceIsTaxInclusive: priceIsTaxInclusive,
   );
 }
 

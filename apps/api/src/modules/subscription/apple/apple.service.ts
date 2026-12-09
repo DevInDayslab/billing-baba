@@ -6,6 +6,7 @@ import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AppleConfig } from '../../../config/app_config';
 import type { Database } from '../../../db/client';
+import { ReferralService } from '../../referrals/referral.service';
 import {
   accounts,
   subscriptionHistory,
@@ -497,7 +498,9 @@ export class AppleSubscriptionService {
     // One payment row per Apple transactionId (idempotent).
     const isNewTransaction = !payment;
     if (isNewTransaction) {
-      await tx.insert(subscriptionPayments).values({
+      const [insertedPayment] = await tx
+        .insert(subscriptionPayments)
+        .values({
         accountId,
         subscriptionId,
         plan: 'pro',
@@ -510,7 +513,16 @@ export class AppleSubscriptionService {
         environment,
         paymentStatus: isRevocation ? 'refunded' : 'paid',
         paidAt: new Date(transaction.purchaseDate ?? now.getTime()),
-      });
+      })
+        .returning({ id: subscriptionPayments.id });
+      if (!isRevocation && insertedPayment) {
+        // First paid purchase of a referred customer rewards their referrer.
+        await ReferralService.onPaidPurchase(
+          tx as unknown as Database,
+          accountId,
+          insertedPayment.id,
+        );
+      }
     } else if (isRevocation || refundReversed) {
       await tx
         .update(subscriptionPayments)

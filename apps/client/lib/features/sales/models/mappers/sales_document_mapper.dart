@@ -91,9 +91,11 @@ class SalesDocumentMapper {
     SalesDocumentDto dto, {
     String partyName = '',
   }) {
+    // total_amount is the whole payment; paid_amount on a payment copy is
+    // only the part not settled against a bill.
     final received =
-        double.tryParse(dto.paidAmount) ??
         double.tryParse(dto.totalAmount) ??
+        double.tryParse(dto.paidAmount) ??
         0;
 
     return PaymentInModel(

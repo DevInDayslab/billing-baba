@@ -19,7 +19,9 @@ class MediaUploadClient {
     required Uint8List bytes,
     required String mimeType,
     Map<String, dynamic>? completeExtra,
+    void Function(double progress)? onProgress,
   }) async {
+    onProgress?.call(0);
     Map<String, dynamic> intent;
     try {
       final intentResponse = await _apiDio.post<Map<String, dynamic>>(
@@ -95,6 +97,7 @@ class MediaUploadClient {
         bytes: bytes,
         headers: headers,
         uploadHost: uploadHost,
+        onProgress: onProgress,
       );
     } on DioException catch (error) {
       final status = error.response?.statusCode;
@@ -113,6 +116,7 @@ class MediaUploadClient {
             bytes: bytes,
             headers: headers,
             uploadHost: uploadHost,
+            onProgress: onProgress,
           );
         } on DioException catch (retryError) {
           throw DioException(
@@ -157,6 +161,7 @@ class MediaUploadClient {
           message: 'Invalid upload complete response',
         );
       }
+      onProgress?.call(1);
       if (kDebugMode) {
         debugPrint('[MediaUpload] complete ok intentId=$intentId');
       }
@@ -183,11 +188,17 @@ class MediaUploadClient {
     required Uint8List bytes,
     required Map<String, String> headers,
     required String uploadHost,
+    void Function(double progress)? onProgress,
   }) async {
     try {
       await _rawDio.put<void>(
         uploadUrl,
         data: bytes,
+        onSendProgress: onProgress == null
+            ? null
+            : (sent, total) {
+                if (total > 0) onProgress((sent / total).clamp(0.0, 1.0));
+              },
         options: Options(
           headers: headers,
           followRedirects: false,

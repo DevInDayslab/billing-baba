@@ -5,6 +5,7 @@ import 'package:billing_baba/features/print/application/print_exception.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
@@ -142,7 +143,8 @@ abstract final class PlatformFileOutput {
         _normalizeExtension(extension) ?? _extensionFromMimeType(mimeType);
     final safeName = _ensureExtension(_basename(filename), normalizedExt);
     final directory = await getTemporaryDirectory();
-    final output = File('${directory.path}/$safeName');
+    // Native separators: Windows sharing rejects mixed `\` and `/` paths.
+    final output = File(p.join(directory.path, safeName));
     await output.writeAsBytes(bytes, flush: true);
 
     await SharePlus.instance.share(

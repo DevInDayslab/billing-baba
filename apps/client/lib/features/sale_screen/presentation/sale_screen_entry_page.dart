@@ -58,10 +58,16 @@ class _SaleScreenEntryPageState extends ConsumerState<SaleScreenEntryPage> {
         if (mounted) {
           context.go(AppRoutes.saleScreen);
         }
+      } on SaleScreenRedirect catch (redirect) {
+        if (mounted) {
+          context.go(redirect.route);
+        }
       } catch (error) {
         if (mounted) {
           setState(() {
-            _bootstrapError = error.toString();
+            _bootstrapError = error is StateError
+                ? error.message
+                : error.toString();
           });
         }
       } finally {

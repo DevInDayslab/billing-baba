@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/company_list_backup_provider.dart';
 import 'package:billing_baba/features/collaboration/application/company_directory_provider.dart';
@@ -16,13 +17,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _backupTimeout = Duration(seconds: 120);
 
+/// Backs [entry] up from the company list, behind that company's passcode.
 Future<void> runCompanyCloudBackup({
   required WidgetRef ref,
   required BuildContext context,
   required CompanyListEntry entry,
 }) async {
+  if (ref.read(companyListBackupProvider.notifier).isSyncing(entry.id)) return;
+  await runProtectedCompanyAction(
+    context,
+    businessId: entry.id,
+    companyName: entry.name,
+    action: () => _backUp(ref: ref, context: context, entry: entry),
+  );
+}
+
+Future<void> _backUp({
+  required WidgetRef ref,
+  required BuildContext context,
+  required CompanyListEntry entry,
+}) async {
   final backupNotifier = ref.read(companyListBackupProvider.notifier);
-  if (backupNotifier.isSyncing(entry.id)) return;
 
   backupNotifier.setSyncing(entry.id);
 

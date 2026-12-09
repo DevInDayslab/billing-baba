@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/recycle_bin/application/transaction_lifecycle_service.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/export/utils/paginated_fetch.dart';
@@ -456,8 +457,25 @@ class SaleOrders extends _$SaleOrders {
     }
 
     try {
-      final service = await ref.read(salesServiceProvider.future);
-      await service.deleteDraft(documentId);
+      // Finalized documents can't be removed as drafts (the server answers
+      // "not found"); they go through the lifecycle delete instead.
+      final isDraft =
+          previous.value?.items
+              .where((item) => item.id == documentId)
+              .firstOrNull
+              ?.isDraft ??
+          true;
+      if (isDraft) {
+        final service = await ref.read(salesServiceProvider.future);
+        await service.deleteDraft(documentId);
+      } else {
+        await ref
+            .read(transactionLifecycleServiceProvider)
+            .deleteTransaction(
+              entityType: 'sales_document',
+              entityId: documentId,
+            );
+      }
       await refresh();
       return null;
     } catch (error) {

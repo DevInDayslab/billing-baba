@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/models/mappers/category_mapper.dart';
 import 'package:billing_baba/features/inventory/models/requests/item_requests.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
 
@@ -8,7 +9,7 @@ class BulkItemRowDraft {
   BulkItemRowDraft.fromItem(InventoryItem item)
     : itemId = item.id,
       name = item.name,
-      categoryId = item.categoryId,
+      categoryId = CategoryMapper.toApiCategoryId(item.categoryId),
       hsnCode = item.hsnCode ?? '',
       itemCode = item.barcode ?? '',
       purchasePrice = _formatNum(item.purchasePrice),
@@ -24,7 +25,7 @@ class BulkItemRowDraft {
       minStock = _formatNum(item.reorderLevel),
       location = '',
       _originalName = item.name,
-      _originalCategoryId = item.categoryId,
+      _originalCategoryId = CategoryMapper.toApiCategoryId(item.categoryId),
       _originalHsn = item.hsnCode ?? '',
       _originalItemCode = item.barcode ?? '',
       _originalPurchasePrice = _formatNum(item.purchasePrice),
@@ -40,6 +41,8 @@ class BulkItemRowDraft {
   final String itemId;
 
   String name;
+
+  /// `null` means uncategorized (same as the API / local row).
   String? categoryId;
   String hsnCode;
   String itemCode;
@@ -75,11 +78,9 @@ class BulkItemRowDraft {
   void markOpeningTouched() => _openingTouched = true;
   void markLocationTouched() => _locationTouched = true;
 
+  /// Price and tax columns only (name / category / HSN count as item info).
   int get pricingChangeCount {
     var count = 0;
-    if (name.trim() != _originalName.trim()) count++;
-    if (categoryId != _originalCategoryId) count++;
-    if (hsnCode.trim() != _originalHsn.trim()) count++;
     if (purchasePrice.trim() != _originalPurchasePrice.trim()) count++;
     if (salePrice.trim() != _originalSalePrice.trim()) count++;
     if (mrp.trim() != _originalMrp.trim()) count++;
@@ -114,12 +115,40 @@ class BulkItemRowDraft {
       stockChangeCount > 0 ||
       itemInformationChangeCount > 0;
 
+  /// True when saving needs a godown (opening stock or rack location).
+  bool get needsGodown =>
+      (_openingTouched && openingQuantity.trim().isNotEmpty) ||
+      (_locationTouched && location.trim().isNotEmpty);
+
+  /// First problem that would make this row's save wrong, or `null`.
+  String? validate() {
+    if (name.trim().isEmpty) return 'Item name cannot be empty.';
+
+    String? number(String label, String value, String original) {
+      final text = value.trim();
+      if (text.isEmpty) {
+        return original.trim().isEmpty
+            ? null
+            : '$label cannot be cleared. Enter a value.';
+      }
+      final parsed = double.tryParse(text);
+      if (parsed == null || parsed < 0) return '$label must be a valid number.';
+      return null;
+    }
+
+    return number('Purchase price', purchasePrice, _originalPurchasePrice) ??
+        number('Sale price', salePrice, _originalSalePrice) ??
+        number('MRP', mrp, _originalMrp) ??
+        number('Min stock', minStock, _originalMinStock) ??
+        number('Opening qty', openingQuantity, '') ??
+        number('At price', atPrice, '');
+  }
+
   bool get pricingTaxModesChanged =>
       purchaseTaxMode != _originalPurchaseTaxMode ||
       saleTaxMode != _originalSaleTaxMode;
 
   UpdateItemRequest? buildUpdateRequest({
-    required String? apiCategoryId,
     required String? defaultGodownId,
     Map<String, String>? existingCustomFields,
   }) {
@@ -160,7 +189,7 @@ class BulkItemRowDraft {
       barcode: itemCode.trim() != _originalItemCode.trim()
           ? (itemCode.trim().isEmpty ? '' : itemCode.trim())
           : null,
-      categoryId: categoryChanged && categoryId != null ? apiCategoryId : null,
+      categoryId: categoryChanged ? categoryId : null,
       clearCategory: categoryChanged && categoryId == null,
       salePrice: salePrice.trim() != _originalSalePrice.trim()
           ? priceOrNull(salePrice)

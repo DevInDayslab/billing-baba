@@ -46,7 +46,7 @@ Map<String, dynamic> buildPurchaseLineRowPayload({
   required PurchaseLineItem item,
   required int sortOrder,
 }) {
-  final taxType = item.taxPercent > 0 ? 'gst' : 'none';
+  final taxType = item.taxPercent > 0 ? 'cgst_sgst' : 'none';
   final lineTax = item.lineTax;
   final halfTax = purchaseMoney(lineTax / 2);
 
@@ -64,8 +64,24 @@ Map<String, dynamic> buildPurchaseLineRowPayload({
     'igst_amount': '0',
     'line_total': purchaseMoney(item.amount),
     'sort_order': sortOrder,
+    ...purchaseLineBatchPayload(item),
   };
 }
+
+/// Batch/expiry keys for a purchase line; empty when nothing was entered.
+Map<String, String> purchaseLineBatchPayload(PurchaseLineItem item) {
+  final batch = item.batchNo.trim();
+  return {
+    if (batch.isNotEmpty) 'batch_no': batch,
+    if (item.expDate != null) 'exp_date': _isoDate(item.expDate!),
+    if (item.mfgDate != null) 'mfg_date': _isoDate(item.mfgDate!),
+  };
+}
+
+String _isoDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
 
 ({String subtotal, String discountTotal, String taxAmount, String totalAmount})
 computePurchaseTotals(List<PurchaseLineItem> items) {

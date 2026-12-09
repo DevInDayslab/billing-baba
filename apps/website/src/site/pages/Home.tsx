@@ -1,6 +1,5 @@
 import {
   ArrowUpRight,
-  Barcode,
   CheckCircle,
   Sparkle,
   Receipt,
@@ -16,42 +15,19 @@ import { PrimaryDownload } from '../components/DownloadCta';
 import { FeatureIcon, PlatformIcon } from '../components/icons';
 import { OfflineDemo, PriceGuardDemo } from '../components/demos';
 import { WhatsAppDemo } from '../components/WhatsAppDemo';
+import { HeroDevices } from '../components/HeroDevices';
 import { FaqList, FinalCta, PlatformGrid, PricingCards } from '../components/sections';
 import { Btn, Eyebrow, Marquee, Reveal, SectionHead, Tile } from '../components/ui';
 import { FEATURES, INDUSTRIES, PLATFORMS, aiNotifyHref } from '../data';
-import { DesktopWindow, FloatChip, PhoneFrame, Scaled } from '../mocks';
+import { DesktopWindow, PhoneFrame, Scaled } from '../mocks';
 import { SCREENS } from '../mocks';
 import {
   DashboardScreen,
-  MobileDashboard,
   MobileParties,
   PosScreen,
 } from '../mocks/Screens';
 
 /* ───────── Hero ───────── */
-
-/** Glossy floating object that orbits the headline. */
-function Orbit({
-  className,
-  rotate,
-  delay = 0,
-  children,
-}: {
-  className?: string;
-  rotate: number;
-  delay?: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      aria-hidden
-      className={cn('absolute z-10 hidden animate-float xl:block', className)}
-      style={{ ['--r' as string]: `${rotate}deg`, animationDelay: `${delay}s` }}
-    >
-      {children}
-    </div>
-  );
-}
 
 /** Big vector rupee sign, cropped by the panel edge. No font dependency. */
 function RupeeMark({ className }: { className?: string }) {
@@ -129,15 +105,15 @@ function Hero() {
     { icon: 'users', t: 'Know who owes you', d: 'A live ledger for every customer, with a WhatsApp reminder one tap away.' },
   ];
   return (
-    <section className="px-3 pt-[5.5rem] sm:px-5 sm:pt-[6.5rem]">
+    <section className="px-3 pt-[5.5rem] sm:px-5 sm:pt-[1.3rem]">
       <div className="relative mx-auto max-w-[88rem] overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_70px_-50px_rgb(50_26_143/35%)] max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:shadow-none sm:rounded-[2.75rem]">
         <div
           aria-hidden
           className="absolute inset-x-0 top-0 h-[34rem] bg-[radial-gradient(55%_70%_at_50%_0%,rgb(139_106_232/14%),transparent_70%),radial-gradient(35%_45%_at_0%_30%,rgb(90_200_250/12%),transparent_70%)] max-sm:hidden"
         />
 
-        {/* Headline block */}
-        <div className="bb-container relative z-10 flex flex-col items-center px-4 pb-4 pt-14 text-center max-sm:overflow-hidden max-sm:rounded-[2rem] max-sm:bg-white max-sm:pb-4 max-sm:pt-16 max-sm:shadow-[0_30px_60px_-44px_rgb(50_26_143/35%)] sm:pt-20 lg:pt-24">
+        {/* Headline + device stage */}
+        <div className="bb-container relative z-10 grid grid-cols-1 items-center gap-10 px-4 pb-4 pt-14 max-sm:overflow-hidden max-sm:rounded-[2rem] max-sm:bg-white max-sm:pb-8 max-sm:pt-16 max-sm:shadow-[0_30px_60px_-44px_rgb(50_26_143/35%)] sm:pt-20 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-4 lg:pb-8 lg:pt-20 xl:gap-8">
           <div
             aria-hidden
             className="absolute inset-0 -z-10 bg-[radial-gradient(70%_45%_at_50%_0%,rgb(139_106_232/18%),transparent_72%),radial-gradient(50%_35%_at_0%_20%,rgb(90_200_250/14%),transparent_70%),radial-gradient(45%_30%_at_100%_8%,rgb(255_179_32/14%),transparent_70%)] sm:hidden"
@@ -153,109 +129,45 @@ function Hero() {
               <WhatsappLogo weight="fill" className="size-6" />
             </Tile>
           </div>
-          <Orbit className="left-[7%] top-[16%]" rotate={-12}>
-            <Tile tone="linear-gradient(160deg,#ffd45e,#ff9a1f)" shadow="rgb(255 154 31 / 55%)" size={86}>
-              <span className="bb-num text-[2.6rem] font-bold leading-none text-white drop-shadow-[0_2px_0_rgb(0_0_0/15%)]">₹</span>
-            </Tile>
-          </Orbit>
-          <Orbit className="right-[8%] top-[13%]" rotate={10} delay={1.1}>
-            <Tile tone="linear-gradient(160deg,#58e08a,#18a24a)" shadow="rgb(24 162 74 / 55%)" size={78}>
-              <WhatsappLogo weight="fill" className="size-10" />
-            </Tile>
-          </Orbit>
-          <Orbit className="left-[5%] top-[64%] xl:left-[10%] xl:top-[60%]" rotate={8} delay={2}>
-            <Tile tone="linear-gradient(160deg,#4a4170,#15112b)" shadow="rgb(21 17 43 / 55%)" size={64}>
-              <Barcode weight="bold" className="size-8" />
-            </Tile>
-          </Orbit>
-          <Orbit className="right-[5%] top-[64%] xl:right-[8%] xl:top-[60%]" rotate={-7} delay={0.6}>
-            <div className="w-[7.4rem] rounded-2xl bg-white p-3 shadow-[0_24px_40px_-20px_rgb(50_26_143/45%)] ring-1 ring-bb-ink/5">
-              <div className="h-1.5 w-10 rounded bg-bb-v200" />
-              <div className="mt-2 h-1.5 w-full rounded bg-bb-paper-2" />
-              <div className="mt-1.5 h-1.5 w-4/5 rounded bg-bb-paper-2" />
-              <div className="mt-3 flex items-end justify-between">
-                <span className="bb-num text-[0.95rem] font-bold">₹4,250</span>
-                <span className="bb-stamp -rotate-12 !text-[0.7rem]">Paid</span>
-              </div>
-            </div>
-          </Orbit>
 
-          <Reveal className="hidden sm:block">
-            <Link
-              to="/download"
-              className="group inline-flex items-center gap-2 rounded-full border border-bb-ink/10 bg-white py-1.5 pl-1.5 pr-4 text-[0.88rem] font-medium text-bb-ink-2 shadow-[0_1px_2px_rgb(21_17_43/6%)] transition-colors hover:border-bb-v400"
-            >
-              <span className="rounded-full bg-bb-v600 px-2.5 py-1 text-[0.72rem] font-bold uppercase tracking-wider text-white">New</span>
-              <span className="text-left">Now on Windows, Mac, Android and iPhone</span>
-              <ArrowUpRight weight="bold" className="size-3.5 shrink-0 text-bb-mute transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-            </Link>
-          </Reveal>
-          <Reveal delay={0.06}>
-            <h1 className="bb-h1 max-w-[15ch] text-balance text-bb-ink sm:mt-7">
-              The billing app that never goes offline.
-            </h1>
-          </Reveal>
-          <Reveal delay={0.12}>
-            <p className="bb-lede mx-auto mt-6 max-w-xl text-pretty sm:mt-7">
-              <span className="sm:hidden">Offline-first GST billing, POS and stock for Indian stores.</span>
-              <span className="hidden sm:inline">
-                GST invoices, POS, stock and udhaar in one app for Indian stores. It keeps working when the internet doesn’t, and syncs when it’s back.
-              </span>
-            </p>
-          </Reveal>
-          <Reveal
-            delay={0.18}
-            className="mt-8 flex w-full max-w-sm flex-col items-stretch gap-3 sm:mt-9 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-center"
-          >
-            <PrimaryDownload variant="ink" className="w-full sm:w-auto" />
-            <Btn to="#showcase" variant="white" size="lg" arrow={false} className="border border-bb-ink/10 max-sm:hidden sm:w-auto">
-              See it in action
-            </Btn>
-          </Reveal>
-
-          {/* Phone-only product stage */}
-          <Reveal y={30} delay={0.24} className="mt-9 w-full sm:hidden">
-            <div className="bb-stage relative mx-auto h-[22rem] w-full overflow-hidden rounded-[1.75rem]">
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-x-0 bottom-[-0.1em] select-none text-center font-display text-[5.4rem] font-bold leading-[0.8] tracking-[-0.06em] text-white/60"
+          {/* Copy */}
+          <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+            <Reveal className="hidden sm:block">
+              <Link
+                to="/download"
+                className="group inline-flex items-center gap-2 rounded-full border border-bb-ink/10 bg-white py-1.5 pl-1.5 pr-4 text-[0.88rem] font-medium text-bb-ink-2 shadow-[0_1px_2px_rgb(21_17_43/6%)] transition-colors hover:border-bb-v400"
               >
-                BILLING
-              </div>
-              <div className="absolute left-1/2 top-9 w-[10.75rem] -translate-x-1/2">
-                <PhoneFrame>
-                  <MobileDashboard />
-                </PhoneFrame>
-              </div>
-              <FloatChip className="left-2 top-5 !gap-2 !px-2.5 !py-2 !text-[0.72rem]" rotate={-5}>
-                <span className="grid size-6 place-items-center rounded-full bg-[#fff3e0] text-[#b45309]">
-                  <WifiSlash weight="bold" className="size-3.5" />
+                <span className="rounded-full bg-bb-v600 px-2.5 py-1 text-[0.72rem] font-bold uppercase tracking-wider text-white">New</span>
+                <span className="text-left">Now on Windows, Mac, Android and iPhone</span>
+                <ArrowUpRight weight="bold" className="size-3.5 shrink-0 text-bb-mute transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </Link>
+            </Reveal>
+            <Reveal delay={0.06}>
+              <h1 className="bb-h1 max-w-[15ch] text-balance text-bb-ink sm:mt-7 lg:max-w-none lg:!text-[clamp(3.4rem,5.4vw,5.6rem)]">
+                The billing app that never goes offline.
+              </h1>
+            </Reveal>
+            <Reveal delay={0.12}>
+              <p className="bb-lede mx-auto mt-6 max-w-xl text-pretty sm:mt-7 lg:mx-0 lg:max-w-[30rem]">
+                <span className="sm:hidden">Offline-first GST billing, POS and stock for Indian stores.</span>
+                <span className="hidden sm:inline">
+                  GST invoices, POS, stock and udhaar in one app for Indian stores. It keeps working when the internet doesn’t, and syncs when it’s back.
                 </span>
-                <span className="text-left leading-tight">
-                  Offline · 3 bills saved
-                  <span className="block text-[0.62rem] font-normal text-bb-mute">Syncs when online</span>
-                </span>
-              </FloatChip>
-              <FloatChip className="right-2 top-[40%] !gap-2 !px-2.5 !py-2 !text-[0.72rem]" delay={1.2} rotate={5}>
-                <span className="grid size-6 place-items-center rounded-full bg-[#25d366] text-white">
-                  <WhatsappLogo weight="fill" className="size-3.5" />
-                </span>
-                <span className="text-left leading-tight">
-                  Reminder sent
-                  <span className="block text-[0.62rem] font-normal text-bb-mute">₹5,000 · Sharma</span>
-                </span>
-              </FloatChip>
-              <FloatChip className="bottom-6 left-3 !gap-2 !px-2.5 !py-2 !text-[0.72rem]" delay={2.1} rotate={-3}>
-                <span className="grid size-6 place-items-center rounded-full bg-bb-v100 text-bb-v700">
-                  <Receipt weight="fill" className="size-3.5" />
-                </span>
-                <span className="text-left leading-tight">
-                  INV-2042 · Paid
-                  <span className="block text-[0.62rem] font-normal text-bb-mute">₹4,250 · UPI</span>
-                </span>
-              </FloatChip>
-            </div>
-          </Reveal>
+              </p>
+            </Reveal>
+            <Reveal
+              delay={0.18}
+              className="mt-8 flex w-full max-w-sm flex-col items-stretch gap-3 sm:mt-9 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-center lg:justify-start"
+            >
+              <PrimaryDownload variant="ink" className="w-full sm:w-auto" />
+              <Btn to="#showcase" variant="white" size="lg" arrow={false} className="border border-bb-ink/10 max-sm:hidden sm:w-auto">
+                See it in action
+              </Btn>
+            </Reveal>
+          </div>
+
+          {/* Desktop app, phone app, printed invoice and a WhatsApp reminder */}
+          <HeroDevices className="mx-auto max-w-[44rem] lg:max-w-none" />
         </div>
 
         {/* Dock + panel */}

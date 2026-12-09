@@ -53,6 +53,8 @@ class HiddenLedgerRepository {
       page: meta['page'] as int? ?? filters.page,
       limit: meta['limit'] as int? ?? filters.limit,
       total: meta['total'] as int? ?? data.length,
+      totalRemaining:
+          double.tryParse(meta['total_remaining']?.toString() ?? '') ?? 0,
     );
   }
 

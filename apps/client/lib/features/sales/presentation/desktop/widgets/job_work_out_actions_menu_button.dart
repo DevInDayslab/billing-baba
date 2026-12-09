@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/voucher_print_actions.dart';
 import 'package:billing_baba/features/sales/application/job_work_orders_provider.dart';
@@ -118,24 +119,12 @@ class JobWorkOutActionsMenuButton extends ConsumerWidget {
           );
         }
       case 'delete':
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Delete job work out?'),
-            content: Text(
-              'Delete job work out${item.jobId.isNotEmpty ? ' #${item.jobId}' : ''}?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Delete'),
-              ),
-            ],
-          ),
+        final confirmed = await showConfirmDeleteDialog(
+          context,
+          title: 'Delete job work out?',
+          message:
+              'Delete job work out${item.jobId.isNotEmpty ? ' #${item.jobId}' : ''}? '
+              'It will be removed from the job work list. This cannot be undone.',
         );
         if (confirmed != true || !context.mounted) return;
         final error = await listNotifier.deleteOrder(item.id);

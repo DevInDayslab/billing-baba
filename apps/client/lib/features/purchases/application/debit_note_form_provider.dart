@@ -48,6 +48,9 @@ List<PurchaseLineItem> _toPurchaseLines(List<SaleLineItem> items) {
           unit: line.unit,
           pricePerUnit: line.pricePerUnit,
           taxPercent: line.taxPercent,
+          batchNo: line.batchNo,
+          expDate: line.expDate,
+          mfgDate: line.mfgDate,
         ),
       )
       .toList();

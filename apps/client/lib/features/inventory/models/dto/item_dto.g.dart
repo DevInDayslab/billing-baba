@@ -31,6 +31,7 @@ _ItemListDto _$ItemListDtoFromJson(Map<String, dynamic> json) => _ItemListDto(
       const [],
   description: json['description'] as String?,
   categoryId: json['category_id'] as String?,
+  subcategoryId: json['subcategory_id'] as String?,
   category: json['category'] == null
       ? null
       : CategorySummaryDto.fromJson(json['category'] as Map<String, dynamic>),
@@ -73,6 +74,7 @@ Map<String, dynamic> _$ItemListDtoToJson(_ItemListDto instance) =>
       'alternative_item_ids': instance.alternativeItemIds,
       'description': instance.description,
       'category_id': instance.categoryId,
+      'subcategory_id': instance.subcategoryId,
       'category': instance.category,
       'brand_id': instance.brandId,
       'brand': instance.brand,
@@ -116,6 +118,7 @@ _ItemDetailDto _$ItemDetailDtoFromJson(
       const [],
   description: json['description'] as String?,
   categoryId: json['category_id'] as String?,
+  subcategoryId: json['subcategory_id'] as String?,
   category: json['category'] == null
       ? null
       : CategorySummaryDto.fromJson(json['category'] as Map<String, dynamic>),
@@ -178,6 +181,7 @@ Map<String, dynamic> _$ItemDetailDtoToJson(_ItemDetailDto instance) =>
       'alternative_item_ids': instance.alternativeItemIds,
       'description': instance.description,
       'category_id': instance.categoryId,
+      'subcategory_id': instance.subcategoryId,
       'category': instance.category,
       'brand_id': instance.brandId,
       'brand': instance.brand,

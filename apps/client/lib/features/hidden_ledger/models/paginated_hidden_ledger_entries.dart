@@ -6,12 +6,16 @@ class PaginatedHiddenLedgerEntries {
     required this.page,
     required this.limit,
     required this.total,
+    this.totalRemaining = 0,
   });
 
   final List<HiddenLedgerEntryModel> entries;
   final int page;
   final int limit;
   final int total;
+
+  /// Sum of remaining amounts across all entries matching the filters.
+  final double totalRemaining;
 
   int get totalPages => limit == 0 ? 1 : (total / limit).ceil();
   bool get hasNextPage => page < totalPages;

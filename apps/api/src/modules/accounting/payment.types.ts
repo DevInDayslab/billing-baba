@@ -24,6 +24,8 @@ export type PaymentAllocationRecord = {
 };
 
 export type PaymentInsertValues = {
+  /** Client-generated id (offline-first clients); server generates if absent. */
+  id?: string;
   businessId: string;
   partyId: string;
   direction: 'received' | 'paid';

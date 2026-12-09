@@ -116,6 +116,8 @@ export const salesDocumentLines = pgTable(
     expDate: text('exp_date'),
     mfgDate: text('mfg_date'),
     size: text('size'),
+    /** JSON list of batch slices this line consumed (client BatchAllocation). */
+    batchAllocations: text('batch_allocations'),
     sortOrder: integer('sort_order').notNull().default(0),
   },
   (table) => [

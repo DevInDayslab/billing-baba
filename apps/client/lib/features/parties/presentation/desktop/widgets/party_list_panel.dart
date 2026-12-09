@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_table_row.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_search_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
+import 'package:billing_baba/features/parties/utils/party_search_match.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/party_list_image_warmup.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
@@ -16,6 +17,7 @@ import 'package:billing_baba/features/parties/models/party_model.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_actions.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_avatar.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_contact_import_flow.dart';
+import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_page_title_bar.dart';
 import 'package:billing_baba/features/parties/presentation/widgets/party_name_stack.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:billing_baba/shared/widgets/table_filters/column_filter_trigger.dart';
@@ -28,6 +30,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
 
 enum PartyListSortColumn { name, amount }
+
+enum _PartyContextAction { edit, delete }
 
 enum PartyListSortDirection { none, ascending, descending }
 
@@ -133,15 +137,15 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
     super.dispose();
   }
 
+  /// Search filters the already-loaded list in memory (see [build]); it must
+  /// not re-fetch the whole party table on every query change.
   void _onSearchChanged(String query) {
     ref.read(partySearchQueryProvider.notifier).query = query;
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      ref.read(partyBackendSearchProvider.notifier).query = query.trim();
-      unawaited(
-        ref.read(partyListProvider.notifier).refresh(searchQuery: query.trim()),
-      );
-    });
+    // A query pushed from elsewhere (e.g. global search) pre-filters the
+    // provider; clear it once so in-panel searching sees the full list.
+    if (ref.read(partyBackendSearchProvider).isNotEmpty) {
+      ref.read(partyBackendSearchProvider.notifier).query = '';
+    }
   }
 
   Future<void> _onFilterSelected(PartyListFilter filter) async {
@@ -184,15 +188,69 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
     return sorted;
   }
 
+  Future<void> _showPartyContextMenu(
+    PartyModel party,
+    Offset globalPosition,
+  ) async {
+    // Right-click also selects the party so the detail panel follows.
+    ref.read(selectedPartyIdProvider.notifier).selected = party.id;
+
+    // The desktop shell scales the UI (FittedBox), so convert the screen-space
+    // pointer position into the navigator overlay's own coordinate space.
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final localPosition = overlay.globalToLocal(globalPosition);
+    final action = await showMenu<_PartyContextAction>(
+      context: context,
+      position: RelativeRect.fromRect(
+        localPosition & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      color: AppColors.surface,
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: inventoryCardBorder),
+      ),
+      items: const [
+        PopupMenuItem(
+          value: _PartyContextAction.edit,
+          child: Row(
+            children: [
+              Icon(Icons.edit_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('Edit'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: _PartyContextAction.delete,
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+              SizedBox(width: 10),
+              Text('Delete', style: TextStyle(color: AppColors.error)),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (action == null || !mounted) return;
+    switch (action) {
+      case _PartyContextAction.edit:
+        await PartyActions.edit(context, ref, party);
+      case _PartyContextAction.delete:
+        // Deletes when the party has no activity; otherwise offers to mark it
+        // inactive (decided by the delete-status check inside the flow).
+        await PartyActions.delete(context, ref, party);
+    }
+  }
+
   Future<void> _onRefresh() {
-    final searchQuery = ref.read(partySearchQueryProvider);
     final activeFilter = ref.read(partyListFilterProvider);
     return ref
         .read(partyListProvider.notifier)
-        .refresh(
-          searchQuery: searchQuery.trim(),
-          filter: activeFilter,
-        );
+        .refresh(filter: activeFilter);
   }
 
   @override
@@ -202,16 +260,38 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
     final activeFilter = ref.watch(partyListFilterProvider);
     final fallbackParties = ref.watch(partiesListProvider);
     final rawParties = partiesAsync.asData?.value;
+    final searchQuery = ref.watch(partySearchQueryProvider);
+    final queryWords = PartySearchMatch.queryWords(searchQuery);
+    final sourceParties =
+        rawParties ??
+        (activeFilter == PartyListFilter.toReceive ||
+                activeFilter == PartyListFilter.toPay
+            ? const <PartyModel>[]
+            : fallbackParties);
     final parties = _sortedParties(
-      rawParties ??
-          (activeFilter == PartyListFilter.toReceive ||
-                  activeFilter == PartyListFilter.toPay
-              ? const <PartyModel>[]
-              : fallbackParties),
+      queryWords.isEmpty
+          ? sourceParties
+          : sourceParties
+                .where(
+                  (party) => PartySearchMatch.matchesFields(
+                    queryWords: queryWords,
+                    fields: [
+                      party.name,
+                      party.legalName,
+                      party.alias,
+                      party.additionalField1,
+                      party.phone,
+                      ...party.additionalPhones,
+                      party.gstin,
+                      party.email,
+                      party.partyGroup,
+                    ],
+                  ),
+                )
+                .toList(),
       outstandingIndex,
     );
     final selectedId = ref.watch(selectedPartyIdProvider);
-    final searchQuery = ref.watch(partySearchQueryProvider);
     final usingCache = ref.watch(partiesUsingCacheProvider);
     final isFiltered =
         activeFilter != PartyListFilter.all || searchQuery.isNotEmpty;
@@ -236,12 +316,20 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
             AppSpacing.md,
             0,
           ),
-          child: InventorySearchField(
-            hint: 'Search Party Name',
-            initialValue: searchQuery,
-            debounceDuration: const Duration(milliseconds: 300),
-            onChanged: _onSearchChanged,
-            onDebouncedChanged: _onSearchChanged,
+          child: Row(
+            children: [
+              Expanded(
+                child: InventorySearchField(
+                  hint: 'Search Party Name',
+                  initialValue: searchQuery,
+                  debounceDuration: const Duration(milliseconds: 300),
+                  onChanged: _onSearchChanged,
+                  onDebouncedChanged: _onSearchChanged,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              const PartyMoreMenu(),
+            ],
           ),
         ),
         if (AppPlatform.current.isDesktop &&
@@ -319,6 +407,9 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
                         await service.rememberSelectedParty(party.id);
                       },
                       onDoubleTap: () => PartyActions.edit(context, ref, party),
+                      onSecondaryTapDown: (details) => unawaited(
+                        _showPartyContextMenu(party, details.globalPosition),
+                      ),
                     );
                   },
                 ),
@@ -354,6 +445,7 @@ class _PartyListTile extends StatelessWidget {
     required this.searchQuery,
     required this.onTap,
     required this.onDoubleTap,
+    required this.onSecondaryTapDown,
   });
 
   final PartyModel party;
@@ -363,6 +455,7 @@ class _PartyListTile extends StatelessWidget {
   final String searchQuery;
   final VoidCallback onTap;
   final VoidCallback onDoubleTap;
+  final GestureTapDownCallback onSecondaryTapDown;
 
   @override
   Widget build(BuildContext context) {
@@ -372,8 +465,7 @@ class _PartyListTile extends StatelessWidget {
         ? inventoryNegativeColor
         : AppColors.textSecondary;
     final amountText = PartyModel.displayOutstanding(displayBalance);
-
-    return InventoryListTableRow(
+    final row = InventoryListTableRow(
       index: index,
       isSelected: isSelected,
       onTap: onTap,
@@ -426,6 +518,12 @@ class _PartyListTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: onSecondaryTapDown,
+      child: row,
     );
   }
 }

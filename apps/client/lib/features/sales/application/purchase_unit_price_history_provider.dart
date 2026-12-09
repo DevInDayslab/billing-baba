@@ -39,6 +39,8 @@ WHERE l.business_id = ?1
   AND l.item_id = ?2
   AND l.is_deleted = 0
   AND d.is_deleted = 0
+  AND d.status = 'finalized'
+  AND d.document_type = 'purchase_bill'
 ORDER BY d.document_date DESC, l.created_at DESC
 LIMIT 5
 ''',

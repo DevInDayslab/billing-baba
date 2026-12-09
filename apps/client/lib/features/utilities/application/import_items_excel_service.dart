@@ -15,14 +15,20 @@ abstract final class ImportItemsExcelService {
     required List<ParsedImportExcelRow> parsedRows,
     required List<InventoryItem> existingItems,
     required List<InventoryUnit> units,
+
+    /// When true, rows whose name matches an existing item or an earlier row
+    /// stay importable and are flagged instead (the user picks import as new
+    /// or merge at import time). When false they are marked duplicate.
+    bool allowDuplicateNames = false,
   }) {
-    final existingNames = {
-      for (final item in existingItems) item.name.trim().toLowerCase(),
-    };
+    final existingIdsByName = <String, String>{};
+    for (final item in existingItems) {
+      existingIdsByName.putIfAbsent(nameKey(item.name), () => item.id);
+    }
     final seenInFile = <String>{};
 
     return parsedRows.map((row) {
-      final normalizedName = row.itemName.toLowerCase();
+      final normalizedName = nameKey(row.itemName);
       final display = _displayValues(row);
 
       if (row.itemName.isEmpty) {
@@ -34,24 +40,33 @@ abstract final class ImportItemsExcelService {
         );
       }
 
-      if (seenInFile.contains(normalizedName)) {
-        return _previewRow(
-          row: row,
-          display: display,
-          status: ImportRowStatus.duplicate,
-          issueMessage: 'Duplicate item name in file',
-        );
-      }
-      seenInFile.add(normalizedName);
+      final sameNameAsEarlierRow = !seenInFile.add(normalizedName);
+      final matchingItemId = existingIdsByName[normalizedName];
 
-      if (existingNames.contains(normalizedName)) {
-        return _previewRow(
-          row: row,
-          display: display,
-          status: ImportRowStatus.duplicate,
-          issueMessage: 'Item already exists in inventory',
-        );
+      if (!allowDuplicateNames) {
+        if (sameNameAsEarlierRow) {
+          return _previewRow(
+            row: row,
+            display: display,
+            status: ImportRowStatus.duplicate,
+            issueMessage: 'Duplicate item name in file',
+          );
+        }
+        if (matchingItemId != null) {
+          return _previewRow(
+            row: row,
+            display: display,
+            status: ImportRowStatus.duplicate,
+            issueMessage: 'Item already exists in inventory',
+          );
+        }
       }
+
+      final nameNotice = matchingItemId != null
+          ? 'Same name as an existing item'
+          : sameNameAsEarlierRow
+          ? 'Same name as another row in this file'
+          : null;
 
       final itemType = _parseItemType(row.type);
       final defaultUnit = _defaultUnit(units);
@@ -87,15 +102,60 @@ abstract final class ImportItemsExcelService {
           ? 'Unit "${row.unit.trim().toUpperCase()}" not found — using ${unitForImport.shortName}'
           : null;
 
+      final notices = [
+        if (nameNotice != null) nameNotice,
+        if (unitWarning != null) unitWarning,
+      ];
+
       return _previewRow(
         row: row,
         display: display,
         status: ImportRowStatus.valid,
-        issueMessage: unitWarning,
+        issueMessage: notices.isEmpty ? null : notices.join(' · '),
         isSelected: true,
         importForm: form,
+        matchingItemId: allowDuplicateNames ? matchingItemId : null,
+        sameNameAsEarlierRow: allowDuplicateNames && sameNameAsEarlierRow,
       );
     }).toList();
+  }
+
+  /// Case- and whitespace-insensitive key used to compare item names.
+  static String nameKey(String name) =>
+      Validators.normalizeMasterName(name).toLowerCase();
+
+  /// Groups [rows] for "merge" mode. Rows sharing a name become one entry;
+  /// the entry targets the existing item when one has that name.
+  static List<ImportItemMergeGroup> planMerge(
+    List<ImportItemPreviewRow> rows,
+  ) {
+    final groups = <String, ImportItemMergeGroup>{};
+    for (final row in rows) {
+      final form = row.importForm;
+      if (form == null) continue;
+      final key = nameKey(row.itemName);
+      final group = groups[key];
+      if (group == null) {
+        groups[key] = ImportItemMergeGroup(
+          rows: [row],
+          existingItemId: row.matchingItemId,
+          form: form,
+        );
+        continue;
+      }
+      // Later rows fill in values; opening quantities add up.
+      groups[key] = ImportItemMergeGroup(
+        rows: [...group.rows, row],
+        existingItemId: group.existingItemId ?? row.matchingItemId,
+        form: group.form.copyWith(
+          salePrice: form.salePrice > 0 ? form.salePrice : null,
+          atPrice: form.atPrice > 0 ? form.atPrice : null,
+          hsn: form.hsn.trim().isNotEmpty ? form.hsn : null,
+          openingQty: group.form.openingQty + form.openingQty,
+        ),
+      );
+    }
+    return groups.values.toList();
   }
 
   static Future<ImportItemsResult> importRows({
@@ -140,6 +200,8 @@ abstract final class ImportItemsExcelService {
     required String? issueMessage,
     bool isSelected = false,
     AddItemFormState? importForm,
+    String? matchingItemId,
+    bool sameNameAsEarlierRow = false,
   }) {
     return ImportItemPreviewRow(
       id: _uuid.v4(),
@@ -156,6 +218,8 @@ abstract final class ImportItemsExcelService {
       issueMessage: issueMessage,
       isSelected: isSelected,
       importForm: importForm,
+      matchingItemId: matchingItemId,
+      sameNameAsEarlierRow: sameNameAsEarlierRow,
     );
   }
 
@@ -250,6 +314,24 @@ abstract final class ImportItemsExcelService {
     }
     return units.first;
   }
+}
+
+/// One item to write when importing in merge mode.
+class ImportItemMergeGroup {
+  const ImportItemMergeGroup({
+    required this.rows,
+    required this.existingItemId,
+    required this.form,
+  });
+
+  /// Sheet rows folded into this item, in file order.
+  final List<ImportItemPreviewRow> rows;
+
+  /// Existing item to update; null means create a new item from [form].
+  final String? existingItemId;
+
+  /// Combined values from [rows].
+  final AddItemFormState form;
 }
 
 class _DisplayValues {

@@ -2,6 +2,7 @@ import 'package:billing_baba/core/database/database.dart';
 import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/parties/utils/party_search_match.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party_ids.dart';
+import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:drift/drift.dart';
 
@@ -210,6 +211,7 @@ class PartyLocalSource {
       pricingTier: row.pricingTier,
       gstin: row.gstin,
       stateCode: row.stateCode,
+      state: GstinVerificationAutofill.stateNameForCode(row.stateCode),
       areaId: row.areaId,
       creditLimit: row.creditLimit,
       openingBalance: row.openingBalance,

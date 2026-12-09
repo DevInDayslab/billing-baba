@@ -58,6 +58,27 @@ abstract final class GstinVerificationAutofill {
     return _matchStateName(mapped, states) ?? mapped;
   }
 
+  /// The state's name in the app's spelling for a 2-digit GST state code
+  /// (`27` → Maharashtra), or null if the code is unknown.
+  static String? stateNameForCode(String? code) {
+    final trimmed = code?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    final mapped = _gstStateCodeToName[trimmed.padLeft(2, '0')];
+    if (mapped == null) return null;
+    return _matchStateName(mapped, SaleDropdownOptions.indianStates) ?? mapped;
+  }
+
+  /// The 2-digit GST state code for a state name, or null if the name is
+  /// not an Indian state. Parties store the code; the app shows the name.
+  static String? stateCodeForName(String? name) {
+    final wanted = name?.trim().toLowerCase().replaceAll('&', 'and') ?? '';
+    if (wanted.isEmpty) return null;
+    for (final entry in _gstStateCodeToName.entries) {
+      if (entry.value.toLowerCase() == wanted) return entry.key;
+    }
+    return null;
+  }
+
   static List<String> mapNatureOfBusinessToTypes(
     List<String> natureLabels,
     List<String> allowedTypes,

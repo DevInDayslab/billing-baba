@@ -6,6 +6,7 @@ const EXEMPT_PREFIXES = [
   '/health',
   '/auth',
   '/subscription',
+  '/referrals',
   '/public/',
   '/gstin/',
 ] as const;

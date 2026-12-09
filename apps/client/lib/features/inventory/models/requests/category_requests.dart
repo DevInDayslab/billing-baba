@@ -41,11 +41,15 @@ class CategoryListQuery {
 }
 
 class CreateCategoryRequest {
-  const CreateCategoryRequest({required this.name});
+  const CreateCategoryRequest({required this.name, this.parentCategoryId});
 
   final String name;
+  final String? parentCategoryId;
 
-  Map<String, dynamic> toJson() => {'name': name};
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    if (parentCategoryId != null) 'parent_category_id': parentCategoryId,
+  };
 }
 
 class UpdateCategoryRequest {

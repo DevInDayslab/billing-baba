@@ -33,3 +33,32 @@ describe('party.schema', () => {
     expect(result.success).toBe(false);
   });
 });
+
+describe('party.schema mobile', () => {
+  const parse = (mobile?: string) =>
+    createPartyBodySchema.safeParse({ name: 'Walk-in Customer', mobile });
+
+  test('mobile is optional', () => {
+    const result = parse(undefined);
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.mobile).toBeUndefined();
+  });
+
+  test('an empty mobile is treated as none', () => {
+    const result = parse('   ');
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.mobile).toBeUndefined();
+  });
+
+  test('a given mobile is normalized to 10 digits', () => {
+    for (const input of ['+91 98765 43210', '09876543210', '9876543210']) {
+      const result = parse(input);
+      expect(result.success && result.data.mobile).toBe('9876543210');
+    }
+  });
+
+  test('a given mobile must still have 10 digits', () => {
+    expect(parse('12345').success).toBe(false);
+    expect(parse('abc').success).toBe(false);
+  });
+});

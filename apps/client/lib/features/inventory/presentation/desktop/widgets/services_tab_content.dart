@@ -6,10 +6,11 @@ import 'package:billing_baba/features/inventory/models/paginated_inventory_items
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_detail_header.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_item_bulk_menu.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_import_options.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_item_workspace.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
 import 'package:billing_baba/core/routing/app_routes.dart';
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -80,7 +81,11 @@ class ServicesTabContent extends ConsumerWidget {
           initialType: ItemType.service,
         ),
       ),
-      onImportItems: () => context.push(AppRoutes.utilitiesImportItems),
+      onImportItems: () => context.push(AppRoutes.utilitiesImportServices),
+      importOptions: buildCatalogImportOptions(
+        context,
+        CatalogImportKind.services,
+      ),
       itemType: ItemType.service,
       onItemDoubleTap: (item) => unawaited(
         showAddItemDialog(
@@ -88,10 +93,6 @@ class ServicesTabContent extends ConsumerWidget {
           initialType: item.type,
           editItem: item,
         ),
-      ),
-      toolbarMenuItems: buildInventoryItemBulkMenuItems(
-        context: context,
-        itemType: ItemType.service,
       ),
       onMenuSelected: (value, item) {
         switch (value) {
@@ -101,6 +102,14 @@ class ServicesTabContent extends ConsumerWidget {
                 context,
                 initialType: ItemType.service,
                 editItem: item,
+              ),
+            );
+          case 'Clone':
+            unawaited(
+              showAddItemDialog(
+                context,
+                initialType: ItemType.service,
+                cloneFrom: item,
               ),
             );
           case 'Delete':
@@ -116,25 +125,13 @@ Future<void> _confirmDelete(
   WidgetRef ref,
   InventoryItem item,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete service?'),
-      content: Text('Delete "${item.name}"?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  final confirmed = await showConfirmDeleteDialog(
+    context,
+    title: 'Delete service?',
+    message: 'Delete "${item.name}"?',
   );
 
-  if (confirmed != true || !context.mounted) return;
+  if (!confirmed || !context.mounted) return;
 
   final error = await ref
       .read(inventoryItemsProvider.notifier)

@@ -21,6 +21,7 @@ abstract final class PartyImportPreviewMapper {
             (row) => _ContactPayload(
               displayName: row.displayName,
               primaryPhone: row.primaryPhone,
+              phones: row.phones,
               email: row.email,
               address: row.address,
             ),
@@ -37,12 +38,13 @@ abstract final class PartyImportPreviewMapper {
     final existingNames = {
       for (final party in existingParties) party.name.trim().toLowerCase(),
     };
-    final existingPhones = <String>{
-      for (final party in existingParties) ..._partyPhoneKeys(party),
+    final existingPhones = <String, String>{
+      for (final party in existingParties)
+        for (final phone in _partyPhoneKeys(party)) phone: party.name.trim(),
     };
 
     final seenNames = <String>{};
-    final seenPhones = <String>{};
+    final seenPhones = <String, String>{};
 
     return staging.asMap().entries.map((entry) {
       final index = entry.key;
@@ -51,6 +53,12 @@ abstract final class PartyImportPreviewMapper {
       final displayName = row.displayName.trim();
       final normalizedName = displayName.toLowerCase();
       final normalizedPhone = PartyModel.normalizePhone(row.primaryPhone);
+      final allPhones = <String>{
+        if (normalizedPhone.isNotEmpty) normalizedPhone,
+        for (final p in row.phones)
+          if (PartyModel.normalizePhone(p).isNotEmpty)
+            PartyModel.normalizePhone(p),
+      };
 
       final display = _DisplayValues(
         mobile: normalizedPhone.isEmpty ? '-' : normalizedPhone,
@@ -78,7 +86,7 @@ abstract final class PartyImportPreviewMapper {
           partyName: displayName,
           display: display,
           status: ImportRowStatus.duplicate,
-          issueMessage: 'Duplicate party name in import',
+          issueMessage: 'Duplicate name within this import',
         );
       }
       seenNames.add(normalizedName);
@@ -89,7 +97,7 @@ abstract final class PartyImportPreviewMapper {
           partyName: displayName,
           display: display,
           status: ImportRowStatus.duplicate,
-          issueMessage: 'Party already exists',
+          issueMessage: 'Already in your parties (same name)',
         );
       }
 
@@ -104,26 +112,35 @@ abstract final class PartyImportPreviewMapper {
         );
       }
 
-      if (seenPhones.contains(normalizedPhone)) {
+      final seenMatch = allPhones
+          .map((p) => seenPhones[p])
+          .whereType<String>()
+          .firstOrNull;
+      if (seenMatch != null) {
         return _previewRow(
           sheetRowNumber: sheetRowNumber,
           partyName: displayName,
           display: display,
           status: ImportRowStatus.duplicate,
-          issueMessage: 'Duplicate mobile number in import',
+          issueMessage: 'Same number as "$seenMatch" in this import',
         );
       }
-      seenPhones.add(normalizedPhone);
 
-      if (existingPhones.contains(normalizedPhone)) {
+      final existingMatch = allPhones
+          .map((p) => existingPhones[p])
+          .whereType<String>()
+          .firstOrNull;
+      if (existingMatch != null) {
         return _previewRow(
           sheetRowNumber: sheetRowNumber,
           partyName: displayName,
           display: display,
           status: ImportRowStatus.duplicate,
-          issueMessage:
-              'This mobile number is already registered to another party',
+          issueMessage: 'Already in your parties as "$existingMatch"',
         );
+      }
+      for (final p in allPhones) {
+        seenPhones[p] = displayName;
       }
 
       final email = row.email?.trim() ?? '';
@@ -204,12 +221,14 @@ class _ContactPayload {
   const _ContactPayload({
     required this.displayName,
     required this.primaryPhone,
+    this.phones = const [],
     this.email,
     this.address,
   });
 
   final String displayName;
   final String primaryPhone;
+  final List<String> phones;
   final String? email;
   final String? address;
 }

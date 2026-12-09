@@ -24,6 +24,7 @@ class SalesDocumentLineDto {
     this.size,
     this.freeQuantity,
     this.packetCount,
+    this.batchAllocations,
   });
 
   factory SalesDocumentLineDto.fromJson(Map<String, dynamic> json) {
@@ -50,6 +51,7 @@ class SalesDocumentLineDto {
       size: json['size'] as String?,
       freeQuantity: json['free_quantity'] as String?,
       packetCount: json['packet_count'] as String?,
+      batchAllocations: json['batch_allocations'] as String?,
     );
   }
 
@@ -76,6 +78,9 @@ class SalesDocumentLineDto {
   final String? freeQuantity;
   final String? packetCount;
 
+  /// JSON list of batch slices consumed by this line (BatchAllocation).
+  final String? batchAllocations;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'item_id': itemId,
@@ -99,6 +104,7 @@ class SalesDocumentLineDto {
     if (size != null) 'size': size,
     if (freeQuantity != null) 'free_quantity': freeQuantity,
     if (packetCount != null) 'packet_count': packetCount,
+    if (batchAllocations != null) 'batch_allocations': batchAllocations,
   };
 }
 

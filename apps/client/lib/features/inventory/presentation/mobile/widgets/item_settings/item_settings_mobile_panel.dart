@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/presentation/mobile/widgets/item_settings/expiry_tracking_mobile_tiles.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_list_section.dart';
@@ -7,6 +8,7 @@ import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_additional_fields_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_custom_fields_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/item_type_scope_change.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/item_settings/item_settings_mobile_rows.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
@@ -82,6 +84,13 @@ class _ItemSettingsMobilePanelState
       ],
     );
     if (selected == null || !mounted) return;
+    final ok = await confirmItemTypeScopeChange(
+      context: context,
+      ref: ref,
+      from: settings.itemTypeScope,
+      to: selected,
+    );
+    if (!ok || !mounted) return;
     _update((s) => s.copyWith(itemTypeScope: selected));
   }
 
@@ -199,6 +208,8 @@ class _ItemSettingsMobilePanelState
                   onChanged: (value) =>
                       _update((s) => s.copyWith(manufacturing: value)),
                 ),
+                const ItemSettingsMobileDivider(),
+                const ExpiryTrackingMobileTiles(),
               ],
             ),
           ],

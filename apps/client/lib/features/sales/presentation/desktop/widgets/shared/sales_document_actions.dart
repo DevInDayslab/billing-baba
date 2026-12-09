@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
 import 'package:billing_baba/features/sales/application/delivery_challan_form_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_document_form_provider.dart';
@@ -270,25 +271,15 @@ Future<void> _confirmDelete(
   SalesDocumentsList listNotifier,
   SaleInvoiceModel document,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete document?'),
-      content: const Text(
-        'This document will be permanently deleted.\n'
-        'This action cannot be undone.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  final confirmed = await showConfirmDeleteDialog(
+    context,
+    title: 'Delete document?',
+    message: document.isDraft
+        ? 'This draft will be permanently deleted. This cannot be undone.'
+        : 'Only a finalized document can be cancelled, not deleted, here. '
+              'Cancelling keeps the document but reverses its stock and '
+              'party balance effects.',
+    confirmLabel: document.isDraft ? 'Delete' : 'Cancel document',
   );
 
   if (confirmed != true || !context.mounted) return;

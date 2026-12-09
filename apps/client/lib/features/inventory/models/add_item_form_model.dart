@@ -5,6 +5,14 @@ import 'package:billing_baba/features/pricing/models/price_tier.dart';
 
 enum PriceTaxMode { withoutTax, withTax }
 
+extension PriceTaxModeLabel on PriceTaxMode {
+  /// `'with tax'` / `'without tax'`.
+  String get label => this == PriceTaxMode.withTax ? 'with tax' : 'without tax';
+
+  /// Appends `' (with tax)'` / `' (without tax)'` to [base].
+  String appendTo(String base) => '$base ($label)';
+}
+
 enum PriceDiscountKind { percentage, amount }
 
 class ItemTierPriceRow {
@@ -175,6 +183,7 @@ class AddItemFormState {
     this.baseUnitId,
     this.secondaryUnitId,
     this.categoryId,
+    this.subcategoryId,
     this.brandId,
     this.godownId,
     this.primaryImageUrl = '',
@@ -188,9 +197,11 @@ class AddItemFormState {
     this.salePrice = 0,
     this.salePriceDiscount = 0,
     this.salePriceDiscountKind = PriceDiscountKind.percentage,
-    this.salePriceTaxMode = PriceTaxMode.withoutTax,
+    this.salePriceTaxMode = PriceTaxMode.withTax,
     this.wholesalePrice = 0,
-    this.wholesalePriceTaxMode = PriceTaxMode.withoutTax,
+    this.wholesalePriceTaxMode = PriceTaxMode.withTax,
+    this.onlineStoreVariableTier = false,
+    this.onlineStoreWholesalePrice = 0,
     this.wholesaleSectionVisible = false,
     this.minWholesaleQty = 0,
     this.minWholesaleQtyUnitId,
@@ -199,7 +210,7 @@ class AddItemFormState {
     this.rackCapacityUnitId,
     this.openingQty = 0,
     this.atPrice = 0,
-    this.purchasePriceTaxMode = PriceTaxMode.withoutTax,
+    this.purchasePriceTaxMode = PriceTaxMode.withTax,
     this.taxRate = 'None',
     this.asOfDate,
     this.minStock = 0,
@@ -221,6 +232,7 @@ class AddItemFormState {
     this.batchTrackingEnabled = false,
     this.serialTrackingEnabled = false,
     this.openingStockBatches = const [],
+    this.openingSerialNos = const [],
     this.additionalCess = 0,
     this.customFieldValues = AddItemFormState.defaultCustomFieldValues,
   });
@@ -245,6 +257,7 @@ class AddItemFormState {
   final String? baseUnitId;
   final String? secondaryUnitId;
   final String? categoryId;
+  final String? subcategoryId;
   final String? brandId;
   final String? godownId;
   final String primaryImageUrl;
@@ -261,6 +274,10 @@ class AddItemFormState {
   final PriceTaxMode salePriceTaxMode;
   final double wholesalePrice;
   final PriceTaxMode wholesalePriceTaxMode;
+
+  /// When true the online store price differs by the party's price tier.
+  final bool onlineStoreVariableTier;
+  final double onlineStoreWholesalePrice;
   final bool wholesaleSectionVisible;
   final double minWholesaleQty;
 
@@ -304,10 +321,19 @@ class AddItemFormState {
   final bool batchTrackingEnabled;
   final bool serialTrackingEnabled;
   final List<OpeningStockBatchRow> openingStockBatches;
+
+  /// Opening serial numbers of a serial-tracked item.
+  final List<String> openingSerialNos;
   final double additionalCess;
   final List<String> customFieldValues;
 
   String? errorFor(String field) => fieldErrors[field];
+
+  /// Any opening serial number is entered.
+  bool get hasOpeningSerials => openingSerialNos.isNotEmpty;
+
+  /// Any opening batch row has data that switching batch tracking off drops.
+  bool get hasOpeningBatchData => openingStockBatches.isNotEmpty;
 
   bool get usesOpeningStockBatches =>
       batchTrackingEnabled && openingStockBatches.isNotEmpty;
@@ -354,6 +380,8 @@ class AddItemFormState {
     bool clearSecondaryUnit = false,
     String? categoryId,
     bool clearCategory = false,
+    String? subcategoryId,
+    bool clearSubcategory = false,
     String? brandId,
     bool clearBrand = false,
     String? godownId,
@@ -372,6 +400,8 @@ class AddItemFormState {
     PriceTaxMode? salePriceTaxMode,
     double? wholesalePrice,
     PriceTaxMode? wholesalePriceTaxMode,
+    bool? onlineStoreVariableTier,
+    double? onlineStoreWholesalePrice,
     bool? wholesaleSectionVisible,
     double? minWholesaleQty,
     String? minWholesaleQtyUnitId,
@@ -409,6 +439,7 @@ class AddItemFormState {
     bool? serialTrackingEnabled,
     List<OpeningStockBatchRow>? openingStockBatches,
     bool clearOpeningStockBatches = false,
+    List<String>? openingSerialNos,
     double? additionalCess,
     List<String>? customFieldValues,
   }) {
@@ -425,6 +456,9 @@ class AddItemFormState {
           ? null
           : (secondaryUnitId ?? this.secondaryUnitId),
       categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
+      subcategoryId: clearSubcategory
+          ? null
+          : (subcategoryId ?? this.subcategoryId),
       brandId: clearBrand ? null : (brandId ?? this.brandId),
       godownId: clearGodown ? null : (godownId ?? this.godownId),
       primaryImageUrl: primaryImageUrl ?? this.primaryImageUrl,
@@ -444,6 +478,10 @@ class AddItemFormState {
       wholesalePrice: wholesalePrice ?? this.wholesalePrice,
       wholesalePriceTaxMode:
           wholesalePriceTaxMode ?? this.wholesalePriceTaxMode,
+      onlineStoreVariableTier:
+          onlineStoreVariableTier ?? this.onlineStoreVariableTier,
+      onlineStoreWholesalePrice:
+          onlineStoreWholesalePrice ?? this.onlineStoreWholesalePrice,
       wholesaleSectionVisible:
           wholesaleSectionVisible ?? this.wholesaleSectionVisible,
       minWholesaleQty: minWholesaleQty ?? this.minWholesaleQty,
@@ -491,6 +529,7 @@ class AddItemFormState {
       openingStockBatches: clearOpeningStockBatches
           ? const []
           : (openingStockBatches ?? this.openingStockBatches),
+      openingSerialNos: openingSerialNos ?? this.openingSerialNos,
       additionalCess: additionalCess ?? this.additionalCess,
       customFieldValues: customFieldValues ?? this.customFieldValues,
     );

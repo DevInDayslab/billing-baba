@@ -116,10 +116,19 @@ Set<String> partyGroupMemberNames(
 ) {
   final trimmed = selectedName.trim();
   if (trimmed.isEmpty) return {};
-  if (partyGroupHasSubgroups(entries, trimmed)) {
-    return subgroupsOf(entries, trimmed).map((e) => e.name).toSet();
+  // A group includes its own parties plus those of every descendant subgroup.
+  final names = <String>{trimmed};
+  final queue = <String>[trimmed];
+  final visited = <String>{trimmed.toLowerCase()};
+  while (queue.isNotEmpty) {
+    final current = queue.removeLast();
+    for (final child in subgroupsOf(entries, current)) {
+      if (!visited.add(child.name.toLowerCase())) continue;
+      names.add(child.name);
+      queue.add(child.name);
+    }
   }
-  return {trimmed};
+  return names;
 }
 
 bool partyMatchesGroupSelection(
@@ -154,9 +163,6 @@ String resolveStoredPartyGroupName({
   if (parent.isEmpty) return '';
   if (subgroupName != null && subgroupName.trim().isNotEmpty) {
     return subgroupName.trim();
-  }
-  if (partyGroupHasSubgroups(entries, parent)) {
-    return '';
   }
   return parent;
 }

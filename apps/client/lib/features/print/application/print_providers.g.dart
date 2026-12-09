@@ -218,7 +218,7 @@ final class PrintServiceProvider
   }
 }
 
-String _$printServiceHash() => r'38abd52023d272c94077cb5f549b4da44356e77a';
+String _$printServiceHash() => r'90602958c6a7790b056bfff681f06eee8d0201e3';
 
 @ProviderFor(printableDocument)
 final printableDocumentProvider = PrintableDocumentFamily._();

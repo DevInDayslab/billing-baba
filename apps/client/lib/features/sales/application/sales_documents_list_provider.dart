@@ -1,5 +1,6 @@
 import 'package:billing_baba/core/providers/data_refresh.dart';
 import 'package:billing_baba/features/export/utils/paginated_fetch.dart';
+import 'package:billing_baba/features/recycle_bin/application/transaction_lifecycle_service.dart';
 import 'package:billing_baba/features/sales/application/estimate_quotation_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_invoices_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_orders_provider.dart';
@@ -378,6 +379,28 @@ class SalesDocumentsList extends _$SalesDocumentsList {
     }
   }
 
+  /// Deletes a document of any status. Drafts are removed directly; finalized
+  /// documents (e.g. a credit note) go through the transaction lifecycle so
+  /// stock and party balances are reversed. Calling [deleteDraft] on a
+  /// finalized document hits the server and fails with "not found".
+  Future<String?> deleteDocument(SaleInvoiceModel document) async {
+    if (document.isDraft) return deleteDraft(document.id);
+    try {
+      await ref
+          .read(transactionLifecycleServiceProvider)
+          .deleteTransaction(
+            entityType: 'sales_document',
+            entityId: document.id,
+          );
+      await refresh();
+      _invalidateRelatedLists(ref);
+      await refreshAfterSaleMutation(ref);
+      return null;
+    } catch (error) {
+      return SalesErrorMapper.messageFor(error);
+    }
+  }
+
   Future<String?> finalizeDocument(
     String documentId, {
     String? godownId,
@@ -441,17 +464,20 @@ void _invalidateRelatedLists(
   Ref ref, {
   String? targetType,
 }) {
-  ref.invalidate(salesDocumentsListProvider(saleOrderListScope()));
-  ref.invalidate(salesDocumentsListProvider(deliveryChallanListScope()));
-  ref.invalidate(salesDocumentsListProvider(salesReturnListScope()));
-  ref.invalidate(saleReturnsProvider);
-  ref.invalidate(salesDocumentsListProvider(estimateListScope()));
-  ref.invalidate(salesDocumentsListProvider(proformaListScope()));
-  ref.invalidate(saleInvoicesProvider);
-  ref.invalidate(estimateQuotationsProvider);
+  // Container-level: the caller may be one of the lists being invalidated
+  // (ref.invalidate on the own provider asserts in debug builds).
+  final container = ref.container;
+  container.invalidate(salesDocumentsListProvider(saleOrderListScope()));
+  container.invalidate(salesDocumentsListProvider(deliveryChallanListScope()));
+  container.invalidate(salesDocumentsListProvider(salesReturnListScope()));
+  container.invalidate(saleReturnsProvider);
+  container.invalidate(salesDocumentsListProvider(estimateListScope()));
+  container.invalidate(salesDocumentsListProvider(proformaListScope()));
+  container.invalidate(saleInvoicesProvider);
+  container.invalidate(estimateQuotationsProvider);
 
   if (targetType == 'tax_invoice') {
-    ref.invalidate(saleInvoicesProvider);
+    container.invalidate(saleInvoicesProvider);
   }
 }
 

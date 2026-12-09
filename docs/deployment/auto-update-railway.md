@@ -115,7 +115,7 @@ Redeploy production after setting the variable. Add deploy hook URL to GitHub as
 When **`apps/client/pubspec.yaml`** changes on **`develop`** or **`main`**:
 
 1. Workflow [`.github/workflows/desktop-auto-tag.yml`](../../.github/workflows/desktop-auto-tag.yml) creates or **moves** tag **`vX.Y.Z`** (semver from pubspec, before `+`) to that commit.
-2. Tag push runs **Build Demo**: build installer, publish to Railway, update `version.json`, GitHub Release, optional Vercel hook.
+2. Tag push runs **Build Release**: build installer, publish to Railway, update `version.json`, GitHub Release, optional Vercel hook.
 
 **You:** bump `version: X.Y.Z+N` (increment **N** every release), optional `docs/release-notes/X.Y.Z.md`, merge to `develop` (or `main`). No manual `git tag` unless you prefer it.
 

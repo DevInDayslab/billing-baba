@@ -12,6 +12,10 @@ enum BarcodeScannerType {
 }
 
 extension ItemTypeScopeX on ItemTypeScope {
+  bool get allowsProducts => this != ItemTypeScope.servicesOnly;
+  bool get allowsServices => this != ItemTypeScope.productsOnly;
+  bool get allowsBoth => this == ItemTypeScope.productsAndServices;
+
   String get label => switch (this) {
     ItemTypeScope.productsAndServices => 'Products and Services',
     ItemTypeScope.productsOnly => 'Products Only',

@@ -8,15 +8,20 @@ PurchaseLineItem applyCatalogItemToPurchaseLine(
   SaleItemOption item, {
   bool resetQtyWhenEmpty = true,
   double? partyWiseUnitPrice,
+  bool? partyWiseTaxInclusive,
 }) {
   final qty = resetQtyWhenEmpty && line.qty <= 0 ? 1.0 : line.qty;
   final price = partyWiseUnitPrice != null && partyWiseUnitPrice > 0
       ? partyWiseUnitPrice
       : item.purchasePrice;
+  final usedPartyRate = partyWiseUnitPrice != null && partyWiseUnitPrice > 0;
   return line.copyWith(
     itemId: item.id,
     itemName: item.name,
     pricePerUnit: price,
+    priceIsTaxInclusive: usedPartyRate && partyWiseTaxInclusive != null
+        ? partyWiseTaxInclusive
+        : line.priceIsTaxInclusive,
     unit: saleItemDefaultUnit(item),
     qty: qty,
   );

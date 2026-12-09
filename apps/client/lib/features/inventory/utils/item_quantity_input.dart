@@ -21,6 +21,12 @@ abstract final class ItemQuantityInput {
     );
   }
 
+  /// Sample value for [decimalPlaces], e.g. 0 -> "0", 3 -> "0.000".
+  static String exampleText(int decimalPlaces) {
+    final places = clampDecimalPlaces(decimalPlaces);
+    return places == 0 ? '0' : '0.${'0' * places}';
+  }
+
   static List<TextInputFormatter> formatters(int decimalPlaces) => [
     formatter(decimalPlaces),
   ];

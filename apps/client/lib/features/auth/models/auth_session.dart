@@ -39,6 +39,9 @@ abstract class MeResponse with _$MeResponse {
     @JsonKey(name: 'selected_business') BusinessSummary? selectedBusiness,
     @JsonKey(fromJson: _entitlementsFromJson, toJson: _entitlementsToJson)
     AccountEntitlements? entitlements,
+
+    /// Server-signed offline licence; absent on servers without a signing key.
+    @JsonKey(name: 'licence_token') String? licenceToken,
   }) = _MeResponse;
 
   factory MeResponse.fromJson(Map<String, dynamic> json) =>

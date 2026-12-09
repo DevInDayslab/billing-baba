@@ -1,10 +1,14 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:billing_baba/features/inventory/application/inventory_share_card_renderer.dart';
 import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
 import 'package:billing_baba/features/inventory/application/item_images_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_image_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_detail_header.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_share_details_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
 import 'package:billing_baba/shared/image/image_urls.dart';
@@ -14,6 +18,7 @@ import 'package:billing_baba/shared/utils/platform_file_output.dart';
 import 'package:billing_baba/shared/utils/whatsapp_launcher.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
 import 'package:collection/collection.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -28,49 +33,88 @@ final _currency = NumberFormat.currency(
 
 /// Builds share text and dispatches to Email / WhatsApp / SMS with item image.
 class InventoryItemShareHandler {
-  static String buildMessage({
+  /// Aligned (label, value) pairs for the selected details, in display order.
+  /// The name is returned separately because it is the card / message title.
+  static List<ShareCardRow> buildRows({
     required InventoryItem item,
     required InventoryDetailHeaderMode mode,
+    Set<InventoryShareField>? fields,
     ItemStockMetrics? stockMetrics,
     String? categoryName,
   }) {
+    bool on(InventoryShareField f) => fields == null || fields.contains(f);
     final metrics =
         stockMetrics ?? InventoryStockCalculator.metricsFromItem(item);
-    final lines = <String>[
-      'Item details',
-      '',
-      'Name: ${item.name.trim()}',
-      'Sale Price: ${_formatMoney(item.salePrice)} (excl)',
-      'Purchase Price: ${_formatMoney(item.purchasePrice)} (excl)',
-    ];
+    final rows = <ShareCardRow>[];
 
-    if (mode == InventoryDetailHeaderMode.product) {
-      lines.add(
-        'Stock Quantity: ${formatQuantityValue(metrics.physicalQuantity)}',
-      );
-      if (item.baseUnitShortName?.trim().isNotEmpty ?? false) {
-        lines.add('Unit: ${item.baseUnitShortName!.trim()}');
+    if (on(InventoryShareField.salePrice)) {
+      rows.add((
+        label: 'Sale Price',
+        value: '${_formatMoney(item.salePrice)}${item.salePriceTaxSuffix}',
+      ));
+    }
+    if (on(InventoryShareField.purchasePrice)) {
+      rows.add((
+        label: 'Purchase Price',
+        value:
+            '${_formatMoney(item.purchasePrice)}${item.purchasePriceTaxSuffix}',
+      ));
+    }
+    if (mode == InventoryDetailHeaderMode.product &&
+        on(InventoryShareField.stockQuantity)) {
+      rows.add((
+        label: 'Stock Quantity',
+        value: formatQuantityValue(metrics.physicalQuantity),
+      ));
+    }
+    if (mode == InventoryDetailHeaderMode.service &&
+        on(InventoryShareField.category)) {
+      rows.add((label: 'Category', value: displayOrDash(categoryName)));
+    }
+    if (on(InventoryShareField.unit)) {
+      final unit = item.baseUnitShortName?.trim() ?? '';
+      if (unit.isNotEmpty || mode == InventoryDetailHeaderMode.service) {
+        rows.add((label: 'Unit', value: displayOrDash(unit)));
       }
-    } else {
-      lines.add(
-        'Category: ${displayOrDash(categoryName)}',
-      );
-      lines.add(
-        'Unit: ${displayOrDash(item.baseUnitShortName)}',
-      );
     }
-
-    if (item.barcode?.trim().isNotEmpty ?? false) {
-      lines.add('Barcode: ${item.barcode!.trim()}');
+    if (on(InventoryShareField.barcode) &&
+        (item.barcode?.trim().isNotEmpty ?? false)) {
+      rows.add((label: 'Barcode', value: item.barcode!.trim()));
     }
-    if (item.description?.trim().isNotEmpty ?? false) {
-      lines.add('');
-      lines.add(item.description!.trim());
+    if (on(InventoryShareField.description) &&
+        (item.description?.trim().isNotEmpty ?? false)) {
+      rows.add((label: 'Description', value: item.description!.trim()));
     }
-
-    return lines.join('\n');
+    return rows;
   }
 
+  /// Plain-text version of the details (used when no image is shared).
+  static String buildMessage({
+    required InventoryItem item,
+    required InventoryDetailHeaderMode mode,
+    Set<InventoryShareField>? fields,
+    ItemStockMetrics? stockMetrics,
+    String? categoryName,
+  }) {
+    final rows = buildRows(
+      item: item,
+      mode: mode,
+      fields: fields,
+      stockMetrics: stockMetrics,
+      categoryName: categoryName,
+    );
+    final lines = <String>[
+      if (fields == null || fields.contains(InventoryShareField.name))
+        item.name.trim(),
+      if (rows.isNotEmpty) '',
+      for (final row in rows) '${row.label}: ${row.value}',
+    ];
+    return lines.join('\n').trim();
+  }
+
+  /// Asks which details to share, then sends them as ONE message: an image
+  /// card (item photo + aligned details) when an image is chosen, otherwise a
+  /// text message.
   static Future<void> share({
     required BuildContext context,
     required WidgetRef ref,
@@ -81,29 +125,101 @@ class InventoryItemShareHandler {
     String? categoryName,
   }) async {
     try {
-      final message = buildMessage(
+      final images = await _loadItemImages(ref, item.id);
+      final hasImage =
+          images.isNotEmpty || normalizeImageUrl(item.primaryImageUrl) != null;
+
+      if (!context.mounted) return;
+      final selection = await showInventoryShareDetailsDialog(
+        context,
+        item: item,
+        channelLabel: channel.label,
+        fields: inventoryShareFieldsFor(mode, hasImage: hasImage),
+      );
+      if (selection == null || !context.mounted) return;
+
+      final imageBytes = selection.includesImage
+          ? await _loadShareImageBytes(ref, item: item, images: images)
+          : null;
+      if (!context.mounted) return;
+
+      if (imageBytes == null) {
+        if (selection.includesImage) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Could not load the item image; sharing details only.',
+              ),
+            ),
+          );
+        }
+        if (!selection.includesDetails) return;
+        final message = buildMessage(
+          item: item,
+          mode: mode,
+          fields: selection.fields,
+          stockMetrics: stockMetrics,
+          categoryName: categoryName,
+        );
+        await _sendText(context, channel, message, item.name);
+        return;
+      }
+
+      // Setting "Print details on the image":
+      //  on  -> picture = photo + name + ticked detail rows (or the bare photo
+      //         when no details are ticked); nothing extra is sent as text.
+      //  off -> picture = photo + name only; ticked details go as text.
+      final printOnImage =
+          selection.printDetailsOnImage && selection.includesDetails;
+      final detailRows = buildRows(
         item: item,
         mode: mode,
+        fields: selection.fields,
         stockMetrics: stockMetrics,
         categoryName: categoryName,
       );
-      final images = await _loadItemImages(ref, item.id);
-      final imageBytes = await _loadShareImageBytes(
-        ref,
-        item: item,
-        images: images,
-      );
-
+      final Uint8List outgoing;
+      if (selection.printDetailsOnImage && !selection.includesDetails) {
+        outgoing = imageBytes;
+      } else {
+        outgoing = await InventoryShareCardRenderer.render(
+          title:
+              selection.fields.contains(InventoryShareField.name) ||
+                  !printOnImage
+              ? item.name.trim()
+              : null,
+          rows: printOnImage ? detailRows : const [],
+          imageBytes: imageBytes,
+        );
+      }
+      final caption = printOnImage
+          ? ''
+          : detailRows.map((row) => '${row.label}: ${row.value}').join('\n');
       if (!context.mounted) return;
 
-      switch (channel) {
-        case ShareChannel.whatsApp:
-          await _shareWhatsApp(context, message, imageBytes, item.name);
-        case ShareChannel.email:
-          await _shareEmail(context, message, imageBytes, item.name);
-        case ShareChannel.sms:
-          await _shareSms(context, message, imageBytes, item.name);
+      // Desktop: skip the OS share window. Copy the image, tell the user what
+      // will happen, open the chosen app (WhatsApp app if installed, otherwise
+      // WhatsApp Web) and paste it into the chat.
+      if (!PlatformFileOutput.isMobile &&
+          await _copyImageToClipboard(outgoing)) {
+        if (!context.mounted) return;
+        final proceed = await _confirmDesktopShare(context, channel);
+        if (!proceed || !context.mounted) return;
+        // A non-empty text makes WhatsApp open its chat / contact picker; a
+        // single space is invisible and is not sent as a message.
+        await _sendText(
+          context,
+          channel,
+          caption.isEmpty ? ' ' : caption,
+          item.name,
+        );
+        if (channel == ShareChannel.whatsApp) {
+          unawaited(_pasteIntoForegroundWindow());
+        }
+        return;
       }
+
+      await _sendImage(outgoing, item.name);
     } on Object catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -112,124 +228,169 @@ class InventoryItemShareHandler {
     }
   }
 
-  static Future<void> _shareWhatsApp(
+  /// Tells the user exactly what is about to happen before leaving the app.
+  static Future<bool> _confirmDesktopShare(
     BuildContext context,
-    String message,
-    Uint8List? imageBytes,
+    ShareChannel channel,
+  ) async {
+    final name = channel.label;
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Image copied to clipboard'),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'The image is ready. Here is what happens next:',
+              ),
+              const SizedBox(height: 12),
+              for (final (i, step) in [
+                if (channel == ShareChannel.whatsApp)
+                  'WhatsApp opens: the desktop app if it is installed, '
+                      'otherwise WhatsApp Web in your browser.'
+                else
+                  '$name opens in a new window.',
+                'Choose the person or group you want to send it to.',
+                if (channel == ShareChannel.whatsApp)
+                  'After a few seconds the image is pasted for you. If it '
+                      'does not appear, click the message box and press '
+                      'Ctrl+V.'
+                else
+                  'Click the message area and press Ctrl+V to paste the image.',
+                'Press Send.',
+              ].indexed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        radius: 11,
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(step)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('Open $name'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  static Future<void> _sendText(
+    BuildContext context,
+    ShareChannel channel,
+    String? message,
     String itemName,
   ) async {
-    if (imageBytes == null) {
-      final opened = await WhatsAppLauncher.openChat(message: message);
-      if (!context.mounted) return;
-      if (!opened) {
-        await _shareTextOnly(message);
+    if (message == null) return;
+    switch (channel) {
+      case ShareChannel.whatsApp:
+        final opened = await WhatsAppLauncher.openChat(message: message);
+        if (!context.mounted || opened) return;
+        if (message.isNotEmpty) await _shareTextOnly(message);
         if (!context.mounted) return;
         _showChannelFallbackSnackBar(context, 'WhatsApp');
-      }
-      return;
-    }
-
-    if (PlatformFileOutput.isMobile) {
-      await _shareWithImage(message, imageBytes, itemName);
-      return;
-    }
-
-    final opened = await WhatsAppLauncher.openChat(message: message);
-    try {
-      await _shareWithImage(message, imageBytes, itemName);
-    } on Object {
-      // Share sheet may be unavailable; chat may still be open.
-    }
-    if (!context.mounted) return;
-    if (!opened) {
-      _showChannelFallbackSnackBar(context, 'WhatsApp');
+      case ShareChannel.email:
+        final subject = Uri.encodeComponent('Item: ${itemName.trim()}');
+        final body = Uri.encodeComponent(message);
+        await _launchOrShare(
+          Uri.parse('mailto:?subject=$subject&body=$body'),
+          message,
+        );
+      case ShareChannel.sms:
+        await _launchOrShare(
+          Uri.parse('sms:?body=${Uri.encodeComponent(message)}'),
+          message,
+        );
     }
   }
 
-  static Future<void> _shareEmail(
-    BuildContext context,
-    String message,
-    Uint8List? imageBytes,
-    String itemName,
-  ) async {
-    final subject = Uri.encodeComponent('Item: ${itemName.trim()}');
-    final body = Uri.encodeComponent(message);
-    final uri = Uri.parse('mailto:?subject=$subject&body=$body');
-
-    if (imageBytes != null) {
-      if (PlatformFileOutput.isMobile) {
-        await _shareWithImage(message, imageBytes, itemName);
-        return;
-      }
-
-      final opened =
-          await canLaunchUrl(uri) &&
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
-      try {
-        await _shareWithImage(message, imageBytes, itemName);
-      } on Object {
-        // Share sheet may be unavailable; mail client may still be open.
-      }
-      if (!context.mounted) return;
-      if (!opened) {
-        _showChannelFallbackSnackBar(context, 'Email');
-      }
-      return;
-    }
-
+  static Future<void> _launchOrShare(Uri uri, String message) async {
     final opened =
         await canLaunchUrl(uri) &&
         await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!context.mounted) return;
-    if (!opened) {
-      await _shareTextOnly(message);
-    }
-  }
-
-  static Future<void> _shareSms(
-    BuildContext context,
-    String message,
-    Uint8List? imageBytes,
-    String itemName,
-  ) async {
-    if (imageBytes != null || PlatformFileOutput.isMobile) {
-      await _shareWithImage(message, imageBytes, itemName);
-      return;
-    }
-
-    final uri = Uri.parse('sms:?body=${Uri.encodeComponent(message)}');
-    final opened =
-        await canLaunchUrl(uri) &&
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!context.mounted) return;
-    if (!opened) {
-      await _shareTextOnly(message);
-    }
+    if (!opened && message.isNotEmpty) await _shareTextOnly(message);
   }
 
   static Future<void> _shareTextOnly(String message) async {
     await SharePlus.instance.share(ShareParams(text: message));
   }
 
-  static Future<void> _shareWithImage(
-    String message,
-    Uint8List? imageBytes,
-    String itemName,
-  ) async {
-    if (imageBytes == null) {
-      await _shareTextOnly(message);
-      return;
+  /// Windows only: puts the image on the clipboard so it can be pasted (Ctrl+V)
+  /// into WhatsApp / mail, which works where the share window does not.
+  static Future<bool> _copyImageToClipboard(Uint8List bytes) async {
+    if (!Platform.isWindows) return false;
+    try {
+      final extension = _mimeTypeForBytes(bytes) == 'image/png' ? 'png' : 'jpg';
+      final file = File(
+        p.join(Directory.systemTemp.path, 'billing_baba_share.$extension'),
+      );
+      await file.writeAsBytes(bytes, flush: true);
+      final path = file.path.replaceAll("'", "''");
+      final script =
+          'Add-Type -AssemblyName System.Windows.Forms,System.Drawing;'
+          "\$i=[System.Drawing.Image]::FromFile('$path');"
+          '[System.Windows.Forms.Clipboard]::SetImage(\$i);\$i.Dispose()';
+      final result = await Process.run('powershell', [
+        '-NoProfile',
+        '-STA',
+        '-Command',
+        script,
+      ]);
+      return result.exitCode == 0;
+    } on Object {
+      return false;
     }
+  }
 
+  /// Windows: after WhatsApp (app or web) has had time to open its chat, sends
+  /// Ctrl+V to the focused window so the copied image lands in the composer.
+  static Future<void> _pasteIntoForegroundWindow() async {
+    if (!Platform.isWindows) return;
+    await Future<void>.delayed(const Duration(seconds: 5));
+    try {
+      await Process.run('powershell', [
+        '-NoProfile',
+        '-Command',
+        r"(New-Object -ComObject WScript.Shell).SendKeys('^v')",
+      ]);
+    } on Object {
+      // Best effort; the user can still press Ctrl+V manually.
+    }
+  }
+
+  /// Shares the image on its own (no caption) so it is a separate message.
+  static Future<void> _sendImage(Uint8List? imageBytes, String itemName) async {
+    if (imageBytes == null) return;
     final mime = _mimeTypeForBytes(imageBytes);
     final extension = mime == 'image/png' ? 'png' : 'jpg';
-    final filename = _safeFilename(itemName, extension);
-
     await PlatformFileOutput.shareMediaFromTemp(
-      filename: filename,
+      filename: _safeFilename(itemName, extension),
       bytes: imageBytes,
       mimeType: mime,
-      text: message,
       extension: extension,
     );
   }

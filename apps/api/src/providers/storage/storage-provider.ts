@@ -9,6 +9,7 @@ import type {
   MoveObjectParams,
   PutObjectParams,
   PutObjectResult,
+  PutStreamParams,
 } from './storage.types';
 
 /**
@@ -40,4 +41,7 @@ export interface StorageProvider {
   getObject(key: string): Promise<GetObjectResult>;
 
   putObject(params: PutObjectParams): Promise<PutObjectResult>;
+
+  /** Uploads a stream of any size (multipart) without buffering it. */
+  putStream?(params: PutStreamParams): Promise<{ contentLength: number }>;
 }

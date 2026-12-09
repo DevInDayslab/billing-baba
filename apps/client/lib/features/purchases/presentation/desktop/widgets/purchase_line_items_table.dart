@@ -1,5 +1,8 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/inventory/application/item_settings_provider.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/expiry_date_text_field.dart';
 import 'package:billing_baba/features/purchases/application/add_purchase_form_provider.dart';
+import 'package:billing_baba/features/settings/application/expiry_tracking_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/features/sales/application/sale_line_item_table_settings_provider.dart';
 import 'package:billing_baba/features/purchases/models/purchase_bill_form_model.dart';
@@ -37,6 +40,9 @@ const _descriptionFlex = 2;
 
 /// Below this width the table scrolls horizontally instead of crushing columns.
 const _minLineItemsTableWidth = 1020.0;
+const _batchColWidth = 96.0;
+const _expColWidth = 88.0;
+const _expiryColsExtraWidth = _batchColWidth + _expColWidth + 2 * _colGap;
 
 class PurchaseLineItemsTable extends ConsumerWidget {
   const PurchaseLineItemsTable({this.embedded = false, this.billId, super.key});
@@ -53,6 +59,9 @@ class PurchaseLineItemsTable extends ConsumerWidget {
     final showFreeQty = ref
         .watch(purchaseLineItemTableSettingsProvider)
         .freeItemQuantity;
+    final showExpiry = ref.watch(expiryTrackingEnabledProvider);
+    final minTableWidth =
+        _minLineItemsTableWidth + (showExpiry ? _expiryColsExtraWidth : 0);
 
     final tableContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,6 +100,7 @@ class PurchaseLineItemsTable extends ConsumerWidget {
                     (item) => item.priceIsTaxInclusive,
                   ),
                   showFreeQty: showFreeQty,
+                  showExpiry: showExpiry,
                 ),
                 const Divider(height: 1, color: _cardBorder),
                 _PaymentSummaryRow(
@@ -102,11 +112,11 @@ class PurchaseLineItemsTable extends ConsumerWidget {
               ],
             );
 
-            if (constraints.maxWidth < _minLineItemsTableWidth) {
+            if (constraints.maxWidth < minTableWidth) {
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
-                  width: _minLineItemsTableWidth,
+                  width: minTableWidth,
                   child: tableColumn,
                 ),
               );
@@ -157,14 +167,16 @@ class _LineItemsTableRow extends StatelessWidget {
   const _LineItemsTableRow({
     required this.children,
     this.showFreeQty = false,
+    this.showExpiry = false,
   });
 
   final List<Widget> children;
   final bool showFreeQty;
+  final bool showExpiry;
 
   @override
   Widget build(BuildContext context) {
-    final expectedLength = showFreeQty ? 11 : 10;
+    final expectedLength = (showFreeQty ? 11 : 10) + (showExpiry ? 2 : 0);
     assert(
       children.length == expectedLength,
       'Purchase line items table row must have $expectedLength children',
@@ -184,6 +196,12 @@ class _LineItemsTableRow extends StatelessWidget {
           Expanded(flex: _itemFlex, child: nextChild()),
           const SizedBox(width: _colGap),
           Expanded(flex: _descriptionFlex, child: nextChild()),
+          if (showExpiry) ...[
+            const SizedBox(width: _colGap),
+            SizedBox(width: _batchColWidth, child: nextChild()),
+            const SizedBox(width: _colGap),
+            SizedBox(width: _expColWidth, child: nextChild()),
+          ],
           const SizedBox(width: _colGap),
           SizedBox(width: _qtyColWidth, child: nextChild()),
           if (showFreeQty) ...[
@@ -221,17 +239,23 @@ class _LineItemsHeader extends ConsumerWidget {
         .watch(purchaseLineItemTableSettingsProvider)
         .freeItemQuantity;
     final showItemWiseTax = ref.watch(itemWiseTaxOnLineItemsProvider);
+    final showExpiry = ref.watch(expiryTrackingEnabledProvider);
 
     return Container(
       color: _headerBackground,
       height: _rowHeight,
       child: _LineItemsTableRow(
         showFreeQty: showFreeQty,
+        showExpiry: showExpiry,
         children: [
           const Text('#', style: _headerStyle),
           const SizedBox.shrink(),
           const Text('ITEM', style: _headerStyle),
           const Text('DESCRIPTION', style: _headerStyle),
+          if (showExpiry) ...const [
+            Text('BATCH NO.', style: _headerStyle),
+            Text('EXP. DATE', style: _headerStyle),
+          ],
           const Text('QTY', style: _headerStyle),
           if (showFreeQty)
             const Text(
@@ -308,12 +332,14 @@ class _TotalsRow extends StatelessWidget {
     required this.totalTax,
     required this.showTaxTotals,
     this.showFreeQty = false,
+    this.showExpiry = false,
   });
 
   final double totalQty;
   final double totalTax;
   final bool showTaxTotals;
   final bool showFreeQty;
+  final bool showExpiry;
 
   static const _valueStyle = TextStyle(
     fontSize: 12,
@@ -328,6 +354,7 @@ class _TotalsRow extends StatelessWidget {
       height: _rowHeight,
       child: _LineItemsTableRow(
         showFreeQty: showFreeQty,
+        showExpiry: showExpiry,
         children: [
           const SizedBox.shrink(),
           const SizedBox.shrink(),
@@ -342,6 +369,7 @@ class _TotalsRow extends StatelessWidget {
             overflow: TextOverflow.visible,
           ),
           const SizedBox.shrink(),
+          if (showExpiry) ...const [SizedBox.shrink(), SizedBox.shrink()],
           Text(
             totalQty == 0 ? '0' : totalQty.toString(),
             style: _valueStyle,
@@ -516,11 +544,13 @@ class _LineItemRow extends ConsumerWidget {
         .watch(purchaseLineItemTableSettingsProvider)
         .freeItemQuantity;
     final showItemWiseTax = ref.watch(itemWiseTaxOnLineItemsProvider);
+    final showExpiry = ref.watch(expiryTrackingEnabledProvider);
 
     return SizedBox(
       height: _rowHeight,
       child: _LineItemsTableRow(
         showFreeQty: showFreeQty,
+        showExpiry: showExpiry,
         children: [
           Text(
             '${index + 1}',
@@ -561,6 +591,30 @@ class _LineItemRow extends ConsumerWidget {
               item.copyWith(description: value),
             ),
           ),
+          if (showExpiry) ...[
+            _CompactTextField(
+              initialValue: item.batchNo,
+              hintText: 'Batch',
+              onChanged: (value) => notifier.updateLineItem(
+                index,
+                item.copyWith(batchNo: value),
+              ),
+            ),
+            ExpiryDateTextField(
+              value: item.expDate,
+              formatId: ref
+                  .watch(itemSettingsProvider)
+                  .value
+                  ?.vyapar
+                  .batchExpDateFormatId,
+              onChanged: (date) => notifier.updateLineItem(
+                index,
+                date == null
+                    ? item.copyWith(clearExpDate: true)
+                    : item.copyWith(expDate: date),
+              ),
+            ),
+          ],
           CompactNumberField(
             value: item.qty,
             hintText: '0',

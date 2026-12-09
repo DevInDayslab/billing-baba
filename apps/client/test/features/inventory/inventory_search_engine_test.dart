@@ -37,6 +37,33 @@ void main() {
     });
   });
 
+  group('description search', () {
+    const phone = InventorySearchableFields(
+      id: 'phone',
+      name: 'iPhone 18 Pro',
+      description: 'Color: Burgundy, Size: 256GB, Material: Titanium',
+    );
+    const other = InventorySearchableFields(id: 'other', name: 'iPhone 18');
+    final descEngine = InventorySearchEngine.build(items: [phone, other]);
+
+    for (final q in [
+      'burgundy',
+      'titanium',
+      '256gb',
+      'iphone burgundy',
+      'iphone 18 pro burgundy',
+      'burgundy titanium',
+    ]) {
+      test('matches "$q" via description', () {
+        expect(descEngine.searchIds(q), ['phone']);
+      });
+    }
+
+    test('unrelated word does not match', () {
+      expect(descEngine.searchIds('iphone green'), isEmpty);
+    });
+  });
+
   group('search', () {
     const queries = [
       'amul',
@@ -180,6 +207,19 @@ void main() {
       expect(rankedEngine.searchIds('3'), ['test-3']);
       expect(rankedEngine.searchIds('1'), ['test-1']);
       expect(rankedEngine.searchIds('2'), ['test-2']);
+    });
+
+    test('partial numeric query matches a numeric item name', () {
+      final engine = InventorySearchEngine.build(
+        items: const [
+          InventorySearchableFields(id: 'a', name: '125'),
+          InventorySearchableFields(id: 'b', name: 'Other', barcode: '9912345'),
+        ],
+      );
+
+      expect(engine.searchIds('12'), ['a']);
+      expect(engine.searchIds('1'), ['a']);
+      expect(engine.searchIds('125'), ['a']);
     });
   });
 

@@ -1,6 +1,10 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/settings/application/invoice_template_provider.dart';
+import 'package:billing_baba/features/settings/application/print_settings_leave_guard.dart';
 import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
+import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
 import 'package:billing_baba/features/settings/models/print_settings.dart';
+import 'package:billing_baba/features/settings/presentation/common/invoice_template_picker.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_card.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_detail_page.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +23,20 @@ class MobilePrintSettingsScreen extends ConsumerStatefulWidget {
 class _MobilePrintSettingsScreenState
     extends ConsumerState<MobilePrintSettingsScreen> {
   PrintSettings? _draft;
+  InvoiceTemplateChoice? _template;
   bool _saving = false;
+
+  void _change({PrintSettings? draft, InvoiceTemplateChoice? template}) {
+    setState(() {
+      if (draft != null) _draft = draft;
+      if (template != null) _template = template;
+    });
+    _syncUnsaved();
+  }
+
+  /// Tells the route guard whether leaving now would lose changes.
+  void _syncUnsaved() =>
+      syncPrintSettingsUnsaved(ref, draft: _draft, template: _template);
 
   Future<void> _save() async {
     final draft = _draft;
@@ -27,7 +44,12 @@ class _MobilePrintSettingsScreenState
 
     setState(() => _saving = true);
     try {
+      final template = _template;
+      if (template != null) {
+        await ref.read(invoiceTemplateProvider.notifier).save(template);
+      }
       await ref.read(printSettingsProvider.notifier).save(draft);
+      _syncUnsaved();
       if (!mounted) return;
     } on Object catch (error) {
       if (!mounted) return;
@@ -42,6 +64,13 @@ class _MobilePrintSettingsScreenState
   @override
   Widget build(BuildContext context) {
     final settingsAsync = ref.watch(printSettingsProvider);
+    _template ??= ref.watch(invoiceTemplateProvider).value;
+    ref.listen(printSettingsDiscardTickProvider, (_, _) {
+      setState(() {
+        _draft = null;
+        _template = null;
+      });
+    });
 
     return settingsAsync.when(
       loading: () => MobileSettingsDetailPage(
@@ -90,9 +119,7 @@ class _MobilePrintSettingsScreenState
                       groupValue: draft.printerType,
                       onChanged: (value) {
                         if (value == null) return;
-                        setState(
-                          () => _draft = draft.copyWith(printerType: value),
-                        );
+                        _change(draft: draft.copyWith(printerType: value));
                       },
                     ),
                     const Divider(height: 1),
@@ -103,23 +130,29 @@ class _MobilePrintSettingsScreenState
                       groupValue: draft.printerType,
                       onChanged: (value) {
                         if (value == null) return;
-                        setState(
-                          () => _draft = draft.copyWith(printerType: value),
-                        );
+                        _change(draft: draft.copyWith(printerType: value));
                       },
                     ),
                   ],
                 ),
               ),
+              if (draft.printerType == PrinterType.regular) ...[
+                const SizedBox(height: AppSpacing.md),
+                MobileCard(
+                  child: InvoiceTemplatePicker(
+                    value: _template ?? const InvoiceTemplateChoice(),
+                    onChanged: (choice) => _change(template: choice),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               MobileCard(
                 padding: EdgeInsets.zero,
                 child: SwitchListTile(
                   title: const Text('Print company logo'),
                   value: draft.printCompanyLogo,
-                  onChanged: (value) => setState(
-                    () => _draft = draft.copyWith(printCompanyLogo: value),
-                  ),
+                  onChanged: (value) =>
+                      _change(draft: draft.copyWith(printCompanyLogo: value)),
                 ),
               ),
             ],

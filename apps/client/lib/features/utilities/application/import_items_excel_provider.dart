@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/network/api_validation_exception.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
+import 'package:billing_baba/features/inventory/application/inventory_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/utilities/application/import_items_excel_parser.dart';
@@ -42,6 +43,10 @@ class ImportItemsExcelState {
       rows.where((row) => row.status == ImportRowStatus.error).length;
 
   int get selectedCount => rows.where((row) => row.canImport).length;
+
+  /// Selected rows whose name matches an existing item or another row.
+  int get selectedNameConflictCount =>
+      rows.where((row) => row.canImport && row.hasNameConflict).length;
 
   bool get canImport => selectedCount > 0 && !isImporting && !isParsing;
 
@@ -97,7 +102,7 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
     );
   }
 
-  Future<void> parseBytes(List<int> bytes) async {
+  Future<void> parseBytes(List<int> bytes, {bool servicesOnly = false}) async {
     if (!state.isParsing) {
       state = state.copyWith(isParsing: true, clearParseError: true);
     }
@@ -106,7 +111,10 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
       // Yield so the loading overlay can paint before heavy parse work.
       await Future<void>.delayed(Duration.zero);
 
-      final parsed = ImportItemsExcelParser.parse(bytes);
+      final parsed = ImportItemsExcelParser.parse(
+        bytes,
+        servicesOnly: servicesOnly,
+      );
       await ref.read(inventoryItemsProvider.future);
       final existingItems = ref.read(inventoryItemListProvider);
       final units = await _loadUnitsForImport();
@@ -125,12 +133,15 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
         parsedRows: parsed,
         existingItems: existingItems,
         units: units,
+        allowDuplicateNames: true,
       );
 
       if (rows.isEmpty) {
         state = state.copyWith(
           isParsing: false,
-          parseError: 'No items found in the uploaded file.',
+          parseError: servicesOnly
+              ? 'No services found in the uploaded file.'
+              : 'No items found in the uploaded file.',
         );
         return;
       }
@@ -171,11 +182,15 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
     );
   }
 
-  Future<ImportItemsResult?> confirmImport() async {
+  /// Imports the selected rows. With [merge], rows sharing a name become one
+  /// item, and rows matching an existing item update it instead of creating
+  /// a new one. Without it, every row becomes its own item.
+  Future<ImportItemsResult?> confirmImport({bool merge = false}) async {
     final rowsToImport = state.rows.where((row) => row.canImport).toList();
     if (rowsToImport.isEmpty || state.isImporting || state.isParsing) {
       return null;
     }
+    if (merge) return _importMerged(rowsToImport);
 
     state = state.copyWith(
       isImporting: true,
@@ -231,6 +246,94 @@ class ImportItemsExcelNotifier extends Notifier<ImportItemsExcelState> {
       state = state.copyWith(isImporting: false);
       return ImportItemsResult(
         successCount: successCount,
+        failedCount: failedCount,
+        skippedCount: state.rows.length - rowsToImport.length,
+        errors: errors,
+      );
+    } on Object catch (error) {
+      state = state.copyWith(
+        isImporting: false,
+        importError: InventoryErrorMapper.messageFor(error),
+      );
+      rethrow;
+    }
+  }
+
+  Future<ImportItemsResult> _importMerged(
+    List<ImportItemPreviewRow> rowsToImport,
+  ) async {
+    final groups = ImportItemsExcelService.planMerge(rowsToImport);
+    state = state.copyWith(
+      isImporting: true,
+      importCompleted: 0,
+      importTotal: groups.length,
+      clearImportError: true,
+    );
+
+    var createdCount = 0;
+    var mergedCount = 0;
+    var failedCount = 0;
+    final errors = <String>[];
+
+    try {
+      await ref.read(inventoryUnitsProvider.future);
+      final itemsNotifier = ref.read(inventoryItemsProvider.notifier);
+      final service = await ref.read(inventoryServiceProvider.future);
+      final existingById = {
+        for (final item in ref.read(inventoryItemListProvider)) item.id: item,
+      };
+      var touchedExisting = false;
+
+      for (var i = 0; i < groups.length; i++) {
+        final group = groups[i];
+        final label = group.rows.first.itemName;
+        try {
+          final existingId = group.existingItemId;
+          final existing = existingId == null ? null : existingById[existingId];
+          if (existingId != null && existing == null) {
+            throw const InventoryException(
+              'The matching item could not be found.',
+            );
+          }
+          if (existing != null) {
+            await service.mergeImportedItem(
+              item: existing,
+              salePrice: group.form.salePrice,
+              purchasePrice: group.form.atPrice,
+              hsnCode: group.form.hsn,
+              addQuantity: group.form.openingQty,
+            );
+            touchedExisting = true;
+            mergedCount += group.rows.length;
+          } else {
+            await itemsNotifier.addItemFromForm(group.form);
+            createdCount++;
+            mergedCount += group.rows.length - 1;
+          }
+        } on ApiValidationException catch (error) {
+          failedCount += group.rows.length;
+          errors.add('$label: ${error.fieldErrors['name'] ?? error.message}');
+        } on InventoryException catch (error) {
+          failedCount += group.rows.length;
+          errors.add('$label: ${error.message}');
+        } on Object catch (error) {
+          failedCount += group.rows.length;
+          errors.add('$label: ${InventoryErrorMapper.messageFor(error)}');
+        }
+        state = state.copyWith(
+          importCompleted: i + 1,
+          importTotal: groups.length,
+        );
+      }
+
+      if (touchedExisting) {
+        await itemsNotifier.reloadQuietly();
+      }
+
+      state = state.copyWith(isImporting: false);
+      return ImportItemsResult(
+        successCount: createdCount,
+        mergedCount: mergedCount,
         failedCount: failedCount,
         skippedCount: state.rows.length - rowsToImport.length,
         errors: errors,

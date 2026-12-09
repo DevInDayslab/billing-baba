@@ -1,9 +1,10 @@
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_field.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_theme.dart';
+import 'package:billing_baba/features/inventory/presentation/shared/price_amount_in_words_hint.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
+import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// Mobile tier price rows shown when wholesale pricing is enabled.
 class MobileTierPricingSection extends StatelessWidget {
@@ -12,8 +13,12 @@ class MobileTierPricingSection extends StatelessWidget {
     required this.apiTierLabels,
     required this.priceControllerFor,
     required this.onUpdateTierPrice,
+    this.taxMode,
     super.key,
   });
+
+  /// Tier prices follow the item's sale price tax mode.
+  final PriceTaxMode? taxMode;
 
   final List<ItemTierPriceRow> tierPrices;
   final Map<String, String> apiTierLabels;
@@ -49,23 +54,32 @@ class MobileTierPricingSection extends StatelessWidget {
                       row.id,
                       _initialPrice(row),
                     ),
-                    label: PriceTier.labelFor(
-                      tierKey,
-                      apiTierLabels: apiTierLabels,
+                    label: _withTax(
+                      PriceTier.labelFor(tierKey, apiTierLabels: apiTierLabels),
                     ),
-                    hint: PriceTier.labelFor(
-                      tierKey,
-                      apiTierLabels: apiTierLabels,
+                    hint: _withTax(
+                      PriceTier.labelFor(tierKey, apiTierLabels: apiTierLabels),
                     ),
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-                    ],
+                    inputFormatters: const [indianItemPriceInputFormatter],
                     onChanged: (value) => onUpdateTierPrice(
                       row.id,
-                      price: double.tryParse(value) ?? 0,
+                      price: parseIndianItemPriceInput(value),
+                    ),
+                  ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: priceControllerFor(
+                      row.id,
+                      _initialPrice(row),
+                    ),
+                    builder: (context, value, _) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: PriceAmountInWordsHint(
+                        amount: parseIndianItemPriceInput(value.text),
+                        enabled: true,
+                      ),
                     ),
                   ),
                   if (tierKey != PriceTier.all.last)
@@ -79,8 +93,11 @@ class MobileTierPricingSection extends StatelessWidget {
     );
   }
 
+  String _withTax(String label) =>
+      taxMode == null ? label : taxMode!.appendTo(label);
+
   String _initialPrice(ItemTierPriceRow? row) {
-    if (row == null || row.price == 0) return '';
-    return row.price.toString();
+    if (row == null) return '';
+    return formatIndianItemPriceField(row.price);
   }
 }

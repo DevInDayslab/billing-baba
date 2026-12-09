@@ -29,6 +29,7 @@ class ItemCustomFieldsSection extends StatelessWidget {
 
     final mobileFields = <Widget>[];
     final gridCells = <FormGridCell>[];
+    final gridFields = <Widget>[];
     for (final index in visibility.enabledCustomFieldSlots) {
       final config = settings.vyapar.customFieldAt(index);
       final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(index);
@@ -63,21 +64,18 @@ class ItemCustomFieldsSection extends StatelessWidget {
           ),
         );
       } else {
-        gridCells.add(
-          FormGridCell(
-            span: 3,
-            child: AppFormField(
-              label: label,
-              floatingLabel: true,
-              child: TextField(
-                controller: controller,
-                style: saleFieldTextStyle,
-                decoration: buildFormControlDecoration(labelText: label),
-                onChanged: (v) => onChanged(index, v),
-              ),
-            ),
+        final field = AppFormField(
+          label: label,
+          floatingLabel: true,
+          child: TextField(
+            controller: controller,
+            style: saleFieldTextStyle,
+            decoration: buildFormControlDecoration(labelText: label),
+            onChanged: (v) => onChanged(index, v),
           ),
         );
+        gridFields.add(field);
+        gridCells.add(FormGridCell(span: 3, child: field));
       }
     }
 
@@ -122,7 +120,37 @@ class ItemCustomFieldsSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        FormGrid(rowGap: 12, cells: gridCells),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < FormSpacing.narrowBreakpoint) {
+              return FormGrid(rowGap: 12, cells: gridCells);
+            }
+            // Equal-width columns on every row, so a short last row (e.g.
+            // Size / Warranty) lines up with the boxes above it.
+            const perRow = 4;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < gridFields.length; i += perRow) ...[
+                  if (i > 0) const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var c = 0; c < perRow; c++) ...[
+                        if (c > 0) const SizedBox(width: FormSpacing.gutter),
+                        Expanded(
+                          child: i + c < gridFields.length
+                              ? gridFields[i + c]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
         const SizedBox(height: FormSpacing.section),
       ],
     );

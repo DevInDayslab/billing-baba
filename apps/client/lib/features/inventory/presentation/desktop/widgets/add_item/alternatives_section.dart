@@ -128,16 +128,19 @@ class AlternativesSection extends ConsumerWidget {
                     _showAlternativeItemsPicker(context, ref, alternatives),
               )
             else ...[
-              for (final row in alternatives)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: _buildAlternativeCard(
-                    context,
-                    ref,
-                    row,
-                    row.alternativeItem,
-                  ),
-                ),
+              Wrap(
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.md,
+                children: [
+                  for (final row in alternatives)
+                    _buildAlternativeCard(
+                      context,
+                      ref,
+                      row,
+                      row.alternativeItem,
+                    ),
+                ],
+              ),
             ],
           ],
         ),
@@ -151,82 +154,18 @@ class AlternativesSection extends ConsumerWidget {
     ItemAlternativeDto alternative,
     AlternativeItemDto altItem,
   ) {
-    final stockQuantity = altItem.stockQuantity;
-    final inStock = stockQuantity > 0;
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        border: Border.all(color: _cardBorder),
-        borderRadius: AppRadius.mdBorder,
-        color: AppColors.surface,
+    return _AlternativeTile(
+      item: InventoryItem(
+        id: altItem.id,
+        name: altItem.name,
+        type: ItemType.product,
+        barcode: altItem.barcode,
+        salePrice: altItem.salePrice,
+        quantity: altItem.stockQuantity,
       ),
-      child: Row(
-        children: [
-          InventoryItemListThumbnail(
-            item: InventoryItem(
-              id: altItem.id,
-              name: altItem.name,
-              type: ItemType.product,
-              barcode: altItem.barcode,
-              salePrice: altItem.salePrice,
-              quantity: altItem.stockQuantity,
-            ),
-            size: 48,
-            borderRadius: 6,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  altItem.name,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  altItem.barcode ?? altItem.id,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _currency.format(altItem.salePrice),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              _StockBadge(inStock: inStock),
-            ],
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          IconButton(
-            onPressed: () => _confirmDelete(context, ref, alternative),
-            icon: Icon(
-              LucideIcons.trash2,
-              size: 16,
-              color: Colors.grey.shade600,
-            ),
-            tooltip: 'Remove alternative',
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
-      ),
+      price: altItem.salePrice,
+      stockQuantity: altItem.stockQuantity,
+      onRemove: () => _confirmDelete(context, ref, alternative),
     );
   }
 
@@ -396,16 +335,19 @@ class _DraftAlternativesContent extends ConsumerWidget {
           if (selectedItems.isEmpty)
             _AlternativesEmptyState(onAdd: openPicker)
           else
-            for (final item in selectedItems)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: _DraftAlternativeCard(
-                  item: item,
-                  onRemove: () => onChanged(
-                    selectedItemIds.where((id) => id != item.id).toList(),
+            Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.md,
+              children: [
+                for (final item in selectedItems)
+                  _DraftAlternativeCard(
+                    item: item,
+                    onRemove: () => onChanged(
+                      selectedItemIds.where((id) => id != item.id).toList(),
+                    ),
                   ),
-                ),
-              ),
+              ],
+            ),
         ],
       ),
     );
@@ -424,75 +366,123 @@ class _DraftAlternativeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final metrics = InventoryStockCalculator.metricsFromItem(item);
-    final stockQuantity = metrics.availableForSale;
-    final inStock = stockQuantity > 0;
-    final salePrice = item.salePrice ?? item.mrp ?? 0;
+    return _AlternativeTile(
+      item: item,
+      price: item.salePrice ?? item.mrp ?? 0,
+      stockQuantity: metrics.availableForSale,
+      onRemove: onRemove,
+    );
+  }
+}
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        border: Border.all(color: _cardBorder),
-        borderRadius: AppRadius.mdBorder,
-        color: AppColors.surface,
-      ),
-      child: Row(
-        children: [
-          InventoryItemListThumbnail(
-            item: item,
-            size: 48,
-            borderRadius: 6,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+/// Thumbnail-style card matching the POS product grid.
+class _AlternativeTile extends StatelessWidget {
+  const _AlternativeTile({
+    required this.item,
+    required this.price,
+    required this.stockQuantity,
+    required this.onRemove,
+  });
+
+  static const double _width = 180;
+
+  final InventoryItem item;
+  final num price;
+  final num stockQuantity;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final inStock = stockQuantity > 0;
+    final textTheme = Theme.of(context).textTheme;
+    const pad = AppSpacing.sm;
+    const thumb = _width - pad * 2 - 2;
+
+    return SizedBox(
+      width: _width,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: AppRadius.lgBorder,
+          border: Border.all(color: _cardBorder),
+        ),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(pad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ClipRRect(
+                    borderRadius: AppRadius.mdBorder,
+                    child: ColoredBox(
+                      color: AppColors.iconBackground,
+                      child: InventoryItemListThumbnail(
+                        item: item,
+                        size: thumb,
+                        borderRadius: 0,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  item.barcode ?? item.id,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    item.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.xs),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _StockBadge(inStock: inStock),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    _currency.format(price),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Qty Left: ${stockQuantity.toStringAsFixed(stockQuantity % 1 == 0 ? 0 : 2)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _currency.format(salePrice),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+            Positioned(
+              top: AppSpacing.xs,
+              right: AppSpacing.xs,
+              child: Material(
+                color: Colors.black.withValues(alpha: 0.62),
+                borderRadius: AppRadius.smBorder,
+                child: InkWell(
+                  borderRadius: AppRadius.smBorder,
+                  onTap: onRemove,
+                  child: const Padding(
+                    padding: EdgeInsets.all(AppSpacing.xs),
+                    child: Icon(
+                      LucideIcons.trash2,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
-              _StockBadge(inStock: inStock),
-            ],
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          IconButton(
-            onPressed: onRemove,
-            icon: Icon(
-              LucideIcons.trash2,
-              size: 16,
-              color: Colors.grey.shade600,
             ),
-            tooltip: 'Remove alternative',
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

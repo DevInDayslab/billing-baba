@@ -13,6 +13,8 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_detail_list_tile.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_highlighted_text.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_item_list_table.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_import_options.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_panel_toolbar.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_header.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_primary_button.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_search_field.dart';
@@ -102,10 +104,38 @@ class _CategoriesTabContentState extends ConsumerState<CategoriesTabContent> {
     final categories = ref.watch(categoriesProvider);
     final categoriesAsync = ref.watch(inventoryCategoriesProvider);
     final selectedId = ref.watch(selectedCategoryIdProvider);
+    final subsByParent = ref.watch(subcategoriesByParentProvider);
+    final expandedParents = ref.watch(expandedCategoryParentsProvider);
+    final query = ref.watch(categorySearchQueryProvider).trim().toLowerCase();
+
+    // Parents with their subcategories right below, when expanded. A search
+    // opens every parent so matching subcategories are visible.
+    final rows = <InventoryCategory>[
+      for (final category in categories) ...[
+        category,
+        if ((subsByParent[category.id] ?? const []).isNotEmpty &&
+            (query.isNotEmpty || expandedParents.contains(category.id)))
+          ...(subsByParent[category.id]!).where(
+            (sub) =>
+                query.isEmpty ||
+                category.name.toLowerCase().contains(query) ||
+                sub.name.toLowerCase().contains(query),
+          ),
+      ],
+    ];
+    final selectable = [
+      ...categories,
+      for (final subs in subsByParent.values) ...subs,
+    ];
 
     return InventorySplitLayout(
       listPanel: _CategoriesListPanel(
-        categories: categories,
+        categories: rows,
+        subsByParent: subsByParent,
+        expandedParents: expandedParents,
+        searching: query.isNotEmpty,
+        onToggleExpand: (id) =>
+            ref.read(expandedCategoryParentsProvider.notifier).toggle(id),
         categoriesAsync: categoriesAsync,
         selectedId: selectedId,
         onSearchChanged: _onSearchChanged,
@@ -129,9 +159,9 @@ class _CategoriesTabContentState extends ConsumerState<CategoriesTabContent> {
       ),
       detailPanel:
           selectedId != null &&
-              categories.any((category) => category.id == selectedId)
+              selectable.any((category) => category.id == selectedId)
           ? _CategoryDetailPanel(
-              category: categories.firstWhere(
+              category: selectable.firstWhere(
                 (category) => category.id == selectedId,
               ),
             )
@@ -145,6 +175,10 @@ class _CategoriesTabContentState extends ConsumerState<CategoriesTabContent> {
 class _CategoriesListPanel extends StatelessWidget {
   const _CategoriesListPanel({
     required this.categories,
+    required this.subsByParent,
+    required this.expandedParents,
+    required this.searching,
+    required this.onToggleExpand,
     required this.categoriesAsync,
     required this.selectedId,
     required this.onSearchChanged,
@@ -154,7 +188,12 @@ class _CategoriesListPanel extends StatelessWidget {
     required this.onMenuSelected,
   });
 
+  /// Visible rows: top-level categories with expanded subcategories below.
   final List<InventoryCategory> categories;
+  final Map<String, List<InventoryCategory>> subsByParent;
+  final Set<String> expandedParents;
+  final bool searching;
+  final ValueChanged<String> onToggleExpand;
   final AsyncValue<List<InventoryCategory>> categoriesAsync;
   final String? selectedId;
   final ValueChanged<String> onSearchChanged;
@@ -169,19 +208,18 @@ class _CategoriesListPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            children: [
-              InventorySearchField(
-                hint: 'Search',
-                onChanged: onSearchChanged,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              InventoryPrimaryButton(
-                label: 'Add Category',
-                onPressed: onAddCategory,
-              ),
-            ],
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: InventoryListPanelToolbar(
+            searchHint: 'Search',
+            addButtonLabel: 'Add Category',
+            onSearchChanged: (_) {},
+            onSearchDebounced: onSearchChanged,
+            onAddPressed: onAddCategory,
+            onImportItems: () {},
+            importOptions: buildCatalogImportOptions(
+              context,
+              CatalogImportKind.categories,
+            ),
           ),
         ),
         Expanded(
@@ -214,12 +252,46 @@ class _CategoriesListPanel extends StatelessWidget {
                             ),
                             child: Row(
                               children: [
+                                if (category.parentId != null)
+                                  const SizedBox(width: 28 + 16),
+                                if (category.parentId == null &&
+                                    (subsByParent[category.id] ?? const [])
+                                        .isNotEmpty)
+                                  SizedBox(
+                                    width: 28,
+                                    height: 28,
+                                    child: IconButton(
+                                      onPressed: searching
+                                          ? null
+                                          : () => onToggleExpand(category.id),
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      icon: Icon(
+                                        searching ||
+                                                expandedParents.contains(
+                                                  category.id,
+                                                )
+                                            ? Icons.keyboard_arrow_down
+                                            : Icons.keyboard_arrow_right,
+                                        size: 20,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                      tooltip:
+                                          expandedParents.contains(category.id)
+                                          ? 'Collapse subcategories'
+                                          : 'Expand subcategories',
+                                    ),
+                                  )
+                                else if (category.parentId == null)
+                                  const SizedBox(width: 28),
                                 Expanded(
                                   child: Text(
                                     category.name,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      color: AppColors.textPrimary,
+                                      color: category.parentId != null
+                                          ? AppColors.textSecondary
+                                          : AppColors.textPrimary,
                                     ),
                                   ),
                                 ),

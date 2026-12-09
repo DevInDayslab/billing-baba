@@ -15,11 +15,12 @@ Future<void> startDesktopPartyContactImport(
 ) async {
   if (!context.mounted) return;
 
+  final cancelToken = GoogleSignInCancelToken();
   unawaited(
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => const _GoogleContactsLoadingDialog(),
+      builder: (dialogContext) => _GoogleContactsLoadingDialog(onCancel: cancelToken.cancel),
     ),
   );
 
@@ -27,13 +28,15 @@ Future<void> startDesktopPartyContactImport(
   try {
     contacts = await ref
         .read(googleContactsImportServiceProvider)
-        .fetchContactsAfterSignIn();
+        .fetchContactsAfterSignIn(cancelToken: cancelToken);
   } on GoogleContactsImportException catch (error) {
     if (context.mounted) {
       Navigator.of(context, rootNavigator: true).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      if (!error.cancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message)),
+        );
+      }
     }
     return;
   } on Object catch (error) {
@@ -67,7 +70,9 @@ Future<void> startDesktopPartyContactImport(
 }
 
 class _GoogleContactsLoadingDialog extends StatelessWidget {
-  const _GoogleContactsLoadingDialog();
+  const _GoogleContactsLoadingDialog({required this.onCancel});
+
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +93,9 @@ class _GoogleContactsLoadingDialog extends StatelessWidget {
           ],
         ),
       ),
+      actions: [
+        TextButton(onPressed: onCancel, child: const Text('Cancel')),
+      ],
     );
   }
 }

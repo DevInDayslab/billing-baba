@@ -82,12 +82,81 @@ final categoriesProvider = Provider<List<InventoryCategory>>((ref) {
     ),
   );
 
+  // Subcategories are listed under their parent, not as top-level categories.
+  // While searching, a parent also stays when one of its subcategories matches.
+  final subsByParent = ref.watch(subcategoriesByParentProvider);
+  bool matches(InventoryCategory c) =>
+      query.isEmpty || c.name.toLowerCase().contains(query);
   return withUncategorized
+      .where((category) => category.parentId == null)
       .where(
         (category) =>
-            query.isEmpty || category.name.toLowerCase().contains(query),
+            matches(category) ||
+            (subsByParent[category.id] ?? const []).any(matches),
       )
       .toList();
+});
+
+/// Subcategories grouped by parent id, with item counts from the item list
+/// (an item keeps its parent category id and a separate subcategory id).
+final subcategoriesByParentProvider =
+    Provider<Map<String, List<InventoryCategory>>>((ref) {
+      final categories = ref.watch(inventoryCategoriesProvider).value ?? [];
+      final items = ref.watch(inventoryItemListProvider);
+      final counts = <String, int>{};
+      for (final item in items) {
+        final sub = item.subcategoryId;
+        if (sub != null && sub.isNotEmpty) {
+          counts[sub] = (counts[sub] ?? 0) + 1;
+        }
+      }
+      final out = <String, List<InventoryCategory>>{};
+      for (final category in categories) {
+        final parent = category.parentId;
+        if (parent == null || category.isUncategorized) continue;
+        (out[parent] ??= []).add(
+          InventoryCategory(
+            id: category.id,
+            name: category.name,
+            itemCount: counts[category.id] ?? category.itemCount,
+            parentId: parent,
+          ),
+        );
+      }
+      for (final list in out.values) {
+        list.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      }
+      return out;
+    });
+
+/// Parent categories whose subcategories are shown in the category list.
+final expandedCategoryParentsProvider =
+    NotifierProvider<ExpandedCategoryParents, Set<String>>(
+      ExpandedCategoryParents.new,
+    );
+
+class ExpandedCategoryParents extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => {};
+
+  void toggle(String parentId) {
+    final next = Set<String>.from(state);
+    if (!next.remove(parentId)) next.add(parentId);
+    state = next;
+  }
+
+  void expand(String parentId) {
+    if (state.contains(parentId)) return;
+    state = {...state, parentId};
+  }
+}
+
+/// All subcategories (categories that have a parent), across parents.
+final subcategoriesProvider = Provider<List<InventoryCategory>>((ref) {
+  final categories = ref.watch(inventoryCategoriesProvider).value ?? [];
+  return categories.where((category) => category.parentId != null).toList();
 });
 
 List<InventoryCategory> _categoriesWithUncategorized({
@@ -115,6 +184,7 @@ List<InventoryCategory> _categoriesWithUncategorized({
           id: category.id,
           name: category.name,
           itemCount: count,
+          parentId: category.parentId,
         );
       })
       .toList();
@@ -136,12 +206,20 @@ final categoryItemsProvider = Provider.family<List<InventoryItem>, String>((
   final sort = ref.watch(categoryItemSortProvider);
   final items = ref.watch(inventoryItemListProvider);
 
+  // A subcategory shows the items filed under it; a parent category already
+  // includes them, since items keep their parent category id.
+  final isSubcategory = ref
+      .watch(subcategoriesByParentProvider)
+      .values
+      .any((subs) => subs.any((sub) => sub.id == categoryId));
   final filteredItems = categoryId == uncategorizedCategoryId
       ? items.where(
           (item) =>
               item.categoryId == null ||
               item.categoryId == uncategorizedCategoryId,
         )
+      : isSubcategory
+      ? items.where((item) => item.subcategoryId == categoryId)
       : items.where((item) => item.categoryId == categoryId);
 
   final engine = ref.watch(inventorySearchEngineProvider);

@@ -200,6 +200,7 @@ class SalesLocalDataSource {
             size: line.size,
             freeQuantity: line.freeQuantity,
             packetCount: line.packetCount,
+            batchAllocations: line.batchAllocations,
             sortOrder: line.sortOrder,
             syncVersion: 0,
             isDeleted: false,
@@ -216,6 +217,25 @@ class SalesLocalDataSource {
     );
   }
 
+  /// Ids and creation times of live rows of [documentType] (headers only).
+  Future<List<({String id, DateTime createdAt})>> listLiveIdsByType({
+    required String businessId,
+    required String documentType,
+  }) async {
+    final headers =
+        await (_db.select(_db.salesDocumentsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.documentType.equals(documentType) &
+                  t.isDeleted.equals(false),
+            ))
+            .get();
+    return [
+      for (final header in headers)
+        (id: header.id, createdAt: header.createdAt),
+    ];
+  }
+
   Future<List<String>> listFinalizedDocumentIds(String businessId) async {
     final headers =
         await (_db.select(_db.salesDocumentsLocal)..where(
@@ -226,6 +246,22 @@ class SalesLocalDataSource {
             ))
             .get();
     return headers.map((header) => header.id).toList();
+  }
+
+  /// Stores the batch slices a finalized line consumed (null clears them).
+  Future<void> setLineBatchAllocations({
+    required String lineId,
+    required String? allocationsJson,
+    required DateTime updatedAt,
+  }) {
+    return (_db.update(
+      _db.salesDocumentLinesLocal,
+    )..where((t) => t.id.equals(lineId))).write(
+      SalesDocumentLinesLocalCompanion(
+        batchAllocations: Value(allocationsJson),
+        updatedAt: Value(updatedAt.toUtc()),
+      ),
+    );
   }
 
   Future<String?> getDocumentGodownId(String documentId) async {
@@ -328,6 +364,7 @@ class SalesLocalDataSource {
               size: Value(line.size),
               freeQuantity: Value(line.freeQuantity),
               packetCount: Value(line.packetCount),
+              batchAllocations: Value(line.batchAllocations),
               sortOrder: Value(line.sortOrder),
               syncVersion: Value(line.syncVersion),
               createdAt: line.createdAt.toUtc(),
@@ -471,6 +508,7 @@ class SalesLocalDataSource {
               size: line.size,
               freeQuantity: line.freeQuantity,
               packetCount: line.packetCount,
+              batchAllocations: line.batchAllocations,
             ),
           )
           .toList(),

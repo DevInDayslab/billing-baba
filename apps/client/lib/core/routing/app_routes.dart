@@ -113,8 +113,13 @@ abstract final class AppRoutes {
   static const collaborationSyncShare = '/collaboration/sync-share';
   static const utilities = '/utilities';
   static const utilitiesImportItems = '/utilities/import-items';
+  static const utilitiesImportServices = '/utilities/import-services';
+  static const utilitiesImportCategories = '/utilities/import-categories';
+  static const utilitiesImportBrands = '/utilities/import-brands';
+  static const utilitiesImportUnits = '/utilities/import-units';
   static const utilitiesExportItems = '/utilities/export-items';
   static const utilitiesImportParties = '/utilities/import-parties';
+  static const utilitiesImportData = '/utilities/import-data';
   static const utilitiesAddItemsBarcode = '/utilities/import-items/barcode';
   static const utilitiesBulkUpdateItems = '/utilities/bulk-update-items';
   static const utilitiesBarcodeGenerator = '/utilities/barcode-generator';
@@ -168,6 +173,8 @@ abstract final class AppRoutes {
   static String settingsTab(String tabId) => '$settingsPreferences?tab=$tabId';
 
   static const plansPricing = '/plans-pricing';
+  static const referAndEarn = '/refer-and-earn';
+  static const drive = '/drive';
 
   /// Plans & Pricing and the checkout pages under it.
   static bool isPlansPricingRoute(String path) =>

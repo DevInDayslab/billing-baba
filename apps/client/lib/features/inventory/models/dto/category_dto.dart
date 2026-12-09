@@ -9,6 +9,7 @@ abstract class CategoryDto with _$CategoryDto {
   const factory CategoryDto({
     required String id,
     required String name,
+    @JsonKey(name: 'parent_category_id') String? parentCategoryId,
     @JsonKey(name: 'item_count') required int itemCount,
     @JsonKey(name: 'created_at') required String createdAt,
     @JsonKey(name: 'updated_at') required String updatedAt,

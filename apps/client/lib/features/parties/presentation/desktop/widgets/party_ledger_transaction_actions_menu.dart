@@ -5,6 +5,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/shared/
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Wide enough for the longest label ("Preview as Delivery Challan").
 const _menuMinWidth = 220.0;
 const _menuBorderColor = Color(0xFFE0E0E0);
 
@@ -106,6 +107,7 @@ class PartyLedgerTransactionActionsMenu extends ConsumerWidget {
     }
 
     return SalesActionMenuButton(
+      dropDownEndAligned: true,
       items: PartyLedgerTransactionTableActions.buildMenuItems(
         transaction: transaction,
         context: context,

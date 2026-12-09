@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/bank_accounts/application/bank_account_providers.dart';
 import 'package:billing_baba/features/bank_accounts/models/bank_account_models.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
@@ -55,10 +56,31 @@ const Map<String, String> _currencyLabels = {
   'AED': 'AED',
 };
 
+/// Edits a company's profile, behind that company's passcode.
 Future<bool?> showEditBusinessModal(
   BuildContext context, {
   required String businessId,
-}) async {
+}) {
+  final name = ProviderScope.containerOf(context, listen: false)
+      .read(businessListProvider)
+      .asData
+      ?.value
+      .where((business) => business.id == businessId)
+      .firstOrNull
+      ?.name;
+  return runProtectedCompanyAction<bool?>(
+    context,
+    businessId: businessId,
+    companyName: name,
+    action: () => _loadAndShowEditForm(context, businessId),
+  );
+}
+
+Future<bool?> _loadAndShowEditForm(
+  BuildContext context,
+  String businessId,
+) async {
+  if (!context.mounted) return null;
   final container = ProviderScope.containerOf(context, listen: false);
   final navigator = Navigator.of(context, rootNavigator: true);
 

@@ -84,6 +84,8 @@ abstract final class DashboardNavigation {
         context.go(AppRoutes.purchaseExpenses);
       case DashboardSideWidget.lowStock:
         openLowStockInventory(context, ref);
+      case DashboardSideWidget.expiringSoon:
+        openExpiringStockReport(context, ref);
       case DashboardSideWidget.stockValue:
         _openReports(
           context,
@@ -107,6 +109,14 @@ abstract final class DashboardNavigation {
           ),
         );
     }
+  }
+
+  static void openExpiringStockReport(BuildContext context, WidgetRef ref) {
+    _openReports(
+      context,
+      ref,
+      ReportsNavIntent.itemStock(ItemStockReportSubSection.expiringStock),
+    );
   }
 
   static void openLowStockInventory(BuildContext context, WidgetRef ref) {

@@ -6,6 +6,7 @@ import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
@@ -60,6 +61,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   static const _headerColor = Color(0xFF1A1A2E);
   static const _maxContentWidth = 1040.0;
   static const _supportEmail = 'support@billingbaba.com';
+  static const _supportPhone = '9584558455';
 
   _CompanyScopeFilter _scopeFilter = _CompanyScopeFilter.all;
   final _searchController = TextEditingController();
@@ -184,6 +186,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
       return entry.copyWith(
         createdAt: entry.createdAt ?? stats.createdAt,
         salesLastWeek: entry.salesLastWeek ?? stats.salesLastWeek,
+        lastSaleAt: stats.lastTransactionAt ?? entry.lastSaleAt,
       );
     }).toList();
   }
@@ -242,6 +245,12 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
         if (!mounted || updated != true) return;
         ref.invalidate(companyDirectoryProvider);
       case CompanyCardMenuAction.delete:
+        final passcode = await confirmCompanyPasscode(
+          context,
+          businessId: entry.id,
+          companyName: entry.name,
+        );
+        if (!mounted || passcode == CompanyPasscodeResult.denied) return;
         final confirmed = await showDeleteBusinessDialog(
           context,
           companyName: entry.name,
@@ -435,7 +444,6 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
   Widget build(BuildContext context) {
     final directoryAsync = ref.watch(companyDirectoryProvider);
     final businesses = ref.watch(businessListProvider).asData?.value;
-    final phoneNumber = ref.watch(loggedInPhoneProvider);
     final localStats = ref.watch(companyListLocalStatsProvider).value ?? {};
     final syncOverrides =
         ref.watch(companyListSyncOverridesProvider).value ?? {};
@@ -472,7 +480,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
                   ),
                 ),
                 _BottomBar(
-                  phoneNumber: phoneNumber,
+                  supportPhone: _supportPhone,
                   supportEmail: _supportEmail,
                 ),
               ],
@@ -531,7 +539,7 @@ class _BusinessListPageState extends ConsumerState<DesktopBusinessListPage> {
                 ),
               ),
               _BottomBar(
-                phoneNumber: phoneNumber,
+                supportPhone: _supportPhone,
                 supportEmail: _supportEmail,
               ),
             ],
@@ -1012,11 +1020,11 @@ void _prefetchBusinessLogos(WidgetRef ref, List<CompanyListEntry> entries) {
 
 class _BottomBar extends ConsumerWidget {
   const _BottomBar({
-    required this.phoneNumber,
+    required this.supportPhone,
     required this.supportEmail,
   });
 
-  final String phoneNumber;
+  final String supportPhone;
   final String supportEmail;
 
   @override
@@ -1059,7 +1067,7 @@ class _BottomBar extends ConsumerWidget {
                     children: [
                       _FooterContactItem(
                         icon: Icons.phone_outlined,
-                        label: phoneNumber,
+                        label: supportPhone,
                         style: captionStyle,
                       ),
                       _FooterContactItem(

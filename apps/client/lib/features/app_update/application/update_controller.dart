@@ -210,7 +210,22 @@ class UpdateController extends Notifier<UpdateState> {
     if (!ref.mounted) return;
 
     state = state.copyWith(status: UpdateStatus.verifying, clearProgress: true);
-    final checksumOk = await service.verifyChecksum(installerFile, info.sha256);
+    final bool checksumOk;
+    try {
+      checksumOk = await service.verifyChecksum(installerFile, info.sha256);
+      await service.verifySignature(installerFile);
+    } on Object catch (e, st) {
+      // E.g. antivirus quarantined the download.
+      LoggingService.instance.error('[UPDATE] verification failed', e, st);
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        status: UpdateStatus.error,
+        errorMessage: 'Could not verify the installer. Please try again.',
+        canRetry: true,
+      );
+      return;
+    }
+    if (!ref.mounted) return;
     if (!checksumOk) {
       state = state.copyWith(
         status: UpdateStatus.error,
@@ -219,9 +234,6 @@ class UpdateController extends Notifier<UpdateState> {
       );
       return;
     }
-
-    await service.verifySignature(installerFile);
-    if (!ref.mounted) return;
 
     state = state.copyWith(status: UpdateStatus.readyToInstall);
     state = state.copyWith(status: UpdateStatus.installing);
@@ -237,7 +249,8 @@ class UpdateController extends Notifier<UpdateState> {
     state = state.copyWith(
       status: UpdateStatus.error,
       errorMessage:
-          'Update needs administrator permission. Please try again and click Yes.',
+          'The update could not start. It needs administrator permission: '
+          'please try again and click Yes.',
       canRetry: true,
     );
   }

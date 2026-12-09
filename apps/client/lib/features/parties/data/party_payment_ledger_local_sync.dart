@@ -17,6 +17,23 @@ class PartyPaymentLedgerLocalSync {
   final PurchaseLocalDataSource _purchaseLocal;
 
   static const paymentInDocumentType = 'payment_in';
+
+  /// The part of [payment] not settled against any bill.
+  ///
+  /// Payment copies keep this in `paid_amount`: the settled part is already
+  /// in the paid amount of each bill, so the party ledger must not count it
+  /// again. With no allocations (an advance, or an older server that does
+  /// not list them) it is the whole amount.
+  static String unallocatedPaymentAmount(PaymentDto payment) {
+    final amount = double.tryParse(payment.amount) ?? 0;
+    final allocated = payment.allocations.fold<double>(
+      0,
+      (sum, a) => sum + (double.tryParse(a.allocatedAmount) ?? 0),
+    );
+    final rest = amount - allocated;
+    return (rest < 0 ? 0 : rest).toStringAsFixed(4);
+  }
+
   static const paymentOutDocumentType = 'payment_out';
 
   Future<void> upsertFromPaymentDto({
@@ -47,6 +64,43 @@ class PartyPaymentLedgerLocalSync {
     }
   }
 
+  /// Removes ledger copies of payments the server no longer has.
+  ///
+  /// [serverIds] must be the complete list of live server payments for
+  /// [direction]. A local copy is kept when it is still waiting to upload
+  /// ([pendingIds]) or was written after [listedAt] minus [clockSkew] — a
+  /// payment saved while the list was loading is not on that list yet.
+  /// Returns the number of copies removed.
+  Future<int> removeStaleMirrors({
+    required String businessId,
+    required String direction,
+    required Set<String> serverIds,
+    required Set<String> pendingIds,
+    required DateTime listedAt,
+    Duration clockSkew = const Duration(minutes: 10),
+  }) async {
+    final cutoff = listedAt.toUtc().subtract(clockSkew);
+    final mirrors = direction == 'received'
+        ? await _salesLocal.listLiveIdsByType(
+            businessId: businessId,
+            documentType: paymentInDocumentType,
+          )
+        : await _purchaseLocal.listLiveIdsByType(
+            businessId: businessId,
+            documentType: paymentOutDocumentType,
+          );
+
+    var removed = 0;
+    for (final mirror in mirrors) {
+      if (serverIds.contains(mirror.id)) continue;
+      if (pendingIds.contains(mirror.id)) continue;
+      if (!mirror.createdAt.toUtc().isBefore(cutoff)) continue;
+      await softDeletePayment(paymentId: mirror.id, direction: direction);
+      removed += 1;
+    }
+    return removed;
+  }
+
   Future<void> _upsertPaymentIn({
     required String businessId,
     required PaymentDto payment,
@@ -66,7 +120,7 @@ class PartyPaymentLedgerLocalSync {
       discountTotal: '0',
       taxAmount: '0',
       totalAmount: payment.amount,
-      paidAmount: payment.amount,
+      paidAmount: unallocatedPaymentAmount(payment),
       documentDate: documentDate,
       syncVersion: 1,
       createdAt: createdAt,
@@ -96,7 +150,7 @@ class PartyPaymentLedgerLocalSync {
       discountTotal: '0',
       taxAmount: '0',
       totalAmount: payment.amount,
-      paidAmount: payment.amount,
+      paidAmount: unallocatedPaymentAmount(payment),
       documentDate: documentDate,
       syncVersion: 1,
       createdAt: createdAt,

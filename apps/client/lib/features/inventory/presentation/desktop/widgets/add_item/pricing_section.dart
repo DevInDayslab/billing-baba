@@ -73,6 +73,7 @@ class PricingSection extends StatelessWidget {
     this.mrpLabel = 'MRP',
     this.showSalePriceDiscount = true,
     this.showTaxRate = true,
+    this.showTaxMode = true,
     this.showAdditionalCess = false,
     this.additionalCessController,
     this.onAdditionalCessChanged,
@@ -90,6 +91,9 @@ class PricingSection extends StatelessWidget {
   final String mrpLabel;
   final bool showSalePriceDiscount;
   final bool showTaxRate;
+
+  /// Vyapar hides the With/Without Tax selector when Item-wise Tax is off.
+  final bool showTaxMode;
   final bool showAdditionalCess;
   final TextEditingController? additionalCessController;
   final ValueChanged<double>? onAdditionalCessChanged;
@@ -308,11 +312,10 @@ class PricingSection extends StatelessWidget {
         style: saleFieldTextStyle,
         decoration: _controlDecoration(
           labelText: label,
-          trailingSelectWidth: _taxModeSuffixWidth,
-          suffixIcon: _taxModeSuffix(
-            value: taxMode,
-            onChanged: onTaxModeChanged,
-          ),
+          trailingSelectWidth: showTaxMode ? _taxModeSuffixWidth : null,
+          suffixIcon: showTaxMode
+              ? _taxModeSuffix(value: taxMode, onChanged: onTaxModeChanged)
+              : null,
         ),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: _priceFormatters,
@@ -400,6 +403,9 @@ class PricingSection extends StatelessWidget {
       ),
     );
   }
+
+  /// Width of the Taxes card when it sits beside Sale Price (services).
+  static const _serviceTaxCardWidth = 320.0;
 
   Widget _buildSalePriceSection() {
     return FormSection(
@@ -521,6 +527,26 @@ class PricingSection extends StatelessWidget {
     );
   }
 
+  Widget _buildTaxesSection() {
+    return FormSection(
+      title: 'Taxes',
+      padding: _cardPadding,
+      child: _floatingField(
+        label: 'Tax Rate',
+        child: InputDecorator(
+          isEmpty: taxRate.isEmpty,
+          decoration: buildFormControlDecoration(labelText: 'Tax Rate'),
+          child: GstTaxRateSelectDropdown(
+            borderless: true,
+            triggerHeight: saleFieldHeight - 20,
+            value: taxRate,
+            onSelected: onTaxRateChanged,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPurchaseAndTaxesRow() {
     final purchaseSection = FormSection(
       title: 'Purchase Price',
@@ -540,23 +566,7 @@ class PricingSection extends StatelessWidget {
       ),
     );
 
-    final taxesSection = FormSection(
-      title: 'Taxes',
-      padding: _cardPadding,
-      child: _floatingField(
-        label: 'Tax Rate',
-        child: InputDecorator(
-          isEmpty: taxRate.isEmpty,
-          decoration: buildFormControlDecoration(labelText: 'Tax Rate'),
-          child: GstTaxRateSelectDropdown(
-            borderless: true,
-            triggerHeight: saleFieldHeight - 20,
-            value: taxRate,
-            onSelected: onTaxRateChanged,
-          ),
-        ),
-      ),
-    );
+    final taxesSection = _buildTaxesSection();
 
     if (isService) {
       return showTaxRate ? taxesSection : const SizedBox.shrink();
@@ -606,13 +616,34 @@ class PricingSection extends StatelessWidget {
           _buildMrpSection(),
           const SizedBox(height: 12),
         ],
-        _buildSalePriceSection(),
-        if (showWholesaleSection) ...[
+        if (isService && showTaxRate) ...[
+          // A service has no purchase price, so Taxes sits beside Sale Price
+          // instead of below it, which keeps the tab from needing a scroll.
+          // It stays there when Wholesale opens: that section goes below.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildSalePriceSection(),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: _serviceTaxCardWidth,
+                child: _buildTaxesSection(),
+              ),
+            ],
+          ),
+          if (showWholesaleSection) ...[
+            const SizedBox(height: 12),
+            _buildWholesaleSection(),
+          ],
+        ] else ...[
+          _buildSalePriceSection(),
+          if (showWholesaleSection) ...[
+            const SizedBox(height: 12),
+            _buildWholesaleSection(),
+          ],
           const SizedBox(height: 12),
-          _buildWholesaleSection(),
+          _buildPurchaseAndTaxesRow(),
         ],
-        const SizedBox(height: 12),
-        _buildPurchaseAndTaxesRow(),
         if (cessSection != null) ...[
           const SizedBox(height: 12),
           cessSection,

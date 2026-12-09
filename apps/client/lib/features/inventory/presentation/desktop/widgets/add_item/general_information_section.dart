@@ -5,6 +5,7 @@ import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_brand_picker_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_item_category_picker_field.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/keyword_chips_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
@@ -35,6 +36,10 @@ class GeneralInformationSection extends StatelessWidget {
     required this.selectedCategory,
     required this.categories,
     required this.onCategorySelected,
+    this.selectedSubcategoryId,
+    this.selectedSubcategory,
+    this.subcategories = const [],
+    this.onSubcategorySelected,
     required this.selectedBrandId,
     required this.selectedBrand,
     required this.brands,
@@ -69,6 +74,10 @@ class GeneralInformationSection extends StatelessWidget {
   final String? selectedCategory;
   final List<InventoryCategory> categories;
   final ValueChanged<String?> onCategorySelected;
+  final String? selectedSubcategoryId;
+  final String? selectedSubcategory;
+  final List<InventoryCategory> subcategories;
+  final ValueChanged<String?>? onSubcategorySelected;
   final String? selectedBrandId;
   final String? selectedBrand;
   final List<BrandModel> brands;
@@ -260,9 +269,69 @@ class GeneralInformationSection extends StatelessWidget {
     ];
   }
 
+  Widget _subcategoryField({required String subcategoryDisplay}) {
+    final parent = categories
+        .where((c) => c.id == selectedCategoryId)
+        .firstOrNull;
+    final enabled = parent != null && !parent.isUncategorized;
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: IgnorePointer(
+        ignoring: !enabled,
+        child: InputDecorator(
+          isEmpty: subcategoryDisplay.isEmpty,
+          decoration: buildFormControlDecoration(
+            labelText: 'Subcategory',
+          ),
+          child: AddItemCategoryPickerField(
+            // Re-created when the parent changes so stale overlay state
+            // never leaks between categories.
+            key: ValueKey('subcategory-${parent?.id}'),
+            borderless: true,
+            parentCategory: parent,
+            categories: subcategories,
+            selectedCategoryId: selectedSubcategoryId,
+            selectedCategoryName: selectedSubcategory,
+            onCategorySelected: onSubcategorySelected!,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Lays [cells] out in equal-width columns on a single row (e.g. five
+  /// fields sharing the width evenly); stacks them on narrow widths.
+  Widget _evenRow(List<Widget> cells) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < FormSpacing.narrowBreakpoint) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < cells.length; i++) ...[
+                if (i > 0) const SizedBox(height: _gridRowGap),
+                cells[i],
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < cells.length; i++) ...[
+              if (i > 0) const SizedBox(width: FormSpacing.gutter),
+              Expanded(child: cells[i]),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
   List<FormGridCell> _secondaryRowCells({
     required String brandDisplay,
     required String categoryDisplay,
+    required String subcategoryDisplay,
   }) {
     return [
       FormGridCell(
@@ -283,12 +352,9 @@ class GeneralInformationSection extends StatelessWidget {
         span: 3,
         child: _floatingField(
           label: 'Search Keywords',
-          child: TextField(
+          child: KeywordChipsField(
             controller: searchKeywordsController,
-            style: saleFieldTextStyle,
-            decoration: buildFormControlDecoration(
-              labelText: 'Search Keywords',
-            ),
+            labelText: 'Search Keywords',
             onChanged: onSearchKeywordsChanged,
           ),
         ),
@@ -312,7 +378,7 @@ class GeneralInformationSection extends StatelessWidget {
           ),
         ),
       ),
-      if (showCategory)
+      if (showCategory) ...[
         FormGridCell(
           span: 3,
           child: _floatingField(
@@ -332,6 +398,17 @@ class GeneralInformationSection extends StatelessWidget {
             ),
           ),
         ),
+        if (onSubcategorySelected != null)
+          FormGridCell(
+            span: 3,
+            child: _floatingField(
+              label: 'Subcategory',
+              child: _subcategoryField(
+                subcategoryDisplay: subcategoryDisplay,
+              ),
+            ),
+          ),
+      ],
     ];
   }
 
@@ -346,6 +423,7 @@ class GeneralInformationSection extends StatelessWidget {
         : unitLabel;
     final brandDisplay = selectedBrand ?? '';
     final categoryDisplay = selectedCategory ?? '';
+    final subcategoryDisplay = selectedSubcategory ?? '';
     final primaryCells = _primaryRowCells(
       nameLabel: nameLabel,
       taxCodeLabel: taxCodeLabel,
@@ -370,13 +448,14 @@ class GeneralInformationSection extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const SizedBox(height: _gridRowGap),
-                    FormGrid(
-                      rowGap: _gridRowGap,
-                      cells: _secondaryRowCells(
+                    _evenRow([
+                      for (final cell in _secondaryRowCells(
                         brandDisplay: brandDisplay,
                         categoryDisplay: categoryDisplay,
-                      ),
-                    ),
+                        subcategoryDisplay: subcategoryDisplay,
+                      ))
+                        cell.child,
+                    ]),
                     if (alternativesListSection != null) ...[
                       const SizedBox(height: FormSpacing.section),
                       alternativesListSection!,

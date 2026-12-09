@@ -58,8 +58,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         backupServiceProvider.overrideWith(
-          (ref) async => BackupService(
-            ref: ref,
+          (_) async => BackupService(
             database: db,
             storage: storage,
             metadata: SyncMetadataStore(storage),

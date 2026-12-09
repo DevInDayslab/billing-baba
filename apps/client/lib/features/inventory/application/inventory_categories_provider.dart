@@ -75,15 +75,25 @@ class InventoryCategories extends _$InventoryCategories {
     }
   }
 
-  Future<AddCategoryResult> addCategory(String name) async {
+  Future<AddCategoryResult> addCategory(
+    String name, {
+    String? parentCategoryId,
+  }) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) {
-      return const AddCategoryResult(error: 'Category name is required');
+      return AddCategoryResult(
+        error: parentCategoryId == null
+            ? 'Category name is required'
+            : 'Subcategory name is required',
+      );
     }
 
     try {
       final service = await ref.read(inventoryServiceProvider.future);
-      final category = await service.createCategory(trimmed);
+      final category = await service.createCategory(
+        trimmed,
+        parentCategoryId: parentCategoryId,
+      );
       await refresh();
       return AddCategoryResult(category: category);
     } on ApiValidationException catch (error) {

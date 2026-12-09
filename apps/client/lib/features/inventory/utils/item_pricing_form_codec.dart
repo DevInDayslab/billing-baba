@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/utils/item_pricing_tax_codec.dart';
+import 'package:billing_baba/features/pricing/models/price_tier.dart';
 
 /// MRP discounts, min wholesale qty, and wholesale tax mode in item `custom_fields`.
 abstract final class ItemPricingFormCodec {
@@ -12,6 +13,10 @@ abstract final class ItemPricingFormCodec {
   static const minWholesaleQtyKey = '_bb_min_wholesale_qty';
   static const minWholesaleQtyUnitIdKey = '_bb_min_wholesale_qty_unit_id';
   static const wholesalePriceTaxModeKey = '_bb_wholesale_price_tax_mode';
+  static const onlineStorePriceKey = '_bb_online_store_price';
+  static const onlineStoreVariableTierKey = '_bb_online_store_variable_tier';
+  static const onlineStoreWholesalePriceKey =
+      '_bb_online_store_price_wholesale';
 
   static void applyFormState(
     Map<String, String> target,
@@ -45,6 +50,18 @@ abstract final class ItemPricingFormCodec {
     target[wholesalePriceTaxModeKey] = _taxModeStorage(
       form.wholesalePriceTaxMode,
     );
+    _writeDouble(target, onlineStorePriceKey, form.onlineStorePrice);
+    if (form.onlineStoreVariableTier) {
+      target[onlineStoreVariableTierKey] = '1';
+      _writeDouble(
+        target,
+        onlineStoreWholesalePriceKey,
+        form.onlineStoreWholesalePrice,
+      );
+    } else {
+      target.remove(onlineStoreVariableTierKey);
+      target.remove(onlineStoreWholesalePriceKey);
+    }
   }
 
   static PricingFormSnapshot readFrom(Object? customFields) {
@@ -63,6 +80,9 @@ abstract final class ItemPricingFormCodec {
       minWholesaleQty: _readDouble(map[minWholesaleQtyKey]),
       minWholesaleQtyUnitId: _emptyToNull(map[minWholesaleQtyUnitIdKey]),
       wholesalePriceTaxMode: _readTaxMode(map[wholesalePriceTaxModeKey]),
+      onlineStorePrice: _readDouble(map[onlineStorePriceKey]),
+      onlineStoreVariableTier: map[onlineStoreVariableTierKey] == '1',
+      onlineStoreWholesalePrice: _readDouble(map[onlineStoreWholesalePriceKey]),
     );
   }
 
@@ -144,6 +164,9 @@ class PricingFormSnapshot {
     this.minWholesaleQty,
     this.minWholesaleQtyUnitId,
     this.wholesalePriceTaxMode,
+    this.onlineStorePrice,
+    this.onlineStoreVariableTier = false,
+    this.onlineStoreWholesalePrice,
   });
 
   final double? mrpSaleDiscount;
@@ -155,6 +178,26 @@ class PricingFormSnapshot {
   final double? minWholesaleQty;
   final String? minWholesaleQtyUnitId;
   final PriceTaxMode? wholesalePriceTaxMode;
+  final double? onlineStorePrice;
+
+  /// When true, the online store price differs by the party's price tier.
+  final bool onlineStoreVariableTier;
+  final double? onlineStoreWholesalePrice;
+
+  /// Online store price for a party on [partyTier], or null when none is set.
+  ///
+  /// Without variable tier pricing every party gets [onlineStorePrice]. With it,
+  /// wholesale parties get [onlineStoreWholesalePrice] (falling back to the
+  /// base price when that is empty) and everyone else gets the base price.
+  double? onlineStorePriceFor(String? partyTier) {
+    final base = (onlineStorePrice ?? 0) > 0 ? onlineStorePrice : null;
+    if (!onlineStoreVariableTier) return base;
+    final tier = PriceTier.normalizeTierKey(partyTier);
+    if (tier == PriceTier.wholesale && (onlineStoreWholesalePrice ?? 0) > 0) {
+      return onlineStoreWholesalePrice;
+    }
+    return base;
+  }
 
   bool get hasAny =>
       mrpSaleDiscount != null ||
@@ -162,5 +205,8 @@ class PricingFormSnapshot {
       salePriceDiscount != null ||
       minWholesaleQty != null ||
       minWholesaleQtyUnitId != null ||
-      wholesalePriceTaxMode != null;
+      wholesalePriceTaxMode != null ||
+      onlineStorePrice != null ||
+      onlineStoreVariableTier ||
+      onlineStoreWholesalePrice != null;
 }

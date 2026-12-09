@@ -3,7 +3,8 @@ import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { WINDOWS_SMARTSCREEN_NOTICE } from '../../constants/smartscreen';
-import { PrimaryDownload, usePlatformTarget } from '../components/DownloadCta';
+import { PrimaryDownload, isDirectFile, usePlatformTarget } from '../components/DownloadCta';
+import { DownloadButton } from '../components/DownloadModal';
 import { PlatformIcon } from '../components/icons';
 import { PageHero } from '../components/PageHero';
 import { FaqList, FinalCta, PlatformGrid } from '../components/sections';
@@ -215,10 +216,17 @@ function PlatformPageInner({ id }: { id: (typeof PLATFORMS)[number]['id'] }) {
         actions={
           t.ready ? (
             <>
-              <Btn href={t.href} size="lg" arrow={false} icon={<DownloadSimple weight="bold" className="size-5" />}>
-                {p.cta}
-                {t.version ? ` · v${t.version}` : ''}
-              </Btn>
+              {isDirectFile(id, t) ? (
+                <DownloadButton href={t.href} name={`Billing Baba for ${p.name}`} size="lg" icon={<DownloadSimple weight="bold" className="size-5" />}>
+                  {p.cta}
+                  {t.version ? ` · v${t.version}` : ''}
+                </DownloadButton>
+              ) : (
+                <Btn href={t.href} size="lg" arrow={false} icon={<DownloadSimple weight="bold" className="size-5" />}>
+                  {p.cta}
+                  {t.version ? ` · v${t.version}` : ''}
+                </Btn>
+              )}
               <span className="text-sm text-bb-mute">{p.requirement}</span>
             </>
           ) : (

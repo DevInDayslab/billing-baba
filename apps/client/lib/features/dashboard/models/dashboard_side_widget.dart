@@ -3,6 +3,7 @@ enum DashboardSideWidget {
   purchases,
   expenses,
   lowStock,
+  expiringSoon,
   stockValue,
   cashInHand,
   bankBalance;
@@ -13,6 +14,7 @@ enum DashboardSideWidget {
     DashboardSideWidget.purchases => 'Purchases',
     DashboardSideWidget.expenses => 'Expenses',
     DashboardSideWidget.lowStock => 'Low Stocks Items',
+    DashboardSideWidget.expiringSoon => 'Expiring Soon',
     DashboardSideWidget.stockValue => 'Stock Value',
     DashboardSideWidget.cashInHand => 'Cash In Hand',
     DashboardSideWidget.bankBalance => 'Total Bank Balance',

@@ -101,8 +101,7 @@ class ItemAddItemVisibility {
       showSalePriceDiscount: settings.itemWiseDiscount,
       showTaxRate: settings.itemWiseTax,
       showAdditionalCess: settings.additionalCess,
-      showBatchTrackingSelector:
-          v.hasBatchTrackingFieldsConfigured && !v.serialTrackingEnabled,
+      showBatchTrackingSelector: v.hasBatchTrackingFieldsConfigured,
       showSerialTrackingSelector: v.serialTrackingEnabled,
       serialFieldLabel: ItemVyaparLabelCodec.resolve(
         v.serialFieldLabel,

@@ -12,8 +12,12 @@ class GoogleContactsImportService {
       'https://people.googleapis.com/v1/people/me/connections';
   static const _personFields = 'names,phoneNumbers,emailAddresses,addresses';
 
-  Future<List<ContactImportRow>> fetchContactsAfterSignIn() async {
-    final accessToken = await GoogleContactsOAuth.signInAndGetAccessToken();
+  Future<List<ContactImportRow>> fetchContactsAfterSignIn({
+    GoogleSignInCancelToken? cancelToken,
+  }) async {
+    final accessToken = await GoogleContactsOAuth.signInAndGetAccessToken(
+      cancelToken: cancelToken,
+    );
     return fetchConnections(accessToken);
   }
 

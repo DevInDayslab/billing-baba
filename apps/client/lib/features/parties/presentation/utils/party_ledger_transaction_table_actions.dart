@@ -1,6 +1,11 @@
 import 'dart:async' show unawaited;
 
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
+import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
+import 'package:billing_baba/features/purchases/application/payment_out_provider.dart';
+import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
+import 'package:billing_baba/features/sales/application/sales_error_mapper.dart';
 import 'package:billing_baba/features/parties/models/party_ledger_model.dart';
 import 'package:billing_baba/features/parties/presentation/utils/party_ledger_transaction_resolver.dart';
 import 'package:billing_baba/features/parties/presentation/utils/party_transaction_navigation.dart';
@@ -64,13 +69,9 @@ abstract final class PartyLedgerTransactionTableActions {
   static PartyLedgerTransactionKind kindFor(
     PartyLedgerTransactionModel transaction,
   ) {
-    final source = transaction.source.isNotEmpty
-        ? transaction.source
-        : (transaction.referenceType ?? '');
-
-    return switch (source) {
+    return switch (transaction.ledgerSource) {
       'payments' =>
-        transaction.direction == 'paid'
+        transaction.ledgerDirection == 'paid'
             ? PartyLedgerTransactionKind.paymentOut
             : PartyLedgerTransactionKind.paymentIn,
       'expenses' => PartyLedgerTransactionKind.expense,
@@ -265,17 +266,68 @@ abstract final class PartyLedgerTransactionTableActions {
       return;
     }
 
-    final target = await PartyLedgerTransactionResolver.resolve(
-      ref,
-      transaction,
+    // Resolution fetches the full document from the server; surface any
+    // failure instead of letting the menu click silently do nothing.
+    try {
+      final target = await PartyLedgerTransactionResolver.resolve(
+        ref,
+        transaction,
+      );
+      if (!context.mounted) return;
+      await _dispatchResolvedAction(
+        context: context,
+        ref: ref,
+        target: target,
+        action: action,
+        transaction: transaction,
+      );
+    } on Object catch (error, stack) {
+      debugPrint('[PartyLedgerAction] $action failed: $error\n$stack');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(SalesErrorMapper.messageFor(error))),
+      );
+    }
+  }
+
+  /// Confirms and deletes a payment in/out straight from the ledger row.
+  /// Needs only the payment id, so it never waits on a server fetch.
+  /// The edit/delete passcode has already been checked by [handleAction].
+  static Future<void> _deletePayment({
+    required BuildContext context,
+    required WidgetRef ref,
+    required PartyLedgerTransactionModel transaction,
+    required String paymentId,
+    required bool isPaymentIn,
+  }) async {
+    final number = transaction.referenceNumber?.trim();
+    final label = (number == null || number.isEmpty) ? 'this payment' : number;
+    final kindLabel = isPaymentIn ? 'payment in' : 'payment out';
+
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete payment?',
+      message:
+          'Delete $kindLabel $label? This also removes it from the party '
+          'ledger and cannot be undone.',
     );
+    if (confirmed != true || !context.mounted) return;
+
+    final partyId = ref.read(selectedPartyIdProvider);
+    final error = isPaymentIn
+        ? await ref
+              .read(paymentInRecordsProvider.notifier)
+              .deletePayment(paymentId, partyId: partyId)
+        : await ref
+              .read(paymentOutRecordsProvider.notifier)
+              .deletePayment(paymentId, partyId: partyId);
     if (!context.mounted) return;
-    await _dispatchResolvedAction(
-      context: context,
-      ref: ref,
-      target: target,
-      action: action,
-      transaction: transaction,
+
+    final message =
+        error ??
+        (label == 'this payment' ? 'Payment deleted' : '$label deleted');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
     );
   }
 
@@ -317,9 +369,32 @@ abstract final class PartyLedgerTransactionTableActions {
         await context.push(AppRoutes.salePaymentIn);
         return true;
       case 'preview_delivery_challan':
+        if (kindFor(transaction) != PartyLedgerTransactionKind.saleInvoice) {
+          return false;
+        }
+        await SaleInvoicePrintActions.previewAsDeliveryChallan(
+          context,
+          ref,
+          referenceId,
+          filename: '${_filenameFor(transaction)}_challan',
+        );
+        return true;
       case 'view_history':
         return false;
       case 'delete':
+        final kind = kindFor(transaction);
+        if (kind == PartyLedgerTransactionKind.paymentIn ||
+            kind == PartyLedgerTransactionKind.paymentOut) {
+          await _deletePayment(
+            context: context,
+            ref: ref,
+            transaction: transaction,
+            paymentId: referenceId,
+            isPaymentIn: kind == PartyLedgerTransactionKind.paymentIn,
+          );
+          return true;
+        }
+        return false;
       case 'cancel_transaction':
         return false;
       default:
@@ -663,10 +738,6 @@ abstract final class PartyLedgerTransactionTableActions {
     String action,
   ) async {
     switch (action) {
-      case 'delete':
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Delete is not available yet')),
-        );
       case 'view_history':
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('History is not available yet')),

@@ -5,10 +5,14 @@ import 'package:billing_baba/features/inventory/application/item_settings_provid
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/item_settings_info_catalog.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/expiry_tracking_settings_rows.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_additional_fields_section.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_custom_fields_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_desktop_dialogs.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_vyapar_form_widgets.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/select_unit_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/item_type_scope_change.dart';
+import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/settings_info_dialog.dart';
 import 'package:flutter/material.dart';
@@ -165,7 +169,7 @@ class _ItemSettingsTabPane extends StatelessWidget {
   }
 }
 
-class _ItemSettingsGeneralTab extends StatelessWidget {
+class _ItemSettingsGeneralTab extends ConsumerStatefulWidget {
   const _ItemSettingsGeneralTab({
     required this.settings,
     required this.onPatch,
@@ -173,6 +177,35 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
 
   final ItemSettings settings;
   final Future<void> Function(ItemSettingsUpdater) onPatch;
+
+  @override
+  ConsumerState<_ItemSettingsGeneralTab> createState() =>
+      _ItemSettingsGeneralTabState();
+}
+
+class _ItemSettingsGeneralTabState
+    extends ConsumerState<_ItemSettingsGeneralTab> {
+  /// Bumped when a scope change is cancelled so the dropdown snaps back.
+  int _scopeResetNonce = 0;
+
+  ItemSettings get settings => widget.settings;
+  Future<void> Function(ItemSettingsUpdater) get onPatch => widget.onPatch;
+
+  Future<void> _onScopeChanged(String label) async {
+    final next = ItemTypeScopeX.fromVyaparLabel(label);
+    final ok = await confirmItemTypeScopeChange(
+      context: context,
+      ref: ref,
+      from: settings.itemTypeScope,
+      to: next,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _scopeResetNonce++);
+      return;
+    }
+    await onPatch((s) => s.copyWith(itemTypeScope: next));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -195,15 +228,14 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Expanded(
-                child: Text(
-                  'What do you sell?',
-                  style: AppTypography.inter(
-                    fontSize: AppTypography.bodyMediumSize,
-                    color: AppColors.textPrimary,
-                  ),
+              Text(
+                'What do you sell?',
+                style: AppTypography.inter(
+                  fontSize: AppTypography.bodyMediumSize,
+                  color: AppColors.textPrimary,
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
               SettingsInfoHoverIcon(
                 heading: 'What do you sell?',
                 sections: ItemSettingsInfoCatalog.sectionsFor(
@@ -219,6 +251,7 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
             bottom: AppSpacing.sm,
           ),
           child: DropdownButtonFormField<String>(
+            key: ValueKey('${settings.itemTypeScope.name}-$_scopeResetNonce'),
             value: settings.itemTypeScope.vyaparLabel,
             decoration: InputDecoration(
               isDense: true,
@@ -234,11 +267,7 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
             onChanged: settings.enableItem
                 ? (label) {
                     if (label == null) return;
-                    onPatch(
-                      (s) => s.copyWith(
-                        itemTypeScope: ItemTypeScopeX.fromVyaparLabel(label),
-                      ),
-                    );
+                    _onScopeChanged(label);
                   }
                 : null,
           ),
@@ -322,6 +351,7 @@ class _ItemSettingsInventoryTab extends StatelessWidget {
                 )
               : null,
         ),
+        const ExpiryTrackingSettingsRows(),
       ],
     );
   }
@@ -357,14 +387,19 @@ class _ItemSettingsUnitsTab extends StatelessWidget {
           infoKey: ItemSettingsInfoKey.defaultUnit,
           trailing: settings.defaultUnitEnabled
               ? ItemSettingsVyaparLink(
-                  label: 'Add Default Unit',
+                  label: 'Change Default Unit',
                   onTap: () =>
                       _pickDefaultUnits(context, units, settings, onPatch),
                 )
               : null,
           onChanged: settings.enableItem
-              ? (val) =>
-                    onPatch((s) => s.copyWith(defaultUnitEnabled: val ?? false))
+              ? (val) async {
+                  final enabled = val ?? false;
+                  await onPatch((s) => s.copyWith(defaultUnitEnabled: enabled));
+                  if (enabled && context.mounted) {
+                    await _pickDefaultUnits(context, units, settings, onPatch);
+                  }
+                }
               : null,
         ),
         ItemSettingsVyaparCheckboxRow(
@@ -385,17 +420,11 @@ class _ItemSettingsUnitsTab extends StatelessWidget {
     ItemSettings settings,
     Future<void> Function(ItemSettingsUpdater) onPatch,
   ) async {
-    if (units.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Add units before selecting defaults')),
-      );
-      return;
-    }
-    final result = await showSelectDefaultUnitsDialog(
-      context: context,
-      units: units,
-      baseUnitId: settings.defaultUnitId,
-      secondaryUnitId: settings.vyapar.defaultSecondaryUnitId,
+    final result = await showSelectUnitDialog(
+      context,
+      title: 'Select Default Unit',
+      initialBaseUnitId: settings.defaultUnitId,
+      initialSecondaryUnitId: settings.vyapar.defaultSecondaryUnitId,
     );
     if (result == null) return;
     await onPatch(
@@ -477,12 +506,24 @@ class _ItemSettingsPricingTab extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Quantity',
-                      style: AppTypography.inter(
-                        fontSize: AppTypography.bodyMediumSize,
-                        color: AppColors.textPrimary,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Quantity',
+                          style: AppTypography.inter(
+                            fontSize: AppTypography.bodyMediumSize,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        SettingsInfoHoverIcon(
+                          heading: 'Quantity (upto Decimal Places)',
+                          sections: ItemSettingsInfoCatalog.sectionsFor(
+                            ItemSettingsInfoKey.quantityDecimalPlaces,
+                          ),
+                        ),
+                      ],
                     ),
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -505,7 +546,7 @@ class _ItemSettingsPricingTab extends StatelessWidget {
                               : (_) {},
                         ),
                         Text(
-                          'e.g. 0.00',
+                          'e.g. ${ItemQuantityInput.exampleText(settings.quantityDecimalPlaces)}',
                           style: AppTypography.inter(
                             fontSize: AppTypography.captionSize,
                             color: AppColors.textSecondary,
@@ -514,12 +555,6 @@ class _ItemSettingsPricingTab extends StatelessWidget {
                       ],
                     ),
                   ],
-                ),
-              ),
-              SettingsInfoHoverIcon(
-                heading: 'Quantity (upto Decimal Places)',
-                sections: ItemSettingsInfoCatalog.sectionsFor(
-                  ItemSettingsInfoKey.quantityDecimalPlaces,
                 ),
               ),
             ],

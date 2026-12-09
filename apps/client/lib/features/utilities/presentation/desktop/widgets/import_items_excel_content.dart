@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/utilities/application/import_items_excel_parser.dart';
 import 'package:billing_baba/features/utilities/application/import_items_excel_provider.dart';
 import 'package:billing_baba/features/utilities/models/import_item_preview_row.dart';
+import 'package:billing_baba/features/utilities/presentation/common/widgets/import_duplicate_names_dialog.dart';
 import 'package:billing_baba/shared/utils/platform_file_output.dart';
 import 'package:billing_baba/shared/widgets/offline_status_banner.dart';
 import 'package:file_picker/file_picker.dart';
@@ -17,9 +18,16 @@ import 'package:justkawal_excel_updated/justkawal_excel_updated.dart'
     hide Border;
 
 class ImportItemsExcelContent extends StatefulWidget {
-  const ImportItemsExcelContent({super.key, this.onBack});
+  const ImportItemsExcelContent({
+    super.key,
+    this.onBack,
+    this.servicesOnly = false,
+  });
 
   final VoidCallback? onBack;
+
+  /// Imports services only, using the services sheet layout.
+  final bool servicesOnly;
 
   @override
   State<ImportItemsExcelContent> createState() =>
@@ -109,8 +117,10 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!isOnline)
-            const OfflineStatusBanner(
-              message: 'Offline — connect to the internet to import items',
+            OfflineStatusBanner(
+              message: widget.servicesOnly
+                  ? 'Offline — connect to the internet to import services'
+                  : 'Offline — connect to the internet to import items',
             ),
           Expanded(
             child: SingleChildScrollView(
@@ -144,8 +154,9 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
                               final useColumn = constraints.maxWidth < 720;
                               final stepsPanel = _StepsPanel(
                                 onDownloadSample: _downloadSample,
+                                servicesOnly: widget.servicesOnly,
                               );
-                              final uploadPanel = _UploadPanel(
+                              final uploadPanel = ImportUploadPanel(
                                 fileName: state.isParsing
                                     ? null
                                     : state.fileName,
@@ -218,10 +229,12 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
             icon: const Icon(Icons.arrow_back, color: _headingBlue),
             tooltip: 'Back',
           ),
-        const Expanded(
+        Expanded(
           child: Text(
-            'Import Items From Excel File',
-            style: TextStyle(
+            widget.servicesOnly
+                ? 'Import Services From Excel File'
+                : 'Import Items From Excel File',
+            style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: _headingBlue,
@@ -235,24 +248,28 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
 
   Future<void> _downloadSample() async {
     final excel = Excel.createExcel();
-    const sheetName = 'Items';
+    final servicesOnly = widget.servicesOnly;
+    final sheetName = servicesOnly ? 'Services' : 'Items';
+    final headers = servicesOnly
+        ? ImportItemsExcelParser.serviceTemplateHeaders
+        : ImportItemsExcelParser.templateHeaders;
+    final sampleRows = servicesOnly
+        ? ImportItemsExcelParser.serviceSampleRows
+        : ImportItemsExcelParser.sampleRows;
+    final numericStart = servicesOnly ? 1 : 2;
     final sheet = excel[sheetName];
     excel.delete('Sheet1');
 
-    for (var i = 0; i < ImportItemsExcelParser.templateHeaders.length; i++) {
+    for (var i = 0; i < headers.length; i++) {
       sheet
           .cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0))
           .value = TextCellValue(
-        ImportItemsExcelParser.templateHeaders[i],
+        headers[i],
       );
     }
 
-    for (
-      var rowIndex = 0;
-      rowIndex < ImportItemsExcelParser.sampleRows.length;
-      rowIndex++
-    ) {
-      final sampleRow = ImportItemsExcelParser.sampleRows[rowIndex];
+    for (var rowIndex = 0; rowIndex < sampleRows.length; rowIndex++) {
+      final sampleRow = sampleRows[rowIndex];
       for (var colIndex = 0; colIndex < sampleRow.length; colIndex++) {
         final cellValue = sampleRow[colIndex];
         final excelRow = rowIndex + 1;
@@ -264,7 +281,7 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
                 rowIndex: excelRow,
               ),
             )
-            .value = parsed != null && colIndex >= 2
+            .value = parsed != null && colIndex >= numericStart
             ? DoubleCellValue(parsed)
             : TextCellValue(cellValue);
       }
@@ -274,7 +291,9 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
     if (bytes == null) return;
 
     final path = await PlatformFileOutput.saveViaDialog(
-      filename: 'billing_baba_items_sample.xlsx',
+      filename: widget.servicesOnly
+          ? 'billing_baba_services_sample.xlsx'
+          : 'billing_baba_items_sample.xlsx',
       bytes: Uint8List.fromList(bytes),
     );
 
@@ -298,7 +317,9 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
     try {
       final bytes = await file.readAsBytes();
       if (!mounted) return;
-      await ref.read(importItemsExcelProvider.notifier).parseBytes(bytes);
+      await ref
+          .read(importItemsExcelProvider.notifier)
+          .parseBytes(bytes, servicesOnly: widget.servicesOnly);
     } on Object catch (error) {
       if (!mounted) return;
       ref
@@ -323,10 +344,20 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
       return;
     }
 
+    var merge = false;
+    if (excelState.selectedNameConflictCount > 0) {
+      final choice = await showImportDuplicateNamesDialog(
+        context,
+        conflictCount: excelState.selectedNameConflictCount,
+      );
+      if (choice == null || !mounted || !context.mounted) return;
+      merge = choice == ImportDuplicateNamesChoice.merge;
+    }
+
     try {
       final result = await ref
           .read(importItemsExcelProvider.notifier)
-          .confirmImport();
+          .confirmImport(merge: merge);
       if (!mounted) return;
 
       if (result == null) {
@@ -354,6 +385,12 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
               Text(
                 '${result.successCount} item${result.successCount == 1 ? '' : 's'} imported successfully.',
               ),
+              if (result.mergedCount > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  '${result.mergedCount} row${result.mergedCount == 1 ? '' : 's'} merged into items with the same name.',
+                ),
+              ],
               if (result.failedCount > 0) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Text(
@@ -417,9 +454,13 @@ class _ImportItemsExcelContentState extends State<ImportItemsExcelContent> {
 }
 
 class _StepsPanel extends StatelessWidget {
-  const _StepsPanel({required this.onDownloadSample});
+  const _StepsPanel({
+    required this.onDownloadSample,
+    required this.servicesOnly,
+  });
 
   final VoidCallback onDownloadSample;
+  final bool servicesOnly;
 
   static const _headingBlue = Color(0xFF1A237E);
 
@@ -437,39 +478,42 @@ class _StepsPanel extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        _StepBlock(
+        ImportStepBlock(
           stepLabel: 'STEP 1',
-          description:
-              'Download the sample template and fill in your item details.',
+          description: servicesOnly
+              ? 'Download the sample template and fill in your service details.'
+              : 'Download the sample template and fill in your item details.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _DownloadTemplateButton(onPressed: onDownloadSample),
+              ImportDownloadTemplateButton(onPressed: onDownloadSample),
               const SizedBox(height: AppSpacing.md),
-              const _TemplateInfoBox(),
+              _TemplateInfoBox(servicesOnly: servicesOnly),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        const _StepBlock(
+        const ImportStepBlock(
           stepLabel: 'STEP 2',
           description:
               'Upload the filled .xlsx or .xls file using the panel on the right.',
         ),
         const SizedBox(height: AppSpacing.lg),
-        const _StepBlock(
+        ImportStepBlock(
           stepLabel: 'STEP 3',
-          description:
-              'Review items — duplicates and errors are highlighted '
-              'automatically. Confirm to import valid items.',
+          description: servicesOnly
+              ? 'Review services — duplicates and errors are highlighted '
+                    'automatically. Confirm to import valid services.'
+              : 'Review items — duplicates and errors are highlighted '
+                    'automatically. Confirm to import valid items.',
         ),
       ],
     );
   }
 }
 
-class _DownloadTemplateButton extends StatelessWidget {
-  const _DownloadTemplateButton({required this.onPressed});
+class ImportDownloadTemplateButton extends StatelessWidget {
+  const ImportDownloadTemplateButton({required this.onPressed});
 
   final VoidCallback onPressed;
 
@@ -493,7 +537,9 @@ class _DownloadTemplateButton extends StatelessWidget {
 }
 
 class _TemplateInfoBox extends StatelessWidget {
-  const _TemplateInfoBox();
+  const _TemplateInfoBox({required this.servicesOnly});
+
+  final bool servicesOnly;
 
   static const _infoBackground = Color(0xFFF5F5F5);
   static const _stepRed = Color(0xFFE53935);
@@ -505,12 +551,12 @@ class _TemplateInfoBox extends StatelessWidget {
         color: _infoBackground,
         borderRadius: AppRadius.mdBorder,
       ),
-      child: const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            const Text(
               'Template columns:',
               style: TextStyle(
                 fontSize: 13,
@@ -518,20 +564,26 @@ class _TemplateInfoBox extends StatelessWidget {
                 color: AppColors.textPrimary,
               ),
             ),
-            SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: AppSpacing.xs),
             Text(
-              'Item Name*, Type (product/service), Sale Price, Purchase Price, '
-              'Tax Rate (%), Unit, HSN/SAC Code, Opening Quantity',
-              style: TextStyle(
+              servicesOnly
+                  ? 'Service Name*, Sale Price, Purchase Price, Tax Rate (%), '
+                        'Unit, HSN/SAC Code'
+                  : 'Item Name*, Type (product/service), Sale Price, '
+                        'Purchase Price, Tax Rate (%), Unit, HSN/SAC Code, '
+                        'Opening Quantity',
+              style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
                 height: 1.45,
               ),
             ),
-            SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.sm),
             Text(
-              '* Item Name is required and must be unique',
-              style: TextStyle(
+              servicesOnly
+                  ? '* Service Name is required and must be unique'
+                  : '* Item Name is required and must be unique',
+              style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: _stepRed,
@@ -544,8 +596,8 @@ class _TemplateInfoBox extends StatelessWidget {
   }
 }
 
-class _StepBlock extends StatelessWidget {
-  const _StepBlock({
+class ImportStepBlock extends StatelessWidget {
+  const ImportStepBlock({
     required this.stepLabel,
     required this.description,
     this.child,
@@ -589,8 +641,8 @@ class _StepBlock extends StatelessWidget {
   }
 }
 
-class _UploadPanel extends StatelessWidget {
-  const _UploadPanel({
+class ImportUploadPanel extends StatelessWidget {
+  const ImportUploadPanel({
     required this.onBrowse,
     this.fileName,
     this.minHeight,
@@ -923,15 +975,15 @@ class _PreviewSection extends StatelessWidget {
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,
                   children: [
-                    _SummaryChip(
+                    ImportSummaryChip(
                       label: '${state.validCount} Valid',
                       color: inventoryPositiveColor,
                     ),
-                    _SummaryChip(
+                    ImportSummaryChip(
                       label: '${state.duplicateCount} Duplicate',
                       color: inventoryNegativeColor,
                     ),
-                    _SummaryChip(
+                    ImportSummaryChip(
                       label: '${state.errorCount} Error',
                       color: const Color(0xFFE65100),
                     ),
@@ -1038,8 +1090,8 @@ class _PreviewSection extends StatelessWidget {
   }
 }
 
-class _SummaryChip extends StatelessWidget {
-  const _SummaryChip({required this.label, required this.color});
+class ImportSummaryChip extends StatelessWidget {
+  const ImportSummaryChip({required this.label, required this.color});
 
   final String label;
   final Color color;

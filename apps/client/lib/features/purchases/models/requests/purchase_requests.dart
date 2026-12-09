@@ -123,7 +123,7 @@ class CreatePurchaseLineRequest {
     this.discountAmount = '0',
     this.taxType = 'none',
     this.taxRate = '0',
-    this.taxInclusive = false,
+    this.taxInclusive = true,
     this.sortOrder,
   });
 
@@ -358,7 +358,7 @@ class CreateExpenseItemRequest {
     required this.name,
     this.hsnSac,
     this.price = '0',
-    this.priceIsTaxInclusive = false,
+    this.priceIsTaxInclusive = true,
     this.taxRate = '0',
   });
 

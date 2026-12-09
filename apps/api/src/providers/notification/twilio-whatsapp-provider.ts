@@ -162,6 +162,9 @@ export class TwilioWhatsAppProvider implements NotificationProvider {
         body: params.body,
       });
 
+      if (params.waitForDelivery === false) {
+        return { success: true, providerMessageId: message.sid };
+      }
       return this.awaitDelivery(message.sid);
     } catch (error) {
       return {

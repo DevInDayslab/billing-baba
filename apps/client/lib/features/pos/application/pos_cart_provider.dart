@@ -247,12 +247,36 @@ class PosCart extends _$PosCart {
   }
 
   /// Swaps a cart line's product while keeping qty, discount, and stock flags.
+  ///
+  /// If [newItem] is already in the cart on another line, the replaced line's
+  /// quantity is merged into that line instead of creating a duplicate row.
   void replaceLineItem(String oldItemId, PosItem newItem) {
     final index = state.items.indexWhere((c) => c.item.id == oldItemId);
     if (index < 0) return;
 
     final existing = state.items[index];
     final live = _livePosItem(newItem) ?? newItem;
+    if (live.id == oldItemId) return;
+
+    final targetIndex = state.items.indexWhere((c) => c.item.id == live.id);
+    if (targetIndex >= 0) {
+      final target = state.items[targetIndex];
+      final merged = _applyWholesaleQtyPricing(
+        target.copyWith(
+          item: live,
+          allowInsufficientStock:
+              target.allowInsufficientStock || existing.allowInsufficientStock,
+        ),
+        target.quantity + existing.quantity,
+      );
+      final updated = List<CartItem>.from(state.items);
+      updated[targetIndex] = merged;
+      updated.removeAt(index);
+      state = state.copyWith(items: updated);
+      _syncSinglePaymentAmount();
+      return;
+    }
+
     final updated = List<CartItem>.from(state.items);
     updated[index] = CartItem(
       item: live,
@@ -660,17 +684,22 @@ class PosCart extends _$PosCart {
   void setCustomerName(String? name, {String? partyId}) {
     final walkIn = name == null || isWalkInCartCustomerName(name);
     final partyChanged = partyId != null && partyId != state.partyId;
+    // Return lines are bound to the previous party's source invoice, so they
+    // must be reset. For normal documents only the party should change.
+    final resetReturn =
+        (partyChanged || walkIn) &&
+        state.orderType == SaleScreenOrderType.saleReturn;
     state = state.copyWith(
       customerName: walkIn ? null : name,
       clearCustomerName: walkIn,
       partyId: walkIn ? null : partyId,
       clearPartyId: walkIn || partyId == null,
-      clearReturnSourceDocumentId: partyChanged || walkIn,
-      clearReturnQtyBySourceLineId: partyChanged || walkIn,
-      items: partyChanged || walkIn ? const [] : null,
-      payments: partyChanged || walkIn ? const [] : null,
+      clearReturnSourceDocumentId: resetReturn,
+      clearReturnQtyBySourceLineId: resetReturn,
+      items: resetReturn ? const [] : null,
+      payments: resetReturn ? const [] : null,
     );
-    if (partyChanged || walkIn) {
+    if (resetReturn) {
       _syncSinglePaymentAmount();
     }
   }

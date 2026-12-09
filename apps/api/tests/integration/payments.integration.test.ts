@@ -54,6 +54,20 @@ describe.skipIf(!canRunDbTests)('Payments integration', () => {
       });
       expect(fetched.statusCode).toBe(200);
 
+      const listed = await app.inject({
+        method: 'GET',
+        url: `${prefix}?party_id=${partyId}`,
+        headers: getAuthHeaders(token),
+      });
+      expect(listed.statusCode).toBe(200);
+      const listedRows = (
+        listed.json() as { data: { id: string; allocations?: unknown[] }[] }
+      ).data;
+      const listedPayment = listedRows.find((row) => row.id === paymentId);
+      // The list carries allocations so clients can avoid counting a
+      // payment twice against bills it settled.
+      expect(listedPayment?.allocations).toEqual([]);
+
       const updated = await app.inject({
         method: 'PATCH',
         url: `${prefix}/${paymentId}`,

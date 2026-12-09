@@ -1,4 +1,6 @@
+import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/app_lock/application/app_lock_controller.dart';
+import 'package:billing_baba/features/app_lock/domain/app_lock_state.dart';
 import 'package:billing_baba/features/app_lock/presentation/app_lock_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,14 +11,23 @@ class AppLockOverlay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isGating = ref.watch(appLockProvider.select((s) => s.isGating));
-    if (!isGating) return const SizedBox.shrink();
+    final status = ref.watch(appLockProvider.select((s) => s.status));
 
-    return Positioned.fill(
+    return switch (status) {
+      AppLockStatus.disabled ||
+      AppLockStatus.unlocked => const SizedBox.shrink(),
+      AppLockStatus.checking => const Positioned.fill(
+        child: ColoredBox(
+          color: AppColors.background,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ),
       // The gate is outside the app navigator, so it needs its own Overlay
       // for text fields.
-      child: Overlay.wrap(child: const AppLockScreen()),
-    );
+      AppLockStatus.locked => Positioned.fill(
+        child: Overlay.wrap(child: const AppLockScreen()),
+      ),
+    };
   }
 }
 

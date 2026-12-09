@@ -35,6 +35,7 @@ import 'package:billing_baba/features/settings/application/accounting_settings_p
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
+import 'package:billing_baba/features/settings/application/invoice_template_provider.dart';
 import 'package:billing_baba/features/settings/application/print_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/tax_rate_providers.dart';
 import 'package:billing_baba/features/settings/application/transaction_message_settings_provider.dart';
@@ -73,6 +74,14 @@ void invalidatePartyTimeline(Ref ref, String partyId) {
     ..invalidate(partyTimelineProvider(partyId))
     ..invalidate(partyLedgerProvider(partyId))
     ..invalidate(partyProfileProjectionProvider(partyId));
+}
+
+void invalidateAllPartyTimelines(Ref ref) {
+  // Container-level, same reason as the list helpers above.
+  ref.container
+    ..invalidate(partyTimelineProvider)
+    ..invalidate(partyLedgerProvider)
+    ..invalidate(partyProfileProjectionProvider);
 }
 
 void invalidatePartyLedger(Ref ref, String partyId) {
@@ -130,6 +139,10 @@ Future<void> _refreshDependentViews(
     _schedulePartyLedgerRefresh(ref, partyId, refreshTasks);
   } else {
     invalidatePartyBalances(ref);
+    // The affected party isn't known (e.g. deleting from an item's history or
+    // a list row), so refresh every open party ledger/timeline too; otherwise
+    // a deleted document stays visible in the ledger until a reload.
+    invalidateAllPartyTimelines(ref);
   }
 
   await Future.wait(refreshTasks);
@@ -146,16 +159,21 @@ void _refreshStockContextInBackground(
   }());
 }
 
+// These helpers are shared by every list notifier, including the notifier
+// whose own provider is being invalidated (e.g. SaleInvoices.deleteInvoice).
+// `ref.invalidate` asserts "A provider cannot depend on itself" in debug
+// builds for that case, so go through the container, which is a plain
+// invalidation and safe for the calling provider too.
 void invalidatePurchaseFaLists(Ref ref) {
-  ref.invalidate(purchaseFaProvider);
+  ref.container.invalidate(purchaseFaProvider);
 }
 
 void invalidateJobWorkLists(Ref ref) {
-  ref.invalidate(jobWorkOrdersListProvider);
+  ref.container.invalidate(jobWorkOrdersListProvider);
 }
 
 void invalidateSaleLists(Ref ref) {
-  ref
+  ref.container
     ..invalidate(saleInvoicesProvider)
     ..invalidate(saleOrdersProvider)
     ..invalidate(saleReturnsProvider)
@@ -169,11 +187,11 @@ void invalidateSaleLists(Ref ref) {
 }
 
 void invalidateSaleFaLists(Ref ref) {
-  ref.invalidate(saleFaProvider);
+  ref.container.invalidate(saleFaProvider);
 }
 
 void invalidatePurchaseLists(Ref ref) {
-  ref
+  ref.container
     ..invalidate(purchaseBillsProvider)
     ..invalidate(purchaseDocumentsListProvider(purchaseBillListScope()))
     ..invalidate(purchaseDocumentsListProvider(purchaseOrderListScope()))
@@ -181,15 +199,15 @@ void invalidatePurchaseLists(Ref ref) {
 }
 
 void invalidatePaymentInLists(Ref ref) {
-  ref.invalidate(paymentInRecordsProvider);
+  ref.container.invalidate(paymentInRecordsProvider);
 }
 
 void invalidatePaymentOutLists(Ref ref) {
-  ref.invalidate(paymentOutRecordsProvider);
+  ref.container.invalidate(paymentOutRecordsProvider);
 }
 
 void invalidateExpenseLists(Ref ref) {
-  ref
+  ref.container
     ..invalidate(expenseCategoriesProvider)
     ..invalidate(expenseCatalogItemsProvider)
     ..invalidate(expenseItemsProvider)
@@ -197,7 +215,7 @@ void invalidateExpenseLists(Ref ref) {
 }
 
 void invalidateInventoryLists(Ref ref) {
-  ref.invalidate(inventoryItemsProvider);
+  ref.container.invalidate(inventoryItemsProvider);
 }
 
 void invalidateItemStock(Ref ref, Iterable<String> itemIds) {
@@ -228,7 +246,8 @@ void _refreshPartyContext(Ref ref, MutationRefreshContext? context) {
 /// Invalidating before [InventoryItems.refresh] races with [InventoryItems.build]
 /// and can overwrite fresh stock with stale list data.
 Future<void> refreshInventoryLists(Ref ref) {
-  return ref.read(inventoryItemsProvider.notifier).refresh();
+  // Container read: the caller may be InventoryItems itself.
+  return ref.container.read(inventoryItemsProvider.notifier).refresh();
 }
 
 Future<void> _refreshStockContext(
@@ -252,6 +271,7 @@ void invalidateSyncedSettingsProviders(Ref ref) {
   ref.invalidate(itemSettingsProvider);
   ref.invalidate(saleInvoiceSettingsProvider);
   ref.invalidate(printSettingsProvider);
+  ref.invalidate(invoiceTemplateProvider);
   ref.invalidate(transactionMessageSettingsProvider);
 }
 

@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/application/inventory_error_mapper.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
@@ -149,24 +150,10 @@ abstract final class InventoryProductTransactionTableActions {
     WidgetRef ref,
     ProductTransaction transaction,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete adjustment?'),
-        content: const Text(
-          'Remove this stock adjustment? Quantity will be recalculated.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete adjustment?',
+      message: 'Remove this stock adjustment? Quantity will be recalculated.',
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -200,24 +187,11 @@ abstract final class InventoryProductTransactionTableActions {
     ProductTransaction transaction,
     String documentId,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete sale?'),
-        content: const Text(
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete sale?',
+      message:
           'Delete or cancel this sale? Stock and party balance will be updated.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -243,24 +217,11 @@ abstract final class InventoryProductTransactionTableActions {
     ProductTransaction transaction,
     String documentId,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete purchase?'),
-        content: const Text(
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete purchase?',
+      message:
           'Delete or cancel this purchase? Stock and party balance will be updated.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
     );
 
     if (confirmed != true || !context.mounted) return;

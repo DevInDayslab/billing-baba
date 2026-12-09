@@ -31,6 +31,7 @@ Future<UnitSelection?> showSelectUnitDialog(
   BuildContext context, {
   String? initialBaseUnitId,
   String? initialSecondaryUnitId,
+  String title = 'Select Unit',
 }) {
   return showFormDialog<UnitSelection>(
     context: context,
@@ -38,6 +39,7 @@ Future<UnitSelection?> showSelectUnitDialog(
     child: SelectUnitDialog(
       initialBaseUnitId: initialBaseUnitId,
       initialSecondaryUnitId: initialSecondaryUnitId,
+      title: title,
     ),
   );
 }
@@ -46,8 +48,11 @@ class SelectUnitDialog extends ConsumerStatefulWidget {
   const SelectUnitDialog({
     this.initialBaseUnitId,
     this.initialSecondaryUnitId,
+    this.title = 'Select Unit',
     super.key,
   });
+
+  final String title;
 
   final String? initialBaseUnitId;
   final String? initialSecondaryUnitId;
@@ -57,7 +62,7 @@ class SelectUnitDialog extends ConsumerStatefulWidget {
 }
 
 class _SelectUnitDialogState extends ConsumerState<SelectUnitDialog> {
-  final _rateController = TextEditingController(text: '0');
+  final _rateController = TextEditingController();
 
   String? _baseUnitId;
   String? _secondaryUnitId;
@@ -147,7 +152,7 @@ class _SelectUnitDialogState extends ConsumerState<SelectUnitDialog> {
     if (lookup == null) {
       _existingConversionId = null;
       _conversionStoredFromBase = true;
-      _rateController.text = '0';
+      _rateController.clear();
       return;
     }
     _existingConversionId = lookup.conversionId;
@@ -295,10 +300,10 @@ class _SelectUnitDialogState extends ConsumerState<SelectUnitDialog> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Select Unit',
-                    style: TextStyle(
+                    widget.title,
+                    style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
@@ -512,59 +517,21 @@ class _ConversionRateField extends StatelessWidget {
   final bool hasError;
   final ValueChanged<String> onChanged;
 
-  static const _fontSize = 14.0;
-
   @override
   Widget build(BuildContext context) {
-    final textField = TextField(
+    return SaleTextField(
       controller: controller,
       enabled: enabled,
+      hasError: hasError,
+      compact: true,
+      hint: '0',
       textAlign: TextAlign.center,
-      textAlignVertical: TextAlignVertical.center,
       style: _conversionLabelStyle,
-      strutStyle: const StrutStyle(
-        fontSize: _fontSize,
-        height: 1,
-        forceStrutHeight: true,
-        leading: 0,
-      ),
-      cursorHeight: _fontSize,
-      scrollPadding: EdgeInsets.zero,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
         FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
       ],
-      decoration: const InputDecoration(
-        isDense: true,
-        isCollapsed: true,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        errorBorder: InputBorder.none,
-        focusedErrorBorder: InputBorder.none,
-        disabledBorder: InputBorder.none,
-        contentPadding: EdgeInsets.zero,
-        hintText: '0',
-        hintStyle: TextStyle(
-          fontSize: _fontSize,
-          height: 1,
-          color: Color(0xFFBDBDBD),
-        ),
-      ),
       onChanged: onChanged,
-    );
-
-    return SaleFieldChrome(
-      compact: true,
-      hasError: hasError,
-      child: Align(
-        alignment: Alignment.center,
-        child: SizedBox(
-          height: _fontSize + 4,
-          width: double.infinity,
-          child: textField,
-        ),
-      ),
     );
   }
 }

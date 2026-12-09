@@ -73,6 +73,9 @@ class SalesDocumentLinesLocal extends Table {
   TextColumn get size => text().nullable()();
   TextColumn get freeQuantity => text().nullable()();
   TextColumn get packetCount => text().nullable()();
+
+  /// JSON list of batch slices this line consumed (see BatchAllocation).
+  TextColumn get batchAllocations => text().nullable()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   IntColumn get syncVersion => integer().withDefault(const Constant(0))();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();

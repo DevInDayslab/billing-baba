@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
@@ -9,6 +10,7 @@ import 'package:billing_baba/features/auth/repositories/auth_repository.dart';
 import 'package:billing_baba/features/auth/services/auth_service.dart';
 import 'package:billing_baba/features/business/data/business_cache.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,6 +27,22 @@ class _FakeAuthRepository extends AuthRepository {
   _FakeAuthRepository() : super(dio: Dio());
 
   Object? meError;
+  Object? refreshError;
+
+  /// When set, `refresh` waits for it before answering.
+  Completer<void>? refreshHold;
+
+  @override
+  Future<AuthSession> refresh({
+    required String refreshToken,
+    String? businessId,
+  }) async {
+    final hold = refreshHold;
+    if (hold != null) await hold.future;
+    final error = refreshError;
+    if (error != null) throw error;
+    throw StateError('refresh not configured');
+  }
 
   @override
   Future<MeResponse> me(String accessToken) async {
@@ -72,6 +90,7 @@ class _MemoryStorage extends StorageService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => dotenv.loadFromString(envString: 'FILE_LOGGING=false'));
 
   late _MemoryStorage storage;
   late _FakeAuthRepository repository;
@@ -158,5 +177,128 @@ void main() {
     expect(cached, hasLength(1));
     expect(cached.first['id'], 'biz-1');
     expect(cache.readCachedBusinessesAccountId(), 'acct-uuid');
+  });
+
+  group('expired access token (offline cold start)', () {
+    late String expired;
+
+    setUp(() async {
+      expired = _jwt({
+        'exp': 1000000000, // 2001: long expired
+        'account_id': 'acct-uuid',
+        'user_id': 'user-uuid',
+        'phone': '919876543210',
+        'role': 'owner',
+      });
+      await storage.writeSecure(StorageKeys.accessToken, expired);
+      await storage.writeSecure(StorageKeys.refreshToken, 'refresh');
+    });
+
+    DioException httpError(int status) => DioException(
+      requestOptions: RequestOptions(path: '/auth/refresh'),
+      response: Response(
+        requestOptions: RequestOptions(path: '/auth/refresh'),
+        statusCode: status,
+      ),
+      type: DioExceptionType.badResponse,
+    );
+
+    test('no network keeps the session and the stored tokens', () async {
+      repository.refreshError = DioException(
+        requestOptions: RequestOptions(path: '/auth/refresh'),
+        type: DioExceptionType.connectionError,
+      );
+
+      final session = await service.loadStoredSession();
+
+      expect(session, isNotNull);
+      expect(session!.accessToken, expired);
+      expect(session.refreshToken, 'refresh');
+      expect(session.user.id, 'user-uuid');
+      expect(session.user.role, 'owner');
+      expect(await storage.readSecure(StorageKeys.accessToken), expired);
+      expect(await storage.readSecure(StorageKeys.refreshToken), 'refresh');
+    });
+
+    test(
+      'other callers still get null offline (switch company, retry)',
+      () async {
+        repository.refreshError = DioException(
+          requestOptions: RequestOptions(path: '/auth/refresh'),
+          type: DioExceptionType.connectionError,
+        );
+
+        final session = await service.refreshStoredSession();
+
+        expect(session, isNull);
+        expect(await storage.readSecure(StorageKeys.refreshToken), 'refresh');
+      },
+    );
+
+    for (final startUpFirst in [false, true]) {
+      test(
+        'concurrent renewals offline: only start-up gets the offline session '
+        '(start-up ${startUpFirst ? 'first' : 'second'})',
+        () async {
+          repository
+            ..refreshError = DioException(
+              requestOptions: RequestOptions(path: '/auth/refresh'),
+              type: DioExceptionType.connectionError,
+            )
+            ..refreshHold = Completer<void>();
+
+          late Future<AuthSession?> startUp;
+          late Future<AuthSession?> other;
+          if (startUpFirst) {
+            startUp = service.refreshStoredSession(keepSessionWhenOffline: true);
+            other = service.refreshStoredSession();
+          } else {
+            other = service.refreshStoredSession();
+            startUp = service.refreshStoredSession(keepSessionWhenOffline: true);
+          }
+          repository.refreshHold!.complete();
+
+          expect(await other, isNull);
+          final session = await startUp;
+          expect(session, isNotNull);
+          expect(session!.accessToken, expired);
+        },
+      );
+    }
+
+    test('401 from refresh signs out', () async {
+      repository.refreshError = httpError(401);
+
+      final session = await service.loadStoredSession();
+
+      expect(session, isNull);
+      expect(await storage.readSecure(StorageKeys.refreshToken), isNull);
+    });
+
+    test('500 from refresh keeps the tokens (unchanged)', () async {
+      repository.refreshError = httpError(500);
+
+      final session = await service.loadStoredSession();
+
+      expect(session, isNull);
+      expect(await storage.readSecure(StorageKeys.refreshToken), 'refresh');
+    });
+  });
+
+  test('offlineSessionFromStoredTokens builds the offline session', () {
+    final token = _jwt({
+      'exp': 1000000000,
+      'account_id': 'acct-uuid',
+      'user_id': 'user-uuid',
+      'phone': '919876543210',
+      'role': 'owner',
+    });
+    final session = service.offlineSessionFromStoredTokens(
+      accessToken: token,
+      refreshToken: 'refresh',
+    );
+    expect(session.accessToken, token);
+    expect(session.user.id, 'user-uuid');
+    expect(session.user.phone, '919876543210');
   });
 }

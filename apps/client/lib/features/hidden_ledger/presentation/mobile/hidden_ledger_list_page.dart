@@ -114,10 +114,13 @@ class MobileHiddenLedgerListPage extends ConsumerWidget {
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(AppSpacing.lg),
-              itemCount: page.entries.length,
+              itemCount: page.entries.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, index) {
-                final entry = page.entries[index];
+                if (index == 0) {
+                  return _TotalLeftOverCard(total: page.totalRemaining);
+                }
+                final entry = page.entries[index - 1];
                 return _EntryTile(
                   entry: entry,
                   onTap: () => _openEntry(context, ref, entry.id),
@@ -126,6 +129,47 @@ class MobileHiddenLedgerListPage extends ConsumerWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _TotalLeftOverCard extends StatelessWidget {
+  const _TotalLeftOverCard({required this.total});
+
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: const Color(0xFFFFF8E1),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: Color(0xFFE0E0E0)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Total left over',
+                style: AppTypography.inter(
+                  fontSize: AppTypography.bodySize,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              MobileHiddenLedgerListPage._currency.format(total),
+              style: AppTypography.inter(
+                fontSize: AppTypography.bodySize + 2,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

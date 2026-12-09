@@ -11,6 +11,8 @@ import 'package:billing_baba/features/app_lock/presentation/widgets/app_lock_pin
 import 'package:billing_baba/features/app_lock/presentation/widgets/app_lock_pin_pad.dart';
 import 'package:billing_baba/features/app_lock/presentation/widgets/app_passcode_reset_flow.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/collaboration/application/account_company_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -132,6 +134,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
   @override
   Widget build(BuildContext context) {
     final lock = ref.watch(appLockProvider);
+    final business = ref.watch(currentBusinessProvider);
     final canSwitchCompany = AccountCompanyAccess.showCompanySwitcher(
       ref.watch(authProvider.select((auth) => auth.session)),
     );
@@ -164,11 +167,33 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Icon(
-                                Icons.lock_outline_rounded,
-                                size: 48,
-                                color: AppColors.primary,
-                              ),
+                              if (business != null) ...[
+                                Center(
+                                  child: BusinessAvatar(
+                                    name: business.name,
+                                    seed: business.id,
+                                    diameter: 72,
+                                    logoUrl: business.logoUrl,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                Text(
+                                  business.name,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        color: AppColors.textSecondary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ] else
+                                const Icon(
+                                  Icons.lock_outline_rounded,
+                                  size: 48,
+                                  color: AppColors.primary,
+                                ),
                               const SizedBox(height: AppSpacing.lg),
                               Text(
                                 _resettingPin

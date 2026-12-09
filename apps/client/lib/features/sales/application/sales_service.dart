@@ -9,6 +9,7 @@ import 'package:billing_baba/features/command_sync/application/command_sync_prov
 import 'package:billing_baba/features/loyalty/models/loyalty_dto.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
 import 'package:billing_baba/features/parties/data/party_payment_ledger_local_sync.dart';
+import 'package:billing_baba/features/parties/data/pending_payment_outbox.dart';
 import 'package:billing_baba/features/purchases/data/purchase_local_data_source.dart';
 import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
@@ -77,7 +78,9 @@ Future<SalesService> salesService(Ref ref) async {
       ?.value;
   final db = ref.watch(appDatabaseProvider);
   final salesLocal = SalesLocalDataSource(db);
+  final pendingPayments = await ref.watch(pendingPaymentOutboxProvider.future);
   return SalesService(
+    pendingPayments: pendingPayments,
     repository: SalesRepository(
       remote: SalesRemoteDataSource(api.dio),
       local: salesLocal,
@@ -111,7 +114,9 @@ class SalesService {
     SaleInvoiceSettings? initialTransactionSettings,
     SyncQueue? syncQueue,
     SalesSyncNowCallback? syncNow,
-  }) : _repository = repository,
+    PendingPaymentOutbox? pendingPayments,
+  }) : _pendingPayments = pendingPayments,
+       _repository = repository,
        _partyService = partyService,
        _paymentLedgerSync = paymentLedgerSync,
        _commandRepository = commandRepository,
@@ -130,6 +135,7 @@ class SalesService {
   SaleInvoiceSettings? _transactionSettings;
   final SyncQueue? _syncQueue;
   final SalesSyncNowCallback? _syncNow;
+  final PendingPaymentOutbox? _pendingPayments;
 
   SalesRepository get repository => _repository;
 
@@ -997,6 +1003,18 @@ class SalesService {
   }
 
   Future<void> deleteDraft(String documentId) async {
+    // Credit notes live in their own local repository; without this they fell
+    // through to the server and failed with "Sales document not found".
+    if (_returnCommandRepository != null) {
+      final localReturn = await _returnCommandRepository.getDocument(
+        documentId,
+      );
+      if (localReturn != null) {
+        await _returnCommandRepository.deleteDraft(documentId);
+        return;
+      }
+    }
+
     if (_commandRepository != null) {
       final local = await _commandRepository.getDocument(documentId);
       if (local != null &&
@@ -1120,20 +1138,17 @@ class SalesService {
 
   Future<PaymentInModel> createPayment(CreatePaymentRequest request) async {
     final partyNames = await _partyNameMap();
-    final localId = _paymentUuid.v4();
-    final localPayment = _buildLocalPaymentDto(request, paymentId: localId);
+    final localId = request.id ?? _paymentUuid.v4();
+    // The server stores the payment under this id, so the local ledger copy
+    // and the server row share one id and a retried create is a no-op.
+    final idRequest = request.withId(localId);
+    final localPayment = _buildLocalPaymentDto(idRequest, paymentId: localId);
 
     await _mirrorPaymentsForPartyLedger([localPayment]);
 
     try {
-      final payment = await _repository.createPayment(request);
-      if (payment.id != localId) {
-        await _paymentLedgerSync.softDeletePayment(
-          paymentId: localId,
-          direction: request.direction,
-        );
-      }
-      await _mirrorPaymentsForPartyLedger([payment]);
+      final payment = await _repository.createPayment(idRequest);
+      await _adoptServerPayment(localId, idRequest.direction, payment);
       return SalesDocumentMapper.toPaymentInModel(
         payment,
         partyName: partyNames[payment.partyId] ?? '',
@@ -1142,17 +1157,40 @@ class SalesService {
       if (!_shouldKeepLocalPayment(error)) {
         await _paymentLedgerSync.softDeletePayment(
           paymentId: localId,
-          direction: request.direction,
+          direction: idRequest.direction,
         );
         throw mapSalesError(error);
       }
 
-      unawaited(_pushPaymentWhenOnline(request, localId));
+      // Saved on this device only: queue it durably until the server confirms.
+      final businessId = _partyService.activeBusinessId;
+      final outbox = _pendingPayments;
+      if (businessId != null && outbox != null) {
+        await outbox.add(businessId, idRequest);
+      }
+      unawaited(flushPendingPayments(syncFirst: true));
       return SalesDocumentMapper.toPaymentInModel(
         localPayment,
-        partyName: partyNames[request.partyId] ?? '',
+        partyName: partyNames[idRequest.partyId] ?? '',
       );
     }
+  }
+
+  /// Replaces the local copy with the server's version of the payment.
+  /// Servers older than client-id support assign their own id; drop the
+  /// local copy in that case so the ledger does not show it twice.
+  Future<void> _adoptServerPayment(
+    String localId,
+    String direction,
+    PaymentDto payment,
+  ) async {
+    if (payment.id != localId) {
+      await _paymentLedgerSync.softDeletePayment(
+        paymentId: localId,
+        direction: direction,
+      );
+    }
+    await _mirrorPaymentsForPartyLedger([payment]);
   }
 
   PaymentDto _buildLocalPaymentDto(
@@ -1194,43 +1232,119 @@ class SalesService {
     return false;
   }
 
-  Future<void> _pushPaymentWhenOnline(
-    CreatePaymentRequest request,
-    String localPaymentId,
-  ) async {
+  Future<void>? _flushInFlight;
+
+  /// A party/invoice still missing after this many pushes is gone for good.
+  static const _maxPendingNotFoundAttempts = 20;
+
+  /// Sends every payment still waiting in the outbox. Safe to call often:
+  /// concurrent calls share one run, and each create is idempotent on the
+  /// server (client id), so a lost response never produces a duplicate.
+  Future<void> flushPendingPayments({bool syncFirst = false}) {
+    return _flushInFlight ??= _flushPendingPayments(
+      syncFirst: syncFirst,
+    ).whenComplete(() => _flushInFlight = null);
+  }
+
+  Future<void> _flushPendingPayments({required bool syncFirst}) async {
+    final businessId = _partyService.activeBusinessId;
+    final outbox = _pendingPayments;
+    if (businessId == null || outbox == null) return;
+    final pending = outbox.list(businessId);
+    if (pending.isEmpty) return;
+
+    // The payment may reference a party or invoice that is itself still
+    // waiting to sync; push those first.
     final sync = _syncNow;
-    if (sync != null) {
+    if (syncFirst && sync != null) {
       try {
         await sync();
       } on Object {
-        // Best-effort — local row already reflects the payment.
+        // Best-effort — the create below reports what is still missing.
       }
     }
 
-    try {
-      final payment = await _repository.createPayment(request);
-      if (payment.id != localPaymentId) {
-        await _paymentLedgerSync.softDeletePayment(
-          paymentId: localPaymentId,
-          direction: request.direction,
+    for (final entry in pending) {
+      try {
+        final payment = await _repository.createPayment(entry.request);
+        await _adoptServerPayment(
+          entry.id,
+          entry.request.direction,
+          payment,
         );
+        await outbox.remove(businessId, entry.id);
+      } on DioException catch (error) {
+        final missingTooLong =
+            ApiErrorParser.errorCode(error) == 'NOT_FOUND' &&
+            entry.attempts >= _maxPendingNotFoundAttempts;
+        if (_isRetryablePaymentPushError(error) && !missingTooLong) {
+          await outbox.replace(
+            businessId,
+            entry.failedAttempt(ApiErrorParser.errorCode(error) ?? 'offline'),
+          );
+          // Offline: the rest will fail the same way.
+          if (ApiErrorParser.isOffline(error)) return;
+          continue;
+        }
+        // The server refused it for good (validation error, or the payment
+        // was deleted). Keeping the copy would leave a ledger row that can
+        // never be saved, opened or deleted.
+        debugPrint(
+          '[SalesService] pending payment ${entry.id} rejected '
+          '(${ApiErrorParser.errorCode(error)}); removing local copy',
+        );
+        await _paymentLedgerSync.softDeletePayment(
+          paymentId: entry.id,
+          direction: entry.request.direction,
+        );
+        await outbox.remove(businessId, entry.id);
       }
-      await _mirrorPaymentsForPartyLedger([payment]);
-    } on Object {
-      // Retry on next sync cycle or manual refresh.
     }
   }
 
-  Future<void> deletePayment(String paymentId) async {
+  bool _isRetryablePaymentPushError(DioException error) {
+    if (ApiErrorParser.isOffline(error)) return true;
+    final status = error.response?.statusCode;
+    if (status == null) return true;
+    if (status >= 500) return true;
+    if (status == 401 || status == 403 || status == 408 || status == 429) {
+      return true;
+    }
+    // Party or invoice not on the server yet — it may still be syncing.
+    return ApiErrorParser.errorCode(error) == 'NOT_FOUND';
+  }
+
+  /// Deletes a payment on the server and removes its local party-ledger
+  /// mirror. [direction] is `received` (payment in) or `paid` (payment out).
+  ///
+  /// A server 404 means the payment no longer exists there (deleted on
+  /// another device, or an offline-created local mirror whose push never
+  /// landed). The local mirror is then orphaned, so it is removed and the
+  /// delete counts as done instead of failing with "Payment not found".
+  Future<void> deletePayment(
+    String paymentId, {
+    String direction = 'received',
+  }) async {
+    // A payment still waiting to upload must not be sent after its delete.
+    final businessId = _partyService.activeBusinessId;
+    if (businessId != null) {
+      await _pendingPayments?.remove(businessId, paymentId);
+    }
     try {
       await _repository.deletePayment(paymentId);
-      await _paymentLedgerSync.softDeletePayment(
-        paymentId: paymentId,
-        direction: 'received',
-      );
     } on DioException catch (error) {
-      throw mapSalesError(error);
+      if (ApiErrorParser.errorCode(error) != 'NOT_FOUND') {
+        throw mapSalesError(error);
+      }
+      debugPrint(
+        '[SalesService] payment $paymentId not on server; '
+        'removing orphaned local ledger mirror',
+      );
     }
+    await _paymentLedgerSync.softDeletePayment(
+      paymentId: paymentId,
+      direction: direction,
+    );
   }
 
   Future<PaymentInModel> getPayment(String paymentId) async {
@@ -1276,8 +1390,19 @@ class SalesService {
   ///
   /// Returns false when the list request fails. Nothing is written in that
   /// case, so a partial page cannot replace the last complete mirror.
+  ///
+  /// Also pushes payments still waiting in the outbox, then removes ledger
+  /// copies of payments the server no longer has (deleted on another device,
+  /// or rejected) so the party ledger cannot show rows that fail to open.
   Future<bool> syncReceivedPaymentsForPartyLedger() async {
     try {
+      await flushPendingPayments();
+    } on Object catch (error) {
+      debugPrint('[SalesService] pending payment flush failed: $error');
+    }
+    try {
+      final listedAt = DateTime.now().toUtc();
+      var serverTotal = 0;
       final collected = await PaginatedFetch.fetchAll<PaymentDto>(
         fetchPage: (page) async {
           final response = await _repository.listPayments(
@@ -1287,6 +1412,7 @@ class SalesService {
               direction: 'received',
             ),
           );
+          serverTotal = response.meta.total;
           final totalPages = response.meta.total == 0
               ? 1
               : (response.meta.total / PaginatedFetch.defaultPageSize).ceil();
@@ -1294,9 +1420,39 @@ class SalesService {
         },
       );
       await _mirrorPaymentsForPartyLedger(collected);
+      // Only prune against a complete list (fetchAll caps the page count).
+      if (collected.length >= serverTotal) {
+        await _removeStalePaymentMirrors(
+          direction: 'received',
+          serverPayments: collected,
+          listedAt: listedAt,
+        );
+      }
       return true;
     } on DioException {
       return false;
+    }
+  }
+
+  Future<void> _removeStalePaymentMirrors({
+    required String direction,
+    required List<PaymentDto> serverPayments,
+    required DateTime listedAt,
+  }) async {
+    final businessId = _partyService.activeBusinessId;
+    if (businessId == null) return;
+    final removed = await _paymentLedgerSync.removeStaleMirrors(
+      businessId: businessId,
+      direction: direction,
+      serverIds: {for (final payment in serverPayments) payment.id},
+      pendingIds: _pendingPayments?.ids(businessId) ?? const {},
+      listedAt: listedAt,
+    );
+    if (removed > 0) {
+      debugPrint(
+        '[SalesService] removed $removed stale $direction payment '
+        'copies from the party ledger',
+      );
     }
   }
 

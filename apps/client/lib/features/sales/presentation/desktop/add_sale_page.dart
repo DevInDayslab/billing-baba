@@ -548,35 +548,43 @@ class _PageHeader extends ConsumerWidget {
 
     return Row(
       children: [
-        if (showTitle) ...[
-          Flexible(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
+        // Left group fills all free space so the action icons below sit
+        // flush against the right edge (a Flexible title + Spacer would
+        // split the free space and strand the icons mid-row).
+        Expanded(
+          child: Row(
+            children: [
+              if (showTitle) ...[
+                Flexible(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+              ],
+              if (!readOnly)
+                _SaleTypeToggle(
+                  saleType: form.saleType,
+                  onChanged: notifier.toggleSaleType,
+                ),
+              if (!readOnly && features.wholesalePriceToggleOnInvoice) ...[
+                const SizedBox(width: AppSpacing.md),
+                FilterChip(
+                  label: const Text('Wholesale price'),
+                  selected: form.useWholesalePriceOnInvoice,
+                  onSelected: notifier.setUseWholesalePriceOnInvoice,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ],
           ),
-          const SizedBox(width: AppSpacing.md),
-        ],
-        if (!readOnly)
-          _SaleTypeToggle(
-            saleType: form.saleType,
-            onChanged: notifier.toggleSaleType,
-          ),
-        if (!readOnly && features.wholesalePriceToggleOnInvoice) ...[
-          const SizedBox(width: AppSpacing.md),
-          FilterChip(
-            label: const Text('Wholesale price'),
-            selected: form.useWholesalePriceOnInvoice,
-            onSelected: notifier.setUseWholesalePriceOnInvoice,
-            visualDensity: VisualDensity.compact,
-          ),
-        ],
-        const Spacer(),
+        ),
         if (!readOnly && features.showProfitOnSaleInvoice)
           TextButton.icon(
             onPressed: () => showSaleInvoiceProfitDialog(

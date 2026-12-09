@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:billing_baba/features/sales/application/sale_line_item_column_visibility_provider.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/documents/application/document_number_preview.dart';
@@ -118,7 +119,10 @@ class _MobileAddDeliveryChallanPageState
         qty: result.quantity,
         pricePerUnit: result.pricePerUnit,
         unit: result.item.baseUnitShortName ?? 'NONE',
-        taxPercent: result.item.defaultTaxRate ?? 0,
+        taxPercent: lineTaxPercentForItem(
+          lineTaxEnabled: ref.read(lineTaxFromItemsEnabledProvider),
+          itemRate: result.item.defaultTaxRate,
+        ),
         mrp: result.item.mrp ?? 0,
         isConfirmed: true,
       ),

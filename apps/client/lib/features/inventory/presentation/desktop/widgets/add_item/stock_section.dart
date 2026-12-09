@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_location_history_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/rack_shelf_section.dart';
@@ -64,8 +65,15 @@ class StockSection extends StatelessWidget {
     required this.quantityDecimalPlaces,
     this.showOpeningBatchButton = false,
     this.onOpeningBatchTap,
+    this.showOpeningSerialButton = false,
+    this.onOpeningSerialTap,
+    this.openingSerialCount = 0,
+    this.purchasePriceTaxMode,
     super.key,
   });
+
+  /// Tax mode of the item's purchase price, shown next to "At Purchase Price".
+  final PriceTaxMode? purchasePriceTaxMode;
 
   final TextEditingController openingQtyController;
   final TextEditingController openingPriceController;
@@ -115,6 +123,12 @@ class StockSection extends StatelessWidget {
   final int quantityDecimalPlaces;
   final bool showOpeningBatchButton;
   final VoidCallback? onOpeningBatchTap;
+
+  /// Serial-tracked items enter their opening serials here.
+  final bool showOpeningSerialButton;
+
+  final VoidCallback? onOpeningSerialTap;
+  final int openingSerialCount;
 
   static const EdgeInsets _cardPadding = EdgeInsets.all(12);
 
@@ -262,6 +276,10 @@ class StockSection extends StatelessWidget {
     );
   }
 
+  String get _atPriceLabel =>
+      purchasePriceTaxMode?.appendTo('At Purchase Price') ??
+      'At Purchase Price';
+
   Widget _buildOpeningStockSection() {
     return FormSection(
       title: 'Opening Stock',
@@ -294,6 +312,19 @@ class StockSection extends StatelessWidget {
                           style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
+                    if (showOpeningSerialButton && onOpeningSerialTap != null)
+                      TextButton(
+                        onPressed: onOpeningSerialTap,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Serial No.',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     ItemQtyUnitSuffix(
                       unitOptions: stockQtyUnitOptions,
                       selectedUnitId: openingQtyUnitId,
@@ -321,14 +352,40 @@ class StockSection extends StatelessWidget {
               ),
             ),
           ),
+          if (showOpeningBatchButton && onOpeningBatchTap != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: onOpeningBatchTap,
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add batch details (batch no., expiry)'),
+              ),
+            ),
+          ],
+          if (showOpeningSerialButton && onOpeningSerialTap != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: onOpeningSerialTap,
+                icon: const Icon(Icons.add, size: 16),
+                label: Text(
+                  openingSerialCount > 0
+                      ? 'Serial numbers ($openingSerialCount)'
+                      : 'Add serial numbers',
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           _floatingField(
-            label: 'At Purchase Price',
+            label: _atPriceLabel,
             child: TextField(
               controller: openingPriceController,
               style: saleFieldTextStyle,
               decoration: buildFormControlDecoration(
-                labelText: 'At Purchase Price',
+                labelText: _atPriceLabel,
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,

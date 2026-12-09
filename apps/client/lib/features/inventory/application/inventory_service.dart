@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:billing_baba/core/constants/storage_keys.dart';
@@ -42,11 +41,12 @@ import 'package:billing_baba/features/inventory/data/unit_conversion_master_repo
 import 'package:billing_baba/features/inventory/data/unit_local_source.dart';
 import 'package:billing_baba/features/inventory/data/unit_master_repository.dart';
 import 'package:billing_baba/features/inventory/inventory_constants.dart';
+import 'package:billing_baba/features/inventory/application/add_item_form_provider.dart'
+    show generateItemCode;
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/brand_model.dart';
 import 'package:billing_baba/features/inventory/models/bulk_item_row_draft.dart';
-import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.dart';
 import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/dto/category_dto.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
@@ -262,10 +262,16 @@ class InventoryService {
     }
   }
 
-  Future<InventoryCategory> createCategory(String name) async {
+  Future<InventoryCategory> createCategory(
+    String name, {
+    String? parentCategoryId,
+  }) async {
     try {
       final dto = await _repository.createCategory(
-        CreateCategoryRequest(name: name.trim()),
+        CreateCategoryRequest(
+          name: name.trim(),
+          parentCategoryId: parentCategoryId,
+        ),
       );
       return CategoryMapper.fromDto(dto);
     } on DioException catch (error) {
@@ -417,6 +423,15 @@ class InventoryService {
       InventoryErrorMapper.mapAndThrow(error);
     }
   }
+
+  /// Whether another active item already has this name (duplicates allowed).
+  Future<bool> hasActiveItemNameConflict(
+    String name, {
+    String? excludeItemId,
+  }) => _repository.hasActiveItemNameConflict(
+    name,
+    excludeItemId: excludeItemId,
+  );
 
   Future<void> replaceItemAlternatives(
     String itemId,
@@ -734,6 +749,7 @@ class InventoryService {
     required String mimeType,
     bool isPrimary = false,
     String? replacesImageId,
+    void Function(double progress)? onProgress,
   }) async {
     final media = _media;
     if (media == null) {
@@ -747,6 +763,7 @@ class InventoryService {
         mimeType: mimeType,
         isPrimary: isPrimary,
         replacesImageId: replacesImageId,
+        onProgress: onProgress,
       );
       return ItemImageMapper.fromUploadResult(result);
     } on DioException catch (error) {
@@ -1222,6 +1239,22 @@ class InventoryService {
     }
   }
 
+  /// Active items of [businessId] read from local storage only. Works for any
+  /// business on this device, not just the open one (no session switch).
+  Future<List<InventoryItem>> loadCachedItemsOfBusiness(
+    String businessId,
+  ) async {
+    final id = businessId.trim();
+    if (id.isEmpty) return const [];
+    final dtos = await _repository.listLocalItemsOfBusiness(id);
+    if (dtos.isEmpty) return const [];
+    final stock = await _repository.localStockQuantitiesOfBusiness(id);
+    return [
+      for (final dto in dtos)
+        ItemMapper.fromListDto(dto, quantity: stock[dto.id]),
+    ];
+  }
+
   Future<List<InventoryItem>> _mapItemDtosToInventoryItems(
     List<ItemListDto> itemDtos,
   ) async {
@@ -1347,6 +1380,57 @@ class InventoryService {
     }
   }
 
+  /// Merges imported values into an existing item: fills sale price, purchase
+  /// price and HSN where given, and adds [addQuantity] to stock as an
+  /// adjustment. Other fields on the item are left as they are.
+  Future<void> mergeImportedItem({
+    required InventoryItem item,
+    double salePrice = 0,
+    double purchasePrice = 0,
+    String hsnCode = '',
+    double addQuantity = 0,
+  }) async {
+    final hsn = hsnCode.trim();
+    final hasDetails = salePrice > 0 || purchasePrice > 0 || hsn.isNotEmpty;
+    try {
+      if (hasDetails) {
+        await _repository.updateItem(
+          item.id,
+          UpdateItemRequest(
+            salePrice: salePrice > 0 ? salePrice.toStringAsFixed(2) : null,
+            purchasePrice: purchasePrice > 0
+                ? purchasePrice.toStringAsFixed(2)
+                : null,
+            hsnCode: hsn.isNotEmpty ? hsn : null,
+          ),
+        );
+      }
+      if (addQuantity > 0 && item.type == ItemType.product) {
+        final godown = await getDefaultGodown();
+        if (godown == null) {
+          throw const InventoryException(
+            'No godown found to add the imported stock to.',
+          );
+        }
+        await createMovement(
+          CreateMovementRequest(
+            itemId: item.id,
+            godownId: godown.id,
+            movementType: 'adjustment',
+            quantityDelta: addQuantity.toString(),
+            costPerUnit: purchasePrice > 0
+                ? purchasePrice.toStringAsFixed(2)
+                : null,
+            notes: 'Merged from Excel import',
+            unit: item.baseUnitShortName,
+          ),
+        );
+      }
+    } on DioException catch (error) {
+      InventoryErrorMapper.mapAndThrow(error);
+    }
+  }
+
   /// Saves GST-inclusive selling rate for items whose purchase price is ex-tax.
   Future<InventoryItem> saveGstInclusiveSalePrice({
     required String itemId,
@@ -1466,14 +1550,20 @@ class InventoryService {
     bool onlyWithoutBarcode = true,
   }) async {
     try {
+      final used = <String>{
+        for (final item in items)
+          if ((item.barcode?.trim() ?? '').isNotEmpty) item.barcode!.trim(),
+      };
       for (final item in items) {
         final existing = item.barcode?.trim();
         if (onlyWithoutBarcode && existing != null && existing.isNotEmpty) {
           continue;
         }
+        final code = generateItemCode(exclude: used);
+        used.add(code);
         await _repository.updateItem(
           item.id,
-          UpdateItemRequest(barcode: _generateItemBarcode()),
+          UpdateItemRequest(barcode: code),
         );
       }
     } on DioException catch (error) {
@@ -1497,46 +1587,58 @@ class InventoryService {
     }
   }
 
-  Future<void> bulkUpdateItems({
-    required List<InventoryItem> items,
-    required BulkItemUpdatePayload payload,
-  }) async {
-    if (!payload.hasChanges) return;
+  /// Number of active items of [type] (used to decide whether a type-scope
+  /// change needs a "convert existing items" confirmation).
+  Future<int> countItemsOfType(ItemType type) async {
+    final items = await fetchItems(type: type);
+    return items.length;
+  }
 
+  /// Converts every active item of type [from] into type [to]. Services never
+  /// track stock; products converted from services start with tracking on.
+  Future<int> convertAllItemsType({
+    required ItemType from,
+    required ItemType to,
+  }) async {
     try {
+      final items = await fetchItems(type: from);
       for (final item in items) {
-        final apiCategoryId = payload.categoryId == null
-            ? null
-            : CategoryMapper.toApiCategoryId(payload.categoryId);
         await _repository.updateItem(
           item.id,
           UpdateItemRequest(
-            salePrice: payload.salePrice,
-            purchasePrice: payload.purchasePrice,
-            mrp: payload.mrp,
-            categoryId: apiCategoryId,
-            clearCategory: payload.clearCategory,
-            hsnCode: payload.hsnCode,
+            itemType: to == ItemType.service ? 'service' : 'product',
+            hasStockTracking: to == ItemType.product,
           ),
         );
       }
+      return items.length;
     } on DioException catch (error) {
       InventoryErrorMapper.mapAndThrow(error);
     }
   }
 
-  Future<void> bulkUpdateItemRows({
+  /// Saves each draft on its own so one bad row does not block the rest.
+  Future<BulkRowUpdateOutcome> bulkUpdateItemRows({
     required List<BulkItemRowDraft> drafts,
   }) async {
-    if (drafts.isEmpty) return;
+    final updatedIds = <String>[];
+    final failures = <String>[];
+    if (drafts.isEmpty) return BulkRowUpdateOutcome(updatedIds, failures);
 
-    final defaultGodown = await getDefaultGodown();
-    final defaultGodownId = defaultGodown?.id;
+    final defaultGodownId = (await getDefaultGodown())?.id;
 
-    try {
-      for (final draft in drafts) {
-        if (!draft.hasAnyChanges) continue;
+    for (final draft in drafts) {
+      if (!draft.hasAnyChanges) continue;
+      final label = draft.name.trim().isEmpty ? 'Item' : draft.name.trim();
 
+      if (draft.needsGodown && defaultGodownId == null) {
+        failures.add(
+          '$label: no default godown, so opening stock / location cannot be saved.',
+        );
+        continue;
+      }
+
+      try {
         Map<String, String>? existingCustomFields;
         if (draft.pricingTaxModesChanged) {
           final detail = await fetchItemDetailDto(draft.itemId);
@@ -1545,27 +1647,20 @@ class InventoryService {
           );
         }
 
-        final apiCategoryId = draft.categoryId == null
-            ? null
-            : CategoryMapper.toApiCategoryId(draft.categoryId);
-
         final request = draft.buildUpdateRequest(
-          apiCategoryId: apiCategoryId,
           defaultGodownId: defaultGodownId,
           existingCustomFields: existingCustomFields,
         );
         if (request == null) continue;
         await _repository.updateItem(draft.itemId, request);
+        updatedIds.add(draft.itemId);
+      } on DioException catch (error) {
+        failures.add('$label: ${InventoryErrorMapper.messageFor(error)}');
+      } catch (error) {
+        failures.add('$label: ${InventoryErrorMapper.messageFor(error)}');
       }
-    } on DioException catch (error) {
-      InventoryErrorMapper.mapAndThrow(error);
     }
-  }
-
-  String _generateItemBarcode() {
-    final timestamp = DateTime.now().microsecondsSinceEpoch;
-    final suffix = Random().nextInt(9000) + 1000;
-    return '$timestamp$suffix';
+    return BulkRowUpdateOutcome(updatedIds, failures);
   }
 
   Future<void> moveItemsToBrand({
@@ -1688,4 +1783,12 @@ class InventoryService {
 
     return all;
   }
+}
+
+/// Result of a bulk grid save: which rows saved and why the others did not.
+class BulkRowUpdateOutcome {
+  const BulkRowUpdateOutcome(this.updatedIds, this.failures);
+
+  final List<String> updatedIds;
+  final List<String> failures;
 }

@@ -150,7 +150,11 @@ export class HiddenLedgerRepository {
     invoiceNumber?: string;
     sort: 'created_at' | 'amount';
     order: 'asc' | 'desc';
-  }): Promise<{ rows: HiddenLedgerEntryRecord[]; total: number }> {
+  }): Promise<{
+    rows: HiddenLedgerEntryRecord[];
+    total: number;
+    totalRemaining: string;
+  }> {
     const filters = [
       eq(hiddenLedgerEntries.businessId, params.businessId),
       eq(hiddenLedgerEntries.isDeleted, false),
@@ -185,7 +189,10 @@ export class HiddenLedgerRepository {
 
     const whereClause = and(...filters);
     const countResult = await this.db
-      .select({ total: count() })
+      .select({
+        total: count(),
+        totalRemaining: sql<string>`coalesce(sum(${hiddenLedgerEntries.remainingAmount})::numeric, 0)::text`,
+      })
       .from(hiddenLedgerEntries)
       .innerJoin(parties, eq(hiddenLedgerEntries.partyId, parties.id))
       .leftJoin(
@@ -194,6 +201,7 @@ export class HiddenLedgerRepository {
       )
       .where(whereClause);
     const total = Number(countResult[0]?.total ?? 0);
+    const totalRemaining = countResult[0]?.totalRemaining ?? '0';
 
     const sortColumn =
       params.sort === 'amount'
@@ -228,6 +236,7 @@ export class HiddenLedgerRepository {
         }),
       ),
       total,
+      totalRemaining,
     };
   }
 

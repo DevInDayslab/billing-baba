@@ -12,6 +12,13 @@ abstract final class StorageKeys {
   /// Last server-verified plan, so a paid user stays unlocked when the app
   /// opens offline. Cleared on logout and account deletion.
   static const cachedEntitlements = 'cached_entitlements';
+
+  /// Server-signed offline licence and the device time it was received, as
+  /// one JSON value (secure storage). See LicenceStore.
+  static const signedLicenceToken = 'signed_licence_token';
+
+  /// Latest device time the app has seen; only moves forward. Survives logout.
+  static const licenceLatestSeen = 'licence_latest_seen';
   static const cachedBusinessesAccountId = 'cached_businesses_account_id';
   static const cachedProfile = 'cached_profile';
   static const lastOpenedBusinessId = 'last_opened_business_id';
@@ -53,6 +60,7 @@ abstract final class StorageKeys {
       'sale_invoice_table_column_visibility';
   static const transactionTableColumnWidths = 'transaction_table_column_widths';
   static const itemSettings = 'item_settings';
+  static const expiryTrackingSettings = 'expiry_tracking_settings';
   static const generalSettings = 'general_settings';
   static const partySettings = 'party_settings';
   static const accountingSettings = 'accounting_settings';
@@ -60,6 +68,15 @@ abstract final class StorageKeys {
   static const gstTaxCatalogSeeded = 'gst_tax_catalog_seeded';
   static const lastLocalBackupAt = 'last_local_backup_at';
   static const autoBackupLastError = 'auto_backup_last_error';
+
+  /// Device-local (never synced): folder chosen for automatic backups.
+  static const backupFolderPath = 'backup_folder_path';
+
+  /// macOS security-scoped bookmark for [backupFolderPath].
+  static const backupFolderBookmark = 'backup_folder_bookmark';
+
+  /// How many automatic backups to keep per business in the chosen folder.
+  static const backupKeepCount = 'backup_keep_count';
   static const saleInvoiceSettings = 'sale_invoice_settings';
   static const dashboardTasks = 'dashboard_tasks';
 
@@ -114,6 +131,10 @@ abstract final class StorageKeys {
 
   static String syncPullCursorFor(String businessId) =>
       'sync_pull_cursor_$businessId';
+
+  /// JSON list of payments saved offline that the server has not confirmed.
+  static String pendingPaymentsFor(String businessId) =>
+      'pending_payments_$businessId';
 
   /// `<appVersion>|<iso8601>` of the last successful device registration.
   static String syncDeviceRegisteredFor(String businessId) =>

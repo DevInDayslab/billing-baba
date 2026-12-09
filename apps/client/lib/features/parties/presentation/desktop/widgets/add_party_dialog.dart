@@ -8,6 +8,7 @@ import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/licensing/domain/license_required_exception.dart';
+import 'package:billing_baba/features/licensing/presentation/license_required_ui.dart';
 import 'package:billing_baba/features/licensing/presentation/subscription_required_dialog.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/commerce_settings_provider.dart';
@@ -40,17 +41,19 @@ import 'package:billing_baba/features/pricing/models/price_tier.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
-import 'package:billing_baba/features/pricing/presentation/desktop/widgets/edit_pricing_tier_labels_dialog.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_dropdown_options.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_generic_select_dropdown.dart';
+import 'package:billing_baba/features/parties/utils/party_group_preference.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_searchable_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/shared/constants/item_price_limits.dart';
 import 'package:billing_baba/shared/utils/clear_zero_decimal_on_focus.dart';
 import 'package:billing_baba/shared/utils/gstin_auto_verification.dart';
 import 'package:billing_baba/shared/utils/gstin_validator.dart';
 import 'package:billing_baba/shared/utils/gstin_verification_autofill.dart';
+import 'package:billing_baba/shared/utils/indian_address_parser.dart';
 import 'package:billing_baba/shared/utils/text_input_formatters.dart';
 import 'package:billing_baba/shared/utils/validators.dart';
 import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
@@ -541,10 +544,12 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
   String _state = _defaultState;
   String _billingDetailState = _defaultState;
   String _shippingDetailState = _defaultState;
-  static const _partyGroupSubgroupNone = '— None —';
+  static const _partyGroupSubgroupNone = 'No subgroup';
 
   String _partyGroupParent = '';
   String _partyGroupSubgroup = '';
+  String _pinnedGroup = '';
+  String _pinnedSubgroup = '';
   String _billingCountry = 'India';
   String _shippingCountry = 'India';
   bool _showShippingAddress = false;
@@ -791,6 +796,66 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         _applyStoredPartyGroup(generalGroup, groups);
       }
     });
+    unawaited(_applyPinnedPartyGroup());
+  }
+
+  String? get _businessId => ref.read(currentBusinessProvider)?.id;
+
+  /// Loads the pinned default group/subgroup; applies it to a new party when
+  /// [apply] is true and the pinned entries still exist.
+  Future<void> _applyPinnedPartyGroup({bool apply = true}) async {
+    final businessId = _businessId;
+    if (businessId == null) return;
+    final pinned = await PartyGroupPreference.read(businessId);
+    if (!mounted) return;
+    final entries = ref.read(partyGroupsProvider);
+    bool exists(String name) =>
+        name.isNotEmpty &&
+        entries.any((e) => e.name.toLowerCase() == name.toLowerCase());
+    final group = exists(pinned.group) ? pinned.group : '';
+    final subgroup = group.isNotEmpty && exists(pinned.subgroup)
+        ? pinned.subgroup
+        : '';
+    setState(() {
+      _pinnedGroup = group;
+      _pinnedSubgroup = subgroup;
+      if (apply && group.isNotEmpty) {
+        _applyStoredPartyGroup(subgroup.isNotEmpty ? subgroup : group, entries);
+      }
+    });
+  }
+
+  Future<void> _togglePinGroup() async {
+    final businessId = _businessId;
+    final group = _partyGroupParent.trim();
+    if (businessId == null || group.isEmpty) return;
+    if (_pinnedGroup == group) {
+      await PartyGroupPreference.clearGroup(businessId);
+    } else {
+      await PartyGroupPreference.writeGroup(
+        businessId,
+        group,
+        keepSubgroup: false,
+      );
+    }
+    await _applyPinnedPartyGroup(apply: false);
+  }
+
+  Future<void> _togglePinSubgroup() async {
+    final businessId = _businessId;
+    final group = _partyGroupParent.trim();
+    final subgroup = _partyGroupSubgroup.trim();
+    if (businessId == null || group.isEmpty || subgroup.isEmpty) return;
+    if (_pinnedSubgroup == subgroup) {
+      await PartyGroupPreference.clearSubgroup(businessId);
+    } else {
+      await PartyGroupPreference.writeSubgroup(
+        businessId,
+        group: group,
+        subgroup: subgroup,
+      );
+    }
+    await _applyPinnedPartyGroup(apply: false);
   }
 
   String get _storedPartyGroup {
@@ -1463,6 +1528,47 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     _billingCountry = _savedBillingCountry;
   }
 
+  /// When the one-line billing summary holds text that the structured parts
+  /// don't describe (GST autofill, or text typed into the summary), split it
+  /// into parts so opening the detailed view doesn't wipe the address.
+  void _syncSavedBillingPartsFromSummary() {
+    final summary = _billingAddressController.text.trim();
+    if (summary.isEmpty) return;
+    final composed = _composeAddress(
+      addressLine: _savedBillingAddressLine,
+      city: _savedBillingCity,
+      state: _savedBillingState,
+      pincode: _savedBillingPincode,
+      country: _savedBillingCountry,
+    );
+    if (summary == composed.trim()) return;
+
+    final parsed = IndianAddressParser.parse(summary);
+    _savedBillingAddressLine = parsed.addressLine;
+    _savedBillingCity = parsed.city;
+    _savedBillingPincode = parsed.pincode;
+    if (parsed.state != null) _savedBillingState = parsed.state!;
+  }
+
+  void _syncSavedShippingPartsFromSummary() {
+    final summary = _shippingAddressController.text.trim();
+    if (summary.isEmpty) return;
+    final composed = _composeAddress(
+      addressLine: _savedShippingAddressLine,
+      city: _savedShippingCity,
+      state: _savedShippingState,
+      pincode: _savedShippingPincode,
+      country: _savedShippingCountry,
+    );
+    if (summary == composed.trim()) return;
+
+    final parsed = IndianAddressParser.parse(summary);
+    _savedShippingAddressLine = parsed.addressLine;
+    _savedShippingCity = parsed.city;
+    _savedShippingPincode = parsed.pincode;
+    if (parsed.state != null) _savedShippingState = parsed.state!;
+  }
+
   void _restoreShippingDetailedDraft() {
     _shippingAddressLineController.text = _savedShippingAddressLine;
     _shippingCityController.text = _savedShippingCity;
@@ -1750,6 +1856,14 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         _savedBillingState = data.state;
       }
 
+      // Store structured parts too, so the detailed view and the saved party
+      // record (address line / city / pincode) match the autofilled address.
+      if (billingWasEmpty && data.address.trim().isNotEmpty) {
+        _syncSavedBillingPartsFromSummary();
+        _restoreBillingDetailedDraft();
+        if (_shippingSameAsBilling) _syncShippingFromBilling();
+      }
+
       _gstType = GstinVerificationAutofill.gstTypeForVerifiedDetails(data);
     });
   }
@@ -1762,7 +1876,8 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
   bool _validate() {
     final partyNameError = Validators.partyName(_partyNameController.text);
-    final phoneError = Validators.requiredPhone(_phoneController.text);
+    // Optional: walk-in and cash parties often have no number.
+    final phoneError = Validators.phone(_phoneController.text.trim());
     final emailError = Validators.email(_emailController.text);
     final gstinError = _validateGstinField();
     final partyGroupingEnabled = ref.read(partyGroupingEnabledProvider);
@@ -2065,9 +2180,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         message: 'Business not selected. Please select a business first.',
         isError: true,
       );
-    } on LicenseRequiredException {
+    } on LicenseRequiredException catch (error) {
       if (!mounted) return;
-      await showSubscriptionRequiredDialog(context, ref: ref);
+      await presentSubscriptionRequiredForError(context, error, ref: ref);
     } on Object catch (error, stackTrace) {
       debugPrint('[PartyUpdate] dialog catch: $error\n$stackTrace');
       if (!mounted) return;
@@ -2162,9 +2277,9 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
         message: 'Business not selected. Please select a business first.',
         isError: true,
       );
-    } on LicenseRequiredException {
+    } on LicenseRequiredException catch (error) {
       if (!mounted) return;
-      await showSubscriptionRequiredDialog(context, ref: ref);
+      await presentSubscriptionRequiredForError(context, error, ref: ref);
     } on Object catch (_) {
       if (!mounted) return;
       _showSaveFeedback(
@@ -2685,7 +2800,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
 
     final partyNameField = _buildInlineTextField(
       controller: _partyNameController,
-      hint: 'Party Name *',
+      hint: 'Trade Name *',
       hasError: _partyNameError != null,
       errorText: _partyNameError,
       autofocus: !_isEditMode,
@@ -2732,7 +2847,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       builder: (context, _, __) {
         return _buildInlineTextField(
           controller: _phoneController,
-          hint: 'Mobile Number *',
+          hint: 'Mobile Number',
           keyboardType: TextInputType.number,
           maxLength: 10,
           prefix: AppPlatform.current.isMobile
@@ -2863,7 +2978,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 valueListenable: _partyNameController,
                 builder: (context, value, _) {
                   final name = value.text.trim();
-                  final label = name.isEmpty ? '<Party Name>' : "'$name'";
+                  final label = name.isEmpty ? '<Trade Name>' : "'$name'";
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -2932,7 +3047,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 valueListenable: _partyNameController,
                 builder: (context, value, _) {
                   final name = value.text.trim();
-                  final label = name.isEmpty ? '<Party Name>' : "'$name'";
+                  final label = name.isEmpty ? '<Trade Name>' : "'$name'";
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -3168,8 +3283,6 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
       hintText: 'Default Price Tier',
       compact: density.useCompactFields,
       triggerHeight: density.controlHeight,
-      footerActionLabel: 'Customize tier names',
-      onFooterAction: _showCustomizeTierNamesDialog,
       onSelected: (label) => setState(
         () => _defaultPriceTier = PriceTier.keyFromLabel(
           label,
@@ -3179,20 +3292,13 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     );
   }
 
-  Future<void> _showCustomizeTierNamesDialog() async {
-    await showEditPricingTierLabelsDialog(context);
-    if (mounted) setState(() {});
-  }
-
   Widget _buildPartyGroupControls() {
     final entries = ref.watch(partyGroupsProvider);
     final rootNames = rootPartyGroups(
       entries,
     ).map((entry) => entry.name).toList();
     final parent = _partyGroupParent;
-    final hasSubgroups =
-        parent.isNotEmpty && partyGroupHasSubgroups(entries, parent);
-    final subgroupNames = hasSubgroups
+    final subgroupNames = parent.isNotEmpty
         ? subgroupsOf(entries, parent).map((entry) => entry.name).toList()
         : const <String>[];
     final density = _partyDensity();
@@ -3204,10 +3310,15 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: SaleGenericSelectDropdown(
+              child: SaleSearchableSelectDropdown(
                 value: parent,
                 options: rootNames,
                 hintText: 'Party Group *',
+                searchHint: 'Search group',
+                isPinned: parent.isNotEmpty && parent == _pinnedGroup,
+                onTogglePin: _togglePinGroup,
+                pinTooltip: 'Pin as default group',
+                unpinTooltip: 'Unpin default group',
                 hasError: _partyGroupError != null,
                 compact: density.useCompactFields,
                 triggerHeight: density.controlHeight,
@@ -3220,15 +3331,23 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                 }),
               ),
             ),
-            if (hasSubgroups) ...[
+            ...[
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: SaleGenericSelectDropdown(
-                  value: _partyGroupSubgroup.isEmpty
-                      ? _partyGroupSubgroupNone
-                      : _partyGroupSubgroup,
-                  options: [_partyGroupSubgroupNone, ...subgroupNames],
-                  hintText: 'Subgroup',
+                child: SaleSearchableSelectDropdown(
+                  value: _partyGroupSubgroup,
+                  options: [
+                    if (_partyGroupSubgroup.isNotEmpty) _partyGroupSubgroupNone,
+                    ...subgroupNames,
+                  ],
+                  hintText: 'Select subgroup',
+                  searchHint: 'Search subgroup',
+                  isPinned:
+                      _partyGroupSubgroup.isNotEmpty &&
+                      _partyGroupSubgroup == _pinnedSubgroup,
+                  onTogglePin: _togglePinSubgroup,
+                  pinTooltip: 'Pin as default subgroup',
+                  unpinTooltip: 'Unpin default subgroup',
                   compact: density.useCompactFields,
                   triggerHeight: density.controlHeight,
                   footerActionLabel: 'Add subgroup',
@@ -3268,13 +3387,19 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
     final created = await createPartyGroupFromDialog(
       context,
       ref,
-      initialParentName: parentName,
+      initialParentName: parentName.isEmpty ? null : parentName,
       initialAsSubgroup: true,
     );
     if (created == null || !mounted) return;
+    // The dialog lets the user change the parent, so resolve it from the registry.
+    final resolvedParent = parentPartyGroupName(
+      ref.read(partyGroupsProvider),
+      created,
+    );
     setState(() {
-      _partyGroupParent = parentName;
+      _partyGroupParent = resolvedParent ?? parentName;
       _partyGroupSubgroup = created;
+      _partyGroupError = null;
     });
   }
 
@@ -3728,6 +3853,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
               if (_showDetailedBillingAddress) {
                 _showDetailedBillingAddress = false;
               } else {
+                _syncSavedBillingPartsFromSummary();
                 _restoreBillingDetailedDraft();
                 _showDetailedBillingAddress = true;
                 _applyShippingAutoFillFromBilling(
@@ -3778,6 +3904,7 @@ class _AddPartyDialogState extends ConsumerState<AddPartyDialog>
                       if (_shippingSameAsBilling) {
                         _syncShippingFromBilling(includeOpenBillingDraft: true);
                       } else {
+                        _syncSavedShippingPartsFromSummary();
                         _restoreShippingDetailedDraft();
                       }
                       _showDetailedShippingAddress = true;

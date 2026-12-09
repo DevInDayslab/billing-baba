@@ -11,7 +11,7 @@ class ItemDateFormatOption {
 abstract final class ItemFieldCatalog {
   static const customFieldCount = 6;
 
-  static const defaultBatchDateFormatId = 'dd/mm/yy';
+  static const defaultBatchDateFormatId = 'dd/mm/yyyy';
 
   static const dateFormatOptions = <ItemDateFormatOption>[
     ItemDateFormatOption(id: 'mm/yy', label: 'mm/yy'),
@@ -19,31 +19,37 @@ abstract final class ItemFieldCatalog {
     ItemDateFormatOption(id: 'dd-MM-yyyy', label: 'dd-mm-yyyy'),
   ];
 
-  /// Batch tracking (Exp./Mfg. date) — Vyapar shows mm/yy and dd/mm/yy only.
+  /// Batch tracking (Exp./Mfg. date): full date by default, or month/year.
   static const batchDateFormatOptions = <ItemDateFormatOption>[
-    ItemDateFormatOption(id: 'mm/yy', label: 'mm/yy'),
-    ItemDateFormatOption(id: 'dd/mm/yy', label: 'dd/mm/yy'),
+    ItemDateFormatOption(id: 'dd/mm/yyyy', label: 'dd/mm/yyyy'),
+    ItemDateFormatOption(id: 'mm/yyyy', label: 'mm/yyyy'),
   ];
+
+  /// Formats saved before the four-digit year: same meaning, new id.
+  static const _legacyBatchDateFormatIds = {
+    'mm/yy': 'mm/yyyy',
+    'dd/mm/yy': 'dd/mm/yyyy',
+  };
 
   static Set<String> get _batchDateFormatIds =>
       batchDateFormatOptions.map((o) => o.id).toSet();
 
   static String resolveBatchDateFormatId(String? raw) {
-    final id = raw?.trim();
+    final trimmed = raw?.trim();
+    final id = _legacyBatchDateFormatIds[trimmed] ?? trimmed;
     if (id != null && _batchDateFormatIds.contains(id)) return id;
     return defaultBatchDateFormatId;
   }
 
   static String intlPatternForDateFormatId(String? formatId) {
     return switch (resolveBatchDateFormatId(formatId)) {
-      'mm/yy' => 'MM/yy',
-      'dd/mm/yy' => 'dd/MM/yy',
+      'mm/yyyy' => 'MM/yyyy',
       _ => 'dd/MM/yyyy',
     };
   }
 
   static bool batchDateFormatIsMonthYear(String? formatId) {
-    return resolveBatchDateFormatId(formatId) == 'mm/yy';
+    return resolveBatchDateFormatId(formatId) == 'mm/yyyy';
   }
 
   static String formatBatchDate(DateTime? date, String? formatId) {
@@ -71,7 +77,9 @@ abstract final class ItemFieldCatalog {
     2 => 'Mfg. Date',
     3 => 'Exp. Date',
     4 => 'Size',
-    5 => 'Brand',
+    // Not 'Brand': items already have a dedicated Brand picker, and reusing
+    // the name here showed two Brand fields in Add Item.
+    5 => 'Warranty',
     _ => 'Value',
   };
 
@@ -224,8 +232,6 @@ class ItemVyaparExtension {
       });
     }
 
-    final batchFormatIds = ItemFieldCatalog._batchDateFormatIds;
-
     return ItemVyaparExtension(
       showLowStockDialog:
           json['showLowStockDialog'] as bool? ?? defaults.showLowStockDialog,
@@ -270,9 +276,7 @@ class ItemVyaparExtension {
       batchExpDateEnabled:
           json['batchExpDateEnabled'] as bool? ?? defaults.batchExpDateEnabled,
       batchExpDateFormatId: ItemFieldCatalog.resolveBatchDateFormatId(
-        batchFormatIds.contains(json['batchExpDateFormatId'] as String?)
-            ? json['batchExpDateFormatId'] as String?
-            : null,
+        json['batchExpDateFormatId'] as String?,
       ),
       batchExpDateLabel: ItemVyaparLabelCodec.fromJsonValue(
         json['batchExpDateLabel'],
@@ -281,9 +285,7 @@ class ItemVyaparExtension {
       batchMfgDateEnabled:
           json['batchMfgDateEnabled'] as bool? ?? defaults.batchMfgDateEnabled,
       batchMfgDateFormatId: ItemFieldCatalog.resolveBatchDateFormatId(
-        batchFormatIds.contains(json['batchMfgDateFormatId'] as String?)
-            ? json['batchMfgDateFormatId'] as String?
-            : null,
+        json['batchMfgDateFormatId'] as String?,
       ),
       batchMfgDateLabel: ItemVyaparLabelCodec.fromJsonValue(
         json['batchMfgDateLabel'],

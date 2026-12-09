@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import {
+  type LicenceSigningConfig,
+  parseLicenceSigningEnv,
+} from '../shared/entitlements/licence-token';
+import {
   type IntegrationConfig,
   loadIntegrationConfig,
 } from './integration.config';
@@ -144,10 +148,20 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
+  /** Approved template: {{1}} name, {{2}} plan, {{3}} expiry date. */
+  TWILIO_CONTENT_SID_RENEWAL_REMINDER: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   INVOICE_SHARE_EXPIRY_DAYS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 90;
     return Number(value);
   }, z.number().int().positive().default(90)),
+  /** Billing Baba AI inbound WhatsApp: off (default) | log (store only) | echo (dev: reply with the received text) | assistant (Billing Baba AI). */
+  WHATSAPP_ASSISTANT_MODE: z.preprocess(
+    emptyToUndefined,
+    z.enum(['off', 'log', 'echo', 'assistant']).optional(),
+  ),
   NOTIFICATION_IDEMPOTENCY_TTL_HOURS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 24;
     return Number(value);
@@ -198,6 +212,20 @@ const envSchema = z.object({
     if (value === '' || value === undefined) return 3600;
     return Number(value);
   }, z.number().int().positive().default(3600)),
+  /** Admin panel: its own signing secret, never shared with customer JWTs. */
+  ADMIN_JWT_SECRET: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .min(32, 'ADMIN_JWT_SECRET must be at least 32 characters')
+      .optional(),
+  ),
+  /** Resend (https://resend.com) for admin password-reset emails. */
+  RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+  /** e.g. "Billing Baba <no-reply@example.com>"; the domain must be verified in Resend. */
+  EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().min(3).optional()),
+  /** Public URL of the admin panel, used in reset links. */
+  ADMIN_PANEL_URL: z.preprocess(emptyToUndefined, z.string().url().optional()),
   ENFORCE_ACCOUNT_LICENSE: z.preprocess((value) => {
     if (value === '' || value === undefined) return undefined;
     if (typeof value === 'string') {
@@ -241,8 +269,10 @@ export type AppConfig = {
   twilioContentSidTransactionNotification?: string;
   twilioContentSidBusinessInvitation?: string;
   twilioContentSidPaymentLink?: string;
+  twilioContentSidRenewalReminder?: string;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
+  whatsappAssistantMode: 'off' | 'log' | 'echo' | 'assistant';
   /** True when all required S3 credentials are present. */
   storageConfigured: boolean;
   s3Endpoint?: string;
@@ -259,7 +289,17 @@ export type AppConfig = {
   storageUploadUrlTtlSeconds: number;
   storageDownloadUrlTtlSeconds: number;
   enforceAccountLicense: boolean;
+  /** Null when ADMIN_JWT_SECRET is unset: admin routes then answer 503. */
+  admin: AdminConfig | null;
+  /** Null when the licence signing key is unset: `/auth/me` then omits licence_token. */
+  licenceSigning: LicenceSigningConfig | null;
   integration: IntegrationConfig | null;
+};
+
+export type AdminConfig = {
+  jwtSecret: string;
+  /** Set only when Resend, the sender address and the panel URL are all configured. */
+  email: { resendApiKey: string; from: string; panelUrl: string } | null;
 };
 
 export type AppleConfig = {
@@ -441,8 +481,10 @@ export function loadAppConfig(): AppConfig {
     twilioContentSidBusinessInvitation:
       env.TWILIO_CONTENT_SID_BUSINESS_INVITATION,
     twilioContentSidPaymentLink: env.TWILIO_CONTENT_SID_PAYMENT_LINK,
+    twilioContentSidRenewalReminder: env.TWILIO_CONTENT_SID_RENEWAL_REMINDER,
     invoiceShareExpiryDays: env.INVOICE_SHARE_EXPIRY_DAYS,
     notificationIdempotencyTtlHours: env.NOTIFICATION_IDEMPOTENCY_TTL_HOURS,
+    whatsappAssistantMode: env.WHATSAPP_ASSISTANT_MODE ?? 'off',
     storageConfigured,
     s3Endpoint: env.S3_ENDPOINT,
     s3Bucket: env.S3_BUCKET,
@@ -457,6 +499,20 @@ export function loadAppConfig(): AppConfig {
     storageUploadUrlTtlSeconds: env.STORAGE_UPLOAD_URL_TTL_SECONDS,
     storageDownloadUrlTtlSeconds: env.STORAGE_DOWNLOAD_URL_TTL_SECONDS,
     enforceAccountLicense: env.ENFORCE_ACCOUNT_LICENSE ?? true,
+    admin: env.ADMIN_JWT_SECRET
+      ? {
+          jwtSecret: env.ADMIN_JWT_SECRET,
+          email:
+            env.RESEND_API_KEY && env.EMAIL_FROM && env.ADMIN_PANEL_URL
+              ? {
+                  resendApiKey: env.RESEND_API_KEY,
+                  from: env.EMAIL_FROM,
+                  panelUrl: env.ADMIN_PANEL_URL.replace(/\/$/, ''),
+                }
+              : null,
+        }
+      : null,
+    licenceSigning: parseLicenceSigningEnv(process.env),
     integration: loadIntegrationConfig(process.env),
   };
 }

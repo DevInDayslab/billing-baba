@@ -9,7 +9,7 @@ class ExpenseLineItem {
     this.description = '',
     this.qty = 0,
     this.pricePerUnit = 0,
-    this.priceIsTaxInclusive = false,
+    this.priceIsTaxInclusive = true,
     this.taxPercent = 0,
   });
 

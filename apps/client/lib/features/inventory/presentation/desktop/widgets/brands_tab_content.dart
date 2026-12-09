@@ -13,6 +13,8 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_detail_list_tile.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_highlighted_text.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_item_list_table.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_import_options.dart';
+import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_panel_toolbar.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_header.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_primary_button.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_search_field.dart';
@@ -166,19 +168,18 @@ class _BrandsListPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            children: [
-              InventorySearchField(
-                hint: 'Search',
-                onChanged: onSearchChanged,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              InventoryPrimaryButton(
-                label: 'Add Brand',
-                onPressed: onAddBrand,
-              ),
-            ],
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: InventoryListPanelToolbar(
+            searchHint: 'Search',
+            addButtonLabel: 'Add Brand',
+            onSearchChanged: (_) {},
+            onSearchDebounced: onSearchChanged,
+            onAddPressed: onAddBrand,
+            onImportItems: () {},
+            importOptions: buildCatalogImportOptions(
+              context,
+              CatalogImportKind.brands,
+            ),
           ),
         ),
         Expanded(

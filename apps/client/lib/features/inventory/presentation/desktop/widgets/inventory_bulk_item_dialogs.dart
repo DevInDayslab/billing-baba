@@ -1,15 +1,11 @@
 import 'package:billing_baba/core/theme/app_gradients.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/core/theme/list_panel_theme.dart';
-import 'package:billing_baba/features/inventory/application/inventory_categories_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_item_sold_quantity_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_search_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_stock_calculator.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
-import 'package:billing_baba/features/inventory/inventory_constants.dart';
-import 'package:billing_baba/features/inventory/models/bulk_item_update_payload.dart';
-import 'package:billing_baba/features/inventory/models/category_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/bulk_update_items_grid_panel.dart';
@@ -24,7 +20,6 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 const _dialogWidth = 920.0;
 const _dialogHeight = 600.0;
@@ -121,200 +116,6 @@ Future<void> showBulkUpdateItemsDialog(
     context: context,
     builder: (context) => BulkUpdateItemsPanel(itemType: itemType),
   );
-}
-
-Future<bool> showBulkUpdateConfirmation(
-  BuildContext context, {
-  required List<InventoryItem> items,
-  required BulkItemUpdatePayload payload,
-  required List<InventoryCategory> categories,
-}) async {
-  final changes = <String>[
-    if (payload.salePrice != null) 'Sale price: ₹${payload.salePrice}',
-    if (payload.purchasePrice != null)
-      'Purchase price: ₹${payload.purchasePrice}',
-    if (payload.mrp != null) 'MRP: ₹${payload.mrp}',
-    if (payload.hsnCode != null) 'HSN / SAC code: ${payload.hsnCode}',
-    if (payload.clearCategory) 'Category: Remove category',
-    if (payload.categoryId != null)
-      'Category: ${_bulkCategoryLabel(payload.categoryId!, categories)}',
-  ];
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => _BulkUpdateConfirmationDialog(
-      items: items,
-      changes: changes,
-    ),
-  );
-  return confirmed == true;
-}
-
-String _bulkCategoryLabel(
-  String categoryId,
-  List<InventoryCategory> categories,
-) {
-  if (categoryId == uncategorizedCategoryId) return 'Uncategorized';
-  for (final category in categories) {
-    if (category.id == categoryId) return category.name;
-  }
-  return 'Selected category';
-}
-
-class _BulkUpdateConfirmationDialog extends StatelessWidget {
-  const _BulkUpdateConfirmationDialog({
-    required this.items,
-    required this.changes,
-  });
-
-  final List<InventoryItem> items;
-  final List<String> changes;
-
-  @override
-  Widget build(BuildContext context) {
-    final preview = items.take(5).toList();
-    final remaining = items.length - preview.length;
-    final itemLabel = items.length == 1 ? '1 item' : '${items.length} items';
-
-    return Dialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Confirm update',
-                style: AppTypography.inter(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Update $itemLabel with these changes? Other fields will stay as they are.',
-                style: AppTypography.inter(
-                  fontSize: 14,
-                  height: 1.4,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Items',
-                style: AppTypography.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              for (final item in preview)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.inter(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              if (remaining > 0)
-                Text(
-                  '+ $remaining more',
-                  style: AppTypography.inter(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              const SizedBox(height: 12),
-              Text(
-                'Changes',
-                style: AppTypography.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8F6FF),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE4DCF8)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final change in changes)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text(
-                            change,
-                            style: AppTypography.inter(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: Text(
-                      'Cancel',
-                      style: AppTypography.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF667085),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: const Icon(LucideIcons.pencil, size: 16),
-                    label: const Text('Update Items'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _BulkCatalogStatusDialog extends ConsumerStatefulWidget {

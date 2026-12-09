@@ -18,6 +18,7 @@ class AddItemCategoryPickerField extends StatefulWidget {
     required this.onCategorySelected,
     this.borderless = false,
     this.triggerHeight,
+    this.parentCategory,
     super.key,
   });
 
@@ -27,6 +28,10 @@ class AddItemCategoryPickerField extends StatefulWidget {
   final ValueChanged<String?> onCategorySelected;
   final bool borderless;
   final double? triggerHeight;
+
+  /// When set, this picker works on subcategories of [parentCategory]
+  /// ([categories] must already be that parent's subcategories).
+  final InventoryCategory? parentCategory;
 
   @override
   State<AddItemCategoryPickerField> createState() =>
@@ -64,10 +69,16 @@ class _AddItemCategoryPickerFieldState
     _overlayEntry?.markNeedsBuild();
   }
 
+  bool get _isSub => widget.parentCategory != null;
+  String get _noun => _isSub ? 'subcategory' : 'category';
+
   Future<void> _createCategory() async {
     final dialogContext = context;
     _removeOverlay();
-    final created = await showAddCategoryDialog(dialogContext);
+    final created = await showAddCategoryDialog(
+      dialogContext,
+      parentCategory: widget.parentCategory,
+    );
     if (!mounted || created == null) return;
     widget.onCategorySelected(created.id);
   }
@@ -153,15 +164,17 @@ class _AddItemCategoryPickerFieldState
                             Padding(
                               padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
                               child: _CreateNewOptionRow(
-                                label: 'Add new category',
+                                label: 'Add new $_noun',
                                 onTap: () => unawaited(_createCategory()),
                               ),
                             ),
-                            const Padding(
-                              padding: EdgeInsets.only(top: 4),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
                               child: _SectionHeader(
                                 icon: LucideIcons.layoutGrid,
-                                title: 'All Categories',
+                                title: _isSub
+                                    ? 'All Subcategories'
+                                    : 'All Categories',
                               ),
                             ),
                             Flexible(
@@ -169,7 +182,7 @@ class _AddItemCategoryPickerFieldState
                                   ? Padding(
                                       padding: const EdgeInsets.all(16),
                                       child: Text(
-                                        'No categories found',
+                                        'No ${_noun == 'category' ? 'categories' : 'subcategories'} found',
                                         style: TextStyle(
                                           fontSize: 13,
                                           color: AppColors.textSecondary,
@@ -243,6 +256,7 @@ class _AddItemCategoryPickerFieldState
                 controller: _searchController,
                 focusNode: _searchFocusNode,
                 onChanged: _onSearchChanged,
+                noun: _noun,
               )
             : SaleFieldTrigger(
                 onTap: _openOverlay,
@@ -279,8 +293,10 @@ class _CategorySearchBar extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.onChanged,
+    required this.noun,
   });
 
+  final String noun;
   final double height;
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -320,7 +336,7 @@ class _CategorySearchBar extends StatelessWidget {
                   decoration: InputDecoration(
                     isDense: true,
                     isCollapsed: true,
-                    hintText: 'Search category...',
+                    hintText: 'Search $noun...',
                     hintStyle: TextStyle(
                       fontSize: 13,
                       height: 1.2,

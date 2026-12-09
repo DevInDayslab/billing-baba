@@ -20,6 +20,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final _itemCodeRandom = Random();
 
+/// Short numeric item code (10000–99999), shared by the Add Item form and
+/// Bulk Assign Code so both produce the same format.
+String generateItemCode({Set<String> exclude = const {}}) {
+  for (var i = 0; i < 50; i++) {
+    final code = (_itemCodeRandom.nextInt(90000) + 10000).toString();
+    if (!exclude.contains(code)) return code;
+  }
+  return (_itemCodeRandom.nextInt(90000) + 10000).toString();
+}
+
 int _rowCounter = 0;
 
 String _nextRowId() {
@@ -254,8 +264,7 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void assignCode() {
-    // 5-digit numeric code (10000–99999) for item barcode / item code.
-    final code = (_itemCodeRandom.nextInt(90000) + 10000).toString();
+    final code = generateItemCode();
     state = state.copyWith(itemCode: code, isDirty: true);
   }
 
@@ -316,9 +325,20 @@ class AddItemForm extends Notifier<AddItemFormState> {
   }
 
   void setCategory(String? categoryId) {
+    final changed = categoryId != state.categoryId;
     state = state.copyWith(
       categoryId: categoryId,
       clearCategory: categoryId == null,
+      // A subcategory only makes sense under its own category.
+      clearSubcategory: changed,
+      isDirty: true,
+    );
+  }
+
+  void setSubcategory(String? subcategoryId) {
+    state = state.copyWith(
+      subcategoryId: subcategoryId,
+      clearSubcategory: subcategoryId == null,
       isDirty: true,
     );
   }
@@ -422,6 +442,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
           snapshot.minWholesaleQtyUnitId ?? state.minWholesaleQtyUnitId,
       wholesalePriceTaxMode:
           snapshot.wholesalePriceTaxMode ?? state.wholesalePriceTaxMode,
+      onlineStorePrice: snapshot.onlineStorePrice ?? state.onlineStorePrice,
+      onlineStoreVariableTier: snapshot.onlineStoreVariableTier,
+      onlineStoreWholesalePrice:
+          snapshot.onlineStoreWholesalePrice ?? state.onlineStoreWholesalePrice,
       wholesaleSectionVisible:
           state.wholesaleSectionVisible ||
           (snapshot.minWholesaleQty ?? 0) > 0 ||
@@ -463,9 +487,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   void updateSalePrice(double value) {
     final salePrice = ItemPriceLimits.clamp(value);
     final mrpDiscount = state.mrp > 0
-        ? ItemPricingDiscount.percentFromMrp(
+        ? ItemPricingDiscount.discountFromMrp(
             mrp: state.mrp,
-            salePrice: salePrice,
+            price: salePrice,
+            kind: state.mrpSaleDiscountKind,
           )
         : state.mrpSaleDiscount;
     state = state.copyWith(
@@ -489,9 +514,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   void syncMrpSaleDiscountFromPrices() {
     if (state.mrp <= 0 || state.salePrice <= 0) return;
     state = state.copyWith(
-      mrpSaleDiscount: ItemPricingDiscount.percentFromMrp(
+      mrpSaleDiscount: ItemPricingDiscount.discountFromMrp(
         mrp: state.mrp,
-        salePrice: state.salePrice,
+        price: state.salePrice,
+        kind: state.mrpSaleDiscountKind,
       ),
       isDirty: true,
     );
@@ -547,9 +573,10 @@ class AddItemForm extends Notifier<AddItemFormState> {
   void syncMrpWholesaleDiscountFromPrices() {
     if (state.mrp <= 0 || state.wholesalePrice <= 0) return;
     state = state.copyWith(
-      mrpWholesaleDiscount: ItemPricingDiscount.percentFromMrp(
+      mrpWholesaleDiscount: ItemPricingDiscount.discountFromMrp(
         mrp: state.mrp,
-        salePrice: state.wholesalePrice,
+        price: state.wholesalePrice,
+        kind: state.mrpWholesaleDiscountKind,
       ),
       isDirty: true,
     );
@@ -599,6 +626,12 @@ class AddItemForm extends Notifier<AddItemFormState> {
     state = state.copyWith(salePriceTaxMode: mode, isDirty: true);
   }
 
+  /// Loads the sale tax mode of an item being edited without marking the
+  /// form as changed.
+  void hydrateSalePriceTaxMode(PriceTaxMode mode) {
+    state = state.copyWith(salePriceTaxMode: mode);
+  }
+
   void setStoredWholesalePrice(double value) {
     final price = ItemPriceLimits.clamp(value);
     state = state.copyWith(
@@ -612,12 +645,24 @@ class AddItemForm extends Notifier<AddItemFormState> {
     );
   }
 
+  void updateOnlineStoreWholesalePrice(double value) {
+    state = state.copyWith(
+      onlineStoreWholesalePrice: ItemPriceLimits.clamp(value),
+      isDirty: true,
+    );
+  }
+
+  void setOnlineStoreVariableTier(bool value) {
+    state = state.copyWith(onlineStoreVariableTier: value, isDirty: true);
+  }
+
   void updateWholesalePrice(double value) {
     final price = ItemPriceLimits.clamp(value);
     final mrpDiscount = state.mrp > 0
-        ? ItemPricingDiscount.percentFromMrp(
+        ? ItemPricingDiscount.discountFromMrp(
             mrp: state.mrp,
-            salePrice: price,
+            price: price,
+            kind: state.mrpWholesaleDiscountKind,
           )
         : state.mrpWholesaleDiscount;
     state = state.copyWith(
@@ -704,6 +749,8 @@ class AddItemForm extends Notifier<AddItemFormState> {
     );
   }
 
+  /// Batch and serial tracking are mutually exclusive: turning batch on drops
+  /// any serial setup, and turning it off drops the opening batch rows.
   void setBatchTrackingEnabled(bool enabled) {
     if (!enabled) {
       state = state.copyWith(
@@ -717,40 +764,61 @@ class AddItemForm extends Notifier<AddItemFormState> {
     state = state.copyWith(
       batchTrackingEnabled: true,
       serialTrackingEnabled: false,
+      openingSerialNos: const [],
       isDirty: true,
     );
   }
 
   void clearBatchTracking() => setBatchTrackingEnabled(false);
 
+  /// Turning serial on drops any batch setup; turning it off drops the serials.
   void setSerialTrackingEnabled(bool enabled) {
-    if (!enabled) {
-      state = state.copyWith(serialTrackingEnabled: false, isDirty: true);
+    if (enabled) {
+      state = state.copyWith(
+        serialTrackingEnabled: true,
+        batchTrackingEnabled: false,
+        clearOpeningStockBatches: true,
+        isDirty: true,
+      );
       return;
     }
+    final hadSerials = state.openingSerialNos.isNotEmpty;
     state = state.copyWith(
-      serialTrackingEnabled: true,
-      batchTrackingEnabled: false,
-      clearOpeningStockBatches: true,
-      openingQty: 0,
+      serialTrackingEnabled: false,
+      openingSerialNos: const [],
+      openingQty: hadSerials ? 0 : state.openingQty,
       isDirty: true,
     );
   }
 
   void clearSerialTracking() => setSerialTrackingEnabled(false);
 
+  /// Opening serials of a serial-only item; opening quantity follows the count.
+  void setOpeningSerialNos(List<String> serials) {
+    state = state.copyWith(
+      openingSerialNos: serials,
+      openingQty: serials.length.toDouble(),
+      serialTrackingEnabled: true,
+      isDirty: true,
+    );
+  }
+
   void hydrateInventoryTracking({
     required bool batchTrackingEnabled,
     required bool serialTrackingEnabled,
     required List<OpeningStockBatchRow> openingStockBatches,
+    List<String> openingSerialNos = const [],
   }) {
     state = state.copyWith(
       batchTrackingEnabled: batchTrackingEnabled,
       serialTrackingEnabled: serialTrackingEnabled,
       openingStockBatches: openingStockBatches,
+      openingSerialNos: openingSerialNos,
       openingQty: openingStockBatches.isNotEmpty
           ? OpeningStockBatchRow.totalQty(openingStockBatches)
-          : state.openingQty,
+          : (openingSerialNos.isNotEmpty
+                ? openingSerialNos.length.toDouble()
+                : state.openingQty),
       isDirty: false,
     );
   }
@@ -988,7 +1056,7 @@ class AddItemForm extends Notifier<AddItemFormState> {
 
   void ensureAllTierRows() {
     final used = state.tierPrices.map((row) => row.tierKey).toSet();
-    final missing = PriceTier.all
+    final missing = PriceTier.selectable
         .where((tier) => !used.contains(tier))
         .toList();
     if (missing.isEmpty) return;

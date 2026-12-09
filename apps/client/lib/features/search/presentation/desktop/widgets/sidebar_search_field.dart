@@ -82,26 +82,38 @@ class _SidebarSearchFieldState extends ConsumerState<SidebarSearchField> {
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 280),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  ),
-                  child: Align(
-                    key: ValueKey(hintLabel),
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      hintLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: widget.labelColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        height: 1.2,
+                child: ClipRect(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 350),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) {
+                      // Incoming text rises from below; outgoing text exits upward.
+                      final isIncoming = child.key == ValueKey(hintLabel);
+                      final offset = Tween<Offset>(
+                        begin: isIncoming
+                            ? const Offset(0, 1)
+                            : const Offset(0, -1),
+                        end: Offset.zero,
+                      ).animate(animation);
+                      return SlideTransition(
+                        position: offset,
+                        child: FadeTransition(opacity: animation, child: child),
+                      );
+                    },
+                    child: Align(
+                      key: ValueKey(hintLabel),
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        hintLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: widget.labelColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          height: 1.2,
+                        ),
                       ),
                     ),
                   ),

@@ -3,10 +3,24 @@ import PDFDocument from 'pdfkit';
 import type { AppConfig } from '../../config/app_config';
 import type { Database } from '../../db/client';
 import { businesses, parties, payments } from '../../db/schema';
+import { businessSettings } from '../../db/schema/settings/tables';
+import { formatLineDetails } from '../../shared/documents/line-details';
 import { AppError } from '../../shared/errors/app-error';
 import {
+  type AppPrintSettings,
+  parseAppPrintSettings,
+  SERVER_DEFAULT_PRINT,
+} from '../invoice-artifacts/app-template.renderer';
+import {
+  type CommercialData,
+  STATE_NAMES,
+} from '../invoice-artifacts/commercial-template.renderer';
+import {
+  DEFAULT_PRINT_PREFS,
   type InvoiceDocumentModel,
   InvoiceDocumentPdfRenderer,
+  type InvoicePrintPrefs,
+  type InvoiceTemplateId,
 } from '../invoice-artifacts/invoice-document.pdf-renderer';
 import { PaymentQrService } from '../invoice-artifacts/payment-qr.service';
 import { InvoiceShareRepository } from '../invoice-share/invoice-share.repository';
@@ -212,6 +226,23 @@ export class GeneratedDocumentPdfGenerator {
     }
 
     const model: InvoiceDocumentModel = {
+      documentTitle: documentTitleFor(document.documentType),
+      print: await this.loadPrintPrefs(businessId),
+      appPrint: await this.loadAppPrint(businessId),
+      invoiceDateIso: String(document.documentDate),
+      signatureSrc: await this.loadLogoDataUrl(
+        businessId,
+        company.signatureMediaAssetId ?? null,
+      ),
+      templateId: await this.loadTemplateId(businessId),
+      commercial: await this.buildCommercial({
+        businessId,
+        company,
+        party,
+        document,
+        lines,
+        docNumber,
+      }),
       companyName: company.name,
       companyAddress: company.address,
       companyPhone: company.phone,
@@ -232,6 +263,7 @@ export class GeneratedDocumentPdfGenerator {
           Number.parseFloat(line.igstAmount);
         return {
           itemName: line.itemName,
+          details: formatLineDetails(line),
           quantity: line.quantity,
           unit: line.unit,
           unitPrice: line.unitPrice,
@@ -264,6 +296,179 @@ export class GeneratedDocumentPdfGenerator {
     return {
       buffer,
       fileName: defaultFileName(documentKind, docNumber),
+    };
+  }
+
+  /** Which template the owner picked (default: standard). */
+  private async loadTemplateId(businessId: string): Promise<InvoiceTemplateId> {
+    try {
+      const [row] = await this.db
+        .select({ prefs: businessSettings.clientPreferences })
+        .from(businessSettings)
+        .where(
+          and(
+            eq(businessSettings.businessId, businessId),
+            eq(businessSettings.isDeleted, false),
+          ),
+        )
+        .limit(1);
+      const id = (row?.prefs as Record<string, unknown> | null)
+        ?.invoice_template as { id?: unknown } | undefined;
+      return id?.id === 'commercial' || id?.id === 'modern'
+        ? id.id
+        : 'standard';
+    } catch {
+      return 'standard';
+    }
+  }
+
+  /** The owner's print settings from the app (regular A4 or thermal receipt, toggles, terms, sizes). */
+  private async loadAppPrint(businessId: string): Promise<AppPrintSettings> {
+    try {
+      const [row] = await this.db
+        .select({ prefs: businessSettings.clientPreferences })
+        .from(businessSettings)
+        .where(
+          and(
+            eq(businessSettings.businessId, businessId),
+            eq(businessSettings.isDeleted, false),
+          ),
+        )
+        .limit(1);
+      return parseAppPrintSettings(row?.prefs ?? null);
+    } catch {
+      return SERVER_DEFAULT_PRINT;
+    }
+  }
+
+  /** The same toggles and terms the owner set in the app (Settings > Print), synced to the server. */
+  private async loadPrintPrefs(businessId: string): Promise<InvoicePrintPrefs> {
+    try {
+      const [row] = await this.db
+        .select({ prefs: businessSettings.clientPreferences })
+        .from(businessSettings)
+        .where(
+          and(
+            eq(businessSettings.businessId, businessId),
+            eq(businessSettings.isDeleted, false),
+          ),
+        )
+        .limit(1);
+      return parsePrintPrefs(row?.prefs ?? null);
+    } catch {
+      return DEFAULT_PRINT_PREFS;
+    }
+  }
+
+  private async buildCommercial(input: {
+    businessId: string;
+    company: NonNullable<
+      Awaited<ReturnType<InvoiceShareRepository['findBusiness']>>
+    >;
+    party: Awaited<ReturnType<InvoiceShareRepository['findParty']>>;
+    document: NonNullable<
+      Awaited<ReturnType<InvoiceShareRepository['findSalesDocument']>>
+    >;
+    lines: Awaited<ReturnType<InvoiceShareRepository['listLinesWithItems']>>;
+    docNumber: string;
+  }): Promise<CommercialData> {
+    const { company, party, document, lines } = input;
+    const sum = (pick: (l: (typeof lines)[number]) => string) =>
+      String(lines.reduce((n, l) => n + (Number.parseFloat(pick(l)) || 0), 0));
+    const type = document.documentType;
+    const cfg =
+      type === 'estimate'
+        ? {
+            title: 'QUOTATION',
+            label: 'Quotation No',
+            heading: 'Bill To',
+            note: 'This is a quotation and not a tax invoice. Prices and availability are subject to change.',
+          }
+        : type === 'delivery_challan'
+          ? {
+              title: 'DELIVERY CHALLAN',
+              label: 'Challan No',
+              heading: 'Ship To',
+              note: null,
+            }
+          : type === 'bill_of_supply'
+            ? {
+                title: 'BILL OF SUPPLY',
+                label: 'Invoice No',
+                heading: 'Bill To',
+                note: null,
+              }
+            : {
+                title: 'TAX INVOICE',
+                label: 'Invoice No',
+                heading: 'Bill To',
+                note: null,
+              };
+    const status = String(document.status);
+    return {
+      title: cfg.title,
+      numberLabel: cfg.label,
+      partyHeading: cfg.heading,
+      emptyPartyLabel: 'Walk-in Customer',
+      isGst: Boolean(document.isGstFormal),
+      footerNote: cfg.note,
+      watermark:
+        status === 'draft'
+          ? 'DRAFT'
+          : status === 'cancelled'
+            ? 'CANCELLED'
+            : status === 'converted'
+              ? 'CONVERTED'
+              : null,
+      status,
+      company: {
+        name: company.name,
+        address: company.address,
+        state: STATE_NAMES[company.stateCode ?? ''] ?? null,
+        pincode: company.pincode ?? null,
+        gstin: company.gstin,
+        phone: company.phone,
+        email: company.email ?? null,
+        logoSrc: await this.loadLogoDataUrl(
+          input.businessId,
+          company.logoMediaAssetId,
+        ),
+        signatureSrc: await this.loadLogoDataUrl(
+          input.businessId,
+          company.signatureMediaAssetId ?? null,
+        ),
+      },
+      documentNumber: input.docNumber,
+      supplierInvoiceNumber: null,
+      date: String(document.documentDate),
+      dueDate: null,
+      party: party
+        ? {
+            name: party.name,
+            gstin: party.gstin ?? null,
+            state: STATE_NAMES[party.stateCode ?? ''] ?? null,
+            phone: party.mobile ?? null,
+            email: party.email ?? null,
+          }
+        : null,
+      lines: lines.map((l) => ({
+        name: l.itemName,
+        details: formatLineDetails(l),
+        hsn: l.hsnCode ?? null,
+        quantity: l.quantity,
+        unit: l.unit,
+        rate: l.unitPrice,
+        discount: l.discountAmount,
+        taxRate: String(Number.parseFloat(l.taxRate) || 0),
+        amount: l.lineTotal,
+      })),
+      subtotal: document.subtotal,
+      discountTotal: document.discountTotal,
+      cgst: sum((l) => l.cgstAmount),
+      sgst: sum((l) => l.sgstAmount),
+      igst: sum((l) => l.igstAmount),
+      total: document.totalAmount,
+      notes: document.notes ?? null,
     };
   }
 
@@ -366,4 +571,57 @@ export class GeneratedDocumentPdfGenerator {
       fileName: defaultFileName('receipt_pdf', payment.id.slice(0, 8)),
     };
   }
+}
+
+export function documentTitleFor(documentType: string): string {
+  switch (documentType) {
+    case 'estimate':
+      return 'Quotation';
+    case 'delivery_challan':
+      return 'Delivery Challan';
+    case 'bill_of_supply':
+      return 'Bill of Supply';
+    default:
+      return 'Tax Invoice';
+  }
+}
+
+/** client_preferences.print_settings as written by the app (see PrintSettingsRepository.toCloudJson). */
+export function parsePrintPrefs(
+  prefs: Record<string, unknown> | null,
+): InvoicePrintPrefs {
+  const raw = (prefs?.print_settings ?? null) as Record<string, unknown> | null;
+  if (!raw || typeof raw !== 'object') {
+    const t = (prefs?.invoice_template ?? prefs?.invoice_theme ?? null) as {
+      accent?: unknown;
+    } | null;
+    const a =
+      typeof t?.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(t.accent)
+        ? t.accent
+        : null;
+    return { ...DEFAULT_PRINT_PREFS, accent: a };
+  }
+  const flag = (key: string, fallback: boolean) =>
+    typeof raw[key] === 'boolean' ? (raw[key] as boolean) : fallback;
+  const showTerms = flag('printTermsAndConditions', true);
+  const theme = (prefs?.invoice_template ?? prefs?.invoice_theme ?? null) as {
+    accent?: unknown;
+  } | null;
+  const accent =
+    typeof theme?.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(theme.accent)
+      ? theme.accent
+      : null;
+  const terms =
+    typeof raw.termsAndConditions === 'string'
+      ? raw.termsAndConditions.trim()
+      : DEFAULT_PRINT_PREFS.terms;
+  return {
+    showCompanyName: flag('printCompanyName', true),
+    showLogo: flag('printCompanyLogo', true),
+    showAddress: flag('printAddress', true),
+    showPhone: flag('printPhone', true),
+    showGstin: flag('printGstin', true),
+    terms: showTerms && terms ? terms.slice(0, 600) : null,
+    accent,
+  };
 }

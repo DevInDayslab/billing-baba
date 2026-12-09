@@ -2056,8 +2056,12 @@ class SyncCoordinator {
       }
     }
     final auth = _isAuthFailure(error);
+    // Server unreachable (no internet even though an adapter is up): that is
+    // being offline, not a sync failure — the toolbar shows it as such.
     final lifecycle = auth
         ? SyncLifecycleState.needsAuthentication
+        : isOfflineError(error)
+        ? SyncLifecycleState.offline
         : SyncLifecycleState.failed;
     final detail = _formatSyncError(error);
     final message = '$context failed: $detail';

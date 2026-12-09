@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import {
   calculateChecksum,
+  isStrictlyValid,
   isValid,
   validateChecksum,
   validatePattern,
   validateStateCode,
   validationError,
+  validateStrict,
 } from '../../../src/shared/utils/gstin-validator';
 
 describe('gstin-validator', () => {
@@ -45,9 +47,11 @@ describe('gstin-validator', () => {
     expect(validationError('99AABCU9603R1ZM')).toBe('Invalid state code');
   });
 
-  test('invalid checksum', () => {
-    expect(isValid('27AABCU9603R1Z8')).toBe(false);
-    expect(validationError('27AABCU9603R1Z8')).toBe('Invalid GSTIN checksum');
+  test('invalid checksum passes structural check but fails strict', () => {
+    // Checksum is intentionally not enforced on save; only validateStrict checks it.
+    expect(isValid('27AABCU9603R1Z8')).toBe(true);
+    expect(isStrictlyValid('27AABCU9603R1Z8')).toBe(false);
+    expect(validateStrict('27AABCU9603R1Z8').error).toBe('Invalid GSTIN checksum');
   });
 
   test('lowercase input normalizes to valid', () => {

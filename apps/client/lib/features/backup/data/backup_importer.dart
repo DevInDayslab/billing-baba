@@ -48,10 +48,59 @@ class BackupImporter {
   final Future<void> Function()? _onBeforeDatabaseReplace;
   final Future<void> Function(AppDatabase database)? _onDatabaseReopened;
 
+  /// Checks a `.biba` archive without touching anything. Throws
+  /// [BackupRestoreException] when it cannot be restored.
+  BillingBabaBackupManifest validate(Uint8List archiveBytes) =>
+      _parse(archiveBytes).manifest;
+
   Future<BackupRestoreResult> restore(
     Uint8List archiveBytes, {
     required File databaseFile,
   }) async {
+    final parsed = _parse(archiveBytes);
+    final manifest = parsed.manifest;
+    final dbBytes = parsed.dbBytes;
+    final syncMetadata = parsed.syncMetadata;
+    final deviceJson = parsed.deviceJson;
+    final businessPrefs = parsed.businessPrefs;
+
+    await _onBeforeDatabaseReplace?.call();
+
+    final dbFile = databaseFile;
+    if (await dbFile.exists()) {
+      await dbFile.delete();
+    }
+    await _paths.deleteSidecarFiles(dbFile);
+    await dbFile.parent.create(recursive: true);
+    await dbFile.writeAsBytes(dbBytes, flush: true);
+
+    final restoredDb = AppDatabase(NativeDatabase(dbFile));
+    try {
+      await _restoreBusinessPrefs(manifest.businessId, businessPrefs);
+      await _restoreSyncMetadata(manifest.businessId, syncMetadata);
+      final deviceId = deviceJson['device_id']?.toString();
+      if (deviceId != null && deviceId.isNotEmpty) {
+        await _storage.write(StorageKeys.syncDeviceId, deviceId);
+      }
+
+      final queueCount =
+          await (restoredDb.select(restoredDb.syncQueue)
+                ..where((t) => t.businessId.equals(manifest.businessId)))
+              .get()
+              .then((rows) => rows.length);
+
+      await _onDatabaseReopened?.call(restoredDb);
+
+      return BackupRestoreResult(
+        manifest: manifest,
+        restoredQueueJobs: queueCount,
+      );
+    } finally {
+      await restoredDb.close();
+    }
+  }
+
+  _ParsedBackup _parse(Uint8List archiveBytes) {
     final archive = ZipDecoder().decodeBytes(archiveBytes);
     final manifestFile = _readEntry(archive, kBibaManifestEntry);
     final manifest = BillingBabaBackupManifest.parse(
@@ -119,41 +168,13 @@ class BackupImporter {
             )
             as List<dynamic>;
     // pending_queue.json is validated via checksum; rows live in database.sqlite.
-
-    await _onBeforeDatabaseReplace?.call();
-
-    final dbFile = databaseFile;
-    if (await dbFile.exists()) {
-      await dbFile.delete();
-    }
-    await _paths.deleteSidecarFiles(dbFile);
-    await dbFile.parent.create(recursive: true);
-    await dbFile.writeAsBytes(dbBytes, flush: true);
-
-    final restoredDb = AppDatabase(NativeDatabase(dbFile));
-    try {
-      await _restoreBusinessPrefs(manifest.businessId, businessPrefs);
-      await _restoreSyncMetadata(manifest.businessId, syncMetadata);
-      final deviceId = deviceJson['device_id']?.toString();
-      if (deviceId != null && deviceId.isNotEmpty) {
-        await _storage.write(StorageKeys.syncDeviceId, deviceId);
-      }
-
-      final queueCount =
-          await (restoredDb.select(restoredDb.syncQueue)
-                ..where((t) => t.businessId.equals(manifest.businessId)))
-              .get()
-              .then((rows) => rows.length);
-
-      await _onDatabaseReopened?.call(restoredDb);
-
-      return BackupRestoreResult(
-        manifest: manifest,
-        restoredQueueJobs: queueCount,
-      );
-    } finally {
-      await restoredDb.close();
-    }
+    return _ParsedBackup(
+      manifest: manifest,
+      dbBytes: dbBytes,
+      syncMetadata: syncMetadata,
+      deviceJson: deviceJson,
+      businessPrefs: businessPrefs,
+    );
   }
 
   ArchiveFile _readEntry(Archive archive, String name) {
@@ -213,4 +234,20 @@ class BackupImporter {
       );
     }
   }
+}
+
+class _ParsedBackup {
+  const _ParsedBackup({
+    required this.manifest,
+    required this.dbBytes,
+    required this.syncMetadata,
+    required this.deviceJson,
+    required this.businessPrefs,
+  });
+
+  final BillingBabaBackupManifest manifest;
+  final List<int> dbBytes;
+  final BackupSyncMetadata syncMetadata;
+  final Map<String, dynamic> deviceJson;
+  final Map<String, dynamic> businessPrefs;
 }

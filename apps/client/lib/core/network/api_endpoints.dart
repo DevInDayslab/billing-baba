@@ -168,6 +168,11 @@ abstract final class ApiEndpoints {
 
   static const notifications = '/api/v1/notifications';
   static const notificationsStatus = '$notifications/status';
+
+  /// Billing Baba AI: WhatsApp numbers allowed to use the assistant.
+  static const whatsappNumbers = '/api/v1/whatsapp/numbers';
+  static const whatsappLinkCode = '/api/v1/whatsapp/link-code';
+  static String whatsappNumber(String id) => '/api/v1/whatsapp/numbers/$id';
   static const notificationsTest = '$notifications/test';
 
   static String paymentNotify(String id) => '${payment(id)}/notify';
@@ -349,10 +354,24 @@ abstract final class ApiEndpoints {
       '$collaboration/company-members/$memberId/leave';
 
   static const subscription = '/api/v1/subscription';
+  static const referrals = '/api/v1/referrals';
+  static const referralsMe = '$referrals/me';
+  static const referralsApply = '$referrals/apply';
+
+  static const drive = '/api/v1/drive';
+  static const driveMe = '$drive/me';
+  static const driveFiles = '$drive/files';
+  static const driveUsage = '$drive/usage';
+  static const driveAccess = '$drive/access';
+  static String driveFileUrl(String id) => '$driveFiles/$id/url';
+  static String driveFile(String id) => '$driveFiles/$id';
+  static String driveMemberAccess(String accountId) =>
+      '$driveAccess/$accountId';
   static const subscriptionPlans = '$subscription/plans';
   static const subscriptionCurrent = '$subscription/current';
   static const subscriptionHistory = '$subscription/history';
   static const subscriptionCreateOrder = '$subscription/create-order';
+  static const subscriptionValidateCoupon = '$subscription/coupons/validate';
   static const subscriptionVerify = '$subscription/verify';
   static const subscriptionRefresh = '$subscription/refresh';
   static const subscriptionCancel = '$subscription/cancel';

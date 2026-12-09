@@ -78,6 +78,7 @@ export class InvoiceArtifactService {
     accountId: string,
     invoiceId: string,
     documentType: string,
+    forceRegenerate = false,
   ) {
     const kind = generatedKindForSalesDocumentType(documentType);
     if (!kind) {
@@ -92,6 +93,7 @@ export class InvoiceArtifactService {
       documentKind: kind,
       sourceType: 'sale_document',
       sourceId: invoiceId,
+      ...(forceRegenerate ? { forceRegenerate: true } : {}),
     });
   }
 

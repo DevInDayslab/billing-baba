@@ -146,6 +146,7 @@ class InventoryRepository {
       id: id,
       businessId: businessId,
       name: name,
+      parentCategoryId: request.parentCategoryId,
       syncVersion: 0,
       createdAt: now,
       updatedAt: now,
@@ -157,12 +158,17 @@ class InventoryRepository {
       entityType: _categoriesEntity,
       entityId: id,
       operation: SyncQueueOperation.create,
-      payload: {'name': name},
+      payload: {
+        'name': name,
+        if (request.parentCategoryId != null)
+          'parent_category_id': request.parentCategoryId,
+      },
       clientUpdatedAt: now,
     );
     return CategoryDto(
       id: id,
       name: name,
+      parentCategoryId: request.parentCategoryId,
       itemCount: 0,
       createdAt: now.toIso8601String(),
       updatedAt: now.toIso8601String(),
@@ -186,6 +192,7 @@ class InventoryRepository {
       id: id,
       businessId: businessId,
       name: name,
+      parentCategoryId: existing.parentCategoryId,
       syncVersion: baseVersion,
       createdAt: existing.createdAt,
       updatedAt: now,
@@ -205,6 +212,7 @@ class InventoryRepository {
     return CategoryDto(
       id: id,
       name: name,
+      parentCategoryId: existing.parentCategoryId,
       itemCount: existing.itemCount,
       createdAt: existing.createdAt.toUtc().toIso8601String(),
       updatedAt: now.toIso8601String(),
@@ -598,6 +606,16 @@ class InventoryRepository {
     return controller.stream;
   }
 
+  /// Active items of any business on this device (not just the open one),
+  /// read from local storage only.
+  Future<List<ItemListDto>> listLocalItemsOfBusiness(String businessId) =>
+      _items.local.listActive(businessId);
+
+  /// Local stock per item id for any business on this device.
+  Future<Map<String, double>> localStockQuantitiesOfBusiness(
+    String businessId,
+  ) => _stockLocal.quantitiesByItem(businessId: businessId);
+
   Future<Map<String, double>> localStockQuantitiesForItems(
     Iterable<String> itemIds,
   ) async {
@@ -613,6 +631,11 @@ class InventoryRepository {
     if (local != null) return local;
     return _remote.getItem(id);
   }
+
+  Future<bool> hasActiveItemNameConflict(
+    String name, {
+    String? excludeItemId,
+  }) => _items.hasActiveNameConflict(name, excludeItemId: excludeItemId);
 
   Future<Map<String, List<String>>> getAlternativesIndex() =>
       _itemAlternatives?.groupedAlternativeItemIds() ??

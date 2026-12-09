@@ -13,8 +13,12 @@ import {
   defaultPricingTierLabels,
   PRICING_TIER_VALUES,
 } from '../../shared/pricing/pricing-tier';
-import { SYSTEM_EXPENSE_CATEGORIES } from '../purchases/expense-category.constants';
+import {
+  type PurgedStorageObject,
+  purgeBusinessData,
+} from '../auth/account-purge';
 import { todayIstDateKey } from '../bank-accounts/utils/ist-date';
+import { SYSTEM_EXPENSE_CATEGORIES } from '../purchases/expense-category.constants';
 import { seedWithholdingTaxSections } from '../withholding-tax';
 import type {
   CreateBusinessBody,
@@ -41,12 +45,17 @@ import {
 
 const BUSINESS_DELETION_GRACE_DAYS = 30;
 
+/** Only an explicit restore cancels a scheduled deletion. */
+const dueForDeletion = (now: Date) =>
+  and(
+    eq(businesses.isDeleted, false),
+    lte(businesses.scheduledDeletionAt, now),
+  );
+
 export class BusinessRepository {
   constructor(private readonly db: Database) {}
 
   async listByAccountId(accountId: string): Promise<BusinessListItemRow[]> {
-    await this.finalizeExpiredScheduledDeletions(accountId);
-
     const rows = await this.db
       .select({
         id: businesses.id,
@@ -95,38 +104,33 @@ export class BusinessRepository {
     }));
   }
 
-  async finalizeExpiredScheduledDeletions(accountId: string): Promise<void> {
-    const now = new Date();
-    const candidates = await this.db
-      .select({
-        id: businesses.id,
-        updatedAt: businesses.updatedAt,
-        deletionRequestedAt: businesses.deletionRequestedAt,
-      })
-      .from(users)
-      .innerJoin(businesses, eq(users.businessId, businesses.id))
-      .where(
-        and(
-          eq(users.accountId, accountId),
-          eq(users.role, 'owner'),
-          eq(users.isActive, true),
-          eq(users.isDeleted, false),
-          eq(businesses.isDeleted, false),
-          isNotNull(businesses.scheduledDeletionAt),
-          lte(businesses.scheduledDeletionAt, now),
-        ),
-      );
+  /** Companies whose deletion grace period has ended. */
+  async findDueDeletionIds(now = new Date()): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: businesses.id })
+      .from(businesses)
+      .where(dueForDeletion(now));
+    return rows.map((row) => row.id);
+  }
 
-    for (const row of candidates) {
-      const hadActivity =
-        row.deletionRequestedAt != null &&
-        row.updatedAt.getTime() > row.deletionRequestedAt.getTime();
-      if (hadActivity) {
-        await this.clearScheduledDeletion(row.id);
-      } else {
-        await this.permanentlyDelete(row.id, accountId);
-      }
-    }
+  /**
+   * Permanently erases the company if its deletion is still due. Returns the
+   * uploaded files left to remove, or null when there was nothing to do.
+   */
+  async purgeIfDue(
+    businessId: string,
+    now = new Date(),
+  ): Promise<PurgedStorageObject[] | null> {
+    return this.db.transaction(async (tx) => {
+      // Locked so that a restore cannot land while the data is being erased.
+      const [due] = await tx
+        .select({ id: businesses.id })
+        .from(businesses)
+        .where(and(eq(businesses.id, businessId), dueForDeletion(now)))
+        .for('update');
+
+      return due ? purgeBusinessData(tx, businessId) : null;
+    });
   }
 
   private async loadOwnerNamesByBusinessIds(
@@ -209,6 +213,7 @@ export class BusinessRepository {
         and(
           eq(users.businessId, businessId),
           eq(users.accountId, accountId),
+          eq(users.role, 'owner'),
           eq(users.isActive, true),
           eq(users.isDeleted, false),
           eq(businesses.isDeleted, false),
@@ -221,12 +226,8 @@ export class BusinessRepository {
       return false;
     }
 
-    await this.clearScheduledDeletion(businessId);
-    return true;
-  }
-
-  private async clearScheduledDeletion(businessId: string): Promise<void> {
-    await this.db
+    // Updates nothing if the company was erased in the meantime.
+    const [restored] = await this.db
       .update(businesses)
       .set({
         deletionRequestedAt: null,
@@ -234,50 +235,10 @@ export class BusinessRepository {
         updatedAt: new Date(),
         syncVersion: sql`${businesses.syncVersion} + 1`,
       })
-      .where(eq(businesses.id, businessId));
-  }
+      .where(eq(businesses.id, businessId))
+      .returning({ id: businesses.id });
 
-  async permanentlyDelete(
-    businessId: string,
-    accountId: string,
-  ): Promise<boolean> {
-    return this.db.transaction(async (tx) => {
-      const [membership] = await tx
-        .select({ role: users.role })
-        .from(users)
-        .innerJoin(businesses, eq(users.businessId, businesses.id))
-        .where(
-          and(
-            eq(users.businessId, businessId),
-            eq(users.accountId, accountId),
-            eq(users.role, 'owner'),
-            eq(users.isActive, true),
-            eq(users.isDeleted, false),
-          ),
-        )
-        .limit(1);
-
-      if (!membership) {
-        return false;
-      }
-
-      const [updated] = await tx
-        .update(businesses)
-        .set({
-          isDeleted: true,
-          deletedAt: new Date(),
-          deletionRequestedAt: null,
-          scheduledDeletionAt: null,
-          updatedAt: new Date(),
-          syncVersion: sql`${businesses.syncVersion} + 1`,
-        })
-        .where(
-          and(eq(businesses.id, businessId), eq(businesses.isDeleted, false)),
-        )
-        .returning({ id: businesses.id });
-
-      return updated != null;
-    });
+    return restored != null;
   }
 
   async getProfile(

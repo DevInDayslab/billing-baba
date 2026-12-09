@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:billing_baba/core/theme/app_theme.dart';
@@ -12,6 +13,9 @@ import 'package:flutter/material.dart';
 const inventoryItemListRowHeight = 48.0;
 
 /// Left sidebar list row used by Products and Services.
+/// Width of the right-aligned quantity cell in list rows (name uses the rest).
+const double _kQtyCellWidth = 48.0;
+
 class InventoryItemListTile extends StatefulWidget {
   const InventoryItemListTile({
     required this.title,
@@ -121,8 +125,76 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
     color: widget.trailingColor ?? AppColors.textPrimary,
   );
 
+  /// Right-click: select the row (so the detail panel follows), then show the
+  /// same actions as the ⋮ menu at the pointer.
+  Future<void> _showContextMenu(Offset globalPosition) async {
+    widget.onTap();
+
+    // The desktop shell scales the UI (FittedBox), so convert the screen-space
+    // pointer position into the navigator overlay's own coordinate space.
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final localPosition = overlay.globalToLocal(globalPosition);
+    final action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        localPosition & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      color: AppColors.surface,
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: inventoryCardBorder),
+      ),
+      items: const [
+        PopupMenuItem(
+          value: 'Edit',
+          child: Row(
+            children: [
+              Icon(Icons.edit_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('View/Edit'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'Clone',
+          child: Row(
+            children: [
+              Icon(Icons.copy_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('Clone'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'Delete',
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, size: 18, color: AppColors.error),
+              SizedBox(width: 10),
+              Text('Delete', style: TextStyle(color: AppColors.error)),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (action == null || !mounted) return;
+    widget.onMenuSelected(action);
+  }
+
   @override
   Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: (details) =>
+          unawaited(_showContextMenu(details.globalPosition)),
+      child: _buildRow(context),
+    );
+  }
+
+  Widget _buildRow(BuildContext context) {
     return MouseRegion(
       onEnter: (_) => _setHovered(true),
       onExit: (_) {
@@ -170,10 +242,9 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
                     inventoryListPrimaryColumnFlex,
                     inventoryListTrailingColumnFlex,
                   ],
-                  fixedWidths: [
-                    null,
-                    inventoryListCompactTrailingClusterReserve,
-                  ],
+                  // Quantity is right-aligned, so a narrower cell keeps its
+                  // position while the name extends up to the header filter icon.
+                  fixedWidths: [null, _kQtyCellWidth],
                   alignEnds: const [false, true],
                   showColumnSeparators: false,
                   children: [
@@ -214,6 +285,7 @@ class _InventoryItemListTileState extends State<InventoryItemListTile> {
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: InventoryListRowMenu(
+                        items: const ['Edit', 'Clone', 'Delete'],
                         onSelected: widget.onMenuSelected,
                       ),
                     ),

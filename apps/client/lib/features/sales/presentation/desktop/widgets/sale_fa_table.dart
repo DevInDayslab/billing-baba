@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/export/presentation/desktop/widgets/module_export_actions.dart';
@@ -822,22 +823,12 @@ class _SaleFaActionMenu extends ConsumerWidget {
           label: 'Delete',
           isDestructive: true,
           onSelected: () async {
-            final confirmed = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Delete sale?'),
-                content: Text('Delete ${record.invoiceNo}?'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Cancel'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('Delete'),
-                  ),
-                ],
-              ),
+            final confirmed = await showConfirmDeleteDialog(
+              context,
+              title: 'Delete sale?',
+              message:
+                  'Delete ${record.invoiceNo}? The sale and its stock and '
+                  'party balance effects will be removed. This cannot be undone.',
             );
             if (confirmed != true || !context.mounted) return;
             final error = await ref

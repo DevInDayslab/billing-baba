@@ -67,7 +67,12 @@ export class HiddenLedgerService {
     query: ListHiddenLedgerEntriesQuery,
   ): Promise<{
     data: HiddenLedgerEntryRecord[];
-    meta: { page: number; limit: number; total: number };
+    meta: {
+      page: number;
+      limit: number;
+      total: number;
+      total_remaining: string;
+    };
   }> {
     await this.assertBusinessAccess(businessId, accountId);
     this.assertHiddenLedgerAccess(role);
@@ -88,7 +93,12 @@ export class HiddenLedgerService {
 
     return {
       data: result.rows,
-      meta: { page: query.page, limit: query.limit, total: result.total },
+      meta: {
+        page: query.page,
+        limit: query.limit,
+        total: result.total,
+        total_remaining: result.totalRemaining,
+      },
     };
   }
 

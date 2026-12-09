@@ -58,6 +58,25 @@ class PurchaseLocalDataSource {
     return results;
   }
 
+  /// Ids and creation times of live rows of [documentType] (headers only).
+  Future<List<({String id, DateTime createdAt})>> listLiveIdsByType({
+    required String businessId,
+    required String documentType,
+  }) async {
+    final headers =
+        await (_db.select(_db.purchaseDocumentsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.documentType.equals(documentType) &
+                  t.isDeleted.equals(false),
+            ))
+            .get();
+    return [
+      for (final header in headers)
+        (id: header.id, createdAt: header.createdAt),
+    ];
+  }
+
   Future<List<String>> listFinalizedDocumentIds(String businessId) async {
     final headers =
         await (_db.select(_db.purchaseDocumentsLocal)..where(
@@ -167,6 +186,9 @@ class PurchaseLocalDataSource {
               lineTotal: line.lineTotal,
               freeQuantity: Value(line.freeQuantity),
               packetCount: Value(line.packetCount),
+              batchNo: Value(line.batchNo),
+              expDate: Value(line.expDate),
+              mfgDate: Value(line.mfgDate),
               sortOrder: Value(line.sortOrder),
               syncVersion: Value(line.syncVersion),
               createdAt: line.createdAt.toUtc(),
@@ -267,6 +289,9 @@ class PurchaseLocalDataSource {
               sortOrder: line.sortOrder,
               freeQuantity: line.freeQuantity,
               packetCount: line.packetCount,
+              batchNo: line.batchNo,
+              expDate: line.expDate,
+              mfgDate: line.mfgDate,
             ),
           )
           .toList(),

@@ -7,6 +7,8 @@ export type SendTextParams = {
   /** E.164 phone number, e.g. +919876543210 */
   to: string;
   body: string;
+  /** Default true: wait for Twilio to report delivery. Chat replies set false (about 1-4 s faster). */
+  waitForDelivery?: boolean;
   metadata?: Record<string, unknown>;
 };
 

@@ -84,11 +84,7 @@ abstract final class PartyLedgerTransactionResolver {
     final api = await ref.read(apiClientProvider.future);
     final db = ref.read(appDatabaseProvider);
 
-    final source = transaction.source.isNotEmpty
-        ? transaction.source
-        : (transaction.referenceType ?? '');
-
-    switch (source) {
+    switch (transaction.ledgerSource) {
       case 'sales_documents':
         return _resolveSalesDocument(
           api.dio,
@@ -199,7 +195,7 @@ abstract final class PartyLedgerTransactionResolver {
       local: SalesLocalDataSource(db),
     );
     final dto = await repository.getPayment(referenceId);
-    final direction = transaction.direction ?? dto.direction;
+    final direction = transaction.ledgerDirection ?? dto.direction;
 
     if (direction == 'paid') {
       return PartyLedgerPaymentOutTarget(

@@ -31,6 +31,7 @@ import 'package:billing_baba/features/developer/models/developer_sub_route.dart'
 import 'package:billing_baba/features/developer/presentation/developer_components_page.dart';
 import 'package:billing_baba/features/developer/presentation/diagnostics_page.dart';
 import 'package:billing_baba/features/developer/presentation/table_filters_playground_page.dart';
+import 'package:billing_baba/features/drive/presentation/drive_page.dart';
 import 'package:billing_baba/features/inventory/presentation/add_items_barcode_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/brands_screen.dart';
 import 'package:billing_baba/features/inventory/presentation/categories_screen.dart';
@@ -49,6 +50,7 @@ import 'package:billing_baba/features/other_income/presentation/add_other_income
 import 'package:billing_baba/features/other_products/presentation/other_products_accounts_page.dart';
 import 'package:billing_baba/features/other_products/presentation/other_products_page.dart';
 import 'package:billing_baba/features/parties/presentation/parties_page.dart';
+import 'package:billing_baba/features/referral/presentation/refer_and_earn_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/plans_pricing_page.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/standalone_plans_frame.dart';
 import 'package:billing_baba/features/purchases/presentation/add_debit_note_page.dart';
@@ -98,6 +100,7 @@ import 'package:billing_baba/features/settings/application/general_settings_prov
 import 'package:billing_baba/features/settings/application/general_settings_route_guard.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/party_settings_route_guard.dart';
+import 'package:billing_baba/features/settings/application/print_settings_leave_guard.dart';
 import 'package:billing_baba/features/settings/models/accounting_settings.dart';
 import 'package:billing_baba/features/settings/models/general_settings.dart';
 import 'package:billing_baba/features/settings/models/party_settings.dart';
@@ -111,6 +114,8 @@ import 'package:billing_baba/features/utilities/presentation/barcode_generator_p
 import 'package:billing_baba/features/utilities/presentation/bulk_update_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/export_items_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_items_page.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_catalog_excel_content.dart' show ImportCatalogKind;
+import 'package:billing_baba/features/utilities/presentation/import_data_page.dart';
 import 'package:billing_baba/features/utilities/presentation/import_parties_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -868,11 +873,43 @@ GoRouter createAppRouter({
           ),
           GoRoute(
             path: AppRoutes.utilities,
-            redirect: (_, _) => AppRoutes.utilitiesImportItems,
+            redirect: (_, _) => AppRoutes.utilitiesImportData,
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportData,
+            builder: (context, state) => const ImportDataPage(),
           ),
           GoRoute(
             path: AppRoutes.utilitiesImportItems,
             builder: (context, state) => const ImportItemsPage(),
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportServices,
+            builder: (context, state) => const ImportDataPage(
+              focus: ImportFocus.services,
+              autoOpen: ImportCatalogKind.services,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportCategories,
+            builder: (context, state) => const ImportDataPage(
+              focus: ImportFocus.services,
+              autoOpen: ImportCatalogKind.categories,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportBrands,
+            builder: (context, state) => const ImportDataPage(
+              focus: ImportFocus.services,
+              autoOpen: ImportCatalogKind.brands,
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.utilitiesImportUnits,
+            builder: (context, state) => const ImportDataPage(
+              focus: ImportFocus.services,
+              autoOpen: ImportCatalogKind.units,
+            ),
           ),
           GoRoute(
             path: AppRoutes.utilitiesExportItems,
@@ -992,6 +1029,8 @@ GoRouter createAppRouter({
               GoRoute(
                 path: AppRoutes.settingsPrint,
                 pageBuilder: _settingsSectionPage,
+                // Ask before leaving with print changes that were not applied.
+                onExit: (context, _) => confirmLeavePrintSettings(context),
               ),
               GoRoute(
                 path: AppRoutes.settingsTransactionMessages,
@@ -1054,6 +1093,14 @@ GoRouter createAppRouter({
                 builder: (context, state) => const PaymentSuccessPage(),
               ),
             ],
+          ),
+          GoRoute(
+            path: AppRoutes.referAndEarn,
+            builder: (context, state) => const ReferAndEarnPage(),
+          ),
+          GoRoute(
+            path: AppRoutes.drive,
+            builder: (context, state) => const DrivePage(),
           ),
           GoRoute(
             path: AppRoutes.saleScreen,
