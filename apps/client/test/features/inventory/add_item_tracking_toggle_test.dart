@@ -15,42 +15,30 @@ void main() {
       ..setOpeningSerialNos(['S1', 'S2', 'S3']);
   });
 
-  test('batch on keeps flat serials by moving them into a batch row', () {
+  test('batch on turns serial tracking off and drops serials', () {
     notifier.setBatchTrackingEnabled(true);
     final form = container.read(addItemFormProvider);
+    expect(form.batchTrackingEnabled, isTrue);
+    expect(form.serialTrackingEnabled, isFalse);
     expect(form.openingSerialNos, isEmpty);
-    expect(form.openingStockBatches.single.serialNos, ['S1', 'S2', 'S3']);
-    expect(form.openingQty, 3);
-    expect(form.serialTrackingEnabled, isTrue);
   });
 
-  test('batch off flattens batch serials back, qty follows the count', () {
-    notifier
-      ..setBatchTrackingEnabled(true)
-      ..setOpeningStockBatches([
-        const OpeningStockBatchRow(
-          id: 'a',
-          batchNo: 'B1',
-          openingQty: 2,
-          serialNos: ['S1', 'S2'],
-        ),
-        const OpeningStockBatchRow(
-          id: 'b',
-          batchNo: 'B2',
-          openingQty: 1,
-          serialNos: ['S3'],
-        ),
-      ])
-      ..setBatchTrackingEnabled(false);
-    final form = container.read(addItemFormProvider);
-    expect(form.openingStockBatches, isEmpty);
-    expect(form.openingSerialNos, ['S1', 'S2', 'S3']);
-    expect(form.openingQty, 3);
-  });
-
-  test('batch off without serial tracking leaves nothing behind', () {
+  test('serial on turns batch tracking off and drops batch rows', () {
     notifier
       ..setSerialTrackingEnabled(false)
+      ..setBatchTrackingEnabled(true)
+      ..setOpeningStockBatches([
+        const OpeningStockBatchRow(id: 'a', batchNo: 'B1', openingQty: 4),
+      ])
+      ..setSerialTrackingEnabled(true);
+    final form = container.read(addItemFormProvider);
+    expect(form.serialTrackingEnabled, isTrue);
+    expect(form.batchTrackingEnabled, isFalse);
+    expect(form.openingStockBatches, isEmpty);
+  });
+
+  test('batch off leaves nothing behind', () {
+    notifier
       ..setBatchTrackingEnabled(true)
       ..setOpeningStockBatches([
         const OpeningStockBatchRow(id: 'a', batchNo: 'B1', openingQty: 4),
@@ -58,15 +46,13 @@ void main() {
       ..setBatchTrackingEnabled(false);
     final form = container.read(addItemFormProvider);
     expect(form.openingStockBatches, isEmpty);
-    expect(form.openingSerialNos, isEmpty);
     expect(form.openingQty, 0);
   });
 
-  test('serial off clears serials, in batches too', () {
-    notifier
-      ..setBatchTrackingEnabled(true)
-      ..setSerialTrackingEnabled(false);
+  test('serial off clears serials and quantity', () {
+    notifier.setSerialTrackingEnabled(false);
     final form = container.read(addItemFormProvider);
     expect(form.hasOpeningSerials, isFalse);
+    expect(form.openingQty, 0);
   });
 }

@@ -172,7 +172,9 @@ class _AddItemCategoryPickerFieldState
                               padding: const EdgeInsets.only(top: 4),
                               child: _SectionHeader(
                                 icon: LucideIcons.layoutGrid,
-                                title: _isSub ? 'All Subcategories' : 'All Categories',
+                                title: _isSub
+                                    ? 'All Subcategories'
+                                    : 'All Categories',
                               ),
                             ),
                             Flexible(

@@ -82,7 +82,10 @@ class ServicesTabContent extends ConsumerWidget {
         ),
       ),
       onImportItems: () => context.push(AppRoutes.utilitiesImportServices),
-      importOptions: buildCatalogImportOptions(context, CatalogImportKind.services),
+      importOptions: buildCatalogImportOptions(
+        context,
+        CatalogImportKind.services,
+      ),
       itemType: ItemType.service,
       onItemDoubleTap: (item) => unawaited(
         showAddItemDialog(

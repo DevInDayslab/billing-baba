@@ -5,6 +5,14 @@ import 'package:billing_baba/features/pricing/models/price_tier.dart';
 
 enum PriceTaxMode { withoutTax, withTax }
 
+extension PriceTaxModeLabel on PriceTaxMode {
+  /// `'with tax'` / `'without tax'`.
+  String get label => this == PriceTaxMode.withTax ? 'with tax' : 'without tax';
+
+  /// Appends `' (with tax)'` / `' (without tax)'` to [base].
+  String appendTo(String base) => '$base ($label)';
+}
+
 enum PriceDiscountKind { percentage, amount }
 
 class ItemTierPriceRow {
@@ -314,18 +322,15 @@ class AddItemFormState {
   final bool serialTrackingEnabled;
   final List<OpeningStockBatchRow> openingStockBatches;
 
-  /// Opening serial numbers for a serial-only item (batch-tracked items keep
-  /// them on each [OpeningStockBatchRow] instead).
+  /// Opening serial numbers of a serial-tracked item.
   final List<String> openingSerialNos;
   final double additionalCess;
   final List<String> customFieldValues;
 
   String? errorFor(String field) => fieldErrors[field];
 
-  /// Any opening serial number is entered, flat or inside a batch row.
-  bool get hasOpeningSerials =>
-      openingSerialNos.isNotEmpty ||
-      openingStockBatches.any((r) => r.serialNos.isNotEmpty);
+  /// Any opening serial number is entered.
+  bool get hasOpeningSerials => openingSerialNos.isNotEmpty;
 
   /// Any opening batch row has data that switching batch tracking off drops.
   bool get hasOpeningBatchData => openingStockBatches.isNotEmpty;

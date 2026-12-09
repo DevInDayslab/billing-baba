@@ -73,6 +73,7 @@ class PricingSection extends StatelessWidget {
     this.mrpLabel = 'MRP',
     this.showSalePriceDiscount = true,
     this.showTaxRate = true,
+    this.showTaxMode = true,
     this.showAdditionalCess = false,
     this.additionalCessController,
     this.onAdditionalCessChanged,
@@ -90,6 +91,9 @@ class PricingSection extends StatelessWidget {
   final String mrpLabel;
   final bool showSalePriceDiscount;
   final bool showTaxRate;
+
+  /// Vyapar hides the With/Without Tax selector when Item-wise Tax is off.
+  final bool showTaxMode;
   final bool showAdditionalCess;
   final TextEditingController? additionalCessController;
   final ValueChanged<double>? onAdditionalCessChanged;
@@ -308,11 +312,10 @@ class PricingSection extends StatelessWidget {
         style: saleFieldTextStyle,
         decoration: _controlDecoration(
           labelText: label,
-          trailingSelectWidth: _taxModeSuffixWidth,
-          suffixIcon: _taxModeSuffix(
-            value: taxMode,
-            onChanged: onTaxModeChanged,
-          ),
+          trailingSelectWidth: showTaxMode ? _taxModeSuffixWidth : null,
+          suffixIcon: showTaxMode
+              ? _taxModeSuffix(value: taxMode, onChanged: onTaxModeChanged)
+              : null,
         ),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: _priceFormatters,

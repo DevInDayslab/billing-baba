@@ -11,6 +11,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/ite
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_desktop_dialogs.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/item_settings/item_settings_vyapar_form_widgets.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/select_unit_dialog.dart';
+import 'package:billing_baba/features/inventory/presentation/item_type_scope_change.dart';
 import 'package:billing_baba/features/inventory/utils/item_quantity_input.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/settings_info_dialog.dart';
@@ -168,7 +169,7 @@ class _ItemSettingsTabPane extends StatelessWidget {
   }
 }
 
-class _ItemSettingsGeneralTab extends StatelessWidget {
+class _ItemSettingsGeneralTab extends ConsumerStatefulWidget {
   const _ItemSettingsGeneralTab({
     required this.settings,
     required this.onPatch,
@@ -176,6 +177,35 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
 
   final ItemSettings settings;
   final Future<void> Function(ItemSettingsUpdater) onPatch;
+
+  @override
+  ConsumerState<_ItemSettingsGeneralTab> createState() =>
+      _ItemSettingsGeneralTabState();
+}
+
+class _ItemSettingsGeneralTabState
+    extends ConsumerState<_ItemSettingsGeneralTab> {
+  /// Bumped when a scope change is cancelled so the dropdown snaps back.
+  int _scopeResetNonce = 0;
+
+  ItemSettings get settings => widget.settings;
+  Future<void> Function(ItemSettingsUpdater) get onPatch => widget.onPatch;
+
+  Future<void> _onScopeChanged(String label) async {
+    final next = ItemTypeScopeX.fromVyaparLabel(label);
+    final ok = await confirmItemTypeScopeChange(
+      context: context,
+      ref: ref,
+      from: settings.itemTypeScope,
+      to: next,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _scopeResetNonce++);
+      return;
+    }
+    await onPatch((s) => s.copyWith(itemTypeScope: next));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +251,7 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
             bottom: AppSpacing.sm,
           ),
           child: DropdownButtonFormField<String>(
+            key: ValueKey('${settings.itemTypeScope.name}-$_scopeResetNonce'),
             value: settings.itemTypeScope.vyaparLabel,
             decoration: InputDecoration(
               isDense: true,
@@ -236,11 +267,7 @@ class _ItemSettingsGeneralTab extends StatelessWidget {
             onChanged: settings.enableItem
                 ? (label) {
                     if (label == null) return;
-                    onPatch(
-                      (s) => s.copyWith(
-                        itemTypeScope: ItemTypeScopeX.fromVyaparLabel(label),
-                      ),
-                    );
+                    _onScopeChanged(label);
                   }
                 : null,
           ),

@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_field.dart';
 import 'package:billing_baba/features/inventory/presentation/mobile/widgets/add_item/mobile_add_item_theme.dart';
@@ -15,8 +16,12 @@ class MobileAddItemOnlineStoreSection extends StatelessWidget {
     required this.onPriceChanged,
     this.descriptionController,
     this.onDescriptionChanged,
+    this.taxMode,
     super.key,
   });
+
+  /// Online prices follow the item's sale price tax mode.
+  final PriceTaxMode? taxMode;
 
   final ItemType itemType;
   final TextEditingController priceController;
@@ -32,9 +37,10 @@ class MobileAddItemOnlineStoreSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final priceLabel = _isProduct
+    final baseLabel = _isProduct
         ? 'Online Store Item Price'
         : 'Online Store Service Price';
+    final priceLabel = taxMode?.appendTo(baseLabel) ?? baseLabel;
     final serviceDescriptionController = descriptionController;
     final serviceOnDescriptionChanged = onDescriptionChanged;
     final showServiceDescription =

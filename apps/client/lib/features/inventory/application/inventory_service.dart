@@ -41,7 +41,8 @@ import 'package:billing_baba/features/inventory/data/unit_conversion_master_repo
 import 'package:billing_baba/features/inventory/data/unit_local_source.dart';
 import 'package:billing_baba/features/inventory/data/unit_master_repository.dart';
 import 'package:billing_baba/features/inventory/inventory_constants.dart';
-import 'package:billing_baba/features/inventory/application/add_item_form_provider.dart' show generateItemCode;
+import 'package:billing_baba/features/inventory/application/add_item_form_provider.dart'
+    show generateItemCode;
 import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/inventory/models/brand_model.dart';
@@ -1581,6 +1582,36 @@ class InventoryService {
           UpdateItemRequest(baseUnit: baseUnitShortName),
         );
       }
+    } on DioException catch (error) {
+      InventoryErrorMapper.mapAndThrow(error);
+    }
+  }
+
+  /// Number of active items of [type] (used to decide whether a type-scope
+  /// change needs a "convert existing items" confirmation).
+  Future<int> countItemsOfType(ItemType type) async {
+    final items = await fetchItems(type: type);
+    return items.length;
+  }
+
+  /// Converts every active item of type [from] into type [to]. Services never
+  /// track stock; products converted from services start with tracking on.
+  Future<int> convertAllItemsType({
+    required ItemType from,
+    required ItemType to,
+  }) async {
+    try {
+      final items = await fetchItems(type: from);
+      for (final item in items) {
+        await _repository.updateItem(
+          item.id,
+          UpdateItemRequest(
+            itemType: to == ItemType.service ? 'service' : 'product',
+            hasStockTracking: to == ItemType.product,
+          ),
+        );
+      }
+      return items.length;
     } on DioException catch (error) {
       InventoryErrorMapper.mapAndThrow(error);
     }

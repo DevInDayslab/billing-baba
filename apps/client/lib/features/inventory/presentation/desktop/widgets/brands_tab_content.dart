@@ -176,7 +176,10 @@ class _BrandsListPanel extends StatelessWidget {
             onSearchDebounced: onSearchChanged,
             onAddPressed: onAddBrand,
             onImportItems: () {},
-            importOptions: buildCatalogImportOptions(context, CatalogImportKind.brands),
+            importOptions: buildCatalogImportOptions(
+              context,
+              CatalogImportKind.brands,
+            ),
           ),
         ),
         Expanded(

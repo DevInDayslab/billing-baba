@@ -1,10 +1,13 @@
 /// Shared keyword matching for party search (order-independent words).
 abstract final class PartySearchMatch {
+  static final RegExp _whitespace = RegExp(r'\s+');
+  static final RegExp _nonDigit = RegExp(r'\D');
+
   static List<String> queryWords(String? query) {
     final normalized = query?.trim().toLowerCase() ?? '';
     if (normalized.isEmpty) return const [];
     return normalized
-        .split(RegExp(r'\s+'))
+        .split(_whitespace)
         .where((word) => word.isNotEmpty)
         .toList();
   }
@@ -22,7 +25,7 @@ abstract final class PartySearchMatch {
 
     final searchableText = values.join(' ').toLowerCase();
     final searchableDigits = values
-        .map((value) => value.replaceAll(RegExp(r'\D'), ''))
+        .map((value) => value.replaceAll(_nonDigit, ''))
         .where((digits) => digits.isNotEmpty)
         .join();
 
@@ -39,7 +42,7 @@ abstract final class PartySearchMatch {
     final normalizedWord = word.toLowerCase();
     if (searchableText.contains(normalizedWord)) return true;
 
-    final wordDigits = word.replaceAll(RegExp(r'\D'), '');
+    final wordDigits = word.replaceAll(_nonDigit, '');
     if (wordDigits.isEmpty) return false;
     return searchableDigits.contains(wordDigits);
   }

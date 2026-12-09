@@ -101,10 +101,12 @@ class ItemListCard extends StatelessWidget {
               _MetricCell(
                 label: 'Sale Price',
                 value: _formatMoney(item.salePrice),
+                note: item.salePriceTaxSuffix.trim(),
               ),
               _MetricCell(
                 label: 'Purchase Price',
                 value: _formatMoney(item.purchasePrice),
+                note: item.purchasePriceTaxSuffix.trim(),
               ),
               _MetricCell(
                 label: 'In Stock',
@@ -268,10 +270,14 @@ class _MetricCell extends StatelessWidget {
     required this.value,
     this.valueColor,
     this.alignEnd = false,
+    this.note = '',
   });
 
   final String label;
   final String value;
+
+  /// Small caption under the value, e.g. `(with tax)`.
+  final String note;
   final Color? valueColor;
   final bool alignEnd;
 
@@ -309,6 +315,18 @@ class _MetricCell extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           textAlign: align,
         ),
+        if (note.isNotEmpty)
+          Text(
+            note,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+              fontSize: 10,
+              height: 1.2,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: align,
+          ),
       ],
     );
   }

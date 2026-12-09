@@ -355,11 +355,15 @@ class _HeaderCell extends StatelessWidget {
 
     final trailing = column.trailing;
     if (trailing != null) {
+      // Left-aligned columns keep the trailing control right next to the
+      // label; right-aligned (numeric) columns push label + control to the end.
+      final tappableLabel = _sortableTapTarget(column: column, child: label);
       return Row(
+        mainAxisAlignment: column.alignEnd
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         children: [
-          Expanded(
-            child: _sortableTapTarget(column: column, child: label),
-          ),
+          Flexible(child: tappableLabel),
           const SizedBox(width: 4),
           trailing,
         ],

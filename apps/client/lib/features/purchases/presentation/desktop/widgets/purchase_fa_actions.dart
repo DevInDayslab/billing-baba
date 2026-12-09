@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
@@ -111,24 +112,13 @@ Future<void> _confirmDelete(
   WidgetRef ref,
   PurchaseFaModel record,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Delete purchase?'),
-      content: Text(
-        'Delete ${record.invoiceNo.isNotEmpty ? record.invoiceNo : record.partyName}? This cannot be undone.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  final confirmed = await showConfirmDeleteDialog(
+    context,
+    title: 'Delete purchase?',
+    message:
+        'Delete ${record.invoiceNo.isNotEmpty ? record.invoiceNo : record.partyName}? '
+        'The purchase and its stock and party balance effects will be '
+        'removed. This cannot be undone.',
   );
 
   if (confirmed != true || !context.mounted) return;

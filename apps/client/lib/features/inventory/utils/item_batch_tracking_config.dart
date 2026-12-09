@@ -9,7 +9,6 @@ enum ItemBatchTrackingField {
   expDate,
   modelNo,
   size,
-  serialNos,
   openingQty,
 }
 
@@ -130,7 +129,7 @@ DateTime? parseItemBatchDate(String raw, String? formatId) =>
 extension ItemSettingsExpiryTracking on ItemSettings {
   /// With business expiry tracking on, the item form offers Batch No. and
   /// Exp. date for opening stock without a separate batch-field setup.
-  /// Serial tracking can be on alongside it: the two are independent.
+  /// Batch and serial tracking are mutually exclusive per item.
   ItemSettings withExpiryTracking({required bool enabled}) {
     if (!enabled) return this;
     return copyWithVyapar(

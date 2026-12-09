@@ -69,53 +69,33 @@ void main() {
     expect(ItemInventoryTrackingCodec.batchModeFrom(map), isFalse);
   });
 
-  test('batch and serial can both be on, serials live on batch rows', () {
+  test('legacy batch,serial rows read as batch only', () {
+    const map = {ItemInventoryTrackingCodec.trackingModeKey: 'batch,serial'};
+    expect(ItemInventoryTrackingCodec.batchModeFrom(map), isTrue);
+    expect(ItemInventoryTrackingCodec.serialModeFrom(map), isFalse);
+  });
+
+  test('batch mode writes a single mode and no flat serials', () {
     final map = <String, String>{};
     ItemInventoryTrackingCodec.applyFormState(
       map,
       const AddItemFormState(
         itemName: 'Phone',
         batchTrackingEnabled: true,
-        serialTrackingEnabled: true,
         openingSerialNos: ['IGNORED'],
         openingStockBatches: [
-          OpeningStockBatchRow(
-            id: 'b1',
-            batchNo: 'B-1',
-            openingQty: 2,
-            serialNos: ['A1', 'A2'],
-          ),
+          OpeningStockBatchRow(id: 'b1', batchNo: 'B-1', openingQty: 2),
         ],
       ),
     );
-    expect(map[ItemInventoryTrackingCodec.trackingModeKey], 'batch,serial');
-    expect(ItemInventoryTrackingCodec.batchModeFrom(map), isTrue);
-    expect(ItemInventoryTrackingCodec.serialModeFrom(map), isTrue);
-    // Flat serials are only for serial-only items.
+    expect(map[ItemInventoryTrackingCodec.trackingModeKey], 'batch');
     expect(
       map.containsKey(ItemInventoryTrackingCodec.openingSerialsKey),
       isFalse,
     );
-    final rows = ItemInventoryTrackingCodec.openingBatchesFrom(map);
-    expect(rows.single.serialNos, ['A1', 'A2']);
-    expect(rows.single.batchNo, 'B-1');
-  });
-
-  test('serials on batch rows are dropped when serial tracking is off', () {
-    final map = <String, String>{};
-    ItemInventoryTrackingCodec.applyFormState(
-      map,
-      const AddItemFormState(
-        itemName: 'Widget',
-        batchTrackingEnabled: true,
-        openingStockBatches: [
-          OpeningStockBatchRow(id: 'b1', openingQty: 1, serialNos: ['X']),
-        ],
-      ),
-    );
     expect(
-      ItemInventoryTrackingCodec.openingBatchesFrom(map).single.serialNos,
-      isEmpty,
+      ItemInventoryTrackingCodec.openingBatchesFrom(map).single.batchNo,
+      'B-1',
     );
   });
 

@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
@@ -185,26 +186,14 @@ Future<void> _confirmDelete(
   WidgetRef ref,
   PurchaseOrderModel order,
 ) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(order.isDraft ? 'Delete draft?' : 'Cancel order?'),
-      content: Text(
-        order.isDraft
-            ? 'Delete draft ${order.orderNo}? This cannot be undone.'
-            : 'Cancel order ${order.orderNo}? This will mark the order as cancelled.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(order.isDraft ? 'Delete' : 'Cancel order'),
-        ),
-      ],
-    ),
+  final confirmed = await showConfirmDeleteDialog(
+    context,
+    title: order.isDraft ? 'Delete draft?' : 'Cancel order?',
+    message: order.isDraft
+        ? 'Delete draft ${order.orderNo}? This cannot be undone.'
+        : 'Cancel order ${order.orderNo}? It will be kept as cancelled and its '
+              'stock and party balance effects will be reversed.',
+    confirmLabel: order.isDraft ? 'Delete' : 'Cancel order',
   );
 
   if (confirmed != true || !context.mounted) return;

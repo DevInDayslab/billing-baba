@@ -8,6 +8,7 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_list_table_row.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_search_field.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
+import 'package:billing_baba/features/parties/utils/party_search_match.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/application/party_list_image_warmup.dart';
 import 'package:billing_baba/features/parties/application/party_service.dart';
@@ -136,15 +137,15 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
     super.dispose();
   }
 
+  /// Search filters the already-loaded list in memory (see [build]); it must
+  /// not re-fetch the whole party table on every query change.
   void _onSearchChanged(String query) {
     ref.read(partySearchQueryProvider.notifier).query = query;
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      ref.read(partyBackendSearchProvider.notifier).query = query.trim();
-      unawaited(
-        ref.read(partyListProvider.notifier).refresh(searchQuery: query.trim()),
-      );
-    });
+    // A query pushed from elsewhere (e.g. global search) pre-filters the
+    // provider; clear it once so in-panel searching sees the full list.
+    if (ref.read(partyBackendSearchProvider).isNotEmpty) {
+      ref.read(partyBackendSearchProvider.notifier).query = '';
+    }
   }
 
   Future<void> _onFilterSelected(PartyListFilter filter) async {
@@ -246,14 +247,10 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
   }
 
   Future<void> _onRefresh() {
-    final searchQuery = ref.read(partySearchQueryProvider);
     final activeFilter = ref.read(partyListFilterProvider);
     return ref
         .read(partyListProvider.notifier)
-        .refresh(
-          searchQuery: searchQuery.trim(),
-          filter: activeFilter,
-        );
+        .refresh(filter: activeFilter);
   }
 
   @override
@@ -263,16 +260,38 @@ class _PartyListPanelState extends ConsumerState<PartyListPanel> {
     final activeFilter = ref.watch(partyListFilterProvider);
     final fallbackParties = ref.watch(partiesListProvider);
     final rawParties = partiesAsync.asData?.value;
+    final searchQuery = ref.watch(partySearchQueryProvider);
+    final queryWords = PartySearchMatch.queryWords(searchQuery);
+    final sourceParties =
+        rawParties ??
+        (activeFilter == PartyListFilter.toReceive ||
+                activeFilter == PartyListFilter.toPay
+            ? const <PartyModel>[]
+            : fallbackParties);
     final parties = _sortedParties(
-      rawParties ??
-          (activeFilter == PartyListFilter.toReceive ||
-                  activeFilter == PartyListFilter.toPay
-              ? const <PartyModel>[]
-              : fallbackParties),
+      queryWords.isEmpty
+          ? sourceParties
+          : sourceParties
+                .where(
+                  (party) => PartySearchMatch.matchesFields(
+                    queryWords: queryWords,
+                    fields: [
+                      party.name,
+                      party.legalName,
+                      party.alias,
+                      party.additionalField1,
+                      party.phone,
+                      ...party.additionalPhones,
+                      party.gstin,
+                      party.email,
+                      party.partyGroup,
+                    ],
+                  ),
+                )
+                .toList(),
       outstandingIndex,
     );
     final selectedId = ref.watch(selectedPartyIdProvider);
-    final searchQuery = ref.watch(partySearchQueryProvider);
     final usingCache = ref.watch(partiesUsingCacheProvider);
     final isFiltered =
         activeFilter != PartyListFilter.all || searchQuery.isNotEmpty;

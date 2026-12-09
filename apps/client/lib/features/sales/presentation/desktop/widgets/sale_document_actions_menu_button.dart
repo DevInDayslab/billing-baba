@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
@@ -433,28 +434,18 @@ class SaleDocumentTableActions {
     SaleDocumentActionsConfig config,
     SalesDocumentsList notifier,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Delete ${config.documentLabel.toLowerCase()}?'),
-        content: Text(
-          'Delete ${config.documentLabel.toLowerCase()} ${document.invoiceNo}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete ${config.documentLabel.toLowerCase()}?',
+      message: document.isDraft
+          ? 'Delete draft ${config.documentLabel.toLowerCase()} ${document.invoiceNo}? This cannot be undone.'
+          : 'Delete ${config.documentLabel.toLowerCase()} ${document.invoiceNo}? '
+                'Its stock and party balance effects will be reversed and it '
+                'will be removed from reports and the party ledger.',
     );
     if (confirmed != true || !context.mounted) return;
 
-    final error = await notifier.deleteDraft(document.id);
+    final error = await notifier.deleteDocument(document);
     if (!context.mounted) return;
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(

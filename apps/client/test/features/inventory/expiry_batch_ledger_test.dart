@@ -304,7 +304,10 @@ void main() {
         lines: const [AllocationLine(lineId: 'l1', itemId: 'i1', qty: 5)],
         sourceByItem: {'i1': src},
       );
-      expect(plan['l1']!.map((x) => '${x.batchNo}:${x.qty}'), ['A:3.0', 'B:2.0']);
+      expect(plan['l1']!.map((x) => '${x.batchNo}:${x.qty}'), [
+        'A:3.0',
+        'B:2.0',
+      ]);
     });
 
     test('returning more than was sold only restores what was allocated', () {

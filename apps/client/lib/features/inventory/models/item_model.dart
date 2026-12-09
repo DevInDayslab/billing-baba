@@ -36,9 +36,14 @@ class InventoryItem {
     this.minWholesaleQty,
     this.pricingForm = const PricingFormSnapshot(),
     this.openingStockBatches = const [],
+    this.customFieldValues = const [],
   });
 
   final String id;
+
+  /// Non-empty user-defined custom field values (colour, material, ...).
+  /// Indexed by the search engine so they can be found from the item list.
+  final List<String> customFieldValues;
   final String name;
   final ItemType type;
   final double? quantity;
@@ -111,6 +116,7 @@ class InventoryItem {
     double? minWholesaleQty,
     PricingFormSnapshot? pricingForm,
     List<OpeningStockBatchRow>? openingStockBatches,
+    List<String>? customFieldValues,
   }) {
     return InventoryItem(
       id: id ?? this.id,
@@ -147,21 +153,23 @@ class InventoryItem {
       minWholesaleQty: minWholesaleQty ?? this.minWholesaleQty,
       pricingForm: pricingForm ?? this.pricingForm,
       openingStockBatches: openingStockBatches ?? this.openingStockBatches,
+      customFieldValues: customFieldValues ?? this.customFieldValues,
     );
   }
 }
 
 /// Tax-mode labels for displaying an item's stored prices.
 extension InventoryItemTaxLabels on InventoryItem {
-  /// `' (incl)'` / `' (excl)'` for the sale price; empty when unknown.
+  /// `' (with tax)'` / `' (without tax)'` for the sale price; empty when unknown.
   String get salePriceTaxSuffix => _taxSuffix(salePriceTaxInclusive);
 
-  /// `' (incl)'` / `' (excl)'` for the purchase price; empty when unknown.
+  /// `' (with tax)'` / `' (without tax)'` for the purchase price; empty when
+  /// unknown.
   String get purchasePriceTaxSuffix => _taxSuffix(purchasePriceTaxInclusive);
 }
 
 String _taxSuffix(bool? inclusive) => switch (inclusive) {
-  true => ' (incl)',
-  false => ' (excl)',
+  true => ' (with tax)',
+  false => ' (without tax)',
   null => '',
 };

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:billing_baba/core/network/offline_ui_messages.dart';
@@ -12,6 +13,8 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inv
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_styles.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/parties_desktop_layout.dart';
 import 'package:billing_baba/features/parties/presentation/desktop/widgets/party_page_title_bar.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_date_range_picker.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_filter_dropdown.dart';
 import 'package:billing_baba/shared/widgets/app_ellipsis_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,9 +23,16 @@ import 'package:intl/intl.dart';
 const _minTableWidth = 960.0;
 
 class DesktopHiddenLedgerListPage extends ConsumerStatefulWidget {
-  const DesktopHiddenLedgerListPage({this.embedded = false, super.key});
+  const DesktopHiddenLedgerListPage({
+    this.embedded = false,
+    this.onSettingsTap,
+    super.key,
+  });
 
   final bool embedded;
+
+  /// When set (embedded mode), a settings gear is shown in the filter row.
+  final VoidCallback? onSettingsTap;
 
   @override
   ConsumerState<DesktopHiddenLedgerListPage> createState() =>
@@ -32,52 +42,61 @@ class DesktopHiddenLedgerListPage extends ConsumerStatefulWidget {
 class _HiddenLedgerListPageState
     extends ConsumerState<DesktopHiddenLedgerListPage> {
   final _searchController = TextEditingController();
-  final _invoiceController = TextEditingController();
-  static final _dateFormat = DateFormat('dd MMM yyyy');
+  final _datePickerKey = GlobalKey<SaleDateRangePickerAnchorState>();
+  Timer? _searchDebounce;
+
+  static const _statusLabels = <String?, String>{
+    null: 'All Status',
+    'pending': 'Pending',
+    'partial': 'Partial',
+    'recovered': 'Recovered',
+  };
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
-    _invoiceController.dispose();
     super.dispose();
   }
 
-  void _applyFilters({int page = 1}) {
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), _applySearch);
+  }
+
+  void _applySearch() {
+    _searchDebounce?.cancel();
+    final current = ref.read(hiddenLedgerFiltersStateProvider);
+    if (current.searchQuery == _searchController.text) return;
+    ref
+        .read(hiddenLedgerFiltersStateProvider.notifier)
+        .update(current.copyWith(searchQuery: _searchController.text, page: 1));
+    ref.invalidate(hiddenLedgerListProvider);
+  }
+
+  void _onStatusSelected(String label) {
+    final status = _statusLabels.entries
+        .where((entry) => entry.value == label)
+        .map((entry) => entry.key)
+        .firstOrNull;
     final current = ref.read(hiddenLedgerFiltersStateProvider);
     ref
         .read(hiddenLedgerFiltersStateProvider.notifier)
         .update(
           current.copyWith(
-            searchQuery: _searchController.text,
-            invoiceNumber: _invoiceController.text,
-            page: page,
+            status: status,
+            clearStatus: status == null,
+            page: 1,
           ),
         );
     ref.invalidate(hiddenLedgerListProvider);
   }
 
-  Future<void> _pickDateRange() async {
-    final current = ref.read(hiddenLedgerFiltersStateProvider);
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-      initialDateRange: current.from != null && current.to != null
-          ? DateTimeRange(start: current.from!, end: current.to!)
-          : null,
-    );
-    if (range == null) return;
-
+  void _setDateRange(DateTimeRange range) {
     final filters = ref.read(hiddenLedgerFiltersStateProvider);
     ref
         .read(hiddenLedgerFiltersStateProvider.notifier)
-        .update(
-          filters.copyWith(
-            from: range.start,
-            to: range.end,
-            page: 1,
-          ),
-        );
+        .update(filters.copyWith(from: range.start, to: range.end, page: 1));
     ref.invalidate(hiddenLedgerListProvider);
   }
 
@@ -106,11 +125,29 @@ class _HiddenLedgerListPageState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (listAsync.hasValue)
-            _TotalLeftOverBanner(total: listAsync.requireValue.totalRemaining),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
-            child: _buildFilterBar(filters),
+            child: Row(
+              children: [
+                Expanded(child: _buildFilterBar(filters)),
+                if (listAsync.hasValue) ...[
+                  const SizedBox(width: AppSpacing.md),
+                  _TotalLeftOverChip(
+                    total: listAsync.requireValue.totalRemaining,
+                  ),
+                ],
+                if (widget.onSettingsTap != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  IconButton(
+                    onPressed: widget.onSettingsTap,
+                    icon: const Icon(Icons.settings_outlined, size: 18),
+                    color: AppColors.textSecondary,
+                    tooltip: 'Settings',
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ],
+            ),
           ),
           const Divider(height: 1, thickness: 1),
           Expanded(
@@ -195,75 +232,76 @@ class _HiddenLedgerListPageState
   }
 
   Widget _buildFilterBar(HiddenLedgerFilters filters) {
+    final hasDates = filters.from != null && filters.to != null;
+    final dateLabel = hasDates
+        ? formatSaleDateRangeLabel(
+            DateTimeRange(start: filters.from!, end: filters.to!),
+          )
+        : 'All Dates';
+
     return Wrap(
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.sm,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         SizedBox(
-          width: 220,
+          width: 300,
+          height: 36,
           child: TextField(
             controller: _searchController,
-            decoration: const InputDecoration(
-              labelText: 'Search party or invoice',
-              prefixIcon: Icon(Icons.search, size: 20),
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              hintText: 'Search party or invoice number',
+              hintStyle: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
+              prefixIcon: const Icon(
+                Icons.search,
+                color: AppColors.textSecondary,
+                size: 18,
+              ),
+              filled: true,
+              fillColor: AppColors.background,
               isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: AppSpacing.xs,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: AppRadius.smBorder,
+                borderSide: BorderSide.none,
+              ),
             ),
-            onSubmitted: (_) => _applyFilters(),
+            onChanged: _onSearchChanged,
+            onSubmitted: (_) => _applySearch(),
           ),
         ),
-        SizedBox(
-          width: 180,
-          child: TextField(
-            controller: _invoiceController,
-            decoration: const InputDecoration(
-              labelText: 'Invoice number',
-              isDense: true,
-            ),
-            onSubmitted: (_) => _applyFilters(),
+        SaleFilterDropdown(
+          label: _statusLabels[filters.status] ?? 'All Status',
+          options: _statusLabels.values.toList(),
+          selected: _statusLabels[filters.status] ?? 'All Status',
+          onSelected: _onStatusSelected,
+        ),
+        SaleDateRangePickerAnchor(
+          key: _datePickerKey,
+          initialRange: hasDates
+              ? DateTimeRange(start: filters.from!, end: filters.to!)
+              : null,
+          onRangeSelected: _setDateRange,
+          child: SaleFilterChip(
+            label: dateLabel,
+            leadingIcon: Icons.calendar_today_outlined,
+            onTap: () => _datePickerKey.currentState?.toggle(),
           ),
         ),
-        DropdownMenu<String?>(
-          initialSelection: filters.status,
-          label: const Text('Status'),
-          dropdownMenuEntries: const [
-            DropdownMenuEntry(value: null, label: 'All'),
-            DropdownMenuEntry(value: 'pending', label: 'Pending'),
-            DropdownMenuEntry(value: 'partial', label: 'Partial'),
-            DropdownMenuEntry(value: 'recovered', label: 'Recovered'),
-          ],
-          onSelected: (value) {
-            final current = ref.read(hiddenLedgerFiltersStateProvider);
-            ref
-                .read(hiddenLedgerFiltersStateProvider.notifier)
-                .update(
-                  current.copyWith(
-                    status: value,
-                    clearStatus: value == null,
-                    page: 1,
-                  ),
-                );
-            ref.invalidate(hiddenLedgerListProvider);
-          },
-        ),
-        OutlinedButton.icon(
-          onPressed: _pickDateRange,
-          icon: const Icon(Icons.date_range, size: 18),
-          label: Text(
-            filters.from != null && filters.to != null
-                ? '${_dateFormat.format(filters.from!)} – ${_dateFormat.format(filters.to!)}'
-                : 'Date range',
-          ),
-        ),
-        if (filters.from != null || filters.to != null)
-          TextButton(
+        if (hasDates)
+          IconButton(
             onPressed: _clearDateRange,
-            child: const Text('Clear dates'),
+            icon: const Icon(Icons.close, size: 16),
+            color: AppColors.textSecondary,
+            tooltip: 'Clear dates',
+            visualDensity: VisualDensity.compact,
           ),
-        FilledButton(
-          onPressed: _applyFilters,
-          child: const Text('Apply'),
-        ),
       ],
     );
   }
@@ -352,8 +390,8 @@ class _HiddenLedgerListPageState
   }
 }
 
-class _TotalLeftOverBanner extends StatelessWidget {
-  const _TotalLeftOverBanner({required this.total});
+class _TotalLeftOverChip extends StatelessWidget {
+  const _TotalLeftOverChip({required this.total});
 
   final double total;
 
@@ -361,27 +399,30 @@ class _TotalLeftOverBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: const Color(0xFFFFF8E1),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF8E1),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm + 2,
+          vertical: AppSpacing.sm,
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.visibility_off_outlined, size: 20),
+            const Icon(Icons.visibility_off_outlined, size: 18),
             const SizedBox(width: AppSpacing.sm),
-            const Expanded(
-              child: Text(
-                'Total left over',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
+            const Text(
+              'Total left over',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             ),
+            const SizedBox(width: AppSpacing.md),
             Text(
               _currency.format(total),
               style: const TextStyle(
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),

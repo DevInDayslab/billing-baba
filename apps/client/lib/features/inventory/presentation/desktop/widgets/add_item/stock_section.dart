@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_location_history_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/rack_shelf_section.dart';
@@ -65,11 +66,14 @@ class StockSection extends StatelessWidget {
     this.showOpeningBatchButton = false,
     this.onOpeningBatchTap,
     this.showOpeningSerialButton = false,
-    this.openingBatchIncludesSerial = false,
     this.onOpeningSerialTap,
     this.openingSerialCount = 0,
+    this.purchasePriceTaxMode,
     super.key,
   });
+
+  /// Tax mode of the item's purchase price, shown next to "At Purchase Price".
+  final PriceTaxMode? purchasePriceTaxMode;
 
   final TextEditingController openingQtyController;
   final TextEditingController openingPriceController;
@@ -120,12 +124,9 @@ class StockSection extends StatelessWidget {
   final bool showOpeningBatchButton;
   final VoidCallback? onOpeningBatchTap;
 
-  /// Serial-only items (no batch tracking) enter opening serials here; with
-  /// batch tracking on, serials are entered per batch in the batch dialog.
+  /// Serial-tracked items enter their opening serials here.
   final bool showOpeningSerialButton;
 
-  /// Batch dialog also collects serials (item has both trackings on).
-  final bool openingBatchIncludesSerial;
   final VoidCallback? onOpeningSerialTap;
   final int openingSerialCount;
 
@@ -275,6 +276,10 @@ class StockSection extends StatelessWidget {
     );
   }
 
+  String get _atPriceLabel =>
+      purchasePriceTaxMode?.appendTo('At Purchase Price') ??
+      'At Purchase Price';
+
   Widget _buildOpeningStockSection() {
     return FormSection(
       title: 'Opening Stock',
@@ -354,17 +359,11 @@ class StockSection extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: onOpeningBatchTap,
                 icon: const Icon(Icons.add, size: 16),
-                label: Text(
-                  openingBatchIncludesSerial
-                      ? 'Add batch & serial details'
-                      : 'Add batch details (batch no., expiry)',
-                ),
+                label: const Text('Add batch details (batch no., expiry)'),
               ),
             ),
           ],
-          if (showOpeningSerialButton &&
-              onOpeningSerialTap != null &&
-              !(showOpeningBatchButton && onOpeningBatchTap != null)) ...[
+          if (showOpeningSerialButton && onOpeningSerialTap != null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -381,12 +380,12 @@ class StockSection extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           _floatingField(
-            label: 'At Purchase Price',
+            label: _atPriceLabel,
             child: TextField(
               controller: openingPriceController,
               style: saleFieldTextStyle,
               decoration: buildFormControlDecoration(
-                labelText: 'At Purchase Price',
+                labelText: _atPriceLabel,
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,

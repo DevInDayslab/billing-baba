@@ -187,17 +187,20 @@ class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: PartiesDesktopLayout.titleBarPadding,
-                  child: PartyPageTitleBar(
-                    currentRoute: currentRoute,
-                    onAddParty: () => openDesktopAddPartyDialog(context),
-                    onAddGroup: () => openDesktopAddGroupDialog(context, ref),
-                    onSettingsTap: () => unawaited(
-                      showPartySettingsSidePanel(context: context),
+                // Hidden Ledger folds its title, total and settings into its
+                // own filter row to save vertical space.
+                if (currentRoute != AppRoutes.partyHiddenLedger)
+                  Padding(
+                    padding: PartiesDesktopLayout.titleBarPadding,
+                    child: PartyPageTitleBar(
+                      currentRoute: currentRoute,
+                      onAddParty: () => openDesktopAddPartyDialog(context),
+                      onAddGroup: () => openDesktopAddGroupDialog(context, ref),
+                      onSettingsTap: () => unawaited(
+                        showPartySettingsSidePanel(context: context),
+                      ),
                     ),
                   ),
-                ),
                 Expanded(
                   child: Padding(
                     padding: PartiesDesktopLayout.workspacePadding,
@@ -211,7 +214,12 @@ class _DesktopPartiesPageState extends ConsumerState<DesktopPartiesPage>
                             partiesTabGroupsIndex =>
                               const DesktopPartyGroupsPage(embedded: true),
                             partiesTabHiddenLedgerIndex =>
-                              const DesktopHiddenLedgerListPage(embedded: true),
+                              DesktopHiddenLedgerListPage(
+                                embedded: true,
+                                onSettingsTap: () => unawaited(
+                                  showPartySettingsSidePanel(context: context),
+                                ),
+                              ),
                             _ => const SizedBox.shrink(),
                           },
                       ],

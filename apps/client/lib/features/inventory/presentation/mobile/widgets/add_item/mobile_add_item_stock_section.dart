@@ -1,3 +1,4 @@
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/inventory/models/godown_model.dart';
 import 'package:billing_baba/features/inventory/models/unit_model.dart';
@@ -40,8 +41,12 @@ class MobileAddItemStockSection extends StatelessWidget {
     required this.onMinStockUnitChanged,
     required this.quantityDecimalPlaces,
     required this.rackShelfSection,
+    this.purchasePriceTaxMode,
     super.key,
   });
+
+  /// Tax mode of the item's purchase price, shown next to "At Purchase Price".
+  final PriceTaxMode? purchasePriceTaxMode;
 
   final TextEditingController openingQtyController;
   final TextEditingController openingPriceController;
@@ -65,6 +70,10 @@ class MobileAddItemStockSection extends StatelessWidget {
   final ValueChanged<String> onMinStockUnitChanged;
   final int quantityDecimalPlaces;
   final Widget rackShelfSection;
+
+  String get _atPriceLabel =>
+      purchasePriceTaxMode?.appendTo('At Purchase Price') ??
+      'At Purchase Price';
 
   List<TextInputFormatter> get _qtyFormatters =>
       ItemQuantityInput.formatters(quantityDecimalPlaces);
@@ -262,8 +271,8 @@ class MobileAddItemStockSection extends StatelessWidget {
                 const SizedBox(height: MobileAddItemTheme.fieldSpacing),
                 MobileAddItemField(
                   controller: openingPriceController,
-                  label: 'At Purchase Price',
-                  hint: 'At Purchase Price',
+                  label: _atPriceLabel,
+                  hint: _atPriceLabel,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),

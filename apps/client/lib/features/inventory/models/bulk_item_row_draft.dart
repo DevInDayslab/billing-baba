@@ -41,6 +41,7 @@ class BulkItemRowDraft {
   final String itemId;
 
   String name;
+
   /// `null` means uncategorized (same as the API / local row).
   String? categoryId;
   String hsnCode;

@@ -1,3 +1,4 @@
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/features/print/presentation/desktop/widgets/sale_invoice_print_actions.dart';
 import 'package:billing_baba/features/sales/application/payment_in_provider.dart';
@@ -249,25 +250,17 @@ class SaleInvoiceTableActions {
       return;
     }
 
-    final skipWarning = await readSaleInvoiceSkipDeleteWarning(ref);
+    final result = await showSaleInvoiceDeleteDialog(context);
     if (!context.mounted) return;
 
-    if (!skipWarning) {
-      final result = await showSaleInvoiceDeleteDialog(context);
-      if (!context.mounted) return;
-
-      switch (result) {
-        case SaleInvoiceDeleteDialogResult.cancelInvoice:
-          await _confirmCancel(context, invoice, notifier);
-        case SaleInvoiceDeleteDialogResult.continueDeleting:
-          await _performDelete(context, invoice, notifier);
-        case null:
-          break;
-      }
-      return;
+    switch (result) {
+      case SaleInvoiceDeleteDialogResult.cancelInvoice:
+        await _confirmCancel(context, invoice, notifier);
+      case SaleInvoiceDeleteDialogResult.continueDeleting:
+        await _performDelete(context, invoice, notifier);
+      case null:
+        break;
     }
-
-    await _performDelete(context, invoice, notifier);
   }
 
   static Future<void> _confirmDeleteDraft(
@@ -275,22 +268,10 @@ class SaleInvoiceTableActions {
     SaleInvoiceModel invoice,
     SaleInvoices notifier,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete draft?'),
-        content: Text('Delete draft ${invoice.invoiceNo}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete draft?',
+      message: 'Delete draft ${invoice.invoiceNo}? This cannot be undone.',
     );
     if (confirmed != true || !context.mounted) return;
 

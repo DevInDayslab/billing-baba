@@ -47,7 +47,8 @@ class SaleBatchAllocator {
     if (!await _enabled()) return const {};
     final type = document.documentType;
     final isReturn = type == 'sales_return';
-    if (!isReturn && !StockBatchLocalDataSource.outboundSaleTypes.contains(type)) {
+    if (!isReturn &&
+        !StockBatchLocalDataSource.outboundSaleTypes.contains(type)) {
       return const {};
     }
 

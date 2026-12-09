@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:billing_baba/shared/widgets/confirm_delete_dialog.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/features/parties/application/parties_selection_providers.dart';
 import 'package:billing_baba/features/purchases/application/payment_out_provider.dart';
@@ -303,26 +304,12 @@ abstract final class PartyLedgerTransactionTableActions {
     final label = (number == null || number.isEmpty) ? 'this payment' : number;
     final kindLabel = isPaymentIn ? 'payment in' : 'payment out';
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete payment?'),
-        content: Text(
+    final confirmed = await showConfirmDeleteDialog(
+      context,
+      title: 'Delete payment?',
+      message:
           'Delete $kindLabel $label? This also removes it from the party '
           'ledger and cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
     );
     if (confirmed != true || !context.mounted) return;
 

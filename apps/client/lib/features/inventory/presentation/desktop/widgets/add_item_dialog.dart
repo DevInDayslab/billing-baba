@@ -55,7 +55,6 @@ import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add
 import 'package:billing_baba/features/inventory/models/opening_stock_batch_row.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/add_opening_stock_batches_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/item_batch_tracking_selector.dart';
-import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/item_serial_tracking_selector.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/add_item/stock_section.dart';
 import 'package:billing_baba/features/inventory/utils/item_batch_tracking_config.dart';
 import 'package:billing_baba/features/inventory/utils/item_inventory_tracking_codec.dart';
@@ -412,9 +411,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
             : widget.initialType;
         ref.read(addItemFormProvider.notifier).setInitialType(type);
         if (type != widget.initialType) {
-          ref.read(inventoryItemsTabIndexProvider.notifier).selectForItemType(
-            type,
-          );
+          ref
+              .read(inventoryItemsTabIndexProvider.notifier)
+              .selectForItemType(
+                type,
+              );
         }
         _ensureDefaultBaseUnit();
         _applyDefaultRackEmployeeIfEmpty();
@@ -2077,45 +2078,25 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
                                       visibility
                                           .showSerialTrackingSelector)) ...[
                                 const SizedBox(height: FormSpacing.section),
-                                Wrap(
-                                  spacing: 24,
-                                  runSpacing: 4,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    if (visibility.showBatchTrackingSelector)
-                                      ItemBatchTrackingSelector(
-                                        enabled: form.batchTrackingEnabled,
-                                        onEnabledChanged: (on) => unawaited(
-                                          _setBatchTracking(
-                                            on,
-                                            itemSettings.quantityDecimalPlaces,
-                                          ),
-                                        ),
-                                        onClearTracking: () => unawaited(
-                                          _setBatchTracking(
-                                            false,
-                                            itemSettings.quantityDecimalPlaces,
-                                          ),
-                                        ),
-                                      ),
-                                    if (visibility.showSerialTrackingSelector)
-                                      ItemSerialTrackingSelector(
-                                        enabled: form.serialTrackingEnabled,
-                                        label: visibility.serialFieldLabel,
-                                        onEnabledChanged: (on) => unawaited(
-                                          _setSerialTracking(
-                                            on,
-                                            itemSettings.quantityDecimalPlaces,
-                                          ),
-                                        ),
-                                        onClearTracking: () => unawaited(
-                                          _setSerialTracking(
-                                            false,
-                                            itemSettings.quantityDecimalPlaces,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                                ItemTrackingModeSelector(
+                                  showBatch:
+                                      visibility.showBatchTrackingSelector,
+                                  showSerial:
+                                      visibility.showSerialTrackingSelector,
+                                  batchEnabled: form.batchTrackingEnabled,
+                                  serialEnabled: form.serialTrackingEnabled,
+                                  serialLabel: visibility.serialFieldLabel,
+                                  onSelected: (mode) => unawaited(
+                                    _selectTrackingMode(
+                                      mode,
+                                      itemSettings.quantityDecimalPlaces,
+                                    ),
+                                  ),
+                                  onClear: () => unawaited(
+                                    _clearTracking(
+                                      itemSettings.quantityDecimalPlaces,
+                                    ),
+                                  ),
                                 ),
                               ],
                               ItemCustomFieldsSection(
@@ -2398,6 +2379,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       mrpLabel: visibility.mrpLabel,
       showSalePriceDiscount: visibility.showSalePriceDiscount,
       showTaxRate: visibility.showTaxRate,
+      showTaxMode: visibility.showTaxRate,
       showAdditionalCess: visibility.showAdditionalCess,
       additionalCessController: _additionalCessController,
       onAdditionalCessChanged: notifier.updateAdditionalCess,
@@ -2479,6 +2461,13 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     );
   }
 
+  /// Vyapar drops the "(with/without tax)" wording once Item-wise Tax is off.
+  PriceTaxMode? _labelTaxMode(AddItemFormState form) {
+    final settings =
+        ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
+    return settings.itemWiseTax ? form.salePriceTaxMode : null;
+  }
+
   Widget _buildMobileTierPricingSection({
     required AddItemFormState form,
     required AddItemForm notifier,
@@ -2488,6 +2477,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       apiTierLabels: ref.watch(pricingTierLabelsProvider),
       priceControllerFor: _tierPriceController,
       onUpdateTierPrice: notifier.updateTierPriceRow,
+      taxMode: _labelTaxMode(form),
     );
   }
 
@@ -2514,6 +2504,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier,
       ),
       AddItemTabId.stock => MobileAddItemStockSection(
+        purchasePriceTaxMode: form.purchasePriceTaxMode,
         openingQtyController: _openingQtyController,
         openingPriceController: _atPriceController,
         minStockController: _minStockController,
@@ -2773,6 +2764,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       mrpLabel: visibility.mrpLabel,
       showSalePriceDiscount: visibility.showSalePriceDiscount,
       showTaxRate: visibility.showTaxRate,
+      showTaxMode: visibility.showTaxRate,
       showAdditionalCess: visibility.showAdditionalCess,
       additionalCessController: _additionalCessController,
       onAdditionalCessChanged: notifier.updateAdditionalCess,
@@ -2871,6 +2863,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         notifier.removeTierPriceRow(id);
       },
       onAddTierPrice: notifier.addTierPriceRow,
+      taxMode: _labelTaxMode(form),
     );
   }
 
@@ -3147,8 +3140,43 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     return ok ?? false;
   }
 
-  /// Turning batch tracking off drops batch no./dates/MRP; serials entered
-  /// per batch are kept, so only batch details need a warning.
+  /// Batch and serial tracking are mutually exclusive: picking one turns the
+  /// other off (asking first if that would discard entered opening data).
+  Future<void> _selectTrackingMode(ItemTrackingMode mode, int decimals) async {
+    final form = ref.read(addItemFormProvider);
+    if (mode == ItemTrackingMode.batch) {
+      if (form.serialTrackingEnabled) {
+        await _setSerialTracking(false, decimals);
+        if (!mounted || ref.read(addItemFormProvider).serialTrackingEnabled) {
+          return;
+        }
+      }
+      await _setBatchTracking(true, decimals);
+    } else {
+      if (form.batchTrackingEnabled) {
+        await _setBatchTracking(false, decimals);
+        if (!mounted || ref.read(addItemFormProvider).batchTrackingEnabled) {
+          return;
+        }
+      }
+      await _setSerialTracking(true, decimals);
+    }
+  }
+
+  Future<void> _clearTracking(int decimals) async {
+    final form = ref.read(addItemFormProvider);
+    if (form.batchTrackingEnabled) {
+      await _setBatchTracking(false, decimals);
+      if (!mounted || ref.read(addItemFormProvider).batchTrackingEnabled) {
+        return;
+      }
+    }
+    if (ref.read(addItemFormProvider).serialTrackingEnabled) {
+      await _setSerialTracking(false, decimals);
+    }
+  }
+
+  /// Turning batch tracking off drops the opening batch details.
   Future<void> _setBatchTracking(bool on, int decimals) async {
     final notifier = ref.read(addItemFormProvider.notifier);
     final form = ref.read(addItemFormProvider);
@@ -3157,8 +3185,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
         title: 'Turn off batch tracking?',
         message:
             'The opening batch details (batch no., dates, MRP) entered for '
-            'this item will be removed.'
-            '${form.serialTrackingEnabled && form.hasOpeningSerials ? ' Serial numbers are kept.' : ''}',
+            'this item will be removed.',
       );
       if (!confirmed || !mounted) return;
     }
@@ -3221,7 +3248,6 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       vyapar: itemSettings.vyapar,
       initialRows: form.openingStockBatches,
       quantityDecimalPlaces: itemSettings.quantityDecimalPlaces,
-      collectSerials: syncedForm.serialTrackingEnabled,
     );
     if (result == null || !mounted) return;
     notifier.setOpeningStockBatches(result);
@@ -3253,6 +3279,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           );
 
     final stockSection = StockSection(
+      purchasePriceTaxMode: form.purchasePriceTaxMode,
       openingQtyController: _openingQtyController,
       openingPriceController: _atPriceController,
       minStockController: _minStockController,
@@ -3331,9 +3358,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
           categoryName: categoryName,
         ),
       ),
-      openingBatchIncludesSerial: form.serialTrackingEnabled,
-      showOpeningSerialButton:
-          form.serialTrackingEnabled && !form.batchTrackingEnabled,
+      showOpeningSerialButton: form.serialTrackingEnabled,
       openingSerialCount: form.openingSerialNos.length,
       onOpeningSerialTap: () => unawaited(_openOpeningSerialsDialog(notifier)),
     );
@@ -3365,6 +3390,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     AddItemForm notifier,
   ) {
     return MobileAddItemOnlineStoreSection(
+      taxMode: _labelTaxMode(form),
       itemType: form.itemType,
       priceController: _onlineStorePriceController,
       onPriceChanged: notifier.updateOnlineStorePrice,
@@ -3379,6 +3405,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
 
   Widget _buildOnlineStoreTab(AddItemFormState form, AddItemForm notifier) {
     return OnlineStoreSection(
+      taxMode: _labelTaxMode(form),
       itemType: form.itemType,
       priceController: _onlineStorePriceController,
       onPriceChanged: notifier.updateOnlineStorePrice,

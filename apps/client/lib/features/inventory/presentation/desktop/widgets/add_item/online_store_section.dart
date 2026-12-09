@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/inventory/models/add_item_form_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/inventory/presentation/shared/price_amount_in_words_hint.dart';
 import 'package:billing_baba/features/pricing/models/price_tier.dart';
@@ -24,8 +25,12 @@ class OnlineStoreSection extends StatelessWidget {
     this.wholesalePriceController,
     this.onWholesalePriceChanged,
     this.wholesalePriceAmount = 0,
+    this.taxMode,
     super.key,
   });
+
+  /// Online prices follow the item's sale price tax mode.
+  final PriceTaxMode? taxMode;
 
   final bool sameAsSalePrice;
   final ValueChanged<bool>? onSameAsSalePriceChanged;
@@ -95,9 +100,12 @@ class OnlineStoreSection extends StatelessWidget {
         variableTierPricing &&
         wholesalePriceController != null &&
         onWholesalePriceChanged != null;
-    final priceLabel = variable
+    final baseLabel = variable
         ? PriceTier.labelFor(PriceTier.retail)
         : (_isProduct ? 'Online Store Price' : 'Online Service Price');
+    final priceLabel = taxMode?.appendTo(baseLabel) ?? baseLabel;
+    final wholesaleBase = PriceTier.labelFor(PriceTier.wholesale);
+    final wholesaleLabel = taxMode?.appendTo(wholesaleBase) ?? wholesaleBase;
 
     final sameAsSaleVisible =
         showSameAsSalePrice && onSameAsSalePriceChanged != null;
@@ -149,7 +157,7 @@ class OnlineStoreSection extends StatelessWidget {
         FormGridCell(
           span: 4,
           child: _amountField(
-            label: PriceTier.labelFor(PriceTier.wholesale),
+            label: wholesaleLabel,
             controller: wholesalePriceController!,
             onChanged: onWholesalePriceChanged!,
             amount: wholesalePriceAmount,
