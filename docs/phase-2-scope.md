@@ -24,7 +24,7 @@ Phase 1 delivered the offline-first billing, inventory, parties, purchases, paym
 | 2 | Billing Baba AI assistant | AI | New | 🟡 Built, not yet validated end to end |
 | 3 | WhatsApp integration (onboarding, Storage Drive) | WhatsApp | New | 🟡 Built, not yet validated end to end |
 | 4 | Refer & Earn | Growth | New | ✅ Done (share link page and manual adjustment added 2026-12-10) |
-| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (automatic reminders added 2026-12-10, off until enabled; web hosting to confirm) |
+| 5 | Admin panel (roles, stats, licence management) | Internal tooling | New | ✅ Done (automatic reminders added 2026-12-10, switched on in the admin panel; web hosting to confirm) |
 | 6 | Improved offline capability | Client / Auth / Licensing | Improvement | ✅ Done; tested on macOS, Windows testing in progress |
 | 7 | Backup to computer | Client / Backup | Improvement | ✅ Done; tested on macOS, Windows testing in progress |
 | 8 | Import from Tally, Vyapar and Busy | Onboarding / Data | New | ✅ Done; tested on macOS, Windows testing in progress |
@@ -41,7 +41,7 @@ Build work (small):
 
 Production configuration to confirm (not visible in code):
 - `LICENCE_SIGNING_PRIVATE_KEY` / `LICENCE_SIGNING_KEY_ID` set on the API, matching the app's public key `lk-20261205`.
-- `TWILIO_CONTENT_SID_RENEWAL_REMINDER` set and the template approved; then `RENEWAL_REMINDERS_AUTO=true` to turn on automatic reminders.
+- `TWILIO_CONTENT_SID_RENEWAL_REMINDER` set and the template approved; then turn on automatic reminders in the admin panel (Licence expiry > Automatic WhatsApp reminders). Migration 0111 must run first.
 - `WEBSITE_URL` set on the API (used for referral share links) and the website redeployed with the `/r/:code` page.
 - `RESEND_API_KEY`, `EMAIL_FROM` and `ADMIN_PANEL_URL` set for admin password-reset emails.
 
@@ -197,7 +197,7 @@ Not verified: a real payment end to end, and the mobile layout on a device (cove
 - ✅ Coupon management and reporting (3.1)
 - ✅ Email + password sign-in with show/hide toggles; self-service "forgot password" by email (one-time 30-minute links, 3 per hour, audited; needs `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_PANEL_URL`)
 - Changed decision: **2FA removed** (migration 0107, `ADMIN_REQUIRE_2FA` dropped)
-- ✅ Renewal reminders: a WhatsApp reminder button on the expiry list (approved template `TWILIO_CONTENT_SID_RENEWAL_REMINDER`, at most one per customer per day, logged as a contact), and automatic reminders 7, 3 and 1 days before expiry (hourly check from 10:00 IST; skips Apple plans and anyone already reminded that day; logged as "Automatic"). Off until `RENEWAL_REMINDERS_AUTO=true`.
+- ✅ Renewal reminders: a WhatsApp reminder button on the expiry list (approved template `TWILIO_CONTENT_SID_RENEWAL_REMINDER`, at most one per customer per day, logged as a contact), and automatic reminders set in the admin panel (Licence expiry page): on/off, which days before expiry (default 7, 3, 1) and the earliest India hour (default 10:00). Checked hourly; skips Apple plans and anyone already reminded that day; logged as "Automatic"; every change audited. Off by default (table `renewal_reminder_settings`, migration 0111; needs `outreach.send`).
 - ✅ Referral screens (3.4)
 Deployment: production database migrated (through 0105 when last checked; 0107 and 0108 are newer) and the first super admin created; all admin API endpoints, including outreach, usage, AI cost and richer roles, are live on production. The admin web app is not hosted yet (it runs locally against the production API).
 

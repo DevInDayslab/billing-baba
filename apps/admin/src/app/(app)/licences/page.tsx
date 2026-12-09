@@ -7,10 +7,11 @@ import { Pager } from "@/components/app/pagination";
 import { UsageSummary } from "@/components/app/usage-stats";
 import { RenewalContactDialog } from "@/components/app/renewal-contact-dialog";
 import { RenewalReminderButton } from "@/components/app/renewal-reminder-button";
+import { RenewalReminderSettingsForm } from "@/components/app/renewal-reminder-settings";
 import { SearchBox } from "@/components/app/search-box";
 import { EmptyRow, LoadError } from "@/components/app/state";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiGet, apiList } from "@/lib/api";
@@ -18,7 +19,7 @@ import { can, requireAdmin } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { load } from "@/lib/load";
 import { channelLabel, outcomeLabel, outcomeTone } from "@/lib/outreach";
-import type { ExpiringRow, OfferCoupon } from "@/lib/types";
+import type { ExpiringRow, OfferCoupon, RenewalReminderSettings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Licence expiry" };
@@ -39,9 +40,10 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
   const canSend = can(admin, "outreach.send");
 
   const filters = { window, days, q: sp.q, contact };
-  const [result, coupons] = await Promise.all([
+  const [result, coupons, reminders] = await Promise.all([
     load(() => apiList<ExpiringRow>("/licences/expiring", { ...filters, page: pageNo, limit: 25 })),
     canLog ? load(() => apiGet<OfferCoupon[]>("/outreach/coupons")) : Promise.resolve(null),
+    outreach ? load(() => apiGet<RenewalReminderSettings>("/outreach/reminder-settings")) : Promise.resolve(null),
   ]);
   const couponList = coupons?.ok ? coupons.data : [];
 
@@ -62,6 +64,21 @@ export default async function LicencesPage({ searchParams }: { searchParams: Pro
           )
         }
       />
+
+      {reminders?.ok && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Automatic WhatsApp reminders</CardTitle>
+            <CardDescription>
+              Sends the approved renewal template to customers whose plan ends on the chosen days. At most one reminder per
+              customer per day (manual sends count); Apple plans are skipped. Checked every hour.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RenewalReminderSettingsForm settings={reminders.data} canManage={canSend} />
+          </CardContent>
+        </Card>
+      )}
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div className="flex rounded-full border bg-card p-0.5 text-xs">

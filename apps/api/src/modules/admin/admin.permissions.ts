@@ -20,7 +20,7 @@ export const ADMIN_PERMISSIONS = {
   'outreach.view': 'View renewal outreach history',
   'outreach.log': 'Log customer contacts and follow-ups',
   'outreach.export': 'Export renewal lists as CSV',
-  'outreach.send': 'Send WhatsApp renewal reminders',
+  'outreach.send': 'Send WhatsApp renewal reminders and set automatic ones',
   'referrals.view': 'View referrals and rewards',
   'referrals.manage': 'Change referral settings and adjust rewards',
   'ai.view': 'View AI usage and estimated cost',
@@ -210,6 +210,7 @@ export const ADMIN_PERMISSION_META: Record<
     label: 'Send renewal reminders',
     grants: [
       'Send the approved WhatsApp renewal reminder to a customer whose plan is expiring or expired',
+      'Turn automatic renewal reminders on or off and choose when they are sent',
     ],
     limits:
       'Only the fixed, approved template can be sent. Each send is logged as a contact and in the audit log.',

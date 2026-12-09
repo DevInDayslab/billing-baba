@@ -345,3 +345,9 @@ export type ReferralRow = {
   referrer: ReferralParty;
   referee: ReferralParty;
 };
+
+export type RenewalReminderSettings = {
+  enabled: boolean;
+  daysBefore: number[];
+  sendFromHour: number;
+};

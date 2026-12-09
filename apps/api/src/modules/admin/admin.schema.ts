@@ -170,6 +170,15 @@ export const adjustReferralRewardBodySchema = z.object({
   reason: z.string().trim().min(5).max(500),
 });
 
+export const updateRenewalReminderSettingsBodySchema = z
+  .object({
+    enabled: z.boolean(),
+    daysBefore: z.array(z.number().int().min(0).max(60)).min(1).max(6),
+    sendFromHour: z.number().int().min(0).max(22),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update.');
+
 export const forgotPasswordBodySchema = z.object({ email });
 export const resetPasswordWithTokenBodySchema = z.object({
   token: z.string().min(20).max(200),
