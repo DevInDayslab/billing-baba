@@ -112,6 +112,55 @@ export async function sendContentTemplate(
   }
 }
 
+export type MessageOutcome = {
+  state: 'sent' | 'failed' | 'pending';
+  errorCode: number | null;
+};
+
+/**
+ * Twilio accepts a message before WhatsApp delivers it, and reports some failures a moment later
+ * (63016: outside the 24-hour window). Polls the message briefly to see which it was.
+ * 'pending' means still queued after the polls; treat it as accepted.
+ */
+export async function awaitMessageOutcome(
+  creds: TwilioCreds,
+  messageSid: string,
+  fetchImpl: typeof fetch = fetch,
+  delaysMs: number[] = [800, 1500, 2000],
+  sleep: (ms: number) => Promise<void> = (ms) =>
+    new Promise((r) => setTimeout(r, ms)),
+): Promise<MessageOutcome> {
+  for (const delay of delaysMs) {
+    await sleep(delay);
+    try {
+      const res = await fetchImpl(
+        `https://api.twilio.com/2010-04-01/Accounts/${creds.accountSid}/Messages/${messageSid}.json`,
+        { headers: { authorization: auth(creds) } },
+      );
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        status?: string;
+        error_code?: number | string | null;
+      };
+      const code =
+        data.error_code == null || data.error_code === ''
+          ? null
+          : Number(data.error_code);
+      if (data.status === 'failed' || data.status === 'undelivered')
+        return { state: 'failed', errorCode: code };
+      if (
+        data.status === 'sent' ||
+        data.status === 'delivered' ||
+        data.status === 'read'
+      )
+        return { state: 'sent', errorCode: null };
+    } catch {
+      /* try again */
+    }
+  }
+  return { state: 'pending', errorCode: null };
+}
+
 /** Sends a file (PDF, image) by public link with a caption. Returns the message SID, or null on failure. */
 export async function sendMediaMessage(
   creds: TwilioCreds,

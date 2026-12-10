@@ -284,10 +284,16 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
         const resolved = await resolveShortLink(token);
         if (!resolved) return reply.status(410).send({ error: 'Link expired' });
         const key = storageKeyOf(resolved);
-        const target = key
-          ? (await provider.createDownloadUrl({ key, expiresInSeconds: 300 }))
-              .url
-          : resolved;
+        let target = resolved;
+        if (key) {
+          try {
+            target = (
+              await provider.createDownloadUrl({ key, expiresInSeconds: 300 })
+            ).url;
+          } catch {
+            return reply.status(404).send({ error: 'File not found' });
+          }
+        }
         const upstream = await fetch(target, {
           signal: AbortSignal.timeout(300_000),
         });
