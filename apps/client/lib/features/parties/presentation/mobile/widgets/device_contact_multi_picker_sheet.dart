@@ -11,7 +11,11 @@ Future<List<DeviceContactEntry>?> showDeviceContactMultiPickerSheet(
   return showMobileBottomSheet<List<DeviceContactEntry>>(
     context: context,
     title: 'Select contacts',
-    maxHeightFraction: 0.92,
+    // Fixed height + no outer scroll view: the body uses an Expanded list,
+    // which needs bounded height (inside the default SingleChildScrollView
+    // it fails layout and the list + import button render blank).
+    heightFraction: 0.92,
+    scrollBody: false,
     builder: (_) => const _DeviceContactMultiPickerBody(),
   );
 }
@@ -110,44 +114,62 @@ class _DeviceContactMultiPickerBodyState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            0,
-            AppSpacing.md,
-            AppSpacing.sm,
-          ),
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
           child: MobileSearchField(
             controller: _searchController,
             hint: 'Search contacts',
             onChanged: (_) {},
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Row(
-            children: [
-              TextButton(
-                onPressed: filtered.isEmpty
-                    ? null
-                    : () => _toggleAllFiltered(!allSelected),
-                child: Text(allSelected ? 'Clear all' : 'Select all'),
+        Row(
+          children: [
+            TextButton(
+              onPressed: filtered.isEmpty
+                  ? null
+                  : () => _toggleAllFiltered(!allSelected),
+              child: Text(allSelected ? 'Clear all' : 'Select all'),
+            ),
+            const Spacer(),
+            Text(
+              '${_selected.length} selected',
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
               ),
-              const Spacer(),
-              Text(
-                '${_selected.length} selected',
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         Expanded(
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-              ? Center(child: Text(_error!))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      TextButton(
+                        onPressed: _loadContacts,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : filtered.isEmpty
+              ? Center(
+                  child: Text(
+                    _contacts.isEmpty
+                        ? 'No contacts found on this device'
+                        : 'No contacts match your search',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                )
               : ListView.builder(
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
@@ -173,13 +195,11 @@ class _DeviceContactMultiPickerBodyState
                   },
                 ),
         ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: FilledButton(
-              onPressed: _selected.isEmpty ? null : _submit,
-              child: Text('Import ${_selected.length} contacts'),
-            ),
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.md),
+          child: FilledButton(
+            onPressed: _selected.isEmpty ? null : _submit,
+            child: Text('Import ${_selected.length} contacts'),
           ),
         ),
       ],
