@@ -1,13 +1,22 @@
 import type { AppConfig } from '../../../config/app_config';
 import { getDb } from '../../../db/client';
+import { formatInrAmount } from '../../../notifications';
 import { resolveStorageProvider } from '../../../providers/storage';
 import { ItemService } from '../../inventory/item.service';
 import { InvoiceArtifactService } from '../../invoice-artifacts/invoice-artifact.service';
 import { InvoiceShareService } from '../../invoice-share/invoice-share.service';
 import { PurchaseDocumentService } from '../../purchases/purchase-document.service';
 import { PurchasePdfService } from '../../purchases/purchase-pdf.service';
-import { documentFileName, namedFileLink } from '../../whatsapp/file-names';
-import { sendMediaMessage } from '../../whatsapp/twilio-api';
+import {
+  dlPath,
+  documentFileName,
+  namedFileLink,
+} from '../../whatsapp/file-names';
+import { createStorageShortLink } from '../../whatsapp/short-links';
+import {
+  sendContentTemplate,
+  sendMediaMessage,
+} from '../../whatsapp/twilio-api';
 import type { ToolContext } from '../tool-registry';
 import type { CommercePorts } from './types';
 
@@ -20,7 +29,12 @@ export type ShareTarget = {
   partyName: string;
   partyMobile: string | null;
   total: string;
+  /** Bill date (ISO), for the purchase bill template. */
+  date?: string;
 };
+
+/** How long the "View Bill" button in the template message keeps working. */
+const TEMPLATE_LINK_TTL_MS = 30 * 24 * 60 * 60_000;
 
 export interface SharePorts {
   find(ctx: ToolContext, number: string): Promise<ShareTarget | null>;
@@ -71,6 +85,7 @@ export function createSharePorts(
             party_id: string | null;
             status: string;
             total_amount: string | number;
+            document_date?: string;
           }
         | undefined;
       if (!hit?.party_id) return null;
@@ -84,6 +99,7 @@ export function createSharePorts(
         partyName: party?.name ?? 'Supplier',
         partyMobile: party?.mobile ?? null,
         total: String(hit.total_amount),
+        date: hit.document_date,
       };
     },
 
@@ -101,6 +117,7 @@ export function createSharePorts(
 
       // The PDF itself, rebuilt now so it shows the current status and look.
       let url: string | null = null;
+      let storageKey: string | null = null;
       if (t.kind === 'sales') {
         const made = await new InvoiceArtifactService({ config }).ensurePdf(
           ctx.businessId,
@@ -124,18 +141,16 @@ export function createSharePorts(
               .name,
         }).downloadLink(ctx.businessId, ctx.accountId, t.id);
         url = made.url;
+        storageKey = made.key;
       }
       if (!url) return { ok: false, reason: 'The PDF could not be prepared' };
 
       const label = DOC_WORD[t.type] ?? 'Document';
+      const fileName = documentFileName(t.type, t.number, t.partyName);
       const sid = await sendMediaMessage(creds, {
         from: config.twilioPhoneNumber,
         to: `+91${digits}`,
-        mediaUrl: await namedFileLink(
-          config,
-          url,
-          documentFileName(t.type, t.number, t.partyName),
-        ),
+        mediaUrl: await namedFileLink(config, url, fileName),
         body: `${label} ${t.number} from ${businessName}`,
       });
       if (sid) return { ok: true };
@@ -157,6 +172,28 @@ export function createSharePorts(
               reason: r.error?.message ?? 'WhatsApp did not accept it',
             };
       }
+      // Suppliers get the approved purchase bill template, whose button opens the PDF.
+      const contentSid = config.twilioContentSidPurchaseBillNotification;
+      if (contentSid && storageKey && t.date) {
+        const token = await createStorageShortLink(
+          storageKey,
+          TEMPLATE_LINK_TTL_MS,
+        );
+        const templateSid = await sendContentTemplate(creds, {
+          from: config.twilioPhoneNumber,
+          to: `+91${digits}`,
+          contentSid,
+          variables: {
+            '1': t.partyName,
+            '2': businessName,
+            '3': t.number,
+            '4': formatBillDate(t.date),
+            '5': formatInrAmount(t.total),
+            '6': dlPath(token, fileName),
+          },
+        });
+        if (templateSid) return { ok: true };
+      }
       return {
         ok: false,
         reason:
@@ -164,6 +201,18 @@ export function createSharePorts(
       };
     },
   };
+}
+
+/** "10 Dec 2026" */
+function formatBillDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Kolkata',
+  });
 }
 
 const DOC_WORD: Record<string, string> = {

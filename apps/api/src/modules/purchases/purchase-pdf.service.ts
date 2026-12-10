@@ -245,7 +245,7 @@ export class PurchasePdfService {
     businessId: string,
     accountId: string,
     purchaseId: string,
-  ): Promise<{ url: string; fileName: string }> {
+  ): Promise<{ url: string; fileName: string; key: string }> {
     const { provider, config } = this.deps;
     const { buffer, fileName } = await this.render(
       businessId,
@@ -269,6 +269,6 @@ export class PurchasePdfService {
       key,
       expiresInSeconds: 3600,
     });
-    return { url: link.url, fileName };
+    return { url: link.url, fileName, key };
   }
 }
