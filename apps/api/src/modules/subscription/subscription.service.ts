@@ -11,6 +11,7 @@ import { CouponRepository } from '../coupons/coupon.repository';
 import { paiseToRupeesString } from '../coupons/coupon.rules';
 import { type CouponPreview, CouponService } from '../coupons/coupon.service';
 import { ReferralService } from '../referrals/referral.service';
+import { computePaidTermExpiry } from './paid-term';
 import { RazorpayService } from './razorpay.service';
 import {
   PLAN_DISPLAY_NAMES,
@@ -639,17 +640,25 @@ export class SubscriptionService {
     const oldPlan = account.currentPlan;
     const newPlan = subscription.plan;
     const startsAt = paidAt;
-    const expiresAt = new Date(startsAt);
-    expiresAt.setDate(expiresAt.getDate() + catalogPlan.durationDays);
 
     // Referral days earned while there was no self-managed licence to extend.
     const referralBonusDays = await ReferralService.consumeBanked(
       repo.db,
       payment.accountId,
     );
-    if (referralBonusDays > 0) {
-      expiresAt.setDate(expiresAt.getDate() + referralBonusDays);
-    }
+
+    // Advance renewal: a purchase made while a licence is still active is
+    // added after its current expiry, never replacing the remaining days.
+    const { expiresAt, carriedOverFrom } = computePaidTermExpiry({
+      paidAt,
+      durationDays: catalogPlan.durationDays,
+      bonusDays: referralBonusDays,
+      current: {
+        plan: account.currentPlan,
+        status: account.planStatus,
+        expiresAt: account.planExpiresAt,
+      },
+    });
 
     await repo.expireActiveSubscriptionsForAccount(
       payment.accountId,
@@ -688,6 +697,12 @@ export class SubscriptionService {
         subscriptionId: subscription.id,
         planCatalogId: catalogPlan.id,
         ...(referralBonusDays > 0 ? { referralBonusDays } : {}),
+        ...(carriedOverFrom
+          ? {
+              advanceRenewal: true,
+              previousExpiresAt: carriedOverFrom.toISOString(),
+            }
+          : {}),
         ...(payment.couponCode
           ? {
               couponCode: payment.couponCode,

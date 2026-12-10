@@ -231,13 +231,34 @@ describe.skipIf(!TEST_DB)('Refer & Earn (integration)', () => {
     });
     expect(order.amount).toBeGreaterThan(0);
 
-    // Used once: another purchase does not add them again.
+    // Used once: another purchase (an advance renewal) adds only the plan's
+    // days after the current expiry, not the banked days again.
     const second = await buy(subs, referrer);
     const exp2 = (await expiryOf(referrer)) as Date;
-    expect(
-      Math.abs(exp2.getTime() - (Date.now() + plan.durationDays * DAY)),
-    ).toBeLessThan(60_000);
+    expect(exp2.getTime() - expiry.getTime()).toBe(plan.durationDays * DAY);
     expect(second.payId).toBeTruthy();
+  });
+
+  test('advance renewal stacks the new term after the current expiry', async () => {
+    const subs = makeService();
+    const buyer = await newAccount();
+    await buy(subs, buyer);
+    const first = (await expiryOf(buyer)) as Date;
+
+    await buy(subs, buyer);
+    const second = (await expiryOf(buyer)) as Date;
+    expect(second.getTime() - first.getTime()).toBe(plan.durationDays * DAY);
+
+    // The active subscription row (purchase/renewal dates) matches the account.
+    const current = await subs.getCurrent(buyer);
+    expect(current.expiresAt).toBe(second.toISOString());
+    expect(current.renewalDate).toBe(second.toISOString());
+
+    const [h] = (await db().execute(
+      sql`select metadata from subscription_history where account_id = ${buyer}::uuid and event = 'RENEWED' order by created_at desc limit 1`,
+    )) as unknown as { metadata: Record<string, unknown> }[];
+    expect(h?.metadata.advanceRenewal).toBe(true);
+    expect(h?.metadata.previousExpiresAt).toBe(first.toISOString());
   });
 
   test('per-referrer cap trims and then stops rewards', async () => {
