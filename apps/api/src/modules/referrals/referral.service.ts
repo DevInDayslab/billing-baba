@@ -9,6 +9,8 @@ import {
   decideApply,
   generateReferralCode,
   normalizeReferralCode,
+  REFERRAL_CAP_WINDOW_DAYS,
+  REFERRAL_MAX_REWARD_DAYS,
 } from './referral.rules';
 
 type Row = Record<string, unknown>;
@@ -28,7 +30,7 @@ export type ReferralSettings = {
 const DEFAULT_SETTINGS: ReferralSettings = {
   enabled: true,
   rewardDays: 30,
-  maxTotalRewardDays: null,
+  maxTotalRewardDays: REFERRAL_MAX_REWARD_DAYS,
   applyWindowDays: 14,
 };
 
@@ -264,7 +266,8 @@ export class ReferralService {
     const [earned] = rows<Row>(
       await db.execute(sql`
         select coalesce(sum(reward_days), 0) as days from referrals
-        where referrer_account_id = ${referrerId}::uuid and reward_state in ('applied','banked')`),
+        where referrer_account_id = ${referrerId}::uuid and reward_state in ('applied','banked')
+          and rewarded_at > now() - make_interval(days => ${REFERRAL_CAP_WINDOW_DAYS}::int)`),
     );
     const reward = computeReward({
       rewardDays: settings.rewardDays,

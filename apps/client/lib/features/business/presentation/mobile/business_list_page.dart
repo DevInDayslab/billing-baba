@@ -79,11 +79,7 @@ class _MobileBusinessListPageState
     unawaited(ref.read(mobileBusinessPickerProvider.notifier).refresh());
   }
 
-  Future<void> _onDeleteAccount() => DeleteAccountFlow.start(
-    context,
-    ref,
-    onDeleted: () => ref.read(mobileBusinessSelectionProvider.notifier).reset(),
-  );
+  Future<void> _onDeleteAccount() => DeleteAccountFlow.start(context, ref);
 
   Future<void> _onLogout() async {
     final confirmed = await showDialog<bool>(

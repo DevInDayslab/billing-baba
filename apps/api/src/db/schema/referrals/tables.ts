@@ -75,8 +75,8 @@ export const referralSettings = pgTable('referral_settings', {
   id: text('id').primaryKey().default('default'),
   enabled: boolean('enabled').notNull().default(true),
   rewardDays: integer('reward_days').notNull().default(30),
-  /** Cap on total reward days one referrer can earn; null = no cap (open question in the scope doc). */
-  maxTotalRewardDays: integer('max_total_reward_days'),
+  /** Reward days one referrer can earn per rolling 365 days; never above 60 (enforced in referral.rules). */
+  maxTotalRewardDays: integer('max_total_reward_days').default(60),
   /** How long after signing up an account may still enter a referral code. */
   applyWindowDays: integer('apply_window_days').notNull().default(14),
   updatedAt: timestamptz('updated_at').notNull().defaultNow(),

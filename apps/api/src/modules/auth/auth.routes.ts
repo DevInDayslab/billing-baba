@@ -14,7 +14,23 @@ export function createAuthRoutes(config: AppConfig): FastifyPluginAsync {
     app.post('/refresh', controller.refresh);
     app.post('/logout', { preHandler: authenticate }, controller.logout);
     app.get('/me', { preHandler: authenticate }, controller.me);
+    // Account deletion: OTP-verified, carried out after a cooling-off period.
     app.delete('/me', { preHandler: authenticate }, controller.deleteAccount);
+    app.post(
+      '/me/deletion',
+      { preHandler: authenticate },
+      controller.deleteAccount,
+    );
+    app.get(
+      '/me/deletion',
+      { preHandler: authenticate },
+      controller.accountDeletionStatus,
+    );
+    app.post(
+      '/me/cancel-deletion',
+      { preHandler: authenticate },
+      controller.cancelAccountDeletion,
+    );
     app.patch(
       '/me/contact',
       { preHandler: authenticate },

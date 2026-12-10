@@ -45,8 +45,8 @@ export function ReferralSettingsForm({ settings, canManage }: { settings: Referr
       <Field label="Reward days per paid referral" htmlFor="rewardDays">
         <Input id="rewardDays" name="rewardDays" type="number" min={1} max={365} defaultValue={settings.rewardDays} required disabled={!canManage} />
       </Field>
-      <Field label="Max reward days per referrer" htmlFor="cap" hint="Leave empty for no cap.">
-        <Input id="cap" name="cap" type="number" min={1} max={3650} defaultValue={settings.maxTotalRewardDays ?? ""} disabled={!canManage} />
+      <Field label="Max reward days per referrer per year" htmlFor="cap" hint="Up to 60 (two 30-day referrals a year). Leave empty for 60.">
+        <Input id="cap" name="cap" type="number" min={1} max={60} defaultValue={settings.maxTotalRewardDays ?? ""} disabled={!canManage} />
       </Field>
       <Field label="Days after sign-up to enter a code" htmlFor="window">
         <Input id="window" name="window" type="number" min={1} max={365} defaultValue={settings.applyWindowDays} required disabled={!canManage} />

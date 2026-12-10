@@ -288,6 +288,32 @@ describe.skipIf(!TEST_DB)('Refer & Earn (integration)', () => {
     }
   });
 
+  test('default cap: at most 60 days (two referrals) per rolling year', async () => {
+    const svc = new ReferralService(db());
+    const subs = makeService();
+    const referrer = await newAccount();
+    const code = await svc.ensureCode(referrer);
+    const days: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const referee = await newAccount();
+      await svc.apply(referee, code);
+      await buy(subs, referee);
+      const v = await svc.overview(referrer);
+      days.push(v.stats.daysEarned + v.stats.daysWaiting);
+    }
+    expect(days).toEqual([30, 60, 60]);
+
+    // Once the earlier rewards are over a year old, the referrer can earn again.
+    await db().execute(
+      sql`update referrals set rewarded_at = now() - interval '366 days' where referrer_account_id = ${referrer}::uuid and reward_days > 0`,
+    );
+    const referee = await newAccount();
+    await svc.apply(referee, code);
+    await buy(subs, referee);
+    const v = await svc.overview(referrer);
+    expect(v.history.map((h) => h.rewardDays).sort()).toEqual([0, 30, 30, 30]);
+  });
+
   test('disabled programme rejects codes', async () => {
     const svc = new ReferralService(db());
     await db().execute(

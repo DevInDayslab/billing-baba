@@ -9,6 +9,7 @@ import 'package:billing_baba/core/shell/shell_system_back_scope.dart';
 import 'package:billing_baba/core/theme/app_scroll_behavior.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/auth/presentation/shared/account_deletion_banner.dart';
 import 'package:billing_baba/features/collaboration/application/account_company_access_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
@@ -616,6 +617,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                       if (showTopBar)
                         AppTopBar(showMenuButton: useOverlaySidebar),
                       const OfflineLicenceBanner(),
+                      const AccountDeletionBanner(),
                       Expanded(
                         child: _ScaledShellContent(child: widget.child),
                       ),

@@ -40,6 +40,10 @@ export const accounts = pgTable(
       .notNull()
       .default('active'),
     planExpiresAt: timestamptz('plan_expires_at'),
+    /** When the owner asked (with an OTP) for the account to be deleted. */
+    deletionRequestedAt: timestamptz('deletion_requested_at'),
+    /** When the deletion job erases the account; null when none is pending. */
+    scheduledDeletionAt: timestamptz('scheduled_deletion_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
@@ -110,6 +114,18 @@ export const refreshTokens = pgTable('refresh_tokens', {
   expiresAt: timestamptz('expires_at').notNull(),
   revokedAt: timestamptz('revoked_at'),
   createdAt: timestamptz('created_at').notNull().defaultNow(),
+});
+
+/**
+ * Hashes of the refresh tokens a deleted account still had, so a device that
+ * is still signed in learns the account was deleted (ACCOUNT_DELETED) instead
+ * of a generic invalid-token error. No link to a person; rows go once the
+ * token would have expired.
+ */
+export const deletedAccountSessions = pgTable('deleted_account_sessions', {
+  tokenHash: text('token_hash').primaryKey(),
+  expiresAt: timestamptz('expires_at').notNull(),
+  deletedAt: timestamptz('deleted_at').notNull().defaultNow(),
 });
 
 /** Server-only device trust for "Remember for 30 days" (survives logout). */

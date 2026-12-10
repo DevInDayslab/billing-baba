@@ -8,6 +8,7 @@ import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/auth/presentation/shared/delete_account_flow.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/application/company_list_backup_provider.dart';
@@ -1078,6 +1079,23 @@ class _BottomBar extends ConsumerWidget {
                     ],
                   ),
                 ),
+                TextButton(
+                  onPressed: () => DeleteAccountFlow.start(context, ref),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textSecondary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                  ),
+                  child: Text(
+                    'Delete account',
+                    style: captionStyle?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
                 TextButton(
                   onPressed: () async {
                     await ref.read(authProvider.notifier).logout();

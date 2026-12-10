@@ -16,6 +16,7 @@ import 'package:billing_baba/core/providers/business_scope_invalidation.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/core/services/session_cache_cleanup.dart';
+import 'package:billing_baba/features/auth/application/account_deleted_notice_provider.dart';
 import 'package:billing_baba/features/auth/models/auth_session.dart';
 import 'package:billing_baba/features/auth/models/auth_user.dart';
 import 'package:billing_baba/features/auth/models/business_summary.dart';
@@ -648,6 +649,7 @@ class Auth extends _$Auth {
           otpPhase: OtpPhase.idle,
           backendLoginCompleted: false,
         );
+        await _finishRemoteAccountDeletionIfFlagged();
         return;
       }
 
@@ -1561,6 +1563,7 @@ class Auth extends _$Auth {
           SwitchCompanyDebugLog.action(
             'session null + no token → unauthenticated',
           );
+          await _finishRemoteAccountDeletionIfFlagged();
           return;
         }
         SwitchCompanyDebugLog.action(
@@ -1724,34 +1727,49 @@ class Auth extends _$Auth {
     });
     AuthFlowLogger.reset();
     state = const AuthState(status: AuthStatus.unauthenticated);
+    await _finishRemoteAccountDeletionIfFlagged();
   }
 
-  /// Deletes the account on the server, then wipes all local data.
-  ///
-  /// If the server call fails this throws and leaves the session, tokens and
-  /// local data untouched so the user stays signed in and can retry.
-  Future<void> deleteAccount() async {
-    final service = await _service();
-    await service.deleteAccount();
+  /// When the server reported this account as deleted (its scheduled deletion
+  /// has run), wipes everything stored locally for it and raises the notice
+  /// shown on the login screen. Runs after the app is already signed out; safe to run
+  /// again (e.g. after a restart that interrupted an earlier wipe).
+  Future<void> _finishRemoteAccountDeletionIfFlagged() async {
+    final AuthService service;
+    try {
+      service = await _service();
+    } on Object {
+      return;
+    }
+    if (!service.hasAccountDeletedNotice) return;
 
+    // Credentials may still be around if the flag was set by a request whose
+    // refresh then failed on the network; finish signing out first.
+    await service.markAccountDeletedElsewhere();
+
+    // Stop sync passes from writing into the database while it is cleared.
+    SyncPauseGate.instance.pause();
     try {
       await ref.read(appDatabaseProvider).wipeAllData();
     } on Object catch (e, st) {
       LoggingService.instance.error(
-        'Local data wipe after deletion failed',
+        'Local data wipe after remote account deletion failed',
         e,
         st,
       );
+    } finally {
+      SyncPauseGate.instance.resume();
     }
-    ref.read(companySessionProvider.notifier).clear();
-    BusinessSelectionRetryGuard.reset();
-    AuthFlowLogger.reset();
-    state = const AuthState(status: AuthStatus.unauthenticated);
-    Future.microtask(() {
-      if (ref.mounted) {
-        invalidateAllBusinessScopedProviders(ref, includeBusinessList: true);
-      }
-    });
+    if (ref.mounted) {
+      ref.read(accountDeletedNoticeProvider.notifier).show();
+    }
+  }
+
+  /// The user has read the "account deleted" notice.
+  Future<void> acknowledgeAccountDeletedNotice() async {
+    ref.read(accountDeletedNoticeProvider.notifier).hide();
+    final service = await _service();
+    await service.clearAccountDeletedNotice();
   }
 
   Future<void> logout() async {

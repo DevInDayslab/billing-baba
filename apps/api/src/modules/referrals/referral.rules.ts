@@ -78,15 +78,33 @@ export function decideApply(ctx: ApplyContext): ApplyDecision {
   return { ok: true };
 }
 
-/** Days actually earned for one more referral, honouring the optional per-referrer cap. */
+/**
+ * Hard ceiling on free days one referrer can earn in any rolling window of
+ * REFERRAL_CAP_WINDOW_DAYS (60 days = two 30-day referrals a year). The admin
+ * setting can lower it but never raise it.
+ */
+export const REFERRAL_MAX_REWARD_DAYS = 60;
+export const REFERRAL_CAP_WINDOW_DAYS = 365;
+
+/** The cap actually enforced: the admin setting, never above the hard ceiling. */
+export function effectiveRewardCap(maxTotalRewardDays: number | null): number {
+  return maxTotalRewardDays === null
+    ? REFERRAL_MAX_REWARD_DAYS
+    : Math.min(maxTotalRewardDays, REFERRAL_MAX_REWARD_DAYS);
+}
+
+/**
+ * Days actually earned for one more referral. `earnedSoFar` is what the
+ * referrer earned in the last REFERRAL_CAP_WINDOW_DAYS.
+ */
 export function computeReward(input: {
   rewardDays: number;
   maxTotalRewardDays: number | null;
   earnedSoFar: number;
 }): { days: number; capped: boolean } {
   const { rewardDays, maxTotalRewardDays, earnedSoFar } = input;
-  if (maxTotalRewardDays === null) return { days: rewardDays, capped: false };
-  const room = Math.max(0, maxTotalRewardDays - earnedSoFar);
+  const cap = effectiveRewardCap(maxTotalRewardDays);
+  const room = Math.max(0, cap - earnedSoFar);
   const days = Math.min(rewardDays, room);
   return { days, capped: days < rewardDays };
 }

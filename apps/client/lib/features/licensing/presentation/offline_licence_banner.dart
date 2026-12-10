@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/auth/presentation/shared/account_deletion_banner.dart';
 import 'package:billing_baba/features/licensing/application/account_entitlements_provider.dart';
 import 'package:billing_baba/features/licensing/domain/offline_licence_policy.dart';
 import 'package:flutter/material.dart';
@@ -79,10 +80,21 @@ class MobileLicenceBannerLayout extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(offlineLicenceStateProvider) is LicenceFull) return child;
+    final licenceBanner =
+        ref.watch(offlineLicenceStateProvider) is! LicenceFull;
+    final deletionBanner = AccountDeletionBanner.isVisible(ref);
+    if (!licenceBanner && !deletionBanner) return child;
     return Column(
       children: [
-        const SafeArea(bottom: false, child: OfflineLicenceBanner()),
+        SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              if (licenceBanner) const OfflineLicenceBanner(),
+              if (deletionBanner) const AccountDeletionBanner(),
+            ],
+          ),
+        ),
         Expanded(
           child: MediaQuery.removePadding(
             context: context,

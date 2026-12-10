@@ -2,7 +2,6 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
-import { resolveStorageProvider } from '../../providers/storage/create-storage-provider';
 import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { licenceTokenFor } from '../../shared/entitlements/licence-token';
 import { AppError } from '../../shared/errors/app-error';
@@ -31,6 +30,7 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const DEVICE_TRUST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 import { ensureDemoCatalogIfEmpty } from '../../db/seed/demo-seeder';
+import { accountDeletedError } from '../../middleware/account-existence';
 import { createSampleBusiness } from '../../db/seed/sample-business';
 import {
   DEV_ACCOUNT_NAME,
@@ -540,6 +540,9 @@ export class AuthService {
     const stored = await this.repository.findRefreshTokenByHash(tokenHash);
 
     if (!stored) {
+      if (await this.repository.isDeletedAccountSession(tokenHash)) {
+        throw accountDeletedError();
+      }
       throw new AppError('INVALID_TOKEN', 'Invalid refresh token', 401);
     }
 
@@ -550,7 +553,7 @@ export class AuthService {
 
     const accountRow = await this.repository.findAccountById(stored.accountId);
     if (!accountRow) {
-      throw new AppError('INVALID_TOKEN', 'Account not found', 401);
+      throw accountDeletedError();
     }
 
     const memberships = await this.repository.findMembershipsByAccountId(
@@ -611,7 +614,7 @@ export class AuthService {
       payload.account_id,
     );
     if (!accountRow) {
-      throw new AppError('NOT_FOUND', 'Account not found', 404);
+      throw accountDeletedError();
     }
 
     const memberships = await this.repository.findMembershipsByAccountId(
@@ -663,33 +666,6 @@ export class AuthService {
         this.config.licenceSigning ?? null,
       ),
     };
-  }
-
-  async deleteAccount(payload: JwtAccessPayload): Promise<void> {
-    const accountId = payload.account_id;
-    const accountRow = await this.repository.findAccountById(accountId);
-    if (!accountRow) {
-      throw new AppError('NOT_FOUND', 'Account not found', 404);
-    }
-
-    // One transaction: either everything is deleted or nothing is.
-    const objects = await this.repository.purgeAccount(accountId);
-
-    // Uploaded files are removed after commit; a failure here must not
-    // resurrect the account, so it is logged for follow-up instead.
-    const storage = resolveStorageProvider(this.config);
-    if (storage) {
-      for (const object of objects) {
-        try {
-          await storage.delete(object.storageKey);
-        } catch (error) {
-          this.app.log.error(
-            { err: error, storageKey: object.storageKey },
-            'account deletion: failed to delete stored object',
-          );
-        }
-      }
-    }
   }
 
   async updateAccountContact(

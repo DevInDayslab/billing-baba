@@ -1,7 +1,31 @@
 # Account deletion
 
-`DELETE /api/v1/auth/me` permanently deletes the signed-in account in **one database transaction**
-(`src/modules/auth/account-purge.ts`). If anything fails the transaction rolls back and the account is untouched.
+Deleting an account takes two steps, so a stolen phone or an unlocked app cannot wipe a business:
+
+1. **Request, with an OTP.** `POST /api/v1/auth/me/deletion` (also `DELETE /api/v1/auth/me`) needs proof that the
+   caller controls the account's mobile number: `{ "access_token": "<MSG91 OTP access token>" }`, verified with MSG91
+   and matched against the account's number, or `{ "review_otp": "…" }` for the App Review account only. A signed-in
+   session alone is refused (`400 OTP_REQUIRED`); a wrong OTP or another number's OTP gets `403`, and repeated failures
+   are throttled (`429`). The app's mock OTP token is accepted only while dev login is enabled (never in production).
+2. **Cooling-off period.** The account is scheduled for deletion `ACCOUNT_DELETION_GRACE_DAYS` (7) days later
+   (`accounts.scheduled_deletion_at`). Asking again keeps the original date. Until then everything keeps working; the
+   app shows a banner with **Cancel deletion**, which also needs an OTP (`POST /api/v1/auth/me/cancel-deletion`).
+   `GET /api/v1/auth/me/deletion` returns the pending date (or `null`).
+
+Company passcodes (app lock / edit-delete PIN) are not asked for: they are per company and per device, never reach
+the server, and can themselves be reset with an OTP, so the OTP is the real proof of ownership.
+
+`account-deletion.scheduler.ts` runs shortly after startup and then hourly, and erases every account whose date has
+passed in **one database transaction** per account (`src/modules/auth/account-purge.ts`). If anything fails the
+transaction rolls back, the account is untouched, and it is retried on the next run (`account deletion: failed to
+erase account`).
+
+## Other signed-in devices
+When the account is erased, the hashes of its live refresh tokens are kept in `deleted_account_sessions` (no link to a
+person; removed once the token would have expired). Every authenticated request checks the account still exists
+(cached 30 s per account). Any device still signed in therefore gets `401 ACCOUNT_DELETED` on its next request or
+token refresh; the app then signs out, wipes its local database and tells the user the account was deleted. A device
+that was offline does this when it next connects.
 
 ## Deleted
 - The account, all of its user/membership rows, refresh tokens and device-trust tokens.

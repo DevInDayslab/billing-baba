@@ -785,6 +785,27 @@
       "when": 1792000000000,
       "tag": "0111_renewal_reminder_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1792010000000,
+      "tag": "0112_deleted_account_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1792020000000,
+      "tag": "0113_account_deletion_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1792030000000,
+      "tag": "0114_referral_yearly_cap",
+      "breakpoints": true
     }
   ]
 }
