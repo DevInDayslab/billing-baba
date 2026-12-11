@@ -8,6 +8,12 @@ export type JwtAccessPayload = {
   user_id?: string;
   business_id?: string;
   role?: UserRole;
+  /**
+   * When the session's sign-in (or refresh) issued this token, in ms. Tells
+   * a sign-in made after an account deletion request from sessions that
+   * predate it. Absent from tokens issued by older servers.
+   */
+  issued_at_ms?: number;
 };
 
 export type AccountRecord = {
@@ -64,6 +70,14 @@ export type AuthSessionResponse = {
   device_trust_token?: string;
   /** ISO 8601 absolute expiry for device trust (30 days from issuance). */
   device_trust_expires_at?: string;
+  /**
+   * Set when the account is scheduled for deletion. The session can then only
+   * cancel the deletion (POST /auth/me/cancel-deletion) or sign out.
+   */
+  account_deletion?: {
+    scheduled_deletion_at: string;
+    grace_days: number;
+  };
 };
 
 export type MeResponse = {

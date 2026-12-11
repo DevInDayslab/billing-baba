@@ -4,6 +4,7 @@ import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/account_deletion_provider.dart';
+import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/auth/data/account_deletion_repository.dart';
 import 'package:billing_baba/features/auth/presentation/shared/account_owner_otp_dialog.dart';
 import 'package:dio/dio.dart';
@@ -16,8 +17,9 @@ import 'package:intl/intl.dart';
 ///
 /// 1. the user reads what will be deleted and types DELETE;
 /// 2. an OTP sent to the account's mobile number proves it is the owner;
-/// 3. the server schedules the deletion after a cooling-off period, during
-///    which the owner can cancel (again with an OTP).
+/// 3. the server schedules the deletion after a cooling-off period and signs
+///    the account out on every device. Signing in again during that period
+///    asks whether to cancel the deletion (see PendingAccountDeletionListener).
 ///
 /// When the period ends the server erases the account; every signed-in device
 /// is then signed out, wiped and told why (see AccountDeletedNoticeListener).
@@ -72,8 +74,35 @@ abstract final class DeleteAccountFlow {
     );
     final scheduledAt = status?.scheduledAt;
     if (scheduledAt != null && context.mounted) {
-      await showScheduled(context, ref, scheduledAt);
+      await _showSignedOut(context, scheduledAt);
+      // The account cannot be used while it waits to be deleted.
+      await ref.read(authProvider.notifier).logout();
     }
+  }
+
+  /// Deletion is scheduled and this device is about to be signed out.
+  static Future<void> _showSignedOut(BuildContext context, DateTime at) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.schedule, size: 32),
+        title: const Text('Account deletion scheduled'),
+        content: Text(
+          'Your account and all its data will be permanently deleted on '
+          '${formatDate(at)}.\n\n'
+          'You will now be signed out on all your devices. If you change '
+          'your mind, sign in again before then: signing in cancels the '
+          'deletion.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('OK, sign me out'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Asks for an OTP, then cancels the pending deletion.
@@ -192,8 +221,7 @@ abstract final class DeleteAccountFlow {
         content: Text(
           'Your account and all its data will be permanently deleted on '
           '${formatDate(at)}.\n\n'
-          'Until then everything keeps working, and you can cancel at any '
-          'time (an OTP is needed).',
+          'You can cancel it now (an OTP is needed).',
         ),
         actions: [
           TextButton(
@@ -260,7 +288,8 @@ class _ConfirmDialogState extends State<_ConfirmDialog> {
           const SizedBox(height: 12),
           Text(
             'For your safety, the deletion happens $days after you confirm '
-            'with an OTP. You can cancel at any time before then. After that '
+            'with an OTP. You will be signed out on all devices right away; '
+            'signing in again before then cancels the deletion. After that '
             'it cannot be undone.',
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),

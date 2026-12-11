@@ -4,6 +4,8 @@ import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/platform/desktop_menu_actions.dart';
 import 'package:billing_baba/core/router/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/app_lock/application/app_lock_controller.dart';
+import 'package:billing_baba/features/app_lock/domain/app_lock_state.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/dashboard/application/shell_sidebar_provider.dart';
 import 'package:billing_baba/features/dashboard/presentation/desktop/widgets/dashboard_typography.dart';
@@ -136,7 +138,7 @@ class _TopBarActions extends ConsumerWidget {
   }
 }
 
-enum _TopBarOverflowAction { settings, logout }
+enum _TopBarOverflowAction { lock, settings, logout }
 
 class _TopBarOverflowMenu extends ConsumerWidget {
   const _TopBarOverflowMenu();
@@ -146,6 +148,10 @@ class _TopBarOverflowMenu extends ConsumerWidget {
     final auth = ref.watch(authProvider);
     final canSettings = DesktopMenuActions.canUseBusinessActions(auth);
     final canLogout = DesktopMenuActions.canLogout(auth);
+    // Unlocked means the company has a passcode and it was entered.
+    final canLock = ref.watch(
+      appLockProvider.select((s) => s.status == AppLockStatus.unlocked),
+    );
 
     return PopupMenuButton<_TopBarOverflowAction>(
       tooltip: 'More options',
@@ -158,6 +164,8 @@ class _TopBarOverflowMenu extends ConsumerWidget {
       ),
       onSelected: (action) {
         switch (action) {
+          case _TopBarOverflowAction.lock:
+            ref.read(appLockProvider.notifier).lock();
           case _TopBarOverflowAction.settings:
             DesktopMenuActions.openSettings(ref);
           case _TopBarOverflowAction.logout:
@@ -165,6 +173,12 @@ class _TopBarOverflowMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
+        if (canLock)
+          const PopupMenuItem<_TopBarOverflowAction>(
+            value: _TopBarOverflowAction.lock,
+            height: 40,
+            child: Text('Lock'),
+          ),
         PopupMenuItem<_TopBarOverflowAction>(
           value: _TopBarOverflowAction.settings,
           enabled: canSettings,

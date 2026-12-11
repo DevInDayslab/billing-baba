@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
@@ -1130,76 +1131,107 @@ class _AssuranceChip extends StatelessWidget {
 class _HeroPreview extends StatelessWidget {
   const _HeroPreview();
 
+  static const _verticalPadding = EdgeInsets.fromLTRB(
+    AppSpacing.md,
+    12,
+    AppSpacing.md,
+    10,
+  );
+  static const _logoSize = 40.0;
+  static const _taglineGap = 6.0;
+  static const double _tilesGap = AppSpacing.sm;
+
+  static const _titleStyle = TextStyle(
+    fontSize: 19,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textPrimary,
+  );
+  static const _taglineStyle = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+  static const _subtitleStyle = TextStyle(
+    fontSize: 13,
+    color: AppColors.textSecondary,
+  );
+
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 148),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xFFF7F8FA),
-          borderRadius: AppRadius.cardBorder,
-          border: Border.all(color: AppColors.divider),
-        ),
-        child: ClipRRect(
-          borderRadius: AppRadius.cardBorder,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                flex: 3,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    12,
-                    AppSpacing.md,
-                    10,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Image.asset(
-                            'assets/images/logo.png',
-                            width: 40,
-                            height: 40,
+    // The hero sits in an Expanded inside _PricingPanel, so it only gets the
+    // height left after the plan tabs and pricing card (which grows when the
+    // "Pro is active" banner shows). Rather than overflow, measure what each
+    // piece of copy needs at the current text scale and drop the
+    // lowest-priority pieces (device tiles → subtitle → tagline) until the
+    // rest fits. If not even the logo row fits, the card is omitted.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final layout = _HeroLayout.resolve(context, constraints.maxHeight);
+        if (layout == null) return const SizedBox.shrink();
+        return _buildCard(layout);
+      },
+    );
+  }
+
+  Widget _buildCard(_HeroLayout layout) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7F8FA),
+        borderRadius: AppRadius.cardBorder,
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: ClipRRect(
+        borderRadius: AppRadius.cardBorder,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 3,
+              child: Padding(
+                padding: _verticalPadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: layout.showTiles
+                      ? MainAxisAlignment.start
+                      : MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        Image.asset(
+                          'assets/images/logo.png',
+                          width: _logoSize,
+                          height: _logoSize,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        const Flexible(
+                          child: Text(
+                            'Billing Baba',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _titleStyle,
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          const Flexible(
-                            child: Text(
-                              'Billing Baba',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
+                        ),
+                      ],
+                    ),
+                    if (layout.showTagline) ...[
+                      const SizedBox(height: _taglineGap),
                       const Text(
                         'Works on every device',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
+                        style: _taglineStyle,
                       ),
+                    ],
+                    if (layout.showSubtitle)
                       const Text(
                         'One subscription — sync across your team.',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
+                        style: _subtitleStyle,
                       ),
+                    if (layout.showTiles) ...[
                       const Spacer(),
+                      const SizedBox(height: _tilesGap),
                       const Row(
                         children: [
                           Expanded(
@@ -1225,33 +1257,33 @@ class _HeroPreview extends StatelessWidget {
                         ],
                       ),
                     ],
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadius.cardBorder,
+                    border: Border.all(
+                      color: AppColors.divider.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: AppRadius.cardBorder,
+                    child: Image.asset(
+                      'assets/images/login.png',
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0.85, 0.5),
+                    ),
                   ),
                 ),
               ),
-              Expanded(
-                flex: 2,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: AppRadius.cardBorder,
-                      border: Border.all(
-                        color: AppColors.divider.withValues(alpha: 0.8),
-                      ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: AppRadius.cardBorder,
-                      child: Image.asset(
-                        'assets/images/login.png',
-                        fit: BoxFit.cover,
-                        alignment: const Alignment(0.85, 0.5),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1264,34 +1296,125 @@ class _DevicePlatformTile extends StatelessWidget {
   final IconData icon;
   final String label;
 
+  static const verticalPadding = 10.0;
+  static const borderWidth = 1.0;
+  static const iconSize = 18.0;
+  static const labelStyle = TextStyle(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 6,
+        vertical: verticalPadding,
+      ),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.mdBorder,
+        // Default width is 1px; keep [borderWidth] in sync if this changes.
         border: Border.all(color: AppColors.chipBorder),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 18, color: AppColors.primary),
+          Icon(icon, size: iconSize, color: AppColors.primary),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
+              style: labelStyle,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Which optional parts of [_HeroPreview] fit in the height it is given.
+///
+/// Heights are measured with the ambient text style and text scaler, so the
+/// decision follows font, platform and accessibility text size instead of
+/// hard-coded pixel breakpoints.
+class _HeroLayout {
+  const _HeroLayout({
+    required this.showTagline,
+    required this.showSubtitle,
+    required this.showTiles,
+  });
+
+  final bool showTagline;
+  final bool showSubtitle;
+  final bool showTiles;
+
+  /// Returns null when not even the logo row fits.
+  static _HeroLayout? resolve(BuildContext context, double maxHeight) {
+    if (!maxHeight.isFinite) {
+      return const _HeroLayout(
+        showTagline: true,
+        showSubtitle: true,
+        showTiles: true,
+      );
+    }
+
+    final baseStyle = DefaultTextStyle.of(context).style;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+
+    double lineHeight(TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: 'Ag', style: baseStyle.merge(style)),
+        textScaler: scaler,
+        textDirection: direction,
+        maxLines: 1,
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height.ceilToDouble();
+    }
+
+    const padding = _HeroPreview._verticalPadding;
+    // The hero card's own 1px border sits outside the padded column.
+    const chrome = 2.0;
+
+    final header = math.max(
+      _HeroPreview._logoSize,
+      lineHeight(_HeroPreview._titleStyle),
+    );
+    final tagline =
+        _HeroPreview._taglineGap + lineHeight(_HeroPreview._taglineStyle);
+    final subtitle = lineHeight(_HeroPreview._subtitleStyle);
+    final tiles =
+        _HeroPreview._tilesGap +
+        2 *
+            (_DevicePlatformTile.verticalPadding +
+                _DevicePlatformTile.borderWidth) +
+        math.max(
+          _DevicePlatformTile.iconSize,
+          lineHeight(_DevicePlatformTile.labelStyle),
+        );
+
+    var used = padding.vertical + chrome + header;
+    if (used > maxHeight) return null;
+
+    // Add optional pieces in priority order; stop at the first that doesn't
+    // fit so lower-priority content never shows while higher-priority is cut.
+    final showTagline = used + tagline <= maxHeight;
+    if (showTagline) used += tagline;
+    final showSubtitle = showTagline && used + subtitle <= maxHeight;
+    if (showSubtitle) used += subtitle;
+    final showTiles = showSubtitle && used + tiles <= maxHeight;
+
+    return _HeroLayout(
+      showTagline: showTagline,
+      showSubtitle: showSubtitle,
+      showTiles: showTiles,
     );
   }
 }

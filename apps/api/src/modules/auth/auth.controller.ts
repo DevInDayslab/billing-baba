@@ -5,8 +5,8 @@ import { AppError } from '../../shared/errors/app-error';
 import { sendData } from '../../shared/http/response';
 import type { ApiDataResponse } from '../../shared/types';
 import {
-  type AccountDeletionStatus,
   AccountDeletionService,
+  type AccountDeletionStatus,
 } from './account-deletion.service';
 import {
   accountDeletionVerificationSchema,
@@ -47,6 +47,12 @@ function parseDeletionVerification(body: unknown) {
     );
   }
   return parsed.data;
+}
+
+function hasDeletionVerification(body: unknown): boolean {
+  if (body == null || typeof body !== 'object') return false;
+  const record = body as Record<string, unknown>;
+  return record.access_token != null || record.review_otp != null;
 }
 
 export function createAuthController(config: AppConfig) {
@@ -179,10 +185,14 @@ export function createAuthController(config: AppConfig) {
       reply: FastifyReply,
     ): Promise<ApiDataResponse<AccountDeletionStatus>> => {
       const payload = request.user as JwtAccessPayload;
-      const verification = parseDeletionVerification(request.body);
+      // A session signed in after the request may cancel without a new OTP.
+      const verification = hasDeletionVerification(request.body)
+        ? parseDeletionVerification(request.body)
+        : null;
       const data = await new AccountDeletionService(config).cancelDeletion(
         payload.account_id,
         verification,
+        payload,
       );
       return sendData(reply, data);
     },

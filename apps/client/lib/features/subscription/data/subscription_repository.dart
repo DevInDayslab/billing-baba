@@ -81,7 +81,6 @@ class SubscriptionRepository {
       licenseType: metadata.licenseType,
       badge: metadata.badge,
       isPopular: metadata.isPopular,
-      features: featureNamesFor(planType),
       isActive: dto.isActive,
     );
   }

@@ -34,11 +34,13 @@ class PlansPricingView extends _$PlansPricingView {
 
   /// Frontend-only: refresh plans UI after a mock purchase.
   void applyLocalPurchase(CurrentSubscription current) {
-    final plans =
-        ref.read(subscriptionPlansProvider).value ??
-        SubscriptionLocalCatalog.plans();
+    final plans = ref.read(subscriptionPlansProvider).value;
+    if (plans == null) {
+      unawaited(reload(showLoading: false));
+      return;
+    }
     _syncChildProviders(plans: plans, current: current);
-    state = AsyncData(PlansPricingMapper.build(plans: plans, current: current));
+    state = AsyncData(PlansPricingMapper.build(plans: plans));
   }
 
   Future<PlansPricingViewData> _loadViewData() async {
@@ -54,25 +56,19 @@ class PlansPricingView extends _$PlansPricingView {
 
     _syncChildProviders(plans: plans, current: current);
 
-    return PlansPricingMapper.build(plans: plans, current: current);
+    return PlansPricingMapper.build(plans: plans);
   }
 
-  Future<List<SubscriptionPlan>> _loadPlans(SubscriptionService service) async {
-    try {
-      return await service.getPlans();
-    } on Object catch (error) {
-      if (_shouldUseLocalCatalog(error)) {
-        return SubscriptionLocalCatalog.plans();
-      }
-      throw error;
-    }
-  }
+  /// No offline fallback: plans and prices come only from the server, so an
+  /// unreachable server shows the error with Retry.
+  Future<List<SubscriptionPlan>> _loadPlans(SubscriptionService service) =>
+      service.getPlans();
 
   Future<CurrentSubscription> _loadCurrent(SubscriptionService service) async {
     try {
       return await service.getCurrent();
     } on Object catch (error) {
-      if (_shouldUseLocalCatalog(error) ||
+      if (_isServerUnreachable(error) ||
           error is SubscriptionValidationException) {
         return SubscriptionLocalCatalog.currentFallback();
       }
@@ -90,7 +86,7 @@ class PlansPricingView extends _$PlansPricingView {
     );
   }
 
-  bool _shouldUseLocalCatalog(Object error) {
+  bool _isServerUnreachable(Object error) {
     if (error is SubscriptionUnavailableException) return true;
     if (error is! DioException) return false;
 

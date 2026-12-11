@@ -13,6 +13,7 @@ import 'package:billing_baba/core/network/windows_cert_injector.dart';
 import 'package:billing_baba/core/platform/desktop_app_instance.dart';
 import 'package:billing_baba/core/platform/desktop_window_config.dart';
 import 'package:billing_baba/core/platform/windows_webview_environment.dart';
+import 'package:billing_baba/core/providers/provider_retry_policy.dart';
 import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/core/session/session_scope_host.dart';
 import 'package:billing_baba/features/auth/services/otp_service.dart';
@@ -100,7 +101,7 @@ Future<void> main() async {
 
 /// Fresh in-memory state for one signed-in session.
 Future<ProviderContainer> _createSessionContainer() async {
-  final container = ProviderContainer();
+  final container = ProviderContainer(retry: noAutomaticProviderRetry);
   await container.read(storageServiceProvider.future);
   return container;
 }

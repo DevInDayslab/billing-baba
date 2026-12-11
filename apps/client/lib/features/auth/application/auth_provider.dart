@@ -17,6 +17,7 @@ import 'package:billing_baba/core/providers/storage_service_provider.dart';
 import 'package:billing_baba/core/sync/engine/sync_pause_gate.dart';
 import 'package:billing_baba/core/services/session_cache_cleanup.dart';
 import 'package:billing_baba/features/auth/application/account_deleted_notice_provider.dart';
+import 'package:billing_baba/features/auth/application/pending_account_deletion_provider.dart';
 import 'package:billing_baba/features/auth/models/auth_session.dart';
 import 'package:billing_baba/features/auth/models/auth_user.dart';
 import 'package:billing_baba/features/auth/models/business_summary.dart';
@@ -344,12 +345,18 @@ class Auth extends _$Auth {
     );
   }
 
-  void _completeOtpLogin(AuthSession session) {
+  /// Finishes a sign-in. Returns false when the account is scheduled for
+  /// deletion: the user is then asked first (the session is not kept).
+  bool _completeOtpLogin(AuthSession session) {
     _verifyGeneration++;
     _verifyInFlight = false;
     _backendLoginInFlight = false;
     _resendInFlight = false;
     AuthFlowLogger.reset();
+    if (session.isAccountDeletionPending) {
+      _holdForAccountDeletionDecision(session);
+      return false;
+    }
     // Drop any leftover company session from a prior login so GoRouter can
     // navigate off /login when status is needsBusinessSelection.
     ref.read(companySessionProvider.notifier).clear();
@@ -370,6 +377,57 @@ class Auth extends _$Auth {
       backendLoginCompleted: true,
     );
     unawaited(_applyEntitlementsAfterLogin(session));
+    return true;
+  }
+
+  /// The account is waiting to be deleted, so signing in would cancel that.
+  /// Stay on the login screen and let the user choose.
+  void _holdForAccountDeletionDecision(AuthSession session) {
+    ref.read(companySessionProvider.notifier).clear();
+    _setAuthStatus(AuthStatus.unauthenticated);
+    state = state.copyWith(
+      otpPhase: OtpPhase.idle,
+      clearSession: true,
+      clearReqId: true,
+      clearError: true,
+      clearResendTimer: true,
+      clearMsg91Token: true,
+      backendLoginCompleted: false,
+    );
+    ref.read(pendingAccountDeletionProvider.notifier).hold(session);
+  }
+
+  /// The user signed in to an account scheduled for deletion and chose to
+  /// keep using it: cancels the deletion and completes the sign-in. Errors
+  /// are thrown to the caller (the session stays held so they can retry).
+  Future<void> cancelAccountDeletionAndContinue() async {
+    final session = ref.read(pendingAccountDeletionProvider);
+    if (session == null) return;
+    final service = await _service();
+    final active = await service.cancelPendingDeletion(session);
+    ref.read(pendingAccountDeletionProvider.notifier).clear();
+    _completeOtpLogin(active);
+  }
+
+  /// The user signed in to an account scheduled for deletion and chose to
+  /// keep the deletion: stays signed out.
+  Future<void> keepAccountDeletion() async {
+    final session = ref.read(pendingAccountDeletionProvider);
+    ref.read(pendingAccountDeletionProvider.notifier).clear();
+    if (session == null) return;
+    final service = await _service();
+    await service.discardPendingDeletionSession(session);
+  }
+
+  /// True once after this device was signed out because its account was
+  /// scheduled for deletion; the login screen then explains why.
+  Future<bool> takeAccountDeletionPendingNotice() async {
+    try {
+      final service = await _service();
+      return service.takeAccountDeletionPendingNotice();
+    } on Object {
+      return false;
+    }
   }
 
   Future<void> _applyEntitlementsAfterLogin(AuthSession session) async {
@@ -619,18 +677,18 @@ class Auth extends _$Auth {
       // lose) the tokens; its result is followed up below.
       Future<AuthSession?>? lateRestore;
       try {
-        final sessionFuture = _service()
-            .timeout(sessionRestoreTimeout)
-            .then((service) {
-              final restore = service.loadStoredSession();
-              return restore.timeout(
-                sessionRestoreTimeout,
-                onTimeout: () {
-                  lateRestore = restore;
-                  throw TimeoutException('session restore');
-                },
-              );
-            });
+        final sessionFuture = _service().timeout(sessionRestoreTimeout).then((
+          service,
+        ) {
+          final restore = service.loadStoredSession();
+          return restore.timeout(
+            sessionRestoreTimeout,
+            onTimeout: () {
+              lateRestore = restore;
+              throw TimeoutException('session restore');
+            },
+          );
+        });
         final results = await Future.wait<Object?>([
           splashWait,
           sessionFuture,
@@ -1135,7 +1193,7 @@ class Auth extends _$Auth {
       if (session == null || generation != _verifyGeneration) {
         return false;
       }
-      _completeOtpLogin(session);
+      if (!_completeOtpLogin(session)) return true;
       if (session.businesses.length == 1 &&
           _statusForSession(session) == AuthStatus.authenticated) {
         await ref
@@ -1202,7 +1260,7 @@ class Auth extends _$Auth {
       final session = await service.devLogin();
       AuthDebugLogger.log('devLogin: login successful');
       LoggingService.instance.info('Developer Login succeeded');
-      _completeOtpLogin(session);
+      if (!_completeOtpLogin(session)) return;
       try {
         if (AuthService.isOfflineDevSession(session)) {
           await _bootstrapOfflineDevSession(session);

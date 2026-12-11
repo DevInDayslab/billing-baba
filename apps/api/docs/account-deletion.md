@@ -8,9 +8,22 @@ Deleting an account takes two steps, so a stolen phone or an unlocked app cannot
    session alone is refused (`400 OTP_REQUIRED`); a wrong OTP or another number's OTP gets `403`, and repeated failures
    are throttled (`429`). The app's mock OTP token is accepted only while dev login is enabled (never in production).
 2. **Cooling-off period.** The account is scheduled for deletion `ACCOUNT_DELETION_GRACE_DAYS` (7) days later
-   (`accounts.scheduled_deletion_at`). Asking again keeps the original date. Until then everything keeps working; the
-   app shows a banner with **Cancel deletion**, which also needs an OTP (`POST /api/v1/auth/me/cancel-deletion`).
-   `GET /api/v1/auth/me/deletion` returns the pending date (or `null`).
+   (`accounts.scheduled_deletion_at`). Asking again keeps the original date. `GET /api/v1/auth/me/deletion` returns
+   the pending date (or `null`).
+3. **The account cannot be used while it waits.** Requesting deletion signs it out everywhere: every refresh token and
+   remembered device (device trust) is revoked. Until the deletion runs or is cancelled:
+   - A session from before the request gets `401 ACCOUNT_DELETION_PENDING` on every request and on token refresh; the
+     app signs out and tells the user why.
+   - Signing in again (OTP) works, but the session response carries `account_deletion: { scheduled_deletion_at,
+     grace_days }` and the session may only use `GET /auth/me/deletion`, `POST /auth/me/cancel-deletion` and
+     `POST /auth/logout`; everything else gets `403 ACCOUNT_DELETION_PENDING`. The app keeps that session in memory and
+     asks: **Cancel deletion & sign in** (cancels, then signs in normally) or **Keep deletion** (signs out).
+   - Such a new session can cancel without another OTP, because its sign-in was itself OTP-verified after the request.
+     Otherwise cancelling needs an OTP (`{ "access_token": … }` or `{ "review_otp": … }`).
+
+   Sessions are told apart by the access token's `issued_at_ms` claim compared with `accounts.deletion_requested_at`
+   (tokens without the claim count as older). The check sits in the `authenticate` preHandler, using the same 30 s
+   per-account cache as the account-exists check; the request and cancel update that cache at once.
 
 Company passcodes (app lock / edit-delete PIN) are not asked for: they are per company and per device, never reach
 the server, and can themselves be reset with an OTP, so the OTP is the real proof of ownership.
@@ -21,7 +34,7 @@ transaction rolls back, the account is untouched, and it is retried on the next 
 erase account`).
 
 ## Other signed-in devices
-When the account is erased, the hashes of its live refresh tokens are kept in `deleted_account_sessions` (no link to a
+When the account is erased, the hashes of its live refresh tokens (and of those its deletion request revoked) are kept in `deleted_account_sessions` (no link to a
 person; removed once the token would have expired). Every authenticated request checks the account still exists
 (cached 30 s per account). Any device still signed in therefore gets `401 ACCOUNT_DELETED` on its next request or
 token refresh; the app then signs out, wipes its local database and tells the user the account was deleted. A device

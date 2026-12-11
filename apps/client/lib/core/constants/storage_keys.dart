@@ -10,6 +10,10 @@ abstract final class StorageKeys {
   /// so an app restart in between still finishes both.
   static const accountDeletedNotice = 'account_deleted_notice';
 
+  /// Set when this device was signed out because the account was scheduled
+  /// for deletion; the login screen explains it once.
+  static const accountDeletionPendingNotice = 'account_deletion_pending_notice';
+
   /// Survives logout — used for login greeting ("Welcome" vs "Welcome Back").
   static const hasLoggedInBefore = 'has_logged_in_before';
   static const cachedBusinesses = 'cached_businesses';

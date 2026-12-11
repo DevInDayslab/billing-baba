@@ -80,6 +80,44 @@ class _BulkUpdateItemsGridPanelState
   var _modifiedOnly = false;
   String? _categoryFilter;
 
+  /// Per-column header filters, keyed by [_BulkUpdateColumn.key]. They are
+  /// shared across tabs (e.g. the Item Name filter applies on every tab).
+  final _columnFilters = <String, _ColumnFilter>{};
+
+  /// Every filterable column across all tabs, keyed by column key.
+  static final Map<String, _BulkUpdateColumn> _allColumns = {
+    for (final tab in BulkUpdateItemsTab.values)
+      for (final column in _BulkUpdateGrid.columnsForTab(tab, true))
+        column.key: column,
+  };
+
+  bool _passesColumnFilters(InventoryItem item) {
+    if (_columnFilters.isEmpty) return true;
+    final live = _drafts[item.id]!;
+    // Saved values are filtered on, so a row doesn't vanish while it is being
+    // edited. Input-only columns (opening stock, location) use the live draft.
+    BulkItemRowDraft? saved;
+    for (final entry in _columnFilters.entries) {
+      final column = _allColumns[entry.key];
+      if (column == null) continue;
+      final source = column.filterOnLiveValue
+          ? live
+          : (saved ??= BulkItemRowDraft.fromItem(item));
+      if (!entry.value.matches(column.filterValue(source))) return false;
+    }
+    return true;
+  }
+
+  void _setColumnFilter(String key, _ColumnFilter? filter) {
+    setState(() {
+      if (filter == null) {
+        _columnFilters.remove(key);
+      } else {
+        _columnFilters[key] = filter;
+      }
+    });
+  }
+
   List<InventoryItem> _eligibleItems(List<InventoryItem> all) {
     return all.where((item) => item.type == widget.itemType).toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -122,7 +160,10 @@ class _BulkUpdateItemsGridPanelState
   bool get _canUpdate => _selectedDrafts.any((draft) => draft.hasAnyChanges);
 
   bool get _filtersActive =>
-      _selectedOnly || _modifiedOnly || _categoryFilter != null;
+      _selectedOnly ||
+      _modifiedOnly ||
+      _categoryFilter != null ||
+      _columnFilters.isNotEmpty;
 
   void _onFilterPicked(String value) {
     setState(() {
@@ -135,6 +176,7 @@ class _BulkUpdateItemsGridPanelState
           _selectedOnly = false;
           _modifiedOnly = false;
           _categoryFilter = null;
+          _columnFilters.clear();
         case 'cat:all':
           _categoryFilter = null;
         default:
@@ -250,7 +292,7 @@ class _BulkUpdateItemsGridPanelState
               return false;
             }
           }
-          return true;
+          return _passesColumnFilters(item);
         }).toList();
 
     final allSelected =
@@ -300,6 +342,48 @@ class _BulkUpdateItemsGridPanelState
                 ),
               ],
             ),
+            if (_columnFilters.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final entry in _columnFilters.entries)
+                    if (_allColumns[entry.key] case final column?)
+                      InputChip(
+                        label: Text(
+                          '${column.filterLabel}: '
+                          '${entry.value.describe(column.filterOptions?.call(categories, _drafts.values) ?? const [])}',
+                          style: AppTypography.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        backgroundColor: AppColors.primary.withValues(
+                          alpha: 0.07,
+                        ),
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.2),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        deleteIcon: const Icon(Icons.close, size: 14),
+                        deleteIconColor: AppColors.primary,
+                        onDeleted: () => _setColumnFilter(entry.key, null),
+                      ),
+                  TextButton(
+                    onPressed: () => setState(_columnFilters.clear),
+                    child: Text(
+                      'Clear all',
+                      style: AppTypography.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
             Expanded(
               child: DecoratedBox(
@@ -310,12 +394,12 @@ class _BulkUpdateItemsGridPanelState
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: visible.isEmpty
+                  // The grid stays mounted when nothing matches so its header
+                  // filters remain reachable.
+                  child: eligible.isEmpty
                       ? Center(
                           child: Text(
-                            eligible.isEmpty
-                                ? 'No items available'
-                                : 'No matching items',
+                            'No items available',
                             style: InventoryStyles.emptyStateStyle.copyWith(
                               fontWeight: FontWeight.w400,
                             ),
@@ -324,6 +408,8 @@ class _BulkUpdateItemsGridPanelState
                       : _BulkUpdateGrid(
                           tab: _tab,
                           items: visible,
+                          columnFilters: _columnFilters,
+                          onColumnFilterChanged: _setColumnFilter,
                           drafts: _drafts,
                           categories: categories,
                           selectedIds: _selectedIds,
@@ -692,6 +778,8 @@ class _BulkUpdateGrid extends StatelessWidget {
   const _BulkUpdateGrid({
     required this.tab,
     required this.items,
+    required this.columnFilters,
+    required this.onColumnFilterChanged,
     required this.drafts,
     required this.categories,
     required this.selectedIds,
@@ -705,6 +793,8 @@ class _BulkUpdateGrid extends StatelessWidget {
 
   final BulkUpdateItemsTab tab;
   final List<InventoryItem> items;
+  final Map<String, _ColumnFilter> columnFilters;
+  final void Function(String key, _ColumnFilter? filter) onColumnFilterChanged;
   final Map<String, BulkItemRowDraft> drafts;
   final List<InventoryCategory> categories;
   final Set<String> selectedIds;
@@ -748,7 +838,7 @@ class _BulkUpdateGrid extends StatelessWidget {
   }
 
   Widget _buildGrid(BuildContext context) {
-    final columns = _columnsForTab(tab, showStockColumns);
+    final columns = columnsForTab(tab, showStockColumns);
     return Column(
       children: [
         SizedBox(
@@ -776,11 +866,30 @@ class _BulkUpdateGrid extends StatelessWidget {
                   _BulkUpdateFlexCell(
                     flex: column.flex,
                     verticalPadding: 0,
-                    child: Text(
-                      column.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: _bulkUpdateHeaderLabelStyle,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            column.label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: _bulkUpdateHeaderLabelStyle,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        _ColumnFilterButton(
+                          column: column,
+                          current: columnFilters[column.key],
+                          options:
+                              column.filterOptions?.call(
+                                categories,
+                                drafts.values,
+                              ) ??
+                              const [],
+                          onChanged: (filter) =>
+                              onColumnFilterChanged(column.key, filter),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -788,107 +897,101 @@ class _BulkUpdateGrid extends StatelessWidget {
           ),
         ),
         const Divider(height: 1, color: _bulkUpdateBorder),
-        Expanded(
-          child: ListView.separated(
-            itemCount: items.length,
-            separatorBuilder: (_, __) =>
-                const Divider(height: 1, color: _bulkUpdateBorder),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              final draft = drafts[item.id]!;
-              final isSelected = selectedIds.contains(item.id);
-              final rowColor = isSelected
-                  ? _bulkUpdateSelectedRow
-                  : (index.isOdd ? _bulkUpdateRowStripe : AppColors.surface);
-              final onChanged = () => onDraftChanged(item.id);
-              return ColoredBox(
-                key: ValueKey(
-                  '${item.id}#${generationOf(item.id)}#${tab.name}',
+        if (items.isEmpty)
+          Expanded(
+            child: Center(
+              child: Text(
+                'No matching items',
+                style: InventoryStyles.emptyStateStyle.copyWith(
+                  fontWeight: FontWeight.w400,
                 ),
-                color: rowColor,
-                child: SizedBox(
-                  height: _rowHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _BulkUpdateLeadingCell(
-                        width: _checkboxColumnWidth,
-                        child: Center(
-                          child: Checkbox(
-                            value: isSelected,
-                            onChanged: (_) => onToggleItem(item.id),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            activeColor: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                      _BulkUpdateLeadingCell(
-                        width: _indexColumnWidth,
-                        child: Center(
-                          child: Text(
-                            '${index + 1}',
-                            style: _bulkUpdateFieldTextStyle.copyWith(
-                              color: AppColors.textSecondary,
+              ),
+            ),
+          )
+        else
+          Expanded(
+            child: ListView.separated(
+              itemCount: items.length,
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 1, color: _bulkUpdateBorder),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                final draft = drafts[item.id]!;
+                final isSelected = selectedIds.contains(item.id);
+                final rowColor = isSelected
+                    ? _bulkUpdateSelectedRow
+                    : (index.isOdd ? _bulkUpdateRowStripe : AppColors.surface);
+                final onChanged = () => onDraftChanged(item.id);
+                return ColoredBox(
+                  key: ValueKey(
+                    '${item.id}#${generationOf(item.id)}#${tab.name}',
+                  ),
+                  color: rowColor,
+                  child: SizedBox(
+                    height: _rowHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        _BulkUpdateLeadingCell(
+                          width: _checkboxColumnWidth,
+                          child: Center(
+                            child: Checkbox(
+                              value: isSelected,
+                              onChanged: (_) => onToggleItem(item.id),
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              activeColor: AppColors.primary,
                             ),
                           ),
                         ),
-                      ),
-                      for (final column in columns)
-                        _BulkUpdateFlexCell(
-                          flex: column.flex,
-                          child: column.build(
-                            context,
-                            draft,
-                            categories,
-                            onChanged,
+                        _BulkUpdateLeadingCell(
+                          width: _indexColumnWidth,
+                          child: Center(
+                            child: Text(
+                              '${index + 1}',
+                              style: _bulkUpdateFieldTextStyle.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
                           ),
                         ),
-                    ],
+                        for (final column in columns)
+                          _BulkUpdateFlexCell(
+                            flex: column.flex,
+                            child: column.build(
+                              context,
+                              draft,
+                              categories,
+                              onChanged,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }
 
-  List<_BulkUpdateColumn> _columnsForTab(
+  static List<_BulkUpdateColumn> columnsForTab(
     BulkUpdateItemsTab tab,
     bool showStock,
   ) {
     return switch (tab) {
       BulkUpdateItemsTab.pricing => [
+        _nameColumn(),
+        _categoryColumn(),
+        _hsnColumn(),
         _BulkUpdateColumn(
-          label: 'ITEM NAME *',
-          flex: 5,
-          build: (context, draft, categories, onChanged) =>
-              _textField(draft.name, (v) {
-                draft.name = v;
-                onChanged();
-              }),
-        ),
-        _BulkUpdateColumn(
-          label: 'CATEGORY',
-          flex: 4,
-          build: (context, draft, categories, onChanged) =>
-              _categoryDropdown(draft, categories, onChanged),
-        ),
-        _BulkUpdateColumn(
-          label: 'ITEM HSN',
-          flex: 3,
-          build: (context, draft, categories, onChanged) =>
-              _textField(draft.hsnCode, (v) {
-                draft.hsnCode = v;
-                onChanged();
-              }),
-        ),
-        _BulkUpdateColumn(
+          key: 'purchasePrice',
           label: 'PURCHASE',
           flex: 3,
+          filterKind: _FilterKind.number,
+          filterValue: (draft) => draft.purchasePrice,
           build: (context, draft, categories, onChanged) => _moneyField(
             draft.purchasePrice,
             (v) {
@@ -898,8 +1001,12 @@ class _BulkUpdateGrid extends StatelessWidget {
           ),
         ),
         _BulkUpdateColumn(
+          key: 'purchaseTaxMode',
           label: 'PURCH. TAX',
           flex: 3,
+          filterKind: _FilterKind.options,
+          filterValue: (draft) => draft.purchaseTaxMode.name,
+          filterOptions: _taxModeOptions,
           build: (context, draft, categories, onChanged) =>
               _taxModeDropdown(draft.purchaseTaxMode, (mode) {
                 draft.purchaseTaxMode = mode;
@@ -907,8 +1014,11 @@ class _BulkUpdateGrid extends StatelessWidget {
               }),
         ),
         _BulkUpdateColumn(
+          key: 'salePrice',
           label: 'SALE PRICE',
           flex: 3,
+          filterKind: _FilterKind.number,
+          filterValue: (draft) => draft.salePrice,
           build: (context, draft, categories, onChanged) => _moneyField(
             draft.salePrice,
             (v) {
@@ -918,8 +1028,11 @@ class _BulkUpdateGrid extends StatelessWidget {
           ),
         ),
         _BulkUpdateColumn(
+          key: 'mrp',
           label: 'MRP',
           flex: 2,
+          filterKind: _FilterKind.number,
+          filterValue: (draft) => draft.mrp,
           build: (context, draft, categories, onChanged) => _moneyField(
             draft.mrp,
             (v) {
@@ -929,8 +1042,12 @@ class _BulkUpdateGrid extends StatelessWidget {
           ),
         ),
         _BulkUpdateColumn(
+          key: 'saleTaxMode',
           label: 'SALE TAX',
           flex: 3,
+          filterKind: _FilterKind.options,
+          filterValue: (draft) => draft.saleTaxMode.name,
+          filterOptions: _taxModeOptions,
           build: (context, draft, categories, onChanged) =>
               _taxModeDropdown(draft.saleTaxMode, (mode) {
                 draft.saleTaxMode = mode;
@@ -938,25 +1055,25 @@ class _BulkUpdateGrid extends StatelessWidget {
               }),
         ),
         _BulkUpdateColumn(
+          key: 'taxRate',
           label: 'TAX RATE',
           flex: 3,
+          filterKind: _FilterKind.options,
+          filterValue: (draft) => draft.taxRate.trim(),
+          filterOptions: _taxRateOptions,
           build: (context, draft, categories, onChanged) =>
               _taxRateDropdown(draft, onChanged),
         ),
       ],
       BulkUpdateItemsTab.stock when showStock => [
+        _nameColumn(),
         _BulkUpdateColumn(
-          label: 'ITEM NAME *',
-          flex: 5,
-          build: (context, draft, categories, onChanged) =>
-              _textField(draft.name, (v) {
-                draft.name = v;
-                onChanged();
-              }),
-        ),
-        _BulkUpdateColumn(
+          key: 'openingQuantity',
           label: 'OPENING QTY',
           flex: 3,
+          filterKind: _FilterKind.number,
+          filterValue: (draft) => draft.openingQuantity,
+          filterOnLiveValue: true,
           build: (context, draft, categories, onChanged) =>
               _textField(draft.openingQuantity, (v) {
                 draft.openingQuantity = v;
@@ -965,8 +1082,12 @@ class _BulkUpdateGrid extends StatelessWidget {
               }, numeric: true),
         ),
         _BulkUpdateColumn(
+          key: 'atPrice',
           label: 'AT PRICE',
           flex: 3,
+          filterKind: _FilterKind.number,
+          filterValue: (draft) => draft.atPrice,
+          filterOnLiveValue: true,
           build: (context, draft, categories, onChanged) => _moneyField(
             draft.atPrice,
             (v) {
@@ -977,22 +1098,32 @@ class _BulkUpdateGrid extends StatelessWidget {
           ),
         ),
         _BulkUpdateColumn(
+          key: 'asOfDate',
           label: 'AS OF DATE',
           flex: 3,
+          filterKind: _FilterKind.date,
+          filterValue: (draft) => draft.asOfDate,
+          filterOnLiveValue: true,
           build: (context, draft, categories, onChanged) =>
               _dateField(context, draft, onChanged),
         ),
         _BulkUpdateColumn(
+          key: 'currentQuantity',
           label: 'CURRENT QTY',
           flex: 3,
+          filterKind: _FilterKind.number,
+          filterValue: (draft) => draft.currentQuantity,
           build: (context, draft, categories, onChanged) => Text(
             draft.currentQuantity,
             style: _bulkUpdateFieldTextStyle,
           ),
         ),
         _BulkUpdateColumn(
+          key: 'minStock',
           label: 'MIN STOCK',
           flex: 3,
+          filterKind: _FilterKind.number,
+          filterValue: (draft) => draft.minStock,
           build: (context, draft, categories, onChanged) =>
               _textField(draft.minStock, (v) {
                 draft.minStock = v;
@@ -1000,8 +1131,12 @@ class _BulkUpdateGrid extends StatelessWidget {
               }, numeric: true),
         ),
         _BulkUpdateColumn(
+          key: 'location',
           label: 'LOCATION',
           flex: 4,
+          filterKind: _FilterKind.text,
+          filterValue: (draft) => draft.location,
+          filterOnLiveValue: true,
           build: (context, draft, categories, onChanged) =>
               _textField(draft.location, (v) {
                 draft.location = v;
@@ -1012,33 +1147,15 @@ class _BulkUpdateGrid extends StatelessWidget {
       ],
       BulkUpdateItemsTab.stock => const [],
       BulkUpdateItemsTab.itemInformation => [
+        _nameColumn(),
+        _categoryColumn(),
+        _hsnColumn(),
         _BulkUpdateColumn(
-          label: 'ITEM NAME *',
-          flex: 5,
-          build: (context, draft, categories, onChanged) =>
-              _textField(draft.name, (v) {
-                draft.name = v;
-                onChanged();
-              }),
-        ),
-        _BulkUpdateColumn(
-          label: 'CATEGORY',
-          flex: 4,
-          build: (context, draft, categories, onChanged) =>
-              _categoryDropdown(draft, categories, onChanged),
-        ),
-        _BulkUpdateColumn(
-          label: 'ITEM HSN',
-          flex: 3,
-          build: (context, draft, categories, onChanged) =>
-              _textField(draft.hsnCode, (v) {
-                draft.hsnCode = v;
-                onChanged();
-              }),
-        ),
-        _BulkUpdateColumn(
+          key: 'itemCode',
           label: 'ITEM CODE',
           flex: 3,
+          filterKind: _FilterKind.text,
+          filterValue: (draft) => draft.itemCode,
           build: (context, draft, categories, onChanged) =>
               _textField(draft.itemCode, (v) {
                 draft.itemCode = v;
@@ -1047,6 +1164,98 @@ class _BulkUpdateGrid extends StatelessWidget {
         ),
       ],
     };
+  }
+
+  static _BulkUpdateColumn _nameColumn() => _BulkUpdateColumn(
+    key: 'name',
+    label: 'ITEM NAME *',
+    flex: 5,
+    filterKind: _FilterKind.text,
+    filterValue: (draft) => draft.name,
+    build: (context, draft, categories, onChanged) =>
+        _textField(draft.name, (v) {
+          draft.name = v;
+          onChanged();
+        }),
+  );
+
+  static _BulkUpdateColumn _categoryColumn() => _BulkUpdateColumn(
+    key: 'category',
+    label: 'CATEGORY',
+    flex: 4,
+    filterKind: _FilterKind.options,
+    filterValue: (draft) => draft.categoryId ?? uncategorizedCategoryId,
+    filterOptions: (categories, drafts) => [
+      for (final category in _categoryChoices(categories))
+        _FilterOption(category.id, category.name),
+    ],
+    build: (context, draft, categories, onChanged) =>
+        _categoryDropdown(draft, categories, onChanged),
+  );
+
+  static _BulkUpdateColumn _hsnColumn() => _BulkUpdateColumn(
+    key: 'hsnCode',
+    label: 'ITEM HSN',
+    flex: 3,
+    filterKind: _FilterKind.text,
+    filterValue: (draft) => draft.hsnCode,
+    build: (context, draft, categories, onChanged) =>
+        _textField(draft.hsnCode, (v) {
+          draft.hsnCode = v;
+          onChanged();
+        }),
+  );
+
+  static List<_FilterOption> _taxModeOptions(
+    List<InventoryCategory> categories,
+    Iterable<BulkItemRowDraft> drafts,
+  ) => [
+    _FilterOption(PriceTaxMode.withoutTax.name, 'Excluded'),
+    _FilterOption(PriceTaxMode.withTax.name, 'Included'),
+  ];
+
+  static List<_FilterOption> _taxRateOptions(
+    List<InventoryCategory> categories,
+    Iterable<BulkItemRowDraft> drafts,
+  ) {
+    final rates =
+        {
+          '',
+          '0',
+          '5',
+          '12',
+          '18',
+          '28',
+          for (final draft in drafts) draft.taxRate.trim(),
+        }.toList()..sort((a, b) {
+          if (a.isEmpty || b.isEmpty) return a.isEmpty ? -1 : 1;
+          return (double.tryParse(a) ?? 0).compareTo(double.tryParse(b) ?? 0);
+        });
+    return [
+      for (final rate in rates)
+        _FilterOption(rate, rate.isEmpty ? 'None' : '$rate%'),
+    ];
+  }
+
+  /// Categories offered in the dropdown and the category filter, deduplicated
+  /// and sorted, always including Uncategorized.
+  static List<InventoryCategory> _categoryChoices(
+    List<InventoryCategory> categories,
+  ) {
+    final unique = <String, InventoryCategory>{};
+    for (final category in categories) {
+      unique.putIfAbsent(category.id, () => category);
+    }
+    unique.putIfAbsent(
+      uncategorizedCategoryId,
+      () => InventoryCategory(
+        id: uncategorizedCategoryId,
+        name: 'Uncategorized',
+        isUncategorized: true,
+      ),
+    );
+    return unique.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
   static Widget _textField(
@@ -1120,21 +1329,7 @@ class _BulkUpdateGrid extends StatelessWidget {
     List<InventoryCategory> categories,
     VoidCallback onChanged,
   ) {
-    final uniqueCategories = <String, InventoryCategory>{};
-    for (final category in categories) {
-      uniqueCategories.putIfAbsent(category.id, () => category);
-    }
-    uniqueCategories.putIfAbsent(
-      uncategorizedCategoryId,
-      () => InventoryCategory(
-        id: uncategorizedCategoryId,
-        name: 'Uncategorized',
-        isUncategorized: true,
-      ),
-    );
-
-    final items = uniqueCategories.values.toList()
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final items = _categoryChoices(categories);
 
     final selectedId = draft.categoryId ?? uncategorizedCategoryId;
     // Keep a category that is no longer in the list so the value stays valid.
@@ -1249,11 +1444,18 @@ class _BulkUpdateGrid extends StatelessWidget {
 
 class _BulkUpdateColumn {
   const _BulkUpdateColumn({
+    required this.key,
     required this.label,
     required this.flex,
     required this.build,
+    required this.filterKind,
+    required this.filterValue,
+    this.filterOnLiveValue = false,
+    this.filterOptions,
   });
 
+  /// Stable id shared by the same column on different tabs.
+  final String key;
   final String label;
   final int flex;
   final Widget Function(
@@ -1263,6 +1465,525 @@ class _BulkUpdateColumn {
     VoidCallback onChanged,
   )
   build;
+
+  final _FilterKind filterKind;
+
+  /// The value a filter is matched against: a `String`, or a `DateTime` for
+  /// [_FilterKind.date]. Options filters match on the option value.
+  final Object? Function(BulkItemRowDraft draft) filterValue;
+
+  /// Filter on the edited (unsaved) value instead of the saved one. Used for
+  /// input-only columns that have no saved value.
+  final bool filterOnLiveValue;
+
+  final List<_FilterOption> Function(
+    List<InventoryCategory> categories,
+    Iterable<BulkItemRowDraft> drafts,
+  )?
+  filterOptions;
+
+  /// "ITEM NAME *" -> "Item Name".
+  String get filterLabel => label
+      .replaceAll('*', '')
+      .trim()
+      .split(' ')
+      .map(
+        (word) => word.isEmpty
+            ? word
+            : word[0].toUpperCase() + word.substring(1).toLowerCase(),
+      )
+      .join(' ');
+}
+
+enum _FilterKind { text, number, options, date }
+
+class _FilterOption {
+  const _FilterOption(this.value, this.label);
+
+  final String value;
+  final String label;
+}
+
+String _formatFilterDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/'
+    '${date.month.toString().padLeft(2, '0')}/'
+    '${date.year}';
+
+String _formatFilterNumber(double value) => value == value.roundToDouble()
+    ? value.toStringAsFixed(0)
+    : value.toString();
+
+sealed class _ColumnFilter {
+  const _ColumnFilter();
+
+  bool matches(Object? value);
+
+  String describe(List<_FilterOption> options);
+}
+
+final class _TextFilter extends _ColumnFilter {
+  const _TextFilter(this.query);
+
+  final String query;
+
+  @override
+  bool matches(Object? value) => (value as String? ?? '')
+      .toLowerCase()
+      .contains(query.trim().toLowerCase());
+
+  @override
+  String describe(List<_FilterOption> options) => '"${query.trim()}"';
+}
+
+final class _NumberFilter extends _ColumnFilter {
+  const _NumberFilter({this.min, this.max});
+
+  final double? min;
+  final double? max;
+
+  @override
+  bool matches(Object? value) {
+    final number = double.tryParse((value as String? ?? '').trim());
+    if (number == null) return false;
+    if (min != null && number < min!) return false;
+    if (max != null && number > max!) return false;
+    return true;
+  }
+
+  @override
+  String describe(List<_FilterOption> options) {
+    final lo = min;
+    final hi = max;
+    if (lo != null && hi != null) {
+      return '${_formatFilterNumber(lo)} – ${_formatFilterNumber(hi)}';
+    }
+    if (lo != null) return '≥ ${_formatFilterNumber(lo)}';
+    return '≤ ${_formatFilterNumber(hi!)}';
+  }
+}
+
+final class _OptionsFilter extends _ColumnFilter {
+  const _OptionsFilter(this.values);
+
+  final Set<String> values;
+
+  @override
+  bool matches(Object? value) => values.contains(value);
+
+  @override
+  String describe(List<_FilterOption> options) {
+    final labels = [
+      for (final option in options)
+        if (values.contains(option.value)) option.label,
+    ];
+    if (labels.isEmpty) return '${values.length} selected';
+    if (labels.length <= 2) return labels.join(', ');
+    return '${labels.length} selected';
+  }
+}
+
+final class _DateFilter extends _ColumnFilter {
+  const _DateFilter({this.from, this.to});
+
+  final DateTime? from;
+  final DateTime? to;
+
+  @override
+  bool matches(Object? value) {
+    if (value is! DateTime) return false;
+    final day = DateUtils.dateOnly(value);
+    if (from != null && day.isBefore(DateUtils.dateOnly(from!))) return false;
+    if (to != null && day.isAfter(DateUtils.dateOnly(to!))) return false;
+    return true;
+  }
+
+  @override
+  String describe(List<_FilterOption> options) {
+    final start = from;
+    final end = to;
+    if (start != null && end != null) {
+      return '${_formatFilterDate(start)} – ${_formatFilterDate(end)}';
+    }
+    if (start != null) return 'from ${_formatFilterDate(start)}';
+    return 'until ${_formatFilterDate(end!)}';
+  }
+}
+
+/// What the filter popup returns: `filter == null` clears the column's filter.
+/// A dismissed popup returns nothing and leaves the filter unchanged.
+class _FilterMenuResult {
+  const _FilterMenuResult(this.filter);
+
+  final _ColumnFilter? filter;
+}
+
+/// Small funnel icon in a column header that opens that column's filter.
+class _ColumnFilterButton extends StatelessWidget {
+  const _ColumnFilterButton({
+    required this.column,
+    required this.current,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final _BulkUpdateColumn column;
+  final _ColumnFilter? current;
+  final List<_FilterOption> options;
+  final ValueChanged<_ColumnFilter?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = current != null;
+    return PopupMenuButton<_FilterMenuResult>(
+      tooltip: 'Filter ${column.filterLabel}',
+      padding: EdgeInsets.zero,
+      position: PopupMenuPosition.under,
+      constraints: const BoxConstraints(minWidth: 260, maxWidth: 300),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      color: AppColors.surface,
+      onSelected: (result) => onChanged(result.filter),
+      itemBuilder: (context) => [
+        _FilterMenuEntry(
+          child: _ColumnFilterEditor(
+            column: column,
+            initial: current,
+            options: options,
+          ),
+        ),
+      ],
+      child: Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.primary.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Icon(
+          LucideIcons.listFilter,
+          size: 13,
+          color: active
+              ? AppColors.primary
+              : AppColors.textSecondary.withValues(alpha: 0.7),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hosts an arbitrary widget (the filter form) inside a popup menu route.
+class _FilterMenuEntry extends PopupMenuEntry<_FilterMenuResult> {
+  const _FilterMenuEntry({required this.child});
+
+  final Widget child;
+
+  @override
+  double get height => 0;
+
+  @override
+  bool represents(_FilterMenuResult? value) => false;
+
+  @override
+  State<_FilterMenuEntry> createState() => _FilterMenuEntryState();
+}
+
+class _FilterMenuEntryState extends State<_FilterMenuEntry> {
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class _ColumnFilterEditor extends StatefulWidget {
+  const _ColumnFilterEditor({
+    required this.column,
+    required this.initial,
+    required this.options,
+  });
+
+  final _BulkUpdateColumn column;
+  final _ColumnFilter? initial;
+  final List<_FilterOption> options;
+
+  @override
+  State<_ColumnFilterEditor> createState() => _ColumnFilterEditorState();
+}
+
+class _ColumnFilterEditorState extends State<_ColumnFilterEditor> {
+  late final TextEditingController _text;
+  late final TextEditingController _min;
+  late final TextEditingController _max;
+  late Set<String> _selected;
+  DateTime? _from;
+  DateTime? _to;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    _text = TextEditingController(
+      text: initial is _TextFilter ? initial.query : '',
+    );
+    _min = TextEditingController(
+      text: initial is _NumberFilter && initial.min != null
+          ? _formatFilterNumber(initial.min!)
+          : '',
+    );
+    _max = TextEditingController(
+      text: initial is _NumberFilter && initial.max != null
+          ? _formatFilterNumber(initial.max!)
+          : '',
+    );
+    _selected = initial is _OptionsFilter
+        ? {...initial.values}
+        : {for (final option in widget.options) option.value};
+    if (initial is _DateFilter) {
+      _from = initial.from;
+      _to = initial.to;
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _min.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  /// The filter the form describes, or `null` when it filters nothing out.
+  _ColumnFilter? _build() {
+    switch (widget.column.filterKind) {
+      case _FilterKind.text:
+        final query = _text.text.trim();
+        return query.isEmpty ? null : _TextFilter(query);
+      case _FilterKind.number:
+        var min = double.tryParse(_min.text.trim());
+        var max = double.tryParse(_max.text.trim());
+        if (min == null && max == null) return null;
+        if (min != null && max != null && min > max) {
+          (min, max) = (max, min);
+        }
+        return _NumberFilter(min: min, max: max);
+      case _FilterKind.options:
+        final all = widget.options.every((o) => _selected.contains(o.value));
+        return all ? null : _OptionsFilter({..._selected});
+      case _FilterKind.date:
+        var from = _from;
+        var to = _to;
+        if (from == null && to == null) return null;
+        if (from != null && to != null && from.isAfter(to)) {
+          (from, to) = (to, from);
+        }
+        return _DateFilter(from: from, to: to);
+    }
+  }
+
+  bool get _canApply =>
+      widget.column.filterKind != _FilterKind.options || _selected.isNotEmpty;
+
+  void _apply() {
+    if (!_canApply) return;
+    Navigator.of(context).pop(_FilterMenuResult(_build()));
+  }
+
+  void _clear() => Navigator.of(context).pop(const _FilterMenuResult(null));
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Filter by ${widget.column.filterLabel}',
+            style: AppTypography.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          _body(context),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: widget.initial == null ? null : _clear,
+                child: const Text('Clear'),
+              ),
+              const SizedBox(width: 6),
+              FilledButton(
+                onPressed: _canApply ? _apply : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text('Apply'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    switch (widget.column.filterKind) {
+      case _FilterKind.text:
+        return TextField(
+          controller: _text,
+          autofocus: true,
+          style: _bulkUpdateFieldTextStyle,
+          decoration: _BulkUpdateGrid._inputDecoration().copyWith(
+            hintText: 'Contains...',
+          ),
+          onSubmitted: (_) => _apply(),
+        );
+      case _FilterKind.number:
+        Widget field(TextEditingController controller, String hint) => Expanded(
+          child: TextField(
+            controller: controller,
+            style: _bulkUpdateFieldTextStyle,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+            ],
+            decoration: _BulkUpdateGrid._inputDecoration().copyWith(
+              hintText: hint,
+            ),
+            onSubmitted: (_) => _apply(),
+          ),
+        );
+        return Row(
+          children: [
+            field(_min, 'Min'),
+            const SizedBox(width: 8),
+            field(_max, 'Max'),
+          ],
+        );
+      case _FilterKind.options:
+        final allSelected = widget.options.every(
+          (o) => _selected.contains(o.value),
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _optionTile(
+              label: 'Select all',
+              checked: allSelected,
+              bold: true,
+              onTap: () => setState(() {
+                _selected = allSelected
+                    ? <String>{}
+                    : {for (final option in widget.options) option.value};
+              }),
+            ),
+            const Divider(height: 1, color: _bulkUpdateBorder),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final option in widget.options)
+                    _optionTile(
+                      label: option.label,
+                      checked: _selected.contains(option.value),
+                      onTap: () => setState(() {
+                        if (!_selected.add(option.value)) {
+                          _selected.remove(option.value);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      case _FilterKind.date:
+        Widget dateButton(
+          String label,
+          DateTime? value, {
+          required bool isFrom,
+        }) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: value ?? DateTime.now(),
+                firstDate: DateTime(2000),
+                lastDate: DateTime(2100),
+              );
+              if (picked == null || !mounted) return;
+              setState(() => isFrom ? _from = picked : _to = picked);
+            },
+            child: InputDecorator(
+              decoration: _BulkUpdateGrid._inputDecoration().copyWith(
+                labelText: label,
+              ),
+              child: Text(
+                value == null ? 'Any' : _formatFilterDate(value),
+                style: _bulkUpdateFieldTextStyle.copyWith(
+                  color: value == null ? AppColors.textSecondary : null,
+                ),
+              ),
+            ),
+          ),
+        );
+        return Row(
+          children: [
+            dateButton('From', _from, isFrom: true),
+            const SizedBox(width: 8),
+            dateButton('To', _to, isFrom: false),
+          ],
+        );
+    }
+  }
+
+  Widget _optionTile({
+    required String label,
+    required bool checked,
+    required VoidCallback onTap,
+    bool bold = false,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: [
+            Checkbox(
+              value: checked,
+              onChanged: (_) => onTap(),
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              activeColor: AppColors.primary,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: _bulkUpdateFieldTextStyle.copyWith(
+                  fontWeight: bold ? FontWeight.w500 : FontWeight.w400,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _BulkUpdateLeadingCell extends StatelessWidget {

@@ -212,12 +212,12 @@ class _PaymentReminderDueRow extends StatelessWidget {
                   '(days)',
                   style: bodyStyle.copyWith(color: AppColors.textSecondary),
                 ),
+                const PartySettingsSectionInfoIcon(
+                  heading: 'Remind me for payment due in',
+                  infoKey: PartySettingsInfoKey.paymentReminderDueDays,
+                ),
               ],
             ),
-          ),
-          const PartySettingsSectionInfoIcon(
-            heading: 'Remind me for payment due in',
-            infoKey: PartySettingsInfoKey.paymentReminderDueDays,
           ),
         ],
       ),

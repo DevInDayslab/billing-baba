@@ -119,40 +119,106 @@ describe.skipIf(!canRunDbTests)('Account deletion integration', () => {
         ),
       ).toBe(1);
 
+      // Requesting deletion signs the account out everywhere: sessions from
+      // before the request are refused, and so are their refresh tokens.
+      const signedOut = await app.inject({
+        method: 'GET',
+        url: `${prefix()}/parties`,
+        headers: getAuthHeaders(otherDevice.access_token),
+      });
+      expect(signedOut.statusCode).toBe(401);
+      expect((signedOut.json() as { error: { code: string } }).error.code).toBe(
+        'ACCOUNT_DELETION_PENDING',
+      );
+      const staleRefresh = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/refresh`,
+        headers: { 'content-type': 'application/json' },
+        payload: { refresh_token: otherDevice.refresh_token },
+      });
+      expect(staleRefresh.statusCode).toBe(401);
+      expect(
+        (staleRefresh.json() as { error: { code: string } }).error.code,
+      ).toBe('ACCOUNT_DELETION_PENDING');
+
+      // Signing in again works, and the session says deletion is pending ...
+      const relogin = await issueTestSession(app, accountId, businessId);
+      expect(relogin.account_deletion?.scheduled_deletion_at).toBe(scheduledAt);
+
+      // ... but the account cannot be used until the deletion is cancelled.
+      const locked = await app.inject({
+        method: 'GET',
+        url: `${prefix()}/parties`,
+        headers: getAuthHeaders(relogin.access_token),
+      });
+      expect(locked.statusCode).toBe(403);
+      expect((locked.json() as { error: { code: string } }).error.code).toBe(
+        'ACCOUNT_DELETION_PENDING',
+      );
+
       const status = await app.inject({
         method: 'GET',
         url: `${prefix()}/auth/me/deletion`,
-        headers: getAuthHeaders(token),
+        headers: getAuthHeaders(relogin.access_token),
       });
       expect(
         (status.json() as { data: { scheduled_deletion_at: string } }).data
           .scheduled_deletion_at,
       ).toBe(scheduledAt);
 
-      // Cancelling needs an OTP too, and clears the schedule.
-      const cancelNoOtp = await app.inject({
-        method: 'POST',
-        url: `${prefix()}/auth/me/cancel-deletion`,
-        headers: getAuthHeaders(token),
-      });
-      expect(cancelNoOtp.statusCode).toBe(400);
+      // The new sign-in (itself OTP-verified) may cancel without another OTP.
       const cancelled = await app.inject({
         method: 'POST',
         url: `${prefix()}/auth/me/cancel-deletion`,
-        headers: jsonAuthHeaders(token),
-        payload: { access_token: 'mock-otp-verified' },
+        headers: getAuthHeaders(relogin.access_token),
       });
       expect(cancelled.statusCode).toBe(200);
       expect(
         (cancelled.json() as { data: { scheduled_deletion_at: null } }).data
           .scheduled_deletion_at,
       ).toBeNull();
+      const unlocked = await app.inject({
+        method: 'GET',
+        url: `${prefix()}/parties`,
+        headers: getAuthHeaders(relogin.access_token),
+      });
+      expect(unlocked.statusCode).toBe(200);
+
+      // Asking again signs that session out too; an OTP does not revive a
+      // signed-out session, but a new sign-in can still cancel with one.
+      await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/deletion`,
+        headers: jsonAuthHeaders(relogin.access_token),
+        payload: { access_token: 'mock-otp-verified' },
+      });
+      const cancelNoOtp = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/cancel-deletion`,
+        headers: getAuthHeaders(relogin.access_token),
+      });
+      expect(cancelNoOtp.statusCode).toBe(401);
+      const cancelledWithOtp = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/cancel-deletion`,
+        headers: jsonAuthHeaders(token),
+        payload: { access_token: 'mock-otp-verified' },
+      });
+      expect(cancelledWithOtp.statusCode).toBe(401);
+      const another = await issueTestSession(app, accountId, businessId);
+      const cancelOtp = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/cancel-deletion`,
+        headers: jsonAuthHeaders(another.access_token),
+        payload: { access_token: 'mock-otp-verified' },
+      });
+      expect(cancelOtp.statusCode).toBe(200);
 
       // Asked again, and nothing is erased before the date.
       await app.inject({
         method: 'POST',
         url: `${prefix()}/auth/me/deletion`,
-        headers: jsonAuthHeaders(token),
+        headers: jsonAuthHeaders(another.access_token),
         payload: { access_token: 'mock-otp-verified' },
       });
       const service = new AccountDeletionService(loadAppConfig());
@@ -204,9 +270,9 @@ describe.skipIf(!canRunDbTests)('Account deletion integration', () => {
         headers: getAuthHeaders(token),
       });
       expect(again.statusCode).toBe(401);
-      expect(
-        (again.json() as { error: { code: string } }).error.code,
-      ).toBe('ACCOUNT_DELETED');
+      expect((again.json() as { error: { code: string } }).error.code).toBe(
+        'ACCOUNT_DELETED',
+      );
 
       // The other device is told the account was deleted: its still-valid
       // access token is refused straight away ...
@@ -220,12 +286,12 @@ describe.skipIf(!canRunDbTests)('Account deletion integration', () => {
         (otherDeviceCall.json() as { error: { code: string } }).error.code,
       ).toBe('ACCOUNT_DELETED');
 
-      // ... and so is its refresh token.
+      // ... and so is a refresh token the deletion request signed out.
       const otherDeviceRefresh = await app.inject({
         method: 'POST',
         url: `${prefix()}/auth/refresh`,
         headers: { 'content-type': 'application/json' },
-        payload: { refresh_token: otherDevice.refresh_token },
+        payload: { refresh_token: another.refresh_token },
       });
       expect(otherDeviceRefresh.statusCode).toBe(401);
       expect(

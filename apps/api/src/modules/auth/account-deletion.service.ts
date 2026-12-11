@@ -5,12 +5,15 @@ import { getDb } from '../../db/client';
 import {
   accountDeletedError,
   forgetKnownAccount,
+  rememberAccountDeletionState,
 } from '../../middleware/account-existence';
+import { isSignedInAfterDeletionRequest } from '../../middleware/auth.middleware';
 import { resolveStorageProvider } from '../../providers/storage/create-storage-provider';
 import { AppError } from '../../shared/errors/app-error';
 import type { PurgedStorageObject } from './account-purge';
-import type { AccountDeletionVerification } from './auth.schema';
 import { AuthRepository } from './auth.repository';
+import type { AccountDeletionVerification } from './auth.schema';
+import type { JwtAccessPayload } from './auth.types';
 import {
   resolveIndianTenDigitMobile,
   verifyMsg91WidgetAccessToken,
@@ -64,6 +67,9 @@ export class AccountDeletionService {
   /**
    * Schedules the account for deletion after the cooling-off period, once the
    * owner has proved control of the account's mobile number with an OTP.
+   *
+   * The account cannot be used while it waits: every device is signed out,
+   * and a new sign-in can only cancel the deletion or sign out again.
    */
   async requestDeletion(
     accountId: string,
@@ -75,15 +81,44 @@ export class AccountDeletionService {
     const scheduledAt = new Date(now);
     scheduledAt.setDate(scheduledAt.getDate() + ACCOUNT_DELETION_GRACE_DAYS);
     await this.repository.scheduleAccountDeletion(accountId, scheduledAt, now);
-    return this.getStatus(accountId);
+    const status = await this.getStatus(accountId);
+    const requestedAt = status.deletion_requested_at
+      ? new Date(status.deletion_requested_at)
+      : now;
+    rememberAccountDeletionState(accountId, requestedAt);
+    await this.repository.revokeAllSessions(accountId, new Date());
+    return status;
   }
 
-  /** Cancels a pending deletion; needs a fresh OTP like the request did. */
+  /**
+   * Cancels a pending deletion. Needs proof of ownership like the request:
+   * an OTP, or a session signed in (with an OTP) after the request was made,
+   * since every older session was signed out by the request.
+   */
   async cancelDeletion(
     accountId: string,
-    verification: AccountDeletionVerification,
+    verification: AccountDeletionVerification | null,
+    session?: JwtAccessPayload,
   ): Promise<AccountDeletionStatus> {
-    await this.verifyOwner(accountId, verification);
+    if (verification) {
+      await this.verifyOwner(accountId, verification);
+    } else {
+      const pending = await this.repository.findAccountDeletion(accountId);
+      const signedInSince =
+        pending != null &&
+        session != null &&
+        isSignedInAfterDeletionRequest(
+          session,
+          pending.requestedAt ?? new Date(0),
+        );
+      if (pending != null && !signedInSince) {
+        throw new AppError(
+          'OTP_REQUIRED',
+          'Verify your mobile number with an OTP to continue.',
+          400,
+        );
+      }
+    }
 
     const cancelled = await this.repository.cancelAccountDeletion(accountId);
     if (!cancelled) {
@@ -93,6 +128,7 @@ export class AccountDeletionService {
         409,
       );
     }
+    rememberAccountDeletionState(accountId, null);
     return this.getStatus(accountId);
   }
 
@@ -165,7 +201,10 @@ export class AccountDeletionService {
       }
       const given = Buffer.from(verification.review_otp);
       const expected = Buffer.from(expectedOtp);
-      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      if (
+        given.length !== expected.length ||
+        !timingSafeEqual(given, expected)
+      ) {
         this.fail(accountId, 'OTP_INVALID', 'Invalid OTP.');
       }
       return;

@@ -228,13 +228,14 @@ class AuthService {
             ? storedBusinessId
             : null);
 
-    final result = await (_inflightRefreshStoredSession ??
-        _startRefreshStoredSession(
-          accessToken: accessToken,
-          token: token,
-          businessId: businessId,
-          effectiveBusinessId: effectiveBusinessId,
-        ));
+    final result =
+        await (_inflightRefreshStoredSession ??
+            _startRefreshStoredSession(
+              accessToken: accessToken,
+              token: token,
+              businessId: businessId,
+              effectiveBusinessId: effectiveBusinessId,
+            ));
     if (result.session != null || !result.offline || !keepSessionWhenOffline) {
       return result.session;
     }
@@ -243,9 +244,7 @@ class AuthService {
     final storedAccess = await _storage.readSecure(StorageKeys.accessToken);
     final storedRefresh =
         await _storage.readSecure(StorageKeys.refreshToken) ?? token;
-    if (storedAccess == null ||
-        storedAccess.isEmpty ||
-        storedRefresh.isEmpty) {
+    if (storedAccess == null || storedAccess.isEmpty || storedRefresh.isEmpty) {
       return null;
     }
     return offlineSessionFromStoredTokens(
@@ -317,6 +316,13 @@ class AuthService {
             final status = e.response?.statusCode;
             if (ApiErrorParser.isAccountDeleted(e)) {
               await markAccountDeletedElsewhere();
+            } else if (ApiErrorParser.isAccountDeletionPending(e)) {
+              await _storage.write(
+                StorageKeys.accountDeletionPendingNotice,
+                'true',
+              );
+              await clearSession();
+              await clearDeviceTrust();
             } else if (status == 401 || status == 403) {
               await clearSession();
             }
@@ -352,10 +358,12 @@ class AuthService {
     AuthDebugLogger.backendLoginSuccess();
     AuthDebugLogger.jwtIssued(session.accessToken);
     await persistSession(session);
-    await _syncDeviceTrustFromLogin(
-      session,
-      rememberFor30Days: rememberFor30Days,
-    );
+    if (!session.isAccountDeletionPending) {
+      await _syncDeviceTrustFromLogin(
+        session,
+        rememberFor30Days: rememberFor30Days,
+      );
+    }
     return session;
   }
 
@@ -589,6 +597,39 @@ class AuthService {
   Future<void> clearAccountDeletedNotice() =>
       _storage.remove(StorageKeys.accountDeletedNotice);
 
+  /// Signing in to an account that waits to be deleted: the user chose to
+  /// keep using it. Cancels the deletion, then saves the session.
+  Future<AuthSession> cancelPendingDeletion(AuthSession session) async {
+    await _repository.cancelAccountDeletion(accessToken: session.accessToken);
+    final active = session.copyWith(accountDeletion: null);
+    await persistSession(active);
+    return active;
+  }
+
+  /// Signing in to an account that waits to be deleted: the user chose to
+  /// keep the deletion. Ends the (never saved) session on the server.
+  Future<void> discardPendingDeletionSession(AuthSession session) async {
+    try {
+      await _repository.logout(
+        accessToken: session.accessToken,
+        refreshToken: session.refreshToken,
+      );
+    } on DioException {
+      // The session was never saved here; it simply expires.
+    }
+  }
+
+  /// True once after this device was signed out because its account was
+  /// scheduled for deletion (on this or another device).
+  bool takeAccountDeletionPendingNotice() {
+    final shown =
+        _storage.read(StorageKeys.accountDeletionPendingNotice) == 'true';
+    if (shown) {
+      unawaited(_storage.remove(StorageKeys.accountDeletionPendingNotice));
+    }
+    return shown;
+  }
+
   Future<void> logout() async {
     final accessToken = await _storage.readSecure(StorageKeys.accessToken);
     final refreshToken = await _storage.readSecure(StorageKeys.refreshToken);
@@ -609,6 +650,10 @@ class AuthService {
     AuthSession session, {
     String? businessId,
   }) async {
+    // An account waiting to be deleted is not signed in on this device until
+    // the user chooses to cancel the deletion (see cancelPendingDeletion).
+    if (session.isAccountDeletionPending) return;
+
     final previousPhone = _storage.read(StorageKeys.accountPhone);
     if (previousPhone != null &&
         previousPhone.isNotEmpty &&

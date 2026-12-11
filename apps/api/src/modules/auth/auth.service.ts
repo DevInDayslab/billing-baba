@@ -2,12 +2,14 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { getDb } from '../../db/client';
+import { ACCOUNT_DELETION_PENDING } from '../../middleware/auth.middleware';
 import { AccountEntitlementService } from '../../shared/entitlements/account-entitlement.service';
 import { licenceTokenFor } from '../../shared/entitlements/licence-token';
 import { AppError } from '../../shared/errors/app-error';
 import { BusinessRepository } from '../business/business.repository';
 import { AccountAvatarService } from '../business/business-branding.service';
 import { CollaborationRepository } from '../collaboration/collaboration.repository';
+import { ACCOUNT_DELETION_GRACE_DAYS } from './account-deletion.service';
 import { AuthRepository } from './auth.repository';
 import type {
   AccountProfileResponse,
@@ -30,8 +32,8 @@ const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const DEVICE_TRUST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 import { ensureDemoCatalogIfEmpty } from '../../db/seed/demo-seeder';
-import { accountDeletedError } from '../../middleware/account-existence';
 import { createSampleBusiness } from '../../db/seed/sample-business';
+import { accountDeletedError } from '../../middleware/account-existence';
 import {
   DEV_ACCOUNT_NAME,
   DEV_BUSINESS_NAME,
@@ -194,9 +196,12 @@ export class AuthService {
   }
 
   private signAccessToken(payload: JwtAccessPayload): string {
-    return this.app.jwt.sign(payload, {
-      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-    });
+    return this.app.jwt.sign(
+      { ...payload, issued_at_ms: Date.now() },
+      {
+        expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      },
+    );
   }
 
   private normalizePhoneForTrust(phone: string): string {
@@ -297,6 +302,10 @@ export class AuthService {
       expiresAt,
     });
 
+    const pendingDeletion = await this.repository.findAccountDeletion(
+      account.id,
+    );
+
     return {
       access_token: this.signAccessToken(accessPayload),
       refresh_token: refreshToken,
@@ -304,6 +313,14 @@ export class AuthService {
       user: userResponse,
       businesses,
       ...(deviceTrust ?? {}),
+      ...(pendingDeletion
+        ? {
+            account_deletion: {
+              scheduled_deletion_at: pendingDeletion.scheduledAt.toISOString(),
+              grace_days: ACCOUNT_DELETION_GRACE_DAYS,
+            },
+          }
+        : {}),
     };
   }
 
@@ -542,6 +559,13 @@ export class AuthService {
     if (!stored) {
       if (await this.repository.isDeletedAccountSession(tokenHash)) {
         throw accountDeletedError();
+      }
+      if (await this.repository.isSessionEndedByDeletionRequest(tokenHash)) {
+        throw new AppError(
+          ACCOUNT_DELETION_PENDING,
+          'This account is scheduled for deletion. Sign in again to cancel it.',
+          401,
+        );
       }
       throw new AppError('INVALID_TOKEN', 'Invalid refresh token', 401);
     }
