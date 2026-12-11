@@ -152,34 +152,77 @@ class _TransactionPrefixFieldState
           style: MenuStyle(
             backgroundColor: WidgetStateProperty.all(AppColors.surface),
             elevation: WidgetStateProperty.all(8),
+            padding: WidgetStateProperty.all(
+              const EdgeInsets.symmetric(vertical: 4),
+            ),
           ),
           menuChildren: [
             for (final choice in choices)
               MenuItemButton(
+                style: MenuItemButton.styleFrom(
+                  minimumSize: const Size(260, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  visualDensity: VisualDensity.compact,
+                ),
                 onPressed: () => widget.onSelected(choice.value),
                 child: _PrefixChoiceLabel(choice: choice),
               ),
             const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _addController,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        hintText: 'Custom prefix',
+            SizedBox(
+              width: 260,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 34,
+                        child: TextField(
+                          controller: _addController,
+                          style: AppTypography.inter(
+                            fontSize: AppTypography.bodySize,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Custom prefix',
+                            hintStyle: AppTypography.inter(
+                              fontSize: AppTypography.bodySize,
+                              color: AppColors.textSecondary,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.sm),
+                            ),
+                          ),
+                          onSubmitted: _add,
+                        ),
                       ),
-                      onSubmitted: _add,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () => _add(_addController.text),
-                    child: const Text('ADD'),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 34,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          minimumSize: const Size(0, 34),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.sm),
+                          ),
+                          textStyle: AppTypography.inter(
+                            fontSize: AppTypography.captionSize,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onPressed: () => _add(_addController.text),
+                        child: const Text('ADD'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -251,7 +294,11 @@ class _PrefixChoiceLabel extends StatelessWidget {
           child: Text(
             choice.label,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.inter(fontSize: AppTypography.bodySmallSize),
+            style: AppTypography.inter(
+              fontSize: AppTypography.bodySize,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
         if (choice.badge != null) ...[
@@ -259,7 +306,7 @@ class _PrefixChoiceLabel extends StatelessWidget {
           Text(
             choice.badge!,
             style: AppTypography.inter(
-              fontSize: 11,
+              fontSize: AppTypography.captionSize,
               fontWeight: FontWeight.w700,
               color: choice.badgeIsPrimary
                   ? AppColors.primary

@@ -9,6 +9,13 @@ abstract final class ApiErrorParser {
   static bool isAccountDeleted(DioException error) =>
       errorCode(error) == accountDeletedCode;
 
+  /// Server code when the account is scheduled for deletion: sessions from
+  /// before the request are signed out, newer ones may only cancel it.
+  static const accountDeletionPendingCode = 'ACCOUNT_DELETION_PENDING';
+
+  static bool isAccountDeletionPending(DioException error) =>
+      errorCode(error) == accountDeletionPendingCode;
+
   static ApiValidationException? parseValidation(DioException error) {
     final data = error.response?.data;
     if (data is! Map<String, dynamic>) return null;

@@ -1,6 +1,7 @@
 import 'package:billing_baba/core/constants/storage_keys.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
 import 'package:billing_baba/features/auth/models/auth_session.dart';
+import 'package:billing_baba/features/auth/models/auth_user.dart';
 import 'package:billing_baba/features/auth/repositories/auth_repository.dart';
 import 'package:billing_baba/features/auth/services/auth_service.dart';
 import 'package:dio/dio.dart';
@@ -14,6 +15,12 @@ class _FakeRepo extends AuthRepository {
   Object? reviewError;
   Object? meError;
   Object? refreshError;
+  final cancelledWith = <String>[];
+
+  @override
+  Future<void> cancelAccountDeletion({required String accessToken}) async {
+    cancelledWith.add(accessToken);
+  }
 
   @override
   Future<MeResponse> me(String accessToken) async {
@@ -87,6 +94,18 @@ DioException _http(int status) => DioException(
   type: DioExceptionType.badResponse,
 );
 
+AuthSession _pendingDeletionSession() => AuthSession.fromJson({
+  'access_token': 'new-access',
+  'refresh_token': 'new-refresh',
+  'expires_in': 900,
+  'user': const AuthUser(id: 'acc', phone: '919876543210').toJson(),
+  'businesses': const <Object>[],
+  'account_deletion': {
+    'scheduled_deletion_at': '2026-12-18T10:00:00.000Z',
+    'grace_days': 7,
+  },
+});
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => dotenv.loadFromString(envString: 'FILE_LOGGING=false'));
@@ -123,14 +142,17 @@ void main() {
     },
   );
 
-  test('app start: /auth/me says ACCOUNT_DELETED -> signed out, flagged', () async {
-    repo.meError = _apiError(401, 'ACCOUNT_DELETED');
+  test(
+    'app start: /auth/me says ACCOUNT_DELETED -> signed out, flagged',
+    () async {
+      repo.meError = _apiError(401, 'ACCOUNT_DELETED');
 
-    expect(await service.loadStoredSession(), isNull);
+      expect(await service.loadStoredSession(), isNull);
 
-    expect(storage.secure[StorageKeys.refreshToken], isNull);
-    expect(service.hasAccountDeletedNotice, isTrue);
-  });
+      expect(storage.secure[StorageKeys.refreshToken], isNull);
+      expect(service.hasAccountDeletedNotice, isTrue);
+    },
+  );
 
   test('refresh says ACCOUNT_DELETED -> signed out, flagged', () async {
     repo.refreshError = _apiError(401, 'ACCOUNT_DELETED');
@@ -173,5 +195,46 @@ void main() {
         throwsA(isA<DioException>()),
       );
     }
+  });
+
+  test(
+    'refresh says ACCOUNT_DELETION_PENDING -> signed out, told once',
+    () async {
+      await storage.writeSecure(StorageKeys.deviceTrustToken, 'trust');
+      repo.refreshError = _apiError(401, 'ACCOUNT_DELETION_PENDING');
+
+      expect(await service.refreshStoredSession(), isNull);
+
+      expect(storage.secure[StorageKeys.refreshToken], isNull);
+      expect(storage.secure[StorageKeys.deviceTrustToken], isNull);
+      expect(service.hasAccountDeletedNotice, isFalse);
+      expect(service.takeAccountDeletionPendingNotice(), isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(service.takeAccountDeletionPendingNotice(), isFalse);
+    },
+  );
+
+  test('a sign-in to an account awaiting deletion is not saved', () async {
+    await service.clearSession();
+    final session = _pendingDeletionSession();
+    expect(session.isAccountDeletionPending, isTrue);
+
+    await service.persistSession(session);
+
+    expect(storage.secure[StorageKeys.accessToken], isNull);
+    expect(storage.secure[StorageKeys.refreshToken], isNull);
+  });
+
+  test('cancelling the deletion at sign-in saves the session', () async {
+    await service.clearSession();
+
+    final active = await service.cancelPendingDeletion(
+      _pendingDeletionSession(),
+    );
+
+    expect(repo.cancelledWith, ['new-access']);
+    expect(active.isAccountDeletionPending, isFalse);
+    expect(storage.secure[StorageKeys.accessToken], 'new-access');
+    expect(storage.secure[StorageKeys.refreshToken], 'new-refresh');
   });
 }

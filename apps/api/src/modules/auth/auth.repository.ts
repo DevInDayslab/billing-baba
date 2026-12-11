@@ -1,4 +1,14 @@
-import { and, eq, exists, gt, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  eq,
+  exists,
+  gt,
+  gte,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+} from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { businesses } from '../../db/schema/business/tables';
 import { companyMembers } from '../../db/schema/collaboration/tables';
@@ -483,6 +493,52 @@ export class AuthRepository {
     return row != null;
   }
 
+  /**
+   * True when [tokenHash] was signed out because its account asked to be
+   * deleted (and the deletion is still pending).
+   */
+  async isSessionEndedByDeletionRequest(tokenHash: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: refreshTokens.id })
+      .from(refreshTokens)
+      .innerJoin(accounts, eq(accounts.id, refreshTokens.accountId))
+      .where(
+        and(
+          eq(refreshTokens.tokenHash, tokenHash),
+          isNotNull(accounts.scheduledDeletionAt),
+          isNotNull(accounts.deletionRequestedAt),
+          gte(refreshTokens.revokedAt, accounts.deletionRequestedAt),
+        ),
+      )
+      .limit(1);
+    return row != null;
+  }
+
+  /**
+   * Signs the account out everywhere: revokes every refresh token and every
+   * remembered device, so getting back in needs a new OTP sign-in.
+   */
+  async revokeAllSessions(accountId: string, now = new Date()): Promise<void> {
+    await this.db
+      .update(refreshTokens)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(refreshTokens.accountId, accountId),
+          isNull(refreshTokens.revokedAt),
+        ),
+      );
+    await this.db
+      .update(deviceTrustTokens)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(deviceTrustTokens.accountId, accountId),
+          isNull(deviceTrustTokens.revokedAt),
+        ),
+      );
+  }
+
   async revokeRefreshToken(tokenHash: string): Promise<void> {
     await this.db
       .update(refreshTokens)
@@ -706,7 +762,10 @@ export class AuthRepository {
         .select({ id: accounts.id })
         .from(accounts)
         .where(
-          and(eq(accounts.id, accountId), lte(accounts.scheduledDeletionAt, now)),
+          and(
+            eq(accounts.id, accountId),
+            lte(accounts.scheduledDeletionAt, now),
+          ),
         )
         .for('update');
       return due ? purgeAccountData(tx, accountId) : null;

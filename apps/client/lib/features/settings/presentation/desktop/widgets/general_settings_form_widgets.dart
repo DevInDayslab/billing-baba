@@ -33,13 +33,16 @@ class GeneralSettingsSectionCard extends StatelessWidget {
           if (title.isNotEmpty) ...[
             Row(
               children: [
-                Expanded(
+                Flexible(
                   child: Text(
                     title.toUpperCase(),
                     style: ListPanelStyles.listHeaderStyle,
                   ),
                 ),
-                ?titleTrailing,
+                if (titleTrailing != null) ...[
+                  const SizedBox(width: 6),
+                  titleTrailing!,
+                ],
               ],
             ),
             const SizedBox(height: AppSpacing.sm),

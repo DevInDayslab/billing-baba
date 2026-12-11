@@ -24,10 +24,24 @@ abstract class AuthSession with _$AuthSession {
     required List<BusinessSummary> businesses,
     @JsonKey(name: 'device_trust_token') String? deviceTrustToken,
     @JsonKey(name: 'device_trust_expires_at') String? deviceTrustExpiresAt,
+
+    /// Set when the account is scheduled for deletion. Such a session may
+    /// only cancel the deletion or sign out; the server refuses the rest.
+    @JsonKey(name: 'account_deletion') Map<String, dynamic>? accountDeletion,
   }) = _AuthSession;
 
   factory AuthSession.fromJson(Map<String, dynamic> json) =>
       _$AuthSessionFromJson(json);
+}
+
+extension AuthSessionAccountDeletion on AuthSession {
+  /// When the account will be deleted; null when no deletion is pending.
+  DateTime? get accountDeletionScheduledAt {
+    final raw = accountDeletion?['scheduled_deletion_at'];
+    return raw is String ? DateTime.tryParse(raw)?.toLocal() : null;
+  }
+
+  bool get isAccountDeletionPending => accountDeletionScheduledAt != null;
 }
 
 @freezed

@@ -43,19 +43,27 @@ class PartySettingsCheckboxRow extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(
-              label,
-              style: AppTypography.inter(
-                fontSize: AppTypography.bodyMediumSize,
-                color: AppColors.textPrimary,
-              ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    style: AppTypography.inter(
+                      fontSize: AppTypography.bodyMediumSize,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (infoKey != null) ...[
+                  const SizedBox(width: 6),
+                  SettingsInfoHoverIcon(
+                    heading: label,
+                    sections: PartySettingsInfoCatalog.sectionsFor(infoKey!),
+                  ),
+                ],
+              ],
             ),
           ),
-          if (infoKey != null)
-            SettingsInfoHoverIcon(
-              heading: label,
-              sections: PartySettingsInfoCatalog.sectionsFor(infoKey!),
-            ),
         ],
       ),
     );

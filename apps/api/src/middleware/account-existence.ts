@@ -15,20 +15,33 @@ const MAX_KNOWN_ACCOUNTS = 10_000;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const knownAccounts = new Map<string, number>();
+type KnownAccount = {
+  checkedAt: number;
+  /** Set while the account waits out its deletion cooling-off period. */
+  deletionRequestedAt: Date | null;
+};
+
+const knownAccounts = new Map<string, KnownAccount>();
 
 /** The error every device gets once its account has been deleted. */
 export function accountDeletedError(): AppError {
-  return new AppError(
-    'ACCOUNT_DELETED',
-    'This account has been deleted.',
-    401,
-  );
+  return new AppError('ACCOUNT_DELETED', 'This account has been deleted.', 401);
 }
 
 /** Drops [accountId] from the cache, e.g. right after it was deleted. */
 export function forgetKnownAccount(accountId: string): void {
   knownAccounts.delete(accountId);
+}
+
+/**
+ * Records a deletion just requested (a date) or cancelled (null), so this
+ * process applies it at once instead of after the cache window.
+ */
+export function rememberAccountDeletionState(
+  accountId: string,
+  deletionRequestedAt: Date | null,
+): void {
+  knownAccounts.set(accountId, { checkedAt: Date.now(), deletionRequestedAt });
 }
 
 /** Test hook. */
@@ -37,40 +50,59 @@ export function resetKnownAccounts(): void {
 }
 
 /**
- * Throws ACCOUNT_DELETED when the account no longer exists. Fails open when
- * the database is unavailable: the request then fails (or not) exactly as it
- * would have without this check.
+ * Throws ACCOUNT_DELETED when the account no longer exists; otherwise returns
+ * when its deletion was requested (null when none is pending). Fails open
+ * when the database is unavailable: the request then fails (or not) exactly
+ * as it would have without this check.
  */
-export async function assertAccountExists(accountId: string): Promise<void> {
-  if (!UUID_RE.test(accountId)) return;
+export async function loadAccountAccessState(
+  accountId: string,
+): Promise<{ deletionRequestedAt: Date | null }> {
+  if (!UUID_RE.test(accountId)) return { deletionRequestedAt: null };
 
-  const checkedAt = knownAccounts.get(accountId);
-  if (checkedAt !== undefined && Date.now() - checkedAt < KNOWN_ACCOUNT_TTL_MS) {
-    return;
+  const known = knownAccounts.get(accountId);
+  if (
+    known !== undefined &&
+    Date.now() - known.checkedAt < KNOWN_ACCOUNT_TTL_MS
+  ) {
+    return { deletionRequestedAt: known.deletionRequestedAt };
   }
 
   const db = getDb();
-  if (!db) return;
+  if (!db) return { deletionRequestedAt: null };
 
-  let exists: boolean;
+  let row: { scheduledAt: Date | null; requestedAt: Date | null } | undefined;
   try {
-    const [row] = await db
-      .select({ id: accounts.id })
+    [row] = await db
+      .select({
+        scheduledAt: accounts.scheduledDeletionAt,
+        requestedAt: accounts.deletionRequestedAt,
+      })
       .from(accounts)
       .where(eq(accounts.id, accountId))
       .limit(1);
-    exists = row != null;
   } catch {
-    return;
+    return { deletionRequestedAt: known?.deletionRequestedAt ?? null };
   }
 
-  if (!exists) {
+  if (!row) {
     knownAccounts.delete(accountId);
     throw accountDeletedError();
   }
 
+  // A pending deletion always has a request date; older rows may lack one.
+  const deletionRequestedAt = row.scheduledAt
+    ? (row.requestedAt ?? new Date(0))
+    : null;
+
   if (knownAccounts.size >= MAX_KNOWN_ACCOUNTS) {
     knownAccounts.clear();
   }
-  knownAccounts.set(accountId, Date.now());
+  knownAccounts.set(accountId, { checkedAt: Date.now(), deletionRequestedAt });
+  return { deletionRequestedAt };
+}
+
+/** Throws ACCOUNT_DELETED when the account no longer exists. */
+export async function assertAccountExists(accountId: string): Promise<void> {
+  await loadAccountAccessState(accountId);
 }

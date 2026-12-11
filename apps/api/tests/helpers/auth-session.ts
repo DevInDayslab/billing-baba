@@ -32,7 +32,11 @@ export async function issueTestSession(
   app: FastifyInstance,
   accountId: string,
   businessId?: string,
-): Promise<{ access_token: string; refresh_token: string }> {
+): Promise<{
+  access_token: string;
+  refresh_token: string;
+  account_deletion?: { scheduled_deletion_at: string; grace_days: number };
+}> {
   const db = getDb();
   if (!db) {
     throw new Error('Database is not configured');
@@ -64,6 +68,15 @@ export async function issueTestSession(
 
   expect(response.statusCode).toBe(200);
   return (
-    response.json() as { data: { access_token: string; refresh_token: string } }
+    response.json() as {
+      data: {
+        access_token: string;
+        refresh_token: string;
+        account_deletion?: {
+          scheduled_deletion_at: string;
+          grace_days: number;
+        };
+      };
+    }
   ).data;
 }

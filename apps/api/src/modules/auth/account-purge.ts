@@ -284,7 +284,8 @@ export async function purgeAccountData(
 
   const plan: Plan = [];
 
-  // Remember the account's live sessions so its other devices are told the
+  // Remember the account's live sessions (and those its deletion request
+  // signed out) so its other devices are told the
   // account was deleted (and wipe their local copy) instead of a generic
   // "session expired". Expired entries are dropped on the way.
   run(plan, `delete from deleted_account_sessions where expires_at < now()`);
@@ -292,7 +293,10 @@ export async function purgeAccountData(
     plan,
     `insert into deleted_account_sessions (token_hash, expires_at)
       select token_hash, expires_at from refresh_tokens
-      where account_id = ${account} and revoked_at is null and expires_at > now()
+      where account_id = ${account} and expires_at > now()
+        and (revoked_at is null
+          -- signed out by the deletion request itself
+          or revoked_at >= (select deletion_requested_at from accounts where id = ${account}))
       on conflict (token_hash) do nothing`,
   );
 

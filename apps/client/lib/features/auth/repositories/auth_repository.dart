@@ -244,6 +244,17 @@ class AuthRepository {
     );
   }
 
+  /// Cancels the account's pending deletion with a session signed in after
+  /// the deletion was requested (that sign-in already proved ownership).
+  Future<void> cancelAccountDeletion({required String accessToken}) async {
+    await _dio.post<void>(
+      '${ApiEndpoints.auth}/me/cancel-deletion',
+      options: Options(
+        headers: {'Authorization': 'Bearer $accessToken'},
+      ),
+    );
+  }
+
   Future<MeResponse> me(String accessToken) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '${ApiEndpoints.auth}/me',
