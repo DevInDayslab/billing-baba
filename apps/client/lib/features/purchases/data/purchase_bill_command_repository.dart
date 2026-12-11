@@ -12,6 +12,7 @@ import 'package:billing_baba/features/purchases/models/purchase_document_draft_i
 import 'package:billing_baba/features/purchases/purchase_constants.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
+import 'package:billing_baba/shared/tax/gst_supply.dart';
 import 'package:uuid/uuid.dart';
 import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
@@ -131,6 +132,11 @@ class PurchaseBillCommandRepository {
       final itemId = item.itemId ?? itemNameToId[item.itemName];
       if (itemId == null || itemId.isEmpty) continue;
       final lineId = ensureDocumentLineId(item.serverLineId ?? item.id);
+      final gst = splitLineGst(
+        lineTax: item.lineTax,
+        taxPercent: item.taxPercent,
+        interState: input.isInterState,
+      );
       lineRows.add(
         PurchaseDocumentLineLocalData(
           id: lineId,
@@ -141,11 +147,11 @@ class PurchaseBillCommandRepository {
           unit: item.unit,
           unitPrice: purchaseMoney(item.pricePerUnit),
           discountAmount: '0',
-          taxType: item.taxPercent > 0 ? 'cgst_sgst' : 'none',
+          taxType: gst.taxType,
           taxRate: purchaseMoney(item.taxPercent),
-          cgstAmount: purchaseMoney(item.lineTax / 2),
-          sgstAmount: purchaseMoney(item.lineTax / 2),
-          igstAmount: '0',
+          cgstAmount: purchaseMoney(gst.cgst),
+          sgstAmount: purchaseMoney(gst.sgst),
+          igstAmount: purchaseMoney(gst.igst),
           cessRate: '0',
           cessAmount: '0',
           lineTotal: purchaseMoney(item.amount),
@@ -235,6 +241,7 @@ class PurchaseBillCommandRepository {
           itemId: itemId,
           item: item,
           sortOrder: lineRows.indexWhere((l) => l.id == lineId),
+          isInterState: input.isInterState,
         ),
         deviceId: _deviceIdReader?.call(),
         clientUpdatedAt: now,

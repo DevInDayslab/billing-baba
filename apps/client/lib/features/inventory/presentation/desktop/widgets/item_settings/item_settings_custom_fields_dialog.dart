@@ -235,14 +235,11 @@ class _CustomFieldPlaceholderFieldState
 
   /// Enabled fields show the example value pre-filled (editable); disabled
   /// fields show it only as a hint.
-  String _displayText() {
-    final text = ItemVyaparLabelCodec.editorText(
-      widget.config.placeholder,
-      _example,
-    );
-    if (text.isEmpty && widget.config.enabled) return _example;
-    return text;
-  }
+  String _displayText() => ItemVyaparLabelCodec.fieldEditorText(
+    widget.config.placeholder,
+    _example,
+    enabled: widget.config.enabled,
+  );
 
   @override
   void initState() {

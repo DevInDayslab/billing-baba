@@ -20,6 +20,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_ge
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_header_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -127,11 +128,6 @@ class _PageHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final form = ref.watch(addPurchaseOrderFormProvider(orderId: orderId));
-    final notifier = ref.read(
-      addPurchaseOrderFormProvider(orderId: orderId).notifier,
-    );
-
     return Row(
       children: [
         const Text(
@@ -141,11 +137,6 @@ class _PageHeader extends ConsumerWidget {
             fontWeight: FontWeight.w600,
             color: AppColors.textPrimary,
           ),
-        ),
-        const Spacer(),
-        GodownLabelSelector(
-          value: form.godown,
-          onSelected: notifier.updateGodown,
         ),
       ],
     );
@@ -177,11 +168,104 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SaleFormHeaderCard(
+          actions: GodownLabelSelector(
+            value: form.godown,
+            onSelected: notifier.updateGodown,
+          ),
+          fields: [
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Order No',
+              child: _PurchaseOrderTextField(
+                compact: true,
+                initialValue: resolveDocumentNumberDisplay(
+                  documentId: form.documentId,
+                  currentNumber: form.orderNumber,
+                  preview: watchDocumentNumberPreview(
+                    ref,
+                    PurchaseConstants.purchaseOrderSeries,
+                  ),
+                ),
+                hintText: 'Order number',
+                readOnly: true,
+                onChanged: (_) {},
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Order Date',
+              child: SaleSingleDatePickerAnchor(
+                key: _orderDatePickerKey,
+                selectedDate: form.orderDate,
+                onDateSelected: notifier.updateOrderDate,
+                child: _PickerField(
+                  compact: true,
+                  value: form.orderDate != null
+                      ? formatSaleSingleDate(form.orderDate)
+                      : 'Select Date',
+                  icon: Icons.calendar_today_outlined,
+                  isPlaceholder: form.orderDate == null,
+                  onTap: () => _orderDatePickerKey.currentState?.toggle(),
+                ),
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 120,
+              label: 'Time',
+              child: SaleTimeDropdown(
+                compact: true,
+                value: form.orderTime,
+                hasError: form.orderTime == null,
+                onSelected: notifier.updateOrderTime,
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 180,
+              label: 'Payment Terms',
+              child: SaleGenericSelectDropdown(
+                compact: true,
+                value: form.paymentTerms,
+                options: purchasePaymentTerms,
+                hintText: 'Select terms',
+                onSelected: notifier.updatePaymentTerms,
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Due Date',
+              child: SaleSingleDatePickerAnchor(
+                key: _dueDatePickerKey,
+                selectedDate: form.dueDate,
+                onDateSelected: notifier.updateDueDate,
+                child: _PickerField(
+                  compact: true,
+                  value: form.dueDate != null
+                      ? formatSaleSingleDate(form.dueDate)
+                      : 'Select Date',
+                  icon: Icons.calendar_today_outlined,
+                  isPlaceholder: form.dueDate == null,
+                  onTap: () => _dueDatePickerKey.currentState?.toggle(),
+                ),
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 190,
+              label: 'State of supply',
+              child: SaleIndianStateSelectDropdown(
+                compact: true,
+                value: form.stateOfSupply,
+                onSelected: notifier.updateStateOfSupply,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: _sectionGap),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              flex: 2,
+              flex: 4,
               child: _LabeledField(
                 label: 'Party *',
                 child: BillingNamePartySearchField(
@@ -197,43 +281,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
               ),
             ),
             const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: 'Order No',
-                child: _PurchaseOrderTextField(
-                  initialValue: resolveDocumentNumberDisplay(
-                    documentId: form.documentId,
-                    currentNumber: form.orderNumber,
-                    preview: watchDocumentNumberPreview(
-                      ref,
-                      PurchaseConstants.purchaseOrderSeries,
-                    ),
-                  ),
-                  hintText: 'Order number',
-                  readOnly: true,
-                  onChanged: (_) {},
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: 'Order Date',
-                child: SaleSingleDatePickerAnchor(
-                  key: _orderDatePickerKey,
-                  selectedDate: form.orderDate,
-                  onDateSelected: notifier.updateOrderDate,
-                  child: _PickerField(
-                    value: form.orderDate != null
-                        ? formatSaleSingleDate(form.orderDate)
-                        : 'Select Date',
-                    icon: Icons.calendar_today_outlined,
-                    isPlaceholder: form.orderDate == null,
-                    onTap: () => _orderDatePickerKey.currentState?.toggle(),
-                  ),
-                ),
-              ),
-            ),
+            const Expanded(flex: 8, child: SizedBox.shrink()),
           ],
         ),
         if (form.party.trim().isNotEmpty) ...[
@@ -241,7 +289,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
           Row(
             children: [
               Expanded(
-                flex: 2,
+                flex: 4,
                 child: _LabeledField(
                   label: 'Billing Name (optional)',
                   child: _PurchaseOrderTextField(
@@ -251,68 +299,10 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                   ),
                 ),
               ),
+              const Expanded(flex: 8, child: SizedBox.shrink()),
             ],
           ),
         ],
-        const SizedBox(height: _sectionGap),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _LabeledField(
-                label: 'Time',
-                child: SaleTimeDropdown(
-                  value: form.orderTime,
-                  hasError: form.orderTime == null,
-                  onSelected: notifier.updateOrderTime,
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              flex: 2,
-              child: _LabeledField(
-                label: 'Payment Terms',
-                child: SaleGenericSelectDropdown(
-                  value: form.paymentTerms,
-                  options: purchasePaymentTerms,
-                  hintText: 'Select terms',
-                  onSelected: notifier.updatePaymentTerms,
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: 'Due Date',
-                child: SaleSingleDatePickerAnchor(
-                  key: _dueDatePickerKey,
-                  selectedDate: form.dueDate,
-                  onDateSelected: notifier.updateDueDate,
-                  child: _PickerField(
-                    value: form.dueDate != null
-                        ? formatSaleSingleDate(form.dueDate)
-                        : 'Select Date',
-                    icon: Icons.calendar_today_outlined,
-                    isPlaceholder: form.dueDate == null,
-                    onTap: () => _dueDatePickerKey.currentState?.toggle(),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              flex: 2,
-              child: _LabeledField(
-                label: 'State of supply',
-                child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -479,12 +469,14 @@ class _PurchaseOrderTextField extends StatefulWidget {
     required this.onChanged,
     this.hintText,
     this.readOnly = false,
+    this.compact = false,
   });
 
   final String initialValue;
   final ValueChanged<String> onChanged;
   final String? hintText;
   final bool readOnly;
+  final bool compact;
 
   @override
   State<_PurchaseOrderTextField> createState() =>
@@ -536,23 +528,27 @@ class _PickerField extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.isPlaceholder = false,
+    this.compact = false,
   });
 
   final String value;
   final IconData icon;
   final VoidCallback onTap;
   final bool isPlaceholder;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return SaleFieldTrigger(
       onTap: onTap,
+      compact: compact,
       child: Row(
         children: [
           Expanded(
             child: Text(
               value,
               style: saleFieldTextStyle.copyWith(
+                fontSize: compact ? 13 : 14,
                 color: isPlaceholder ? saleFieldErrorColor : null,
               ),
             ),

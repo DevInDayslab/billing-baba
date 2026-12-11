@@ -1,3 +1,4 @@
+import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/recycle_bin/application/recycle_bin_service.dart';
 import 'package:billing_baba/features/recycle_bin/models/recycle_bin_item.dart';
@@ -17,31 +18,40 @@ class RecycleBinListNotifier extends AsyncNotifier<List<RecycleBinItem>> {
     return service.list(businessId: businessId);
   }
 
-  Future<String?> restore(RecycleBinItem item) async {
-    try {
-      final service = await ref.read(recycleBinServiceProvider.future);
-      await service.restore(
-        entityType: item.entityType,
-        entityId: item.entityId,
-      );
-      ref.invalidateSelf();
-      return null;
-    } catch (error) {
-      return error.toString();
-    }
+  /// Reloads the list. Keeps showing the current rows while it loads.
+  Future<void> refresh() async {
+    ref.invalidateSelf();
+    await future;
   }
 
-  Future<String?> purge(RecycleBinItem item) async {
+  /// Returns an error message, or null on success.
+  Future<String?> restore(RecycleBinItem item) {
+    return _run(item, (service) => service.restore(item));
+  }
+
+  /// Returns an error message, or null on success.
+  Future<String?> purge(RecycleBinItem item) {
+    return _run(item, (service) => service.purge(item));
+  }
+
+  Future<String?> _run(
+    RecycleBinItem item,
+    Future<void> Function(RecycleBinService service) action,
+  ) async {
     try {
       final service = await ref.read(recycleBinServiceProvider.future);
-      await service.purge(
-        entityType: item.entityType,
-        entityId: item.entityId,
-      );
+      await action(service);
+      // Drop the row immediately; the reload below confirms it.
+      final current = state.value;
+      if (current != null) {
+        state = AsyncData(
+          current.where((other) => other.key != item.key).toList(),
+        );
+      }
       ref.invalidateSelf();
       return null;
-    } catch (error) {
-      return error.toString();
+    } on Object catch (error) {
+      return OfflineUiMessages.messageFor(error);
     }
   }
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/providers/data_refresh.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/shared/tax/gst_supply.dart';
 import 'package:billing_baba/features/settings/application/party_settings_provider.dart';
 import 'package:billing_baba/features/hidden_ledger/application/hidden_ledger_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
@@ -70,7 +72,34 @@ AddSaleFormState _defaultFormState({String? documentId}) {
 class AddSaleForm extends _$AddSaleForm {
   @override
   AddSaleFormState build({String sessionKey = 'default'}) {
-    return _defaultFormState();
+    final businessState = _businessState;
+    final initial = _defaultFormState();
+    return businessState == null
+        ? initial
+        : initial.copyWith(stateOfSupply: businessState);
+  }
+
+  /// The business's registered state, or null when the profile has none.
+  String? get _businessState {
+    final value = ref.read(currentBusinessProvider)?.state?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  /// Inter-state when the place of supply differs from the business's state.
+  bool get _isInterStateSupply => isInterStateSupply(
+    businessState: _businessState,
+    placeOfSupply: state.stateOfSupply,
+  );
+
+  /// State of supply is not stored on the document, so a reopened invoice
+  /// takes it from the party, falling back to the business's own state.
+  Future<String?> _stateOfSupplyFor(String? partyId) async {
+    if (partyId != null && partyId.isNotEmpty) {
+      final party = await _resolveParty(partyId);
+      final partyState = party?.state.trim() ?? '';
+      if (partyState.isNotEmpty) return partyState;
+    }
+    return _businessState;
   }
 
   Future<void> loadDocument(String documentId) => _loadDocument(documentId);
@@ -89,9 +118,11 @@ class AddSaleForm extends _$AddSaleForm {
         entityType: DocumentAttachmentEntityType.sale.apiValue,
         entityId: documentId,
       );
+      final stateOfSupply = await _stateOfSupplyFor(loaded.partyId);
       state = _withResolvedPartyTier(
         loaded.copyWith(
           items: items,
+          stateOfSupply: stateOfSupply,
           attachedImages: attachments.images,
           attachedDocuments: attachments.documents,
           isLoading: false,
@@ -115,8 +146,10 @@ class AddSaleForm extends _$AddSaleForm {
       final loaded = await service.loadSaleForm(sourceDocumentId);
       final items = await _resolveItemNames(loaded.items);
       final now = DateTime.now();
+      final stateOfSupply = await _stateOfSupplyFor(loaded.partyId);
       state = _withResolvedPartyTier(
         loaded.copyWith(
+          stateOfSupply: stateOfSupply,
           clearDocumentId: true,
           invoiceNumber: 'Auto',
           invoiceNumberMode: InvoiceNumberMode.auto,
@@ -1215,10 +1248,10 @@ class AddSaleForm extends _$AddSaleForm {
     );
   }
 
-  bool validate({bool finalize = false}) {
+  bool validate({bool finalize = false, bool requirePhone = true}) {
     final hasLines = state.hasValidLineItems;
     final hasParty = state.partyId != null && state.partyId!.isNotEmpty;
-    final hasPhone = state.hasValidPhone;
+    final hasPhone = !requirePhone || state.hasValidPhone;
 
     final isValid = hasLines && hasPhone && (!finalize || hasParty);
     if (!isValid) {
@@ -1227,12 +1260,12 @@ class AddSaleForm extends _$AddSaleForm {
     return isValid;
   }
 
-  String? _validationError({bool finalize = false}) {
+  String? _validationError({bool finalize = false, bool requirePhone = true}) {
     return buildTransactionValidationError(
       hasValidLineItems: state.hasValidLineItems,
       hasValidPhone: state.hasValidPhone,
       hasValidParty: state.partyId != null && state.partyId!.isNotEmpty,
-      requirePhone: true,
+      requirePhone: requirePhone,
       requireParty: finalize,
     );
   }
@@ -1259,6 +1292,7 @@ class AddSaleForm extends _$AddSaleForm {
         itemNameToId: _itemNameToId(),
         isGstFormal: isGstFormal,
         calculateTaxBasedOnMrp: calculateTaxOnMrp,
+        isInterState: _isInterStateSupply,
       );
       final synced = await syncTransactionAttachments(
         ref,
@@ -1303,6 +1337,10 @@ class AddSaleForm extends _$AddSaleForm {
     String? shortPaymentHandling,
     double? shortfallAmount,
     double hiddenLedgerRecoveryAmount = 0,
+
+    /// Lite Sale lets the phone stay blank; a typed number is still checked
+    /// by the caller.
+    bool requirePhone = true,
   }) async {
     if (state.isSaving) return const AddSaleSaveResult();
 
@@ -1312,8 +1350,10 @@ class AddSaleForm extends _$AddSaleForm {
       return AddSaleSaveResult(error: partyError);
     }
 
-    if (!validate(finalize: finalize)) {
-      return AddSaleSaveResult(error: _validationError(finalize: finalize));
+    if (!validate(finalize: finalize, requirePhone: requirePhone)) {
+      return AddSaleSaveResult(
+        error: _validationError(finalize: finalize, requirePhone: requirePhone),
+      );
     }
 
     if (finalize) {
@@ -1353,6 +1393,7 @@ class AddSaleForm extends _$AddSaleForm {
           loyaltyPointsRedeemed: loyaltyPointsUsed,
           shortPaymentHandling: shortPaymentHandling,
           shortfallAmount: shortfallAmount,
+          isInterState: _isInterStateSupply,
         );
 
         if (partyId != null &&

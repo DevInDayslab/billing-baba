@@ -29,6 +29,34 @@ void main() {
     expect(posItem.isOutOfStock, isFalse);
   });
 
+  test('carries the item GST rate and tax-inclusive flag', () {
+    final posItem = mapInventoryItemToPosItem(
+      const InventoryItem(
+        id: 'gst',
+        name: 'GST TEST',
+        type: ItemType.product,
+        salePrice: 100,
+        defaultTaxRate: 18,
+        salePriceTaxInclusive: false,
+      ),
+    );
+    expect(posItem.taxPercent, 18);
+    expect(posItem.priceIsTaxInclusive, isFalse);
+  });
+
+  test('item without a GST rate or price mode is untaxed and inclusive', () {
+    final posItem = mapInventoryItemToPosItem(
+      const InventoryItem(
+        id: 'plain',
+        name: 'Plain',
+        type: ItemType.product,
+        salePrice: 10,
+      ),
+    );
+    expect(posItem.taxPercent, 0);
+    expect(posItem.priceIsTaxInclusive, isTrue);
+  });
+
   test('sortPosCatalogAlphabetically orders by name', () {
     const items = [
       InventoryItem(

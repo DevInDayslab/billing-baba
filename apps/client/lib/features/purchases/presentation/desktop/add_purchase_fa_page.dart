@@ -19,6 +19,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_in
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_header_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -166,11 +167,98 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SaleFormHeaderCard(
+          fields: [
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Bill Number',
+              child: _PurchaseFaTextField(
+                compact: true,
+                initialValue: resolveDocumentNumberDisplay(
+                  documentId: null,
+                  currentNumber: form.billNumber,
+                  preview: watchDocumentNumberPreview(ref, 'PFA'),
+                  forceAuto: isUnsetDocumentNumber(form.billNumber),
+                ),
+                hintText: 'Bill number',
+                readOnly: true,
+                onChanged: (_) {},
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Bill Date',
+              child: SaleSingleDatePickerAnchor(
+                key: _billDatePickerKey,
+                selectedDate: form.billDate,
+                onDateSelected: notifier.updateBillDate,
+                child: _PickerField(
+                  compact: true,
+                  value: form.billDate != null
+                      ? formatSaleSingleDate(form.billDate)
+                      : 'Select Date',
+                  icon: Icons.calendar_today_outlined,
+                  isPlaceholder: form.billDate == null,
+                  onTap: () => _billDatePickerKey.currentState?.toggle(),
+                ),
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 120,
+              label: 'Time',
+              child: SaleTimeDropdown(
+                compact: true,
+                value: form.billTime,
+                hasError: form.billTime == null,
+                onSelected: notifier.updateBillTime,
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 180,
+              label: 'Payment Terms',
+              child: SaleGenericSelectDropdown(
+                compact: true,
+                value: form.paymentTerms,
+                options: purchasePaymentTerms,
+                hintText: 'Select terms',
+                onSelected: notifier.updatePaymentTerms,
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Due Date',
+              child: SaleSingleDatePickerAnchor(
+                key: _dueDatePickerKey,
+                selectedDate: form.dueDate,
+                onDateSelected: notifier.updateDueDate,
+                child: _PickerField(
+                  compact: true,
+                  value: form.dueDate != null
+                      ? formatSaleSingleDate(form.dueDate)
+                      : 'Select Date',
+                  icon: Icons.calendar_today_outlined,
+                  isPlaceholder: form.dueDate == null,
+                  onTap: () => _dueDatePickerKey.currentState?.toggle(),
+                ),
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 190,
+              label: 'State of supply',
+              child: SaleIndianStateSelectDropdown(
+                compact: true,
+                value: form.stateOfSupply,
+                onSelected: notifier.updateStateOfSupply,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: _sectionGap),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              flex: 2,
+              flex: 4,
               child: _LabeledField(
                 label: 'Party *',
                 child: BillingNamePartySearchField(
@@ -186,7 +274,9 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
               ),
             ),
             const SizedBox(width: _sectionGap),
+
             Expanded(
+              flex: 4,
               child: _LabeledField(
                 label: 'E-Way Bill No.',
                 child: _PurchaseFaTextField(
@@ -197,41 +287,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
               ),
             ),
             const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: 'Bill Number',
-                child: _PurchaseFaTextField(
-                  initialValue: resolveDocumentNumberDisplay(
-                    documentId: null,
-                    currentNumber: form.billNumber,
-                    preview: watchDocumentNumberPreview(ref, 'PFA'),
-                    forceAuto: isUnsetDocumentNumber(form.billNumber),
-                  ),
-                  hintText: 'Bill number',
-                  readOnly: true,
-                  onChanged: (_) {},
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: 'Bill Date',
-                child: SaleSingleDatePickerAnchor(
-                  key: _billDatePickerKey,
-                  selectedDate: form.billDate,
-                  onDateSelected: notifier.updateBillDate,
-                  child: _PickerField(
-                    value: form.billDate != null
-                        ? formatSaleSingleDate(form.billDate)
-                        : 'Select Date',
-                    icon: Icons.calendar_today_outlined,
-                    isPlaceholder: form.billDate == null,
-                    onTap: () => _billDatePickerKey.currentState?.toggle(),
-                  ),
-                ),
-              ),
-            ),
+            const Expanded(flex: 8, child: SizedBox.shrink()),
           ],
         ),
         if (form.party.trim().isNotEmpty) ...[
@@ -239,7 +295,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
           Row(
             children: [
               Expanded(
-                flex: 2,
+                flex: 4,
                 child: _LabeledField(
                   label: 'Billing Name (optional)',
                   child: _PurchaseFaTextField(
@@ -249,68 +305,10 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                   ),
                 ),
               ),
+              const Expanded(flex: 8, child: SizedBox.shrink()),
             ],
           ),
         ],
-        const SizedBox(height: _sectionGap),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _LabeledField(
-                label: 'Time',
-                child: SaleTimeDropdown(
-                  value: form.billTime,
-                  hasError: form.billTime == null,
-                  onSelected: notifier.updateBillTime,
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              flex: 2,
-              child: _LabeledField(
-                label: 'Payment Terms',
-                child: SaleGenericSelectDropdown(
-                  value: form.paymentTerms,
-                  options: purchasePaymentTerms,
-                  hintText: 'Select terms',
-                  onSelected: notifier.updatePaymentTerms,
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: 'Due Date',
-                child: SaleSingleDatePickerAnchor(
-                  key: _dueDatePickerKey,
-                  selectedDate: form.dueDate,
-                  onDateSelected: notifier.updateDueDate,
-                  child: _PickerField(
-                    value: form.dueDate != null
-                        ? formatSaleSingleDate(form.dueDate)
-                        : 'Select Date',
-                    icon: Icons.calendar_today_outlined,
-                    isPlaceholder: form.dueDate == null,
-                    onTap: () => _dueDatePickerKey.currentState?.toggle(),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              flex: 2,
-              child: _LabeledField(
-                label: 'State of supply',
-                child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -510,12 +508,14 @@ class _PurchaseFaTextField extends StatefulWidget {
     required this.onChanged,
     this.hintText,
     this.readOnly = false,
+    this.compact = false,
   });
 
   final String initialValue;
   final ValueChanged<String> onChanged;
   final String? hintText;
   final bool readOnly;
+  final bool compact;
 
   @override
   State<_PurchaseFaTextField> createState() => _PurchaseFaTextFieldState();
@@ -566,23 +566,27 @@ class _PickerField extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.isPlaceholder = false,
+    this.compact = false,
   });
 
   final String value;
   final IconData icon;
   final VoidCallback onTap;
   final bool isPlaceholder;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return SaleFieldTrigger(
       onTap: onTap,
+      compact: compact,
       child: Row(
         children: [
           Expanded(
             child: Text(
               value,
               style: saleFieldTextStyle.copyWith(
+                fontSize: compact ? 13 : 14,
                 color: isPlaceholder ? saleFieldErrorColor : null,
               ),
             ),

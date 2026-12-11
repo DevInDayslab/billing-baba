@@ -58,6 +58,27 @@ void main() {
       expect(lines, isEmpty);
     });
 
+    test('item-wise tax on a tax invoice is a GST bill', () {
+      final cart = PosCartState(
+        orderType: SaleScreenOrderType.taxInvoice,
+        taxOption: PosCartState.itemWiseTaxOption,
+        items: [CartItem(item: posItem, quantity: 1)],
+      );
+
+      expect(SaleScreenGstSellingRateGuard.isGstBill(cart), isTrue);
+    });
+
+    test('nothing is a GST bill when GST is switched off', () {
+      final cart = PosCartState(
+        orderType: SaleScreenOrderType.taxInvoice,
+        taxOption: 'GST @ 18%',
+        gstEnabled: false,
+        items: [CartItem(item: posItem, quantity: 1)],
+      );
+
+      expect(SaleScreenGstSellingRateGuard.isGstBill(cart), isFalse);
+    });
+
     test('skips non-GST bills', () {
       final cart = PosCartState(
         orderType: SaleScreenOrderType.billOfSupply,

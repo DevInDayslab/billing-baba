@@ -19,6 +19,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_ti
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
 import 'package:billing_baba/shared/widgets/close_form_dialog.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_header_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -151,11 +152,6 @@ class _EstimatePageHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final form = ref.watch(saleDocumentFormProvider(_documentType));
-    final notifier = ref.read(
-      saleDocumentFormProvider(_documentType).notifier,
-    );
-
     return Row(
       children: [
         Text(
@@ -167,11 +163,6 @@ class _EstimatePageHeader extends ConsumerWidget {
           ),
         ),
         const Spacer(),
-        _GodownSelector(
-          value: form.godown,
-          onSelected: notifier.updateGodown,
-        ),
-        const SizedBox(width: AppSpacing.xs),
         IconButton(
           onPressed: onClose,
           icon: const Icon(Icons.close, size: 20),
@@ -242,73 +233,84 @@ class _EstimateFormFieldsState extends ConsumerState<_EstimateFormFields> {
       preview: preview,
     );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          flex: 3,
-          child: _RequiredLabeledField(
-            label: 'Party',
-            child: BillingNamePartySearchField(
-              value: form.party,
-              selectedPartyId: form.partyId,
-              hasError: form.partyHasError,
-              emptyPlaceholder: 'Search Party Name',
-              errorMessage: 'Party is required',
-              onSelected: notifier.updateParty,
-              onPartySelectedWithId: (partyId, name) =>
-                  notifier.updatePartyWithId(partyId: partyId, partyName: name),
+        SaleFormHeaderCard(
+          actions: _GodownSelector(
+            value: form.godown,
+            onSelected: notifier.updateGodown,
+          ),
+          fields: [
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Ref No.',
+              child: _SaleTextField(
+                compact: true,
+                initialValue: displayNumber,
+                hintText: 'Ref No.',
+                readOnly: true,
+                filled: true,
+                onChanged: (_) {},
+              ),
             ),
-          ),
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Invoice Date',
+              child: SaleSingleDatePickerAnchor(
+                key: _invoiceDatePickerKey,
+                selectedDate: form.invoiceDate,
+                onDateSelected: notifier.updateInvoiceDate,
+                child: _PickerField(
+                  compact: true,
+                  value: formatSaleSingleDate(form.invoiceDate),
+                  icon: Icons.calendar_today_outlined,
+                  onTap: () => _invoiceDatePickerKey.currentState?.toggle(),
+                ),
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 120,
+              label: 'Time',
+              child: SaleTimeDropdown(
+                compact: true,
+                value: form.invoiceTime,
+                onSelected: notifier.updateInvoiceTime,
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 190,
+              label: 'State of supply',
+              child: SaleIndianStateSelectDropdown(
+                compact: true,
+                value: form.stateOfSupply,
+                onSelected: notifier.updateStateOfSupply,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: _sectionGap),
-        SizedBox(
-          width: 200,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _LabeledField(
-                label: 'Ref No.',
-                child: _SaleTextField(
-                  initialValue: displayNumber,
-                  hintText: 'Ref No.',
-                  readOnly: true,
-                  filled: true,
-                  onChanged: (_) {},
+        const SizedBox(height: _sectionGap),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 4,
+              child: _RequiredLabeledField(
+                label: 'Party',
+                child: BillingNamePartySearchField(
+                  value: form.party,
+                  selectedPartyId: form.partyId,
+                  hasError: form.partyHasError,
+                  emptyPlaceholder: 'Search Party Name',
+                  errorMessage: 'Party is required',
+                  onSelected: notifier.updateParty,
+                  onPartySelectedWithId: (partyId, name) => notifier
+                      .updatePartyWithId(partyId: partyId, partyName: name),
                 ),
               ),
-              const SizedBox(height: _sectionGap),
-              _LabeledField(
-                label: 'Invoice Date',
-                child: SaleSingleDatePickerAnchor(
-                  key: _invoiceDatePickerKey,
-                  selectedDate: form.invoiceDate,
-                  onDateSelected: notifier.updateInvoiceDate,
-                  child: _PickerField(
-                    value: formatSaleSingleDate(form.invoiceDate),
-                    icon: Icons.calendar_today_outlined,
-                    onTap: () => _invoiceDatePickerKey.currentState?.toggle(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: _sectionGap),
-              _LabeledField(
-                label: 'Time',
-                child: SaleTimeDropdown(
-                  value: form.invoiceTime,
-                  onSelected: notifier.updateInvoiceTime,
-                ),
-              ),
-              const SizedBox(height: _sectionGap),
-              _LabeledField(
-                label: 'State of supply',
-                child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
-              ),
-            ],
-          ),
+            ),
+            const Expanded(flex: 8, child: SizedBox.shrink()),
+          ],
         ),
       ],
     );
@@ -527,28 +529,6 @@ class _RequiredLabeledField extends StatelessWidget {
   }
 }
 
-class _LabeledField extends StatelessWidget {
-  const _LabeledField({
-    required this.label,
-    required this.child,
-  });
-
-  final String label;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: saleFieldLabelStyle),
-        const SizedBox(height: 4),
-        child,
-      ],
-    );
-  }
-}
-
 class _SaleTextField extends StatefulWidget {
   const _SaleTextField({
     required this.initialValue,
@@ -556,6 +536,7 @@ class _SaleTextField extends StatefulWidget {
     this.hintText,
     this.readOnly = false,
     this.filled = false,
+    this.compact = false,
   });
 
   final String initialValue;
@@ -563,6 +544,7 @@ class _SaleTextField extends StatefulWidget {
   final String? hintText;
   final bool readOnly;
   final bool filled;
+  final bool compact;
 
   @override
   State<_SaleTextField> createState() => _SaleTextFieldState();
@@ -596,11 +578,14 @@ class _SaleTextFieldState extends State<_SaleTextField> {
   Widget build(BuildContext context) {
     return TextField(
       controller: _controller,
-      style: saleFieldTextStyle,
+      style: saleFieldTextStyle.copyWith(
+        fontSize: widget.compact ? 13 : 14,
+      ),
       readOnly: widget.readOnly,
       decoration: buildSaleFieldDecoration(
         hint: widget.hintText,
         filled: widget.filled,
+        compact: widget.compact,
       ),
       onChanged: widget.onChanged,
     );
@@ -612,22 +597,27 @@ class _PickerField extends StatelessWidget {
     required this.value,
     required this.icon,
     required this.onTap,
+    this.compact = false,
   });
 
   final String value;
   final IconData icon;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return SaleFieldTrigger(
       onTap: onTap,
+      compact: compact,
       child: Row(
         children: [
           Expanded(
             child: Text(
               value,
-              style: saleFieldTextStyle,
+              style: saleFieldTextStyle.copyWith(
+                fontSize: compact ? 13 : 14,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),

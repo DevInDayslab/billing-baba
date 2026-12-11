@@ -21,4 +21,38 @@ void main() {
     expect(item.amount, '12000');
     expect(item.daysRemaining, 45);
   });
+
+  RecycleBinItem item(String type, String? subtype, {String label = 'X1'}) =>
+      RecycleBinItem(
+        entityType: type,
+        entityId: 'id',
+        label: label,
+        subtype: subtype,
+        deletedAt: DateTime.utc(2026),
+        daysRemaining: 1,
+      );
+
+  test('typeLabel names the specific transaction type', () {
+    expect(item('sales_document', 'tax_invoice').typeLabel, 'Tax Invoice');
+    expect(item('sales_document', 'sales_return').typeLabel, 'Sale Return');
+    expect(item('sales_document', null).typeLabel, 'Sale');
+    expect(
+      item('purchase_document', 'purchase_bill').typeLabel,
+      'Purchase Bill',
+    );
+    expect(item('payment', 'received').typeLabel, 'Payment In');
+    expect(item('loan_transaction', 'repayment').typeLabel, 'Loan Repayment');
+    expect(item('expense', null).typeLabel, 'Expense');
+  });
+
+  test('displayTitle falls back to the type when the label is a raw code', () {
+    expect(
+      item('sales_document', 'tax_invoice', label: 'INV2').displayTitle,
+      'INV2',
+    );
+    expect(
+      item('sales_document', 'tax_invoice', label: 'tax_invoice').displayTitle,
+      'Tax Invoice',
+    );
+  });
 }

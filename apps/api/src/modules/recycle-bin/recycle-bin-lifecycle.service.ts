@@ -1,9 +1,10 @@
-import { and, eq, isNotNull, lt } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { payments } from '../../db/schema/accounting/tables';
 import { loanTransactions } from '../../db/schema/loans/tables';
 import { otherIncomes } from '../../db/schema/other-income/tables';
-import { expenses } from '../../db/schema/purchases/tables';
+import { expenses, purchaseDocuments } from '../../db/schema/purchases/tables';
+import { salesDocuments } from '../../db/schema/sales/tables';
 import { AppError } from '../../shared/errors/app-error';
 import { PaymentService } from '../accounting/payment.service';
 import { ExpenseService } from '../purchases/expense.service';
@@ -87,6 +88,20 @@ export class RecycleBinLifecycleService {
     };
   }
 
+  /**
+   * Whether the entity is missing, live or in the recycle bin. Sync commands
+   * use it to stay idempotent when a queued command is retried.
+   */
+  async getEntityState(
+    entityType: RecycleBinEntityType,
+    businessId: string,
+    entityId: string,
+  ): Promise<'missing' | 'active' | 'deleted'> {
+    const row = await this.readDeletedAt(entityType, businessId, entityId);
+    if (!row.exists) return 'missing';
+    return row.deletedAt ? 'deleted' : 'active';
+  }
+
   async deleteEntity(
     entityType: RecycleBinEntityType,
     ctx: LifecycleContext,
@@ -117,7 +132,7 @@ export class RecycleBinLifecycleService {
     businessId: string,
     entityId: string,
   ): Promise<void> {
-    const deletedAt = await this.readDeletedAt(
+    const { deletedAt } = await this.readDeletedAt(
       entityType,
       businessId,
       entityId,
@@ -138,19 +153,23 @@ export class RecycleBinLifecycleService {
     entityType: RecycleBinEntityType,
     businessId: string,
     entityId: string,
-  ): Promise<Date | null> {
+  ): Promise<{ exists: boolean; deletedAt: Date | null }> {
+    const found = (row: { deletedAt: Date | null } | undefined) => ({
+      exists: Boolean(row),
+      deletedAt: row?.deletedAt ?? null,
+    });
     switch (entityType) {
       case 'sales_document': {
         const row = await new SalesDocumentRepository(
           this.db,
         ).findRowByIdIncludingDeleted(businessId, entityId);
-        return row?.deletedAt ?? null;
+        return found(row ?? undefined);
       }
       case 'purchase_document': {
         const row = await new PurchaseDocumentRepository(
           this.db,
         ).findRowByIdIncludingDeleted(businessId, entityId);
-        return row?.deletedAt ?? null;
+        return found(row ?? undefined);
       }
       case 'payment': {
         const [row] = await this.db
@@ -160,7 +179,7 @@ export class RecycleBinLifecycleService {
             and(eq(payments.businessId, businessId), eq(payments.id, entityId)),
           )
           .limit(1);
-        return row?.deletedAt ?? null;
+        return found(row);
       }
       case 'expense': {
         const [row] = await this.db
@@ -170,7 +189,7 @@ export class RecycleBinLifecycleService {
             and(eq(expenses.businessId, businessId), eq(expenses.id, entityId)),
           )
           .limit(1);
-        return row?.deletedAt ?? null;
+        return found(row);
       }
       case 'other_income': {
         const [row] = await this.db
@@ -183,7 +202,7 @@ export class RecycleBinLifecycleService {
             ),
           )
           .limit(1);
-        return row?.deletedAt ?? null;
+        return found(row);
       }
       case 'loan_transaction': {
         const [row] = await this.db
@@ -196,10 +215,10 @@ export class RecycleBinLifecycleService {
             ),
           )
           .limit(1);
-        return row?.deletedAt ?? null;
+        return found(row);
       }
       default:
-        return null;
+        return { exists: false, deletedAt: null };
     }
   }
 
@@ -533,31 +552,35 @@ export class RecycleBinLifecycleService {
     );
   }
 
-  /** Purge all items past retention (optional maintenance). */
-  async purgeExpired(businessId: string): Promise<number> {
+  /**
+   * Permanently removes every item whose retention window has ended, for one
+   * business or (when omitted) for all of them. Returns the rows removed.
+   */
+  async purgeExpired(businessId?: string): Promise<number> {
     const cutoff = recycleBinRetentionCutoff();
+    const tables = [
+      salesDocuments,
+      purchaseDocuments,
+      payments,
+      expenses,
+      otherIncomes,
+      loanTransactions,
+    ] as const;
+
     let count = 0;
-
-    const expenseIds = await this.db
-      .select({ id: expenses.id })
-      .from(expenses)
-      .where(
-        and(
-          eq(expenses.businessId, businessId),
-          eq(expenses.isDeleted, true),
-          isNotNull(expenses.deletedAt),
-          lt(expenses.deletedAt, cutoff),
-        ),
-      );
-    for (const row of expenseIds) {
-      await this.db
-        .delete(expenses)
-        .where(
-          and(eq(expenses.businessId, businessId), eq(expenses.id, row.id)),
-        );
-      count += 1;
+    for (const table of tables) {
+      const conditions: SQL[] = [
+        eq(table.isDeleted, true),
+        isNotNull(table.deletedAt),
+        lt(table.deletedAt, cutoff),
+      ];
+      if (businessId) conditions.push(eq(table.businessId, businessId));
+      const removed = await this.db
+        .delete(table)
+        .where(and(...conditions))
+        .returning({ id: table.id });
+      count += removed.length;
     }
-
     return count;
   }
 }

@@ -339,14 +339,21 @@ class _BillSummaryState extends ConsumerState<_BillSummary> {
                         cart.taxableAfterBillDiscount,
                       ),
                     ),
-                    _SummaryRow(
-                      label: 'CGST (9%)',
-                      value: _currencyFormat.format(cart.cgst),
-                    ),
-                    _SummaryRow(
-                      label: 'SGST (9%)',
-                      value: _currencyFormat.format(cart.sgst),
-                    ),
+                    if (cart.usesIgst)
+                      _SummaryRow(
+                        label: 'IGST',
+                        value: _currencyFormat.format(cart.igst),
+                      )
+                    else ...[
+                      _SummaryRow(
+                        label: 'CGST',
+                        value: _currencyFormat.format(cart.cgst),
+                      ),
+                      _SummaryRow(
+                        label: 'SGST',
+                        value: _currencyFormat.format(cart.sgst),
+                      ),
+                    ],
                     _SummaryRow(
                       label: 'Round Off',
                       value: _currencyFormat.format(cart.roundOff),

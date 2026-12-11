@@ -40,20 +40,10 @@ class _PosReturnPageState extends ConsumerState<DesktopPosReturnPage> {
     };
   }
 
-  double get _refundTotal {
-    var total = 0.0;
-    for (final item in widget.originalSale.items) {
-      final itemId = item.itemId;
-      if (itemId == null) continue;
-      final qty = _returnQtyByItemId[itemId] ?? 0;
-      if (qty <= 0) continue;
-      final unitPrice =
-          item.unitPrice ??
-          (item.quantity > 0 ? item.lineTotal / item.quantity : 0);
-      total += unitPrice * qty;
-    }
-    return total;
-  }
+  double get _refundTotal => _buildReturnItems().fold(
+    0,
+    (sum, item) => sum + item.refundTotal,
+  );
 
   List<ReturnItem> _buildReturnItems() {
     final items = <ReturnItem>[];
@@ -62,19 +52,7 @@ class _PosReturnPageState extends ConsumerState<DesktopPosReturnPage> {
       if (itemId == null) continue;
       final qty = _returnQtyByItemId[itemId] ?? 0;
       if (qty <= 0) continue;
-      final unitPrice =
-          item.unitPrice ??
-          (item.quantity > 0 ? item.lineTotal / item.quantity : 0);
-      items.add(
-        ReturnItem(
-          itemId: itemId,
-          name: item.name,
-          quantity: qty,
-          unit: item.unit ?? 'pcs',
-          unitPrice: unitPrice.toStringAsFixed(4),
-          lineTotal: unitPrice * qty,
-        ),
-      );
+      items.add(returnItemFromSaleLine(item, returnQty: qty));
     }
     return items;
   }

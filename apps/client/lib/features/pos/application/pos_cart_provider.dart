@@ -10,6 +10,9 @@ import 'package:billing_baba/features/inventory/application/item_settings_provid
 import 'package:billing_baba/features/inventory/application/item_tier_prices_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_settings.dart';
 import 'package:billing_baba/features/pos/application/pos_return_cart_sync.dart';
+import 'package:billing_baba/features/pos/application/pos_tax_calculator.dart';
+import 'package:billing_baba/features/parties/application/parties_providers.dart';
+import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_clipboard.dart';
 import 'package:billing_baba/features/pos/application/pos_catalog.dart';
@@ -56,7 +59,7 @@ class PosCart extends _$PosCart {
     unawaited(
       Future(() {
         if (!ref.mounted) return;
-        state = _freshDocumentHeaderFields(const PosCartState());
+        state = _withTaxContext(_freshDocumentHeaderFields(const PosCartState()));
         unawaited(_loadHeldBills());
       }),
     );
@@ -81,9 +84,27 @@ class PosCart extends _$PosCart {
         _scheduleResetForBusinessChange();
       }
     });
+    ref.listen(gstAllowsTransactionTaxesProvider, (previous, next) {
+      if (previous == next) return;
+      state = state.copyWith(gstEnabled: next);
+      _syncSinglePaymentAmount();
+    });
     // Defer so we never mutate state while the widget tree is building.
     _scheduleLoadHeldBills();
-    return _freshDocumentHeaderFields(const PosCartState());
+    return _withTaxContext(_freshDocumentHeaderFields(const PosCartState()));
+  }
+
+  /// Applies the GST setting and inter-state supply for the cart's customer.
+  PosCartState _withTaxContext(PosCartState base) {
+    final businessState = ref.read(currentBusinessProvider)?.state;
+    return base.copyWith(
+      gstEnabled: ref.read(gstAllowsTransactionTaxesProvider),
+      isInterState: isPosSaleInterState(
+        businessState: businessState,
+        partyId: base.partyId,
+        parties: ref.read(partiesListProvider),
+      ),
+    );
   }
 
   String? get _businessId => ref.read(currentBusinessProvider)?.id;
@@ -499,6 +520,7 @@ class PosCart extends _$PosCart {
       clearPartyId: bill.partyId == null,
       orderType: bill.orderType,
     );
+    state = _withTaxContext(state);
     unawaited(_localDataSource.deleteHeldBill(_businessId ?? '', bill.id));
     _syncSinglePaymentAmount();
   }
@@ -555,7 +577,12 @@ class PosCart extends _$PosCart {
   }
 
   void applyHydratedState(PosCartState hydrated) {
-    state = hydrated.copyWith(heldBills: state.heldBills);
+    final withContext = _withTaxContext(hydrated);
+    state = withContext.copyWith(
+      heldBills: state.heldBills,
+      // A reopened inter-state bill keeps IGST even if party lookup misses.
+      isInterState: hydrated.isInterState || withContext.isInterState,
+    );
     _syncSinglePaymentAmount();
   }
 
@@ -613,6 +640,8 @@ class PosCart extends _$PosCart {
       taxOption: shouldInferTax
           ? inferReturnTaxOption(sourceDocument)
           : state.taxOption,
+      isInterState: updatedDocs.values.any(sourceDocumentUsesIgst) ||
+          _withTaxContext(state).isInterState,
     );
     _syncSinglePaymentAmount();
   }
@@ -699,9 +728,8 @@ class PosCart extends _$PosCart {
       items: resetReturn ? const [] : null,
       payments: resetReturn ? const [] : null,
     );
-    if (resetReturn) {
-      _syncSinglePaymentAmount();
-    }
+    state = _withTaxContext(state);
+    _syncSinglePaymentAmount();
   }
 
   /// Clears line items and applies [orderType] for navigation-driven new documents.

@@ -9,6 +9,7 @@ export const SUPPORTED_SYNC_COMMANDS = [
   'stock_adjustment',
   'delete_transaction',
   'restore_transaction',
+  'purge_transaction',
 ] as const;
 
 export type SupportedSyncCommand = string;

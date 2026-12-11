@@ -365,32 +365,6 @@ class _DesktopTransactionSettingsScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GeneralSettingsSectionCard(
-              title: 'Billing Type',
-              children: [
-                RadioListTile<SaleBillingFormMode>(
-                  title: const Text('Lite Sale'),
-                  value: SaleBillingFormMode.liteSale,
-                  groupValue: settings.billingFormMode,
-                  activeColor: AppColors.primary,
-                  onChanged: (v) {
-                    if (v == null) return;
-                    patch((s) => s.copyWith(billingFormMode: v));
-                  },
-                ),
-                RadioListTile<SaleBillingFormMode>(
-                  title: const Text('Full Sale'),
-                  value: SaleBillingFormMode.fullSale,
-                  groupValue: settings.billingFormMode,
-                  activeColor: AppColors.primary,
-                  onChanged: (v) {
-                    if (v == null) return;
-                    patch((s) => s.copyWith(billingFormMode: v));
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            GeneralSettingsSectionCard(
               title: 'Create new sale documents using',
               children: [
                 RadioListTile<SaleTransactionCreateUi>(
@@ -419,6 +393,52 @@ class _DesktopTransactionSettingsScreenState
                     patch((s) => s.copyWith(transactionCreateUi: v));
                   },
                 ),
+              ],
+            ),
+            if (settings.transactionCreateUi.usesBillingType) ...[
+              const SizedBox(height: AppSpacing.md),
+              GeneralSettingsSectionCard(
+                title: 'Billing Type',
+                children: [
+                  RadioListTile<SaleBillingFormMode>(
+                    title: const Text('Lite Sale'),
+                    value: SaleBillingFormMode.liteSale,
+                    groupValue: settings.billingFormMode,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) {
+                      if (v == null) return;
+                      patch((s) => s.copyWith(billingFormMode: v));
+                    },
+                  ),
+                  RadioListTile<SaleBillingFormMode>(
+                    title: const Text('Full Sale'),
+                    value: SaleBillingFormMode.fullSale,
+                    groupValue: settings.billingFormMode,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) {
+                      if (v == null) return;
+                      patch((s) => s.copyWith(billingFormMode: v));
+                    },
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            GeneralSettingsSectionCard(
+              title: 'After completing a POS sale',
+              children: [
+                for (final action in PosAfterSaleAction.values)
+                  RadioListTile<PosAfterSaleAction>(
+                    title: Text(action.label),
+                    subtitle: Text(action.description),
+                    value: action,
+                    groupValue: settings.posAfterSaleAction,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) {
+                      if (v == null) return;
+                      patch((s) => s.copyWith(posAfterSaleAction: v));
+                    },
+                  ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),

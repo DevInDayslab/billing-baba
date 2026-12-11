@@ -91,6 +91,8 @@ class InvoicePdfBuilder {
     decimalDigits: 2,
   );
 
+  static final _amount = NumberFormat('#,##0.00', 'en_IN');
+
   static final _thermalDateFormat = DateFormat('dd MMM yyyy, hh:mm a');
   static final _regularDateFormat = DateFormat('dd MMM yyyy');
 
@@ -118,46 +120,54 @@ class InvoicePdfBuilder {
       return InvoicePdfFonts.style(
         fontSize: baseSize * scale,
         fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-      ).copyWith(lineSpacing: 1.45);
+      ).copyWith(lineSpacing: 2);
     }
 
-    const gapXs = 3.0;
-    const gapSm = 6.0;
-    const gapMd = 10.0;
-    const gapLg = 14.0;
+    const gapXs = 2.0;
+    const gapSm = 5.0;
+    const gapMd = 8.0;
+    const gapLg = 12.0;
 
+    pw.Widget centered(String text, {double scale = 1, bool bold = false}) =>
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: gapXs),
+          child: pw.Text(
+            text,
+            style: thermalStyle(scale: scale, emphasized: bold),
+            textAlign: pw.TextAlign.center,
+          ),
+        );
+
+    final customer = invoice.customerName?.trim() ?? '';
+    final totalQty = invoice.items.fold<num>(0, (sum, i) => sum + i.qty);
+    final upiId = business.upiId?.trim() ?? '';
+
+    // One page whose height follows the content, so long bills never spill
+    // onto a second slip or get clipped.
     doc.addPage(
-      pw.MultiPage(
-        pageFormat: pageFormat,
+      pw.Page(
+        pageFormat: pageFormat.copyWith(height: double.infinity),
         margin: pw.EdgeInsets.only(
           left: pageFormat.marginLeft,
           top: pageFormat.marginTop,
           right: pageFormat.marginRight,
           bottom: pageFormat.marginBottom,
         ),
-        build: (context) => [
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              if (settings.printCompanyLogo) ...[
-                if (invoice.logoBytes != null)
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.center,
-                    children: [
-                      pw.Image(
+        build: (context) => pw.Column(
+          mainAxisSize: pw.MainAxisSize.min,
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            if (settings.printCompanyLogo) ...[
+              pw.Center(
+                child: invoice.logoBytes != null
+                    ? pw.Image(
                         pw.MemoryImage(invoice.logoBytes!),
-                        width: 32,
-                        height: 32,
-                      ),
-                    ],
-                  )
-                else
-                  pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.center,
-                    children: [
-                      pw.Container(
-                        width: 32,
-                        height: 32,
+                        width: 36,
+                        height: 36,
+                      )
+                    : pw.Container(
+                        width: 36,
+                        height: 36,
                         decoration: const pw.BoxDecoration(
                           shape: pw.BoxShape.circle,
                           color: PdfColor.fromInt(0x1F1565C0),
@@ -167,117 +177,82 @@ class InvoicePdfBuilder {
                           business.name.isNotEmpty
                               ? business.name[0].toUpperCase()
                               : 'B',
-                          style: thermalStyle(emphasized: true),
+                          style: thermalStyle(scale: 1.2, emphasized: true),
                         ),
                       ),
-                    ],
-                  ),
-                pw.SizedBox(height: gapSm),
-              ],
-              if (settings.printCompanyName) ...[
-                pw.Text(
-                  business.name,
-                  style: thermalStyle(scale: 1.15, emphasized: true),
-                  textAlign: pw.TextAlign.center,
-                ),
-                pw.SizedBox(height: gapXs),
-              ],
-              if (settings.printAddress &&
-                  business.address != null &&
-                  business.address!.trim().isNotEmpty) ...[
-                pw.Text(
-                  business.address!.trim(),
-                  style: thermalStyle(),
-                  textAlign: pw.TextAlign.center,
-                ),
-                pw.SizedBox(height: gapXs),
-              ],
-              if (settings.printGstin &&
-                  business.gstin != null &&
-                  business.gstin!.trim().isNotEmpty) ...[
-                pw.Text(
-                  'GSTIN: ${business.gstin!.trim()}',
-                  style: thermalStyle(),
-                  textAlign: pw.TextAlign.center,
-                ),
-                pw.SizedBox(height: gapXs),
-              ],
-              if (settings.printPhone &&
-                  business.phone != null &&
-                  business.phone!.trim().isNotEmpty)
-                pw.Text(
-                  'Phone: ${business.phone!.trim()}',
-                  style: thermalStyle(),
-                  textAlign: pw.TextAlign.center,
-                ),
-              _thermalSectionDivider(gapBefore: gapLg, gapAfter: gapMd),
-              pw.Row(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Expanded(
-                    child: pw.Text(
-                      'No: ${invoice.invoiceNo}',
-                      style: thermalStyle(emphasized: true),
-                    ),
-                  ),
-                  pw.Text(
-                    _thermalDateFormat.format(invoice.date),
-                    style: thermalStyle(scale: 0.95),
-                    textAlign: pw.TextAlign.right,
-                  ),
-                ],
               ),
-              if (invoice.customerName != null &&
-                  invoice.customerName!.trim().isNotEmpty) ...[
-                pw.SizedBox(height: gapMd),
-                pw.Text(
-                  'BILL TO:',
-                  style: thermalStyle(emphasized: true),
-                ),
-                pw.SizedBox(height: gapXs),
-                pw.Text(
-                  invoice.customerName!.trim(),
-                  style: thermalStyle(),
-                ),
-              ],
-              _thermalSectionDivider(gapBefore: gapMd, gapAfter: gapMd),
-              _thermalItemsTable(thermalStyle),
-              _thermalSectionDivider(gapBefore: gapMd, gapAfter: gapSm),
-              _thermalTotalRow(
-                'Sub Total',
-                _format(invoice.subtotal),
-                thermalStyle(),
-              ),
-              _thermalTotalRow('Tax', _format(invoice.tax), thermalStyle()),
-              _thermalSectionDivider(gapBefore: gapSm, gapAfter: gapSm),
-              _thermalTotalRow(
-                'Total Amount',
-                _format(invoice.total),
-                thermalStyle(emphasized: true),
-                emphasized: true,
-              ),
-              if (settings.printBankDetails) ...[
-                pw.SizedBox(height: gapLg),
-                pw.Text(
-                  'Bank: Sample Account\nIFSC: SAMPLE0001',
-                  style: thermalStyle(scale: 0.9),
-                ),
-              ],
-              if (settings.printTermsAndConditions &&
-                  settings.termsAndConditions.trim().isNotEmpty) ...[
-                pw.SizedBox(height: gapLg),
-                pw.Text(
-                  settings.termsAndConditions.trim(),
-                  style: thermalStyle(scale: 0.9),
-                  textAlign: pw.TextAlign.center,
-                ),
-              ],
-              pw.SizedBox(
-                height: gapLg + settings.extraLinesAtEnd * 4 * PdfPageFormat.mm,
-              ),
+              pw.SizedBox(height: gapMd),
             ],
-          ),
-        ],
+            if (settings.printCompanyName)
+              centered(business.name, scale: 1.25, bold: true),
+            if (settings.printAddress &&
+                business.address != null &&
+                business.address!.trim().isNotEmpty)
+              centered(business.address!.trim(), scale: 0.9),
+            if (settings.printPhone &&
+                business.phone != null &&
+                business.phone!.trim().isNotEmpty)
+              centered('Phone: ${business.phone!.trim()}', scale: 0.9),
+            if (settings.printGstin &&
+                business.gstin != null &&
+                business.gstin!.trim().isNotEmpty)
+              centered('GSTIN: ${business.gstin!.trim()}', scale: 0.9),
+            _thermalSectionDivider(gapBefore: gapMd, gapAfter: gapMd),
+            _thermalKeyValue(
+              'Bill No',
+              invoice.invoiceNo,
+              thermalStyle(scale: 0.95),
+              thermalStyle(scale: 0.95, emphasized: true),
+            ),
+            _thermalKeyValue(
+              'Date',
+              _thermalDateFormat.format(invoice.date),
+              thermalStyle(scale: 0.95),
+              thermalStyle(scale: 0.95),
+            ),
+            if (customer.isNotEmpty)
+              _thermalKeyValue(
+                'Bill To',
+                customer,
+                thermalStyle(scale: 0.95),
+                thermalStyle(scale: 0.95, emphasized: true),
+              ),
+            _thermalSectionDivider(gapBefore: gapMd, gapAfter: gapSm),
+            _thermalItemsList(thermalStyle),
+            _thermalSectionDivider(gapBefore: gapSm, gapAfter: gapSm),
+            _thermalKeyValue(
+              'Items / Qty',
+              '${invoice.items.length} / ${_formatQty(totalQty)}',
+              thermalStyle(scale: 0.95),
+              thermalStyle(scale: 0.95),
+            ),
+            _thermalTotalRow(
+              'Sub Total',
+              _format(invoice.subtotal),
+              thermalStyle(),
+            ),
+            if (invoice.tax > 0)
+              _thermalTotalRow('Tax', _format(invoice.tax), thermalStyle()),
+            _thermalSectionDivider(gapBefore: gapSm, gapAfter: gapSm),
+            _thermalTotalRow(
+              'TOTAL',
+              _format(invoice.total),
+              thermalStyle(scale: 1.2, emphasized: true),
+              emphasized: true,
+            ),
+            _thermalSectionDivider(gapBefore: gapSm, gapAfter: gapMd),
+            if (settings.printBankDetails && upiId.isNotEmpty)
+              centered('UPI: $upiId', scale: 0.9),
+            if (settings.printTermsAndConditions &&
+                settings.termsAndConditions.trim().isNotEmpty) ...[
+              pw.SizedBox(height: gapSm),
+              centered(settings.termsAndConditions.trim(), scale: 0.9),
+            ],
+            pw.SizedBox(
+              height: gapLg + settings.extraLinesAtEnd * 4 * PdfPageFormat.mm,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -599,90 +574,88 @@ class InvoicePdfBuilder {
     return pw.Column(
       children: [
         pw.SizedBox(height: gapBefore),
-        pw.Divider(thickness: 0.5),
+        pw.Divider(
+          thickness: 0.6,
+          height: 0.6,
+          borderStyle: pw.BorderStyle.dashed,
+        ),
         pw.SizedBox(height: gapAfter),
       ],
     );
   }
 
-  pw.Widget _thermalItemsTable(
+  /// Each item takes its own full-width line, with `qty x rate` and the
+  /// amount underneath, so names never get squeezed into a narrow column.
+  pw.Widget _thermalItemsList(
     pw.TextStyle Function({double scale, bool emphasized}) style,
   ) {
-    return pw.Table(
-      columnWidths: const {
-        0: pw.FlexColumnWidth(3),
-        1: pw.IntrinsicColumnWidth(),
-        2: pw.IntrinsicColumnWidth(),
-        3: pw.IntrinsicColumnWidth(),
-      },
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
-        pw.TableRow(
+        pw.Row(
           children: [
-            _thermalCell('Item', style(emphasized: true), isHeader: true),
-            _thermalCell(
-              'Qty',
-              style(emphasized: true),
-              align: pw.TextAlign.center,
-              isHeader: true,
+            pw.Expanded(
+              child: pw.Text(
+                'Item  (Qty x Rate)',
+                style: style(scale: 0.9, emphasized: true),
+              ),
             ),
-            _thermalCell(
-              'Rate',
-              style(emphasized: true),
-              align: pw.TextAlign.right,
-              isHeader: true,
-            ),
-            _thermalCell(
-              'Total',
-              style(emphasized: true),
-              align: pw.TextAlign.right,
-              isHeader: true,
-            ),
+            pw.Text('Amount', style: style(scale: 0.9, emphasized: true)),
           ],
         ),
+        pw.SizedBox(height: 4),
         for (final item in invoice.items)
-          pw.TableRow(
-            children: [
-              _thermalCell(item.printName, style(), maxLines: 6),
-              _thermalCell(
-                '${item.qty}',
-                style(),
-                align: pw.TextAlign.center,
-              ),
-              _thermalCell(
-                _format(item.rate),
-                style(),
-                align: pw.TextAlign.right,
-              ),
-              _thermalCell(
-                _format(item.amount),
-                style(),
-                align: pw.TextAlign.right,
-              ),
-            ],
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 3.5),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                pw.Text(item.name, style: style(emphasized: true)),
+                if (item.details != null && item.details!.isNotEmpty)
+                  pw.Text(item.details!, style: style(scale: 0.85)),
+                pw.SizedBox(height: 1.5),
+                pw.Row(
+                  children: [
+                    pw.Expanded(
+                      child: pw.Text(
+                        '${_formatQty(item.qty)} x ${_amount.format(item.rate)}',
+                        style: style(scale: 0.95),
+                      ),
+                    ),
+                    pw.Text(
+                      _amount.format(item.amount),
+                      style: style(emphasized: true),
+                      textAlign: pw.TextAlign.right,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
       ],
     );
   }
 
-  pw.Widget _thermalCell(
-    String text,
-    pw.TextStyle style, {
-    pw.TextAlign align = pw.TextAlign.left,
-    int? maxLines,
-    bool isHeader = false,
-  }) {
+  pw.Widget _thermalKeyValue(
+    String label,
+    String value,
+    pw.TextStyle labelStyle,
+    pw.TextStyle valueStyle,
+  ) {
     return pw.Padding(
-      padding: pw.EdgeInsets.fromLTRB(
-        0,
-        isHeader ? 4 : 5,
-        align == pw.TextAlign.right ? 1 : 0,
-        isHeader ? 6 : 5,
-      ),
-      child: pw.Text(
-        text,
-        style: style,
-        textAlign: align,
-        maxLines: maxLines,
+      padding: const pw.EdgeInsets.symmetric(vertical: 1.5),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text('$label: ', style: labelStyle),
+          pw.Expanded(
+            child: pw.Text(
+              value,
+              style: valueStyle,
+              textAlign: pw.TextAlign.right,
+            ),
+          ),
+        ],
       ),
     );
   }

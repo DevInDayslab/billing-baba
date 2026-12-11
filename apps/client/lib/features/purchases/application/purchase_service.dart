@@ -607,6 +607,7 @@ class PurchaseService {
         items: input.items,
         itemNameToId: itemNameToId,
         existingLines: document.lines,
+        isInterState: input.isInterState,
       );
 
       return _repository.getDocument(document.id);
@@ -1239,6 +1240,7 @@ class PurchaseService {
     AddPurchaseFormState form, {
     required PurchaseDocumentType documentType,
     bool isGstFormal = true,
+    bool isInterState = false,
   }) {
     return PurchaseDocumentDraftInput(
       documentId: form.documentId,
@@ -1255,6 +1257,7 @@ class PurchaseService {
       godownId: form.godownId,
       isGstFormal: isGstFormal,
       items: form.items,
+      isInterState: isInterState,
     );
   }
 
@@ -1281,6 +1284,7 @@ class PurchaseService {
     required List<PurchaseLineItem> items,
     required Map<String, String> itemNameToId,
     required List<PurchaseDocumentLineDto> existingLines,
+    bool isInterState = false,
   }) async {
     final existingIds = existingLines.map((line) => line.id).toSet();
     final keptServerIds = <String>{};
@@ -1302,7 +1306,9 @@ class PurchaseService {
         unit: line.unit,
         unitPrice: line.pricePerUnit.toStringAsFixed(4),
         taxRate: line.taxPercent.toStringAsFixed(4),
-        taxType: line.taxPercent > 0 ? 'cgst_sgst' : 'none',
+        taxType: line.taxPercent <= 0
+            ? 'none'
+            : (isInterState ? 'igst' : 'cgst_sgst'),
         taxInclusive: line.priceIsTaxInclusive,
         sortOrder: i,
       );

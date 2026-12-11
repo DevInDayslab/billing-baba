@@ -104,6 +104,10 @@ class ItemNameAutocompleteFieldState
   late final TextEditingController _controller;
   var _waitingForItems = false;
 
+  /// True once the user typed since the last catalog pick, so a typed-only
+  /// name can still be matched to an item on Enter / when leaving the field.
+  var _typedSinceSelect = false;
+
   @override
   void initState() {
     super.initState();
@@ -158,7 +162,55 @@ class ItemNameAutocompleteFieldState
     _focusNode.unfocus();
   }
 
+  InventoryItem? _bestMatch({required bool exactOnly}) {
+    final query = _controller.text.trim();
+    if (query.isEmpty) return null;
+    final inventory = ref.read(inventoryItemsProvider).itemsOnly.value;
+    if (inventory == null || inventory.isEmpty) return null;
+    final ranked = ref
+        .read(inventorySearchEngineProvider)
+        .searchItems(inventory, query: query)
+        .toList();
+    if (ranked.isEmpty) return null;
+    final lower = query.toLowerCase();
+    final exact = ranked.firstWhereOrNull(
+      (item) => item.name.trim().toLowerCase() == lower,
+    );
+    if (exact != null) return exact;
+    return exactOnly ? null : ranked.first;
+  }
+
+  /// Picks the typed name's catalog item (same path as clicking a suggestion).
+  Future<bool> _selectBestMatch({required bool exactOnly}) async {
+    final match = _bestMatch(exactOnly: exactOnly);
+    if (match == null) return false;
+    await ref.read(itemTierPricesProvider.notifier).ensureInitialized();
+    if (!mounted) return false;
+    final tierStore = ref.read(itemTierPricesProvider).value ?? const {};
+    final resolved = saleItemOptionFromInventory(
+      match,
+      tierPrices: tierStore[match.id] ?? const {},
+    );
+    _typedSinceSelect = false;
+    _controller.text = resolved.name;
+    widget.onChanged(resolved.name);
+    widget.onItemSelected(resolved);
+    _removeOverlay();
+    _focusNode.unfocus();
+    return true;
+  }
+
   void _onFocusChange() {
+    if (!_focusNode.hasFocus && _typedSinceSelect) {
+      // Tab / click away after typing a full item name: link it. Delayed so a
+      // click on a suggestion (which also blurs) wins and runs only once.
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 200), () async {
+          if (!mounted || !_typedSinceSelect) return;
+          await _selectBestMatch(exactOnly: true);
+        }),
+      );
+    }
     if (_focusNode.hasFocus) {
       _showOverlay();
 
@@ -436,6 +488,7 @@ class ItemNameAutocompleteFieldState
                                               isAlternativeSuggestion:
                                                   item.isAlternativeSuggestion,
                                             );
+                                        _typedSinceSelect = false;
                                         _controller.text = resolved.name;
                                         widget.onChanged(resolved.name);
                                         widget.onItemSelected(resolved);
@@ -587,13 +640,19 @@ class ItemNameAutocompleteFieldState
         controlHeight: widget.fieldHeight,
         borderless: widget.borderless,
         onChanged: (value) {
+          _typedSinceSelect = true;
           widget.onChanged(value);
           _overlayEntry?.markNeedsBuild();
         },
         onTap: () {
           if (_overlayEntry == null) _showOverlay();
         },
-        onSubmitted: widget.onSubmitted,
+        onSubmitted: (value) async {
+          if (_typedSinceSelect && await _selectBestMatch(exactOnly: false)) {
+            return;
+          }
+          widget.onSubmitted?.call(value);
+        },
       ),
     );
   }

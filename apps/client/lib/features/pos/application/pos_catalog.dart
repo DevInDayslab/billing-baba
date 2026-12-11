@@ -39,6 +39,8 @@ PosItem mapInventoryItemToPosItem(
     imageUrl: resolvePosItemImageUrl(item),
     hsnCode: item.hsnCode,
     brandName: brandName,
+    taxPercent: item.defaultTaxRate ?? 0,
+    priceIsTaxInclusive: item.salePriceTaxInclusive ?? true,
   );
 }
 

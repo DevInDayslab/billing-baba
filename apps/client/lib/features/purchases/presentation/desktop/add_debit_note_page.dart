@@ -19,6 +19,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_ge
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_indian_state_select_dropdown.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_single_date_picker.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_header_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -122,11 +123,6 @@ class _PageHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final form = ref.watch(debitNoteFormProvider(debitNoteId: debitNoteId));
-    final notifier = ref.read(
-      debitNoteFormProvider(debitNoteId: debitNoteId).notifier,
-    );
-
     return Row(
       children: [
         const Text(
@@ -136,11 +132,6 @@ class _PageHeader extends ConsumerWidget {
             fontWeight: FontWeight.w600,
             color: AppColors.textPrimary,
           ),
-        ),
-        const Spacer(),
-        GodownLabelSelector(
-          value: form.godown,
-          onSelected: notifier.updateGodown,
         ),
       ],
     );
@@ -169,108 +160,123 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
       debitNoteFormProvider(debitNoteId: widget.debitNoteId).notifier,
     );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: _LabeledField(
-            label: 'Party *',
-            child: BillingNamePartySearchField(
-              allowRelationshipStatusChange: false,
-              value: form.party,
-              selectedPartyId: form.partyId,
-              hasError: form.partyHasError,
-              errorMessage: 'Please select a party',
-              onSelected: notifier.updateParty,
-              onPartySelectedWithId: (partyId, name) =>
-                  notifier.updateParty(name, partyId: partyId),
+        SaleFormHeaderCard(
+          actions: GodownLabelSelector(
+            value: form.godown,
+            onSelected: notifier.updateGodown,
+          ),
+          fields: [
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Return No.',
+              child: _DebitNoteTextField(
+                compact: true,
+                initialValue: resolveDocumentNumberDisplay(
+                  documentId: form.documentId,
+                  currentNumber: form.returnNo,
+                  preview: watchDocumentNumberPreview(
+                    ref,
+                    PurchaseConstants.purchaseReturnSeries,
+                  ),
+                ),
+                hintText: 'Return number',
+                readOnly: true,
+                onChanged: (_) {},
+              ),
             ),
-          ),
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Bill Number',
+              child: _DebitNoteTextField(
+                compact: true,
+                initialValue: form.billNumber,
+                hintText: 'Bill number',
+                onChanged: notifier.updateBillNumber,
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Bill Date',
+              child: SaleSingleDatePickerAnchor(
+                key: _billDatePickerKey,
+                selectedDate: form.billDate,
+                onDateSelected: notifier.updateBillDate,
+                child: _PickerField(
+                  compact: true,
+                  value: form.billDate != null
+                      ? formatSaleSingleDate(form.billDate)
+                      : 'DD/MM/YYYY',
+                  icon: Icons.calendar_today_outlined,
+                  isPlaceholder: form.billDate == null,
+                  onTap: () => _billDatePickerKey.currentState?.toggle(),
+                ),
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Date',
+              child: SaleSingleDatePickerAnchor(
+                key: _returnDatePickerKey,
+                selectedDate: form.returnDate,
+                onDateSelected: notifier.updateReturnDate,
+                child: _PickerField(
+                  compact: true,
+                  value: form.returnDate != null
+                      ? formatSaleSingleDate(form.returnDate)
+                      : 'DD/MM/YYYY',
+                  icon: Icons.calendar_today_outlined,
+                  isPlaceholder: form.returnDate == null,
+                  onTap: () => _returnDatePickerKey.currentState?.toggle(),
+                ),
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 120,
+              label: 'Time',
+              child: SaleTimeDropdown(
+                compact: true,
+                value: form.returnTime,
+                hasError: form.returnTime == null,
+                onSelected: notifier.updateReturnTime,
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 190,
+              label: 'State of supply',
+              child: SaleIndianStateSelectDropdown(
+                compact: true,
+                value: form.stateOfSupply,
+                onSelected: notifier.updateStateOfSupply,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: _sectionGap),
-        SizedBox(
-          width: 240,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _LabeledField(
-                label: 'Return No.',
-                child: _DebitNoteTextField(
-                  initialValue: resolveDocumentNumberDisplay(
-                    documentId: form.documentId,
-                    currentNumber: form.returnNo,
-                    preview: watchDocumentNumberPreview(
-                      ref,
-                      PurchaseConstants.purchaseReturnSeries,
-                    ),
-                  ),
-                  hintText: 'Return number',
-                  readOnly: true,
-                  onChanged: (_) {},
+        const SizedBox(height: _sectionGap),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 4,
+              child: _LabeledField(
+                label: 'Party *',
+                child: BillingNamePartySearchField(
+                  allowRelationshipStatusChange: false,
+                  value: form.party,
+                  selectedPartyId: form.partyId,
+                  hasError: form.partyHasError,
+                  errorMessage: 'Please select a party',
+                  onSelected: notifier.updateParty,
+                  onPartySelectedWithId: (partyId, name) =>
+                      notifier.updateParty(name, partyId: partyId),
                 ),
               ),
-              const SizedBox(height: _sectionGap),
-              _LabeledField(
-                label: 'Bill Number',
-                child: _DebitNoteTextField(
-                  initialValue: form.billNumber,
-                  hintText: 'Bill number',
-                  onChanged: notifier.updateBillNumber,
-                ),
-              ),
-              const SizedBox(height: _sectionGap),
-              _LabeledField(
-                label: 'Bill Date',
-                child: SaleSingleDatePickerAnchor(
-                  key: _billDatePickerKey,
-                  selectedDate: form.billDate,
-                  onDateSelected: notifier.updateBillDate,
-                  child: _PickerField(
-                    value: form.billDate != null
-                        ? formatSaleSingleDate(form.billDate)
-                        : 'DD/MM/YYYY',
-                    icon: Icons.calendar_today_outlined,
-                    isPlaceholder: form.billDate == null,
-                    onTap: () => _billDatePickerKey.currentState?.toggle(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: _sectionGap),
-              _LabeledField(
-                label: 'Date',
-                child: SaleSingleDatePickerAnchor(
-                  key: _returnDatePickerKey,
-                  selectedDate: form.returnDate,
-                  onDateSelected: notifier.updateReturnDate,
-                  child: _PickerField(
-                    value: form.returnDate != null
-                        ? formatSaleSingleDate(form.returnDate)
-                        : 'DD/MM/YYYY',
-                    icon: Icons.calendar_today_outlined,
-                    isPlaceholder: form.returnDate == null,
-                    onTap: () => _returnDatePickerKey.currentState?.toggle(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: _sectionGap),
-              _LabeledField(
-                label: 'Time',
-                child: SaleTimeDropdown(
-                  value: form.returnTime,
-                  hasError: form.returnTime == null,
-                  onSelected: notifier.updateReturnTime,
-                ),
-              ),
-              const SizedBox(height: _sectionGap),
-              _LabeledField(
-                label: 'State of supply',
-                child: SaleIndianStateSelectDropdown(
-                  value: form.stateOfSupply,
-                  onSelected: notifier.updateStateOfSupply,
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: _sectionGap),
+            const Expanded(flex: 8, child: SizedBox.shrink()),
+          ],
         ),
       ],
     );
@@ -435,12 +441,14 @@ class _DebitNoteTextField extends StatefulWidget {
     required this.onChanged,
     this.hintText,
     this.readOnly = false,
+    this.compact = false,
   });
 
   final String initialValue;
   final ValueChanged<String> onChanged;
   final String? hintText;
   final bool readOnly;
+  final bool compact;
 
   @override
   State<_DebitNoteTextField> createState() => _DebitNoteTextFieldState();
@@ -491,23 +499,27 @@ class _PickerField extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.isPlaceholder = false,
+    this.compact = false,
   });
 
   final String value;
   final IconData icon;
   final VoidCallback onTap;
   final bool isPlaceholder;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return SaleFieldTrigger(
       onTap: onTap,
+      compact: compact,
       child: Row(
         children: [
           Expanded(
             child: Text(
               value,
               style: saleFieldTextStyle.copyWith(
+                fontSize: compact ? 13 : 14,
                 color: isPlaceholder ? saleFieldErrorColor : null,
               ),
             ),

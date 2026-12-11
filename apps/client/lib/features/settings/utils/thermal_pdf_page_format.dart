@@ -11,7 +11,7 @@ double thermalRollWidthMm(ThermalPageSize size) => switch (size) {
 };
 
 /// Horizontal margin inside the thermal roll (each side).
-double thermalHorizontalMarginMm() => 10;
+double thermalHorizontalMarginMm() => 4;
 
 /// Finite-size roll format used for both PDF generation and printing.
 PdfPageFormat thermalReceiptPdfFormat({
@@ -22,8 +22,8 @@ PdfPageFormat thermalReceiptPdfFormat({
   return PdfPageFormat(
     thermalRollWidthMm(size) * PdfPageFormat.mm,
     heightMm * PdfPageFormat.mm,
-    marginTop: 6 * PdfPageFormat.mm,
-    marginBottom: 6 * PdfPageFormat.mm,
+    marginTop: 5 * PdfPageFormat.mm,
+    marginBottom: 5 * PdfPageFormat.mm,
     marginLeft: side * PdfPageFormat.mm,
     marginRight: side * PdfPageFormat.mm,
   );
@@ -43,15 +43,15 @@ double estimateThermalReceiptHeightMm({
   if (settings.printPhone) lines += 1.5;
   if (customerName != null && customerName.trim().isNotEmpty) lines += 2.5;
   lines += 1;
-  lines += itemCount * 2;
-  lines += 5;
+  lines += itemCount * 3.5;
+  lines += 9;
   if (settings.printBankDetails) lines += 3;
   if (settings.printTermsAndConditions &&
       settings.termsAndConditions.trim().isNotEmpty) {
     lines += 3;
   }
   lines += settings.extraLinesAtEnd;
-  return (lines * 5.5 + 22).clamp(100, 380);
+  return (lines * 5.5 + 22).clamp(100, 1500);
 }
 
 /// POS receipt page format derived from settings + sale content.

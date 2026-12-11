@@ -45,6 +45,7 @@ const COMMAND_MODULE_ACTION: Record<
   stock_adjustment: { module: 'stock_transfer', action: 'create' },
   delete_transaction: { module: 'settings', action: 'delete' },
   restore_transaction: { module: 'settings', action: 'edit' },
+  purge_transaction: { module: 'settings', action: 'delete' },
 };
 
 const ROW_OPERATION_ACTION: Record<

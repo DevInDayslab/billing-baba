@@ -24,6 +24,7 @@ class GstTaxRateSelectDropdown extends ConsumerStatefulWidget {
     this.triggerHeight,
     this.maxMenuHeight = 300,
     this.onMenuVisibilityChanged,
+    this.extraOptions = const [],
     super.key,
   });
 
@@ -33,6 +34,13 @@ class GstTaxRateSelectDropdown extends ConsumerStatefulWidget {
   final double? triggerHeight;
   final double maxMenuHeight;
   final ValueChanged<bool>? onMenuVisibilityChanged;
+
+  /// Non-rate choices listed above the catalog (e.g. "As per item").
+  /// They cannot be pinned as the default item tax rate.
+  final List<GstTaxRateOption> extraOptions;
+
+  bool _isExtraOption(String value) =>
+      extraOptions.any((option) => option.value == value);
 
   @override
   ConsumerState<GstTaxRateSelectDropdown> createState() =>
@@ -90,7 +98,7 @@ class _GstTaxRateSelectDropdownState
   }
 
   GstTaxRateOption? _selectedOption() {
-    return GstTaxRateCatalog.allOptions()
+    return [...widget.extraOptions, ...GstTaxRateCatalog.allOptions()]
             .where((option) => option.value == widget.value)
             .firstOrNull ??
         GstTaxRateCatalog.findByValue(widget.value);
@@ -210,6 +218,7 @@ class _GstTaxRateSelectDropdownState
                   searchController: _searchController,
                   selectedValue: widget.value,
                   onSelect: _selectOption,
+                  extraOptions: widget.extraOptions,
                 ),
               ),
             ),
@@ -240,7 +249,10 @@ class _GstTaxRateSelectDropdownState
         (widget.borderless ? saleFieldHeight - 20 : saleFieldHeight);
 
     final showPinControl =
-        _triggerHovered && widget.value.isNotEmpty && !_isOpen;
+        _triggerHovered &&
+        widget.value.isNotEmpty &&
+        !_isOpen &&
+        !widget._isExtraOption(widget.value);
 
     return SizedBox(
       key: _triggerKey,
@@ -275,7 +287,9 @@ class _GstTaxRateSelectDropdownState
                         ),
                       ),
                     ),
-                    if (showPinControl || _isCurrentValuePinned)
+                    if (showPinControl ||
+                        (_isCurrentValuePinned &&
+                            !widget._isExtraOption(widget.value)))
                       _PinDefaultButton(
                         isPinned: _isCurrentValuePinned,
                         visible: showPinControl || _isCurrentValuePinned,
@@ -339,11 +353,13 @@ class _GstTaxRateOverlayMenu extends StatefulWidget {
     required this.searchController,
     required this.selectedValue,
     required this.onSelect,
+    this.extraOptions = const [],
   });
 
   final TextEditingController searchController;
   final String selectedValue;
   final ValueChanged<String> onSelect;
+  final List<GstTaxRateOption> extraOptions;
 
   @override
   State<_GstTaxRateOverlayMenu> createState() => _GstTaxRateOverlayMenuState();
@@ -368,10 +384,19 @@ class _GstTaxRateOverlayMenuState extends State<_GstTaxRateOverlayMenu> {
 
   List<GstTaxRateOption> _filteredOptions() {
     final query = widget.searchController.text;
-    return GstTaxRateSearch.filterAndRank(
-      GstTaxRateCatalog.allOptions(),
-      query,
-    );
+    final extras = query.trim().isEmpty
+        ? widget.extraOptions
+        : widget.extraOptions
+              .where(
+                (option) => option.title.toLowerCase().contains(
+                  query.trim().toLowerCase(),
+                ),
+              )
+              .toList();
+    return [
+      ...extras,
+      ...GstTaxRateSearch.filterAndRank(GstTaxRateCatalog.allOptions(), query),
+    ];
   }
 
   @override

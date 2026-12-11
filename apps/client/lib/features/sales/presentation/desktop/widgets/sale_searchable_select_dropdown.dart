@@ -101,7 +101,9 @@ class _SaleSearchableSelectDropdownState
         final menuWidth = math.max(triggerWidth, triggerWidth);
         final height =
             widget.triggerHeight ??
-            (widget.borderless ? saleFieldHeight - 20 : saleFieldHeight);
+            (widget.borderless
+                ? saleFieldHeight - 20
+                : (widget.compact ? saleCompactFieldHeight : saleFieldHeight));
 
         return MenuAnchor(
           controller: _menuController,
@@ -196,6 +198,7 @@ class _SaleSearchableSelectDropdownState
                         ? (widget.hintText ?? ' ')
                         : widget.value,
                     style: saleFieldTextStyle.copyWith(
+                      fontSize: widget.compact ? 12 : null,
                       color: widget.value.isEmpty
                           ? (widget.hintText == null
                                 ? Colors.transparent

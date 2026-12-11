@@ -161,6 +161,8 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
       imageMediaAssetId: base.imageMediaAssetId,
       hsnCode: base.hsnCode,
       brandName: base.brandName,
+      taxPercent: base.taxPercent,
+      priceIsTaxInclusive: base.priceIsTaxInclusive,
     );
   }
 
@@ -183,6 +185,8 @@ class _SaleReturnSourcePaneState extends ConsumerState<SaleReturnSourcePane> {
       imageMediaAssetId: base.imageMediaAssetId,
       hsnCode: base.hsnCode,
       brandName: base.brandName,
+      taxPercent: base.taxPercent,
+      priceIsTaxInclusive: base.priceIsTaxInclusive,
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/theme/app_theme.dart';
+import 'package:billing_baba/features/pos/application/pos_tax_calculator.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
@@ -160,7 +161,10 @@ class HoldBillsPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final heldBills = ref.watch(_cartProvider(ref)).heldBills;
+    final cart = ref.watch(_cartProvider(ref));
+    final heldBills = cart.heldBills;
+    // Held bills keep item-wise rates; only the GST on/off switch applies.
+    final heldTaxSettings = PosTaxSettings(gstEnabled: cart.gstEnabled);
 
     return Dialog(
       backgroundColor: AppColors.surface,
@@ -215,6 +219,7 @@ class HoldBillsPanel extends ConsumerWidget {
                       final bill = heldBills[index];
                       return _HeldBillRow(
                         bill: bill,
+                        taxSettings: heldTaxSettings,
                         onResume: () => _resumeBill(context, ref, bill),
                         onDiscard: () => _discardBill(context, ref, bill.id),
                       );
@@ -232,17 +237,19 @@ class HoldBillsPanel extends ConsumerWidget {
 class _HeldBillRow extends StatelessWidget {
   const _HeldBillRow({
     required this.bill,
+    required this.taxSettings,
     required this.onResume,
     required this.onDiscard,
   });
 
   final HeldBill bill;
+  final PosTaxSettings taxSettings;
   final VoidCallback onResume;
   final VoidCallback onDiscard;
 
   @override
   Widget build(BuildContext context) {
-    final total = heldBillTotal(bill.items);
+    final total = heldBillTotal(bill.items, settings: taxSettings);
     final itemCount = bill.items.fold(0, (sum, i) => sum + i.quantity);
     final customerLabel = bill.customerName?.trim().isNotEmpty == true
         ? bill.customerName!

@@ -20,6 +20,7 @@ class SalesDocumentDraftInput {
     this.posSessionId,
     this.requestedDocumentNumber,
     this.calculateTaxBasedOnMrp = false,
+    this.isInterState = false,
   });
 
   final String? documentId;
@@ -37,4 +38,8 @@ class SalesDocumentDraftInput {
   final String? posSessionId;
   final String? requestedDocumentNumber;
   final bool calculateTaxBasedOnMrp;
+
+  /// Place of supply is outside the business's state: tax goes to IGST
+  /// instead of CGST + SGST.
+  final bool isInterState;
 }

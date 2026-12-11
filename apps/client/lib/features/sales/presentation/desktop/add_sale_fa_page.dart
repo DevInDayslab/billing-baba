@@ -17,6 +17,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_ti
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
 import 'package:billing_baba/shared/widgets/transaction_success_toast.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_header_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -218,20 +219,11 @@ class _PageHeaderState extends ConsumerState<_PageHeader> {
       addSaleFaFormProvider(sessionKey: widget.sessionKey).notifier,
     );
 
-    return Row(
-      children: [
-        Text(
-          widget.isEditing ? 'Edit Sale FA' : 'Sale FA',
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const Spacer(),
-        _InlineHeaderField(
+    return SaleFormHeaderCard(
+      fields: [
+        SaleFormHeaderField(
           label: 'Invoice Number',
-          fieldWidth: 80,
+          width: 180,
           child: _SaleFaTextField(
             initialValue: resolveDocumentNumberDisplay(
               documentId: null,
@@ -245,10 +237,9 @@ class _PageHeaderState extends ConsumerState<_PageHeader> {
             onChanged: (_) {},
           ),
         ),
-        const SizedBox(width: _sectionGap),
-        _InlineHeaderField(
+        SaleFormHeaderField(
           label: 'Invoice Date',
-          fieldWidth: 120,
+          width: 170,
           child: SaleSingleDatePickerAnchor(
             key: _invoiceDatePickerKey,
             selectedDate: form.saleDate,
@@ -264,20 +255,18 @@ class _PageHeaderState extends ConsumerState<_PageHeader> {
             ),
           ),
         ),
-        const SizedBox(width: _sectionGap),
-        _InlineHeaderField(
+        SaleFormHeaderField(
           label: 'Time',
-          fieldWidth: 100,
+          width: 120,
           child: SaleTimeDropdown(
             value: form.saleTime,
             compact: true,
             onSelected: notifier.updateSaleTime,
           ),
         ),
-        const SizedBox(width: _sectionGap),
-        _InlineHeaderField(
+        SaleFormHeaderField(
           label: 'Payment Terms',
-          fieldWidth: 140,
+          width: 180,
           child: SaleGenericSelectDropdown(
             value: form.paymentTerms,
             options: SaleDropdownOptions.paymentTerms,
@@ -286,10 +275,9 @@ class _PageHeaderState extends ConsumerState<_PageHeader> {
             onSelected: notifier.updatePaymentTerms,
           ),
         ),
-        const SizedBox(width: _sectionGap),
-        _InlineHeaderField(
+        SaleFormHeaderField(
           label: 'Due Date',
-          fieldWidth: 120,
+          width: 170,
           child: SaleSingleDatePickerAnchor(
             key: _dueDatePickerKey,
             selectedDate: form.dueDate,
@@ -305,11 +293,11 @@ class _PageHeaderState extends ConsumerState<_PageHeader> {
             ),
           ),
         ),
-        const SizedBox(width: _sectionGap),
-        _InlineHeaderField(
+        SaleFormHeaderField(
           label: 'State of supply',
-          fieldWidth: 140,
+          width: 190,
           child: SaleIndianStateSelectDropdown(
+            compact: true,
             value: form.stateOfSupply,
             onSelected: notifier.updateStateOfSupply,
           ),
@@ -335,7 +323,7 @@ class _FormFields extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          flex: 2,
+          flex: 4,
           child: _LabeledField(
             label: 'Customer *',
             child: BillingNamePartySearchField(
@@ -351,6 +339,7 @@ class _FormFields extends ConsumerWidget {
         ),
         const SizedBox(width: _sectionGap),
         Expanded(
+          flex: 4,
           child: _LabeledField(
             label: 'E-Way Bill No.',
             child: _SaleFaTextField(
@@ -360,6 +349,7 @@ class _FormFields extends ConsumerWidget {
             ),
           ),
         ),
+        const Expanded(flex: 8, child: SizedBox.shrink()),
       ],
     );
   }
@@ -465,33 +455,6 @@ class _LabeledField extends StatelessWidget {
         Text(label, style: saleFieldLabelStyle),
         const SizedBox(height: 4),
         child,
-      ],
-    );
-  }
-}
-
-class _InlineHeaderField extends StatelessWidget {
-  const _InlineHeaderField({
-    required this.label,
-    required this.child,
-    this.fieldWidth,
-  });
-
-  final String label;
-  final Widget child;
-  final double? fieldWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    final field = fieldWidth != null
-        ? SizedBox(width: fieldWidth, child: child)
-        : child;
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('$label ', style: saleFieldLabelStyle),
-        field,
       ],
     );
   }

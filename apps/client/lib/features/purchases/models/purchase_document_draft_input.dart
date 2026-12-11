@@ -17,6 +17,7 @@ class PurchaseDocumentDraftInput {
     this.isGstFormal = true,
     this.convertedFromId,
     this.items = const [],
+    this.isInterState = false,
   });
 
   final String? documentId;
@@ -32,4 +33,8 @@ class PurchaseDocumentDraftInput {
   final bool isGstFormal;
   final String? convertedFromId;
   final List<PurchaseLineItem> items;
+
+  /// Supplier's state of supply differs from the business's state: tax goes
+  /// to IGST instead of CGST + SGST.
+  final bool isInterState;
 }

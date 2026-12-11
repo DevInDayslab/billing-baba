@@ -295,7 +295,15 @@ class _SaleLineItemsTableState extends ConsumerState<SaleLineItemsTable> {
       addSaleFormProvider(sessionKey: widget.sessionKey).notifier,
     );
 
-    // Check if item is out of stock
+    // Always fill the row first (price, unit, qty, tax...). For an item that is
+    // out of stock we then show a warning; the user can swap to an alternative
+    // or keep the auto-filled line.
+    await notifier.selectCatalogItem(
+      index,
+      catalogItem,
+      lineId: lineId,
+    );
+
     if (catalogItem.stock == 0) {
       if (!mounted) return;
 
@@ -318,21 +326,9 @@ class _SaleLineItemsTableState extends ConsumerState<SaleLineItemsTable> {
               lineId: lineId,
             );
           },
-          onContinueAnyway: () async {
-            await notifier.selectCatalogItem(
-              index,
-              catalogItem,
-              lineId: lineId,
-            );
-          },
+          // The line is already filled; continuing just keeps it.
+          onContinueAnyway: () async {},
         ),
-      );
-    } else {
-      // Item has stock, proceed normally
-      await notifier.selectCatalogItem(
-        index,
-        catalogItem,
-        lineId: lineId,
       );
     }
   }
@@ -368,8 +364,13 @@ class _LineItemsHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SaleLineItemGridHeaderCell(
+              label: '#',
+              width: widths.index,
+              center: true,
+            ),
+            SaleLineItemGridHeaderCell(
               label: 'ITEM',
-              width: widths.index + widths.item,
+              width: widths.item,
             ),
             SaleLineItemOptionalHeaderCell(
               column: SaleLineItemColumn.serialNo,

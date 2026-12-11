@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
-import 'package:billing_baba/features/inventory/utils/gst_tax_slabs.dart';
+import 'package:billing_baba/features/inventory/utils/gst_tax_rate_catalog.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
@@ -38,14 +38,10 @@ final _timeFormat = DateFormat('hh:mm a');
 
 const _billDiscountChips = [100.0, 50.0, 30.0, 20.0, 10.0, 5.0];
 
-List<({String label, double percent})> get _taxRateOptions => [
-  (label: 'None', percent: 0),
-  ...GstTaxSlabs.definitions().map(
-    (slab) => (
-      label: slab.itemFormLabel.replaceFirst('GST @ ', 'GST@'),
-      percent: slab.percent,
-    ),
-  ),
+/// Bill tax choices: each item's own rate, or one catalog rate for the bill.
+List<GstTaxRateOption> get _taxRateOptions => [
+  posItemWiseTaxRateOption,
+  ...GstTaxRateCatalog.allOptions(),
 ];
 
 int _nextInvoiceNumber = 1;
@@ -63,8 +59,6 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
   bool _notesExpanded = false;
   bool _isSaving = false;
   bool _isSavingAndPrinting = false;
-  double _selectedTaxPercent = 0;
-  String _selectedTaxLabel = 'None';
 
   final _customerNameController = TextEditingController();
   final _customerPhoneController = TextEditingController();
@@ -160,23 +154,17 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     }
   }
 
-  double _taxableAmount(PosCartState cart) {
-    return cart.subtotal - cart.billDiscountAmount;
-  }
-
-  double _taxAmount(PosCartState cart) {
-    return _taxableAmount(cart) * _selectedTaxPercent / 100;
-  }
-
-  double _cgst(PosCartState cart) => _taxAmount(cart) / 2;
-
-  double _sgst(PosCartState cart) => _taxAmount(cart) / 2;
-
-  double _displayTotal(PosCartState cart) {
-    return _taxableAmount(cart) + _taxAmount(cart);
+  String _selectedTaxLabel(PosCartState cart) {
+    final value = cart.normalizedTaxOption;
+    return _taxRateOptions
+            .where((option) => option.value == value)
+            .firstOrNull
+            ?.title ??
+        value;
   }
 
   Future<void> _showTaxRateSheet() async {
+    final selectedValue = ref.read(posCartProvider()).normalizedTaxOption;
     await showMobileBottomSheet<void>(
       context: context,
       title: 'Tax Rate',
@@ -186,13 +174,13 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: _taxRateOptions.map((option) {
-            final isSelected = _selectedTaxLabel == option.label;
+            final isSelected = selectedValue == option.value;
 
             return Material(
               color: Colors.transparent,
               child: ListTile(
                 title: Text(
-                  option.label,
+                  option.title,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: isSelected
                         ? AppColors.primary
@@ -204,10 +192,9 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                     ? const Icon(LucideIcons.check, color: AppColors.primary)
                     : null,
                 onTap: () {
-                  setState(() {
-                    _selectedTaxPercent = option.percent;
-                    _selectedTaxLabel = option.label;
-                  });
+                  ref
+                      .read(posCartProvider().notifier)
+                      .updateTaxOption(option.value);
                   Navigator.pop(sheetContext);
                 },
               ),
@@ -231,8 +218,6 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
   }
 
   Future<void> _completeSaleFlow() async {
-    // TODO(pos): Wire selectedTaxRate through to PosSaleService when tax
-    // override is supported. Sale currently uses hardcoded 18% GST.
     final cart = ref.read(posCartProvider().notifier);
     await cart.completeSale(clearCartOnSuccess: false);
     // Push finalize_sale to server immediately.
@@ -337,10 +322,10 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
     final cartState = ref.watch(posCartProvider());
     final cart = ref.read(posCartProvider().notifier);
     final theme = Theme.of(context);
-    final taxAmount = _taxAmount(cartState);
-    final cgst = _cgst(cartState);
-    final sgst = _sgst(cartState);
-    final displayTotal = _displayTotal(cartState);
+    final taxAmount = cartState.totalTax;
+    final cgst = cartState.cgst;
+    final sgst = cartState.sgst;
+    final displayTotal = cartState.totalPayable;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -422,8 +407,8 @@ class _PosCartPageState extends ConsumerState<PosCartPage> {
                 const SizedBox(height: AppSpacing.md),
                 _TotalsCard(
                   cartState: cartState,
-                  selectedTaxPercent: _selectedTaxPercent,
-                  selectedTaxLabel: _selectedTaxLabel,
+                  selectedTaxPercent: cartState.overrideTaxPercent ?? 0,
+                  selectedTaxLabel: _selectedTaxLabel(cartState),
                   taxAmount: taxAmount,
                   cgst: cgst,
                   sgst: sgst,
@@ -1240,7 +1225,10 @@ class _TotalsCardState extends State<_TotalsCard> {
     final cartState = widget.cartState;
     final selectedTaxPercent = widget.selectedTaxPercent;
     final halfRate = selectedTaxPercent / 2;
-    final showTaxBreakdown = selectedTaxPercent > 0;
+    final showTaxBreakdown = widget.taxAmount > 0;
+    // Item-wise rates can differ per line, so only a bill rate is labelled.
+    String rateSuffix(double rate) =>
+        rate > 0 ? ' (${_formatTaxRate(rate)}%)' : '';
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -1410,7 +1398,7 @@ class _TotalsCardState extends State<_TotalsCard> {
                     color: AppColors.textPrimary,
                   ),
                 ),
-                if (selectedTaxPercent > 0)
+                if (showTaxBreakdown)
                   Text(
                     _currencyFormat.format(widget.taxAmount),
                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -1453,15 +1441,22 @@ class _TotalsCardState extends State<_TotalsCard> {
             ),
             if (showTaxBreakdown) ...[
               const SizedBox(height: AppSpacing.sm),
-              _TaxBreakdownRow(
-                label: 'CGST (${_formatTaxRate(halfRate)}%)',
-                value: _currencyFormat.format(widget.cgst),
-              ),
-              const SizedBox(height: AppSpacing.xxs),
-              _TaxBreakdownRow(
-                label: 'SGST (${_formatTaxRate(halfRate)}%)',
-                value: _currencyFormat.format(widget.sgst),
-              ),
+              if (cartState.usesIgst)
+                _TaxBreakdownRow(
+                  label: 'IGST${rateSuffix(selectedTaxPercent)}',
+                  value: _currencyFormat.format(cartState.igst),
+                )
+              else ...[
+                _TaxBreakdownRow(
+                  label: 'CGST${rateSuffix(halfRate)}',
+                  value: _currencyFormat.format(widget.cgst),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                _TaxBreakdownRow(
+                  label: 'SGST${rateSuffix(halfRate)}',
+                  value: _currencyFormat.format(widget.sgst),
+                ),
+              ],
             ],
             const SizedBox(height: AppSpacing.md),
             const _DashedDivider(),

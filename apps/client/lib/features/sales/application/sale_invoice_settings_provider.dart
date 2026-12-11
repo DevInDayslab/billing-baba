@@ -44,6 +44,12 @@ final saleScreenWindowModeProvider = Provider<SaleScreenWindowMode>((ref) {
   return settings?.saleScreenWindowMode ?? SaleScreenWindowMode.workArea;
 });
 
+/// What the desktop POS does after a sale is completed.
+final posAfterSaleActionProvider = Provider<PosAfterSaleAction>((ref) {
+  final settings = ref.watch(saleInvoiceSettingsProvider).asData?.value;
+  return settings?.posAfterSaleAction ?? PosAfterSaleAction.showPreview;
+});
+
 typedef SaleInvoiceSettingsUpdater =
     SaleInvoiceSettings Function(
       SaleInvoiceSettings settings,

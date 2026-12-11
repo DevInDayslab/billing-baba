@@ -499,24 +499,29 @@ class SaleLineItemGridHeaderCell extends StatelessWidget {
     required this.width,
     required this.label,
     this.alignRight = false,
+    this.center = false,
     super.key,
   });
 
   final double width;
   final String label;
   final bool alignRight;
+  final bool center;
 
   static const _style = TextStyle(
-    fontSize: 10,
-    fontWeight: FontWeight.w600,
-    color: AppColors.textSecondary,
+    fontSize: 11.5,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.2,
+    color: Color(0xFF1F2A44),
   );
 
   @override
   Widget build(BuildContext context) {
     return SaleLineItemGridCell(
       width: width,
-      alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: center
+          ? Alignment.center
+          : (alignRight ? Alignment.centerRight : Alignment.centerLeft),
       child: Text(
         label,
         style: _style,

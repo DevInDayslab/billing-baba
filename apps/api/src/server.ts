@@ -4,6 +4,7 @@ import { buildApp } from './app';
 import { loadAppConfig } from './config/app_config';
 import { startAccountDeletionScheduler } from './modules/auth/account-deletion.scheduler';
 import { startBusinessDeletionScheduler } from './modules/business/business-deletion.scheduler';
+import { startRecycleBinScheduler } from './modules/recycle-bin/recycle-bin.scheduler';
 import { scheduleLibrarySync } from './modules/inventory/library-sync.service';
 import { startPaymentReconciliationWorker } from './modules/payment-gateway/payment-reconciliation.worker';
 import { resolveGeminiModel } from './modules/purchases/purchase-document-gemini.parser';
@@ -35,6 +36,7 @@ async function startServer(): Promise<void> {
     startBusinessDeletionScheduler(app, config);
     startAccountDeletionScheduler(app, config);
     startRenewalReminderScheduler(app, config);
+    startRecycleBinScheduler(app);
     // Resume master library sync work left over from before a restart or sleep.
     scheduleLibrarySync();
   }
