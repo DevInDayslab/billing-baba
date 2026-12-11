@@ -45,6 +45,25 @@ export const updateAccountContactBodySchema = z.object({
   phone: phoneSchema,
 });
 
+/**
+ * Proof that the caller controls the account's mobile number, required to
+ * schedule or cancel account deletion: the MSG91 OTP access token, or the
+ * App Review OTP for the App Review account.
+ */
+export const accountDeletionVerificationSchema = z
+  .object({
+    access_token: z.string().trim().min(1).optional(),
+    review_otp: z.string().trim().min(1).optional(),
+  })
+  .refine((body) => body.access_token != null || body.review_otp != null, {
+    message: 'Verify your mobile number with an OTP first.',
+    path: ['access_token'],
+  });
+
+export type AccountDeletionVerification = z.infer<
+  typeof accountDeletionVerificationSchema
+>;
+
 export type LoginBody = z.infer<typeof loginBodySchema>;
 export type DeviceTrustLoginBody = z.infer<typeof deviceTrustLoginBodySchema>;
 export type RefreshBody = z.infer<typeof refreshBodySchema>;

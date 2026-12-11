@@ -5,6 +5,11 @@ import { AppError } from '../../shared/errors/app-error';
 import { sendData } from '../../shared/http/response';
 import type { ApiDataResponse } from '../../shared/types';
 import {
+  type AccountDeletionStatus,
+  AccountDeletionService,
+} from './account-deletion.service';
+import {
+  accountDeletionVerificationSchema,
   deviceTrustLoginBodySchema,
   loginBodySchema,
   logoutBodySchema,
@@ -29,6 +34,19 @@ function formatZodError(error: ZodError): Record<string, string[]> {
     errors[path].push(issue.message);
   }
   return errors;
+}
+
+function parseDeletionVerification(body: unknown) {
+  const parsed = accountDeletionVerificationSchema.safeParse(body ?? {});
+  if (!parsed.success) {
+    throw new AppError(
+      'OTP_REQUIRED',
+      'Verify your mobile number with an OTP to continue.',
+      400,
+      formatZodError(parsed.error),
+    );
+  }
+  return parsed.data;
 }
 
 export function createAuthController(config: AppConfig) {
@@ -142,14 +160,42 @@ export function createAuthController(config: AppConfig) {
       return sendData(reply, data);
     },
 
+    /** Schedules deletion after the cooling-off period (OTP required). */
     deleteAccount: async (
       request: FastifyRequest,
       reply: FastifyReply,
-    ): Promise<ApiDataResponse<{ message: string }>> => {
+    ): Promise<ApiDataResponse<AccountDeletionStatus>> => {
       const payload = request.user as JwtAccessPayload;
-      const service = new AuthService(request.server, config);
-      await service.deleteAccount(payload);
-      return sendData(reply, { message: 'Account deleted successfully' });
+      const verification = parseDeletionVerification(request.body);
+      const data = await new AccountDeletionService(config).requestDeletion(
+        payload.account_id,
+        verification,
+      );
+      return sendData(reply, data);
+    },
+
+    cancelAccountDeletion: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<AccountDeletionStatus>> => {
+      const payload = request.user as JwtAccessPayload;
+      const verification = parseDeletionVerification(request.body);
+      const data = await new AccountDeletionService(config).cancelDeletion(
+        payload.account_id,
+        verification,
+      );
+      return sendData(reply, data);
+    },
+
+    accountDeletionStatus: async (
+      request: FastifyRequest,
+      reply: FastifyReply,
+    ): Promise<ApiDataResponse<AccountDeletionStatus>> => {
+      const payload = request.user as JwtAccessPayload;
+      const data = await new AccountDeletionService(config).getStatus(
+        payload.account_id,
+      );
+      return sendData(reply, data);
     },
 
     updateAccountContact: async (

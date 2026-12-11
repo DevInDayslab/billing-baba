@@ -5,7 +5,6 @@ import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/auth/presentation/shared/delete_account_flow.dart';
-import 'package:billing_baba/features/business/presentation/mobile/application/business_selection_controller.dart';
 import 'package:billing_baba/features/settings/application/mobile_menu_catalog.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/data/business_branding_repository.dart';
@@ -306,13 +305,7 @@ class _MobileUserProfilePageState extends ConsumerState<MobileUserProfilePage> {
                     subtitle: const Text(
                       'Permanently delete your account and all data',
                     ),
-                    onTap: () => DeleteAccountFlow.start(
-                      context,
-                      ref,
-                      onDeleted: () => ref
-                          .read(mobileBusinessSelectionProvider.notifier)
-                          .reset(),
-                    ),
+                    onTap: () => DeleteAccountFlow.start(context, ref),
                   ),
                 ],
               ),

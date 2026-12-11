@@ -52,5 +52,10 @@ export async function namedFileLink(
 ): Promise<string> {
   if (!config.publicApiUrl) return url;
   const token = await createShortLink(url);
-  return `${config.publicApiUrl.replace(/\/$/, '')}${config.apiPrefix}/drive/dl/${token}/${encodeURIComponent(fileName)}`;
+  return `${config.publicApiUrl.replace(/\/$/, '')}${config.apiPrefix}/drive/dl/${dlPath(token, fileName)}`;
+}
+
+/** The part of a /drive/dl link after "/drive/dl/": "<token>/<file name>". Template buttons end in it. */
+export function dlPath(token: string, fileName: string): string {
+  return `${token}/${encodeURIComponent(fileName)}`;
 }

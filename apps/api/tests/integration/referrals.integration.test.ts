@@ -231,13 +231,34 @@ describe.skipIf(!TEST_DB)('Refer & Earn (integration)', () => {
     });
     expect(order.amount).toBeGreaterThan(0);
 
-    // Used once: another purchase does not add them again.
+    // Used once: another purchase (an advance renewal) adds only the plan's
+    // days after the current expiry, not the banked days again.
     const second = await buy(subs, referrer);
     const exp2 = (await expiryOf(referrer)) as Date;
-    expect(
-      Math.abs(exp2.getTime() - (Date.now() + plan.durationDays * DAY)),
-    ).toBeLessThan(60_000);
+    expect(exp2.getTime() - expiry.getTime()).toBe(plan.durationDays * DAY);
     expect(second.payId).toBeTruthy();
+  });
+
+  test('advance renewal stacks the new term after the current expiry', async () => {
+    const subs = makeService();
+    const buyer = await newAccount();
+    await buy(subs, buyer);
+    const first = (await expiryOf(buyer)) as Date;
+
+    await buy(subs, buyer);
+    const second = (await expiryOf(buyer)) as Date;
+    expect(second.getTime() - first.getTime()).toBe(plan.durationDays * DAY);
+
+    // The active subscription row (purchase/renewal dates) matches the account.
+    const current = await subs.getCurrent(buyer);
+    expect(current.expiresAt).toBe(second.toISOString());
+    expect(current.renewalDate).toBe(second.toISOString());
+
+    const [h] = (await db().execute(
+      sql`select metadata from subscription_history where account_id = ${buyer}::uuid and event = 'RENEWED' order by created_at desc limit 1`,
+    )) as unknown as { metadata: Record<string, unknown> }[];
+    expect(h?.metadata.advanceRenewal).toBe(true);
+    expect(h?.metadata.previousExpiresAt).toBe(first.toISOString());
   });
 
   test('per-referrer cap trims and then stops rewards', async () => {
@@ -265,6 +286,32 @@ describe.skipIf(!TEST_DB)('Refer & Earn (integration)', () => {
         sql`update referral_settings set max_total_reward_days = null where id = 'default'`,
       );
     }
+  });
+
+  test('default cap: at most 60 days (two referrals) per rolling year', async () => {
+    const svc = new ReferralService(db());
+    const subs = makeService();
+    const referrer = await newAccount();
+    const code = await svc.ensureCode(referrer);
+    const days: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const referee = await newAccount();
+      await svc.apply(referee, code);
+      await buy(subs, referee);
+      const v = await svc.overview(referrer);
+      days.push(v.stats.daysEarned + v.stats.daysWaiting);
+    }
+    expect(days).toEqual([30, 60, 60]);
+
+    // Once the earlier rewards are over a year old, the referrer can earn again.
+    await db().execute(
+      sql`update referrals set rewarded_at = now() - interval '366 days' where referrer_account_id = ${referrer}::uuid and reward_days > 0`,
+    );
+    const referee = await newAccount();
+    await svc.apply(referee, code);
+    await buy(subs, referee);
+    const v = await svc.overview(referrer);
+    expect(v.history.map((h) => h.rewardDays).sort()).toEqual([0, 30, 30, 30]);
   });
 
   test('disabled programme rejects codes', async () => {

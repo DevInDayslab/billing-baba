@@ -5,6 +5,10 @@ import type { FastifyInstance } from 'fastify';
 import { loadAppConfig } from '../../src/config/app_config';
 import { getDb } from '../../src/db/client';
 import {
+  ACCOUNT_DELETION_GRACE_DAYS,
+  AccountDeletionService,
+} from '../../src/modules/auth/account-deletion.service';
+import {
   createTestApp,
   getAuthHeaders,
   jsonAuthHeaders,
@@ -57,6 +61,8 @@ describe.skipIf(!canRunDbTests)('Account deletion integration', () => {
         accountId,
         businessId,
       );
+      // A second signed-in device (e.g. the desktop app) for the same account.
+      const otherDevice = await issueTestSession(app, accountId, businessId);
 
       const party = await app.inject({
         method: 'POST',
@@ -71,12 +77,99 @@ describe.skipIf(!canRunDbTests)('Account deletion integration', () => {
       });
       expect(party.statusCode).toBe(201);
 
-      const deleted = await app.inject({
+      // A signed-in session alone cannot delete the account.
+      const noOtp = await app.inject({
         method: 'DELETE',
         url: `${prefix()}/auth/me`,
         headers: getAuthHeaders(token),
       });
-      expect(deleted.statusCode).toBe(200);
+      expect(noOtp.statusCode).toBe(400);
+      expect((noOtp.json() as { error: { code: string } }).error.code).toBe(
+        'OTP_REQUIRED',
+      );
+
+      // A wrong OTP is refused.
+      const wrongOtp = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/deletion`,
+        headers: jsonAuthHeaders(token),
+        payload: { review_otp: '000000' },
+      });
+      expect(wrongOtp.statusCode).toBe(403);
+
+      // With the OTP (the app's mock token, accepted while dev login is on)
+      // deletion is scheduled after the cooling-off period, not done now.
+      const scheduled = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/deletion`,
+        headers: jsonAuthHeaders(token),
+        payload: { access_token: 'mock-otp-verified' },
+      });
+      expect(scheduled.statusCode).toBe(200);
+      const scheduledAt = (
+        scheduled.json() as { data: { scheduled_deletion_at: string } }
+      ).data.scheduled_deletion_at;
+      const daysAhead =
+        (new Date(scheduledAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000);
+      expect(daysAhead).toBeGreaterThan(ACCOUNT_DELETION_GRACE_DAYS - 0.01);
+      expect(daysAhead).toBeLessThan(ACCOUNT_DELETION_GRACE_DAYS + 0.01);
+      expect(
+        await count(
+          sql`select count(*)::text as n from accounts where id = ${accountId}::uuid`,
+        ),
+      ).toBe(1);
+
+      const status = await app.inject({
+        method: 'GET',
+        url: `${prefix()}/auth/me/deletion`,
+        headers: getAuthHeaders(token),
+      });
+      expect(
+        (status.json() as { data: { scheduled_deletion_at: string } }).data
+          .scheduled_deletion_at,
+      ).toBe(scheduledAt);
+
+      // Cancelling needs an OTP too, and clears the schedule.
+      const cancelNoOtp = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/cancel-deletion`,
+        headers: getAuthHeaders(token),
+      });
+      expect(cancelNoOtp.statusCode).toBe(400);
+      const cancelled = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/cancel-deletion`,
+        headers: jsonAuthHeaders(token),
+        payload: { access_token: 'mock-otp-verified' },
+      });
+      expect(cancelled.statusCode).toBe(200);
+      expect(
+        (cancelled.json() as { data: { scheduled_deletion_at: null } }).data
+          .scheduled_deletion_at,
+      ).toBeNull();
+
+      // Asked again, and nothing is erased before the date.
+      await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/me/deletion`,
+        headers: jsonAuthHeaders(token),
+        payload: { access_token: 'mock-otp-verified' },
+      });
+      const service = new AccountDeletionService(loadAppConfig());
+      await service.purgeDueDeletions(app.log);
+      expect(
+        await count(
+          sql`select count(*)::text as n from accounts where id = ${accountId}::uuid`,
+        ),
+      ).toBe(1);
+
+      // Cooling-off period over: the deletion job erases the account.
+      await getDb()!.execute(
+        sql`update accounts set scheduled_deletion_at = now() - interval '1 minute' where id = ${accountId}::uuid`,
+      );
+      expect(await service.purgeDueDeletions(app.log)).toBeGreaterThanOrEqual(
+        1,
+      );
 
       expect(
         await count(
@@ -110,7 +203,41 @@ describe.skipIf(!canRunDbTests)('Account deletion integration', () => {
         url: `${prefix()}/auth/me`,
         headers: getAuthHeaders(token),
       });
-      expect([401, 404]).toContain(again.statusCode);
+      expect(again.statusCode).toBe(401);
+      expect(
+        (again.json() as { error: { code: string } }).error.code,
+      ).toBe('ACCOUNT_DELETED');
+
+      // The other device is told the account was deleted: its still-valid
+      // access token is refused straight away ...
+      const otherDeviceCall = await app.inject({
+        method: 'GET',
+        url: `${prefix()}/parties`,
+        headers: getAuthHeaders(otherDevice.access_token),
+      });
+      expect(otherDeviceCall.statusCode).toBe(401);
+      expect(
+        (otherDeviceCall.json() as { error: { code: string } }).error.code,
+      ).toBe('ACCOUNT_DELETED');
+
+      // ... and so is its refresh token.
+      const otherDeviceRefresh = await app.inject({
+        method: 'POST',
+        url: `${prefix()}/auth/refresh`,
+        headers: { 'content-type': 'application/json' },
+        payload: { refresh_token: otherDevice.refresh_token },
+      });
+      expect(otherDeviceRefresh.statusCode).toBe(401);
+      expect(
+        (otherDeviceRefresh.json() as { error: { code: string } }).error.code,
+      ).toBe('ACCOUNT_DELETED');
+
+      // Only token hashes are kept, and nothing ties them to the account.
+      expect(
+        await count(
+          sql`select count(*)::text as n from deleted_account_sessions`,
+        ),
+      ).toBeGreaterThan(0);
 
       // Signing up again with the same phone yields a brand-new, empty account.
       const newAccountId = await ensureAccount(phone, 'Deletion Test');
@@ -126,11 +253,11 @@ describe.skipIf(!canRunDbTests)('Account deletion integration', () => {
         (freshMe.json() as { data: { businesses: unknown[] } }).data.businesses,
       ).toHaveLength(0);
 
-      await app.inject({
-        method: 'DELETE',
-        url: `${prefix()}/auth/me`,
-        headers: getAuthHeaders(fresh.access_token),
-      });
+      // Clean up the fresh account.
+      await getDb()!.execute(
+        sql`update accounts set scheduled_deletion_at = now() where id = ${newAccountId}::uuid`,
+      );
+      await service.purgeDueDeletions(app.log);
     },
     INTEGRATION_TIMEOUT_MS * 3,
   );

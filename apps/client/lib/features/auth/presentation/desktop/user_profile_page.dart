@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:billing_baba/core/providers/api_client_provider.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/auth/presentation/shared/delete_account_flow.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/data/business_branding_repository.dart';
 import 'package:billing_baba/shared/image/image_service.dart';
@@ -278,8 +279,68 @@ class _UserProfilePageState extends ConsumerState<DesktopUserProfilePage> {
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.lg),
+            _DeleteAccountSection(
+              onDelete: () => DeleteAccountFlow.start(context, ref),
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Permanent account deletion (same flow as mobile).
+class _DeleteAccountSection extends StatelessWidget {
+  const _DeleteAccountSection({required this.onDelete});
+
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+        borderRadius: AppRadius.mdBorder,
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.delete_forever, color: AppColors.error),
+          const SizedBox(width: AppSpacing.md),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Delete account',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.error,
+                  ),
+                ),
+                SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Permanently delete your account, every business you own '
+                  'and all of their data. This cannot be undone.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          OutlinedButton(
+            onPressed: onDelete,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.error,
+              side: const BorderSide(color: AppColors.error),
+            ),
+            child: const Text('Delete account'),
+          ),
+        ],
       ),
     );
   }

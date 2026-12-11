@@ -283,6 +283,19 @@ export async function purgeAccountData(
   );
 
   const plan: Plan = [];
+
+  // Remember the account's live sessions so its other devices are told the
+  // account was deleted (and wipe their local copy) instead of a generic
+  // "session expired". Expired entries are dropped on the way.
+  run(plan, `delete from deleted_account_sessions where expires_at < now()`);
+  run(
+    plan,
+    `insert into deleted_account_sessions (token_hash, expires_at)
+      select token_hash, expires_at from refresh_tokens
+      where account_id = ${account} and revoked_at is null and expires_at > now()
+      on conflict (token_hash) do nothing`,
+  );
+
   run(
     plan,
     `update accounts set avatar_media_asset_id = null where id = ${account}`,

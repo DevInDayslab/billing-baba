@@ -35,10 +35,10 @@ Status as of 2026-12-10, checked against the code on `develop` (commit `9532933f
 ### What is left
 
 Build work:
-1. **WhatsApp (3.3):** sending purchase bills to a supplier outside WhatsApp's 24-hour window (needs a second approved Twilio template and a small code change).
-2. **Not committed:** in-app AI chat (3.2); asking for a coupon inside the WhatsApp chat after sign-up (3.1).
+1. **Not committed:** in-app AI chat (3.2); asking for a coupon inside the WhatsApp chat after sign-up (3.1).
 
 Setup:
+- Set `TWILIO_CONTENT_SID_PURCHASE_BILL_NOTIFICATION=HX2fd5f126909fc253b02263489439cfb6` on the production API.
 - Turn on automatic renewal reminders in the admin panel (Licence expiry > Automatic WhatsApp reminders).
 - Admin reset emails: `EMAIL_FROM` is `onboarding@resend.dev`, which only delivers to the Resend account owner. Verify a domain in Resend and change it.
 - Vercel: GitHub-triggered deploys fail on the Hobby plan with a private organisation repository; deploy with the Vercel CLI (`vercel deploy --prod`) or upgrade.
@@ -135,7 +135,7 @@ Not verified: end-to-end sign-off with real owners on the live number. Automated
 - ✅ Linking existing accounts: code from the app (Settings > WhatsApp > Link a number), sent as `LINK 12345678`; up to 3 numbers per account; lock after repeated wrong codes. Owners with several businesses choose one and can `switch`. `STOP` turns access off for that number.
 - ✅ Storage Drive via WhatsApp: 2 GB per account, enforced in the database. Non-bill documents are saved automatically with title, category, summary and their text. Files can be found by content, sent back, deleted after confirmation, and usage can be checked. An upload link (valid 30 minutes) takes files over WhatsApp's 16 MB limit.
 - ✅ Text, voice notes, images, PDFs and quick-reply buttons (typed numbers work too). Context is the last 12 messages.
-- 🟡 Sending a document to a party: customer documents fall back to the app's approved template message when WhatsApp's 24-hour window is closed. Purchase bills reach a supplier only if the supplier messaged the Billing Baba number in the last 24 hours; otherwise the owner is asked to forward the PDF.
+- ✅ Sending a document to a party: when WhatsApp's 24-hour window is closed, customer documents fall back to the approved invoice template and purchase bills to the approved `purchase_bill_notification` template (`TWILIO_CONTENT_SID_PURCHASE_BILL_NOTIFICATION`), whose View Bill button opens the PDF for 30 days.
 - ✅ Coupon and referral codes in the chat onboarding: after the plan is chosen the user can send a code or SKIP. A coupon shows its discount and goes into the payment link; otherwise the code is tried as a referral code (same rules as the app). One coupon and one referral code can both be used. Changing the plan removes the coupon.
 - ✅ Drive screen in the app (desktop menu and mobile menu): usage bar, search, category filter, upload (streamed, up to the free space), open, share and delete. Free (unlicensed) businesses see a locked screen with an Upgrade button. The owner can give or take away Drive access for each member of the business; members with access use the owner's Drive and 2 GB (table `drive_access_grants`, migration 0106).
 - ✅ Drive after a plan expires: 45 days of read-only access (view and download, no upload or delete); the app shows the read-only state and its end date.

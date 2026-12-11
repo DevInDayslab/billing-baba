@@ -153,6 +153,11 @@ const envSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
+  /** Approved template: {{1}} supplier, {{2}} business, {{3}} bill number, {{4}} date, {{5}} amount, {{6}} file link path. */
+  TWILIO_CONTENT_SID_PURCHASE_BILL_NOTIFICATION: z.preprocess(
+    emptyToUndefined,
+    z.string().min(1).optional(),
+  ),
   INVOICE_SHARE_EXPIRY_DAYS: z.preprocess((value) => {
     if (value === '' || value === undefined) return 90;
     return Number(value);
@@ -270,6 +275,7 @@ export type AppConfig = {
   twilioContentSidBusinessInvitation?: string;
   twilioContentSidPaymentLink?: string;
   twilioContentSidRenewalReminder?: string;
+  twilioContentSidPurchaseBillNotification?: string;
   invoiceShareExpiryDays: number;
   notificationIdempotencyTtlHours: number;
   whatsappAssistantMode: 'off' | 'log' | 'echo' | 'assistant';
@@ -482,6 +488,8 @@ export function loadAppConfig(): AppConfig {
       env.TWILIO_CONTENT_SID_BUSINESS_INVITATION,
     twilioContentSidPaymentLink: env.TWILIO_CONTENT_SID_PAYMENT_LINK,
     twilioContentSidRenewalReminder: env.TWILIO_CONTENT_SID_RENEWAL_REMINDER,
+    twilioContentSidPurchaseBillNotification:
+      env.TWILIO_CONTENT_SID_PURCHASE_BILL_NOTIFICATION,
     invoiceShareExpiryDays: env.INVOICE_SHARE_EXPIRY_DAYS,
     notificationIdempotencyTtlHours: env.NOTIFICATION_IDEMPOTENCY_TTL_HOURS,
     whatsappAssistantMode: env.WHATSAPP_ASSISTANT_MODE ?? 'off',

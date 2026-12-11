@@ -30,35 +30,53 @@ android {
         multiDexEnabled = true
     }
 
-    signingConfigs {
-        create("release") {
-            val keystorePropertiesFile = rootProject.file("./key.properties")
-            val keystoreProperties = Properties()
-            if (keystorePropertiesFile.exists()) {
-                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-            }
+    // Release signing comes from android/key.properties (git-ignored). When it or
+    // the keystore it names is missing, fall back to the debug key so local
+    // builds still work; such APKs cannot be uploaded to Play or installed over
+    // a Play-signed build.
+    val keystorePropertiesFile = rootProject.file("key.properties")
+    val keystoreProperties = Properties()
+    if (keystorePropertiesFile.exists()) {
+        FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+    }
+    val releaseStoreFile = file(keystoreProperties["storeFile"] ?: "flutter-app-key.keystore")
+    val hasReleaseKeystore = keystorePropertiesFile.exists() && releaseStoreFile.exists()
+    if (!hasReleaseKeystore) {
+        logger.warn(
+            "WARNING: Release keystore not found (android/key.properties -> ${releaseStoreFile.path}). " +
+                "Signing with the DEBUG key — this build is not for Play Store upload.",
+        )
+    }
 
-            storeFile = file(keystoreProperties["storeFile"] ?: "flutter-app-key.keystore")
-            storePassword = keystoreProperties["storePassword"] as String?
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = keystoreProperties["storePassword"] as String?
+                keyAlias = keystoreProperties["keyAlias"] as String?
+                keyPassword = keystoreProperties["keyPassword"] as String?
+            }
         }
     }
+
+    val appSigningConfig =
+        if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
 
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = appSigningConfig
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
         }
         debug {
-            // Enable debug signing for easier testing
-            signingConfig = signingConfigs.getByName("release")
+            // Sign debug builds with the release key when available so they can
+            // be installed over release builds.
+            signingConfig = appSigningConfig
         }
     }
 

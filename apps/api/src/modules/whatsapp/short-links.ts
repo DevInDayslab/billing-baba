@@ -33,6 +33,27 @@ export async function createShortLink(
   return id;
 }
 
+const STORAGE_PREFIX = 'storage:';
+
+/**
+ * A long-lived link to a stored file: it keeps the storage key, not a signed URL,
+ * so each open signs a fresh URL. Used where the link is tapped days later (template messages).
+ */
+export function createStorageShortLink(
+  key: string,
+  ttlMs: number,
+  now = Date.now(),
+): Promise<string> {
+  return createShortLink(`${STORAGE_PREFIX}${key}`, ttlMs, now);
+}
+
+/** The storage key a resolved short link stands for, or null for an ordinary URL. */
+export function storageKeyOf(target: string): string | null {
+  return target.startsWith(STORAGE_PREFIX)
+    ? target.slice(STORAGE_PREFIX.length)
+    : null;
+}
+
 export async function resolveShortLink(
   id: string,
   now = Date.now(),

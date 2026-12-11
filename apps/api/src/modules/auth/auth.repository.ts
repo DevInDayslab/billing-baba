@@ -1,9 +1,10 @@
-import { and, eq, exists, gt, isNull, sql } from 'drizzle-orm';
+import { and, eq, exists, gt, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { businesses } from '../../db/schema/business/tables';
 import { companyMembers } from '../../db/schema/collaboration/tables';
 import {
   accounts,
+  deletedAccountSessions,
   deviceTrustTokens,
   refreshTokens,
   users,
@@ -472,6 +473,16 @@ export class AuthRepository {
     return row ?? null;
   }
 
+  /** True when [tokenHash] belonged to an account that has since been deleted. */
+  async isDeletedAccountSession(tokenHash: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ tokenHash: deletedAccountSessions.tokenHash })
+      .from(deletedAccountSessions)
+      .where(eq(deletedAccountSessions.tokenHash, tokenHash))
+      .limit(1);
+    return row != null;
+  }
+
   async revokeRefreshToken(tokenHash: string): Promise<void> {
     await this.db
       .update(refreshTokens)
@@ -610,5 +621,95 @@ export class AuthRepository {
   /** Hard-deletes the account and all data it owns. See account-purge.ts. */
   async purgeAccount(accountId: string): Promise<PurgedStorageObject[]> {
     return this.db.transaction((tx) => purgeAccountData(tx, accountId));
+  }
+
+  /** The pending deletion of an account, or null when none is scheduled. */
+  async findAccountDeletion(
+    accountId: string,
+  ): Promise<{ requestedAt: Date | null; scheduledAt: Date } | null> {
+    const [row] = await this.db
+      .select({
+        requestedAt: accounts.deletionRequestedAt,
+        scheduledAt: accounts.scheduledDeletionAt,
+      })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .limit(1);
+    if (!row?.scheduledAt) return null;
+    return { requestedAt: row.requestedAt, scheduledAt: row.scheduledAt };
+  }
+
+  /**
+   * Schedules the account for deletion at [scheduledAt]. A deletion that is
+   * already pending keeps its original date, so asking again cannot push it
+   * back or bring it forward. Returns the date that applies.
+   */
+  async scheduleAccountDeletion(
+    accountId: string,
+    scheduledAt: Date,
+    now = new Date(),
+  ): Promise<Date | null> {
+    const [updated] = await this.db
+      .update(accounts)
+      .set({
+        deletionRequestedAt: now,
+        scheduledDeletionAt: scheduledAt,
+        updatedAt: now,
+      })
+      .where(
+        and(eq(accounts.id, accountId), isNull(accounts.scheduledDeletionAt)),
+      )
+      .returning({ scheduledAt: accounts.scheduledDeletionAt });
+    if (updated?.scheduledAt) return updated.scheduledAt;
+    return (await this.findAccountDeletion(accountId))?.scheduledAt ?? null;
+  }
+
+  /** Cancels a pending deletion. Returns false when none was pending. */
+  async cancelAccountDeletion(accountId: string): Promise<boolean> {
+    const [updated] = await this.db
+      .update(accounts)
+      .set({
+        deletionRequestedAt: null,
+        scheduledDeletionAt: null,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(accounts.id, accountId),
+          isNotNull(accounts.scheduledDeletionAt),
+        ),
+      )
+      .returning({ id: accounts.id });
+    return updated != null;
+  }
+
+  async findDueAccountDeletionIds(now = new Date()): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(lte(accounts.scheduledDeletionAt, now));
+    return rows.map((row) => row.id);
+  }
+
+  /**
+   * Erases the account if its deletion is still due. Returns the uploaded
+   * files left to remove, or null when there was nothing to do (e.g. the
+   * deletion was cancelled in the meantime).
+   */
+  async purgeAccountIfDue(
+    accountId: string,
+    now = new Date(),
+  ): Promise<PurgedStorageObject[] | null> {
+    return this.db.transaction(async (tx) => {
+      // Locked so that a cancel cannot land while the data is being erased.
+      const [due] = await tx
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(
+          and(eq(accounts.id, accountId), lte(accounts.scheduledDeletionAt, now)),
+        )
+        .for('update');
+      return due ? purgeAccountData(tx, accountId) : null;
+    });
   }
 }

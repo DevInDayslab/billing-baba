@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../../config/app_config';
 import { authenticate } from '../../middleware/auth.middleware';
@@ -24,7 +25,8 @@ export const createSubscriptionRoutes = (
       }
       const rawBody = Buffer.concat(chunks);
       (request as RequestWithRawBody).rawBody = rawBody;
-      return rawBody;
+      // Fastify needs a stream back from preParsing; a bare Buffer crashes the parser.
+      return Readable.from([rawBody]);
     });
 
     app.post('/webhook', controller.webhook);

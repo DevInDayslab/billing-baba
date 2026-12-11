@@ -105,9 +105,12 @@ class DeviceContactImportService {
     final raw = await FlutterContacts.getAll(properties: _contactProperties);
 
     final entries = <DeviceContactEntry>[];
-    for (final contact in raw) {
-      final mapped = _mapContact(contact);
+    final seenIds = <String>{};
+    for (var i = 0; i < raw.length; i++) {
+      final mapped = _mapContact(raw[i], fallbackId: 'contact-$i');
       if (mapped == null) continue;
+      // Selection is keyed by id; never let two entries share one.
+      if (!seenIds.add(mapped.id)) continue;
       entries.add(mapped);
     }
 
@@ -131,7 +134,10 @@ class DeviceContactImportService {
     }).toList();
   }
 
-  DeviceContactEntry? _mapContact(Contact contact) {
+  DeviceContactEntry? _mapContact(
+    Contact contact, {
+    required String fallbackId,
+  }) {
     final name = (contact.displayName ?? '').trim();
     final phones = _normalizePhones(contact.phones.map((p) => p.number));
     if (name.isEmpty && phones.isEmpty) return null;
@@ -143,7 +149,7 @@ class DeviceContactImportService {
     final address = _formatAddress(contact.addresses.firstOrNull);
 
     return DeviceContactEntry(
-      id: contact.id ?? '',
+      id: (contact.id ?? '').isNotEmpty ? contact.id! : fallbackId,
       displayName: name.isNotEmpty ? name : phones.first,
       phones: phones,
       email: email.isEmpty ? null : email,

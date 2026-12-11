@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { JwtAccessPayload } from '../modules/auth/auth.types';
 import { AppError } from '../shared/errors/app-error';
+import { assertAccountExists } from './account-existence';
 
 export async function authenticate(
   request: FastifyRequest,
@@ -13,6 +14,8 @@ export async function authenticate(
   }
 
   const payload = request.user as JwtAccessPayload;
+  // The token may outlive its account (deleted from another device).
+  await assertAccountExists(payload.account_id);
   request.accountId = payload.account_id;
   request.phone = payload.phone;
   request.userId = payload.user_id;

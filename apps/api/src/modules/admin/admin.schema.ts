@@ -159,7 +159,7 @@ export const updateReferralSettingsBodySchema = z
   .object({
     enabled: z.boolean(),
     rewardDays: z.number().int().min(1).max(365),
-    maxTotalRewardDays: z.number().int().min(1).max(3650).nullable(),
+    maxTotalRewardDays: z.number().int().min(1).max(60).nullable(),
     applyWindowDays: z.number().int().min(1).max(365),
   })
   .partial()

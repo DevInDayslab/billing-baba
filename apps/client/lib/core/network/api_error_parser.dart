@@ -3,6 +3,12 @@ import 'package:billing_baba/core/network/offline_ui_messages.dart';
 import 'package:dio/dio.dart';
 
 abstract final class ApiErrorParser {
+  /// Server code when the signed-in account no longer exists.
+  static const accountDeletedCode = 'ACCOUNT_DELETED';
+
+  static bool isAccountDeleted(DioException error) =>
+      errorCode(error) == accountDeletedCode;
+
   static ApiValidationException? parseValidation(DioException error) {
     final data = error.response?.data;
     if (data is! Map<String, dynamic>) return null;
@@ -68,6 +74,8 @@ abstract final class ApiErrorParser {
       case 'BUSINESS_NOT_SELECTED':
       case 'BUSINESS_REQUIRED':
         return 'No company is selected in your session. Open a company from the Company List, then try again.';
+      case accountDeletedCode:
+        return 'This account has been deleted.';
       case 'UNAUTHORIZED':
       case 'INVALID_TOKEN':
       case 'TOKEN_EXPIRED':

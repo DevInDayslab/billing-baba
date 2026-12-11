@@ -1,4 +1,5 @@
 import 'package:billing_baba/core/constants/storage_keys.dart';
+import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/http_logging_interceptor.dart';
 import 'package:billing_baba/core/network/pinned_api_http_client.dart';
 import 'package:billing_baba/core/services/storage_service.dart';
@@ -51,6 +52,13 @@ class AuthInterceptor extends Interceptor {
         onRefreshToken == null ||
         err.requestOptions.extra['retried'] == true) {
       return handler.next(err);
+    }
+
+    // The account was deleted (e.g. from another device). Record it before
+    // the refresh below fails, so the sign-out that follows also wipes this
+    // device's copy of the data and tells the user why.
+    if (ApiErrorParser.isAccountDeleted(err)) {
+      await _storage.write(StorageKeys.accountDeletedNotice, 'true');
     }
 
     try {

@@ -17,7 +17,7 @@ import { GeminiLlmClient } from '../ai-assistant/gemini-llm-client';
 import { requireAuthContext } from '../inventory/inventory.controller-helpers';
 import { analyzeDocument, GEMINI_IMAGE_MIME } from '../media/analyzer';
 import { createReplySender } from '../whatsapp/reply-sender';
-import { resolveShortLink } from '../whatsapp/short-links';
+import { resolveShortLink, storageKeyOf } from '../whatsapp/short-links';
 import { WhatsAppRepository } from '../whatsapp/whatsapp.repository';
 import { DbDriveStore } from './drive.repository';
 import { DriveService } from './drive.service';
@@ -281,8 +281,19 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
         const { token, name } = z
           .object({ token: z.string().max(100), name: z.string().max(300) })
           .parse(request.params);
-        const target = await resolveShortLink(token);
-        if (!target) return reply.status(410).send({ error: 'Link expired' });
+        const resolved = await resolveShortLink(token);
+        if (!resolved) return reply.status(410).send({ error: 'Link expired' });
+        const key = storageKeyOf(resolved);
+        let target = resolved;
+        if (key) {
+          try {
+            target = (
+              await provider.createDownloadUrl({ key, expiresInSeconds: 300 })
+            ).url;
+          } catch {
+            return reply.status(404).send({ error: 'File not found' });
+          }
+        }
         const upstream = await fetch(target, {
           signal: AbortSignal.timeout(300_000),
         });

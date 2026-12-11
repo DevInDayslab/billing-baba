@@ -5,6 +5,11 @@ abstract final class StorageKeys {
   static const selectedBusinessId = 'selected_business_id';
   static const accountPhone = 'account_phone';
 
+  /// Set when the server says the signed-in account was deleted (from another
+  /// device). Kept until local data is wiped and the user has seen the notice,
+  /// so an app restart in between still finishes both.
+  static const accountDeletedNotice = 'account_deleted_notice';
+
   /// Survives logout — used for login greeting ("Welcome" vs "Welcome Back").
   static const hasLoggedInBefore = 'has_logged_in_before';
   static const cachedBusinesses = 'cached_businesses';

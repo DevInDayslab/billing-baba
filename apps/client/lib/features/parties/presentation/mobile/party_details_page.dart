@@ -16,6 +16,7 @@ import 'package:billing_baba/features/parties/presentation/mobile/widgets/party_
 import 'package:billing_baba/features/parties/presentation/mobile/widgets/party_list_toolbar.dart';
 import 'package:billing_baba/shared/widgets/app_error.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_app_bar.dart';
+import 'package:billing_baba/shared/widgets/mobile/mobile_bottom_navigation.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_empty_state.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_icon_action_button.dart';
 import 'package:flutter/material.dart';
@@ -326,11 +327,13 @@ class _PartyListView extends StatelessWidget {
       onRefresh: onRefresh,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
+        // Shell uses extendBody: the nav bar overlays this list, so the
+        // scroll tail must clear it or the last party stays hidden behind it.
+        padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
           AppSpacing.sm,
           AppSpacing.lg,
-          AppSpacing.xl,
+          MobileBottomNavigation.contentBottomPadding(context),
         ),
         itemCount: parties.length,
         separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),

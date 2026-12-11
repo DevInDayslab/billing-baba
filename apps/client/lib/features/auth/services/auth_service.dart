@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:billing_baba/core/config/app_config.dart';
 import 'package:billing_baba/core/constants/storage_keys.dart';
+import 'package:billing_baba/core/network/api_error_parser.dart';
 import 'package:billing_baba/core/network/network_exception_classifier.dart';
 import 'package:billing_baba/core/platform/app_platform.dart';
 import 'package:billing_baba/core/services/session_cache_cleanup.dart';
@@ -145,6 +146,11 @@ class AuthService {
       await seedBusinessListCache(session);
       return session;
     } on DioException catch (e) {
+      if (ApiErrorParser.isAccountDeleted(e)) {
+        AuthDebugLogger.log('loadStoredSession: account was deleted');
+        await markAccountDeletedElsewhere();
+        return null;
+      }
       if (e.response?.statusCode == 401) {
         AuthDebugLogger.log(
           'loadStoredSession: /auth/me returned 401 — refreshing',
@@ -309,7 +315,9 @@ class AuthService {
             // every Dio error (timeouts, 5xx) left Switch Company with Headers:{}
             // and endless "Could not load businesses" 401 loops.
             final status = e.response?.statusCode;
-            if (status == 401 || status == 403) {
+            if (ApiErrorParser.isAccountDeleted(e)) {
+              await markAccountDeletedElsewhere();
+            } else if (status == 401 || status == 403) {
               await clearSession();
             }
             return (session: null, offline: false);
@@ -566,13 +574,20 @@ class AuthService {
     });
   }
 
-  Future<void> deleteAccount() async {
-    final accessToken = await _storage.readSecure(StorageKeys.accessToken);
-    if (accessToken != null && !isOfflineDevToken(accessToken)) {
-      await _repository.deleteAccount(accessToken: accessToken);
-    }
+  /// The server says this account no longer exists (its scheduled deletion
+  /// has run): drop every credential and remember to wipe local data and tell
+  /// the user. The auth notifier does the wipe and shows the notice.
+  Future<void> markAccountDeletedElsewhere() async {
+    await _storage.write(StorageKeys.accountDeletedNotice, 'true');
     await clearSession();
+    await clearDeviceTrust();
   }
+
+  bool get hasAccountDeletedNotice =>
+      _storage.read(StorageKeys.accountDeletedNotice) == 'true';
+
+  Future<void> clearAccountDeletedNotice() =>
+      _storage.remove(StorageKeys.accountDeletedNotice);
 
   Future<void> logout() async {
     final accessToken = await _storage.readSecure(StorageKeys.accessToken);

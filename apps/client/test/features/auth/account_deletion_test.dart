@@ -4,21 +4,28 @@ import 'package:billing_baba/features/auth/models/auth_session.dart';
 import 'package:billing_baba/features/auth/repositories/auth_repository.dart';
 import 'package:billing_baba/features/auth/services/auth_service.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeRepo extends AuthRepository {
   _FakeRepo() : super(dio: Dio());
 
-  Object? deleteError;
   Object? reviewError;
-  int deleteCalls = 0;
+  Object? meError;
+  Object? refreshError;
 
   @override
-  Future<void> deleteAccount({required String accessToken}) async {
-    deleteCalls++;
-    final error = deleteError;
-    if (error != null) throw error;
+  Future<MeResponse> me(String accessToken) async {
+    throw meError ?? StateError('unused');
+  }
+
+  @override
+  Future<AuthSession> refresh({
+    required String refreshToken,
+    String? businessId,
+  }) async {
+    throw refreshError ?? StateError('unused');
   }
 
   @override
@@ -59,6 +66,18 @@ class _MemoryStorage extends StorageService {
   Future<void> deleteSecure(String key) async => secure.remove(key);
 }
 
+DioException _apiError(int status, String code) => DioException(
+  requestOptions: RequestOptions(path: '/x'),
+  response: Response<Map<String, dynamic>>(
+    requestOptions: RequestOptions(path: '/x'),
+    statusCode: status,
+    data: {
+      'error': {'code': code, 'message': code},
+    },
+  ),
+  type: DioExceptionType.badResponse,
+);
+
 DioException _http(int status) => DioException(
   requestOptions: RequestOptions(path: '/x'),
   response: Response<void>(
@@ -70,6 +89,7 @@ DioException _http(int status) => DioException(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => dotenv.loadFromString(envString: 'FILE_LOGGING=false'));
 
   late _MemoryStorage storage;
   late _FakeRepo repo;
@@ -86,42 +106,49 @@ void main() {
   });
 
   test(
-    'successful deletion clears tokens, phone and selected business',
+    'account deleted on the server: credentials cleared and wipe flagged',
     () async {
-      await service.deleteAccount();
+      await storage.writeSecure(StorageKeys.deviceTrustToken, 'trust');
 
-      expect(repo.deleteCalls, 1);
+      await service.markAccountDeletedElsewhere();
+
       expect(storage.secure[StorageKeys.accessToken], isNull);
       expect(storage.secure[StorageKeys.refreshToken], isNull);
+      expect(storage.secure[StorageKeys.deviceTrustToken], isNull);
       expect(storage.prefs[StorageKeys.accountPhone] ?? '', isEmpty);
+      expect(service.hasAccountDeletedNotice, isTrue);
+
+      await service.clearAccountDeletedNotice();
+      expect(service.hasAccountDeletedNotice, isFalse);
     },
   );
 
-  test(
-    'failed deletion (network) keeps the session so the user can retry',
-    () async {
-      repo.deleteError = DioException(
-        requestOptions: RequestOptions(path: '/auth/me'),
-        type: DioExceptionType.connectionError,
-      );
+  test('app start: /auth/me says ACCOUNT_DELETED -> signed out, flagged', () async {
+    repo.meError = _apiError(401, 'ACCOUNT_DELETED');
 
-      await expectLater(service.deleteAccount(), throwsA(isA<DioException>()));
+    expect(await service.loadStoredSession(), isNull);
 
-      expect(storage.secure[StorageKeys.accessToken], 'real-access');
-      expect(storage.secure[StorageKeys.refreshToken], 'real-refresh');
-      expect(storage.prefs[StorageKeys.accountPhone], '919876543210');
-    },
-  );
+    expect(storage.secure[StorageKeys.refreshToken], isNull);
+    expect(service.hasAccountDeletedNotice, isTrue);
+  });
 
-  test(
-    'after deletion the old session is gone so relogin starts clean',
-    () async {
-      await service.deleteAccount();
-      repo.reviewError = _http(404);
+  test('refresh says ACCOUNT_DELETED -> signed out, flagged', () async {
+    repo.refreshError = _apiError(401, 'ACCOUNT_DELETED');
 
-      expect(await service.loadStoredSession(), isNull);
-    },
-  );
+    expect(await service.refreshStoredSession(), isNull);
+
+    expect(storage.secure[StorageKeys.accessToken], isNull);
+    expect(service.hasAccountDeletedNotice, isTrue);
+  });
+
+  test('ordinary expired session is not mistaken for deletion', () async {
+    repo.refreshError = _apiError(401, 'INVALID_TOKEN');
+
+    expect(await service.refreshStoredSession(), isNull);
+
+    expect(storage.secure[StorageKeys.refreshToken], isNull);
+    expect(service.hasAccountDeletedNotice, isFalse);
+  });
 
   test(
     'review login returns null (not an error) for non-reviewer numbers',
