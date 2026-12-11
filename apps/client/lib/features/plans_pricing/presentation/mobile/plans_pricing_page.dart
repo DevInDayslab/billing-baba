@@ -8,10 +8,6 @@ import 'package:billing_baba/features/licensing/application/account_entitlements
 import 'package:billing_baba/features/licensing/domain/account_entitlements.dart';
 import 'package:billing_baba/features/plans_pricing/models/plan_model.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/desktop/widgets/cancel_subscription_dialog.dart';
-import 'package:billing_baba/features/plans_pricing/presentation/mobile/application/mobile_feature_comparison_data.dart';
-import 'package:billing_baba/features/plans_pricing/presentation/mobile/application/mobile_plans_selection_provider.dart';
-import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_feature_comparison_sheet.dart';
-import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_plan_card.dart';
 import 'package:billing_baba/features/plans_pricing/presentation/mobile/widgets/mobile_plans_pricing_more_options_sheet.dart';
 import 'package:billing_baba/features/subscription/application/apple/apple_iap_providers.dart';
 import 'package:billing_baba/features/subscription/application/current_subscription_provider.dart';
@@ -21,7 +17,6 @@ import 'package:billing_baba/features/subscription/application/plans_pricing_vie
 import 'package:billing_baba/features/subscription/application/subscription_checkout_session.dart';
 import 'package:billing_baba/features/subscription/application/subscription_checkout_session_provider.dart';
 import 'package:billing_baba/features/subscription/application/subscription_error_mapper.dart';
-import 'package:billing_baba/features/subscription/application/subscription_plan_type_resolver.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan.dart';
 import 'package:billing_baba/features/subscription/domain/models/subscription_plan_type.dart';
 import 'package:billing_baba/features/subscription/domain/subscription_plan_metadata.dart';
@@ -36,7 +31,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Vyapar-style mobile Plans & Pricing screen with accordion plan cards.
+/// Mobile Plans & Pricing screen: Billing Baba Pro plans from the API.
 class MobilePlansPricingPage extends ConsumerWidget {
   const MobilePlansPricingPage({super.key});
 
@@ -145,80 +140,7 @@ class _PlansPricingBody extends ConsumerWidget {
 
   final PlansPricingViewData viewData;
 
-  PricingPlanType _planTypeFor(PricingPlan plan) =>
-      plan.isGold ? PricingPlanType.gold : PricingPlanType.platinum;
-
   void _openReviewOrder(
-    BuildContext context,
-    WidgetRef ref,
-    PricingPlan plan,
-    PlanPlatform platform,
-    PlanDuration duration,
-  ) {
-    final planType = subscriptionPlanTypeFor(plan);
-    final pricing = plan.pricingFor(platform, duration);
-    final metadata = metadataFor(planType);
-
-    ref
-        .read(subscriptionCheckoutSessionProvider.notifier)
-        .startSession(
-          SubscriptionCheckoutSession(
-            input: ReviewOrderSummaryInput(
-              planType: planType,
-              planName: plan.mobileDisplayName,
-              platform: platform,
-              duration: duration,
-              discountedPrice: pricing.discountedPrice,
-              originalPrice: pricing.originalPrice,
-              licenseType: metadata.licenseType,
-              deviceLimit: metadata.deviceLimit,
-              durationLabel: duration.label,
-            ),
-          ),
-        );
-
-    unawaited(context.push(AppRoutes.subscriptionReview));
-  }
-
-  void _showAllFeaturesSheet(BuildContext context, WidgetRef ref) {
-    unawaited(
-      showMobileFeatureComparisonSheet(
-        context: context,
-        ref: ref,
-        viewData: viewData,
-        onPurchase: (plan) async {
-          _openReviewOrder(
-            context,
-            ref,
-            plan,
-            ref.read(mobilePlansSelectionProvider).platform,
-            ref.read(mobilePlansSelectionProvider).duration,
-          );
-        },
-      ),
-    );
-  }
-
-  String _ctaLabel(
-    PricingPlan plan,
-    PlanPlatform platform,
-    PlanDuration duration,
-  ) {
-    final pricing = plan.pricingFor(platform, duration);
-    final tierLabel = _planTypeFor(plan).comparisonTierLabel;
-    if (pricing.ctaLabel.startsWith('Renew ')) {
-      return 'Renew $tierLabel';
-    }
-    if (pricing.ctaLabel.startsWith('Upgrade ')) {
-      return 'Upgrade to $tierLabel';
-    }
-    if (pricing.ctaLabel.startsWith('Get ')) {
-      return 'Get $tierLabel';
-    }
-    return 'Get $tierLabel';
-  }
-
-  void _openProReviewOrder(
     BuildContext context,
     WidgetRef ref,
     SubscriptionPlan plan,
@@ -248,99 +170,26 @@ class _PlansPricingBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (viewData.isProCatalog) {
-      return _ProCatalogPlansPricingBody(
-        viewData: viewData,
-        entitlements: ref.watch(accountEntitlementsProvider),
-        appleProducts: AppConfig.useAppleBilling
-            ? ref.watch(applePlanProductsProvider)
-            : null,
-        onSubscribe: (plan) => _openProReviewOrder(context, ref, plan),
-        onRetryProducts: () => ref.invalidate(applePlanProductsProvider),
+    if (viewData.catalogPlans.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.xl),
+          child: Text(
+            'No subscription plans are available right now.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ),
       );
     }
-
-    final selection = ref.watch(mobilePlansSelectionProvider);
-    final plans = viewData.plans;
-    final selectedPlan = plans.firstWhere(
-      (plan) => _planTypeFor(plan) == selection.selectedPlan,
-      orElse: () => plans.first,
-    );
-    final selectedPricing = selectedPlan.pricingFor(
-      selection.platform,
-      selection.duration,
-    );
-    final priceFormat = NumberFormat.currency(
-      locale: 'en_IN',
-      symbol: '₹',
-      decimalDigits: 0,
-    );
-    final ctaLabel = _ctaLabel(
-      selectedPlan,
-      selection.platform,
-      selection.duration,
-    );
-
-    return Column(
-      children: [
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () =>
-                ref.read(plansPricingViewProvider.notifier).reload(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.lg,
-              ),
-              children: [
-                _DurationSelector(
-                  selected: selection.duration,
-                  onChanged: ref
-                      .read(mobilePlansSelectionProvider.notifier)
-                      .setDuration,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                for (final plan in plans) ...[
-                  MobilePlanCard(
-                    plan: plan,
-                    pricing: plan.pricingFor(
-                      selection.platform,
-                      selection.duration,
-                    ),
-                    features:
-                        plan.featuresByPlatform[selection.platform] ?? const [],
-                    isGold: plan.isGold,
-                    isSelected: _planTypeFor(plan) == selection.selectedPlan,
-                    onTap: () => ref
-                        .read(mobilePlansSelectionProvider.notifier)
-                        .selectPlan(_planTypeFor(plan)),
-                    onViewAllFeatures:
-                        _planTypeFor(plan) == selection.selectedPlan
-                        ? () => _showAllFeaturesSheet(context, ref)
-                        : null,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-              ],
-            ),
-          ),
-        ),
-        _StickyPlanCta(
-          label: ctaLabel,
-          subtitle:
-              '${selectedPlan.mobileDisplayName} · ${selection.duration.label} · ${priceFormat.format(selectedPricing.discountedPrice)}',
-          onPressed: () => _openReviewOrder(
-            context,
-            ref,
-            selectedPlan,
-            selection.platform,
-            selection.duration,
-          ),
-        ),
-      ],
+    return _ProCatalogPlansPricingBody(
+      viewData: viewData,
+      entitlements: ref.watch(accountEntitlementsProvider),
+      appleProducts: AppConfig.useAppleBilling
+          ? ref.watch(applePlanProductsProvider)
+          : null,
+      onSubscribe: (plan) => _openReviewOrder(context, ref, plan),
+      onRetryProducts: () => ref.invalidate(applePlanProductsProvider),
     );
   }
 }
@@ -1055,83 +904,6 @@ class _Benefit extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _DurationSelector extends StatelessWidget {
-  const _DurationSelector({
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final PlanDuration selected;
-  final ValueChanged<PlanDuration> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (final duration in PlanDuration.values) ...[
-          Expanded(
-            child: _DurationChip(
-              label: duration.label,
-              isSelected: selected == duration,
-              onTap: () => onChanged(duration),
-            ),
-          ),
-          if (duration != PlanDuration.values.last)
-            const SizedBox(width: AppSpacing.sm),
-        ],
-      ],
-    );
-  }
-}
-
-class _DurationChip extends StatelessWidget {
-  const _DurationChip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeInOut,
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFFFFF8FB) : AppColors.surface,
-        borderRadius: AppRadius.lgBorder,
-        border: Border.all(
-          color: isSelected ? const Color(0xFFE91E63) : const Color(0xFFE0E0E0),
-          width: isSelected ? 1.5 : 1,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppRadius.lgBorder,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: isSelected
-                    ? const Color(0xFFE91E63)
-                    : AppColors.textPrimary,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
