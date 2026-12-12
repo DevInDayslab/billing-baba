@@ -365,6 +365,14 @@ abstract final class ApiEndpoints {
   static const driveAccess = '$drive/access';
   static String driveFileUrl(String id) => '$driveFiles/$id/url';
   static String driveFile(String id) => '$driveFiles/$id';
+  static const driveTree = '$drive/tree';
+  static const driveFolders = '$drive/folders';
+  static const driveTrash = '$drive/trash';
+  static const driveTrashRestore = '$drive/trash/restore';
+  static const driveTrashDelete = '$drive/trash/delete';
+  static const driveTrashEmpty = '$drive/trash/empty';
+  static String driveFolder(String id) => '$driveFolders/$id';
+  static String driveFileCopy(String id) => '$driveFiles/$id/copy';
   static String driveMemberAccess(String accountId) =>
       '$driveAccess/$accountId';
   static const subscriptionPlans = '$subscription/plans';

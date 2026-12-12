@@ -21,13 +21,14 @@ import { resolveShortLink, storageKeyOf } from '../whatsapp/short-links';
 import { WhatsAppRepository } from '../whatsapp/whatsapp.repository';
 import { DbDriveStore } from './drive.repository';
 import { DriveService } from './drive.service';
-import type { DriveFile, DriveUsage } from './drive.types';
+import type { DriveFile, DriveFolder, DriveUsage } from './drive.types';
 import { formatBytes } from './drive.types';
 import {
   DbDriveAccessStore,
   DriveAccessService,
   type DriveMode,
 } from './drive-access';
+import { DriveLibraryService } from './drive-library.service';
 import { UPLOAD_PAGE } from './drive-upload-page';
 import { verifyUploadToken } from './drive-upload-token';
 
@@ -57,6 +58,59 @@ const toJson = (f: DriveFile) => ({
   file_size: f.fileSize,
   doc_date: f.docDate,
   created_at: f.createdAt.toISOString(),
+  folder_id: f.folderId,
+  starred: f.starred,
+  updated_at: f.updatedAt.toISOString(),
+  trashed_at: f.trashedAt?.toISOString() ?? null,
+  trash_root_id: f.trashRootId,
+  extension: /\.([a-z0-9]+)$/i.exec(f.storageKey)?.[1]?.toLowerCase() ?? '',
+});
+
+const folderJson = (f: DriveFolder) => ({
+  id: f.id,
+  parent_id: f.parentId,
+  name: f.name,
+  color: f.color,
+  starred: f.starred,
+  created_at: f.createdAt.toISOString(),
+  updated_at: f.updatedAt.toISOString(),
+  trashed_at: f.trashedAt?.toISOString() ?? null,
+  trash_root_id: f.trashRootId,
+});
+
+const folderId = z.string().uuid().nullable();
+const newFolder = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().max(500),
+  parent_id: folderId,
+});
+const folderPatch = z.object({
+  name: z.string().max(500).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .nullable()
+    .optional(),
+  parent_id: folderId.optional(),
+  starred: z.boolean().optional(),
+});
+const filePatch = z.object({
+  title: z.string().max(500).optional(),
+  folder_id: folderId.optional(),
+  starred: z.boolean().optional(),
+});
+const copyBody = z.object({ folder_id: folderId.optional() });
+
+/** A 400 for bad input (the shared error handler does not know zod). */
+function read<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success)
+    throw new AppError('VALIDATION_ERROR', 'Invalid request.', 400);
+  return parsed.data;
+}
+const itemsBody = z.object({
+  file_ids: z.array(z.string().uuid()).max(500).default([]),
+  folder_ids: z.array(z.string().uuid()).max(500).default([]),
 });
 
 /**
@@ -67,10 +121,11 @@ const toJson = (f: DriveFile) => ({
 export function createDriveAppRoutes(deps: {
   drive: DriveService;
   access: DriveAccessService;
+  library: DriveLibraryService;
   preHandler: preHandlerHookHandler[];
 }): FastifyPluginAsync {
   return async (app) => {
-    const { drive, access, preHandler } = deps;
+    const { drive, access, library, preHandler } = deps;
     const notFound = () => new AppError('NOT_FOUND', 'File not found', 404);
     const who = (request: FastifyRequest) => {
       const { accountId, businessId } = requireAuthContext(request);
@@ -129,6 +184,101 @@ export function createDriveAppRoutes(deps: {
       return sendData(reply, { deleted: true, freed_bytes: removed.fileSize });
     });
 
+    app.get('/tree', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'read');
+      const tree = await library.tree(scope);
+      return sendData(reply, {
+        folders: tree.folders.map(folderJson),
+        files: tree.files.map(toJson),
+      });
+    });
+
+    app.post('/folders', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'write');
+      const body = read(newFolder, request.body ?? {});
+      const folder = await library.createFolder(scope, {
+        id: body.id,
+        name: body.name,
+        parentId: body.parent_id,
+      });
+      return sendData(reply, folderJson(folder));
+    });
+
+    app.patch('/folders/:id', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'write');
+      const { id } = read(idParam, request.params);
+      const { parent_id, ...rest } = read(folderPatch, request.body ?? {});
+      const folder = await library.updateFolder(scope, id, {
+        ...rest,
+        ...(parent_id === undefined ? {} : { parentId: parent_id }),
+      });
+      return sendData(reply, folderJson(folder));
+    });
+
+    app.patch('/files/:id', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'write');
+      const { id } = read(idParam, request.params);
+      const { folder_id, ...rest } = read(filePatch, request.body ?? {});
+      const file = await library.updateFile(scope, id, {
+        ...rest,
+        ...(folder_id === undefined ? {} : { folderId: folder_id }),
+      });
+      return sendData(reply, toJson(file));
+    });
+
+    app.post('/files/:id/copy', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'write');
+      const { id } = read(idParam, request.params);
+      const body = read(copyBody, request.body ?? {});
+      const result = await drive.copy(scope, id, body.folder_id);
+      if (!result.ok) {
+        if (result.reason === 'not_found') throw notFound();
+        if (result.reason === 'quota')
+          throw new AppError(
+            'DRIVE_FULL',
+            'Your Drive is full. Delete files you no longer need and empty Trash.',
+            413,
+          );
+        throw new AppError(
+          'UPLOAD_FAILED',
+          'The copy failed. Please try again.',
+          400,
+        );
+      }
+      return sendData(reply, {
+        file: toJson(result.file),
+        usage: usageJson(result.usage),
+      });
+    });
+
+    const itemsOf = (request: FastifyRequest) => {
+      const body = read(itemsBody, request.body ?? {});
+      return { fileIds: body.file_ids, folderIds: body.folder_ids };
+    };
+
+    app.post('/trash', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'write');
+      await library.trash(scope, itemsOf(request));
+      return sendData(reply, {});
+    });
+
+    app.post('/trash/restore', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'write');
+      await library.restore(scope, itemsOf(request));
+      return sendData(reply, {});
+    });
+
+    app.post('/trash/delete', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'write');
+      const freed = await library.deleteForever(scope, itemsOf(request));
+      return sendData(reply, { freed_bytes: freed });
+    });
+
+    app.post('/trash/empty', { preHandler }, async (request, reply) => {
+      const scope = await scopeOf(request, 'write');
+      return sendData(reply, { freed_bytes: await library.emptyTrash(scope) });
+    });
+
     app.get('/access', { preHandler }, async (request, reply) => {
       const members = await access.listMembers(who(request));
       return sendData(
@@ -169,6 +319,8 @@ export function createDriveAppRoutes(deps: {
             .object({
               name: z.string().min(1).max(200),
               type: z.string().max(100).default('application/octet-stream'),
+              folder_id: z.string().uuid().optional(),
+              id: z.string().uuid().optional(),
             })
             .parse(request.query);
           const size = Number(request.headers['content-length']);
@@ -181,6 +333,8 @@ export function createDriveAppRoutes(deps: {
               q.type.split(';')[0]?.trim().toLowerCase() ||
               'application/octet-stream',
             originalName: q.name,
+            destination: { folderId: q.folder_id ?? null },
+            id: q.id,
           });
           if (!result.ok) {
             if (result.reason === 'quota' && result.usage)
@@ -241,7 +395,9 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
           model: process.env.GEMINI_MODEL?.trim() || undefined,
         })
       : null;
+    const library = new DriveLibraryService(new DbDriveStore(db), provider);
     const service = new DriveService(new DbDriveStore(db), provider, {
+      library,
       environment: config.environment,
       downloadTtlSeconds: config.storageDownloadUrlTtlSeconds,
       enrich: async (bytes, mimeType) => {
@@ -269,6 +425,7 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
       createDriveAppRoutes({
         drive: service,
         access,
+        library,
         preHandler: [authenticate, requireBusiness],
       }),
     );
@@ -384,6 +541,7 @@ export function createDriveRoutes(config: AppConfig): FastifyPluginAsync {
             if (!Number.isFinite(size) || size <= 0)
               return reply.status(411).send({ error: 'Empty file.' });
             const result = await service.saveStream(claims, {
+              destination: 'whatsapp',
               body: request.body as AsyncIterable<Uint8Array>,
               declaredSize: size,
               mimeType:

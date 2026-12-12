@@ -257,7 +257,7 @@ export function createDriveTools(deps: {
         `"${file.title}"`,
         `${file.category}, ${formatBytes(file.fileSize)}, saved ${dateText(file.createdAt)}`,
         '',
-        'This cannot be undone. It frees up the space.',
+        'It moves to Trash and is removed for good after 30 days.',
       ].join('\n');
       await store.create({
         phoneE164: ctx.phoneE164,

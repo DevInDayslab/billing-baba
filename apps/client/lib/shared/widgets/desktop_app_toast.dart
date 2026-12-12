@@ -7,6 +7,10 @@ import 'package:flutter/material.dart';
 
 const _toastBorderRadius = BorderRadius.all(Radius.circular(8));
 const _defaultDuration = Duration(seconds: 4);
+const _toastShadow = [
+  BoxShadow(color: Color(0x59000000), blurRadius: 24, offset: Offset(0, 10)),
+  BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2)),
+];
 
 enum DesktopToastVariant { success, error, info }
 
@@ -130,14 +134,16 @@ abstract final class DesktopAppToast {
           top: top,
           right: 16,
           child: Material(
-            elevation: 4,
-            shadowColor: Colors.black26,
             borderRadius: _toastBorderRadius,
             color: Colors.transparent,
             child: DecoratedBox(
+              // A pale card with a strong outline stays distinct from the solid
+              // red, purple and green buttons underneath it.
               decoration: BoxDecoration(
-                color: style.backgroundColor,
+                color: style.toastBackgroundColor,
                 borderRadius: _toastBorderRadius,
+                border: Border.all(color: style.toastAccentColor, width: 2),
+                boxShadow: _toastShadow,
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
@@ -147,15 +153,15 @@ abstract final class DesktopAppToast {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(style.icon, color: style.foregroundColor, size: 20),
+                      Icon(style.icon, color: style.toastAccentColor, size: 20),
                       const SizedBox(width: 8),
-                      Expanded(
+                      Flexible(
                         child: Text(
                           message,
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: style.foregroundColor,
+                            fontWeight: FontWeight.w600,
+                            color: style.toastTextColor,
                             height: 1.35,
                           ),
                         ),
@@ -168,7 +174,7 @@ abstract final class DesktopAppToast {
                             onAction();
                           },
                           style: TextButton.styleFrom(
-                            foregroundColor: style.actionColor,
+                            foregroundColor: style.toastAccentColor,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             minimumSize: const Size(0, 28),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -180,7 +186,7 @@ abstract final class DesktopAppToast {
                         onPressed: dismiss,
                         icon: Icon(
                           Icons.close,
-                          color: style.foregroundColor,
+                          color: style.toastTextColor,
                           size: 18,
                         ),
                         padding: EdgeInsets.zero,
@@ -257,13 +263,20 @@ class _DesktopToastStyle {
     required this.icon,
     required this.backgroundColor,
     required this.foregroundColor,
-    required this.actionColor,
+    required this.toastBackgroundColor,
+    required this.toastAccentColor,
+    required this.toastTextColor,
   });
 
   final IconData icon;
+  /// Mobile [SnackBar] colours.
   final Color backgroundColor;
   final Color foregroundColor;
-  final Color actionColor;
+
+  /// Desktop toast colours.
+  final Color toastBackgroundColor;
+  final Color toastAccentColor;
+  final Color toastTextColor;
 }
 
 _DesktopToastStyle _styleFor(DesktopToastVariant variant) {
@@ -273,7 +286,9 @@ _DesktopToastStyle _styleFor(DesktopToastVariant variant) {
         icon: Icons.check_circle,
         backgroundColor: AppColors.success,
         foregroundColor: Colors.white,
-        actionColor: Colors.white,
+        toastBackgroundColor: Color(0xFFF0FDF4),
+        toastAccentColor: Color(0xFF15803D),
+        toastTextColor: Color(0xFF14532D),
       );
     case DesktopToastVariant.error:
     case DesktopToastVariant.info:
@@ -281,7 +296,9 @@ _DesktopToastStyle _styleFor(DesktopToastVariant variant) {
         icon: Icons.error_outline,
         backgroundColor: AppColors.error,
         foregroundColor: Colors.white,
-        actionColor: Colors.white,
+        toastBackgroundColor: Color(0xFFFEF2F2),
+        toastAccentColor: Color(0xFFB91C1C),
+        toastTextColor: Color(0xFF7F1D1D),
       );
   }
 }
@@ -319,27 +336,35 @@ DesktopToastVariant variantFromSnackBar(SnackBar snackBar) {
   return DesktopToastVariant.error;
 }
 
+/// Wording that means something failed or was blocked. Checked first, because
+/// errors often contain success words ("could not be deleted").
+final _failurePattern = RegExp(
+  r'\b(failed|failure|error|invalid|unable|unsuccessful|cannot|not|already|'
+  r"could not|couldn't)\b"
+  '|^(only|no) '
+  r'|\b(was|has been|have been|is) (cancelled|deleted)\b'
+  r'|\b(than expected|request cancelled)\b',
+);
+
+/// Wording that means the user's action went through.
+final _successPattern = RegExp(
+  r'\b(success|successfully|joined|added|saved|created|updated|completed|'
+  'copied|sent|resent|restored|deleted|removed|cancelled|converted|imported|'
+  r'assigned|processed|recorded|parsed)\b'
+  r'|\bmarked as (active|inactive)\b'
+  r'|\bscheduled for deletion\b'
+  r'|\bready to (share|save)\b'
+  r'|\binvitation rejected\b'
+  '|^(left|moved) ',
+);
+
 /// Maps feedback copy to green (success) or red (warning/error) toasts.
 DesktopToastVariant inferToastVariantFromMessage(String message) {
   final lower = message.trim().toLowerCase();
-  if (lower.isEmpty) return DesktopToastVariant.error;
-
-  if (RegExp(
-        r'\b(failed|failure|error|invalid|unable|cannot|not found|already exists)\b',
-      ).hasMatch(lower) ||
-      lower.contains('unsuccessful')) {
-    return DesktopToastVariant.error;
-  }
-
-  if (RegExp(r'\bsuccessfully\b').hasMatch(lower) ||
-      RegExp(r'\bsuccess\b').hasMatch(lower) ||
-      RegExp(
-        r'\b(joined|added|saved|created|updated|completed|copied|sent|restored)\b',
-      ).hasMatch(lower)) {
-    return DesktopToastVariant.success;
-  }
-
-  return DesktopToastVariant.error;
+  if (_failurePattern.hasMatch(lower)) return DesktopToastVariant.error;
+  return _successPattern.hasMatch(lower)
+      ? DesktopToastVariant.success
+      : DesktopToastVariant.error;
 }
 
 bool _isRed(Color color) {

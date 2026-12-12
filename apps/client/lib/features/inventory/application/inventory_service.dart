@@ -1640,19 +1640,39 @@ class InventoryService {
 
       try {
         Map<String, String>? existingCustomFields;
-        if (draft.pricingTaxModesChanged) {
+        if (draft.needsItemDetail) {
           final detail = await fetchItemDetailDto(draft.itemId);
           existingCustomFields = ItemPricingTaxCodec.decodeAllStringFields(
             detail.customFields,
           );
         }
 
+        final rackLocation =
+            draft.needsExistingLocation && defaultGodownId != null
+            ? await findItemLocationForGodown(
+                itemId: draft.itemId,
+                godownId: defaultGodownId,
+              )
+            : null;
+
         final request = draft.buildUpdateRequest(
           defaultGodownId: defaultGodownId,
           existingCustomFields: existingCustomFields,
+          existingRack: rackLocation?.rack,
+          existingShelf: rackLocation?.shelf,
         );
         if (request == null) continue;
-        await _repository.updateItem(draft.itemId, request);
+        // A wholesale-only edit has nothing to send to the item itself.
+        if (request.toJson().isNotEmpty) {
+          await _repository.updateItem(draft.itemId, request);
+        }
+        if (draft.wholesalePriceChanged) {
+          final tiers = await _repository.getItemTierPricesMap();
+          await _repository.replaceItemTierPrices(
+            draft.itemId,
+            draft.tierPricesAfter(tiers[draft.itemId] ?? const {}),
+          );
+        }
         updatedIds.add(draft.itemId);
       } on DioException catch (error) {
         failures.add('$label: ${InventoryErrorMapper.messageFor(error)}');

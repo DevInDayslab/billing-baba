@@ -6,7 +6,7 @@ export const driveFullMessage = (
   fileSize: number,
   usage: { freeBytes: number; quotaBytes: number },
 ) =>
-  `Your Billing Baba Drive is full. This file is ${formatBytes(fileSize)} but only ${formatBytes(usage.freeBytes)} is free (limit ${formatBytes(usage.quotaBytes)}). It was not saved. Delete files you no longer need (ask me "show my Drive files") and send it again.`;
+  `Your Billing Baba Drive is full. This file is ${formatBytes(fileSize)} but only ${formatBytes(usage.freeBytes)} is free (limit ${formatBytes(usage.quotaBytes)}). It was not saved. Delete files you no longer need and empty Trash in the app (ask me "show my Drive files") and send it again.`;
 
 /** Saves held attachments to Drive and returns plain-text lines for the owner. Never throws. */
 export async function saveHeldToDrive(
@@ -25,6 +25,7 @@ export async function saveHeldToDrive(
         bytes: item.bytes,
         mimeType: item.mimeType,
         originalName: item.originalName,
+        destination: 'whatsapp',
         meta: a
           ? {
               title: a.title,

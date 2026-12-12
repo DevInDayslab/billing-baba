@@ -22,6 +22,7 @@ import 'package:billing_baba/features/dashboard/application/dashboard_provider.d
 import 'package:billing_baba/features/dashboard/application/dashboard_service.dart';
 import 'package:billing_baba/features/dashboard/application/dashboard_widget_preferences_provider.dart';
 import 'package:billing_baba/features/dashboard/models/requests/dashboard_requests.dart';
+import 'package:billing_baba/features/drive/application/drive_providers.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/inventory_service.dart';
 import 'package:billing_baba/features/inventory/application/item_alternatives_index_provider.dart';
@@ -156,12 +157,14 @@ void invalidateAllBusinessScopedProviders(
   bool includeBusinessList = false,
   bool includeBusinessService = true,
   bool includeBusinessProfile = true,
+  bool includeDriveUploads = true,
 }) {
   invalidateAllBusinessScopedProvidersOn(
     ref.container,
     includeBusinessList: includeBusinessList,
     includeBusinessService: includeBusinessService,
     includeBusinessProfile: includeBusinessProfile,
+    includeDriveUploads: includeDriveUploads,
   );
 }
 
@@ -171,6 +174,7 @@ void invalidateAllBusinessScopedProvidersOn(
   bool includeBusinessList = false,
   bool includeBusinessService = true,
   bool includeBusinessProfile = true,
+  bool includeDriveUploads = true,
 }) {
   if (includeBusinessList) {
     container.invalidate(businessListProvider);
@@ -183,7 +187,14 @@ void invalidateAllBusinessScopedProvidersOn(
       ..invalidate(sidebarBusinessProvider);
   }
 
+  // Stops uploads that belong to the business being left. A plain reload of
+  // the same business passes false so they carry on.
+  if (includeDriveUploads) container.invalidate(driveUploadQueueProvider);
+
   container
+    ..invalidate(driveTreeProvider)
+    ..invalidate(driveMeProvider)
+    ..invalidate(driveUsageProvider)
     ..invalidate(commerceSettingsProvider)
     ..invalidate(partyListProvider)
     ..invalidate(partyLedgerBusinessIdProvider)

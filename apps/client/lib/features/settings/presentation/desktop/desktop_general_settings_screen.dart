@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:billing_baba/core/theme/app_theme.dart';
-import 'package:billing_baba/features/auth/application/auth_provider.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/features/business/application/business_profile_sync.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/models/business_model.dart';
@@ -65,10 +65,21 @@ class _DesktopGeneralSettingsScreenState
   }
 
   Future<void> _selectFirm(BusinessModel business) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final passcode = await confirmCompanyPasscode(
+      context,
+      businessId: business.id,
+      companyName: business.name,
+    );
+    if (!mounted || passcode == CompanyPasscodeResult.denied) return;
     await _patch((s) => s.copyWith(selectedFirmBusinessId: business.id));
     final currentId = ref.read(currentBusinessProvider)?.id;
     if (currentId != business.id) {
-      await ref.read(authProvider.notifier).selectBusiness(business.id);
+      await openVerifiedCompany(
+        container,
+        businessId: business.id,
+        passcode: passcode,
+      );
     }
   }
 

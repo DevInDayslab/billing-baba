@@ -17,6 +17,8 @@ abstract final class ItemPricingFormCodec {
   static const onlineStoreVariableTierKey = '_bb_online_store_variable_tier';
   static const onlineStoreWholesalePriceKey =
       '_bb_online_store_price_wholesale';
+  static const additionalCessKey = '_bb_additional_cess';
+  static const onlineStoreDescriptionKey = '_bb_online_store_description';
 
   static void applyFormState(
     Map<String, String> target,
@@ -51,6 +53,13 @@ abstract final class ItemPricingFormCodec {
       form.wholesalePriceTaxMode,
     );
     _writeDouble(target, onlineStorePriceKey, form.onlineStorePrice);
+    _writeDouble(target, additionalCessKey, form.additionalCess);
+    final onlineDescription = form.onlineStoreDescription.trim();
+    if (onlineDescription.isEmpty) {
+      target.remove(onlineStoreDescriptionKey);
+    } else {
+      target[onlineStoreDescriptionKey] = onlineDescription;
+    }
     if (form.onlineStoreVariableTier) {
       target[onlineStoreVariableTierKey] = '1';
       _writeDouble(
@@ -83,6 +92,8 @@ abstract final class ItemPricingFormCodec {
       onlineStorePrice: _readDouble(map[onlineStorePriceKey]),
       onlineStoreVariableTier: map[onlineStoreVariableTierKey] == '1',
       onlineStoreWholesalePrice: _readDouble(map[onlineStoreWholesalePriceKey]),
+      additionalCess: _readDouble(map[additionalCessKey]),
+      onlineStoreDescription: _emptyToNull(map[onlineStoreDescriptionKey]),
     );
   }
 
@@ -167,6 +178,8 @@ class PricingFormSnapshot {
     this.onlineStorePrice,
     this.onlineStoreVariableTier = false,
     this.onlineStoreWholesalePrice,
+    this.additionalCess,
+    this.onlineStoreDescription,
   });
 
   final double? mrpSaleDiscount;
@@ -183,6 +196,8 @@ class PricingFormSnapshot {
   /// When true, the online store price differs by the party's price tier.
   final bool onlineStoreVariableTier;
   final double? onlineStoreWholesalePrice;
+  final double? additionalCess;
+  final String? onlineStoreDescription;
 
   /// Online store price for a party on [partyTier], or null when none is set.
   ///
@@ -208,5 +223,7 @@ class PricingFormSnapshot {
       wholesalePriceTaxMode != null ||
       onlineStorePrice != null ||
       onlineStoreVariableTier ||
-      onlineStoreWholesalePrice != null;
+      onlineStoreWholesalePrice != null ||
+      additionalCess != null ||
+      onlineStoreDescription != null;
 }

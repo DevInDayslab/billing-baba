@@ -70,6 +70,7 @@ abstract final class ItemMapper {
       customFieldValues: ItemCustomFieldsCodec.decode(
         dto.customFields,
       ).where((v) => v.isNotEmpty).toList(growable: false),
+      customFieldSlots: ItemCustomFieldsCodec.decode(dto.customFields),
     );
   }
 

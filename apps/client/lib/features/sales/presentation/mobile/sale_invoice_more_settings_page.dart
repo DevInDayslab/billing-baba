@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
+import 'package:billing_baba/features/app_lock/presentation/company_passcode_gate.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_detail_page.dart';
 import 'package:billing_baba/shared/widgets/mobile/mobile_settings_tiles.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/models/business_model.dart';
+import 'package:billing_baba/features/sales/application/firm_prefix_settings.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/settings/application/gst_tax_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
@@ -67,11 +69,6 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final businesses = ref.watch(businessListProvider).asData?.value ?? [];
     final currentBusiness = ref.watch(currentBusinessProvider);
-    final selectedFirm = _resolveFirm(
-      businesses,
-      settings,
-      currentBusiness?.id,
-    );
     final showReverseCharge = ref.watch(gstReverseChargeFeatureEnabledProvider);
     final showPlaceOfSupply = ref.watch(gstPlaceOfSupplyEnabledProvider);
 
@@ -395,35 +392,68 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
             // ),
           ],
         ),
-        SettingsSection(
-          title: 'Transaction Prefixes',
-          children: [
-            DropdownTile<String>(
-              title: 'Firm',
-              value: selectedFirm.name,
-              options: businesses.isEmpty
-                  ? [selectedFirm.name]
-                  : businesses.map((b) => b.name).toList(),
-              labelBuilder: (option) => option,
-              onChanged: (name) {
-                final firm = businesses.firstWhere(
-                  (b) => b.name == name,
-                  orElse: () => selectedFirm,
-                );
-                unawaited(
-                  _update(
-                    ref,
-                    (s) => s.copyWith(selectedFirmId: firm.id),
+        FirmPrefixScope(
+          currentFirmId: currentBusiness?.id ?? '',
+          currentSettings: settings,
+          onUpdateCurrent: (updater) => _update(ref, updater),
+          builder: (context, selection) =>
+              _prefixSection(context, selection, businesses),
+        ),
+      ],
+    );
+  }
+
+  Widget _prefixSection(
+    BuildContext context,
+    FirmPrefixSelection selection,
+    List<BusinessModel> businesses,
+  ) {
+    String nameOf(String id) {
+      final matches = businesses.where((b) => b.id == id);
+      return matches.isEmpty ? 'My Business' : matches.first.name;
+    }
+
+    final prefixes = selection.settings;
+    return SettingsSection(
+      title: 'Transaction Prefixes',
+      children: [
+        DropdownTile<String>(
+          title: 'Firm',
+          value: selection.firmId,
+          options: businesses.isEmpty
+              ? [selection.firmId]
+              : businesses.map((b) => b.id).toList(),
+          labelBuilder: nameOf,
+          onChanged: (id) async {
+            final passcode = await confirmCompanyPasscode(
+              context,
+              businessId: id,
+              companyName: nameOf(id),
+            );
+            if (!context.mounted || passcode == CompanyPasscodeResult.denied) {
+              return;
+            }
+            selection.select(id);
+          },
+        ),
+        if (prefixes == null)
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: selection.isLoading
+                ? const LinearProgressIndicator()
+                : Text(
+                    'Open ${nameOf(selection.firmId)} once on this device to '
+                    'edit its prefixes.',
                   ),
-                );
-              },
-            ),
-            for (final type in SaleTransactionPrefixType.values)
-              SettingsPrefixTile(
-                title: type.label,
-                value: settings.prefixFor(type),
-                onChanged: (prefix) => _update(
-                  ref,
+          )
+        else
+          for (final type in SaleTransactionPrefixType.values)
+            SettingsPrefixTile(
+              key: ValueKey('${selection.firmId}_${type.name}'),
+              title: type.label,
+              value: prefixes.prefixFor(type),
+              onChanged: (prefix) => unawaited(
+                selection.update(
                   (s) => s.copyWith(
                     transactionPrefixes: {
                       ...s.transactionPrefixes,
@@ -432,29 +462,8 @@ class _SaleInvoiceSettingsBody extends ConsumerWidget {
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
       ],
-    );
-  }
-
-  BusinessModel _resolveFirm(
-    List<BusinessModel> businesses,
-    SaleInvoiceSettings settings,
-    String? currentBusinessId,
-  ) {
-    if (businesses.isEmpty) {
-      return BusinessModel(
-        id: currentBusinessId ?? settings.selectedFirmId ?? 'default',
-        name: 'My Business',
-        syncStatus: SyncStatus.off,
-      );
-    }
-
-    final selectedId = settings.selectedFirmId ?? currentBusinessId;
-    return businesses.firstWhere(
-      (b) => b.id == selectedId,
-      orElse: () => businesses.first,
     );
   }
 }

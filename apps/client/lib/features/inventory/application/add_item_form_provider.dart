@@ -444,6 +444,9 @@ class AddItemForm extends Notifier<AddItemFormState> {
           snapshot.wholesalePriceTaxMode ?? state.wholesalePriceTaxMode,
       onlineStorePrice: snapshot.onlineStorePrice ?? state.onlineStorePrice,
       onlineStoreVariableTier: snapshot.onlineStoreVariableTier,
+      additionalCess: snapshot.additionalCess ?? state.additionalCess,
+      onlineStoreDescription:
+          snapshot.onlineStoreDescription ?? state.onlineStoreDescription,
       onlineStoreWholesalePrice:
           snapshot.onlineStoreWholesalePrice ?? state.onlineStoreWholesalePrice,
       wholesaleSectionVisible:
