@@ -1,10 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:barcode/barcode.dart';
+import 'package:billing_baba/features/utilities/application/barcode_label_fit.dart';
+import 'package:billing_baba/features/utilities/models/barcode_label_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:pdf/pdf.dart';
 
-/// Live Code128 preview for the barcode generator form.
+const _maxPreviewWidth = 260.0;
+const _maxPreviewHeight = 220.0;
+
+/// One label drawn to the shape of the chosen size, as it will print.
 class BarcodeLabelPreview extends StatelessWidget {
   const BarcodeLabelPreview({
+    required this.layout,
     required this.header,
     required this.itemCode,
     required this.line1,
@@ -15,6 +24,7 @@ class BarcodeLabelPreview extends StatelessWidget {
     super.key,
   });
 
+  final BarcodeLabelLayout layout;
   final String header;
   final String itemCode;
   final String line1;
@@ -23,152 +33,132 @@ class BarcodeLabelPreview extends StatelessWidget {
   final String line4;
   final bool showBarcode;
 
-  static final Barcode _barcode = Barcode.code128();
-
   @override
   Widget build(BuildContext context) {
-    final code = itemCode.trim();
-    final displayHeader = header.trim().isEmpty ? 'Header' : header.trim();
-    final displayCode = code.isEmpty ? 'Item Code' : code;
-    final displayLine1 = line1.trim().isEmpty ? 'Line 1' : line1.trim();
-    final displayLine2 = line2.trim().isEmpty ? 'Line 2' : line2.trim();
-    final displayLine3 = line3.trim().isEmpty ? 'Line 3' : line3.trim();
-    final displayLine4 = line4.trim().isEmpty ? 'Line 4' : line4.trim();
-    final isPlaceholder = code.isEmpty;
+    // Sample text only while nothing is typed, so it never crowds out or
+    // shrinks what the user entered.
+    final isSample = [
+      header,
+      itemCode,
+      line1,
+      line2,
+      line3,
+      line4,
+    ].every((text) => text.trim().isEmpty);
+    final entry = BarcodeLabelEntry(
+      itemName: '',
+      itemCode: isSample ? '123456789012' : itemCode,
+      labelCount: 1,
+      header: isSample ? 'Header' : header,
+      line1: isSample ? 'Line 1' : line1,
+      line2: isSample ? 'Line 2' : line2,
+      line3: line3,
+      line4: line4,
+      noBarcode: !showBarcode,
+    );
+    final fit = fitBarcodeLabel(entry: entry, layout: layout);
+    final size = Size(
+      layout.widthMm * PdfPageFormat.mm,
+      layout.heightMm * PdfPageFormat.mm,
+    );
+    final color = isSample ? const Color(0xFF9E9E9E) : const Color(0xFF212121);
 
-    return Container(
-      width: 150,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE0E0E0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            displayHeader,
-            textAlign: TextAlign.center,
+    Widget row(String text, double fontSize, {FontStyle? style, bool? bold}) {
+      return SizedBox(
+        width: size.width - fit.padding * 2,
+        height: BarcodeLabelFit.rowHeight(fontSize),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            softWrap: false,
             style: TextStyle(
-              fontSize: 11,
-              fontStyle: FontStyle.italic,
-              color: isPlaceholder && header.trim().isEmpty
-                  ? const Color(0xFF9E9E9E)
-                  : const Color(0xFF424242),
+              fontSize: fontSize,
+              height: 1.1,
+              color: color,
+              fontStyle: style,
+              fontWeight: bold ?? false ? FontWeight.w700 : null,
             ),
           ),
-          if (showBarcode) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 52,
-              width: double.infinity,
-              child: code.isEmpty
-                  ? const _BarcodePlaceholder()
-                  : SvgPicture.string(
-                      _barcode.toSvg(
-                        code,
-                        width: 128,
-                        height: 52,
-                        drawText: false,
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = math.min(
+          math.min(constraints.maxWidth, _maxPreviewWidth) / size.width,
+          _maxPreviewHeight / size.height,
+        );
+        return Container(
+          key: const ValueKey('barcode-label-preview'),
+          width: size.width * scale,
+          height: size.height * scale,
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFFE0E0E0)),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Color(0x0F000000),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: FittedBox(
+            child: SizedBox.fromSize(
+              size: size,
+              child: Padding(
+                padding: EdgeInsets.all(fit.padding),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (fit.header.isNotEmpty)
+                      row(
+                        fit.header,
+                        fit.headerFontSize,
+                        style: FontStyle.italic,
                       ),
-                    ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              displayCode,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: isPlaceholder
-                    ? const Color(0xFF9E9E9E)
-                    : const Color(0xFF212121),
+                    if (fit.showBarcode) ...[
+                      const SizedBox(height: BarcodeLabelFit.barGap),
+                      SizedBox(
+                        width: fit.barWidth,
+                        height: fit.barHeight,
+                        child: SvgPicture.string(
+                          Barcode.code128().toSvg(
+                            entry.itemCode.trim(),
+                            width: fit.barWidth,
+                            height: fit.barHeight,
+                            drawText: false,
+                          ),
+                          fit: BoxFit.fill,
+                          colorFilter: isSample
+                              ? const ColorFilter.mode(
+                                  Color(0xFFBDBDBD),
+                                  BlendMode.srcIn,
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: BarcodeLabelFit.barGap),
+                      row(
+                        isSample ? 'Item Code' : entry.itemCode.trim(),
+                        fit.codeFontSize,
+                        bold: true,
+                      ),
+                    ],
+                    for (final line in fit.lines) row(line, fit.lineFontSize),
+                  ],
+                ),
               ),
             ),
-          ],
-          const SizedBox(height: 4),
-          _PreviewLine(text: displayLine1, isPlaceholder: line1.trim().isEmpty),
-          _PreviewLine(text: displayLine2, isPlaceholder: line2.trim().isEmpty),
-          _PreviewLine(text: displayLine3, isPlaceholder: line3.trim().isEmpty),
-          _PreviewLine(text: displayLine4, isPlaceholder: line4.trim().isEmpty),
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
-}
-
-class _PreviewLine extends StatelessWidget {
-  const _PreviewLine({
-    required this.text,
-    required this.isPlaceholder,
-  });
-
-  final String text;
-  final bool isPlaceholder;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 1),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 10,
-          color: isPlaceholder
-              ? const Color(0xFFBDBDBD)
-              : const Color(0xFF616161),
-        ),
-      ),
-    );
-  }
-}
-
-class _BarcodePlaceholder extends StatelessWidget {
-  const _BarcodePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _BarcodePlaceholderPainter(),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-class _BarcodePlaceholderPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFFE0E0E0);
-    const barWidth = 2.0;
-    var x = 8.0;
-    final heights = [0.55, 0.75, 0.45, 0.9, 0.5, 0.8, 0.4, 0.7, 0.6, 0.85];
-    for (final factor in heights) {
-      final barHeight = size.height * factor;
-      final top = (size.height - barHeight) / 2;
-      canvas.drawRect(
-        Rect.fromLTWH(x, top, barWidth, barHeight),
-        paint,
-      );
-      x += barWidth + 2;
-      if (x > size.width - 8) break;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

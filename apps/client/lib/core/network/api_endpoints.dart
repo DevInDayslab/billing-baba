@@ -255,6 +255,9 @@ abstract final class ApiEndpoints {
 
   static const dashboard = '/api/v1/dashboard';
 
+  static const exportsSheets = '/api/v1/exports/sheets';
+  static const exportsTally = '/api/v1/exports/tally';
+
   static const reports = '/api/v1/reports';
   static const reportsSales = '$reports/sales';
   static const reportsPurchases = '$reports/purchases';

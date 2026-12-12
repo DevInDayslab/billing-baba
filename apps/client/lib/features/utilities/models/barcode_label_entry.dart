@@ -1,5 +1,6 @@
-import 'package:pdf/pdf.dart';
 import 'package:uuid/uuid.dart';
+
+export 'barcode_label_layout.dart';
 
 const _uuid = Uuid();
 
@@ -57,36 +58,4 @@ class BarcodeLabelEntry {
       noBarcode: noBarcode ?? this.noBarcode,
     );
   }
-}
-
-enum BarcodeLabelLayout {
-  label50x25A4(
-    'A4 · 50×25mm',
-    widthMm: 50,
-    heightMm: 25,
-    pageFormat: PdfPageFormat.a4,
-  );
-
-  const BarcodeLabelLayout(
-    this.label, {
-    required this.widthMm,
-    required this.heightMm,
-    required this.pageFormat,
-  });
-
-  final String label;
-  final double widthMm;
-  final double heightMm;
-  final PdfPageFormat pageFormat;
-
-  /// Backward-compatible alias for the default sheet layout.
-  static const BarcodeLabelLayout twoLabels50x25 = label50x25A4;
-}
-
-enum BarcodePrinterOption {
-  labelPrinter('Label Printer');
-
-  const BarcodePrinterOption(this.label);
-
-  final String label;
 }

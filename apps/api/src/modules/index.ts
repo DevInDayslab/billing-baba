@@ -9,15 +9,18 @@ import { createCollaborationModule } from './collaboration';
 import { crmModule } from './crm';
 import { dashboardModule } from './dashboard';
 import { documentAttachmentsModule } from './document-attachments';
+import { createDriveRoutes } from './drive/drive.routes';
+import { excelExportModule } from './excel-export/excel-export.routes';
 import {
   generatedDocumentsModule,
   publicGeneratedDocumentsModule,
 } from './generated-documents';
+import { gstReportsModule } from './gst-reports';
 import { gstinModule } from './gstin';
 import { createHealthModule } from './health';
+import { hiddenLedgerModule } from './hidden-ledger';
 import { createIntegrationsModule } from './integrations';
 import { createNazdikwalaWebhooksRoutes } from './integrations/webhooks/nazdikwala-webhooks.routes';
-import { hiddenLedgerModule } from './hidden-ledger';
 import { inventoryModule } from './inventory';
 import {
   createPartyReminderRoutes,
@@ -26,21 +29,20 @@ import {
 import { jobWorkModule } from './job-work';
 import { loansModule } from './loans';
 import { createNotificationsModule } from './notifications/notifications.routes';
+import { otherIncomeModule } from './other-income';
 import { partiesModule } from './parties';
 import { createPaymentGatewayModule } from './payment-gateway';
-import { otherIncomeModule } from './other-income';
 import { purchasesModule } from './purchases';
-import { gstReportsModule } from './gst-reports';
+import { recycleBinModule } from './recycle-bin';
+import { referralRoutes } from './referrals';
 import { reportsModule } from './reports';
-import { taxReportingModule } from './tax-reporting';
 import { createSalesModule } from './sales';
 import { settingsModule } from './settings';
-import { createDriveRoutes } from './drive/drive.routes';
 import { createStorageModule } from './storage';
-import { referralRoutes } from './referrals';
 import { createSubscriptionModule } from './subscription';
 import { syncModule } from './sync';
-import { recycleBinModule } from './recycle-bin';
+import { tallyExportModule } from './tally-export/tally-export.routes';
+import { taxReportingModule } from './tax-reporting';
 import { createTodoRoutes } from './todos/todo.routes';
 import { createWhatsAppModule } from './whatsapp';
 import { createWhatsAppLinkRoutes } from './whatsapp/link.routes';
@@ -78,6 +80,8 @@ export async function registerModules(
       await api.register(reportsModule, { prefix: '/reports' });
       await api.register(gstReportsModule, { prefix: '/reports/gst' });
       await api.register(taxReportingModule, { prefix: '/reports/tax' });
+      await api.register(excelExportModule, { prefix: '/exports/sheets' });
+      await api.register(tallyExportModule, { prefix: '/exports/tally' });
       await api.register(settingsModule, { prefix: '/settings' });
       await api.register(createStorageModule(config), { prefix: '/storage' });
       await api.register(createDriveRoutes(config), { prefix: '/drive' });

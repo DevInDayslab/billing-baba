@@ -20,7 +20,7 @@ abstract final class UtilitiesSubRoutes {
     ),
     UtilitiesSubRoute(
       route: AppRoutes.utilitiesExportItems,
-      label: 'Export Items',
+      label: 'Export',
     ),
     UtilitiesSubRoute(
       route: AppRoutes.utilitiesBulkUpdateItems,
