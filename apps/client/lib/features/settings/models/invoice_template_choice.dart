@@ -4,7 +4,19 @@ import 'package:flutter/foundation.dart';
 ///
 /// The same value drives the app's own prints, the PDFs the server makes
 /// for sharing, and the choice the owner makes on WhatsApp.
-enum InvoiceTemplateId { standard, commercial, modern }
+enum InvoiceTemplateId {
+  standard,
+  commercial,
+  modern,
+
+  // "BillingBaba bills".
+  classicTax,
+  photoQuotation,
+  retailGst;
+
+  bool get isBillingBabaBill =>
+      this == classicTax || this == photoQuotation || this == retailGst;
+}
 
 /// Accent colours offered for the Modern template. Same values as the
 /// WhatsApp assistant's colour names (api `template-tools.ts`).

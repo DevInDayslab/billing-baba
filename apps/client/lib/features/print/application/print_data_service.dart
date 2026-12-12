@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/data/inventory_repository.dart';
 import 'package:billing_baba/features/inventory/models/dto/item_dto.dart';
@@ -62,6 +64,36 @@ class PrintDataService {
   final bool showPartyGstinOnDocuments;
   final bool deliveryChallanPrintAmount;
   final Map<String, ItemDetailDto> _itemCache = {};
+
+  /// Item id → photo bytes for the lines that have one (photo quotation
+  /// only, so other prints never download them). A photo that cannot be
+  /// read is left out.
+  Future<Map<String, Uint8List>> loadItemImages(
+    PrintableDocument document,
+  ) async {
+    final items = {
+      for (final line in document.lines)
+        if (line.item != null) line.itemId: line.item!,
+    };
+    final entries = await Future.wait(
+      items.entries.map((entry) async {
+        final images = [...entry.value.images]
+          ..sort((a, b) {
+            if (a.isPrimary != b.isPrimary) return a.isPrimary ? -1 : 1;
+            return a.sortOrder.compareTo(b.sortOrder);
+          });
+        final image = images.firstOrNull;
+        final bytes = await _imageService.getBytes(
+          image?.mediumUrl ?? image?.imageUrl ?? entry.value.primaryImageUrl,
+        );
+        return MapEntry(entry.key, bytes);
+      }),
+    );
+    return {
+      for (final entry in entries)
+        if (entry.value != null) entry.key: entry.value!,
+    };
+  }
 
   Future<PrintableDocument> load(PrintRequest request) {
     return switch (request) {

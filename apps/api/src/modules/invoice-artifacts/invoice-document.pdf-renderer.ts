@@ -91,7 +91,19 @@ export const DEFAULT_PRINT_PREFS: InvoicePrintPrefs = {
   accent: null,
 };
 
-export type InvoiceTemplateId = 'standard' | 'commercial' | 'modern';
+export type InvoiceTemplateId =
+  | 'standard'
+  | 'commercial'
+  | 'modern'
+  | BillingBabaTemplateId;
+
+/** The template id stored in client_preferences; unknown values mean standard. */
+export function parseInvoiceTemplateId(value: unknown): InvoiceTemplateId {
+  if (value === 'commercial' || value === 'modern') return value;
+  return typeof value === 'string' && isBillingBabaTemplate(value)
+    ? value
+    : 'standard';
+}
 
 export type InvoiceDocumentModel = {
   /** The owner's signature image (data URL), printed above "Authorized Signatory". */
@@ -148,15 +160,20 @@ import {
   renderAppInvoice,
 } from './app-template.renderer';
 import {
-  type TemplateLayout,
-  templateLayoutFrom,
-  zoomCss,
-} from './template-layout';
+  type BillingBabaTemplateId,
+  isBillingBabaTemplate,
+  renderBillingBaba,
+} from './billingbaba-templates.renderer';
 import { BRAND_LOGO_DATA_URI } from './brand-logo';
 import {
   type CommercialData,
   renderCommercial,
 } from './commercial-template.renderer';
+import {
+  type TemplateLayout,
+  templateLayoutFrom,
+  zoomCss,
+} from './template-layout';
 
 function escapeHtml(value: string): string {
   return value
@@ -615,24 +632,34 @@ export class InvoiceDocumentPdfRenderer {
   async render(model: InvoiceDocumentModel): Promise<Buffer> {
     // All templates print on A4. thermal printer settings do not apply to documents sent from here.
     const templateId = model.templateId ?? 'standard';
-    const commercial =
-      templateId === 'commercial' && model.commercial
-        ? renderCommercial(
-            {
-              ...model.commercial,
-              layout: templateLayoutFrom(model.appPrint),
-              qr:
-                model.qrDataUrl && model.qrAmount
-                  ? {
-                      dataUrl: model.qrDataUrl,
-                      amount: model.qrAmount,
-                      upiId: model.qrUpiId,
-                    }
-                  : null,
-            },
-            invoiceFontFaceCss(),
-          )
-        : null;
+    const commercialData = model.commercial
+      ? {
+          ...model.commercial,
+          layout: templateLayoutFrom(model.appPrint),
+          qr:
+            model.qrDataUrl && model.qrAmount
+              ? {
+                  dataUrl: model.qrDataUrl,
+                  amount: model.qrAmount,
+                  upiId: model.qrUpiId,
+                }
+              : null,
+        }
+      : null;
+    const commercial = !commercialData
+      ? null
+      : templateId === 'commercial'
+        ? renderCommercial(commercialData, invoiceFontFaceCss())
+        : isBillingBabaTemplate(templateId)
+          ? renderBillingBaba(
+              templateId,
+              // As in the app, the "bank details" print setting hides the UPI QR.
+              model.appPrint?.printBankDetails === false
+                ? { ...commercialData, qr: null }
+                : commercialData,
+              invoiceFontFaceCss(),
+            )
+          : null;
     const app =
       !commercial && templateId !== 'modern' && model.appPrint
         ? renderAppInvoice(

@@ -53,7 +53,17 @@ export type CommercialData = {
     discount: string;
     taxRate: string;
     amount: string;
+    /** Line tax and item fields, used by the "BillingBaba bills" layouts. */
+    cgst?: string;
+    sgst?: string;
+    igst?: string;
+    code?: string | null;
+    mrp?: string | null;
+    imageSrc?: string | null;
   }[];
+  /** Received and balance, when the document tracks payments. */
+  paidAmount?: string | null;
+  dueAmount?: string | null;
   subtotal: string;
   discountTotal: string;
   cgst: string;

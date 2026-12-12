@@ -76,7 +76,11 @@ class RegularSettingsPanel extends StatelessWidget {
             CommonInvoiceToggles(
               settings: settings,
               onUpdate: onUpdate,
-              showBankDetails: template.id == InvoiceTemplateId.standard,
+              // The standard layout prints bank details; the retail bill
+              // uses the same switch for its UPI QR.
+              showBankDetails:
+                  template.id == InvoiceTemplateId.standard ||
+                  template.id == InvoiceTemplateId.retailGst,
             ),
           ],
         ),

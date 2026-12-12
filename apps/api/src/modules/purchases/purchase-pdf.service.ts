@@ -9,8 +9,13 @@ import { mediaAssets } from '../../db/schema/storage/tables';
 import type { StorageProvider } from '../../providers/storage';
 import { parsePrintPrefs } from '../generated-documents/generated-document.pdf-generator';
 import { parseAppPrintSettings } from '../invoice-artifacts/app-template.renderer';
+import { loadBillItemExtras } from '../invoice-artifacts/bill-item-extras';
+import { isBillingBabaTemplate } from '../invoice-artifacts/billingbaba-templates.renderer';
 import { STATE_NAMES } from '../invoice-artifacts/commercial-template.renderer';
-import { InvoiceDocumentPdfRenderer } from '../invoice-artifacts/invoice-document.pdf-renderer';
+import {
+  InvoiceDocumentPdfRenderer,
+  parseInvoiceTemplateId,
+} from '../invoice-artifacts/invoice-document.pdf-renderer';
 import { buildStoragePath } from '../storage/storage-path.builder';
 import { PurchaseDocumentService } from './purchase-document.service';
 
@@ -125,14 +130,45 @@ export class PurchasePdfService {
         discountAmount: l.discount_amount,
       })),
     );
+    const templateId = parseInvoiceTemplateId(
+      (
+        (settings?.prefs as Record<string, unknown> | null)?.invoice_template as
+          | { id?: unknown }
+          | undefined
+      )?.id,
+    );
+    const extras = isBillingBabaTemplate(templateId)
+      ? await loadBillItemExtras(
+          db,
+          businessId,
+          lines.map((l) => l.item_id),
+          templateId === 'photoQuotation'
+            ? async (assetId) => {
+                try {
+                  const [asset] = await db
+                    .select()
+                    .from(mediaAssets)
+                    .where(
+                      and(
+                        eq(mediaAssets.id, assetId),
+                        eq(mediaAssets.businessId, businessId),
+                      ),
+                    )
+                    .limit(1);
+                  if (asset?.status !== 'ready') return null;
+                  const obj = await provider.getObject(asset.storageKey);
+                  return `data:${asset.mimeType};base64,${obj.body.toString('base64')}`;
+                } catch {
+                  return null;
+                }
+              }
+            : undefined,
+        )
+      : new Map<string, never>();
     const buffer = await new InvoiceDocumentPdfRenderer().render({
       documentTitle: 'Purchase Bill',
       signatureSrc,
-      templateId: ((): 'standard' | 'commercial' | 'modern' => {
-        const t = (settings?.prefs as Record<string, unknown> | null)
-          ?.invoice_template as { id?: unknown } | undefined;
-        return t?.id === 'commercial' || t?.id === 'modern' ? t.id : 'standard';
-      })(),
+      templateId,
       commercial: {
         title: 'PURCHASE BILL',
         numberLabel: 'Bill No',
@@ -168,7 +204,13 @@ export class PurchasePdfService {
           : null,
         lines: lines.map((l, i) => ({
           name: named[i]?.itemName ?? 'Item',
-          hsn: null,
+          hsn: extras.get(l.item_id)?.hsn ?? null,
+          code: extras.get(l.item_id)?.code,
+          mrp: extras.get(l.item_id)?.mrp,
+          imageSrc: extras.get(l.item_id)?.imageSrc,
+          cgst: l.cgst_amount,
+          sgst: l.sgst_amount,
+          igst: l.igst_amount,
           quantity: l.quantity,
           unit: l.unit,
           rate: l.unit_price,

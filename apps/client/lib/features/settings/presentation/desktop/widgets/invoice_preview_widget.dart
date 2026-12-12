@@ -21,6 +21,10 @@ import 'package:billing_baba/features/print/models/printable_tax_summary.dart';
 import 'package:billing_baba/features/print/models/printable_totals.dart';
 import 'package:billing_baba/features/print/templates/a4_commercial_document_template.dart';
 import 'package:billing_baba/features/print/templates/a4_modern_document_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/classic_tax_invoice_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/photo_quotation_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/retail_gst_bill_template.dart';
+import 'package:billing_baba/features/print/templates/print_template.dart';
 import 'package:billing_baba/features/print/templates/print_template_layout.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
@@ -148,7 +152,7 @@ class InvoicePreviewData {
   }
 }
 
-/// Commercial and Modern are previewed with the real PDF template; the
+/// Every other template is previewed with the real PDF template; the
 /// standard layout keeps the quick on-screen preview below.
 bool previewUsesTemplatePdf(
   PrintSettings settings,
@@ -395,15 +399,26 @@ class _TemplatePdfPreviewState extends State<_TemplatePdfPreview> {
     _renderedSignature = signature;
     try {
       final layout = PrintTemplateLayout.fromSettings(widget.settings);
-      final bytes = widget.template.id == InvoiceTemplateId.modern
-          ? await A4ModernDocumentTemplate(
-              accentHex: widget.template.accentHex,
-              layout: layout,
-              previewContrast: true,
-            ).render(widget.document)
-          : await A4CommercialDocumentTemplate(
-              layout: layout,
-            ).render(widget.document);
+      final PrintTemplate pdfTemplate = switch (widget.template.id) {
+        InvoiceTemplateId.modern => A4ModernDocumentTemplate(
+          accentHex: widget.template.accentHex,
+          layout: layout,
+          previewContrast: true,
+        ),
+        InvoiceTemplateId.classicTax => ClassicTaxInvoiceTemplate(
+          layout: layout,
+        ),
+        InvoiceTemplateId.photoQuotation => PhotoQuotationTemplate(
+          layout: layout,
+        ),
+        InvoiceTemplateId.retailGst => RetailGstBillTemplate(
+          showUpiQr: widget.settings.printBankDetails,
+          layout: layout,
+        ),
+        InvoiceTemplateId.standard || InvoiceTemplateId.commercial =>
+          A4CommercialDocumentTemplate(layout: layout),
+      };
+      final bytes = await pdfTemplate.render(widget.document);
       final images = <ui.Image>[];
       await for (final page in Printing.raster(bytes, dpi: _rasterDpi)) {
         images.add(await page.toImage());

@@ -18,6 +18,21 @@ const _options = <(InvoiceTemplateId, String, String)>[
     'Modern',
     'Clean design with an accent colour of your choice.',
   ),
+  (
+    InvoiceTemplateId.classicTax,
+    'Classic tax invoice',
+    'Fully boxed invoice with HSN tax summary and signatory.',
+  ),
+  (
+    InvoiceTemplateId.photoQuotation,
+    'Quotation with photos',
+    'Item photo, code, MRP, discount and final price.',
+  ),
+  (
+    InvoiceTemplateId.retailGst,
+    'Retail GST bill',
+    'Logo header, item-wise tax, UPI QR, received and balance.',
+  ),
 ];
 
 /// Template choice for A4 documents. Only reports changes: the screen
@@ -57,7 +72,18 @@ class InvoiceTemplatePicker extends StatelessWidget {
           style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
         ),
         const SizedBox(height: AppSpacing.xs),
-        for (final (id, title, hint) in _options)
+        for (final (id, title, hint) in _options) ...[
+          if (id == InvoiceTemplateId.classicTax)
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpacing.sm),
+              child: Text(
+                'BillingBaba bills',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -73,6 +99,7 @@ class InvoiceTemplatePicker extends StatelessWidget {
             subtitle: Text(hint),
             onTap: () => save(current.copyWith(id: id)),
           ),
+        ],
         if (current.id == InvoiceTemplateId.modern) ...[
           const SizedBox(height: AppSpacing.xs),
           const Text(

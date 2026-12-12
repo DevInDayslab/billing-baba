@@ -14,6 +14,15 @@ enum PrintPath {
   /// The Modern A4 layout with the accent colour.
   modern,
 
+  /// BillingBaba bills: boxed tax invoice with HSN summary.
+  classicTax,
+
+  /// BillingBaba bills: quotation with item photos.
+  photoQuotation,
+
+  /// BillingBaba bills: retail GST bill with UPI QR.
+  retailGst,
+
   /// The kind's own template (vouchers, challans without prices…).
   registry,
 }
@@ -37,6 +46,9 @@ abstract final class PrintTemplateSelector {
       InvoiceTemplateId.standard => PrintPath.appLayout,
       InvoiceTemplateId.commercial => PrintPath.commercial,
       InvoiceTemplateId.modern => PrintPath.modern,
+      InvoiceTemplateId.classicTax => PrintPath.classicTax,
+      InvoiceTemplateId.photoQuotation => PrintPath.photoQuotation,
+      InvoiceTemplateId.retailGst => PrintPath.retailGst,
     };
   }
 }
