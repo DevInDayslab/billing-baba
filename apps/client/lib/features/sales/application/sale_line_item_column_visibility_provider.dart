@@ -26,14 +26,29 @@ final itemWiseTaxOnLineItemsProvider = Provider<bool>((ref) {
 });
 
 /// Whether a catalog item's saved tax rate (and the business fallback rate)
-/// may be copied onto a transaction line. Off when Item wise Tax is disabled
-/// and there is no bill-level tax either, so no hidden tax is ever charged.
+/// may be copied onto a transaction line. Off when GST is disabled (or under
+/// composite scheme), or when there is neither item-wise nor bill-level tax,
+/// so no hidden tax is ever charged.
 final lineTaxFromItemsEnabledProvider = Provider<bool>((ref) {
   final settings =
       ref.watch(itemSettingsProvider).value ?? ItemSettings.defaults();
-  if (settings.itemWiseTax) return true;
-  return ref.watch(saleTransactionTotalsSettingsProvider).transactionWiseTax;
+  return lineTaxFromItemsEnabled(
+    itemWiseTax: settings.itemWiseTax,
+    transactionWiseTax: ref
+        .watch(saleTransactionTotalsSettingsProvider)
+        .transactionWiseTax,
+    gstAllowsTaxes: ref.watch(gstAllowsTransactionTaxesProvider),
+  );
 });
+
+bool lineTaxFromItemsEnabled({
+  required bool itemWiseTax,
+  required bool transactionWiseTax,
+  required bool gstAllowsTaxes,
+}) {
+  if (!gstAllowsTaxes) return false;
+  return itemWiseTax || transactionWiseTax;
+}
 
 /// Tax % to put on a new line for a catalog item with [itemRate].
 double lineTaxPercentForItem({

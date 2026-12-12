@@ -11,6 +11,8 @@ class CartItem {
     this.serverLineId,
     this.returnSourceLineId,
     this.returnSourceDocumentId,
+    this.lineTaxPercent,
+    this.lineTaxInclusive,
     List<String>? additionalInformationFields,
     String? additionalInformation,
   }) : additionalInformationFields = normalizeCartLineAdditionalFields(
@@ -36,6 +38,18 @@ class CartItem {
 
   /// Original sale document id for [returnSourceLineId].
   final String? returnSourceDocumentId;
+
+  /// GST rate saved on an existing document line (edits and returns); wins
+  /// over the item's current master rate so saved bills keep their tax.
+  final double? lineTaxPercent;
+
+  /// Whether the saved line's price included tax; null uses the item's flag.
+  final bool? lineTaxInclusive;
+
+  /// GST rate before any bill-level override.
+  double get taxPercent => lineTaxPercent ?? item.taxPercent;
+
+  bool get priceIsTaxInclusive => lineTaxInclusive ?? item.priceIsTaxInclusive;
 
   /// Up to three values printed under the item on the bill.
   final List<String> additionalInformationFields;
@@ -107,6 +121,8 @@ class CartItem {
     bool clearReturnSourceLineId = false,
     String? returnSourceDocumentId,
     bool clearReturnSourceDocumentId = false,
+    double? lineTaxPercent,
+    bool? lineTaxInclusive,
     List<String>? additionalInformationFields,
   }) {
     return CartItem(
@@ -127,6 +143,8 @@ class CartItem {
       returnSourceDocumentId: clearReturnSourceDocumentId
           ? null
           : (returnSourceDocumentId ?? this.returnSourceDocumentId),
+      lineTaxPercent: lineTaxPercent ?? this.lineTaxPercent,
+      lineTaxInclusive: lineTaxInclusive ?? this.lineTaxInclusive,
       additionalInformationFields:
           additionalInformationFields ?? this.additionalInformationFields,
     );

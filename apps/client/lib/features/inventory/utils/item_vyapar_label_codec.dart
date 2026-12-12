@@ -15,6 +15,19 @@ abstract final class ItemVyaparLabelCodec {
     return trimmed;
   }
 
+  /// Text for a field editor: like [editorText], but an enabled field that
+  /// is still on its default shows [defaultLabel] pre-filled (and editable).
+  /// Disabled fields leave the box empty so only the hint shows.
+  static String fieldEditorText(
+    String stored,
+    String defaultLabel, {
+    required bool enabled,
+  }) {
+    final text = editorText(stored, defaultLabel);
+    if (text.isEmpty && enabled) return defaultLabel;
+    return text;
+  }
+
   static String normalizeOnSave(String typed, String defaultLabel) {
     final trimmed = typed.trim();
     if (trimmed.isEmpty || trimmed == defaultLabel) return '';

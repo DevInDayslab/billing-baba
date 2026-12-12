@@ -4,6 +4,7 @@ import { registerErrorHandler } from '../../../src/middleware/error.middleware';
 import { createDriveAppRoutes } from '../../../src/modules/drive/drive.routes';
 import { DriveService } from '../../../src/modules/drive/drive.service';
 import { DriveAccessService } from '../../../src/modules/drive/drive-access';
+import { DriveLibraryService } from '../../../src/modules/drive/drive-library.service';
 import { asProvider, FakeDriveStore, FakeProvider } from './fakes';
 
 const BIZ = '9d8c7b6a-5f4e-4d3c-a2b1-0f9e8d7c6b5a';
@@ -18,10 +19,12 @@ let store: FakeDriveStore;
 
 async function build(quotaBytes = 1000) {
   store = new FakeDriveStore();
-  const drive = new DriveService(store, asProvider(new FakeProvider()), {
+  const provider = new FakeProvider();
+  const drive = new DriveService(store, asProvider(provider), {
     environment: 'test' as never,
     quotaBytes,
   });
+  const library = new DriveLibraryService(store, asProvider(provider));
   const access = new DriveAccessService(
     {
       hasGrant: async (_b, a) => grants.has(a),
@@ -43,6 +46,7 @@ async function build(quotaBytes = 1000) {
     createDriveAppRoutes({
       drive,
       access,
+      library,
       // Test auth: the caller's account comes from a header.
       preHandler: [
         async (request: FastifyRequest) => {
@@ -244,5 +248,149 @@ describe('view-only window after the plan ends', () => {
     });
     expect(r.statusCode).toBe(403);
     expect(r.body).toContain('LICENSE_REQUIRED');
+  });
+});
+
+describe('folders, trash and copy', () => {
+  const FOLDER = '22222222-2222-4222-8222-222222222222';
+  const call = (
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+    url: string,
+    payload?: object,
+    account = OWNER,
+  ) => app.inject({ method, url, payload, headers: as(account) });
+
+  const makeFolder = (name = 'GST', account = OWNER) =>
+    call('POST', '/folders', { id: FOLDER, name, parent_id: null }, account);
+
+  const upload = async (query = '') => {
+    const r = await app.inject({
+      method: 'PUT',
+      url: `/files?name=bill.pdf&type=application/pdf${query}`,
+      headers: { ...as(OWNER), 'content-type': 'application/pdf' },
+      payload: Buffer.alloc(100, 1),
+    });
+    return r.json().data.file as { id: string; folder_id: string | null };
+  };
+
+  const writes = (fileId: string) =>
+    [
+      ['POST', '/folders', { name: 'x', parent_id: null }],
+      ['PATCH', `/folders/${FOLDER}`, { name: 'y' }],
+      ['PATCH', `/files/${fileId}`, { starred: true }],
+      ['POST', `/files/${fileId}/copy`, {}],
+      ['POST', '/trash', { file_ids: [fileId], folder_ids: [] }],
+      ['POST', '/trash/restore', { file_ids: [fileId], folder_ids: [] }],
+      ['POST', '/trash/delete', { file_ids: [fileId], folder_ids: [] }],
+      ['POST', '/trash/empty', {}],
+    ] as const;
+
+  test('tree lists folders and files for staff with a grant', async () => {
+    grants.add(STAFF);
+    await makeFolder('GST', STAFF);
+    const f = await upload(`&folder_id=${FOLDER}`);
+    expect(f.folder_id).toBe(FOLDER);
+    const r = await call('GET', '/tree', undefined, STAFF);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().data.folders[0]).toMatchObject({
+      id: FOLDER,
+      name: 'GST',
+      parent_id: null,
+      color: null,
+      starred: false,
+      trashed_at: null,
+      trash_root_id: null,
+    });
+    expect(r.json().data.files[0]).toMatchObject({
+      folder_id: FOLDER,
+      starred: false,
+      trashed_at: null,
+      extension: 'pdf',
+    });
+  });
+
+  test('staff without a grant are refused everywhere', async () => {
+    const f = await upload();
+    for (const [method, url, body] of [
+      ['GET', '/tree', undefined],
+      ...writes(f.id),
+    ] as const) {
+      const r = await call(method, url, body, STAFF);
+      expect([url, r.statusCode, r.json().error.code]).toEqual([
+        url,
+        403,
+        'DRIVE_ACCESS_DENIED',
+      ]);
+    }
+  });
+
+  test('after the plan ends the tree is readable but nothing changes', async () => {
+    const f = await upload();
+    licensed = false;
+    expiresAt = new Date(Date.now() - 86_400_000).toISOString();
+    expect((await call('GET', '/tree')).statusCode).toBe(200);
+    for (const [method, url, body] of writes(f.id)) {
+      const r = await call(method, url, body);
+      expect([url, r.statusCode, r.json().error.code]).toEqual([
+        url,
+        403,
+        'DRIVE_READ_ONLY',
+      ]);
+    }
+  });
+
+  test('rename, colour, star, move, copy, trash, restore and delete', async () => {
+    await makeFolder();
+    const f = await upload();
+    const folder = await call('PATCH', `/folders/${FOLDER}`, {
+      name: 'Tax',
+      color: '#FF8800',
+    });
+    expect(folder.json().data).toMatchObject({
+      name: 'Tax',
+      color: '#FF8800',
+    });
+    const moved = await call('PATCH', `/files/${f.id}`, {
+      title: 'March bill',
+      folder_id: FOLDER,
+      starred: true,
+    });
+    expect(moved.json().data).toMatchObject({
+      title: 'March bill',
+      folder_id: FOLDER,
+      starred: true,
+    });
+    const copy = await call('POST', `/files/${f.id}/copy`, {});
+    expect(copy.json().data.file.title).toBe('Copy of March bill');
+    const items = { file_ids: [f.id], folder_ids: [] };
+    expect((await call('POST', '/trash', items)).statusCode).toBe(200);
+    expect((await call('POST', '/trash/restore', items)).statusCode).toBe(200);
+    await call('POST', '/trash', items);
+    const gone = await call('POST', '/trash/delete', items);
+    expect(gone.json().data).toEqual({ freed_bytes: 100 });
+    const emptied = await call('POST', '/trash/empty', {});
+    expect(emptied.json().data).toEqual({ freed_bytes: 0 });
+  });
+
+  test('bad input is refused', async () => {
+    await makeFolder();
+    const loop = await call('PATCH', `/folders/${FOLDER}`, {
+      parent_id: FOLDER,
+    });
+    expect([loop.statusCode, loop.json().error.code]).toEqual([
+      400,
+      'DRIVE_INVALID_MOVE',
+    ]);
+    const colour = await call('PATCH', `/folders/${FOLDER}`, {
+      color: 'red',
+    });
+    expect(colour.statusCode).toBe(400);
+  });
+
+  test('the old delete still frees the space at once', async () => {
+    const f = await upload();
+    expect((await call('DELETE', `/files/${f.id}`)).statusCode).toBe(200);
+    const usage = await call('GET', '/usage');
+    expect(usage.json().data.used_bytes).toBe(0);
   });
 });

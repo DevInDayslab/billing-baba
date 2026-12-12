@@ -23,13 +23,12 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_ti
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
 import 'package:collection/collection.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_header_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 const _sectionGap = 16.0;
-const _invoiceMetaWidth = 200.0;
-const _narrowBreakpoint = 720.0;
 
 class DesktopAddCreditNotePage extends ConsumerStatefulWidget {
   const DesktopAddCreditNotePage({
@@ -178,9 +177,9 @@ class _AddCreditNotePageState extends ConsumerState<DesktopAddCreditNotePage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(
+                                padding: EdgeInsets.fromLTRB(
                                   _sectionGap,
-                                  _sectionGap,
+                                  _supportsTabs ? 12 : _sectionGap,
                                   _sectionGap,
                                   0,
                                 ),
@@ -190,7 +189,9 @@ class _AddCreditNotePageState extends ConsumerState<DesktopAddCreditNotePage> {
                                   showTitle: !_supportsTabs,
                                 ),
                               ),
-                              const SizedBox(height: _sectionGap),
+                              SizedBox(
+                                height: _supportsTabs ? 0 : _sectionGap,
+                              ),
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: _sectionGap,
@@ -244,11 +245,6 @@ class _PageHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final form = ref.watch(creditNoteFormProvider(sessionKey: sessionKey));
-    final notifier = ref.read(
-      creditNoteFormProvider(sessionKey: sessionKey).notifier,
-    );
-
     return Row(
       children: [
         if (showTitle) ...[
@@ -265,11 +261,6 @@ class _PageHeader extends ConsumerWidget {
           ),
           const SizedBox(width: AppSpacing.md),
         ],
-        const Spacer(),
-        _GodownSelector(
-          value: form.godown,
-          onSelected: notifier.updateGodown,
-        ),
       ],
     );
   }
@@ -329,77 +320,72 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
       creditNoteFormProvider(sessionKey: widget.sessionKey).notifier,
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < _narrowBreakpoint;
+    final metaDetails = _CreditNoteMetaFields(
+      sessionKey: widget.sessionKey,
+      returnDatePickerKey: _returnDatePickerKey,
+      originalInvoiceDatePickerKey: _originalInvoiceDatePickerKey,
+    );
 
-        final partyField = _LabeledField(
-          label: 'Party *',
-          child: BillingNamePartySearchField(
-            value: form.party,
-            selectedPartyId: form.partyId,
-            hasError: form.partyHasError,
-            emptyPlaceholder: 'Search Party...',
-            errorMessage: 'Party is required',
-            onSelected: notifier.updateParty,
-            onPartySelectedWithId: (partyId, name) =>
-                notifier.updatePartyWithId(
-                  partyId: partyId,
-                  partyName: name,
-                ),
-            onPartyCreated: (party) {
-              notifier.updateParty(party.partyName);
-              if (party.phone.isNotEmpty) {
-                notifier.updatePhone(party.phone);
-              }
-            },
-          ),
-        );
-        final phoneField = _LabeledField(
-          label: 'Phone No.',
-          child: _SaleTextField(
-            initialValue: form.phone,
-            hintText: 'Phone number',
-            keyboardType: TextInputType.phone,
-            onChanged: notifier.updatePhone,
-          ),
-        );
+    final partyField = _LabeledField(
+      label: 'Party *',
+      child: BillingNamePartySearchField(
+        value: form.party,
+        selectedPartyId: form.partyId,
+        hasError: form.partyHasError,
+        emptyPlaceholder: 'Search Party...',
+        errorMessage: 'Party is required',
+        onSelected: notifier.updateParty,
+        onPartySelectedWithId: (partyId, name) => notifier.updatePartyWithId(
+          partyId: partyId,
+          partyName: name,
+        ),
+        onPartyCreated: (party) {
+          notifier.updateParty(party.partyName);
+          if (party.phone.isNotEmpty) {
+            notifier.updatePhone(party.phone);
+          }
+        },
+      ),
+    );
+    final phoneField = _LabeledField(
+      label: 'Phone No.',
+      child: _SaleTextField(
+        initialValue: form.phone,
+        hintText: 'Phone number',
+        keyboardType: TextInputType.phone,
+        onChanged: notifier.updatePhone,
+      ),
+    );
 
-        final partyDetails = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            partyField,
-            const SizedBox(height: _sectionGap),
-            phoneField,
-          ],
-        );
-
-        final metaDetails = _CreditNoteMetaFields(
-          sessionKey: widget.sessionKey,
-          returnDatePickerKey: _returnDatePickerKey,
-          originalInvoiceDatePickerKey: _originalInvoiceDatePickerKey,
-        );
-
-        if (isNarrow) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              partyDetails,
-              const SizedBox(height: _sectionGap),
-              metaDetails,
-            ],
-          );
-        }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: partyDetails),
-            const SizedBox(width: _sectionGap),
-            SizedBox(width: _invoiceMetaWidth, child: metaDetails),
-          ],
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        metaDetails,
+        const SizedBox(height: _sectionGap),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 720) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  partyField,
+                  const SizedBox(height: _sectionGap),
+                  phoneField,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 4, child: partyField),
+                const SizedBox(width: _sectionGap),
+                Expanded(flex: 4, child: phoneField),
+                const Expanded(flex: 8, child: SizedBox.shrink()),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
@@ -431,79 +417,84 @@ class _CreditNoteMetaFields extends ConsumerWidget {
       preview: preview,
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _LabeledField(
+    return SaleFormHeaderCard(
+      actions: _GodownSelector(
+        value: form.godown,
+        onSelected: notifier.updateGodown,
+      ),
+      fields: [
+        SaleFormHeaderField(
+          width: 170,
           label: 'Return No.',
           child: _SaleTextField(
+            compact: true,
             initialValue: displayNumber,
             hintText: 'Return number',
-            compact: true,
             readOnly: true,
             filled: true,
             onChanged: (_) {},
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 180,
           label: 'Invoice Number',
           child: _SaleTextField(
+            compact: true,
             initialValue: form.originalInvoiceNo,
             hintText: 'Invoice number',
-            compact: true,
             onChanged: notifier.updateOriginalInvoiceNo,
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 170,
           label: 'Invoice Date',
           child: SaleSingleDatePickerAnchor(
             key: originalInvoiceDatePickerKey,
             selectedDate: form.originalInvoiceDate,
             onDateSelected: notifier.updateOriginalInvoiceDate,
             child: _PickerField(
+              compact: true,
               value: form.originalInvoiceDate != null
                   ? formatSaleSingleDate(form.originalInvoiceDate)
                   : 'DD/MM/YYYY',
               icon: Icons.calendar_today_outlined,
               isPlaceholder: form.originalInvoiceDate == null,
-              compact: true,
               onTap: () => originalInvoiceDatePickerKey.currentState?.toggle(),
             ),
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 170,
           label: 'Date',
           child: SaleSingleDatePickerAnchor(
             key: returnDatePickerKey,
             selectedDate: form.returnDate,
             onDateSelected: notifier.updateReturnDate,
             child: _PickerField(
+              compact: true,
               value: form.returnDate != null
                   ? formatSaleSingleDate(form.returnDate)
                   : 'DD/MM/YYYY',
               icon: Icons.calendar_today_outlined,
               isPlaceholder: form.returnDate == null,
-              compact: true,
               onTap: () => returnDatePickerKey.currentState?.toggle(),
             ),
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 120,
           label: 'Time',
           child: SaleTimeDropdown(
-            value: form.returnTime,
             compact: true,
+            value: form.returnTime,
             onSelected: notifier.updateReturnTime,
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 190,
           label: 'State of supply',
           child: SaleIndianStateSelectDropdown(
+            compact: true,
             value: form.stateOfSupply,
             onSelected: notifier.updateStateOfSupply,
           ),

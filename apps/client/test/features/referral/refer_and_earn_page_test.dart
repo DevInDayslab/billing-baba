@@ -146,6 +146,25 @@ void main() {
       expect(find.text('Bought a licence'), findsWidgets);
     });
 
+    testWidgets('fits a wide window side by side without scrolling', (
+      tester,
+    ) async {
+      await _pump(tester, _overview(), size: const Size(1280, 800));
+      expect(
+        tester.getCenter(find.text('Share invite')).dx,
+        greaterThan(tester.getCenter(find.text('BB7K2M9X')).dx),
+      );
+      expect(
+        tester.getTopLeft(find.text('Your referrals')).dy,
+        tester.getTopLeft(find.text('How it works')).dy,
+      );
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      expect(scroll.position.maxScrollExtent, 0);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('lays out on a wide window without overflow', (tester) async {
       await _pump(
         tester,

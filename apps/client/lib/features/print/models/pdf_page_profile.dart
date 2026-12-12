@@ -29,12 +29,16 @@ class PdfPageProfile {
   final double previewMaxPageWidth;
   final bool previewDynamicLayout;
 
-  /// Barcode label sheets — full-width preview; margins handled in the builder.
-  static const barcode = PdfPageProfile(
+  /// Barcode labels on [format]; margins are handled in the builder.
+  /// [fullWidth] suits sheets; narrow rolls preview at a modest width.
+  static PdfPageProfile barcode(
+    PdfPageFormat format, {
+    required bool fullWidth,
+  }) => PdfPageProfile(
     kind: PdfProfileKind.barcode,
-    pageFormat: PdfPageFormat.a4,
+    pageFormat: format,
     pageMargins: pw.EdgeInsets.zero,
-    previewMaxPageWidth: double.infinity,
+    previewMaxPageWidth: fullWidth ? double.infinity : 420,
     previewDynamicLayout: false,
   );
 

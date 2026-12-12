@@ -33,6 +33,12 @@ class DriveFile {
     required this.fileSize,
     required this.docDate,
     required this.createdAt,
+    required this.updatedAt,
+    this.folderId,
+    this.starred = false,
+    this.trashedAt,
+    this.trashRootId,
+    this.extension = '',
   });
 
   factory DriveFile.fromJson(Map<String, dynamic> json) => DriveFile(
@@ -48,6 +54,15 @@ class DriveFile {
     fileSize: _int(json['file_size']),
     docDate: _date(json['doc_date']),
     createdAt: _date(json['created_at']) ?? DateTime.now(),
+    updatedAt:
+        _date(json['updated_at']) ??
+        _date(json['created_at']) ??
+        DateTime.now(),
+    folderId: json['folder_id'] as String?,
+    starred: json['starred'] == true,
+    trashedAt: _date(json['trashed_at']),
+    trashRootId: json['trash_root_id'] as String?,
+    extension: (json['extension'] as String?) ?? '',
   );
 
   final String id;
@@ -58,10 +73,63 @@ class DriveFile {
   final int fileSize;
   final DateTime? docDate;
   final DateTime createdAt;
+  final DateTime updatedAt;
+
+  /// Null = My Drive.
+  final String? folderId;
+  final bool starred;
+
+  /// Set while the file is in Trash.
+  final DateTime? trashedAt;
+  final String? trashRootId;
+
+  /// Extension of the stored file, without the dot.
+  final String extension;
 
   bool get isPdf => mimeType == 'application/pdf';
   bool get isImage => mimeType.startsWith('image/');
   bool get isVideo => mimeType.startsWith('video/');
+}
+
+class DriveFolder {
+  const DriveFolder({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+    required this.updatedAt,
+    this.parentId,
+    this.color,
+    this.starred = false,
+    this.trashedAt,
+    this.trashRootId,
+  });
+
+  factory DriveFolder.fromJson(Map<String, dynamic> json) => DriveFolder(
+    id: '${json['id']}',
+    name: (json['name'] as String?) ?? '',
+    parentId: json['parent_id'] as String?,
+    color: json['color'] as String?,
+    starred: json['starred'] == true,
+    createdAt: _date(json['created_at']) ?? DateTime.now(),
+    updatedAt:
+        _date(json['updated_at']) ??
+        _date(json['created_at']) ??
+        DateTime.now(),
+    trashedAt: _date(json['trashed_at']),
+    trashRootId: json['trash_root_id'] as String?,
+  );
+
+  final String id;
+  final String name;
+  final String? parentId;
+
+  /// `#RRGGBB`, or null for the default colour.
+  final String? color;
+  final bool starred;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? trashedAt;
+  final String? trashRootId;
 }
 
 class DriveUsage {

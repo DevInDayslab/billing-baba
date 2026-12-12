@@ -18,6 +18,9 @@ enum SaleTransactionCreateUi {
   classicForm,
   saleScreen;
 
+  /// Lite / Full sale is a setting of the classic form only.
+  bool get usesBillingType => this == SaleTransactionCreateUi.classicForm;
+
   String get label => switch (this) {
     SaleTransactionCreateUi.classicForm => 'Classic form',
     SaleTransactionCreateUi.saleScreen => 'Sale screen (counter)',
@@ -48,6 +51,44 @@ enum SaleScreenWindowMode {
     return SaleScreenWindowMode.values.firstWhere(
       (e) => e.name == value,
       orElse: () => SaleScreenWindowMode.workArea,
+    );
+  }
+}
+
+/// What the desktop POS / sale screen does once a sale is completed.
+enum PosAfterSaleAction {
+  /// Show a bill preview with Print, Save PDF and Share buttons.
+  showPreview,
+
+  /// Print the bill straight away and get the counter ready for the next sale.
+  printAndContinue,
+
+  /// Only show the confirmation message and get ready for the next sale.
+  continueOnly;
+
+  String get label => switch (this) {
+    PosAfterSaleAction.showPreview => 'Show bill preview',
+    PosAfterSaleAction.printAndContinue => 'Print bill automatically',
+    PosAfterSaleAction.continueOnly => 'Just start a new sale',
+  };
+
+  String get description => switch (this) {
+    PosAfterSaleAction.showPreview =>
+      'Opens the bill so you can print, save or share it before the next sale',
+    PosAfterSaleAction.printAndContinue =>
+      'Sends the bill to the printer as soon as payment is complete',
+    PosAfterSaleAction.continueOnly =>
+      'No preview and no printing, only the "Sale completed" message',
+  };
+
+  bool get showsPreview => this == PosAfterSaleAction.showPreview;
+
+  bool get printsAutomatically => this == PosAfterSaleAction.printAndContinue;
+
+  static PosAfterSaleAction fromStorage(String? value) {
+    return PosAfterSaleAction.values.firstWhere(
+      (e) => e.name == value,
+      orElse: () => PosAfterSaleAction.showPreview,
     );
   }
 }
@@ -158,6 +199,7 @@ class SaleInvoiceSettings {
     required this.billingFormMode,
     required this.transactionCreateUi,
     required this.saleScreenWindowMode,
+    required this.posAfterSaleAction,
     required this.shareTransactionAs,
     required this.passcodeForEditDeleteEnabled,
     required this.passcode,
@@ -209,6 +251,7 @@ class SaleInvoiceSettings {
       billingFormMode: SaleBillingFormMode.fullSale,
       transactionCreateUi: SaleTransactionCreateUi.classicForm,
       saleScreenWindowMode: SaleScreenWindowMode.workArea,
+      posAfterSaleAction: PosAfterSaleAction.showPreview,
       shareTransactionAs: SaleInvoiceShareFormat.image,
       passcodeForEditDeleteEnabled: false,
       passcode: '',
@@ -266,6 +309,7 @@ class SaleInvoiceSettings {
   final SaleBillingFormMode billingFormMode;
   final SaleTransactionCreateUi transactionCreateUi;
   final SaleScreenWindowMode saleScreenWindowMode;
+  final PosAfterSaleAction posAfterSaleAction;
   final SaleInvoiceShareFormat shareTransactionAs;
   final bool passcodeForEditDeleteEnabled;
   final String passcode;
@@ -326,6 +370,7 @@ class SaleInvoiceSettings {
     SaleBillingFormMode? billingFormMode,
     SaleTransactionCreateUi? transactionCreateUi,
     SaleScreenWindowMode? saleScreenWindowMode,
+    PosAfterSaleAction? posAfterSaleAction,
     SaleInvoiceShareFormat? shareTransactionAs,
     bool? passcodeForEditDeleteEnabled,
     String? passcode,
@@ -386,6 +431,7 @@ class SaleInvoiceSettings {
       billingFormMode: billingFormMode ?? this.billingFormMode,
       transactionCreateUi: transactionCreateUi ?? this.transactionCreateUi,
       saleScreenWindowMode: saleScreenWindowMode ?? this.saleScreenWindowMode,
+      posAfterSaleAction: posAfterSaleAction ?? this.posAfterSaleAction,
       shareTransactionAs: shareTransactionAs ?? this.shareTransactionAs,
       passcodeForEditDeleteEnabled:
           passcodeForEditDeleteEnabled ?? this.passcodeForEditDeleteEnabled,

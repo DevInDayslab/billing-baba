@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNotNull, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/client';
 import { payments } from '../../db/schema/accounting/tables';
 import { users } from '../../db/schema';
@@ -9,6 +9,7 @@ import { expenses, purchaseDocuments } from '../../db/schema/purchases/tables';
 import { salesDocuments } from '../../db/schema/sales/tables';
 import {
   daysRemaining,
+  RECYCLE_BIN_ENTITY_TYPES,
   recycleBinRetentionCutoff,
   type RecycleBinEntityType,
 } from './recycle-bin.constants';
@@ -46,57 +47,80 @@ export class RecycleBinRepository {
     },
   ): Promise<{ rows: RecycleBinItemRecord[]; total: number }> {
     const cutoff = recycleBinRetentionCutoff();
-    const collected: RecycleBinItemRecord[] = [];
+    const offset = (params.page - 1) * params.limit;
+    // Each type only needs to supply the rows that can land on this page.
+    const take = offset + params.limit;
 
-    const types: RecycleBinEntityType[] = params.entityType
+    const types: readonly RecycleBinEntityType[] = params.entityType
       ? [params.entityType]
-      : [
-          'sales_document',
-          'purchase_document',
-          'payment',
-          'expense',
-          'other_income',
-          'loan_transaction',
-        ];
+      : RECYCLE_BIN_ENTITY_TYPES;
 
-    for (const entityType of types) {
-      collected.push(
-        ...(await this.listForType(businessId, entityType, cutoff)),
-      );
-    }
-
-    collected.sort(
-      (a, b) =>
-        new Date(b.deleted_at).getTime() - new Date(a.deleted_at).getTime(),
+    const perType = await Promise.all(
+      types.map(async (entityType) => ({
+        rows: await this.listForType(businessId, entityType, cutoff, take),
+        total: await this.countForType(businessId, entityType, cutoff),
+      })),
     );
 
-    const total = collected.length;
-    const offset = (params.page - 1) * params.limit;
+    const collected = perType
+      .flatMap((entry) => entry.rows)
+      .sort(
+        (a, b) =>
+          new Date(b.deleted_at).getTime() - new Date(a.deleted_at).getTime(),
+      );
 
     return {
       rows: collected.slice(offset, offset + params.limit),
-      total,
+      total: perType.reduce((sum, entry) => sum + entry.total, 0),
     };
+  }
+
+  private async countForType(
+    businessId: string,
+    entityType: RecycleBinEntityType,
+    cutoff: Date,
+  ): Promise<number> {
+    const tables = {
+      sales_document: salesDocuments,
+      purchase_document: purchaseDocuments,
+      payment: payments,
+      expense: expenses,
+      other_income: otherIncomes,
+      loan_transaction: loanTransactions,
+    } as const;
+    const table = tables[entityType];
+    const conditions: SQL[] = [
+      eq(table.businessId, businessId),
+      eq(table.isDeleted, true),
+      isNotNull(table.deletedAt),
+      gte(table.deletedAt, cutoff),
+    ];
+    const [row] = await this.db
+      .select({ value: count() })
+      .from(table)
+      .where(and(...conditions));
+    return Number(row?.value ?? 0);
   }
 
   private async listForType(
     businessId: string,
     entityType: RecycleBinEntityType,
     cutoff: Date,
+    take: number,
   ): Promise<RecycleBinItemRecord[]> {
     switch (entityType) {
       case 'sales_document':
-        return this.listSalesDocuments(businessId, cutoff);
+        return this.listSalesDocuments(businessId, cutoff, take);
       case 'purchase_document':
-        return this.listPurchaseDocuments(businessId, cutoff);
+        return this.listPurchaseDocuments(businessId, cutoff, take);
       case 'payment':
-        return this.listPayments(businessId, cutoff);
+        return this.listPayments(businessId, cutoff, take);
       case 'expense':
-        return this.listExpenses(businessId, cutoff);
+        return this.listExpenses(businessId, cutoff, take);
       case 'other_income':
-        return this.listOtherIncomes(businessId, cutoff);
+        return this.listOtherIncomes(businessId, cutoff, take);
       case 'loan_transaction':
-        return this.listLoanTransactions(businessId, cutoff);
+        return this.listLoanTransactions(businessId, cutoff, take);
       default:
         return [];
     }
@@ -105,6 +129,7 @@ export class RecycleBinRepository {
   private async listSalesDocuments(
     businessId: string,
     cutoff: Date,
+    take: number,
   ): Promise<RecycleBinItemRecord[]> {
     const rows = await this.db
       .select({
@@ -126,12 +151,14 @@ export class RecycleBinRepository {
           gte(salesDocuments.deletedAt, cutoff),
         ),
       )
-      .orderBy(desc(salesDocuments.deletedAt));
+      .orderBy(desc(salesDocuments.deletedAt))
+      .limit(take);
 
     return rows
       .filter((row) => row.deletedAt)
       .map((row) => ({
         entity_type: 'sales_document' as const,
+        subtype: row.documentType,
         entity_id: row.id,
         label: row.documentNumber ?? row.documentType,
         party_name: row.partyName,
@@ -145,6 +172,7 @@ export class RecycleBinRepository {
   private async listPurchaseDocuments(
     businessId: string,
     cutoff: Date,
+    take: number,
   ): Promise<RecycleBinItemRecord[]> {
     const rows = await this.db
       .select({
@@ -166,12 +194,14 @@ export class RecycleBinRepository {
           gte(purchaseDocuments.deletedAt, cutoff),
         ),
       )
-      .orderBy(desc(purchaseDocuments.deletedAt));
+      .orderBy(desc(purchaseDocuments.deletedAt))
+      .limit(take);
 
     return rows
       .filter((row) => row.deletedAt)
       .map((row) => ({
         entity_type: 'purchase_document' as const,
+        subtype: row.documentType,
         entity_id: row.id,
         label: row.documentNumber ?? row.documentType,
         party_name: row.partyName,
@@ -185,6 +215,7 @@ export class RecycleBinRepository {
   private async listPayments(
     businessId: string,
     cutoff: Date,
+    take: number,
   ): Promise<RecycleBinItemRecord[]> {
     const rows = await this.db
       .select({
@@ -206,12 +237,14 @@ export class RecycleBinRepository {
           gte(payments.deletedAt, cutoff),
         ),
       )
-      .orderBy(desc(payments.deletedAt));
+      .orderBy(desc(payments.deletedAt))
+      .limit(take);
 
     return rows
       .filter((row) => row.deletedAt)
       .map((row) => ({
         entity_type: 'payment' as const,
+        subtype: row.direction,
         entity_id: row.id,
         label:
           row.referenceNumber ??
@@ -227,6 +260,7 @@ export class RecycleBinRepository {
   private async listExpenses(
     businessId: string,
     cutoff: Date,
+    take: number,
   ): Promise<RecycleBinItemRecord[]> {
     const rows = await this.db
       .select({
@@ -247,12 +281,14 @@ export class RecycleBinRepository {
           gte(expenses.deletedAt, cutoff),
         ),
       )
-      .orderBy(desc(expenses.deletedAt));
+      .orderBy(desc(expenses.deletedAt))
+      .limit(take);
 
     return rows
       .filter((row) => row.deletedAt)
       .map((row) => ({
         entity_type: 'expense' as const,
+        subtype: null,
         entity_id: row.id,
         label: row.description ?? 'Expense',
         party_name: row.partyName,
@@ -266,6 +302,7 @@ export class RecycleBinRepository {
   private async listOtherIncomes(
     businessId: string,
     cutoff: Date,
+    take: number,
   ): Promise<RecycleBinItemRecord[]> {
     const rows = await this.db
       .select({
@@ -284,12 +321,14 @@ export class RecycleBinRepository {
           gte(otherIncomes.deletedAt, cutoff),
         ),
       )
-      .orderBy(desc(otherIncomes.deletedAt));
+      .orderBy(desc(otherIncomes.deletedAt))
+      .limit(take);
 
     return rows
       .filter((row) => row.deletedAt)
       .map((row) => ({
         entity_type: 'other_income' as const,
+        subtype: null,
         entity_id: row.id,
         label: row.description ?? 'Other Income',
         party_name: null,
@@ -303,6 +342,7 @@ export class RecycleBinRepository {
   private async listLoanTransactions(
     businessId: string,
     cutoff: Date,
+    take: number,
   ): Promise<RecycleBinItemRecord[]> {
     const rows = await this.db
       .select({
@@ -322,12 +362,14 @@ export class RecycleBinRepository {
           gte(loanTransactions.deletedAt, cutoff),
         ),
       )
-      .orderBy(desc(loanTransactions.deletedAt));
+      .orderBy(desc(loanTransactions.deletedAt))
+      .limit(take);
 
     return rows
       .filter((row) => row.deletedAt)
       .map((row) => ({
         entity_type: 'loan_transaction' as const,
+        subtype: row.transactionType,
         entity_id: row.id,
         label: row.description ?? row.transactionType,
         party_name: null,

@@ -12,6 +12,9 @@ const _resizeGripWidth = 14.0;
 const _headerHeight = 36.0;
 const _rowHeight = 44.0;
 
+/// Columns wider than the viewport by more than this scroll horizontally.
+const _scrollThreshold = 0.5;
+
 class ResizableDataColumn {
   const ResizableDataColumn({
     required this.header,
@@ -444,15 +447,22 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
             availableWidth,
           );
         }
-        final displayTableWidth = displayWidths.fold<double>(
+        var displayTableWidth = displayWidths.fold<double>(
           0,
           (sum, width) => sum + width,
         );
+        // An excess too small to scroll for would still overflow every row, so
+        // take it out of the last column.
+        final excess = displayTableWidth - availableWidth;
+        if (excess > 0 && excess <= _scrollThreshold) {
+          displayWidths.last -= excess;
+          displayTableWidth = availableWidth;
+        }
         final layoutWidth = _userManualLayout || !widget.expandToFill
             ? displayTableWidth
             : math.max(displayTableWidth, availableWidth);
         final needsHorizontalScroll =
-            availableWidth.isFinite && displayTableWidth > availableWidth + 0.5;
+            availableWidth.isFinite && displayTableWidth > availableWidth;
 
         final table = SizedBox(
           width: layoutWidth,

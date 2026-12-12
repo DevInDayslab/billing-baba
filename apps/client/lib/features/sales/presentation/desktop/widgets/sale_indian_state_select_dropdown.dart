@@ -10,6 +10,7 @@ class SaleIndianStateSelectDropdown extends StatelessWidget {
     this.triggerHeight,
     this.borderless = false,
     this.hasError = false,
+    this.compact = false,
     super.key,
   });
 
@@ -18,6 +19,7 @@ class SaleIndianStateSelectDropdown extends StatelessWidget {
   final double? triggerHeight;
   final bool borderless;
   final bool hasError;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +31,7 @@ class SaleIndianStateSelectDropdown extends StatelessWidget {
       triggerHeight: triggerHeight,
       borderless: borderless,
       hasError: hasError,
+      compact: compact,
     );
   }
 }

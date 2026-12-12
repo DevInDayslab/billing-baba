@@ -18,7 +18,21 @@ import {
 const BLOCKED_MIME =
   /^(application\/(x-msdownload|x-msdos-program|x-sh|x-bat|vnd\.android\.package-archive|x-apple-diskimage|java-archive)|text\/x-shellscript)$/i;
 
+/** The same types by file name, for senders that only say "a file". */
+const BLOCKED_NAME = /\.(exe|dll|msi|scr|bat|cmd|sh|apk|dmg|jar)$/i;
+
+function isBlocked(mimeType: string, name?: string | null): boolean {
+  return BLOCKED_MIME.test(mimeType) || BLOCKED_NAME.test(name?.trim() ?? '');
+}
+
+/** Files read by AI at once, so a bulk upload does not flood the model. */
+const READS_AT_ONCE = 4;
+
+/** Where a new file goes: a folder (null = My Drive) or the WhatsApp folder. */
+export type DriveDestination = { folderId: string | null } | 'whatsapp';
+
 export type SaveInput = {
+  destination?: DriveDestination;
   bytes: Uint8Array;
   mimeType: string;
   originalName?: string | null;
@@ -70,8 +84,21 @@ export class DriveService {
       ) => Promise<Partial<DriveMeta> | null>;
       quotaBytes?: number;
       downloadTtlSeconds?: number;
+      library?: { whatsAppFolderId(scope: DriveScope): Promise<string> };
     },
   ) {}
+
+  private async folderFor(
+    scope: DriveScope,
+    destination: DriveDestination | undefined,
+  ): Promise<string | null> {
+    if (destination !== 'whatsapp') return destination?.folderId ?? null;
+    // A file must never be lost because its folder could not be made.
+    return (
+      (await this.options.library?.whatsAppFolderId(scope).catch(() => null)) ??
+      null
+    );
+  }
 
   private get quota(): number {
     return this.options.quotaBytes ?? DRIVE_QUOTA_BYTES;
@@ -101,7 +128,7 @@ export class DriveService {
   async save(scope: DriveScope, input: SaveInput): Promise<SaveResult> {
     const size = input.bytes.byteLength;
     if (size <= 0) return { ok: false, reason: 'too_large' };
-    if (BLOCKED_MIME.test(input.mimeType))
+    if (isBlocked(input.mimeType, input.originalName))
       return { ok: false, reason: 'blocked_type' };
 
     const id = randomUUID();
@@ -122,6 +149,7 @@ export class DriveService {
       extractedText: clip(input.meta.extractedText, DRIVE_MAX_TEXT_CHARS),
       docDate: input.meta.docDate ?? null,
     };
+    const folderId = await this.folderFor(scope, input.destination);
 
     const reserved = await this.store.reserve({
       ...scope,
@@ -132,6 +160,7 @@ export class DriveService {
       originalName: input.originalName?.slice(0, 200) ?? null,
       meta,
       quotaBytes: this.quota,
+      folderId,
     });
     if (!reserved.ok) {
       return {
@@ -157,6 +186,7 @@ export class DriveService {
       await this.store.release(id).catch(() => {});
       return { ok: false, reason: 'storage' };
     }
+    await this.store.settleFolder(scope, id);
 
     const file = await this.store.get(scope, id);
     const usage = await this.usage(scope.accountId);
@@ -175,10 +205,15 @@ export class DriveService {
           fileSize: size,
           docDate: meta.docDate,
           createdAt: new Date(),
+          folderId,
+          starred: false,
+          updatedAt: new Date(),
+          trashedAt: null,
+          trashRootId: null,
         } as DriveFile),
       usage,
       warning: usage.nearLimit
-        ? `Your Drive is ${usage.percent}% full. Delete files you no longer need to make space.`
+        ? `Your Drive is ${usage.percent}% full. Delete files you no longer need and empty Trash to make space.`
         : null,
     };
   }
@@ -195,14 +230,25 @@ export class DriveService {
       declaredSize: number;
       mimeType: string;
       originalName: string;
+      destination?: DriveDestination;
+      /** Chosen by the sender, so sending the same file again is harmless. */
+      id?: string;
     },
   ): Promise<SaveResult> {
     if (!(input.declaredSize > 0)) return { ok: false, reason: 'too_large' };
-    if (BLOCKED_MIME.test(input.mimeType))
+    if (isBlocked(input.mimeType, input.originalName))
       return { ok: false, reason: 'blocked_type' };
     if (!this.provider.putStream) return { ok: false, reason: 'storage' };
 
-    const id = randomUUID();
+    const earlier = input.id ? await this.store.get(scope, input.id) : null;
+    if (earlier) {
+      // Already stored: read the body so the connection closes cleanly.
+      for await (const _ of input.body);
+      const usage = await this.usage(scope.accountId);
+      return { ok: true, file: earlier, usage, warning: null };
+    }
+
+    const id = input.id ?? randomUUID();
     const storageKey = buildStoragePath({
       environment: this.options.environment,
       businessId: scope.businessId,
@@ -224,6 +270,7 @@ export class DriveService {
       extractedText: '',
       docDate: null,
     };
+    const folderId = await this.folderFor(scope, input.destination);
     const reserved = await this.store.reserve({
       ...scope,
       id,
@@ -233,6 +280,7 @@ export class DriveService {
       originalName: input.originalName.slice(0, 200),
       meta,
       quotaBytes: this.quota,
+      folderId,
     });
     if (!reserved.ok) {
       return {
@@ -269,25 +317,16 @@ export class DriveService {
       await this.store.release(id).catch(() => {});
       return { ok: false, reason: 'storage' };
     }
+    await this.store.settleFolder(scope, id);
 
     // Small enough to read: fill in title, summary and searchable text.
     if (this.options.enrich && declared <= 12 * 1024 * 1024) {
-      try {
-        const object = await this.provider.getObject(storageKey);
-        const found = await this.options.enrich(
-          object.body,
-          input.mimeType,
-          input.originalName,
-        );
-        if (found?.title)
-          await this.store.updateMeta(id, {
-            ...meta,
-            ...found,
-            title: clip(found.title, 120),
-          });
-      } catch {
-        /* the file is stored; it just keeps its file-name title */
-      }
+      const whatsapp = input.destination === 'whatsapp';
+      const read = () =>
+        this.describe(id, storageKey, input, meta, { rename: whatsapp });
+      // The WhatsApp reply names the file, so it waits; the app does not.
+      if (whatsapp) await read();
+      else this.readLater(read);
     }
 
     const file = await this.store.get(scope, id);
@@ -297,9 +336,130 @@ export class DriveService {
       file: file as DriveFile,
       usage,
       warning: usage.nearLimit
-        ? `Your Drive is ${usage.percent}% full. Delete files you no longer need to make space.`
+        ? `Your Drive is ${usage.percent}% full. Delete files you no longer need and empty Trash to make space.`
         : null,
     };
+  }
+
+  private reading = 0;
+  private readonly toRead: (() => Promise<void>)[] = [];
+  private whenRead: (() => void)[] = [];
+
+  private readLater(task: () => Promise<void>): void {
+    this.toRead.push(task);
+    this.readNext();
+  }
+
+  private readNext(): void {
+    while (this.reading < READS_AT_ONCE) {
+      const task = this.toRead.shift();
+      if (!task) break;
+      this.reading++;
+      void task().finally(() => {
+        this.reading--;
+        this.readNext();
+      });
+    }
+    if (this.reading === 0) {
+      for (const done of this.whenRead) done();
+      this.whenRead = [];
+    }
+  }
+
+  /** Resolves once every file waiting to be read has been. */
+  settled(): Promise<void> {
+    if (this.reading === 0) return Promise.resolve();
+    return new Promise((done) => this.whenRead.push(done));
+  }
+
+  /** Never throws: the file is stored and keeps its file-name title. */
+  private async describe(
+    id: string,
+    storageKey: string,
+    input: { mimeType: string; originalName: string },
+    meta: DriveMeta,
+    { rename }: { rename: boolean },
+  ): Promise<void> {
+    try {
+      const object = await this.provider.getObject(storageKey);
+      const found = await this.options.enrich?.(
+        object.body,
+        input.mimeType,
+        input.originalName,
+      );
+      if (!found?.title) return;
+      // A file uploaded in the app keeps its own name, as in Google Drive,
+      // including one given to it while it was being read.
+      const { title: _, ...rest } = { ...meta, ...found };
+      await this.store.updateMeta(
+        id,
+        rename ? { ...rest, title: clip(found.title, 120) } : rest,
+      );
+    } catch {
+      /* only the description is missing */
+    }
+  }
+
+  /** A second copy of a file; `folderId` undefined keeps it beside the original. */
+  async copy(
+    scope: DriveScope,
+    id: string,
+    folderId?: string | null,
+  ): Promise<SaveResult | { ok: false; reason: 'not_found' }> {
+    const source = await this.store.get(scope, id);
+    const details = source ? await this.store.details(scope, id) : null;
+    if (!source || !details) return { ok: false, reason: 'not_found' };
+
+    const copyId = randomUUID();
+    const storageKey = buildStoragePath({
+      environment: this.options.environment,
+      businessId: scope.businessId,
+      purpose: 'documents',
+      assetId: copyId,
+      mimeType: source.mimeType,
+      ownerType: 'drive',
+      extension: extensionFor(source.mimeType, source.storageKey),
+    });
+    const reserved = await this.store.reserve({
+      ...scope,
+      id: copyId,
+      storageKey,
+      mimeType: source.mimeType,
+      fileSize: source.fileSize,
+      originalName: null,
+      meta: { ...details.meta, title: clip(`Copy of ${source.title}`, 120) },
+      quotaBytes: this.quota,
+      folderId: folderId === undefined ? source.folderId : folderId,
+    });
+    if (!reserved.ok) {
+      return {
+        ok: false,
+        reason: 'quota',
+        usage: this.toUsage(
+          reserved.usedBytes,
+          await this.store.count(scope.accountId),
+        ),
+      };
+    }
+    try {
+      await this.provider.copy({
+        sourceKey: source.storageKey,
+        destinationKey: storageKey,
+      });
+      await this.store.markReady(
+        copyId,
+        this.provider.bucket,
+        details.checksum,
+      );
+    } catch {
+      await this.provider.delete(storageKey).catch(() => {});
+      await this.store.release(copyId).catch(() => {});
+      return { ok: false, reason: 'storage' };
+    }
+    await this.store.settleFolder(scope, copyId);
+    const file = (await this.store.get(scope, copyId)) as DriveFile;
+    const usage = await this.usage(scope.accountId);
+    return { ok: true, file, usage, warning: null };
   }
 
   search(scope: DriveScope, filter: DriveSearchFilter): Promise<DriveFile[]> {

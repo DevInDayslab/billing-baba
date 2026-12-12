@@ -3,6 +3,7 @@ import 'package:billing_baba/features/sales/utils/sale_bill_tax.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
+import 'package:billing_baba/shared/tax/gst_supply.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -57,14 +58,17 @@ Map<String, dynamic> buildSalesLineRowPayload({
   required int sortOrder,
   required String taxOption,
   SaleLineTaxOptions lineTaxOptions = SaleLineTaxOptions.standard,
+  bool isInterState = false,
 }) {
   final taxPercent = effectiveSaleLineTaxPercent(
     taxOption: taxOption,
     lineTaxPercent: item.taxPercent,
   );
-  final taxType = taxPercent > 0 ? 'cgst_sgst' : 'none';
-  final lineTax = saleLineTax(item, options: lineTaxOptions);
-  final halfTax = money(lineTax / 2);
+  final gst = splitLineGst(
+    lineTax: saleLineTax(item, options: lineTaxOptions),
+    taxPercent: taxPercent,
+    interState: isInterState,
+  );
 
   return {
     'sales_document_id': salesDocumentId,
@@ -76,11 +80,11 @@ Map<String, dynamic> buildSalesLineRowPayload({
     'discount_amount': money(
       item.qty * item.pricePerUnit * item.discountPercent / 100,
     ),
-    'tax_type': taxType,
+    'tax_type': gst.taxType,
     'tax_rate': money(taxPercent),
-    'cgst_amount': halfTax,
-    'sgst_amount': halfTax,
-    'igst_amount': '0',
+    'cgst_amount': money(gst.cgst),
+    'sgst_amount': money(gst.sgst),
+    'igst_amount': money(gst.igst),
     'line_total': money(saleLineAmount(item, options: lineTaxOptions)),
     'sort_order': sortOrder,
     ...SaleLineTrackingCodec.toPayload(item),

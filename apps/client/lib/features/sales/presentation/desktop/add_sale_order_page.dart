@@ -22,18 +22,15 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_header_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 const _sectionGap = 16.0;
-const _orderMetaWidth = 200.0;
-const _partyRowFlex = 3;
-const _partyRowTrailingSpacerFlex = 9;
 
 /// Phone sits under party at 60% of the party field width (40% narrower).
-const _phoneWidthFactor = 0.6;
 
 class DesktopAddSaleOrderPage extends ConsumerStatefulWidget {
   const DesktopAddSaleOrderPage({
@@ -165,9 +162,9 @@ class _AddSaleOrderPageState extends ConsumerState<DesktopAddSaleOrderPage> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(
+                                padding: EdgeInsets.fromLTRB(
                                   _sectionGap,
-                                  _sectionGap,
+                                  _supportsTabs ? 12 : _sectionGap,
                                   _sectionGap,
                                   0,
                                 ),
@@ -177,7 +174,9 @@ class _AddSaleOrderPageState extends ConsumerState<DesktopAddSaleOrderPage> {
                                   showTitle: !_supportsTabs,
                                 ),
                               ),
-                              const SizedBox(height: _sectionGap),
+                              SizedBox(
+                                height: _supportsTabs ? 0 : _sectionGap,
+                              ),
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: _sectionGap,
@@ -231,13 +230,6 @@ class _PageHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final form = ref.watch(
-      saleOrderFormProvider(sessionKey: sessionKey),
-    );
-    final notifier = ref.read(
-      saleOrderFormProvider(sessionKey: sessionKey).notifier,
-    );
-
     return Row(
       children: [
         if (showTitle)
@@ -249,11 +241,6 @@ class _PageHeader extends ConsumerWidget {
               color: AppColors.textPrimary,
             ),
           ),
-        const Spacer(),
-        _GodownSelector(
-          value: form.godown,
-          onSelected: notifier.updateGodown,
-        ),
       ],
     );
   }
@@ -352,43 +339,37 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
       ),
     );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: _partyRowFlex,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    partyField,
-                    const SizedBox(height: _sectionGap),
-                    FractionallySizedBox(
-                      widthFactor: _phoneWidthFactor,
-                      alignment: Alignment.centerLeft,
-                      child: phoneField,
-                    ),
-                  ],
-                ),
-              ),
-              const Expanded(
-                flex: _partyRowTrailingSpacerFlex,
-                child: SizedBox.shrink(),
-              ),
-            ],
-          ),
+        _OrderDetailsFields(
+          sessionKey: widget.sessionKey,
+          orderDatePickerKey: _orderDatePickerKey,
+          dueDatePickerKey: _dueDatePickerKey,
         ),
-        const SizedBox(width: _sectionGap),
-        SizedBox(
-          width: _orderMetaWidth,
-          child: _OrderDetailsFields(
-            sessionKey: widget.sessionKey,
-            orderDatePickerKey: _orderDatePickerKey,
-            dueDatePickerKey: _dueDatePickerKey,
-          ),
+        const SizedBox(height: _sectionGap),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 720) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  partyField,
+                  const SizedBox(height: _sectionGap),
+                  phoneField,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 4, child: partyField),
+                const SizedBox(width: _sectionGap),
+                Expanded(flex: 4, child: phoneField),
+                const Expanded(flex: 8, child: SizedBox.shrink()),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -422,69 +403,74 @@ class _OrderDetailsFields extends ConsumerWidget {
       preview: preview,
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _LabeledField(
+    return SaleFormHeaderCard(
+      actions: _GodownSelector(
+        value: form.godown,
+        onSelected: notifier.updateGodown,
+      ),
+      fields: [
+        SaleFormHeaderField(
+          width: 170,
           label: 'Order No.',
           child: _SaleTextField(
+            compact: true,
             initialValue: displayNumber,
             hintText: 'Order number',
-            compact: true,
             readOnly: true,
             filled: true,
             onChanged: (_) {},
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 170,
           label: 'Order Date',
           child: SaleSingleDatePickerAnchor(
             key: orderDatePickerKey,
             selectedDate: form.orderDate,
             onDateSelected: notifier.updateOrderDate,
             child: _PickerField(
+              compact: true,
               value: form.orderDate != null
                   ? formatSaleSingleDate(form.orderDate)
                   : 'Select Date',
               icon: Icons.calendar_today_outlined,
               isPlaceholder: form.orderDate == null,
-              compact: true,
               onTap: () => orderDatePickerKey.currentState?.toggle(),
             ),
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 120,
           label: 'Time',
           child: SaleTimeDropdown(
-            value: form.orderTime,
             compact: true,
+            value: form.orderTime,
             onSelected: notifier.updateOrderTime,
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 170,
           label: 'Due Date',
           child: SaleSingleDatePickerAnchor(
             key: dueDatePickerKey,
             selectedDate: form.dueDate,
             onDateSelected: notifier.updateDueDate,
             child: _PickerField(
+              compact: true,
               value: form.dueDate != null
                   ? formatSaleSingleDate(form.dueDate)
                   : 'Select Date',
               icon: Icons.calendar_today_outlined,
               isPlaceholder: form.dueDate == null,
-              compact: true,
               onTap: () => dueDatePickerKey.currentState?.toggle(),
             ),
           ),
         ),
-        const SizedBox(height: _sectionGap),
-        _LabeledField(
+        SaleFormHeaderField(
+          width: 190,
           label: 'State of supply',
           child: SaleIndianStateSelectDropdown(
+            compact: true,
             value: form.stateOfSupply,
             onSelected: notifier.updateStateOfSupply,
           ),

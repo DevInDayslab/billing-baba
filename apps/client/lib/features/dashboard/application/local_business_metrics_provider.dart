@@ -8,6 +8,24 @@ import 'package:billing_baba/features/purchases/application/purchase_service.dar
 import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+/// Business id reader that stays safe after its provider is disposed.
+///
+/// A query that started before the provider rebuilt (business switched,
+/// dependency refreshed) may still ask for the id afterwards. Reading through
+/// the dead `ref` throws, so once unmounted this answers with the last id it
+/// saw.
+String Function() safeBusinessIdReader({
+  required bool Function() isMounted,
+  required String Function() read,
+  required String initial,
+}) {
+  var lastKnown = initial;
+  return () {
+    if (isMounted()) lastKnown = read();
+    return lastKnown;
+  };
+}
+
 final localBusinessMetricsServiceProvider =
     FutureProvider<LocalBusinessMetricsService>((ref) async {
       // Survives after [reportsServiceProvider] finishes so [businessIdReader]
@@ -24,7 +42,11 @@ final localBusinessMetricsServiceProvider =
       if (!ref.mounted) throw const AsyncProviderStaleBuild();
       return LocalBusinessMetricsService(
         db: db,
-        businessIdReader: () => ref.read(currentBusinessProvider)?.id ?? '',
+        businessIdReader: safeBusinessIdReader(
+          isMounted: () => ref.mounted,
+          read: () => ref.read(currentBusinessProvider)?.id ?? '',
+          initial: ref.read(currentBusinessProvider)?.id ?? '',
+        ),
         partyLedgerService: partyLedgerService,
         partyService: partyService,
         syncPartyPaymentLedger: () async {

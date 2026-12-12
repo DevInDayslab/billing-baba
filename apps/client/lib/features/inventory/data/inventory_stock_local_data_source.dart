@@ -538,9 +538,10 @@ class InventoryStockLocalDataSource {
     if (movements.isEmpty) return;
 
     final now = DateTime.now().toUtc();
+    // Only the movements that were live: older, already-superseded rows must
+    // keep their own deleted timestamp so a later restore can tell them apart.
     await (_db.update(_db.inventoryMovementsLocal)..where(
-          (t) =>
-              t.businessId.equals(businessId) & t.documentId.equals(documentId),
+          (t) => t.id.isIn(movements.map((m) => m.id).toList()),
         ))
         .write(
           InventoryMovementsLocalCompanion(
@@ -556,6 +557,64 @@ class InventoryStockLocalDataSource {
     for (final m in movements) {
       final key = (m.itemId, m.godownId);
       deltaByKey[key] = (deltaByKey[key] ?? 0) - _parseQty(m.quantity);
+    }
+
+    for (final entry in deltaByKey.entries) {
+      final (itemId, godownId) = entry.key;
+      final existing = await _findByTriple(
+        businessId: businessId,
+        itemId: itemId,
+        godownId: godownId,
+      );
+      if (existing == null) continue;
+      await _upsertStockLevel(
+        businessId: businessId,
+        itemId: itemId,
+        godownId: godownId,
+        quantity: _parseQty(existing.currentQuantity) + entry.value,
+        averageCost: 0,
+        updatedAt: now,
+      );
+    }
+  }
+
+  /// Undoes [reverseDocumentMovements] for a document restored from the
+  /// recycle bin: revives the movements removed by the most recent delete and
+  /// re-applies their quantity to each affected (item, godown) level.
+  Future<void> restoreDocumentMovements({
+    required String businessId,
+    required String documentId,
+  }) async {
+    final deleted =
+        await (_db.select(_db.inventoryMovementsLocal)..where(
+              (t) =>
+                  t.businessId.equals(businessId) &
+                  t.documentId.equals(documentId) &
+                  t.isDeleted.equals(true),
+            ))
+            .get();
+    if (deleted.isEmpty) return;
+
+    final latest = deleted
+        .map((m) => m.updatedAt)
+        .reduce((a, b) => a.isAfter(b) ? a : b);
+    final movements = deleted.where((m) => m.updatedAt == latest).toList();
+
+    final now = DateTime.now().toUtc();
+    await (_db.update(_db.inventoryMovementsLocal)..where(
+          (t) => t.id.isIn(movements.map((m) => m.id).toList()),
+        ))
+        .write(
+          InventoryMovementsLocalCompanion(
+            isDeleted: const Value(false),
+            updatedAt: Value(now),
+          ),
+        );
+
+    final deltaByKey = <(String, String), double>{};
+    for (final m in movements) {
+      final key = (m.itemId, m.godownId);
+      deltaByKey[key] = (deltaByKey[key] ?? 0) + _parseQty(m.quantity);
     }
 
     for (final entry in deltaByKey.entries) {

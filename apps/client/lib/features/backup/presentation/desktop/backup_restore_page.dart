@@ -11,7 +11,7 @@ import 'package:billing_baba/features/backup/application/backup_service.dart';
 import 'package:billing_baba/features/backup/data/backup_folder_writer.dart';
 import 'package:billing_baba/features/backup/data/backup_importer.dart';
 import 'package:billing_baba/features/backup/models/backup_manifest.dart';
-import 'package:billing_baba/features/backup/presentation/mobile/mobile_backup_export_sheet.dart';
+import 'package:billing_baba/features/backup/presentation/save_backup_copy.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/settings/application/general_settings_provider.dart';
 import 'package:billing_baba/shared/utils/platform_file_output.dart';
@@ -70,49 +70,17 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
   }
 
   Future<void> _saveCopy() async {
-    setState(() => _working = true);
     try {
-      final service = await ref.read(backupServiceProvider.future);
-      final result = await service.exportBackup();
-      String? savedTo;
-      if (PlatformFileOutput.isMobile) {
-        if (!mounted) return;
-        setState(() => _working = false);
-        final action = await showMobileBackupExportSheet(context: context);
-        if (!mounted || action == null) return;
-        setState(() => _working = true);
-        switch (action) {
-          case MobileBackupExportAction.saveToDevice:
-            savedTo = await PlatformFileOutput.saveToDevice(
-              filename: result.suggestedFilename,
-              bytes: result.bytes,
-              extension: 'biba',
-            );
-          case MobileBackupExportAction.share:
-            await PlatformFileOutput.shareFromTemp(
-              filename: result.suggestedFilename,
-              bytes: result.bytes,
-              mimeType: 'application/zip',
-              extension: 'biba',
-            );
-            savedTo = 'share';
-        }
-      } else {
-        savedTo = await PlatformFileOutput.saveViaDialog(
-          filename: result.suggestedFilename,
-          bytes: result.bytes,
-          extension: 'biba',
-        );
-      }
-      if (savedTo == null) return;
-      await ref.read(generalSettingsProvider.notifier).recordLocalBackupNow();
-      _toast(
-        savedTo == 'share' ? 'Backup ready to share' : 'Saved to $savedTo',
+      final message = await saveBackupCopy(
+        context,
+        ref,
+        onBusy: (busy) {
+          if (mounted) setState(() => _working = busy);
+        },
       );
+      if (message != null) _toast(message);
     } on Object catch (error) {
       _toast('Could not save the backup: $error', error: true);
-    } finally {
-      if (mounted) setState(() => _working = false);
     }
   }
 

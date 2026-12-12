@@ -2,6 +2,7 @@ import 'package:billing_baba/core/routing/app_routes.dart';
 import 'package:billing_baba/core/theme/app_theme.dart';
 import 'package:billing_baba/features/utilities/application/import_items_excel_provider.dart';
 import 'package:billing_baba/features/utilities/application/import_parties_excel_provider.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/hub_widgets.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_business_data_content.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/import_from_vyapar_shell.dart'
     show ImportBackupSource;
@@ -58,7 +59,8 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
 
   _FlowBuilder _catalogFlow(ImportCatalogKind kind) {
     if (kind == ImportCatalogKind.services) {
-      return (back) => ImportItemsExcelContent(onBack: back, servicesOnly: true);
+      return (back) =>
+          ImportItemsExcelContent(onBack: back, servicesOnly: true);
     }
     return (back) => ImportCatalogExcelContent(kind: kind, onBack: back);
   }
@@ -73,8 +75,8 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
   void _open(_FlowBuilder flow) => setState(() => _flow = flow);
   void _back() => setState(() => _flow = null);
 
-  List<_Option> get _partyOptions => [
-    _Option(
+  List<HubOption> get _partyOptions => [
+    HubOption(
       icon: Icons.table_chart_outlined,
       color: const Color(0xFF16A34A),
       title: 'From Excel',
@@ -84,7 +86,7 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
         _open((back) => ImportPartiesExcelContent(onBack: back));
       },
     ),
-    _Option(
+    HubOption(
       icon: Icons.storefront_outlined,
       color: const Color(0xFF7C3AED),
       title: 'From another business',
@@ -94,8 +96,8 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
     ),
   ];
 
-  List<_Option> get _itemOptions => [
-    _Option(
+  List<HubOption> get _itemOptions => [
+    HubOption(
       icon: Icons.qr_code_scanner_rounded,
       color: const Color(0xFF0EA5E9),
       title: 'Scan barcodes',
@@ -103,7 +105,7 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
       badge: 'Fastest',
       onTap: () => context.push(AppRoutes.utilitiesAddItemsBarcode),
     ),
-    _Option(
+    HubOption(
       icon: Icons.auto_stories_outlined,
       color: const Color(0xFFD97706),
       title: 'Billing Baba library',
@@ -112,7 +114,7 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
       text: 'Pick ready-made items by industry and brand.',
       onTap: () => _open((back) => ImportItemsLibraryContent(onBack: back)),
     ),
-    _Option(
+    HubOption(
       icon: Icons.table_chart_outlined,
       color: const Color(0xFF16A34A),
       title: 'From Excel',
@@ -122,7 +124,7 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
         _open((back) => ImportItemsExcelContent(onBack: back));
       },
     ),
-    _Option(
+    HubOption(
       icon: Icons.storefront_outlined,
       color: const Color(0xFF7C3AED),
       title: 'From another business',
@@ -132,29 +134,29 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
     ),
   ];
 
-  List<_Option> get _catalogOptions => [
-    _Option(
+  List<HubOption> get _catalogOptions => [
+    HubOption(
       icon: Icons.handyman_outlined,
       color: const Color(0xFF16A34A),
       title: 'Services',
       text: 'Upload a sheet of services with prices and tax.',
       onTap: () => _openCatalog(ImportCatalogKind.services),
     ),
-    _Option(
+    HubOption(
       icon: Icons.grid_view_rounded,
       color: const Color(0xFF0EA5E9),
       title: 'Categories',
       text: 'Upload a sheet of category names.',
       onTap: () => _openCatalog(ImportCatalogKind.categories),
     ),
-    _Option(
+    HubOption(
       icon: Icons.sell_outlined,
       color: const Color(0xFFD97706),
       title: 'Brands',
       text: 'Upload a sheet of brand names.',
       onTap: () => _openCatalog(ImportCatalogKind.brands),
     ),
-    _Option(
+    HubOption(
       icon: Icons.straighten_rounded,
       color: const Color(0xFF7C3AED),
       title: 'Units',
@@ -168,12 +170,12 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
     final flow = _flow;
     if (flow != null) return flow(_back);
 
-    final apps = _Section(
+    final apps = HubSection(
       title: 'Switch from another app',
       subtitle:
           'Parties, items, bills, payments, balances and stock, all in one '
           'go. Takes about 2 minutes.',
-      child: _Grid(
+      child: HubGrid(
         minTileWidth: 240,
         children: [
           for (final s in _sources)
@@ -186,28 +188,28 @@ class _ImportDataPageState extends ConsumerState<ImportDataPage> {
         ],
       ),
     );
-    final parties = _Section(
+    final parties = HubSection(
       title: 'Add parties',
       subtitle: 'Customers and suppliers, with their balances.',
-      child: _Grid(
+      child: HubGrid(
         minTileWidth: 240,
-        children: [for (final o in _partyOptions) _OptionTile(option: o)],
+        children: [for (final o in _partyOptions) HubOptionTile(option: o)],
       ),
     );
-    final items = _Section(
+    final items = HubSection(
       title: 'Add items',
       subtitle: 'Products and services, with prices, tax and stock.',
-      child: _Grid(
+      child: HubGrid(
         minTileWidth: 200,
-        children: [for (final o in _itemOptions) _OptionTile(option: o)],
+        children: [for (final o in _itemOptions) HubOptionTile(option: o)],
       ),
     );
-    final services = _Section(
+    final services = HubSection(
       title: 'Add services, categories, brands & units',
       subtitle: 'Set up your catalog from Excel sheets.',
-      child: _Grid(
+      child: HubGrid(
         minTileWidth: 200,
-        children: [for (final o in _catalogOptions) _OptionTile(option: o)],
+        children: [for (final o in _catalogOptions) HubOptionTile(option: o)],
       ),
     );
     final sections = switch (widget.focus) {
@@ -281,190 +283,6 @@ class _Hero extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-  });
-
-  final String title;
-  final String subtitle;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          subtitle,
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        child,
-      ],
-    );
-  }
-}
-
-/// Equal-width tiles, as many per row as fit, rows of equal height.
-class _Grid extends StatelessWidget {
-  const _Grid({required this.minTileWidth, required this.children});
-
-  final double minTileWidth;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        const gap = AppSpacing.lg;
-        final perRow = ((box.maxWidth + gap) / (minTileWidth + gap))
-            .floor()
-            .clamp(1, children.length);
-        final rows = <Widget>[];
-        for (var i = 0; i < children.length; i += perRow) {
-          final row = children.sublist(
-            i,
-            (i + perRow).clamp(0, children.length),
-          );
-          if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
-          rows.add(
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var j = 0; j < perRow; j++) ...[
-                    if (j > 0) const SizedBox(width: gap),
-                    Expanded(
-                      child: j < row.length ? row[j] : const SizedBox(),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }
-        return Column(children: rows);
-      },
-    );
-  }
-}
-
-/// A card that lifts and takes [accent] on hover.
-class _HoverCard extends StatefulWidget {
-  const _HoverCard({
-    required this.accent,
-    required this.onTap,
-    required this.builder,
-    this.featured = false,
-  });
-
-  /// Tinted with [accent] even at rest, to stand out a little.
-  final bool featured;
-  final Color accent;
-  final VoidCallback onTap;
-  final Widget Function(bool hover) builder;
-
-  @override
-  State<_HoverCard> createState() => _HoverCardState();
-}
-
-class _HoverCardState extends State<_HoverCard> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.card);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        transform: Matrix4.translationValues(0, _hover ? -3 : 0, 0),
-        decoration: BoxDecoration(
-          color: widget.featured ? null : AppColors.surface,
-          gradient: widget.featured
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.alphaBlend(
-                      widget.accent.withValues(alpha: 0.10),
-                      AppColors.surface,
-                    ),
-                    AppColors.surface,
-                  ],
-                )
-              : null,
-          borderRadius: radius,
-          border: Border.all(
-            color: _hover
-                ? widget.accent.withValues(alpha: 0.45)
-                : widget.featured
-                ? widget.accent.withValues(alpha: 0.35)
-                : importCardBorder,
-          ),
-          boxShadow: _hover
-              ? [
-                  BoxShadow(
-                    color: widget.accent.withValues(alpha: 0.14),
-                    blurRadius: 28,
-                    offset: const Offset(0, 12),
-                  ),
-                ]
-              : importCardShadow,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: widget.onTap,
-            child: widget.builder(_hover),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Arrow extends StatelessWidget {
-  const _Arrow({required this.hover, required this.accent});
-
-  final bool hover;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: hover ? accent : AppColors.chipBackground,
-      ),
-      child: Icon(
-        Icons.arrow_forward_rounded,
-        size: 17,
-        color: hover ? Colors.white : AppColors.textSecondary,
-      ),
-    );
-  }
-}
-
 class _SourceTile extends StatelessWidget {
   const _SourceTile({required this.source, required this.onTap});
 
@@ -473,7 +291,7 @@ class _SourceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _HoverCard(
+    return HubCard(
       accent: source.accent,
       onTap: onTap,
       builder: (hover) => Padding(
@@ -485,7 +303,7 @@ class _SourceTile extends StatelessWidget {
               children: [
                 ImportSourceLogo(source: source, size: 56),
                 const Spacer(),
-                _Arrow(hover: hover, accent: source.accent),
+                HubArrow(hover: hover, accent: source.accent),
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -511,93 +329,6 @@ class _SourceTile extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [for (final b in source.brings) ImportChip(label: b)],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Option {
-  const _Option({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.text,
-    required this.onTap,
-    this.badge,
-    this.featured = false,
-  });
-
-  final bool featured;
-
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String text;
-  final VoidCallback onTap;
-  final String? badge;
-}
-
-class _OptionTile extends StatelessWidget {
-  const _OptionTile({required this.option});
-
-  final _Option option;
-
-  @override
-  Widget build(BuildContext context) {
-    final o = option;
-    return _HoverCard(
-      accent: o.color,
-      featured: o.featured,
-      onTap: o.onTap,
-      builder: (hover) => Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: o.color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(o.icon, color: o.color, size: 22),
-                ),
-                const Spacer(),
-                if (o.badge != null)
-                  ImportChip(
-                    label: o.badge!,
-                    color: o.featured ? o.color : AppColors.success,
-                    background: o.featured
-                        ? o.color.withValues(alpha: 0.12)
-                        : AppColors.successSoft,
-                  )
-                else
-                  _Arrow(hover: hover, accent: o.color),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              o.title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              o.text,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: AppColors.textSecondary,
-              ),
             ),
           ],
         ),

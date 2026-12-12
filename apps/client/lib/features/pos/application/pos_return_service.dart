@@ -1,5 +1,4 @@
 import 'package:billing_baba/features/command_sync/application/command_sync_providers.dart';
-import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
 import 'package:billing_baba/features/pos/application/pos_sale_mapper.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
@@ -37,12 +36,11 @@ class PosReturnService {
     required PosSale originalSale,
     required List<ReturnItem> returnItems,
     required PaymentMode refundMode,
-    String? taxOption,
     String? godownId,
   }) async {
     final totalRefundAmount = returnItems.fold<double>(
       0,
-      (sum, item) => sum + item.lineTotal,
+      (sum, item) => sum + item.refundTotal,
     );
     return processReturnFromDocument(
       originalDocumentId: originalSale.id,
@@ -53,7 +51,9 @@ class PosReturnService {
       payments: [
         PaymentEntry(mode: refundMode, amount: totalRefundAmount),
       ],
-      taxOption: taxOption,
+      isInterState: originalSale.items.any(
+        (item) => (item.igstAmount ?? 0) > 0,
+      ),
       godownId: godownId,
     );
   }
@@ -65,7 +65,7 @@ class PosReturnService {
     required String? customerName,
     required List<ReturnItem> returnItems,
     required List<PaymentEntry> payments,
-    String? taxOption,
+    bool isInterState = false,
     String? godownId,
   }) async {
     if (returnItems.isEmpty) {
@@ -76,13 +76,10 @@ class PosReturnService {
 
     final totalRefundAmount = returnItems.fold<double>(
       0,
-      (sum, item) => sum + item.lineTotal,
+      (sum, item) => sum + item.refundTotal,
     );
 
-    final resolvedTaxOption = taxOption?.trim().isNotEmpty == true
-        ? taxOption!.trim()
-        : PosCartState.defaultTaxOption;
-
+    // Tax is saved line by line from the original sale's rates.
     final draftInput = SalesDocumentDraftInput(
       documentType: SalesDocumentType.salesReturn,
       documentSeries: SalesConstants.posReturnSeries,
@@ -90,21 +87,9 @@ class PosReturnService {
       convertedFromId: originalDocumentId,
       documentDate: DateTime.now(),
       godownId: godownId,
-      items: returnItems
-          .map(
-            (item) => SaleLineItem(
-              id: _uuid.v4(),
-              itemId: item.itemId,
-              itemName: item.name,
-              qty: item.quantity.toDouble(),
-              unit: item.unit,
-              pricePerUnit: double.tryParse(item.unitPrice) ?? 0,
-              discountPercent: 0,
-              mrp: double.tryParse(item.unitPrice) ?? 0,
-            ),
-          )
-          .toList(),
-      taxOption: resolvedTaxOption,
+      items: buildReturnSaleLines(returnItems),
+      taxOption: 'NONE',
+      isInterState: isInterState,
       notes: 'Return for $originalDocNumber',
     );
 
@@ -177,4 +162,51 @@ class PosReturnService {
     PaymentMode.card => 'card',
     PaymentMode.bank => 'bank_transfer',
   };
+}
+
+/// Return line for [returnQty] units of an original sale [line]: refunds the
+/// same share of what was charged, with the tax rate the sale applied.
+ReturnItem returnItemFromSaleLine(
+  PosSaleLineItem line, {
+  required int returnQty,
+}) {
+  final soldQty = line.quantity;
+  final chargedPerUnit = soldQty > 0
+      ? line.lineTotal / soldQty
+      : (line.unitPrice ?? 0);
+  final tax =
+      (line.cgstAmount ?? 0) + (line.sgstAmount ?? 0) + (line.igstAmount ?? 0);
+  final taxable = line.lineTotal - tax;
+  final rate = tax > 0 && taxable > 0 ? tax / taxable * 100 : 0.0;
+  return ReturnItem(
+    itemId: line.itemId ?? '',
+    name: line.name,
+    quantity: returnQty,
+    unit: line.unit ?? 'pcs',
+    unitPrice: (line.unitPrice ?? chargedPerUnit).toStringAsFixed(4),
+    lineTotal: chargedPerUnit * returnQty,
+    taxPercent: double.parse(rate.toStringAsFixed(2)),
+  );
+}
+
+/// Sale-return document lines for [returnItems], priced at what was actually
+/// charged per unit and taxed at each line's original rate.
+List<SaleLineItem> buildReturnSaleLines(List<ReturnItem> returnItems) {
+  return [
+    for (final item in returnItems)
+      SaleLineItem(
+        id: _uuid.v4(),
+        itemId: item.itemId,
+        itemName: item.name,
+        qty: item.quantity.toDouble(),
+        unit: item.unit,
+        pricePerUnit: item.quantity > 0
+            ? item.lineTotal / item.quantity
+            : (double.tryParse(item.unitPrice) ?? 0),
+        discountPercent: 0,
+        taxPercent: item.taxPercent,
+        priceIsTaxInclusive: item.priceIsTaxInclusive,
+        mrp: double.tryParse(item.unitPrice) ?? 0,
+      ),
+  ];
 }

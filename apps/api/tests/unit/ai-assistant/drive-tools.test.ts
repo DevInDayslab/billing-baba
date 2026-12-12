@@ -10,6 +10,7 @@ import {
   searchTerms,
 } from '../../../src/modules/ai-assistant/tools/drive-tools';
 import { DriveService } from '../../../src/modules/drive/drive.service';
+import { DriveLibraryService } from '../../../src/modules/drive/drive-library.service';
 import { AttachmentHold } from '../../../src/modules/media/attachment-hold';
 import { asProvider, FakeDriveStore, FakeProvider } from '../drive/fakes';
 
@@ -58,6 +59,7 @@ class MemStore implements PendingActionStore {
 }
 
 let drive: DriveService;
+let library: DriveLibraryService;
 let store: MemStore;
 let hold: AttachmentHold;
 let sentFiles: { phone: string; url: string; caption: string }[];
@@ -65,14 +67,13 @@ let registry: ToolRegistry;
 let sendOk = true;
 
 beforeEach(() => {
-  drive = new DriveService(
-    new FakeDriveStore(),
-    asProvider(new FakeProvider()),
-    {
-      environment: 'test' as never,
-      quotaBytes: 10_000,
-    },
-  );
+  const files = new FakeDriveStore();
+  const provider = new FakeProvider();
+  drive = new DriveService(files, asProvider(provider), {
+    environment: 'test' as never,
+    quotaBytes: 10_000,
+  });
+  library = new DriveLibraryService(files, asProvider(provider));
   store = new MemStore();
   hold = new AttachmentHold();
   sentFiles = [];
@@ -239,14 +240,18 @@ describe('drive tools', () => {
     );
     expect(prepared.ok).toBe(true);
     expect(store.actions[0]?.kind).toBe('delete_drive_file');
+    expect(store.actions[0]?.previewText).toContain(
+      'It moves to Trash and is removed for good after 30 days.',
+    );
     expect(await drive.get(ctx, s.file.id)).not.toBeNull();
 
     const confirm = new ConfirmationService(
       store,
       {} as never,
       undefined,
-      drive,
+      library,
     );
+    const before = (await drive.usage('acc1')).usedBytes;
     const cancelled = await confirm.handle(ctx.phoneE164, '3');
     expect(cancelled?.kind).toBe('cancelled');
     expect(await drive.get(ctx, s.file.id)).not.toBeNull();
@@ -257,9 +262,11 @@ describe('drive tools', () => {
       ctx,
     );
     const done = await confirm.handle(ctx.phoneE164, '1');
-    expect(done?.kind).toBe('done');
+    expect(done?.reply).toContain('to Trash in your Drive.');
     expect(await drive.get(ctx, s.file.id)).toBeNull();
-    expect((await drive.usage('acc1')).usedBytes).toBe(0);
+    const [kept] = (await library.tree(ctx)).files;
+    expect(kept?.trashedAt).not.toBeNull();
+    expect((await drive.usage('acc1')).usedBytes).toBe(before);
   });
 
   test("cannot prepare deleting another business's file", async () => {

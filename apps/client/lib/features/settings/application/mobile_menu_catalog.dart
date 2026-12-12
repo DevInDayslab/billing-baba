@@ -241,8 +241,8 @@ abstract final class MobileMenuCatalog {
     ),
     const MobileMenuItem(
       id: 'export-items',
-      title: 'Export Items',
-      subtitle: 'Export all items to Excel',
+      title: 'Export',
+      subtitle: 'Send to Tally or download Excel',
       icon: LucideIcons.download,
       route: AppRoutes.utilitiesExportItems,
       section: MobileMenuSection.utilities,

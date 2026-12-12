@@ -52,6 +52,24 @@ Future<CompanyPasscodeResult> confirmCompanyPasscode(
       : CompanyPasscodeResult.denied;
 }
 
+/// Opens [businessId] after [confirmCompanyPasscode], so the lock screen does
+/// not ask for the passcode that was just entered.
+Future<void> openVerifiedCompany(
+  ProviderContainer container, {
+  required String businessId,
+  required CompanyPasscodeResult passcode,
+}) async {
+  final lock = container.read(appLockProvider.notifier);
+  final ticket = lock.beginTemporaryAccess(
+    passcode == CompanyPasscodeResult.verified ? businessId : null,
+  );
+  try {
+    await container.read(authProvider.notifier).selectBusiness(businessId);
+  } finally {
+    if (ticket != null) lock.endTemporaryAccess(ticket);
+  }
+}
+
 /// Runs a company-list [action] that works on [businessId]'s data without
 /// opening the company: asks for its passcode first and puts the session back
 /// afterwards. Returns null when the action did not run.

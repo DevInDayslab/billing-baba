@@ -27,7 +27,8 @@ const MODE_LABEL: Record<PaymentPayload['mode'], string> = {
 
 /** What the Drive delete confirmation needs from Billing Baba Drive. */
 export interface DriveRemover {
-  remove(
+  /** Moves the file to Trash; null when it is not there. */
+  trashFile(
     scope: { accountId: string; businessId: string },
     fileId: string,
   ): Promise<{ title: string; fileSize: number } | null>;
@@ -272,7 +273,7 @@ export class ConfirmationService {
         case 'delete_drive_file': {
           const d = action.payload as DriveDeletePayload;
           const removed = this.drive
-            ? await this.drive.remove(ctx, d.fileId)
+            ? await this.drive.trashFile(ctx, d.fileId)
             : null;
           if (!removed) {
             await this.store.complete(action.id, { deleted: false });
@@ -284,7 +285,7 @@ export class ConfirmationService {
           await this.store.complete(action.id, { deleted: true });
           return {
             kind: 'done',
-            reply: `🗑️ Deleted "${removed.title}" from your Drive.`,
+            reply: `🗑️ Moved "${removed.title}" to Trash in your Drive.`,
           };
         }
         case 'replace_document': {

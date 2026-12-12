@@ -1,4 +1,5 @@
 import 'package:billing_baba/features/purchases/models/purchase_bill_form_model.dart';
+import 'package:billing_baba/shared/tax/gst_supply.dart';
 import 'package:billing_baba/shared/utils/date_time_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -45,10 +46,13 @@ Map<String, dynamic> buildPurchaseLineRowPayload({
   required String itemId,
   required PurchaseLineItem item,
   required int sortOrder,
+  bool isInterState = false,
 }) {
-  final taxType = item.taxPercent > 0 ? 'cgst_sgst' : 'none';
-  final lineTax = item.lineTax;
-  final halfTax = purchaseMoney(lineTax / 2);
+  final gst = splitLineGst(
+    lineTax: item.lineTax,
+    taxPercent: item.taxPercent,
+    interState: isInterState,
+  );
 
   return {
     'purchase_document_id': purchaseDocumentId,
@@ -57,11 +61,11 @@ Map<String, dynamic> buildPurchaseLineRowPayload({
     'unit': item.unit,
     'unit_price': purchaseMoney(item.pricePerUnit),
     'discount_amount': '0',
-    'tax_type': taxType,
+    'tax_type': gst.taxType,
     'tax_rate': purchaseMoney(item.taxPercent),
-    'cgst_amount': halfTax,
-    'sgst_amount': halfTax,
-    'igst_amount': '0',
+    'cgst_amount': purchaseMoney(gst.cgst),
+    'sgst_amount': purchaseMoney(gst.sgst),
+    'igst_amount': purchaseMoney(gst.igst),
     'line_total': purchaseMoney(item.amount),
     'sort_order': sortOrder,
     ...purchaseLineBatchPayload(item),

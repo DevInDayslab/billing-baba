@@ -11,6 +11,8 @@ import {
   parseAppPrintSettings,
   SERVER_DEFAULT_PRINT,
 } from '../invoice-artifacts/app-template.renderer';
+import { loadBillItemExtras } from '../invoice-artifacts/bill-item-extras';
+import { isBillingBabaTemplate } from '../invoice-artifacts/billingbaba-templates.renderer';
 import {
   type CommercialData,
   STATE_NAMES,
@@ -21,6 +23,7 @@ import {
   InvoiceDocumentPdfRenderer,
   type InvoicePrintPrefs,
   type InvoiceTemplateId,
+  parseInvoiceTemplateId,
 } from '../invoice-artifacts/invoice-document.pdf-renderer';
 import { PaymentQrService } from '../invoice-artifacts/payment-qr.service';
 import { InvoiceShareRepository } from '../invoice-share/invoice-share.repository';
@@ -225,6 +228,39 @@ export class GeneratedDocumentPdfGenerator {
       }
     }
 
+    const templateId = await this.loadTemplateId(businessId);
+    const commercial = await this.buildCommercial({
+      businessId,
+      company,
+      party,
+      document,
+      lines,
+      docNumber,
+    });
+    if (isBillingBabaTemplate(templateId)) {
+      const extras = await loadBillItemExtras(
+        this.db,
+        businessId,
+        lines.map((l) => l.itemId),
+        templateId === 'photoQuotation'
+          ? (assetId) => this.loadLogoDataUrl(businessId, assetId)
+          : undefined,
+      );
+      commercial.lines = commercial.lines.map((line, i) => {
+        const e = extras.get(lines[i]?.itemId ?? '');
+        return { ...line, code: e?.code, mrp: e?.mrp, imageSrc: e?.imageSrc };
+      });
+      // Only invoices are paid against; not quotations, orders or challans.
+      if (
+        ['tax_invoice', 'bill_of_supply', 'normal_invoice', 'pos'].includes(
+          document.documentType,
+        )
+      ) {
+        commercial.paidAmount = paidAmount;
+        commercial.dueAmount = balance;
+      }
+    }
+
     const model: InvoiceDocumentModel = {
       documentTitle: documentTitleFor(document.documentType),
       print: await this.loadPrintPrefs(businessId),
@@ -234,15 +270,8 @@ export class GeneratedDocumentPdfGenerator {
         businessId,
         company.signatureMediaAssetId ?? null,
       ),
-      templateId: await this.loadTemplateId(businessId),
-      commercial: await this.buildCommercial({
-        businessId,
-        company,
-        party,
-        document,
-        lines,
-        docNumber,
-      }),
+      templateId,
+      commercial,
       companyName: company.name,
       companyAddress: company.address,
       companyPhone: company.phone,
@@ -314,9 +343,7 @@ export class GeneratedDocumentPdfGenerator {
         .limit(1);
       const id = (row?.prefs as Record<string, unknown> | null)
         ?.invoice_template as { id?: unknown } | undefined;
-      return id?.id === 'commercial' || id?.id === 'modern'
-        ? id.id
-        : 'standard';
+      return parseInvoiceTemplateId(id?.id);
     } catch {
       return 'standard';
     }
@@ -461,6 +488,9 @@ export class GeneratedDocumentPdfGenerator {
         discount: l.discountAmount,
         taxRate: String(Number.parseFloat(l.taxRate) || 0),
         amount: l.lineTotal,
+        cgst: l.cgstAmount,
+        sgst: l.sgstAmount,
+        igst: l.igstAmount,
       })),
       subtotal: document.subtotal,
       discountTotal: document.discountTotal,

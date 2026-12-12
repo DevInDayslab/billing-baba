@@ -37,6 +37,7 @@ class InventoryItem {
     this.pricingForm = const PricingFormSnapshot(),
     this.openingStockBatches = const [],
     this.customFieldValues = const [],
+    this.customFieldSlots = const [],
   });
 
   final String id;
@@ -44,6 +45,9 @@ class InventoryItem {
   /// Non-empty user-defined custom field values (colour, material, ...).
   /// Indexed by the search engine so they can be found from the item list.
   final List<String> customFieldValues;
+
+  /// Custom field values by slot index, including empty slots.
+  final List<String> customFieldSlots;
   final String name;
   final ItemType type;
   final double? quantity;
@@ -117,6 +121,7 @@ class InventoryItem {
     PricingFormSnapshot? pricingForm,
     List<OpeningStockBatchRow>? openingStockBatches,
     List<String>? customFieldValues,
+    List<String>? customFieldSlots,
   }) {
     return InventoryItem(
       id: id ?? this.id,
@@ -154,6 +159,7 @@ class InventoryItem {
       pricingForm: pricingForm ?? this.pricingForm,
       openingStockBatches: openingStockBatches ?? this.openingStockBatches,
       customFieldValues: customFieldValues ?? this.customFieldValues,
+      customFieldSlots: customFieldSlots ?? this.customFieldSlots,
     );
   }
 }

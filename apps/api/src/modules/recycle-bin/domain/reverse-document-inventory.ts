@@ -47,3 +47,41 @@ export async function reverseInventoryForDocument(
     });
   }
 }
+
+/**
+ * The godown each item's stock originally moved through for a document, so a
+ * restore puts quantities back where they came from instead of the default
+ * godown.
+ */
+export async function findOriginalGodownByItem(
+  tx: DbTransaction,
+  params: {
+    businessId: string;
+    referenceType: 'sales_documents' | 'purchase_documents';
+    referenceId: string;
+  },
+): Promise<Map<string, string>> {
+  const movements = await tx
+    .select({
+      itemId: inventoryMovements.itemId,
+      godownId: inventoryMovements.godownId,
+    })
+    .from(inventoryMovements)
+    .where(
+      and(
+        eq(inventoryMovements.businessId, params.businessId),
+        eq(inventoryMovements.referenceType, params.referenceType),
+        eq(inventoryMovements.referenceId, params.referenceId),
+      ),
+    )
+    .orderBy(inventoryMovements.createdAt);
+
+  const byItem = new Map<string, string>();
+  for (const movement of movements) {
+    // Keep the earliest movement: that is the original finalize.
+    if (!byItem.has(movement.itemId)) {
+      byItem.set(movement.itemId, movement.godownId);
+    }
+  }
+  return byItem;
+}

@@ -25,6 +25,7 @@ import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_si
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_time_dropdown.dart';
 import 'package:billing_baba/shared/navigation/transaction_detail_navigation.dart';
 import 'package:billing_baba/shared/widgets/share_menu_button.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_form_header_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -204,12 +205,103 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        SaleFormHeaderCard(
+          fields: [
+            SaleFormHeaderField(
+              width: 170,
+              label: 'Expense No',
+              child: _ExpenseTextField(
+                compact: true,
+                initialValue: resolveDocumentNumberDisplay(
+                  documentId: form.expenseId,
+                  currentNumber: form.expenseNumber,
+                  preview: watchDocumentNumberPreview(
+                    ref,
+                    expenseDocumentSeries,
+                  ),
+                ),
+                hintText: 'Expense number',
+                readOnly: true,
+                onChanged: (_) {},
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 170,
+              label: form.gstEnabled ? 'Bill Date' : 'Date',
+              child: SaleSingleDatePickerAnchor(
+                key: _expenseDatePickerKey,
+                selectedDate: form.expenseDate,
+                onDateSelected: notifier.updateExpenseDate,
+                child: _PickerField(
+                  compact: true,
+                  value: form.expenseDate != null
+                      ? formatSaleSingleDate(form.expenseDate)
+                      : 'Select Date',
+                  icon: Icons.calendar_today_outlined,
+                  isPlaceholder: form.expenseDate == null,
+                  onTap: () => _expenseDatePickerKey.currentState?.toggle(),
+                ),
+              ),
+            ),
+            SaleFormHeaderField(
+              width: 120,
+              label: 'Time',
+              child: SaleTimeDropdown(
+                compact: true,
+                value: form.expenseTime,
+                hasError: form.expenseTime == null,
+                onSelected: notifier.updateExpenseTime,
+              ),
+            ),
+            if (form.gstEnabled) ...[
+              SaleFormHeaderField(
+                width: 180,
+                label: 'Payment Terms',
+                child: SaleGenericSelectDropdown(
+                  compact: true,
+                  value: form.paymentTerms,
+                  options: purchasePaymentTerms,
+                  hintText: 'Select terms',
+                  onSelected: notifier.updatePaymentTerms,
+                ),
+              ),
+              SaleFormHeaderField(
+                width: 170,
+                label: 'Due Date',
+                child: SaleSingleDatePickerAnchor(
+                  key: _dueDatePickerKey,
+                  selectedDate: form.dueDate,
+                  onDateSelected: notifier.updateDueDate,
+                  child: _PickerField(
+                    compact: true,
+                    value: form.dueDate != null
+                        ? formatSaleSingleDate(form.dueDate)
+                        : 'Select Date',
+                    icon: Icons.calendar_today_outlined,
+                    isPlaceholder: form.dueDate == null,
+                    onTap: () => _dueDatePickerKey.currentState?.toggle(),
+                  ),
+                ),
+              ),
+              SaleFormHeaderField(
+                width: 190,
+                label: 'State of supply',
+                child: SaleIndianStateSelectDropdown(
+                  compact: true,
+                  value: form.stateOfSupply,
+                  onSelected: notifier.updateStateOfSupply,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: _sectionGap),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (form.gstEnabled)
+            if (form.gstEnabled) ...[
               Expanded(
-                flex: 2,
+                flex: 4,
                 child: _LabeledField(
                   label: 'Search by Name/Phone *',
                   child: BillingNamePartySearchField(
@@ -225,9 +317,10 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                   ),
                 ),
               ),
-            if (form.gstEnabled) const SizedBox(width: _sectionGap),
+              const SizedBox(width: _sectionGap),
+            ],
             Expanded(
-              flex: form.gstEnabled ? 2 : 3,
+              flex: 4,
               child: _LabeledField(
                 label: 'Expense Category *',
                 child: ExpenseCategoryDropdown(
@@ -238,107 +331,9 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                 ),
               ),
             ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: 'Expense No',
-                child: _ExpenseTextField(
-                  initialValue: resolveDocumentNumberDisplay(
-                    documentId: form.expenseId,
-                    currentNumber: form.expenseNumber,
-                    preview: watchDocumentNumberPreview(
-                      ref,
-                      expenseDocumentSeries,
-                    ),
-                  ),
-                  hintText: 'Expense number',
-                  readOnly: true,
-                  onChanged: (_) {},
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: form.gstEnabled ? 'Bill Date' : 'Date',
-                child: SaleSingleDatePickerAnchor(
-                  key: _expenseDatePickerKey,
-                  selectedDate: form.expenseDate,
-                  onDateSelected: notifier.updateExpenseDate,
-                  child: _PickerField(
-                    value: form.expenseDate != null
-                        ? formatSaleSingleDate(form.expenseDate)
-                        : 'Select Date',
-                    icon: Icons.calendar_today_outlined,
-                    isPlaceholder: form.expenseDate == null,
-                    onTap: () => _expenseDatePickerKey.currentState?.toggle(),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: _sectionGap),
-            Expanded(
-              child: _LabeledField(
-                label: 'Time',
-                child: SaleTimeDropdown(
-                  value: form.expenseTime,
-                  hasError: form.expenseTime == null,
-                  onSelected: notifier.updateExpenseTime,
-                ),
-              ),
-            ),
+            const Expanded(flex: 8, child: SizedBox.shrink()),
           ],
         ),
-        if (form.gstEnabled) ...[
-          const SizedBox(height: _sectionGap),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 2,
-                child: _LabeledField(
-                  label: 'Payment Terms',
-                  child: SaleGenericSelectDropdown(
-                    value: form.paymentTerms,
-                    options: purchasePaymentTerms,
-                    hintText: 'Select terms',
-                    onSelected: notifier.updatePaymentTerms,
-                  ),
-                ),
-              ),
-              const SizedBox(width: _sectionGap),
-              Expanded(
-                child: _LabeledField(
-                  label: 'Due Date',
-                  child: SaleSingleDatePickerAnchor(
-                    key: _dueDatePickerKey,
-                    selectedDate: form.dueDate,
-                    onDateSelected: notifier.updateDueDate,
-                    child: _PickerField(
-                      value: form.dueDate != null
-                          ? formatSaleSingleDate(form.dueDate)
-                          : 'Select Date',
-                      icon: Icons.calendar_today_outlined,
-                      isPlaceholder: form.dueDate == null,
-                      onTap: () => _dueDatePickerKey.currentState?.toggle(),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: _sectionGap),
-              Expanded(
-                flex: 2,
-                child: _LabeledField(
-                  label: 'State of supply',
-                  child: SaleIndianStateSelectDropdown(
-                    value: form.stateOfSupply,
-                    onSelected: notifier.updateStateOfSupply,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }
@@ -530,12 +525,14 @@ class _ExpenseTextField extends StatefulWidget {
     required this.onChanged,
     this.hintText,
     this.readOnly = false,
+    this.compact = false,
   });
 
   final String initialValue;
   final ValueChanged<String> onChanged;
   final String? hintText;
   final bool readOnly;
+  final bool compact;
 
   @override
   State<_ExpenseTextField> createState() => _ExpenseTextFieldState();
@@ -569,11 +566,14 @@ class _ExpenseTextFieldState extends State<_ExpenseTextField> {
   Widget build(BuildContext context) {
     return TextField(
       controller: _controller,
-      style: saleFieldTextStyle,
+      style: saleFieldTextStyle.copyWith(
+        fontSize: widget.compact ? 13 : 14,
+      ),
       readOnly: widget.readOnly,
       decoration: buildSaleFieldDecoration(
         hint: widget.hintText,
         filled: widget.readOnly,
+        compact: widget.compact,
       ),
       onChanged: widget.onChanged,
     );
@@ -586,23 +586,27 @@ class _PickerField extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.isPlaceholder = false,
+    this.compact = false,
   });
 
   final String value;
   final IconData icon;
   final VoidCallback onTap;
   final bool isPlaceholder;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return SaleFieldTrigger(
       onTap: onTap,
+      compact: compact,
       child: Row(
         children: [
           Expanded(
             child: Text(
               value,
               style: saleFieldTextStyle.copyWith(
+                fontSize: compact ? 13 : 14,
                 color: isPlaceholder ? saleFieldErrorColor : null,
               ),
               overflow: TextOverflow.ellipsis,

@@ -1,30 +1,40 @@
 import 'dart:typed_data';
 
 import 'package:barcode/barcode.dart';
-import 'package:billing_baba/features/utilities/application/barcode_label_sheet_layout.dart';
+import 'package:billing_baba/features/utilities/application/barcode_label_fit.dart';
 import 'package:billing_baba/features/utilities/models/barcode_label_entry.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-/// Builds print-ready PDF sheets for barcode labels.
+/// A label that cannot be printed legibly at the chosen size.
+class BarcodeLabelFitException implements Exception {
+  const BarcodeLabelFitException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Builds print-ready PDF pages for barcode labels.
 class BarcodeLabelPdfBuilder {
   const BarcodeLabelPdfBuilder._();
-
-  static final Barcode _code128 = Barcode.code128();
 
   static Future<Uint8List> build({
     required List<BarcodeLabelEntry> entries,
     required BarcodeLabelLayout layout,
   }) async {
-    final doc = pw.Document();
-    final expanded = <BarcodeLabelEntry>[];
+    final labels = <(BarcodeLabelEntry, BarcodeLabelFit)>[];
     for (final entry in entries) {
+      final fit = fitBarcodeLabel(entry: entry, layout: layout);
+      if (fit.problem != null) throw BarcodeLabelFitException(fit.problem!);
       for (var i = 0; i < entry.labelCount; i++) {
-        expanded.add(entry);
+        labels.add((entry, fit));
       }
     }
 
-    if (expanded.isEmpty) {
+    final doc = pw.Document();
+    if (labels.isEmpty) {
       doc.addPage(
         pw.Page(
           pageFormat: layout.pageFormat,
@@ -34,46 +44,24 @@ class BarcodeLabelPdfBuilder {
       return doc.save();
     }
 
-    final sheet = BarcodeLabelSheetLayout(
-      pageFormat: layout.pageFormat,
-      labelWidthMm: layout.widthMm,
-      labelHeightMm: layout.heightMm,
-    );
-
-    final labelWidth = layout.widthMm * PdfPageFormat.mm;
-    final labelHeight = layout.heightMm * PdfPageFormat.mm;
-    var index = 0;
-
-    while (index < expanded.length) {
-      final widgets = <pw.Widget>[];
-
-      for (var row = 0; row < sheet.rows && index < expanded.length; row++) {
-        for (
-          var col = 0;
-          col < sheet.columns && index < expanded.length;
-          col++
-        ) {
-          final entry = expanded[index];
-          widgets.add(
-            pw.Positioned(
-              left: sheet.labelLeftMm(col) * PdfPageFormat.mm,
-              top: sheet.labelTopMm(row) * PdfPageFormat.mm,
-              child: pw.SizedBox(
-                width: labelWidth,
-                height: labelHeight,
-                child: _labelWidget(entry, labelWidth, labelHeight),
-              ),
-            ),
-          );
-          index++;
-        }
-      }
-
+    const mm = PdfPageFormat.mm;
+    final perPage = layout.labelsPerPage;
+    for (var start = 0; start < labels.length; start += perPage) {
+      final page = labels.skip(start).take(perPage).toList();
       doc.addPage(
         pw.Page(
           pageFormat: layout.pageFormat,
           margin: pw.EdgeInsets.zero,
-          build: (context) => pw.Stack(children: widgets),
+          build: (_) => pw.Stack(
+            children: [
+              for (var i = 0; i < page.length; i++)
+                pw.Positioned(
+                  left: layout.leftMm(i % layout.across) * mm,
+                  top: layout.topMm(i ~/ layout.across) * mm,
+                  child: _labelWidget(page[i].$1, page[i].$2, layout),
+                ),
+            ],
+          ),
         ),
       );
     }
@@ -83,66 +71,64 @@ class BarcodeLabelPdfBuilder {
 
   static pw.Widget _labelWidget(
     BarcodeLabelEntry entry,
-    double width,
-    double height,
+    BarcodeLabelFit fit,
+    BarcodeLabelLayout layout,
   ) {
-    final barcodeData = entry.itemCode.trim();
-    final showBarcode = !entry.noBarcode && barcodeData.isNotEmpty;
-    final lines = [
-      if (entry.line1.trim().isNotEmpty) entry.line1.trim(),
-      if (entry.line2.trim().isNotEmpty) entry.line2.trim(),
-      if (entry.line3.trim().isNotEmpty) entry.line3.trim(),
-      if (entry.line4.trim().isNotEmpty) entry.line4.trim(),
-    ];
+    final width = layout.widthMm * PdfPageFormat.mm;
+    final textWidth = width - fit.padding * 2;
+
+    pw.Widget row(String text, double size, {pw.TextStyle? style}) {
+      return pw.SizedBox(
+        width: textWidth,
+        height: BarcodeLabelFit.rowHeight(size),
+        child: pw.FittedBox(
+          fit: pw.BoxFit.scaleDown,
+          child: pw.Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            style: (style ?? const pw.TextStyle()).copyWith(fontSize: size),
+          ),
+        ),
+      );
+    }
 
     return pw.Container(
       width: width,
-      height: height,
-      padding: const pw.EdgeInsets.symmetric(horizontal: 2, vertical: 1.5),
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.grey300, width: 0.3),
-      ),
+      height: layout.heightMm * PdfPageFormat.mm,
+      padding: pw.EdgeInsets.all(fit.padding),
+      // Sheets get a faint cut guide; on rolls it would print as a box.
+      decoration: layout.media == BarcodeMedia.a4Sheet
+          ? pw.BoxDecoration(
+              border: pw.Border.all(color: PdfColors.grey300, width: 0.3),
+            )
+          : null,
       child: pw.Column(
         mainAxisAlignment: pw.MainAxisAlignment.center,
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          if (entry.header.trim().isNotEmpty)
-            pw.Text(
-              entry.header.trim(),
-              textAlign: pw.TextAlign.center,
-              maxLines: 1,
-              style: pw.TextStyle(
-                fontSize: 6,
-                fontStyle: pw.FontStyle.italic,
-              ),
+          if (fit.header.isNotEmpty)
+            row(
+              fit.header,
+              fit.headerFontSize,
+              style: pw.TextStyle(fontStyle: pw.FontStyle.italic),
             ),
-          if (showBarcode) ...[
-            pw.SizedBox(height: 1),
+          if (fit.showBarcode) ...[
+            pw.SizedBox(height: BarcodeLabelFit.barGap),
             pw.BarcodeWidget(
-              barcode: _code128,
-              data: barcodeData,
-              width: width - 6,
-              height: height * 0.38,
+              barcode: Barcode.code128(),
+              data: entry.itemCode.trim(),
+              width: fit.barWidth,
+              height: fit.barHeight,
               drawText: false,
             ),
-            pw.SizedBox(height: 1),
-            pw.Text(
-              barcodeData,
-              textAlign: pw.TextAlign.center,
-              maxLines: 1,
-              style: pw.TextStyle(
-                fontSize: 7,
-                fontWeight: pw.FontWeight.bold,
-              ),
+            pw.SizedBox(height: BarcodeLabelFit.barGap),
+            row(
+              entry.itemCode.trim(),
+              fit.codeFontSize,
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
             ),
           ],
-          for (final line in lines)
-            pw.Text(
-              line,
-              textAlign: pw.TextAlign.center,
-              maxLines: 1,
-              style: const pw.TextStyle(fontSize: 5.5),
-            ),
+          for (final line in fit.lines) row(line, fit.lineFontSize),
         ],
       ),
     );

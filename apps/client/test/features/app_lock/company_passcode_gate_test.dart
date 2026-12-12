@@ -14,6 +14,8 @@ import 'package:billing_baba/features/app_lock/presentation/company_passcode_gat
 import 'package:billing_baba/features/auth/application/auth_provider.dart';
 import 'package:billing_baba/features/auth/models/auth_session.dart';
 import 'package:billing_baba/features/auth/models/auth_user.dart';
+import 'package:billing_baba/features/business/models/business_model.dart';
+import 'package:billing_baba/features/settings/presentation/desktop/widgets/transaction_firm_dropdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,6 +86,7 @@ class _FakeAuth extends Auth {
 Future<ProviderContainer> _pumpApp(
   WidgetTester tester, {
   bool isOnline = true,
+  Widget home = const Scaffold(body: Text('company list')),
 }) async {
   final storage = _MemoryStorage();
   final repo = AppLockRepository(storage, 'locked');
@@ -113,7 +116,7 @@ Future<ProviderContainer> _pumpApp(
             const AppLockOverlay(),
           ],
         ),
-        home: const Scaffold(body: Text('company list')),
+        home: home,
       ),
     ),
   );
@@ -263,5 +266,94 @@ void main() {
     expect(container.read(appLockProvider).isGating, isTrue);
     await tester.pumpAndSettle();
     expect(container.read(appLockProvider).status, AppLockStatus.locked);
+  });
+
+  group('firm dropdown', () {
+    Future<List<String>> pickFirm(WidgetTester tester, String name) async {
+      final picked = <String>[];
+      await _pumpApp(
+        tester,
+        home: Scaffold(
+          body: TransactionFirmDropdown(
+            businesses: const [
+              BusinessModel(
+                id: 'open',
+                name: 'Open Store',
+                syncStatus: SyncStatus.off,
+              ),
+              BusinessModel(
+                id: 'locked',
+                name: 'Locked Store',
+                syncStatus: SyncStatus.off,
+              ),
+            ],
+            selectedFirmId: name == 'Open Store' ? 'locked' : 'open',
+            fallbackName: '',
+            decoration: const InputDecoration(),
+            onSelected: picked.add,
+          ),
+        ),
+      );
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name).last);
+      await tester.pumpAndSettle();
+      return picked;
+    }
+
+    testWidgets('a locked firm is selected only with its passcode', (
+      tester,
+    ) async {
+      final picked = await pickFirm(tester, 'Locked Store');
+      expect(find.text('Enter the passcode of Locked Store.'), findsOneWidget);
+      expect(picked, isEmpty);
+
+      await _enterPin(tester, '1111');
+
+      expect(picked, ['locked']);
+    });
+
+    testWidgets('cancelling keeps the previous firm', (tester) async {
+      final picked = await pickFirm(tester, 'Locked Store');
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(picked, isEmpty);
+      expect(
+        tester
+            .widget<DropdownButton<String>>(
+              find.byType(DropdownButton<String>),
+            )
+            .value,
+        'open',
+      );
+    });
+
+    testWidgets('a firm without a passcode is selected at once', (
+      tester,
+    ) async {
+      final picked = await pickFirm(tester, 'Open Store');
+
+      expect(find.text('Enter passcode'), findsNothing);
+      expect(picked, ['open']);
+    });
+  });
+
+  testWidgets('switching to a verified company does not ask twice', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester);
+
+    await openVerifiedCompany(
+      container,
+      businessId: 'locked',
+      passcode: CompanyPasscodeResult.verified,
+    );
+    await tester.pumpAndSettle();
+
+    expect(_authStatus(container), AuthStatus.authenticated);
+    expect(container.read(appLockProvider).status, AppLockStatus.unlocked);
+    expect(find.text('Enter passcode'), findsNothing);
   });
 }

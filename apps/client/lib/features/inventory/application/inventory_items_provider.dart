@@ -576,6 +576,10 @@ class InventoryItems extends _$InventoryItems {
       final service = await ref.read(inventoryServiceProvider.future);
       final outcome = await service.bulkUpdateItemRows(drafts: drafts);
       if (outcome.updatedIds.isNotEmpty) {
+        if (drafts.any((draft) => draft.wholesalePriceChanged)) {
+          ref.invalidate(itemTierPricesProvider);
+          await ref.read(itemTierPricesProvider.future);
+        }
         await refresh();
         invalidateDashboard(ref);
         for (final id in outcome.updatedIds) {

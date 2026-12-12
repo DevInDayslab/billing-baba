@@ -6,12 +6,14 @@ import 'package:billing_baba/features/app_lock/application/app_lock_settings_act
 import 'package:billing_baba/features/app_lock/application/device_passcode_provider.dart';
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/business/models/business_model.dart';
+import 'package:billing_baba/features/sales/application/firm_prefix_settings.dart';
 import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_settings.dart';
 import 'package:billing_baba/features/sales/presentation/mobile/widgets/sale_invoice_settings_subpages.dart';
 import 'package:billing_baba/features/settings/models/transaction_settings_info_catalog.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/general_settings_form_widgets.dart';
 import 'package:billing_baba/features/sales/models/transaction_form_extras.dart';
+import 'package:billing_baba/features/settings/presentation/desktop/widgets/transaction_firm_dropdown.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/transaction_settings_editors.dart';
 import 'package:billing_baba/features/settings/presentation/desktop/widgets/transaction_settings_form_widgets.dart';
 import 'package:billing_baba/features/settings/presentation/settings_scroll_insets.dart';
@@ -42,17 +44,6 @@ class DesktopTransactionSettingsScreen extends ConsumerStatefulWidget {
 
   /// Mobile: single scroll column with all tab bodies (no inner tab bar).
   final bool stackSections;
-
-  static String firmName(
-    List<BusinessModel> businesses,
-    String selectedId,
-    SaleInvoiceSettings settings,
-  ) {
-    for (final b in businesses) {
-      if (b.id == selectedId) return b.name;
-    }
-    return 'Current firm';
-  }
 
   static InputDecoration dropdownDecoration() {
     return InputDecoration(
@@ -141,12 +132,6 @@ class _DesktopTransactionSettingsScreenState
 
         final businesses = ref.watch(businessListProvider).asData?.value ?? [];
         final currentId = ref.watch(currentBusinessProvider)?.id ?? '';
-        final selectedFirmId = settings.selectedFirmId ?? currentId;
-        final firmName = DesktopTransactionSettingsScreen.firmName(
-          businesses,
-          selectedFirmId,
-          settings,
-        );
 
         final documentTab = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -238,26 +223,9 @@ class _DesktopTransactionSettingsScreenState
             const SizedBox(height: AppSpacing.md),
             _TransactionPrefixesCard(
               businesses: businesses,
-              selectedFirmId: selectedFirmId,
-              firmName: firmName,
-              settings: settings,
-              onFirmSelected: (id) =>
-                  patch((s) => s.copyWith(selectedFirmId: id)),
-              onPrefixSelected: (type, value) => patch(
-                (s) => s.copyWith(
-                  transactionPrefixes: {...s.transactionPrefixes, type: value},
-                ),
-              ),
-              onAddCustomPrefix: (value) => patch(
-                (s) => s.copyWith(
-                  formExtras: s.formExtras.copyWith(
-                    customPrefixes: [
-                      ...s.formExtras.customPrefixes,
-                      if (!s.formExtras.customPrefixes.contains(value)) value,
-                    ],
-                  ),
-                ),
-              ),
+              currentFirmId: currentId,
+              currentSettings: settings,
+              onUpdateCurrent: patch,
             ),
           ],
         );
@@ -365,32 +333,6 @@ class _DesktopTransactionSettingsScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             GeneralSettingsSectionCard(
-              title: 'Billing Type',
-              children: [
-                RadioListTile<SaleBillingFormMode>(
-                  title: const Text('Lite Sale'),
-                  value: SaleBillingFormMode.liteSale,
-                  groupValue: settings.billingFormMode,
-                  activeColor: AppColors.primary,
-                  onChanged: (v) {
-                    if (v == null) return;
-                    patch((s) => s.copyWith(billingFormMode: v));
-                  },
-                ),
-                RadioListTile<SaleBillingFormMode>(
-                  title: const Text('Full Sale'),
-                  value: SaleBillingFormMode.fullSale,
-                  groupValue: settings.billingFormMode,
-                  activeColor: AppColors.primary,
-                  onChanged: (v) {
-                    if (v == null) return;
-                    patch((s) => s.copyWith(billingFormMode: v));
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            GeneralSettingsSectionCard(
               title: 'Create new sale documents using',
               children: [
                 RadioListTile<SaleTransactionCreateUi>(
@@ -419,6 +361,52 @@ class _DesktopTransactionSettingsScreenState
                     patch((s) => s.copyWith(transactionCreateUi: v));
                   },
                 ),
+              ],
+            ),
+            if (settings.transactionCreateUi.usesBillingType) ...[
+              const SizedBox(height: AppSpacing.md),
+              GeneralSettingsSectionCard(
+                title: 'Billing Type',
+                children: [
+                  RadioListTile<SaleBillingFormMode>(
+                    title: const Text('Lite Sale'),
+                    value: SaleBillingFormMode.liteSale,
+                    groupValue: settings.billingFormMode,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) {
+                      if (v == null) return;
+                      patch((s) => s.copyWith(billingFormMode: v));
+                    },
+                  ),
+                  RadioListTile<SaleBillingFormMode>(
+                    title: const Text('Full Sale'),
+                    value: SaleBillingFormMode.fullSale,
+                    groupValue: settings.billingFormMode,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) {
+                      if (v == null) return;
+                      patch((s) => s.copyWith(billingFormMode: v));
+                    },
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            GeneralSettingsSectionCard(
+              title: 'After completing a POS sale',
+              children: [
+                for (final action in PosAfterSaleAction.values)
+                  RadioListTile<PosAfterSaleAction>(
+                    title: Text(action.label),
+                    subtitle: Text(action.description),
+                    value: action,
+                    groupValue: settings.posAfterSaleAction,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) {
+                      if (v == null) return;
+                      patch((s) => s.copyWith(posAfterSaleAction: v));
+                    },
+                  ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -791,25 +779,32 @@ class _RoundOffControls extends StatelessWidget {
 class _TransactionPrefixesCard extends StatelessWidget {
   const _TransactionPrefixesCard({
     required this.businesses,
-    required this.selectedFirmId,
-    required this.firmName,
-    required this.settings,
-    required this.onFirmSelected,
-    required this.onPrefixSelected,
-    required this.onAddCustomPrefix,
+    required this.currentFirmId,
+    required this.currentSettings,
+    required this.onUpdateCurrent,
   });
 
   final List<BusinessModel> businesses;
-  final String selectedFirmId;
-  final String firmName;
-  final SaleInvoiceSettings settings;
-  final ValueChanged<String> onFirmSelected;
-  final void Function(SaleTransactionPrefixType type, String value)
-  onPrefixSelected;
-  final ValueChanged<String> onAddCustomPrefix;
+  final String currentFirmId;
+  final SaleInvoiceSettings currentSettings;
+  final Future<void> Function(SaleInvoiceSettingsUpdater updater)
+  onUpdateCurrent;
 
   @override
   Widget build(BuildContext context) {
+    return FirmPrefixScope(
+      currentFirmId: currentFirmId,
+      currentSettings: currentSettings,
+      onUpdateCurrent: onUpdateCurrent,
+      builder: _card,
+    );
+  }
+
+  Widget _card(BuildContext context, FirmPrefixSelection selection) {
+    final matches = businesses.where((b) => b.id == selection.firmId);
+    final firmName = matches.isEmpty ? 'Current firm' : matches.first.name;
+    final settings = selection.settings;
+
     return GeneralSettingsSectionCard(
       title: 'Transaction Prefixes',
       children: [
@@ -827,52 +822,79 @@ class _TransactionPrefixesCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: DropdownButtonFormField<String>(
-                  value: selectedFirmId.isEmpty ? null : selectedFirmId,
-                  isExpanded: true,
+                child: TransactionFirmDropdown(
+                  businesses: businesses,
+                  selectedFirmId: selection.firmId,
+                  fallbackName: firmName,
                   decoration:
                       DesktopTransactionSettingsScreen.dropdownDecoration(),
-                  items: [
-                    for (final b in businesses)
-                      DropdownMenuItem(value: b.id, child: Text(b.name)),
-                    if (businesses.isEmpty)
-                      DropdownMenuItem(
-                        value: selectedFirmId,
-                        child: Text(firmName),
-                      ),
-                  ],
-                  onChanged: (id) {
-                    if (id == null) return;
-                    onFirmSelected(id);
-                  },
+                  onSelected: selection.select,
                 ),
               ),
             ],
           ),
         ),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columnWidth = (constraints.maxWidth - AppSpacing.sm) / 2;
-            return Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                for (final type in transactionSettingsPrefixTypes)
-                  SizedBox(
-                    width: columnWidth,
-                    child: TransactionPrefixField(
-                      type: type,
-                      selected: settings.prefixFor(type),
-                      firmName: firmName,
-                      customPrefixes: settings.formExtras.customPrefixes,
-                      onSelected: (value) => onPrefixSelected(type, value),
-                      onAddCustom: onAddCustomPrefix,
+        if (settings == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: selection.isLoading
+                ? const LinearProgressIndicator()
+                : Text(
+                    'Open $firmName once on this device to edit its prefixes.',
+                    style: AppTypography.inter(
+                      fontSize: AppTypography.bodySmallSize,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-              ],
-            );
-          },
-        ),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columnWidth = (constraints.maxWidth - AppSpacing.sm) / 2;
+              return Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final type in transactionSettingsPrefixTypes)
+                    SizedBox(
+                      key: ValueKey('${selection.firmId}_${type.name}'),
+                      width: columnWidth,
+                      child: TransactionPrefixField(
+                        type: type,
+                        selected: settings.prefixFor(type),
+                        firmName: firmName,
+                        customPrefixes: settings.formExtras.customPrefixes,
+                        onSelected: (value) => unawaited(
+                          selection.update(
+                            (s) => s.copyWith(
+                              transactionPrefixes: {
+                                ...s.transactionPrefixes,
+                                type: value,
+                              },
+                            ),
+                          ),
+                        ),
+                        onAddCustom: (value) => unawaited(
+                          selection.update(
+                            (s) => s.copyWith(
+                              formExtras: s.formExtras.copyWith(
+                                customPrefixes: [
+                                  ...s.formExtras.customPrefixes,
+                                  if (!s.formExtras.customPrefixes.contains(
+                                    value,
+                                  ))
+                                    value,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
       ],
     );
   }

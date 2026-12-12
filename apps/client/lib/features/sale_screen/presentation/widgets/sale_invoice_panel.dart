@@ -3025,7 +3025,19 @@ class _TaxInfoPopoverBody extends ConsumerWidget {
             _BreakdownDetailLine(
               'Bill discount: −${_money.format(cart.billDiscountAmount)}',
             ),
-          if (cart.billGstPercent > 0) ...[
+          if (!cart.gstEnabled) ...[
+            const SizedBox(height: AppSpacing.xs),
+            const _BreakdownDetailLine('GST is turned off in settings'),
+          ] else if (cart.usesItemWiseTax && cart.totalTax > 0) ...[
+            const SizedBox(height: AppSpacing.xs),
+            const _BreakdownSectionTitle('As per item rates'),
+            if (cart.usesIgst)
+              _BreakdownDetailLine('IGST: ')
+            else ...[
+              _BreakdownDetailLine('CGST: '),
+              _BreakdownDetailLine('SGST: '),
+            ],
+          ] else if (cart.billGstPercent > 0) ...[
             const SizedBox(height: AppSpacing.xs),
             _BreakdownSectionTitle(rateLabel),
             if (cart.usesIgst)
@@ -3059,6 +3071,7 @@ class _TaxInfoPopoverBody extends ConsumerWidget {
           const SizedBox(height: AppSpacing.xs),
           GstTaxRateSelectDropdown(
             value: cart.normalizedTaxOption,
+            extraOptions: const [posItemWiseTaxRateOption],
             maxMenuHeight: 280,
             triggerHeight: 36,
             onMenuVisibilityChanged: onTaxMenuVisibilityChanged,

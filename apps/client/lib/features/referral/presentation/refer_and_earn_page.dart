@@ -48,6 +48,10 @@ class ReferAndEarnPage extends ConsumerWidget {
   }
 }
 
+/// Content width from which the cards sit side by side, so the whole page
+/// fits a desktop window without scrolling.
+const _wideBreakpoint = 860.0;
+
 class _Content extends ConsumerWidget {
   const _Content({required this.overview, required this.isDesktop});
 
@@ -56,83 +60,123 @@ class _Content extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pad = isDesktop ? AppSpacing.xxl : AppSpacing.lg;
+    final pad = isDesktop ? AppSpacing.xl : AppSpacing.lg;
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(referralOverviewProvider);
         await ref.read(referralOverviewProvider.future);
       },
-      child: ListView(
-        padding: EdgeInsets.all(pad),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (isDesktop) ...[
-                    const Text(
-                      'Refer & Earn',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                  ],
-                  if (!overview.enabled)
-                    const _Notice(
-                      icon: LucideIcons.pause,
-                      text:
-                          'Referrals are paused right now. Your code and '
-                          'earnings are safe.',
-                    ),
-                  _HeroCard(overview: overview),
-                  const SizedBox(height: AppSpacing.lg),
-                  _StatsGrid(stats: overview.stats),
-                  const SizedBox(height: AppSpacing.lg),
-                  _HowItWorks(rewardDays: overview.rewardDays),
-                  const SizedBox(height: AppSpacing.lg),
-                  if (overview.canEnterCode)
-                    const _EnterCodeCard()
-                  else if (overview.joinedWithCode)
-                    const _Notice(
-                      icon: LucideIcons.circleCheck,
-                      text: 'You joined Billing Baba with a friend’s code.',
-                      tone: _NoticeTone.success,
-                    ),
-                  if (overview.canEnterCode || overview.joinedWithCode)
-                    const SizedBox(height: AppSpacing.lg),
-                  _HistorySection(items: overview.history),
-                  const SizedBox(height: AppSpacing.lg),
-                  const Text(
-                    'Your reward is added after your friend’s first paid '
-                    'purchase. Your friend pays the normal price. One reward '
-                    'per friend.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth - pad * 2 >= _wideBreakpoint;
+          return ListView(
+            padding: EdgeInsets.all(pad),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide ? 1320 : 760),
+                  child: _sections(wide),
+                ),
               ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _sections(bool wide) {
+    final howItWorks = _HowItWorks(
+      rewardDays: overview.rewardDays,
+      horizontal: wide,
+    );
+    final codeEntry = <Widget>[
+      if (overview.canEnterCode) ...[
+        const _EnterCodeCard(),
+        const SizedBox(height: AppSpacing.lg),
+      ] else if (overview.joinedWithCode) ...[
+        const _Notice(
+          icon: LucideIcons.circleCheck,
+          text: 'You joined Billing Baba with a friend’s code.',
+          tone: _NoticeTone.success,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+      ],
+    ];
+    final history = _HistorySection(items: overview.history);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isDesktop) ...[
+          const Text(
+            'Refer & Earn',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
             ),
           ),
+          const SizedBox(height: AppSpacing.lg),
         ],
-      ),
+        if (!overview.enabled)
+          const _Notice(
+            icon: LucideIcons.pause,
+            text:
+                'Referrals are paused right now. Your code and '
+                'earnings are safe.',
+          ),
+        _HeroCard(overview: overview, wide: wide),
+        const SizedBox(height: AppSpacing.lg),
+        _StatsGrid(stats: overview.stats),
+        const SizedBox(height: AppSpacing.lg),
+        if (wide)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 2, child: howItWorks),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...codeEntry,
+                      Expanded(child: history),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          howItWorks,
+          const SizedBox(height: AppSpacing.lg),
+          ...codeEntry,
+          history,
+        ],
+        const SizedBox(height: AppSpacing.md),
+        const Text(
+          'Your reward is added after your friend’s first paid '
+          'purchase. Your friend pays the normal price. One reward '
+          'per friend.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.textSecondary,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.overview});
+  const _HeroCard({required this.overview, required this.wide});
 
   final ReferralOverview overview;
+  final bool wide;
 
   Future<void> _copy(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: overview.code));
@@ -155,6 +199,113 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final intro = <Widget>[
+      Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.18),
+              borderRadius: AppRadius.mdBorder,
+            ),
+            child: const Icon(
+              LucideIcons.gift,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              'Give a friend Billing Baba.\n'
+              'Get ${overview.rewardDays} days free.',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.md),
+      Text(
+        'When your friend buys their first licence, '
+        '${overview.rewardDays} extra days are added to yours.',
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.9),
+          fontSize: 14,
+          height: 1.4,
+        ),
+      ),
+    ];
+    final codeBox = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: AppRadius.mdBorder,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'YOUR CODE',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    fontSize: 11,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                SelectableText(
+                  overview.code,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 3,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Copy code',
+            onPressed: () => _copy(context),
+            icon: const Icon(LucideIcons.copy, color: Colors.white),
+          ),
+        ],
+      ),
+    );
+    final share = SizedBox(
+      height: 48,
+      child: FilledButton.icon(
+        onPressed: _share,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.white,
+          foregroundColor: AppColors.primary,
+          shape: RoundedRectangleBorder(
+            borderRadius: AppRadius.buttonBorder,
+          ),
+        ),
+        icon: const Icon(LucideIcons.share2, size: 18),
+        label: const Text(
+          'Share invite',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
@@ -172,119 +323,31 @@ class _HeroCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: AppRadius.mdBorder,
-                ),
-                child: const Icon(
-                  LucideIcons.gift,
-                  color: Colors.white,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  'Give a friend Billing Baba.\n'
-                  'Get ${overview.rewardDays} days free.',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    height: 1.25,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'When your friend buys their first licence, '
-            '${overview.rewardDays} extra days are added to yours.',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.9),
-              fontSize: 14,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: AppRadius.mdBorder,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
-            ),
-            child: Row(
+      child: wide
+          ? Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'YOUR CODE',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          fontSize: 11,
-                          letterSpacing: 1.2,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      SelectableText(
-                        overview.code,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 3,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
+                    children: intro,
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Copy code',
-                  onPressed: () => _copy(context),
-                  icon: const Icon(LucideIcons.copy, color: Colors.white),
-                ),
+                const SizedBox(width: AppSpacing.xl),
+                SizedBox(width: 260, child: codeBox),
+                const SizedBox(width: AppSpacing.md),
+                SizedBox(width: 180, child: share),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...intro,
+                const SizedBox(height: AppSpacing.lg),
+                SizedBox(width: double.infinity, child: codeBox),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(width: double.infinity, child: share),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: _share,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppRadius.buttonBorder,
-                ),
-              ),
-              icon: const Icon(LucideIcons.share2, size: 18),
-              label: const Text(
-                'Share invite',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -404,9 +467,10 @@ class _StatTile extends StatelessWidget {
 }
 
 class _HowItWorks extends StatelessWidget {
-  const _HowItWorks({required this.rewardDays});
+  const _HowItWorks({required this.rewardDays, required this.horizontal});
 
   final int rewardDays;
+  final bool horizontal;
 
   @override
   Widget build(BuildContext context) {
@@ -428,60 +492,76 @@ class _HowItWorks extends StatelessWidget {
         'As soon as they buy their first licence, the days are added to yours.',
       ),
     ];
+    Widget icon(int i) => Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: AppColors.tabActiveTint,
+        borderRadius: AppRadius.mdBorder,
+      ),
+      child: Icon(steps[i].$1, size: 18, color: AppColors.primary),
+    );
+    Widget text(int i) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${i + 1}. ${steps[i].$2}',
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          steps[i].$3,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+
     return _Card(
       title: 'How it works',
-      child: Column(
-        children: [
-          for (var i = 0; i < steps.length; i++)
-            Padding(
-              padding: EdgeInsets.only(
-                bottom: i == steps.length - 1 ? 0 : AppSpacing.md,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.tabActiveTint,
-                      borderRadius: AppRadius.mdBorder,
-                    ),
-                    child: Icon(
-                      steps[i].$1,
-                      size: 18,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
+      child: horizontal
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.lg),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '${i + 1}. ${steps[i].$2}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          steps[i].$3,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                            height: 1.35,
-                          ),
-                        ),
+                        icon(i),
+                        const SizedBox(height: AppSpacing.md),
+                        text(i),
                       ],
                     ),
                   ),
                 ],
-              ),
+              ],
+            )
+          : Column(
+              children: [
+                for (var i = 0; i < steps.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: i == steps.length - 1 ? 0 : AppSpacing.md,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        icon(i),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(child: text(i)),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }

@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:billing_baba/features/business/application/business_service.dart';
 import 'package:billing_baba/features/inventory/application/inventory_providers.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
 import 'package:billing_baba/features/utilities/application/barcode_item_label_mapper.dart';
 import 'package:billing_baba/features/utilities/models/barcode_label_entry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 const _uuid = Uuid();
+const _layoutKey = 'barcode_label_layout';
 
 class BarcodeGeneratorDraft {
   const BarcodeGeneratorDraft({
@@ -91,8 +95,7 @@ class BarcodeGeneratorState {
     this.draft = const BarcodeGeneratorDraft(),
     this.entries = const [],
     this.selectedEntryIds = const {},
-    this.printer = BarcodePrinterOption.labelPrinter,
-    this.layout = BarcodeLabelLayout.twoLabels50x25,
+    this.layout = BarcodeLabelLayout.defaultLayout,
     this.isGenerating = false,
     this.formSession = 0,
   });
@@ -100,7 +103,6 @@ class BarcodeGeneratorState {
   final BarcodeGeneratorDraft draft;
   final List<BarcodeLabelEntry> entries;
   final Set<String> selectedEntryIds;
-  final BarcodePrinterOption printer;
   final BarcodeLabelLayout layout;
   final bool isGenerating;
   final int formSession;
@@ -116,7 +118,6 @@ class BarcodeGeneratorState {
     BarcodeGeneratorDraft? draft,
     List<BarcodeLabelEntry>? entries,
     Set<String>? selectedEntryIds,
-    BarcodePrinterOption? printer,
     BarcodeLabelLayout? layout,
     bool? isGenerating,
     int? formSession,
@@ -125,7 +126,6 @@ class BarcodeGeneratorState {
       draft: draft ?? this.draft,
       entries: entries ?? this.entries,
       selectedEntryIds: selectedEntryIds ?? this.selectedEntryIds,
-      printer: printer ?? this.printer,
       layout: layout ?? this.layout,
       isGenerating: isGenerating ?? this.isGenerating,
       formSession: formSession ?? this.formSession,
@@ -139,19 +139,35 @@ final barcodeGeneratorProvider =
     );
 
 class BarcodeGeneratorNotifier extends Notifier<BarcodeGeneratorState> {
+  var _layoutChosen = false;
+
   @override
-  BarcodeGeneratorState build() => const BarcodeGeneratorState();
+  BarcodeGeneratorState build() {
+    unawaited(_restoreLayout());
+    return const BarcodeGeneratorState();
+  }
+
+  Future<void> _restoreLayout() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!ref.mounted || _layoutChosen) return;
+    state = state.copyWith(
+      layout: BarcodeLabelLayout.decode(prefs.getString(_layoutKey)),
+    );
+  }
 
   void updateDraft(BarcodeGeneratorDraft draft) {
     state = state.copyWith(draft: draft);
   }
 
-  void setPrinter(BarcodePrinterOption printer) {
-    state = state.copyWith(printer: printer);
+  void setLayout(BarcodeLabelLayout layout) {
+    _layoutChosen = true;
+    state = state.copyWith(layout: layout);
+    unawaited(_saveLayout(layout));
   }
 
-  void setLayout(BarcodeLabelLayout layout) {
-    state = state.copyWith(layout: layout);
+  Future<void> _saveLayout(BarcodeLabelLayout layout) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_layoutKey, layout.encode());
   }
 
   void selectInventoryItem(InventoryItem item) {

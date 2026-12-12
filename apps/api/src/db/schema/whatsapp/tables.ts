@@ -228,6 +228,13 @@ export const driveFiles = pgTable(
     docDate: date('doc_date'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     deletedAt: timestamptz('deleted_at'),
+    /** drive_folders.id; null = My Drive. */
+    folderId: uuid('folder_id'),
+    starred: boolean('starred').notNull().default(false),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+    /** In Trash since; deletedAt is permanent removal. */
+    trashedAt: timestamptz('trashed_at'),
+    trashRootId: uuid('trash_root_id'),
   },
   (table) => [
     index('idx_drive_files_account_live')
@@ -236,6 +243,34 @@ export const driveFiles = pgTable(
     index('idx_drive_files_business_created')
       .on(table.businessId, table.createdAt.desc())
       .where(sql`${table.deletedAt} is null`),
+  ],
+);
+
+/** Folders of Billing Baba Drive. No foreign keys: account purge matches business_id. */
+export const driveFolders = pgTable(
+  'drive_folders',
+  {
+    id: uuidPrimaryKey(),
+    accountId: uuid('account_id').notNull(),
+    businessId: uuid('business_id').notNull(),
+    parentId: uuid('parent_id'),
+    name: text('name').notNull(),
+    color: text('color'),
+    starred: boolean('starred').notNull().default(false),
+    /** `whatsapp` = where WhatsApp files arrive. */
+    systemKey: text('system_key'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+    trashedAt: timestamptz('trashed_at'),
+    trashRootId: uuid('trash_root_id'),
+  },
+  (table) => [
+    index('idx_drive_folders_business').on(table.businessId, table.accountId),
+    uniqueIndex('uq_drive_folders_system')
+      .on(table.businessId, table.systemKey)
+      .where(
+        sql`${table.systemKey} is not null and ${table.trashedAt} is null`,
+      ),
   ],
 );
 

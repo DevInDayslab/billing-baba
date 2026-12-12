@@ -19,6 +19,8 @@ export type AppPrintSettings = {
   printGstin: boolean;
   printTermsAndConditions: boolean;
   termsAndConditions: string;
+  /** The bank details / UPI switch; on when the app never sent it. */
+  printBankDetails?: boolean;
 };
 
 /**
@@ -69,6 +71,7 @@ export function parseAppPrintSettings(
       d.thermalPageSize,
     ),
     useTextStylingBold: flag('useTextStylingBold', true),
+    printBankDetails: flag('printBankDetails', true),
     extraLinesAtEnd: Math.max(
       0,
       Math.min(20, Math.round(Number(raw.extraLinesAtEnd) || 0)),

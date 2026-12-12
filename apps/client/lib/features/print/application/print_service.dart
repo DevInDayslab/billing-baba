@@ -9,6 +9,9 @@ import 'package:billing_baba/features/print/models/print_request.dart';
 import 'package:billing_baba/features/print/models/printable_pdf.dart';
 import 'package:billing_baba/features/print/templates/a4_commercial_document_template.dart';
 import 'package:billing_baba/features/print/templates/a4_modern_document_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/classic_tax_invoice_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/photo_quotation_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/retail_gst_bill_template.dart';
 import 'package:billing_baba/features/print/templates/print_template_layout.dart';
 import 'package:billing_baba/features/print/templates/template_registry.dart';
 import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
@@ -86,6 +89,17 @@ class PrintService {
       ).render(document),
       PrintPath.modern => await A4ModernDocumentTemplate(
         accentHex: choice.accentHex,
+        layout: layout,
+      ).render(document),
+      PrintPath.classicTax => await ClassicTaxInvoiceTemplate(
+        layout: layout,
+      ).render(document),
+      PrintPath.photoQuotation => await PhotoQuotationTemplate(
+        itemImages: await _dataService.loadItemImages(document),
+        layout: layout,
+      ).render(document),
+      PrintPath.retailGst => await RetailGstBillTemplate(
+        showUpiQr: settings.printBankDetails,
         layout: layout,
       ).render(document),
       PrintPath.registry =>

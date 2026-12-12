@@ -5,7 +5,8 @@ import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.
 
 abstract final class SaleScreenGstSellingRateGuard {
   static bool isGstBill(PosCartState cart) {
-    if (cart.billGstPercent <= 0) return false;
+    if (!cart.gstEnabled) return false;
+    if (!cart.usesItemWiseTax && cart.billGstPercent <= 0) return false;
     return cart.orderType == SaleScreenOrderType.taxInvoice ||
         cart.orderType == SaleScreenOrderType.pos;
   }

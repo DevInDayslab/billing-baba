@@ -5,6 +5,7 @@ import { businesses } from '../../../db/schema/business/tables';
 import { businessSettings } from '../../../db/schema/settings/tables';
 import { mediaAssets } from '../../../db/schema/storage/tables';
 import type { StorageProvider } from '../../../providers/storage';
+import type { InvoiceTemplateId } from '../../invoice-artifacts/invoice-document.pdf-renderer';
 import { buildStoragePath } from '../../storage/storage-path.builder';
 import type { ToolContext } from '../tool-registry';
 
@@ -13,7 +14,7 @@ export type TemplateChange = {
   /** New business name (printed on every document). */
   businessName?: string;
   /** Which template to use for invoices, quotations, challans and purchase bills. */
-  template?: 'standard' | 'commercial' | 'modern';
+  template?: InvoiceTemplateId;
   /** #rrggbb accent (modern template); null removes it. */
   accentColor?: string | null;
   orientation?: 'portrait' | 'landscape';

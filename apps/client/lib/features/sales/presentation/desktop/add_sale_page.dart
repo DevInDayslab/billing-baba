@@ -28,6 +28,7 @@ import 'package:billing_baba/features/settings/application/gst_tax_settings_prov
 import 'package:billing_baba/features/sales/application/sale_tabs_provider.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:billing_baba/features/sales/models/sale_line_item_columns.dart';
+import 'package:billing_baba/features/sales/presentation/desktop/lite_sale_page.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/add_sale_footer.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/billing_name_party_search_field.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/godown_label_selector.dart';
@@ -61,16 +62,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 const _cardBorder = Color(0xFFE0E0E0);
 const _sectionGap = 16.0;
+const _formTopPadding = 12.0;
 const _addressFieldLines = 3;
-const _invoiceMetaWidth = 200.0;
 const _narrowBreakpoint = 720.0;
 
 /// Customer + phone share equal width (~30% narrower than the old 6/5 split).
 const _partyContactFieldFlex = 4;
-const _phoneRowTrailingSpacerFlex = 12;
+const _phoneRowTrailingSpacerFlex = 8;
 const _billingAddressRowFlex = 6;
+const _shippingAddressRowFlex = 9;
 const _eWayBillRowFlex = 5;
-const _addressRowTrailingSpacerFlex = 8;
+const _addressRowTrailingSpacerFlex = 3;
 
 class DesktopAddSalePage extends ConsumerStatefulWidget {
   const DesktopAddSalePage({
@@ -369,6 +371,25 @@ class _AddSalePageState extends ConsumerState<DesktopAddSalePage> {
       );
     }
 
+    final isNewSale =
+        widget.invoiceId == null &&
+        widget.duplicateFromId == null &&
+        widget.attachOrderIds == null &&
+        !widget.readOnly;
+    if (isNewSale &&
+        ref.watch(saleTransactionTotalsSettingsProvider).isLiteSale) {
+      return DesktopLiteSalePage(
+        sessionKey: sessionKey,
+        onClose: _handleClose,
+        onReset: () {
+          _resetSaleFormState(sessionKey);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) unawaited(_applyTransactionHeaderDefaultsForNewSale());
+          });
+        },
+      );
+    }
+
     return DocumentBarcodeKeyboardHost(
       enabled: !widget.readOnly,
       autofocus: !widget.readOnly && _directBarcodeScanAutofocus(ref),
@@ -433,33 +454,47 @@ class _AddSalePageState extends ConsumerState<DesktopAddSalePage> {
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(
                                     _sectionGap,
-                                    _sectionGap,
+                                    _formTopPadding,
                                     _sectionGap,
                                     0,
                                   ),
-                                  child: _PageHeader(
-                                    sessionKey: sessionKey,
-                                    readOnly: widget.readOnly,
-                                    isEditing: _isEditing,
-                                    showTitle: !supportsTabs,
-                                    showCloseButton: !supportsTabs,
-                                    onClose: _handleClose,
-                                    onClear: _handleClearForm,
-                                  ),
-                                ),
-                                const SizedBox(height: _sectionGap),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: _sectionGap,
-                                  ),
-                                  child: IgnorePointer(
-                                    ignoring: widget.readOnly,
-                                    child: Opacity(
-                                      opacity: widget.readOnly ? 0.85 : 1,
-                                      child: _FormFields(
-                                        sessionKey: sessionKey,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      if (!supportsTabs) ...[
+                                        Text(
+                                          widget.readOnly
+                                              ? 'View Sale'
+                                              : (_isEditing
+                                                    ? 'Edit Sale'
+                                                    : 'Sale'),
+                                          style: const TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: _sectionGap),
+                                      ],
+                                      IgnorePointer(
+                                        ignoring: widget.readOnly,
+                                        child: Opacity(
+                                          opacity: widget.readOnly ? 0.85 : 1,
+                                          child: _FormFields(
+                                            sessionKey: sessionKey,
+                                            readOnly: widget.readOnly,
+                                            headerActions: _PageHeader(
+                                              sessionKey: sessionKey,
+                                              readOnly: widget.readOnly,
+                                              showCloseButton: !supportsTabs,
+                                              onClose: _handleClose,
+                                              onClear: _handleClearForm,
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(height: _sectionGap),
@@ -522,8 +557,6 @@ class _PageHeader extends ConsumerWidget {
     required this.onClose,
     required this.onClear,
     this.readOnly = false,
-    this.isEditing = false,
-    this.showTitle = true,
     this.showCloseButton = true,
   });
 
@@ -531,8 +564,6 @@ class _PageHeader extends ConsumerWidget {
   final VoidCallback onClose;
   final Future<void> Function() onClear;
   final bool readOnly;
-  final bool isEditing;
-  final bool showTitle;
   final bool showCloseButton;
 
   @override
@@ -543,48 +574,18 @@ class _PageHeader extends ConsumerWidget {
     final notifier = ref.read(
       addSaleFormProvider(sessionKey: sessionKey).notifier,
     );
-    final title = readOnly ? 'View Sale' : (isEditing ? 'Edit Sale' : 'Sale');
     final features = ref.watch(saleTransactionFeaturesProvider);
 
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // Left group fills all free space so the action icons below sit
-        // flush against the right edge (a Flexible title + Spacer would
-        // split the free space and strand the icons mid-row).
-        Expanded(
-          child: Row(
-            children: [
-              if (showTitle) ...[
-                Flexible(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-              ],
-              if (!readOnly)
-                _SaleTypeToggle(
-                  saleType: form.saleType,
-                  onChanged: notifier.toggleSaleType,
-                ),
-              if (!readOnly && features.wholesalePriceToggleOnInvoice) ...[
-                const SizedBox(width: AppSpacing.md),
-                FilterChip(
-                  label: const Text('Wholesale price'),
-                  selected: form.useWholesalePriceOnInvoice,
-                  onSelected: notifier.setUseWholesalePriceOnInvoice,
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
-            ],
+        if (!readOnly && features.wholesalePriceToggleOnInvoice)
+          FilterChip(
+            label: const Text('Wholesale price'),
+            selected: form.useWholesalePriceOnInvoice,
+            onSelected: notifier.setUseWholesalePriceOnInvoice,
+            visualDensity: VisualDensity.compact,
           ),
-        ),
         if (!readOnly && features.showProfitOnSaleInvoice)
           TextButton.icon(
             onPressed: () => showSaleInvoiceProfitDialog(
@@ -853,9 +854,17 @@ class _TogglePill extends StatelessWidget {
 }
 
 class _FormFields extends ConsumerStatefulWidget {
-  const _FormFields({required this.sessionKey});
+  const _FormFields({
+    required this.sessionKey,
+    required this.headerActions,
+    this.readOnly = false,
+  });
 
   final String sessionKey;
+  final bool readOnly;
+
+  /// Godown, clear, column settings, etc.; sits beside the invoice fields.
+  final Widget headerActions;
 
   @override
   ConsumerState<_FormFields> createState() => _FormFieldsState();
@@ -1087,7 +1096,7 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
                         ),
                         const SizedBox(width: _sectionGap),
                         Expanded(
-                          flex: _billingAddressRowFlex,
+                          flex: _shippingAddressRowFlex,
                           child: shippingAddressField,
                         ),
                         if (eWayBillField != null) ...[
@@ -1107,23 +1116,65 @@ class _FormFieldsState extends ConsumerState<_FormFields> {
           ],
         );
 
-        if (isNarrow) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              partyDetails,
-              const SizedBox(height: _sectionGap),
-              invoiceDetails,
-            ],
-          );
-        }
+        final saleTypeToggle = _SaleTypeToggle(
+          saleType: form.saleType,
+          onChanged: notifier.toggleSaleType,
+        );
+        final showToggle = !widget.readOnly;
 
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: partyDetails),
-            const SizedBox(width: _sectionGap),
-            SizedBox(width: _invoiceMetaWidth, child: invoiceDetails),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFAFB),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _cardBorder),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: isNarrow
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            spacing: _sectionGap,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (showToggle) saleTypeToggle,
+                              widget.headerActions,
+                            ],
+                          ),
+                          const SizedBox(height: _sectionGap),
+                          invoiceDetails,
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(child: invoiceDetails),
+                          const SizedBox(width: _sectionGap),
+                          widget.headerActions,
+                          if (showToggle) ...[
+                            const SizedBox(width: _sectionGap),
+                            const SizedBox(
+                              height: 48,
+                              child: VerticalDivider(
+                                width: 1,
+                                thickness: 1,
+                                color: _cardBorder,
+                              ),
+                            ),
+                            const SizedBox(width: _sectionGap),
+                            saleTypeToggle,
+                          ],
+                        ],
+                      ),
+              ),
+            ),
+            const SizedBox(height: _sectionGap),
+            partyDetails,
           ],
         );
       },
@@ -1177,11 +1228,14 @@ class _InvoiceDetailsFields extends ConsumerWidget {
     final showPlaceOfSupply = ref.watch(gstPlaceOfSupplyEnabledProvider);
     final allowEditDateTime = headerVisibility.allowEditTransactionDateAndTime;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Wrap(
+      spacing: _sectionGap,
+      runSpacing: _sectionGap,
+      crossAxisAlignment: WrapCrossAlignment.start,
       children: [
         if (headerVisibility.showInvoiceBillNumber && showInvoiceNumber) ...[
           _LabeledField(
+            width: 190,
             label: 'Invoice Number',
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -1225,9 +1279,9 @@ class _InvoiceDetailsFields extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(height: _sectionGap),
         ],
         _LabeledField(
+          width: 180,
           label: 'Invoice Date',
           child: SaleSingleDatePickerAnchor(
             key: invoiceDatePickerKey,
@@ -1246,8 +1300,8 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           ),
         ),
         if (headerVisibility.showTransactionTime) ...[
-          const SizedBox(height: _sectionGap),
           _LabeledField(
+            width: 120,
             label: 'Time',
             child: allowEditDateTime
                 ? SaleTimeDropdown(
@@ -1271,8 +1325,8 @@ class _InvoiceDetailsFields extends ConsumerWidget {
         ],
         if (form.saleType == SaleType.credit &&
             transactionFeatures.dueDatesAndPaymentTerms) ...[
-          const SizedBox(height: _sectionGap),
           _LabeledField(
+            width: 180,
             label: 'Payment Terms',
             child: SaleGenericSelectDropdown(
               value: form.paymentTerms,
@@ -1285,8 +1339,8 @@ class _InvoiceDetailsFields extends ConsumerWidget {
               onSelected: notifier.updatePaymentTerms,
             ),
           ),
-          const SizedBox(height: _sectionGap),
           _LabeledField(
+            width: 170,
             label: 'Due Date',
             child: SaleSingleDatePickerAnchor(
               key: dueDatePickerKey,
@@ -1305,18 +1359,19 @@ class _InvoiceDetailsFields extends ConsumerWidget {
           ),
         ],
         if (!isLiteSale && showPlaceOfSupply) ...[
-          const SizedBox(height: _sectionGap),
           _LabeledField(
+            width: 180,
             label: 'State of supply',
             child: SaleIndianStateSelectDropdown(
+              compact: true,
               value: form.stateOfSupply,
               onSelected: notifier.updateStateOfSupply,
             ),
           ),
         ],
         if (!isLiteSale && headerVisibility.showCustomerPoDetails) ...[
-          const SizedBox(height: _sectionGap),
           _LabeledField(
+            width: 170,
             label: 'Customer P.O. No.',
             child: _SaleTextField(
               initialValue: form.customerPoNumber,
@@ -1325,8 +1380,8 @@ class _InvoiceDetailsFields extends ConsumerWidget {
               onChanged: notifier.updateCustomerPoNumber,
             ),
           ),
-          const SizedBox(height: _sectionGap),
           _LabeledField(
+            width: 170,
             label: 'Customer P.O. Date',
             child: SaleSingleDatePickerAnchor(
               key: customerPoDatePickerKey,
@@ -1887,53 +1942,63 @@ class _ShippingAddressField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Same label + field structure as the billing address so both line up;
+    // the "same as billing" checkbox sits to the right of the field.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: Checkbox(
-                value: sameAsBilling,
-                activeColor: AppColors.primary,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-                onChanged: (checked) =>
-                    onSameAsBillingChanged(checked ?? false),
-              ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: GestureDetector(
-                onTap: _toggleSameAsBilling,
-                behavior: HitTestBehavior.opaque,
-                child: Text(
-                  'Same as billing address',
-                  style: saleFieldLabelStyle.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
         Text(
           'Shipping Address',
           style: saleFieldLabelStyle,
         ),
         const SizedBox(height: 4),
-        _SaleTextField(
-          initialValue: sameAsBilling ? billingAddress : shippingAddress,
-          hintText: 'Shipping address',
-          minLines: _addressFieldLines,
-          maxLines: _addressFieldLines,
-          readOnly: sameAsBilling,
-          onChanged: onShippingChanged,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _SaleTextField(
+                initialValue: sameAsBilling ? billingAddress : shippingAddress,
+                hintText: 'Shipping address',
+                minLines: _addressFieldLines,
+                maxLines: _addressFieldLines,
+                readOnly: sameAsBilling,
+                onChanged: onShippingChanged,
+              ),
+            ),
+            const SizedBox(width: 12),
+            GestureDetector(
+              onTap: _toggleSameAsBilling,
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: Checkbox(
+                        value: sameAsBilling,
+                        activeColor: AppColors.primary,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        onChanged: (checked) =>
+                            onSameAsBillingChanged(checked ?? false),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Same as billing address',
+                      style: saleFieldLabelStyle.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1944,14 +2009,18 @@ class _LabeledField extends StatelessWidget {
   const _LabeledField({
     required this.label,
     required this.child,
+    this.width,
   });
 
   final String label;
   final Widget child;
 
+  /// Fixed width, used when fields sit in a wrapping header row.
+  final double? width;
+
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -1962,6 +2031,7 @@ class _LabeledField extends StatelessWidget {
         child,
       ],
     );
+    return width == null ? column : SizedBox(width: width, child: column);
   }
 }
 

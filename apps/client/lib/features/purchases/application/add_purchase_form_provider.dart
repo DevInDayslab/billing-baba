@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:billing_baba/core/providers/data_refresh.dart';
+import 'package:billing_baba/features/business/application/business_service.dart';
+import 'package:billing_baba/shared/tax/gst_supply.dart';
 import 'package:billing_baba/features/inventory/application/inventory_items_provider.dart';
 import 'package:billing_baba/features/inventory/application/party_wise_item_rate.dart';
 import 'package:billing_baba/features/inventory/application/inventory_units_provider.dart';
@@ -60,10 +62,43 @@ class AddPurchaseForm extends _$AddPurchaseForm {
   AddPurchaseFormState build({String? billId}) {
     if (billId != null) {
       Future.microtask(() => _loadDocument(billId));
-      return _defaultFormState(documentId: billId);
+      return _withBusinessState(_defaultFormState(documentId: billId));
     }
     Future.microtask(_consumePendingParse);
-    return _defaultFormState();
+    return _withBusinessState(_defaultFormState());
+  }
+
+  /// The business's registered state, or null when the profile has none.
+  String? get _businessState {
+    final value = ref.read(currentBusinessProvider)?.state?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  AddPurchaseFormState _withBusinessState(AddPurchaseFormState form) {
+    final businessState = _businessState;
+    return businessState == null
+        ? form
+        : form.copyWith(stateOfSupply: businessState);
+  }
+
+  /// Inter-state when the supplier's state differs from the business's state.
+  bool get _isInterStateSupply => isInterStateSupply(
+    businessState: _businessState,
+    placeOfSupply: state.stateOfSupply,
+  );
+
+  /// The supplier's state, falling back to the business's own state. State of
+  /// supply is not stored on the bill, so a reopened bill takes it from here.
+  String? _stateOfSupplyForParty(String? partyId) {
+    if (partyId != null && partyId.isNotEmpty) {
+      final party = ref
+          .read(partiesListProvider)
+          .where((p) => p.id == partyId)
+          .firstOrNull;
+      final partyState = party?.state.trim() ?? '';
+      if (partyState.isNotEmpty) return partyState;
+    }
+    return _businessState;
   }
 
   Future<void> _consumePendingParse() async {
@@ -202,6 +237,7 @@ class AddPurchaseForm extends _$AddPurchaseForm {
       );
       state = loaded.copyWith(
         items: items,
+        stateOfSupply: _stateOfSupplyForParty(loaded.partyId),
         attachedImages: attachments.images,
         attachedDocuments: attachments.documents,
         isLoading: false,
@@ -308,6 +344,7 @@ class AddPurchaseForm extends _$AddPurchaseForm {
       partyId: partyId,
       clearPartyId: partyId == null && change.clearPartyId,
       billingName: state.billingName.isEmpty ? value : state.billingName,
+      stateOfSupply: partyId != null ? _stateOfSupplyForParty(partyId) : null,
       isDirty: true,
       clearSaveError: true,
     );
@@ -584,6 +621,7 @@ class AddPurchaseForm extends _$AddPurchaseForm {
         state,
         documentType: PurchaseDocumentType.purchaseBill,
         isGstFormal: isGstFormal,
+        isInterState: _isInterStateSupply,
       );
       final document = await service.saveDocumentDraft(
         input.copyWith(partyId: state.partyId),
@@ -625,6 +663,7 @@ class AddPurchaseForm extends _$AddPurchaseForm {
         state,
         documentType: PurchaseDocumentType.purchaseBill,
         isGstFormal: isGstFormal,
+        isInterState: _isInterStateSupply,
       );
 
       final PurchaseDocumentDto document;
@@ -738,6 +777,7 @@ extension on PurchaseDocumentDraftInput {
       isGstFormal: isGstFormal,
       convertedFromId: convertedFromId,
       items: items,
+      isInterState: isInterState,
     );
   }
 }

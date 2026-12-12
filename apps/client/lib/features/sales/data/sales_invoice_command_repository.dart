@@ -14,6 +14,7 @@ import 'package:billing_baba/features/sales/sales_constants.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_item_tax.dart';
 import 'package:billing_baba/features/sales/utils/sale_line_tracking_codec.dart';
 import 'package:billing_baba/shared/documents/document_line_id.dart';
+import 'package:billing_baba/shared/tax/gst_supply.dart';
 import 'package:uuid/uuid.dart';
 import 'package:billing_baba/features/licensing/domain/license_mutation_gate.dart';
 
@@ -123,6 +124,11 @@ class SalesInvoiceCommandRepository {
       if (itemId == null || itemId.isEmpty) continue;
       final lineId = ensureDocumentLineId(item.serverLineId ?? item.id);
       final tracking = SaleLineTrackingCodec.localStorageFields(item);
+      final gst = splitLineGst(
+        lineTax: saleLineTax(item, options: lineTaxOptions),
+        taxPercent: item.taxPercent,
+        interState: input.isInterState,
+      );
       lineRows.add(
         SalesDocumentLineLocalData(
           id: lineId,
@@ -136,11 +142,11 @@ class SalesInvoiceCommandRepository {
           discountAmount: money(
             item.qty * item.pricePerUnit * item.discountPercent / 100,
           ),
-          taxType: item.taxPercent > 0 ? 'cgst_sgst' : 'none',
+          taxType: gst.taxType,
           taxRate: money(item.taxPercent),
-          cgstAmount: money(saleLineTax(item, options: lineTaxOptions) / 2),
-          sgstAmount: money(saleLineTax(item, options: lineTaxOptions) / 2),
-          igstAmount: '0',
+          cgstAmount: money(gst.cgst),
+          sgstAmount: money(gst.sgst),
+          igstAmount: money(gst.igst),
           cessRate: '0',
           cessAmount: '0',
           lineTotal: money(saleLineAmount(item, options: lineTaxOptions)),
@@ -264,6 +270,7 @@ class SalesInvoiceCommandRepository {
           sortOrder: lineRows.indexWhere((l) => l.id == lineId),
           taxOption: input.taxOption,
           lineTaxOptions: lineTaxOptions,
+          isInterState: input.isInterState,
         ),
         deviceId: _deviceIdReader?.call(),
         priority: SyncQueuePriority.high,

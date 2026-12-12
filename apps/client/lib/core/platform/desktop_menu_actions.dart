@@ -143,13 +143,17 @@ abstract final class DesktopMenuActions {
   static Future<void> reload(WidgetRef ref) async {
     final auth = ref.read(authProvider);
     if (canUseBusinessActions(auth)) {
-      invalidateAllBusinessScopedProvidersOn(ref.container);
+      invalidateAllBusinessScopedProvidersOn(
+        ref.container,
+        includeDriveUploads: false,
+      );
       return;
     }
     if (canLogout(auth)) {
       invalidateAllBusinessScopedProvidersOn(
         ref.container,
         includeBusinessList: true,
+        includeDriveUploads: false,
       );
     }
   }

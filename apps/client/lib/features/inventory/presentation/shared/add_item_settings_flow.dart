@@ -636,29 +636,28 @@ class _CustomFieldEditor extends StatefulWidget {
 class _CustomFieldEditorState extends State<_CustomFieldEditor> {
   late final TextEditingController _placeholderController;
 
+  /// Enabled fields show their example value pre-filled (editable), the same
+  /// as in Settings; disabled fields show it only as a hint.
+  String _displayText() => ItemVyaparLabelCodec.fieldEditorText(
+    widget.config.placeholder,
+    ItemFieldCatalog.defaultCustomFieldPlaceholder(widget.index),
+    enabled: widget.config.enabled,
+  );
+
   @override
   void initState() {
     super.initState();
-    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
-      widget.index,
-    );
-    _placeholderController = TextEditingController(
-      text: ItemVyaparLabelCodec.editorText(widget.config.placeholder, example),
-    );
+    _placeholderController = TextEditingController(text: _displayText());
   }
 
   @override
   void didUpdateWidget(covariant _CustomFieldEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final example = ItemFieldCatalog.defaultCustomFieldPlaceholder(
-      widget.index,
-    );
-    final nextText = ItemVyaparLabelCodec.editorText(
-      widget.config.placeholder,
-      example,
-    );
-    if (oldWidget.config.placeholder != widget.config.placeholder &&
-        _placeholderController.text != nextText) {
+    final changed =
+        oldWidget.config.placeholder != widget.config.placeholder ||
+        oldWidget.config.enabled != widget.config.enabled;
+    final nextText = _displayText();
+    if (changed && _placeholderController.text != nextText) {
       _placeholderController.text = nextText;
     }
   }

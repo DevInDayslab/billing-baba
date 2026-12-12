@@ -12,6 +12,8 @@ import 'package:billing_baba/features/pos/application/pos_cart_provider.dart';
 import 'package:billing_baba/features/sale_screen/application/pos_cart_clipboard_handlers.dart';
 import 'package:billing_baba/features/sale_screen/application/pos_cart_clipboard_shortcuts.dart';
 import 'package:billing_baba/features/sale_screen/application/sale_screen_checkout_service.dart';
+import 'package:billing_baba/features/sale_screen/presentation/widgets/pos_sale_completed_dialog.dart';
+import 'package:billing_baba/features/sales/application/sale_invoice_settings_provider.dart';
 import 'package:billing_baba/features/sales/application/sales_service.dart';
 import 'package:billing_baba/features/pos/application/pos_items_provider.dart';
 import 'package:billing_baba/features/pos/application/pos_receipt_printer.dart';
@@ -377,6 +379,7 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
             (ui) => ui.copyWith(clearSelectedReturnInvoiceId: true),
           );
       _showMessage(result.successMessage);
+      await _handleAfterSale(result);
     } on SaleScreenCheckoutException catch (error) {
       if (!mounted) return;
       _showMessage(error.message);
@@ -393,6 +396,26 @@ class _SaleScreenPageState extends ConsumerState<SaleScreenPage> {
       if (mounted) {
         setState(() => _isCompleting = false);
         _searchFocus.requestFocus();
+      }
+    }
+  }
+
+  /// Applies the "After completing a POS sale" setting to a finished sale.
+  Future<void> _handleAfterSale(SaleScreenCheckoutResult result) async {
+    final sale = result.posSale;
+    if (sale == null || result.orderType != SaleScreenOrderType.pos) return;
+
+    final action = ref.read(posAfterSaleActionProvider);
+    if (action.showsPreview) {
+      await PosSaleCompletedDialog.show(context, sale);
+    } else if (action.printsAutomatically) {
+      try {
+        await ref
+            .read(posReceiptPrinterProvider)
+            .print(context: context, sale: sale, ref: ref);
+      } catch (error) {
+        if (!mounted) return;
+        _showMessage(OutputErrorMapper.printMessage(error));
       }
     }
   }

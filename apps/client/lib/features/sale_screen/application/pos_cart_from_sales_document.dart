@@ -1,5 +1,5 @@
-import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/application/pos_tax_calculator.dart';
 import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
@@ -70,6 +70,8 @@ PosCartState hydratePosCartFromSalesDocument({
         unitPriceOverride: unitPriceOverride,
         serverLineId: line.id,
         allowInsufficientStock: true,
+        lineTaxPercent: double.tryParse(line.taxRate) ?? 0,
+        lineTaxInclusive: inferSavedLineTaxInclusive(line),
         additionalInformationFields: cartLineAdditionalFieldsFromSerialNo(
           line.serialNo,
         ),
@@ -77,15 +79,18 @@ PosCartState hydratePosCartFromSalesDocument({
     );
   }
 
-  final taxOption = _resolveBillTaxOption(document.lines);
   final payments = _resolvePayments(document, orderType);
 
+  // Each line keeps the rate it was saved with, so the bill is item-wise.
   return PosCartState(
     items: items,
     customerName: partyName,
     partyId: document.partyId,
     payments: payments,
-    taxOption: taxOption,
+    taxOption: PosCartState.itemWiseTaxOption,
+    isInterState: document.lines.any(
+      (line) => (double.tryParse(line.igstAmount) ?? 0) > 0,
+    ),
     orderType: orderType,
     invoiceNumber: invoiceNumber,
     invoiceNumberMode: invoiceNumberMode,
@@ -96,32 +101,6 @@ PosCartState hydratePosCartFromSalesDocument({
         ? document.convertedFromId
         : null,
   );
-}
-
-String _resolveBillTaxOption(List<SalesDocumentLineDto> lines) {
-  if (lines.isEmpty) return PosCartState.defaultTaxOption;
-
-  SalesDocumentLineDto? firstWithTax;
-  for (final line in lines) {
-    if ((double.tryParse(line.taxRate) ?? 0) > 0) {
-      firstWithTax = line;
-      break;
-    }
-  }
-  if (firstWithTax == null) return 'None';
-
-  final igst = double.tryParse(firstWithTax.igstAmount) ?? 0;
-  if (igst > 0) {
-    final rate = double.tryParse(firstWithTax.taxRate) ?? 0;
-    return ItemTaxRate.labelForPercent(rate).startsWith('IGST')
-        ? ItemTaxRate.labelForPercent(rate)
-        : 'IGST @ ${rate.toStringAsFixed(0)}%';
-  }
-
-  final rate = double.tryParse(firstWithTax.taxRate) ?? 0;
-  final label = ItemTaxRate.labelForPercent(rate);
-  if (label != 'None') return label;
-  return PosCartState.defaultTaxOption;
 }
 
 List<PaymentEntry> _resolvePayments(

@@ -241,8 +241,13 @@ class _LineItemsHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SaleLineItemGridHeaderCell(
+              label: '#',
+              width: widths.index,
+              center: true,
+            ),
+            SaleLineItemGridHeaderCell(
               label: 'ITEM',
-              width: widths.index + widths.item,
+              width: widths.item,
             ),
             SaleLineItemOptionalHeaderCell(
               column: SaleLineItemColumn.serialNo,

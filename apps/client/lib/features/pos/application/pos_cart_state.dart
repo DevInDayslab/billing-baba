@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/inventory/utils/gst_tax_rate_catalog.dart';
 import 'package:billing_baba/features/inventory/utils/item_tax_rate.dart';
+import 'package:billing_baba/features/pos/application/pos_tax_calculator.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/held_bill.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
@@ -7,6 +8,15 @@ import 'package:billing_baba/features/sale_screen/models/sale_screen_order_type.
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/sales/models/sale_invoice_form_model.dart';
 import 'package:flutter/material.dart';
+
+/// Tax option meaning "charge each item its own GST rate".
+const posItemWiseTaxOptionValue = 'As per item';
+
+/// Dropdown entry for [posItemWiseTaxOptionValue].
+const posItemWiseTaxRateOption = GstTaxRateOption(
+  value: posItemWiseTaxOptionValue,
+  title: 'As per item',
+);
 
 class PosCartState {
   const PosCartState({
@@ -29,10 +39,16 @@ class PosCartState {
     this.returnQtyBySourceLineId = const {},
     this.returnSourceDocumentsById = const {},
     this.editingDocumentId,
+    this.gstEnabled = true,
+    this.isInterState = false,
   });
 
-  /// Vyapar-style bill tax label ([GstTaxRateCatalog]).
-  static const defaultTaxOption = 'GST @ 18%';
+  /// Bill tax option meaning "charge each item its own GST rate".
+  static const itemWiseTaxOption = posItemWiseTaxOptionValue;
+
+  /// New bills charge each item its own rate; a [GstTaxRateCatalog] label
+  /// chosen by the cashier overrides it for the whole bill.
+  static const defaultTaxOption = itemWiseTaxOption;
 
   final List<CartItem> items;
   final String? customerName;
@@ -71,6 +87,12 @@ class PosCartState {
   bool get isEditingExistingDocument =>
       editingDocumentId != null && editingDocumentId!.isNotEmpty;
 
+  /// GST is on for this business (and not under composite scheme).
+  final bool gstEnabled;
+
+  /// The customer's state differs from the business's state.
+  final bool isInterState;
+
   bool get usesBillDiscountFixed => billDiscountFixedAmount > 0;
 
   DateTime get effectiveDocumentDate {
@@ -82,10 +104,30 @@ class PosCartState {
     return DateTime(now.year, now.month, now.day);
   }
 
-  double get billGstPercent =>
-      ItemTaxRate.invoiceLinePercent(ItemTaxRate.parsePercent(taxOption));
+  bool get usesItemWiseTax => taxOption.trim() == itemWiseTaxOption;
 
-  bool get usesIgst => taxOption.trim().toUpperCase().startsWith('IGST');
+  /// Bill-level rate chosen by the cashier, or null for item-wise tax.
+  double? get overrideTaxPercent => usesItemWiseTax
+      ? null
+      : ItemTaxRate.invoiceLinePercent(ItemTaxRate.parsePercent(taxOption));
+
+  /// The bill-level rate, 0 when each item carries its own rate.
+  double get billGstPercent => overrideTaxPercent ?? 0;
+
+  PosTaxSettings get taxSettings => PosTaxSettings(
+    gstEnabled: gstEnabled,
+    isInterState: isInterState,
+    overridePercent: overrideTaxPercent,
+    forceIgst: taxOption.trim().toUpperCase().startsWith('IGST'),
+  );
+
+  PosCartTax get taxBreakdown => computePosCartTax(
+    items: items,
+    billDiscountAmount: billDiscountAmount,
+    settings: taxSettings,
+  );
+
+  bool get usesIgst => taxSettings.usesIgst;
 
   double get subtotal =>
       items.fold(0, (sum, item) => sum + item.lineDiscountBaseGross);
@@ -103,18 +145,17 @@ class PosCartState {
     return taxableAmount * billDiscountPercent / 100;
   }
 
-  double get taxableAfterBillDiscount => taxableAmount - billDiscountAmount;
+  /// Value before tax, after line and bill discounts. Tax-inclusive prices
+  /// have their GST taken out.
+  double get taxableAfterBillDiscount => taxBreakdown.taxable;
 
-  double get igst =>
-      usesIgst ? taxableAfterBillDiscount * billGstPercent / 100 : 0;
+  double get igst => taxBreakdown.igst;
 
-  double get cgst =>
-      usesIgst ? 0 : taxableAfterBillDiscount * billGstPercent / 200;
+  double get cgst => taxBreakdown.cgst;
 
-  double get sgst =>
-      usesIgst ? 0 : taxableAfterBillDiscount * billGstPercent / 200;
+  double get sgst => taxBreakdown.sgst;
 
-  double get totalTax => usesIgst ? igst : cgst + sgst;
+  double get totalTax => taxBreakdown.totalTax;
 
   double get roundOff {
     final beforeRound = taxableAfterBillDiscount + totalTax;
@@ -122,8 +163,7 @@ class PosCartState {
     return rounded - beforeRound;
   }
 
-  double get totalPayable =>
-      subtotal - totalDiscount - billDiscountAmount + totalTax + roundOff;
+  double get totalPayable => taxableAfterBillDiscount + totalTax + roundOff;
 
   double get totalPaid => payments.fold(0, (sum, entry) => sum + entry.amount);
 
@@ -161,6 +201,8 @@ class PosCartState {
     bool clearReturnSourceDocumentsById = false,
     String? editingDocumentId,
     bool clearEditingDocumentId = false,
+    bool? gstEnabled,
+    bool? isInterState,
   }) {
     return PosCartState(
       items: items ?? this.items,
@@ -195,6 +237,8 @@ class PosCartState {
       editingDocumentId: clearEditingDocumentId
           ? null
           : (editingDocumentId ?? this.editingDocumentId),
+      gstEnabled: gstEnabled ?? this.gstEnabled,
+      isInterState: isInterState ?? this.isInterState,
     );
   }
 
@@ -248,17 +292,15 @@ List<PaymentEntry> applySplitPaymentCascade({
   return updated;
 }
 
-double heldBillTotal(List<CartItem> items) {
-  final subtotal = items.fold<double>(
-    0,
-    (sum, item) => sum + item.lineDiscountBaseGross,
+/// Total of a held bill, taxed item-wise under [settings].
+double heldBillTotal(
+  List<CartItem> items, {
+  PosTaxSettings settings = const PosTaxSettings(),
+}) {
+  final tax = computePosCartTax(
+    items: items,
+    billDiscountAmount: 0,
+    settings: settings,
   );
-  final discount = items.fold<double>(
-    0,
-    (sum, item) => sum + item.lineDiscountSavings,
-  );
-  final taxable = subtotal - discount;
-  final tax = taxable * 0.18;
-  final beforeRound = taxable + tax;
-  return beforeRound.roundToDouble();
+  return (tax.taxable + tax.totalTax).roundToDouble();
 }

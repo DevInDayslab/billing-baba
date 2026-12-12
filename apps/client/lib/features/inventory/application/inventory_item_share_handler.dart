@@ -7,6 +7,7 @@ import 'package:billing_baba/features/inventory/application/inventory_stock_calc
 import 'package:billing_baba/features/inventory/application/item_images_provider.dart';
 import 'package:billing_baba/features/inventory/models/item_image_model.dart';
 import 'package:billing_baba/features/inventory/models/item_model.dart';
+import 'package:billing_baba/features/inventory/utils/item_pricing_discount.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_detail_header.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_share_details_dialog.dart';
 import 'package:billing_baba/features/inventory/presentation/desktop/widgets/inventory_stock_utils.dart';
@@ -47,6 +48,23 @@ class InventoryItemShareHandler {
         stockMetrics ?? InventoryStockCalculator.metricsFromItem(item);
     final rows = <ShareCardRow>[];
 
+    final mrp = item.mrp ?? 0;
+    if (on(InventoryShareField.mrp) && mrp > 0) {
+      rows.add((label: 'MRP', value: _formatMoney(mrp)));
+    }
+    if (on(InventoryShareField.discount) && mrp > 0) {
+      final percent = ItemPricingDiscount.percentFromMrp(
+        mrp: mrp,
+        salePrice: item.salePrice ?? 0,
+      );
+      if (percent > 0) {
+        rows.add((
+          label: 'Discount',
+          value:
+              '${percent.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')}%',
+        ));
+      }
+    }
     if (on(InventoryShareField.salePrice)) {
       rows.add((
         label: 'Sale Price',
@@ -103,18 +121,17 @@ class InventoryItemShareHandler {
       stockMetrics: stockMetrics,
       categoryName: categoryName,
     );
-    final lines = <String>[
-      if (fields == null || fields.contains(InventoryShareField.name))
-        item.name.trim(),
-      if (rows.isNotEmpty) '',
-      for (final row in rows) '${row.label}: ${row.value}',
-    ];
-    return lines.join('\n').trim();
+    return inventoryShareMessage(
+      fields == null || fields.contains(InventoryShareField.name)
+          ? item.name
+          : null,
+      rows,
+    );
   }
 
-  /// Asks which details to share, then sends them as ONE message: an image
-  /// card (item photo + aligned details) when an image is chosen, otherwise a
-  /// text message.
+  /// Asks how and what to share (with a live preview), then sends either ONE
+  /// image card (photo + details) or the details as text plus the photo as a
+  /// separate image.
   static Future<void> share({
     required BuildContext context,
     required WidgetRef ref,
@@ -128,73 +145,51 @@ class InventoryItemShareHandler {
       final images = await _loadItemImages(ref, item.id);
       final hasImage =
           images.isNotEmpty || normalizeImageUrl(item.primaryImageUrl) != null;
+      final imageBytes = hasImage
+          ? await _loadShareImageBytes(ref, item: item, images: images)
+          : null;
+
+      List<ShareCardRow> rowsFor(Set<InventoryShareField> fields) => buildRows(
+        item: item,
+        mode: mode,
+        fields: fields,
+        stockMetrics: stockMetrics,
+        categoryName: categoryName,
+      );
 
       if (!context.mounted) return;
       final selection = await showInventoryShareDetailsDialog(
         context,
         item: item,
         channelLabel: channel.label,
-        fields: inventoryShareFieldsFor(mode, hasImage: hasImage),
+        fields: inventoryShareFieldsFor(mode, hasImage: imageBytes != null),
+        rowsFor: rowsFor,
+        imageBytes: imageBytes,
       );
       if (selection == null || !context.mounted) return;
 
-      final imageBytes = selection.includesImage
-          ? await _loadShareImageBytes(ref, item: item, images: images)
-          : null;
-      if (!context.mounted) return;
+      final rows = rowsFor(selection.fields);
+      final titled = selection.fields.contains(InventoryShareField.name);
+      final message = inventoryShareMessage(titled ? item.name : null, rows);
 
-      if (imageBytes == null) {
-        if (selection.includesImage) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Could not load the item image; sharing details only.',
-              ),
-            ),
-          );
-        }
-        if (!selection.includesDetails) return;
-        final message = buildMessage(
-          item: item,
-          mode: mode,
-          fields: selection.fields,
-          stockMetrics: stockMetrics,
-          categoryName: categoryName,
-        );
+      if (!selection.includesImage || imageBytes == null) {
+        if (message.isEmpty) return;
         await _sendText(context, channel, message, item.name);
         return;
       }
 
-      // Setting "Print details on the image":
-      //  on  -> picture = photo + name + ticked detail rows (or the bare photo
-      //         when no details are ticked); nothing extra is sent as text.
-      //  off -> picture = photo + name only; ticked details go as text.
-      final printOnImage =
-          selection.printDetailsOnImage && selection.includesDetails;
-      final detailRows = buildRows(
-        item: item,
-        mode: mode,
-        fields: selection.fields,
-        stockMetrics: stockMetrics,
-        categoryName: categoryName,
-      );
+      final separate = selection.mode == InventoryShareMode.separate;
       final Uint8List outgoing;
-      if (selection.printDetailsOnImage && !selection.includesDetails) {
+      if (separate) {
         outgoing = imageBytes;
       } else {
         outgoing = await InventoryShareCardRenderer.render(
-          title:
-              selection.fields.contains(InventoryShareField.name) ||
-                  !printOnImage
-              ? item.name.trim()
-              : null,
-          rows: printOnImage ? detailRows : const [],
+          title: titled ? item.name.trim() : null,
+          rows: rows,
           imageBytes: imageBytes,
         );
       }
-      final caption = printOnImage
-          ? ''
-          : detailRows.map((row) => '${row.label}: ${row.value}').join('\n');
+      final caption = separate ? message : '';
       if (!context.mounted) return;
 
       // Desktop: skip the OS share window. Copy the image, tell the user what
@@ -219,6 +214,29 @@ class InventoryItemShareHandler {
         return;
       }
 
+      if (!context.mounted) return;
+      if (separate && caption.isNotEmpty) {
+        await _sendText(context, channel, caption, item.name);
+        if (!context.mounted) return;
+        final next = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Details sent'),
+            content: const Text('Now send the item image as a second message?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Skip'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Send image'),
+              ),
+            ],
+          ),
+        );
+        if (next != true) return;
+      }
       await _sendImage(outgoing, item.name);
     } on Object catch (error) {
       if (!context.mounted) return;

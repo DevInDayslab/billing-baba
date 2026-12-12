@@ -1,5 +1,6 @@
 import 'package:billing_baba/features/documents/application/document_number_preview.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/application/pos_tax_calculator.dart';
 import 'package:billing_baba/features/pos/models/cart_line_additional_information.dart';
 import 'package:billing_baba/features/pos/models/cart_item.dart';
 import 'package:billing_baba/features/pos/models/payment_entry.dart';
@@ -11,16 +12,11 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 const _uuid = Uuid();
-String _posTaxOptionForCart(PosCartState cart) {
-  final option = cart.taxOption;
-  if (option == 'None' || option == 'Exempt') return 'NONE';
-  if (cart.billGstPercent <= 0) return 'NONE';
-  if (cart.usesIgst) return option;
-  final saleLabel = taxLabelForPercent(cart.billGstPercent);
-  return saleLabel == 'NONE' ? option : saleLabel;
-}
 
 /// Maps POS cart state into command-sync sales draft input.
+///
+/// Tax is saved line by line (each line carries its own rate and whether its
+/// price includes tax), so the bill-level option is always `NONE`.
 SalesDocumentDraftInput mapPosCartToDraftInput({
   required PosCartState cart,
   String? posSessionId,
@@ -50,10 +46,12 @@ SalesDocumentDraftInput mapPosCartToDraftInput({
     items: mapPosCartItemsToSaleLines(
       cart.items,
       billDiscountAmount: cart.billDiscountAmount,
+      taxSettings: cart.taxSettings,
     ),
-    taxOption: _posTaxOptionForCart(cart),
+    taxOption: 'NONE',
     posSessionId: resolvedType == SaleScreenOrderType.pos ? posSessionId : null,
     calculateTaxBasedOnMrp: calculateTaxBasedOnMrp,
+    isInterState: cart.usesIgst,
   );
 }
 
@@ -67,6 +65,7 @@ String? requestedPosDocumentNumber(PosCartState cart) {
 List<SaleLineItem> mapPosCartItemsToSaleLines(
   List<CartItem> items, {
   required double billDiscountAmount,
+  PosTaxSettings taxSettings = const PosTaxSettings(),
 }) {
   final taxableBeforeBill = items.fold<double>(
     0,
@@ -80,6 +79,7 @@ List<SaleLineItem> mapPosCartItemsToSaleLines(
         billDiscountShare: taxableBeforeBill > 0
             ? cartItem.lineTotal / taxableBeforeBill * billDiscountAmount
             : 0,
+        taxPercent: posLineTaxPercent(cartItem, taxSettings),
       ),
   ];
 }
@@ -87,6 +87,7 @@ List<SaleLineItem> mapPosCartItemsToSaleLines(
 SaleLineItem _mapCartItemToSaleLine(
   CartItem cartItem, {
   required double billDiscountShare,
+  required double taxPercent,
 }) {
   final gross = cartItem.lineDiscountBaseGross;
   final lineDiscount = cartItem.lineDiscountSavings;
@@ -101,6 +102,8 @@ SaleLineItem _mapCartItemToSaleLine(
     qty: cartItem.quantity.toDouble(),
     unit: cartItem.item.unit,
     pricePerUnit: cartItem.lineDiscountBaseUnitPrice,
+    priceIsTaxInclusive: cartItem.priceIsTaxInclusive,
+    taxPercent: taxPercent,
     discountPercent: discountPercent,
     mrp: cartItem.item.mrp ?? 0,
     serialNo: cartLineAdditionalInformationForSerialNo(

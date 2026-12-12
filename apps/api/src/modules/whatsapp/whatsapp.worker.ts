@@ -19,6 +19,7 @@ import { DbAuditStore, DbUsageStore } from '../ai-assistant/usage';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { DbDriveStore } from '../drive/drive.repository';
 import { DriveService } from '../drive/drive.service';
+import { DriveLibraryService } from '../drive/drive-library.service';
 import { signUploadToken } from '../drive/drive-upload-token';
 import { AttachmentHold } from '../media/attachment-hold';
 import { createMediaIntake } from '../media/intake';
@@ -132,10 +133,14 @@ function buildHandler(
   });
   // Drive and media need object storage; without it the assistant stays text-only.
   const provider = resolveStorageProvider(config);
+  const driveLibrary = provider
+    ? new DriveLibraryService(new DbDriveStore(db), provider)
+    : undefined;
   const drive = provider
     ? new DriveService(new DbDriveStore(db), provider, {
         environment: config.environment,
         downloadTtlSeconds: 600,
+        library: driveLibrary,
       })
     : null;
   const hold = new AttachmentHold();
@@ -157,7 +162,7 @@ function buildHandler(
       pendingStore,
       commerce,
       undefined,
-      drive ?? undefined,
+      driveLibrary,
       branding,
       share,
     ),

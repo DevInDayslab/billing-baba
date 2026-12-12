@@ -99,6 +99,7 @@ dependencies:
   in_app_purchase_storekit: ^0.4.17
   macos_secure_bookmarks: ^0.3.0
   cryptography: ^2.9.0
+  desktop_drop: ^0.8.4
 
 dev_dependencies:
   flutter_test:

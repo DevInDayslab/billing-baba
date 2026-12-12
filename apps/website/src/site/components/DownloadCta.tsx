@@ -51,6 +51,7 @@ export function PrimaryDownload({
   forcePlatform,
   className,
   short,
+  label: customLabel,
 }: {
   variant?: 'violet' | 'ink' | 'white' | 'marigold';
   size?: 'md' | 'lg';
@@ -58,11 +59,14 @@ export function PrimaryDownload({
   className?: string;
   /** Just "Download": the button still opens the build for the visitor's OS. */
   short?: boolean;
+  /** Replaces the default wording. */
+  label?: string;
 }) {
   const detected = usePlatform();
   const id = forcePlatform ?? detected;
   const t = usePlatformTarget(id);
-  const label = short ? 'Download' : t.platform.id === 'ios' ? 'Download for iPhone' : `Download for ${t.platform.name}`;
+  const label =
+    customLabel ?? (short ? 'Download' : t.platform.id === 'ios' ? 'Download for iPhone' : `Download for ${t.platform.name}`);
   const icon = <DownloadSimple weight="bold" className="size-5" />;
   if (isDirectFile(id, t)) {
     return (

@@ -18,7 +18,10 @@ class SaleInvoiceSettingsRepository {
   final String _businessId;
   final BusinessClientPreferencesSync? _cloudSync;
 
-  String get _key => '${StorageKeys.saleInvoiceSettings}_$_businessId.json';
+  static String storageKey(String businessId) =>
+      '${StorageKeys.saleInvoiceSettings}_$businessId.json';
+
+  String get _key => storageKey(_businessId);
 
   Future<SaleInvoiceSettings> load({String? firmId}) async {
     final raw = _storage.read(_key);
@@ -73,6 +76,7 @@ class SaleInvoiceSettingsRepository {
       'billingFormMode': settings.billingFormMode.name,
       'transactionCreateUi': settings.transactionCreateUi.name,
       'saleScreenWindowMode': settings.saleScreenWindowMode.name,
+      'posAfterSaleAction': settings.posAfterSaleAction.name,
       'shareTransactionAs': settings.shareTransactionAs.name,
       'passcodeForEditDeleteEnabled': settings.passcodeForEditDeleteEnabled,
       'passcode': settings.passcode,
@@ -111,7 +115,8 @@ class SaleInvoiceSettingsRepository {
     if (prefixesRaw != null) {
       for (final type in SaleTransactionPrefixType.values) {
         final value = prefixesRaw[type.name] as String?;
-        if (value != null && value.trim().isNotEmpty) {
+        // Empty is the user's "None"; only a missing key takes the default.
+        if (value != null) {
           prefixes[type] = value.trim();
         }
       }
@@ -188,6 +193,9 @@ class SaleInvoiceSettingsRepository {
       ),
       saleScreenWindowMode: SaleScreenWindowMode.fromStorage(
         json['saleScreenWindowMode'] as String?,
+      ),
+      posAfterSaleAction: PosAfterSaleAction.fromStorage(
+        json['posAfterSaleAction'] as String?,
       ),
       shareTransactionAs: SaleInvoiceShareFormat.fromStorage(
         json['shareTransactionAs'] as String?,

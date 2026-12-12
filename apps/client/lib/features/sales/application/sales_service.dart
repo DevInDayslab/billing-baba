@@ -568,6 +568,7 @@ class SalesService {
         itemNameToId: itemNameToId,
         existingLines: document.lines,
         taxOption: input.taxOption,
+        isInterState: input.isInterState,
       );
 
       return _repository.getDocument(document.id);
@@ -581,6 +582,7 @@ class SalesService {
     required Map<String, String> itemNameToId,
     bool isGstFormal = true,
     bool calculateTaxBasedOnMrp = false,
+    bool isInterState = false,
   }) {
     return saveDocumentDraft(
       SalesDocumentDraftInput(
@@ -600,6 +602,7 @@ class SalesService {
         taxOption: form.taxOption,
         requestedDocumentNumber: _requestedSaleDocumentNumber(form),
         calculateTaxBasedOnMrp: calculateTaxBasedOnMrp,
+        isInterState: isInterState,
       ),
       itemNameToId: itemNameToId,
     );
@@ -759,6 +762,7 @@ class SalesService {
     required Map<String, String> itemNameToId,
     required List<SalesDocumentLineDto> existingLines,
     String taxOption = 'NONE',
+    bool isInterState = false,
   }) async {
     final existingIds = existingLines.map((line) => line.id).toSet();
     final keptServerIds = <String>{};
@@ -795,7 +799,9 @@ class SalesService {
             (line.qty * line.pricePerUnit * (line.discountPercent / 100))
                 .toStringAsFixed(4),
         taxRate: taxPercent.toStringAsFixed(4),
-        taxType: taxPercent > 0 ? 'cgst_sgst' : 'none',
+        taxType: taxPercent <= 0
+            ? 'none'
+            : (isInterState ? 'igst' : 'cgst_sgst'),
         sortOrder: i,
         serialNo: tracking.serialNo,
         batchNo: tracking.batchNo,
@@ -857,6 +863,7 @@ class SalesService {
     double loyaltyPointsRedeemed = 0,
     String? shortPaymentHandling,
     double? shortfallAmount,
+    bool isInterState = false,
   }) async {
     if (partyId == null || partyId.isEmpty) {
       throw const SalesException('Party is required');
@@ -870,6 +877,7 @@ class SalesService {
       final draft = await saveDraft(
         form.copyWith(partyId: partyId, godownId: godownId),
         itemNameToId: itemNameToId,
+        isInterState: isInterState,
       );
 
       FinalizeSalePaymentCommand? payment;
@@ -904,6 +912,7 @@ class SalesService {
       final draft = await saveDraft(
         form.copyWith(partyId: partyId, godownId: godownId),
         itemNameToId: itemNameToId,
+        isInterState: isInterState,
       );
       final finalizeResult = await _repository.finalizeDocument(
         draft.id,

@@ -566,6 +566,11 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
       _syncPricingDiscountControllers();
       _syncMinWholesaleQtyController();
       _syncOnlineStoreControllers();
+      final extras = ref.read(addItemFormProvider);
+      _additionalCessController.text = extras.additionalCess > 0
+          ? extras.additionalCess.toString().replaceAll(RegExp(r'\.0$'), '')
+          : '';
+      _onlineStoreDescriptionController.text = extras.onlineStoreDescription;
 
       if (detailDto.purchasePrice.isNotEmpty) {
         final purchasePrice = double.tryParse(detailDto.purchasePrice);
@@ -1717,6 +1722,7 @@ class _AddItemDialogState extends ConsumerState<AddItemDialog>
     _onlineStorePriceController.clear();
     _onlineSameAsSale = false;
     _onlineStoreDescriptionController.clear();
+    _additionalCessController.clear();
     _primaryImageUrlController.clear();
     _pendingItemPhotos.clear();
     for (final controller in _rawMaterialControllers.values) {

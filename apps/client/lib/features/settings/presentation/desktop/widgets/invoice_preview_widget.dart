@@ -7,6 +7,7 @@ import 'package:billing_baba/features/business/application/business_service.dart
 import 'package:billing_baba/features/business/models/business_profile_model.dart';
 import 'package:billing_baba/features/business/presentation/desktop/widgets/business_avatar.dart';
 import 'package:billing_baba/features/pos/application/pos_sales_list_provider.dart';
+import 'package:billing_baba/features/parties/models/party_dto.dart';
 import 'package:billing_baba/features/pos/models/pos_sale.dart';
 import 'package:billing_baba/features/print/models/print_request.dart';
 import 'package:billing_baba/features/print/models/printable_assets.dart';
@@ -15,10 +16,15 @@ import 'package:billing_baba/features/print/models/printable_document.dart';
 import 'package:billing_baba/features/print/models/printable_document_kind.dart';
 import 'package:billing_baba/features/print/models/printable_line_item.dart';
 import 'package:billing_baba/features/print/models/printable_metadata.dart';
+import 'package:billing_baba/features/print/models/printable_party.dart';
 import 'package:billing_baba/features/print/models/printable_tax_summary.dart';
 import 'package:billing_baba/features/print/models/printable_totals.dart';
 import 'package:billing_baba/features/print/templates/a4_commercial_document_template.dart';
 import 'package:billing_baba/features/print/templates/a4_modern_document_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/classic_tax_invoice_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/photo_quotation_template.dart';
+import 'package:billing_baba/features/print/templates/billing_baba/retail_gst_bill_template.dart';
+import 'package:billing_baba/features/print/templates/print_template.dart';
 import 'package:billing_baba/features/print/templates/print_template_layout.dart';
 import 'package:billing_baba/features/sales/models/dto/sales_document_dto.dart';
 import 'package:billing_baba/features/settings/models/invoice_template_choice.dart';
@@ -146,7 +152,7 @@ class InvoicePreviewData {
   }
 }
 
-/// Commercial and Modern are previewed with the real PDF template; the
+/// Every other template is previewed with the real PDF template; the
 /// standard layout keeps the quick on-screen preview below.
 bool previewUsesTemplatePdf(
   PrintSettings settings,
@@ -160,6 +166,9 @@ bool previewUsesTemplatePdf(
 PrintableDocument previewDocumentFor(
   InvoicePreviewData data, {
   BusinessProfileModel? profile,
+
+  /// Shows [InvoicePreviewData.customerName] under "Bill To".
+  bool includeParty = false,
 }) {
   String money(num v) => v.toStringAsFixed(2);
   final rate = data.subtotal > 0 ? data.tax / data.subtotal * 100 : 0;
@@ -178,6 +187,22 @@ PrintableDocument previewDocumentFor(
             gstin: data.gstin,
           ),
     ),
+    party: includeParty && (data.customerName?.trim().isNotEmpty ?? false)
+        ? PrintableParty(
+            dto: PartyDto(
+              id: 'preview-party',
+              name: data.customerName!.trim(),
+              partyType: 'customer',
+              pricingTier: 'tier_1',
+              creditLimit: '0',
+              openingBalance: '0',
+              balance: '0',
+              isActive: true,
+              createdAt: data.date.toIso8601String(),
+              updatedAt: data.date.toIso8601String(),
+            ),
+          )
+        : null,
     lines: [
       for (final (i, item) in data.items.indexed)
         PrintableLineItem(
@@ -223,11 +248,16 @@ class InvoicePreviewWidget extends ConsumerWidget {
   const InvoicePreviewWidget({
     required this.settings,
     this.template = const InvoiceTemplateChoice(),
+    this.data,
     super.key,
   });
 
   final PrintSettings settings;
   final InvoiceTemplateChoice template;
+
+  /// The bill to draw. When null the preview uses the latest POS sale (or a
+  /// sample), which is what the print settings screen wants.
+  final InvoicePreviewData? data;
 
   static const _mmToLogicalPx = 3.78;
 
@@ -238,7 +268,9 @@ class InvoicePreviewWidget extends ConsumerWidget {
     final sale = salesAsync.asData?.value.isNotEmpty == true
         ? salesAsync.asData!.value.first
         : null;
-    final data = InvoicePreviewData.fromSources(profile: profile, sale: sale);
+    final data =
+        this.data ??
+        InvoicePreviewData.fromSources(profile: profile, sale: sale);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -275,17 +307,35 @@ class InvoicePreviewWidget extends ConsumerWidget {
               child: Center(
                 child: previewUsesTemplatePdf(settings, template)
                     ? _TemplatePdfPreview(
-                        document: previewDocumentFor(data, profile: profile),
+                        document: previewDocumentFor(
+                          data,
+                          profile: profile,
+                          includeParty: this.data != null,
+                        ),
                         settings: settings,
                         template: template,
                       )
-                    : settings.printerType == PrinterType.thermal
-                    ? _ThermalPreview(settings: settings, data: data)
-                    : _RegularPreview(settings: settings, data: data),
+                    : _scaledToPanel(
+                        settings.printerType == PrinterType.thermal
+                            ? _ThermalPreview(settings: settings, data: data)
+                            : _RegularPreview(settings: settings, data: data),
+                      ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Embedded previews (caller supplies [data]) fill the whole panel instead of
+  /// sitting at their natural, small size.
+  Widget _scaledToPanel(Widget preview) {
+    if (this.data == null) return preview;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: SizedBox.expand(
+        child: FittedBox(alignment: Alignment.topCenter, child: preview),
       ),
     );
   }
@@ -327,6 +377,8 @@ class _TemplatePdfPreviewState extends State<_TemplatePdfPreview> {
       '${PrintSettingsRepository.cloudJsonOf(widget.settings)}-'
       '${widget.document.metadata.documentNumber}-'
       '${widget.document.totals.totalAmount}-'
+      '${widget.document.party?.dto.name}-'
+      '${[for (final l in widget.document.lines) '${l.line.itemId}/${l.line.quantity}/${l.line.unitPrice}']}-'
       '${widget.document.company.profile.name}';
 
   @override
@@ -347,15 +399,26 @@ class _TemplatePdfPreviewState extends State<_TemplatePdfPreview> {
     _renderedSignature = signature;
     try {
       final layout = PrintTemplateLayout.fromSettings(widget.settings);
-      final bytes = widget.template.id == InvoiceTemplateId.modern
-          ? await A4ModernDocumentTemplate(
-              accentHex: widget.template.accentHex,
-              layout: layout,
-              previewContrast: true,
-            ).render(widget.document)
-          : await A4CommercialDocumentTemplate(
-              layout: layout,
-            ).render(widget.document);
+      final PrintTemplate pdfTemplate = switch (widget.template.id) {
+        InvoiceTemplateId.modern => A4ModernDocumentTemplate(
+          accentHex: widget.template.accentHex,
+          layout: layout,
+          previewContrast: true,
+        ),
+        InvoiceTemplateId.classicTax => ClassicTaxInvoiceTemplate(
+          layout: layout,
+        ),
+        InvoiceTemplateId.photoQuotation => PhotoQuotationTemplate(
+          layout: layout,
+        ),
+        InvoiceTemplateId.retailGst => RetailGstBillTemplate(
+          showUpiQr: widget.settings.printBankDetails,
+          layout: layout,
+        ),
+        InvoiceTemplateId.standard || InvoiceTemplateId.commercial =>
+          A4CommercialDocumentTemplate(layout: layout),
+      };
+      final bytes = await pdfTemplate.render(widget.document);
       final images = <ui.Image>[];
       await for (final page in Printing.raster(bytes, dpi: _rasterDpi)) {
         images.add(await page.toImage());

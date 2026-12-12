@@ -5,7 +5,9 @@ import 'package:billing_baba/features/inventory/data/godown_local_source.dart';
 import 'package:billing_baba/features/parties/application/parties_providers.dart';
 import 'package:billing_baba/features/parties/utils/walk_in_party.dart';
 import 'package:billing_baba/features/pos/application/pos_cart_state.dart';
+import 'package:billing_baba/features/pos/application/pos_return_cart_sync.dart';
 import 'package:billing_baba/features/pos/application/pos_return_service.dart';
+import 'package:billing_baba/features/pos/application/pos_tax_calculator.dart';
 import 'package:billing_baba/features/pos/application/pos_sale_mapper.dart';
 import 'package:billing_baba/features/pos/application/pos_sale_service.dart';
 import 'package:billing_baba/features/pos/application/pos_session_service.dart';
@@ -253,7 +255,7 @@ class SaleScreenCheckoutService {
 
       final groupPayable = group.returnItems.fold<double>(
         0,
-        (sum, item) => sum + item.lineTotal,
+        (sum, item) => sum + item.refundTotal,
       );
       final payments = _scaledReturnPayments(
         cart.payments,
@@ -272,7 +274,7 @@ class SaleScreenCheckoutService {
         customerName: resolvedCustomerName,
         returnItems: group.returnItems,
         payments: payments,
-        taxOption: cart.normalizedTaxOption,
+        isInterState: cart.usesIgst || sourceDocumentUsesIgst(sourceDoc),
         godownId: godownId,
       );
       completed.add(returnSale);
@@ -321,7 +323,7 @@ class SaleScreenCheckoutService {
       if (sourceId == null || sourceId.isEmpty) continue;
       byDocument
           .putIfAbsent(sourceId, () => [])
-          .add(_returnItemFromCartLine(item));
+          .add(_returnItemFromCartLine(item, cart.taxSettings));
     }
     return [
       for (final entry in byDocument.entries)
@@ -332,7 +334,7 @@ class SaleScreenCheckoutService {
     ];
   }
 
-  ReturnItem _returnItemFromCartLine(CartItem item) {
+  ReturnItem _returnItemFromCartLine(CartItem item, PosTaxSettings settings) {
     return ReturnItem(
       itemId: item.item.id,
       name: item.item.name,
@@ -340,6 +342,8 @@ class SaleScreenCheckoutService {
       unit: item.item.unit,
       unitPrice: item.unitPrice.toStringAsFixed(4),
       lineTotal: item.lineTotal,
+      taxPercent: posLineTaxPercent(item, settings),
+      priceIsTaxInclusive: item.priceIsTaxInclusive,
     );
   }
 

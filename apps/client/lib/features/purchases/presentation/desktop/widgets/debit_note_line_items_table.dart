@@ -181,9 +181,10 @@ class _LineItemsHeader extends ConsumerWidget {
   }
 
   static const _headerStyle = TextStyle(
-    fontSize: 10,
-    fontWeight: FontWeight.w600,
-    color: AppColors.textSecondary,
+    fontSize: 11.5,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.2,
+    color: Color(0xFF1F2A44),
   );
 }
 

@@ -16,7 +16,7 @@ const linkCls = 'text-white/80 transition-colors hover:text-bb-marigold';
 
 export function SiteFooter() {
   return (
-    <footer className="px-3 pb-3 sm:px-5 sm:pb-5">
+    <footer className="px-3 pb-24 sm:px-5">
       <div className="bb-mesh-dusk relative mx-auto max-w-[88rem] overflow-hidden rounded-[2rem] text-white sm:rounded-[2.75rem]">
         <div className="bb-container relative z-10 grid gap-12 pb-10 pt-14 lg:grid-cols-[1.2fr_2fr] lg:pt-20">
           <div className="flex flex-col items-start gap-5">

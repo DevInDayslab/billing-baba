@@ -1,5 +1,8 @@
 import type { Database } from '../../../db/client';
-import { reverseInventoryForDocument } from './reverse-document-inventory';
+import {
+  findOriginalGodownByItem,
+  reverseInventoryForDocument,
+} from './reverse-document-inventory';
 import { ledgerEntries } from '../../../db/schema/accounting/tables';
 import { normalizeMoney } from '../../inventory/inventory.utils';
 import {
@@ -58,6 +61,12 @@ export async function applyPurchaseDocumentStockAndLedger(
       ? { id: params.godownId }
       : await getDefaultGodown(tx, params.businessId);
 
+    const originalGodowns = await findOriginalGodownByItem(tx, {
+      businessId: params.businessId,
+      referenceType: 'purchase_documents',
+      referenceId: params.documentId,
+    });
+
     for (const line of lines) {
       const qty = parseFloat(line.quantity);
       const delta =
@@ -68,7 +77,7 @@ export async function applyPurchaseDocumentStockAndLedger(
       await recordMovementAndUpdateStock(db, tx, {
         businessId: params.businessId,
         itemId: line.itemId,
-        godownId: godown.id,
+        godownId: originalGodowns.get(line.itemId) ?? godown.id,
         movementType,
         quantityDelta: delta,
         costPerUnit: line.unitPrice,

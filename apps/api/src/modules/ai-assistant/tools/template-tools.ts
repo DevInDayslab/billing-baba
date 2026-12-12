@@ -47,6 +47,12 @@ const TEMPLATE_LABEL = {
   commercial:
     'GST commercial (HSN/SAC, GST columns, tax summary, amount in words, signature)',
   modern: 'Modern (clean design with an accent colour)',
+  classicTax:
+    'BillingBaba bills: Classic tax invoice (boxed, HSN tax summary, signatory)',
+  photoQuotation:
+    'BillingBaba bills: Quotation with photos (item photo, code, MRP, discount)',
+  retailGst:
+    'BillingBaba bills: Retail GST bill (item-wise tax, UPI QR, received and balance)',
 } as const;
 
 class NeedsInfo extends Error {
@@ -102,16 +108,23 @@ export function createTemplateTools(deps: {
   const updateTemplate: ToolDefinition = {
     name: 'propose_update_invoice_template',
     description:
-      "Prepare a change to how ALL the owner's invoices, quotations and challans look (same settings as the app's Print settings and business profile). Only pass what the owner asked to change. Set logo_from_attached_image true when the owner sent a photo of their logo in this chat. Saves NOTHING until the owner confirms. You can change: the TEMPLATE (standard, commercial GST layout, or modern with an accent colour), business name, orientation and text sizes (standard template), logo, which parts print, terms and conditions, address, phone, email and UPI id (for the payment QR). All documents are A4. There are exactly three templates; no other layouts.",
+      "Prepare a change to how ALL the owner's invoices, quotations and challans look (same settings as the app's Print settings and business profile). Only pass what the owner asked to change. Set logo_from_attached_image true when the owner sent a photo of their logo in this chat. Saves NOTHING until the owner confirms. You can change: the TEMPLATE (standard, commercial GST layout, modern with an accent colour, or the BillingBaba bills classicTax, photoQuotation and retailGst), business name, orientation and text sizes (standard template), logo, which parts print, terms and conditions, address, phone, email and UPI id (for the payment QR). All documents are A4. There are exactly six templates; no other layouts.",
     kind: 'propose',
     input: z
       .object({
         business_name: z.string().min(2).max(120).optional(),
         template: z
-          .enum(['standard', 'commercial', 'modern'])
+          .enum([
+            'standard',
+            'commercial',
+            'modern',
+            'classicTax',
+            'photoQuotation',
+            'retailGst',
+          ])
           .optional()
           .describe(
-            "standard = the app's regular print layout; commercial = GST invoice layout with HSN/SAC and tax summary; modern = clean design that takes an accent colour",
+            "standard = the app's regular print layout; commercial = GST invoice layout with HSN/SAC and tax summary; modern = clean design that takes an accent colour; classicTax = boxed tax invoice; photoQuotation = quotation with item photos; retailGst = shop GST bill with UPI QR",
           ),
         accent_color: z
           .string()
@@ -153,7 +166,7 @@ export function createTemplateTools(deps: {
       if (!ctx.phoneE164) throw new NeedsInfo('No chat to confirm in.');
       const x = a as {
         business_name?: string;
-        template?: 'standard' | 'commercial' | 'modern';
+        template?: keyof typeof TEMPLATE_LABEL;
         accent_color?: string;
         orientation?: 'portrait' | 'landscape';
         invoice_text_size?: 'small' | 'medium' | 'large';

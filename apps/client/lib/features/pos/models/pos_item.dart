@@ -14,6 +14,8 @@ class PosItem {
     this.imageMediaAssetId,
     this.hsnCode,
     this.brandName,
+    this.taxPercent = 0,
+    this.priceIsTaxInclusive = true,
   });
 
   final String id;
@@ -30,6 +32,12 @@ class PosItem {
   final String? imageMediaAssetId;
   final String? hsnCode;
   final String? brandName;
+
+  /// The item's own GST rate (0 when none is set).
+  final double taxPercent;
+
+  /// Whether [price] already includes GST.
+  final bool priceIsTaxInclusive;
 
   bool get isOutOfStock => stock <= 0;
 

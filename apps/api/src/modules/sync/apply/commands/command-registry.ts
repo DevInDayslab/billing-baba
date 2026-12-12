@@ -4,6 +4,7 @@ import { finalizeDebitNoteHandler } from './finalize-debit-note.handler';
 import { finalizePurchaseHandler } from './finalize-purchase.handler';
 import { finalizeSaleHandler } from './finalize-sale.handler';
 import { deleteTransactionHandler } from './delete-transaction.handler';
+import { purgeTransactionHandler } from './purge-transaction.handler';
 import { restoreTransactionHandler } from './restore-transaction.handler';
 import { stockAdjustmentHandler } from './stock-adjustment.handler';
 
@@ -15,6 +16,7 @@ export const SUPPORTED_SYNC_COMMAND_NAMES = [
   'stock_adjustment',
   'delete_transaction',
   'restore_transaction',
+  'purge_transaction',
 ] as const;
 
 export type SupportedSyncCommandName =
@@ -28,6 +30,7 @@ const COMMAND_HANDLERS: Record<SupportedSyncCommandName, CommandHandler> = {
   stock_adjustment: stockAdjustmentHandler,
   delete_transaction: deleteTransactionHandler,
   restore_transaction: restoreTransactionHandler,
+  purge_transaction: purgeTransactionHandler,
 };
 
 export function isSupportedSyncCommand(

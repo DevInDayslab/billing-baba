@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { Btn } from './ui';
 
 /** Duration of the progress animation. Browsers expose no progress for a plain file download, so this is a visual cue. */
-const DURATION_MS = 3600;
+const DURATION_MS = 7200;
 
 type Props = {
   href: string;

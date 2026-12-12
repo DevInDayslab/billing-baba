@@ -8,9 +8,11 @@ import 'package:billing_baba/features/print/models/pdf_page_profile.dart';
 import 'package:billing_baba/features/print/models/printable_pdf.dart';
 import 'package:billing_baba/features/sales/presentation/desktop/widgets/sale_field_decoration.dart';
 import 'package:billing_baba/features/utilities/application/barcode_generator_provider.dart';
+import 'package:billing_baba/features/utilities/application/barcode_label_fit.dart';
 import 'package:billing_baba/features/utilities/application/barcode_label_pdf_builder.dart';
 import 'package:billing_baba/features/utilities/models/barcode_label_entry.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/barcode_label_preview.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/barcode_size_selector.dart';
 import 'package:billing_baba/features/utilities/presentation/desktop/widgets/utilities_page_title_bar.dart';
 import 'package:billing_baba/shared/utils/output_error_mapper.dart';
 import 'package:billing_baba/shared/widgets/resizable_data_table.dart';
@@ -39,16 +41,21 @@ class _BarcodeGeneratorContentState
     final selected = notifier.selectedEntries();
     if (selected.isEmpty) return;
 
+    final layout = ref.read(barcodeGeneratorProvider).layout;
+    if (!await _confirmFit(selected, layout) || !mounted) return;
+
     notifier.setGenerating(true);
     try {
-      final layout = ref.read(barcodeGeneratorProvider).layout;
       final document = PrintablePdf(
         bytes: await BarcodeLabelPdfBuilder.build(
           entries: selected,
           layout: layout,
         ),
         name: 'barcode-labels',
-        profile: PdfPageProfile.barcode,
+        profile: PdfPageProfile.barcode(
+          layout.pageFormat,
+          fullWidth: layout.media == BarcodeMedia.a4Sheet,
+        ),
       );
       if (!mounted) return;
 
@@ -86,6 +93,57 @@ class _BarcodeGeneratorContentState
     }
   }
 
+  /// Stops unscannable labels, and asks before any text is left off.
+  Future<bool> _confirmFit(
+    List<BarcodeLabelEntry> entries,
+    BarcodeLabelLayout layout,
+  ) async {
+    final fits = [
+      for (final entry in entries)
+        (entry, fitBarcodeLabel(entry: entry, layout: layout)),
+    ];
+    final blocked = [
+      for (final (entry, fit) in fits)
+        if (fit.problem != null) '${entry.itemName}: ${fit.problem}',
+    ];
+    final trimmed = [
+      for (final (entry, fit) in fits)
+        if (fit.droppedLines > 0)
+          '${entry.itemName}: ${fit.droppedLines} text row(s) left off',
+    ];
+    if (blocked.isEmpty && trimmed.isEmpty) return true;
+
+    final canContinue = blocked.isEmpty;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          canContinue
+              ? 'Some text will not fit'
+              : 'These labels cannot be printed',
+        ),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Text((canContinue ? trimmed : blocked).join('\n')),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(canContinue ? 'Cancel' : 'OK'),
+          ),
+          if (canContinue)
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Print anyway'),
+            ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(barcodeGeneratorProvider);
@@ -103,8 +161,8 @@ class _BarcodeGeneratorContentState
             UtilitiesPageTitleBar(
               currentRoute: AppRoutes.utilitiesBarcodeGenerator,
               trailing: _HeaderControls(
-                printer: state.printer,
                 layout: state.layout,
+                onLayoutChanged: notifier.setLayout,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -135,6 +193,7 @@ class _BarcodeGeneratorContentState
                           ),
                           const SizedBox(height: AppSpacing.md),
                           _PreviewCard(
+                            layout: state.layout,
                             draft: draft,
                             canAdd: draft.canAdd,
                             onAdd: notifier.addEntry,
@@ -169,6 +228,7 @@ class _BarcodeGeneratorContentState
                           Expanded(
                             flex: 3,
                             child: _PreviewCard(
+                              layout: state.layout,
                               draft: draft,
                               canAdd: draft.canAdd,
                               onAdd: notifier.addEntry,
@@ -229,12 +289,12 @@ class _BarcodeGeneratorContentState
 
 class _HeaderControls extends StatelessWidget {
   const _HeaderControls({
-    required this.printer,
     required this.layout,
+    required this.onLayoutChanged,
   });
 
-  final BarcodePrinterOption printer;
   final BarcodeLabelLayout layout;
+  final ValueChanged<BarcodeLabelLayout> onLayoutChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -247,7 +307,7 @@ class _HeaderControls extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Text(
-          printer.label,
+          layout.printerLabel,
           style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -260,14 +320,7 @@ class _HeaderControls extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
         ),
         const SizedBox(width: 6),
-        Text(
-          layout.label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        BarcodeSizeSelector(layout: layout, onChanged: onLayoutChanged),
         const SizedBox(width: AppSpacing.sm),
       ],
     );
@@ -567,17 +620,54 @@ class _EntryFormCardState extends State<_EntryFormCard> {
 
 class _PreviewCard extends StatelessWidget {
   const _PreviewCard({
+    required this.layout,
     required this.draft,
     required this.canAdd,
     required this.onAdd,
   });
 
+  final BarcodeLabelLayout layout;
   final BarcodeGeneratorDraft draft;
   final bool canAdd;
   final bool Function() onAdd;
 
+  String get _capacity {
+    if (layout.media == BarcodeMedia.a4Sheet) {
+      return '${layout.labelsPerPage} labels per sheet';
+    }
+    return layout.across > 1
+        ? '${layout.across} labels per row'
+        : 'One label after another';
+  }
+
+  /// What will go wrong if the typed label is printed at this size.
+  (String, Color)? get _warning {
+    final fit = fitBarcodeLabel(
+      entry: BarcodeLabelEntry(
+        itemName: draft.itemName,
+        itemCode: draft.itemCode,
+        labelCount: 1,
+        header: draft.header,
+        line1: draft.line1,
+        line2: draft.line2,
+        line3: draft.line3,
+        line4: draft.line4,
+        noBarcode: draft.noBarcode,
+      ),
+      layout: layout,
+    );
+    if (fit.problem != null) return (fit.problem!, AppColors.error);
+    if (fit.droppedLines == 0) return null;
+    return (
+      '${fit.droppedLines} text row(s) do not fit this size and will be '
+          'left off.',
+      const Color(0xFFB45309),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final warning = _warning;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -607,6 +697,7 @@ class _PreviewCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             Center(
               child: BarcodeLabelPreview(
+                layout: layout,
                 header: draft.header,
                 itemCode: draft.itemCode,
                 line1: draft.line1,
@@ -616,6 +707,23 @@ class _PreviewCard extends StatelessWidget {
                 showBarcode: !draft.noBarcode,
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              _capacity,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            if (warning != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                warning.$1,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: warning.$2),
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             SizedBox(
               width: double.infinity,

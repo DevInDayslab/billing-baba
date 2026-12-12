@@ -1,4 +1,4 @@
-import 'package:billing_baba/features/utilities/presentation/desktop/widgets/export_items_content.dart';
+import 'package:billing_baba/features/utilities/presentation/desktop/widgets/export_hub_content.dart';
 import 'package:flutter/material.dart';
 
 class DesktopExportItemsPage extends StatelessWidget {
@@ -6,6 +6,6 @@ class DesktopExportItemsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ExportItemsContent();
+    return const ExportHubContent();
   }
 }
